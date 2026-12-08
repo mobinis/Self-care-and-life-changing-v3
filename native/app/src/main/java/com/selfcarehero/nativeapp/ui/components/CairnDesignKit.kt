@@ -373,7 +373,8 @@ fun CairnSlider(
     onValueChange: (Float) -> Unit,
     modifier: Modifier = Modifier,
     valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
-    steps: Int = 0
+    steps: Int = 0,
+    onValueChangeFinished: (() -> Unit)? = null
 ) {
     val style = LocalSanctuaryStyle.current
     val interactionSource = remember { MutableInteractionSource() }
@@ -382,6 +383,7 @@ fun CairnSlider(
     Slider(
         value = value,
         onValueChange = onValueChange,
+        onValueChangeFinished = onValueChangeFinished,
         valueRange = valueRange,
         steps = steps,
         interactionSource = interactionSource,

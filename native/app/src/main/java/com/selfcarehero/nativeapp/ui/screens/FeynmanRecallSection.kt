@@ -11,26 +11,18 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -43,7 +35,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -56,7 +47,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -73,12 +63,15 @@ import com.selfcarehero.nativeapp.domain.RecallCategoryFilter
 import com.selfcarehero.nativeapp.domain.RecallStatusFilter
 import com.selfcarehero.nativeapp.domain.RecallTopicStatus
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
-import com.selfcarehero.nativeapp.ui.theme.CairnFocusOrangeDeep
-import com.selfcarehero.nativeapp.ui.theme.CairnStatusPass
-import com.selfcarehero.nativeapp.ui.theme.CairnStatusWarn
-import com.selfcarehero.nativeapp.ui.theme.InkEmberDarkEmberText
-import com.selfcarehero.nativeapp.ui.theme.InkEmberDarkOk
-import com.selfcarehero.nativeapp.ui.theme.InkEmberDarkWarn
+import com.selfcarehero.nativeapp.ui.components.CairnCard
+import com.selfcarehero.nativeapp.ui.components.CairnIcons
+import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
+import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
+import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
+import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
+import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
+import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
+import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import com.selfcarehero.nativeapp.ui.theme.performIfEnabled
 
@@ -95,10 +88,9 @@ fun FeynmanRecallHubSection(
     val style = LocalSanctuaryStyle.current
     val haptic = LocalHapticFeedback.current
     val isLowEnergy = appState.lowEnergyMode || appState.mvdModeEnabled == true
-    val isDarkSurface = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val statusPassColor = if (isDarkSurface) InkEmberDarkOk else CairnStatusPass
-    val statusWarnColor = if (isDarkSurface) InkEmberDarkWarn else CairnStatusWarn
-    val statusAlertColor = if (isDarkSurface) InkEmberDarkEmberText else CairnFocusOrangeDeep
+    val statusPassColor = style.ok
+    val statusWarnColor = style.warn
+    val statusAlertColor = style.emberText
 
     var recoveryEpoch by rememberSaveable { mutableIntStateOf(0) }
     var showLowEnergyControls by rememberSaveable { mutableStateOf(false) }
@@ -126,30 +118,25 @@ fun FeynmanRecallHubSection(
 
     // 1. Loading state
     if (isStateLoading && stateLoadError == null) {
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-            modifier = Modifier.fillMaxWidth()
-        ) {
+        CairnCard(contentPadding = PaddingValues(24.dp)) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(24.dp)
                     .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                CircularProgressIndicator(modifier = Modifier.size(30.dp))
+                CircularProgressIndicator(modifier = Modifier.size(30.dp), color = style.ember)
                 Text(
                     text = "Loading recall deck...",
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
+                    color = style.text
                 )
                 Text(
                     text = "Preparing your spaced recall queue and teach-back notes.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = style.text2
                 )
             }
         }
@@ -158,16 +145,13 @@ fun FeynmanRecallHubSection(
 
     // 2. Vault Error state
     if (stateLoadError != null) {
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.errorContainer,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
-            modifier = Modifier.fillMaxWidth()
+        CairnCard(
+            color = style.dangerSoft,
+            borderColor = style.danger
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp)
                     .semantics { liveRegion = LiveRegionMode.Polite },
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -175,30 +159,28 @@ fun FeynmanRecallHubSection(
                     text = "Could not restore recall topics",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    color = style.danger,
                     modifier = Modifier.semantics { heading() }
                 )
                 Text(
                     text = stateLoadError,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onErrorContainer
+                    color = style.text2
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    Button(
+                    CairnPrimaryButton(
                         onClick = { viewModel.retryLoadState() },
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
+                        containerColor = style.danger,
+                        contentColor = style.onPrimary,
+                        modifier = Modifier.weight(1f)
                     ) {
-                        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(CairnIcons.RefreshCw, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
                         Text("Retry")
                     }
-                    OutlinedButton(
+                    CairnSecondaryButton(
                         onClick = onOpenBackups,
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
+                        modifier = Modifier.weight(1f)
                     ) {
                         Text("Open Backups")
                     }
@@ -228,16 +210,10 @@ fun FeynmanRecallHubSection(
 
     if (deckBuildResult.isFailure) {
         val err = deckBuildResult.exceptionOrNull()?.message ?: "Unexpected error assembling your recall deck."
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
-            modifier = Modifier.fillMaxWidth()
-        ) {
+        CairnCard(borderColor = style.danger) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp)
                     .semantics { liveRegion = LiveRegionMode.Polite },
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -245,24 +221,21 @@ fun FeynmanRecallHubSection(
                     text = "Recall Studio Recovery",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
+                    color = style.danger,
                     modifier = Modifier.semantics { heading() }
                 )
-                Text(err, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(err, style = MaterialTheme.typography.bodySmall, color = style.text2)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    Button(
+                    CairnPrimaryButton(
                         onClick = { recoveryEpoch += 1 },
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
+                        modifier = Modifier.weight(1f)
                     ) { Text("Retry Recovery") }
-                    OutlinedButton(
+                    CairnSecondaryButton(
                         onClick = {
                             useCustomTopic = true
                             recoveryEpoch += 1
                         },
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
+                        modifier = Modifier.weight(1f)
                     ) { Text("Quick Custom Topic") }
                 }
             }
@@ -270,7 +243,7 @@ fun FeynmanRecallHubSection(
         return
     }
 
-    val (rawDeck, fullDeck, calibration) = deckBuildResult.getOrThrow()
+    val (_, fullDeck, calibration) = deckBuildResult.getOrThrow()
     val statusCounts = remember(fullDeck) { FeynmanEngine.getRecallStatusCounts(fullDeck) }
     val filteredDeck = remember(fullDeck, statusFilter, categoryFilter, searchQuery) {
         FeynmanEngine.filterFeynmanDeck(
@@ -314,66 +287,56 @@ fun FeynmanRecallHubSection(
         }
     }
 
-    // Main Card Container
     SanctuarySectionCard(
         title = "FEYNMAN RECALL STUDIO",
         actionLabel = if (showQuickCapture) "Close Capture" else "+ Capture Topic",
         onAction = { showQuickCapture = !showQuickCapture }
     ) {
-        // Low-Energy Mode Calm Banner
         if (isLowEnergy) {
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.secondaryContainer,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                modifier = Modifier.fillMaxWidth()
+            CairnCard(
+                color = style.emberSoft,
+                borderColor = style.ember.copy(alpha = 0.35f),
+                cornerRadius = style.controlCorner,
+                contentPadding = PaddingValues(12.dp)
             ) {
-                Column(
-                    modifier = Modifier.padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = if (fullDeck.isEmpty()) {
-                            "Low-Energy Recall Queue"
-                        } else {
-                            "Low-Energy Recall Queue (${visibleDeck.size} priority)"
-                        },
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        modifier = Modifier.semantics { heading() }
-                    )
-                    Text(
-                        text = when {
-                            fullDeck.isEmpty() ->
-                                "Calm Low-Energy view active. Capture one concept to start gentle retrieval."
-                            visibleDeck.size == 1 ->
-                                "Showing your single highest-priority topic for calm retrieval. One honest sentence is plenty."
-                            else ->
-                                "Showing the ${visibleDeck.size} highest-priority topics for calm retrieval. One honest sentence is plenty."
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        OutlinedButton(
-                            onClick = { showLowEnergyControls = !showLowEnergyControls },
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
-                        ) {
-                            Text(
-                                if (showLowEnergyControls) "Calm Queue (3)" else "More controls (${fullDeck.size})",
-                                fontSize = 12.sp
-                            )
-                        }
-                        OutlinedButton(
-                            onClick = { viewModel.exitLowEnergyMode() },
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                        ) {
-                            Text("Full Mode", fontSize = 12.sp)
-                        }
+                Text(
+                    text = if (fullDeck.isEmpty()) {
+                        "Low-Energy Recall Queue"
+                    } else {
+                        "Low-Energy Recall Queue (${visibleDeck.size} priority)"
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = style.emberText,
+                    modifier = Modifier.semantics { heading() }
+                )
+                Text(
+                    text = when {
+                        fullDeck.isEmpty() ->
+                            "Calm Low-Energy view active. Capture one concept to start gentle retrieval."
+                        visibleDeck.size == 1 ->
+                            "Showing your single highest-priority topic for calm retrieval. One honest sentence is plenty."
+                        else ->
+                            "Showing the ${visibleDeck.size} highest-priority topics for calm retrieval. One honest sentence is plenty."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = style.text2
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    CairnSecondaryButton(
+                        onClick = { showLowEnergyControls = !showLowEnergyControls },
+                        isActive = showLowEnergyControls,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(
+                            if (showLowEnergyControls) "Calm Queue (3)" else "More controls (${fullDeck.size})",
+                            fontSize = 12.sp
+                        )
+                    }
+                    CairnSecondaryButton(
+                        onClick = { viewModel.exitLowEnergyMode() }
+                    ) {
+                        Text("Full Mode", fontSize = 12.sp)
                     }
                 }
             }
@@ -385,34 +348,24 @@ fun FeynmanRecallHubSection(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            FilterChip(
+            CairnSelectChip(
+                label = if (interleaveDeck) "Interleaved Deck" else "Ordered Deck",
                 selected = interleaveDeck,
                 onClick = { interleaveDeck = !interleaveDeck },
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .semantics {
-                        role = Role.Button
-                        selected = interleaveDeck
-                    },
-                label = { Text(if (interleaveDeck) "Interleaved Deck" else "Ordered Deck", fontSize = 12.sp) }
+                isEmberHighlight = true
             )
-            FilterChip(
+            CairnSelectChip(
+                label = "Quick Custom",
                 selected = useCustomTopic,
                 onClick = {
                     useCustomTopic = !useCustomTopic
                     revealed = false
                     difficulty = null
                 },
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .semantics {
-                        role = Role.Button
-                        selected = useCustomTopic
-                    },
-                label = { Text("Quick Custom", fontSize = 12.sp) }
+                isEmberHighlight = true
             )
             if (nextDueTopic != null) {
-                OutlinedButton(
+                CairnSecondaryButton(
                     onClick = {
                         haptic.performIfEnabled(style.hapticsEnabled, HapticFeedbackType.TextHandleMove)
                         useCustomTopic = false
@@ -423,7 +376,6 @@ fun FeynmanRecallHubSection(
                         confidence = null
                         difficulty = null
                     },
-                    modifier = Modifier.heightIn(min = 48.dp),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                 ) {
                     Text("Next due: ${nextDueTopic.title.take(18)}", fontSize = 12.sp, maxLines = 1)
@@ -431,7 +383,6 @@ fun FeynmanRecallHubSection(
             }
         }
 
-        // Minimal-Friction Quick Capture Form
         if (showQuickCapture) {
             QuickCaptureRecallCard(
                 onCancel = { showQuickCapture = false },
@@ -460,7 +411,6 @@ fun FeynmanRecallHubSection(
             )
         }
 
-        // Custom Quick Topic Inputs
         if (useCustomTopic) {
             OutlinedTextField(
                 value = customTopicTitle,
@@ -483,11 +433,10 @@ fun FeynmanRecallHubSection(
                 Text(
                     text = "Type a custom concept title above to start an immediate retrieval prompt.",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = style.text2
                 )
             }
         } else {
-            // Filters & Search (hidden by default in Low-Energy mode unless expanded)
             if (!isLowEnergy || showLowEnergyControls) {
                 OutlinedTextField(
                     value = searchQuery,
@@ -499,9 +448,8 @@ fun FeynmanRecallHubSection(
 
                 Text(
                     text = "LIFECYCLE FILTER",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = CairnSectionKicker,
+                    color = style.text2,
                     modifier = Modifier.semantics { heading() }
                 )
                 Row(
@@ -513,17 +461,16 @@ fun FeynmanRecallHubSection(
                     RecallStatusFilter.entries.forEach { sf ->
                         val count = statusCounts[sf] ?: 0
                         val isSel = statusFilter == sf
-                        FilterChip(
+                        CairnSelectChip(
+                            label = "${sf.label} ($count)",
                             selected = isSel,
                             onClick = { selectedStatusFilterId = sf.id },
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .semantics {
-                                    role = Role.Tab
-                                    selected = isSel
-                                    stateDescription = "${sf.label}: $count topics"
-                                },
-                            label = { Text("${sf.label} ($count)", fontSize = 12.sp) }
+                            isEmberHighlight = true,
+                            modifier = Modifier.semantics {
+                                role = Role.Tab
+                                selected = isSel
+                                stateDescription = "${sf.label}: $count topics"
+                            }
                         )
                     }
                 }
@@ -536,82 +483,60 @@ fun FeynmanRecallHubSection(
                 ) {
                     RecallCategoryFilter.entries.forEach { cf ->
                         val isSel = categoryFilter == cf
-                        FilterChip(
+                        CairnSelectChip(
+                            label = cf.label,
                             selected = isSel,
                             onClick = { selectedCategoryFilterId = cf.id },
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .semantics {
-                                    role = Role.Tab
-                                    selected = isSel
-                                },
-                            label = { Text(cf.label, fontSize = 12.sp) }
+                            isEmberHighlight = true,
+                            modifier = Modifier.semantics {
+                                role = Role.Tab
+                                selected = isSel
+                            }
                         )
                     }
                 }
             }
 
-            // Deck Topic Switcher or Empty / Filtered-Empty State
             when {
                 fullDeck.isEmpty() -> {
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                    CairnSunkenBox(contentPadding = PaddingValues(14.dp)) {
+                        Text(
+                            text = "No recall topics captured yet",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = style.text,
+                            modifier = Modifier.semantics { heading() }
+                        )
+                        Text(
+                            text = "Capture one concept with just a title to practice explain-in-own-words recall offline.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = style.text2
+                        )
+                        CairnPrimaryButton(
+                            onClick = { showQuickCapture = true },
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text(
-                                text = "No recall topics captured yet",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.semantics { heading() }
-                            )
-                            Text(
-                                text = "Capture one concept with just a title to practice explain-in-own-words recall offline.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Button(
-                                onClick = { showQuickCapture = true },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
-                            ) {
-                                Text("+ Capture First Topic")
-                            }
+                            Text("+ Capture First Topic")
                         }
                     }
                 }
                 visibleDeck.isEmpty() -> {
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                    CairnSunkenBox(contentPadding = PaddingValues(14.dp)) {
+                        Text(
+                            text = "No topics match your current filter",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = style.text
+                        )
+                        CairnSecondaryButton(
+                            onClick = {
+                                selectedStatusFilterId = RecallStatusFilter.ALL.id
+                                selectedCategoryFilterId = RecallCategoryFilter.ALL.id
+                                searchQuery = ""
+                            },
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text(
-                                text = "No topics match your current filter",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold
-                            )
-                            OutlinedButton(
-                                onClick = {
-                                    selectedStatusFilterId = RecallStatusFilter.ALL.id
-                                    selectedCategoryFilterId = RecallCategoryFilter.ALL.id
-                                    searchQuery = ""
-                                },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
-                            ) {
-                                Text("Reset Filters")
-                            }
+                            Text("Reset Filters")
                         }
                     }
                 }
@@ -623,8 +548,9 @@ fun FeynmanRecallHubSection(
                             "Deck (${visibleDeck.size} shown • ${statusCounts[RecallStatusFilter.DUE] ?: 0} due)"
                         },
                         style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        fontFamily = CairnMonoFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text2
                     )
                     Row(
                         modifier = Modifier
@@ -634,7 +560,8 @@ fun FeynmanRecallHubSection(
                     ) {
                         visibleDeck.take(24).forEach { topic ->
                             val isSel = activeTopic?.id == topic.id
-                            FilterChip(
+                            CairnSelectChip(
+                                label = "${topic.emoji} ${topic.title.take(22)} • ${topic.status.shortLabel}",
                                 selected = isSel,
                                 onClick = {
                                     selectedTopicId = topic.id
@@ -644,20 +571,11 @@ fun FeynmanRecallHubSection(
                                     confidence = null
                                     difficulty = null
                                 },
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .semantics {
-                                        role = Role.Tab
-                                        selected = isSel
-                                        stateDescription = "${topic.title}, ${topic.status.label}"
-                                    },
-                                label = {
-                                    Text(
-                                        "${topic.emoji} ${topic.title.take(22)} • ${topic.status.shortLabel}",
-                                        fontSize = 12.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                                isEmberHighlight = true,
+                                modifier = Modifier.semantics {
+                                    role = Role.Tab
+                                    selected = isSel
+                                    stateDescription = "${topic.title}, ${topic.status.label}"
                                 }
                             )
                         }
@@ -673,33 +591,38 @@ fun FeynmanRecallHubSection(
             }
             val statusColor = when (activeTopic.status) {
                 RecallTopicStatus.NEEDS_REVIEW -> statusAlertColor
-                RecallTopicStatus.DUE, RecallTopicStatus.NEWLY_CAPTURED -> MaterialTheme.colorScheme.primary
-                RecallTopicStatus.COMPLETED -> statusPassColor
-                RecallTopicStatus.RECALLED -> statusPassColor
+                RecallTopicStatus.DUE, RecallTopicStatus.NEWLY_CAPTURED -> style.emberText
+                RecallTopicStatus.COMPLETED, RecallTopicStatus.RECALLED -> statusPassColor
                 RecallTopicStatus.LEARNING -> statusWarnColor
             }
 
-            HorizontalDivider()
+            HorizontalDivider(color = style.line)
 
-            // Active Topic Header + Edit + Mark Mastered
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
                         text = "${activeTopic.emoji} ${activeTopic.title}",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
+                        color = style.text,
                         modifier = Modifier.semantics { heading() }
                     )
-                    Text(
-                        text = "${activeTopic.categoryLabel} • ${activeTopic.sourceTypeLabel} • ${activeTopic.status.label}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = statusColor,
-                        fontWeight = FontWeight.SemiBold
-                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        CairnTagBadge(
+                            text = activeTopic.status.label,
+                            tint = statusColor,
+                            border = statusColor.copy(alpha = 0.35f)
+                        )
+                        Text(
+                            text = "${activeTopic.categoryLabel} • ${activeTopic.sourceTypeLabel}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = style.text2
+                        )
+                    }
                 }
                 if (activeTopic.source != "custom") {
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -712,18 +635,17 @@ fun FeynmanRecallHubSection(
                                     contentDescription = "Edit ${activeTopic.title}"
                                 }
                         ) {
-                            Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(CairnIcons.Edit3, contentDescription = null, tint = style.text2, modifier = Modifier.size(18.dp))
                         }
                         if (activeTopic.status != RecallTopicStatus.COMPLETED) {
-                            OutlinedButton(
+                            CairnSecondaryButton(
                                 onClick = {
                                     haptic.performIfEnabled(style.hapticsEnabled, HapticFeedbackType.LongPress)
                                     viewModel.markFeynmanTopicMastered(activeTopic)
                                 },
-                                modifier = Modifier.heightIn(min = 48.dp),
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                             ) {
-                                Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Icon(CairnIcons.Check, contentDescription = null, modifier = Modifier.size(15.dp))
                                 Spacer(Modifier.width(4.dp))
                                 Text("Mastered", fontSize = 11.sp)
                             }
@@ -733,33 +655,31 @@ fun FeynmanRecallHubSection(
             }
 
             // Next-Action Guidance Callout
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = if (guidance.isUrgent) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                border = BorderStroke(1.dp, if (guidance.isUrgent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
-                modifier = Modifier.fillMaxWidth()
+            CairnCard(
+                color = if (guidance.isUrgent) style.emberSoft else style.surfaceSunken,
+                borderColor = if (guidance.isUrgent) style.ember.copy(alpha = 0.45f) else style.line,
+                cornerRadius = style.controlCorner,
+                contentPadding = PaddingValues(12.dp)
             ) {
-                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(
-                        text = guidance.reviewStatusLabel,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = statusColor
-                    )
-                    Text(
-                        text = "Next move: ${guidance.actionLabel}",
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        text = guidance.reason,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                Text(
+                    text = guidance.reviewStatusLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = statusColor
+                )
+                Text(
+                    text = "Next move: ${guidance.actionLabel}",
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = style.text
+                )
+                Text(
+                    text = guidance.reason,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = style.text2
+                )
             }
 
-            // 18 Prompt Modes (Core Recommended + 1-tap Teach-back + Expandable More)
             val coreModes = remember {
                 val teachBack = FeynmanEngine.getFeynmanPromptMode(FeynmanPromptModeId.TEACH_BACK)
                 if (FeynmanEngine.RECOMMENDED_FEYNMAN_MODES.any { it.id == FeynmanPromptModeId.TEACH_BACK }) {
@@ -777,54 +697,42 @@ fun FeynmanRecallHubSection(
             ) {
                 modesToShow.forEach { mode ->
                     val isSel = currentModeId == mode.id
-                    FilterChip(
+                    CairnSelectChip(
+                        label = mode.shortLabel,
                         selected = isSel,
                         onClick = {
                             selectedModeId = mode.id.id
                             revealed = false
                         },
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .semantics {
-                                role = Role.Tab
-                                selected = isSel
-                            },
-                        label = { Text(mode.shortLabel, fontSize = 12.sp) }
+                        isEmberHighlight = true,
+                        modifier = Modifier.semantics {
+                            role = Role.Tab
+                            selected = isSel
+                        }
                     )
                 }
                 if (extraModesCount > 0) {
-                    FilterChip(
+                    CairnSelectChip(
+                        label = if (showMoreModes) "Fewer modes" else "More modes (+$extraModesCount)",
                         selected = showMoreModes,
                         onClick = { showMoreModes = !showMoreModes },
-                        modifier = Modifier.heightIn(min = 48.dp),
-                        label = {
-                            Text(
-                                if (showMoreModes) "Fewer modes" else "More modes (+$extraModesCount)",
-                                fontSize = 12.sp
-                            )
-                        }
+                        isEmberHighlight = true
                     )
                 }
             }
 
             // Retrieval Prompt Card
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = "${currentMode.label} • ${activeTopic.categoryLabel}",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Text(promptText, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
-                    Text("Hint: ${currentMode.hint}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    activeTopic.practicalNote?.let { note ->
-                        Text(note, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                    }
+            CairnSunkenBox(contentPadding = PaddingValues(12.dp)) {
+                Text(
+                    text = "${currentMode.label} • ${activeTopic.categoryLabel}",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = style.emberText
+                )
+                Text(promptText, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = style.text)
+                Text("Hint: ${currentMode.hint}", style = MaterialTheme.typography.labelSmall, color = style.text2)
+                activeTopic.practicalNote?.let { note ->
+                    Text(note, style = MaterialTheme.typography.labelSmall, color = style.emberText)
                 }
             }
 
@@ -832,7 +740,8 @@ fun FeynmanRecallHubSection(
             Text(
                 text = "1. Confidence BEFORE revealing (1 = guessing, 5 = certain)",
                 style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.SemiBold,
+                color = style.text2
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -840,18 +749,18 @@ fun FeynmanRecallHubSection(
             ) {
                 (1..5).forEach { lvl ->
                     val isSel = confidence == lvl
-                    FilterChip(
+                    CairnSelectChip(
+                        label = "$lvl/5",
                         selected = isSel,
                         onClick = { confidence = lvl },
+                        isEmberHighlight = true,
                         modifier = Modifier
                             .weight(1f)
-                            .heightIn(min = 48.dp)
                             .semantics {
                                 role = Role.Button
                                 selected = isSel
                                 contentDescription = "Confidence $lvl out of 5"
-                            },
-                        label = { Text("$lvl/5", fontSize = 12.sp) }
+                            }
                     )
                 }
             }
@@ -872,18 +781,12 @@ fun FeynmanRecallHubSection(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            Button(
+            CairnPrimaryButton(
                 onClick = {
                     haptic.performIfEnabled(style.hapticsEnabled, HapticFeedbackType.TextHandleMove)
                     revealed = true
                 },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                )
+                modifier = Modifier.fillMaxWidth()
             ) {
                 Text(if (revealed) "Refresh Structural Feedback" else "Check & Reveal Reference")
             }
@@ -897,45 +800,40 @@ fun FeynmanRecallHubSection(
                     confidence = confidence
                 )
 
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .semantics { liveRegion = LiveRegionMode.Polite }
+                CairnSunkenBox(
+                    borderColor = style.lineStrong,
+                    contentPadding = PaddingValues(12.dp),
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                 ) {
-                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            text = feedback.referenceBanner,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        feedback.referenceText?.let { ref ->
-                            Text(ref, style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        text = feedback.referenceBanner,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = style.emberText
+                    )
+                    feedback.referenceText?.let { ref ->
+                        Text(ref, style = MaterialTheme.typography.bodySmall, color = style.text)
+                    }
+                    if (!activeTopic.teachBackNote.isNullOrBlank() || !activeTopic.existingExplanation.isNullOrBlank()) {
+                        HorizontalDivider(color = style.line)
+                        activeTopic.existingExplanation?.let { prev ->
+                            Text(
+                                text = "Previous explanation: $prev",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = style.text2
+                            )
                         }
-                        if (!activeTopic.teachBackNote.isNullOrBlank() || !activeTopic.existingExplanation.isNullOrBlank()) {
-                            HorizontalDivider()
-                            activeTopic.existingExplanation?.let { prev ->
-                                Text(
-                                    text = "Previous explanation: $prev",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            activeTopic.teachBackNote?.let { gap ->
-                                Text(
-                                    text = "Saved missing piece note: $gap",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
+                        activeTopic.teachBackNote?.let { gap ->
+                            Text(
+                                text = "Saved missing piece note: $gap",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = style.emberText
+                            )
                         }
-                        Text("Next move: ${feedback.specificMove}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
-                        feedback.confidenceNotice?.let { notice ->
-                            Text(notice, style = MaterialTheme.typography.labelSmall, color = statusWarnColor)
-                        }
+                    }
+                    Text("Next move: ${feedback.specificMove}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = style.text)
+                    feedback.confidenceNotice?.let { notice ->
+                        Text(notice, style = MaterialTheme.typography.labelSmall, color = statusWarnColor)
                     }
                 }
 
@@ -955,11 +853,11 @@ fun FeynmanRecallHubSection(
                     )
                 }
 
-                // Step 3: Difficulty
                 Text(
                     text = "3. How did retrieval feel?",
                     style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.SemiBold,
+                    color = style.text2
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -967,33 +865,33 @@ fun FeynmanRecallHubSection(
                 ) {
                     listOf("hard" to "Hard", "ok" to "Solid / OK", "easy" to "Easy").forEach { (id, lbl) ->
                         val isSel = difficulty == id
-                        FilterChip(
+                        CairnSelectChip(
+                            label = lbl,
                             selected = isSel,
                             onClick = { difficulty = if (difficulty == id) null else id },
+                            isEmberHighlight = true,
                             modifier = Modifier
                                 .weight(1f)
-                                .heightIn(min = 48.dp)
                                 .semantics {
                                     role = Role.Button
                                     selected = isSel
-                                },
-                            label = { Text(lbl, fontSize = 12.sp) }
+                                }
                         )
                     }
                 }
 
-                // Step 4: Save & Schedule Next Review
                 Text(
                     text = "4. Schedule next review & save (+20 XP)",
                     style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.SemiBold,
+                    color = style.text2
                 )
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     FeynmanEngine.SIMPLE_REVIEW_OPTIONS.forEach { opt ->
-                        OutlinedButton(
+                        CairnSecondaryButton(
                             onClick = {
                                 haptic.performIfEnabled(style.hapticsEnabled, HapticFeedbackType.LongPress)
                                 viewModel.recordFeynmanRecallAttempt(
@@ -1015,7 +913,6 @@ fun FeynmanRecallHubSection(
                                     selectedTopicId = nextDueTopic.id
                                 }
                             },
-                            modifier = Modifier.heightIn(min = 48.dp),
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                         ) {
                             Text("${opt.label} (${opt.intervalDays}d)", fontSize = 12.sp)
@@ -1023,9 +920,8 @@ fun FeynmanRecallHubSection(
                     }
                 }
 
-                // Optional 1-tap Time Block scheduling
                 val suggestedSlot = remember(activeTopic.id) { FeynmanEngine.suggestNextRecallStartTime() }
-                OutlinedButton(
+                CairnSecondaryButton(
                     onClick = {
                         viewModel.quickCreateTimeBlock(
                             QuickCreateBlockInput(
@@ -1041,20 +937,17 @@ fun FeynmanRecallHubSection(
                             )
                         )
                     },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Icon(Icons.Default.Schedule, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Icon(CairnIcons.Clock, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("Add 15m Recall Block Today ($suggestedSlot)", fontSize = 12.sp)
                 }
             }
         }
 
-        // Secondary Evidence & Calibration Disclosure (collapsed in Low-Energy mode)
         if (!isLowEnergy || showLowEnergyControls) {
-            HorizontalDivider()
+            HorizontalDivider(color = style.line)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1063,20 +956,19 @@ fun FeynmanRecallHubSection(
                 val calColor = when (calibration.status) {
                     CalibrationStatus.WATCH_ILLUSION_OF_KNOWING -> statusWarnColor
                     CalibrationStatus.WELL_CALIBRATED -> statusPassColor
-                    else -> MaterialTheme.colorScheme.primary
+                    else -> style.emberText
                 }
-                Column(modifier = Modifier.weight(1f)) {
+                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                     Text(
                         text = "METACOGNITIVE CALIBRATION (DUNLOSKY ET AL., 2013)",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
+                        style = CairnSectionKicker,
                         color = calColor
                     )
-                    Text(calibration.guidance, style = MaterialTheme.typography.bodySmall)
+                    Text(calibration.guidance, style = MaterialTheme.typography.bodySmall, color = style.text)
                 }
-                OutlinedButton(
+                CairnSecondaryButton(
                     onClick = { showCalibrationDetails = !showCalibrationDetails },
-                    modifier = Modifier.heightIn(min = 48.dp)
+                    isActive = showCalibrationDetails
                 ) {
                     Text(if (showCalibrationDetails) "Hide Log" else "Recent (${appState.recallAttempts.orEmpty().size})", fontSize = 11.sp)
                 }
@@ -1090,40 +982,35 @@ fun FeynmanRecallHubSection(
                     Text(
                         text = "Complete your first recall attempt to build local calibration history.",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = style.text2
                     )
                 } else {
                     recent.forEach { att ->
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(
-                                    text = "${att.topicTitle} • ${att.modeId.replace('_', ' ')}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = "Confidence ${att.confidence ?: "-"}/5 • Effort: ${att.difficulty ?: "-"} • Next: ${att.nextReviewDate ?: "-"}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
+                        CairnSunkenBox(contentPadding = PaddingValues(10.dp)) {
+                            Text(
+                                text = "${att.topicTitle} • ${att.modeId.replace('_', ' ')}",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = style.text
+                            )
+                            Text(
+                                text = "Confidence ${att.confidence ?: "-"}/5 • Effort: ${att.difficulty ?: "-"} • Next: ${att.nextReviewDate ?: "-"}",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontFamily = CairnMonoFamily,
+                                color = style.text2
+                            )
                         }
                     }
                 }
                 Text(
                     text = "Evidence note: Interleaving distinct concepts strengthens discrimination (Rohrer & Taylor, 2007), while matching confidence with actual recall guards against fluency illusions (Dunlosky et al., 2013).",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = style.text2
                 )
             }
         }
     }
 
-    // In-Place Topic Edit Modal (ID persisted via rememberSaveable across rotation/process death)
     val editingTopic = remember(editingTopicId, fullDeck) {
         editingTopicId?.let { id -> fullDeck.firstOrNull { it.id == id } }
     }
@@ -1155,6 +1042,7 @@ private fun QuickCaptureRecallCard(
     onCancel: () -> Unit,
     onSave: (title: String, categoryId: RecallCaptureCategoryId, reference: String, prompt: String) -> Unit
 ) {
+    val style = LocalSanctuaryStyle.current
     var title by rememberSaveable { mutableStateOf("") }
     var categoryIdRaw by rememberSaveable { mutableStateOf(RecallCaptureCategoryId.CONCEPT.id) }
     var prompt by rememberSaveable { mutableStateOf("") }
@@ -1164,87 +1052,79 @@ private fun QuickCaptureRecallCard(
     val selectedCat = RecallCaptureCategoryId.entries.firstOrNull { it.id == categoryIdRaw }
         ?: RecallCaptureCategoryId.CONCEPT
 
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        modifier = Modifier.fillMaxWidth()
+    CairnSunkenBox(
+        borderColor = style.lineStrong,
+        contentPadding = PaddingValues(14.dp)
     ) {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(
+            text = "QUICK CAPTURE FOR RECALL",
+            style = CairnSectionKicker,
+            color = style.text2,
+            modifier = Modifier.semantics { heading() }
+        )
+        OutlinedTextField(
+            value = title,
+            onValueChange = {
+                title = it
+                validationError = null
+            },
+            label = { Text("Concept title (required)") },
+            isError = validationError != null,
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        validationError?.let { err ->
             Text(
-                text = "QUICK CAPTURE FOR RECALL",
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.semantics { heading() }
+                text = err,
+                color = style.danger,
+                style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
             )
-            OutlinedTextField(
-                value = title,
-                onValueChange = {
-                    title = it
-                    validationError = null
-                },
-                label = { Text("Concept title (required)") },
-                isError = validationError != null,
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-            validationError?.let { err ->
-                Text(
-                    text = err,
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+        }
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            RecallCaptureCategoryId.entries.forEach { cat ->
+                val isSel = cat == selectedCat
+                CairnSelectChip(
+                    label = "${cat.emoji} ${cat.label}",
+                    selected = isSel,
+                    onClick = { categoryIdRaw = cat.id },
+                    isEmberHighlight = true
                 )
             }
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                RecallCaptureCategoryId.entries.forEach { cat ->
-                    val isSel = cat == selectedCat
-                    FilterChip(
-                        selected = isSel,
-                        onClick = { categoryIdRaw = cat.id },
-                        modifier = Modifier.heightIn(min = 48.dp),
-                        label = { Text("${cat.emoji} ${cat.label}", fontSize = 11.sp) }
-                    )
-                }
-            }
-            OutlinedTextField(
-                value = prompt,
-                onValueChange = { prompt = it },
-                label = { Text("Prompt question (optional)") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-            OutlinedTextField(
-                value = reference,
-                onValueChange = { reference = it },
-                label = { Text("Reference explanation (optional)") },
-                minLines = 2,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                OutlinedButton(
-                    onClick = onCancel,
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 48.dp)
-                ) { Text("Cancel") }
-                Button(
-                    onClick = {
-                        val check = FeynmanEngine.validateQuickCaptureInput(title, reference, prompt)
-                        if (!check.valid) {
-                            validationError = check.error
-                        } else {
-                            onSave(title, selectedCat, reference, prompt)
-                        }
-                    },
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 48.dp)
-                ) { Text("Save & Practice") }
-            }
+        }
+        OutlinedTextField(
+            value = prompt,
+            onValueChange = { prompt = it },
+            label = { Text("Prompt question (optional)") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        OutlinedTextField(
+            value = reference,
+            onValueChange = { reference = it },
+            label = { Text("Reference explanation (optional)") },
+            minLines = 2,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            CairnSecondaryButton(
+                onClick = onCancel,
+                modifier = Modifier.weight(1f)
+            ) { Text("Cancel") }
+            CairnPrimaryButton(
+                onClick = {
+                    val check = FeynmanEngine.validateQuickCaptureInput(title, reference, prompt)
+                    if (!check.valid) {
+                        validationError = check.error
+                    } else {
+                        onSave(title, selectedCat, reference, prompt)
+                    }
+                },
+                modifier = Modifier.weight(1f)
+            ) { Text("Save & Practice") }
         }
     }
 }
@@ -1262,6 +1142,7 @@ private fun EditRecallTopicDialog(
         promptOrWhy: String
     ) -> Unit
 ) {
+    val style = LocalSanctuaryStyle.current
     val initialCat = remember(topic.id) {
         when (topic.categoryKey) {
             RecallCategoryFilter.BIAS -> RecallCaptureCategoryId.BIAS
@@ -1285,13 +1166,15 @@ private fun EditRecallTopicDialog(
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            shape = RoundedCornerShape(style.cardCorner),
+            color = style.surfaceRaised,
+            border = BorderStroke(1.dp, style.lineStrong),
+            tonalElevation = 0.dp
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .imePadding()
                     .padding(18.dp)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -1300,6 +1183,7 @@ private fun EditRecallTopicDialog(
                     text = "Edit Recall Topic",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
+                    color = style.text,
                     modifier = Modifier.semantics { heading() }
                 )
                 OutlinedTextField(
@@ -1316,7 +1200,7 @@ private fun EditRecallTopicDialog(
                 validationError?.let { err ->
                     Text(
                         text = err,
-                        color = MaterialTheme.colorScheme.error,
+                        color = style.danger,
                         style = MaterialTheme.typography.labelSmall,
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                     )
@@ -1329,11 +1213,11 @@ private fun EditRecallTopicDialog(
                     ) {
                         RecallCaptureCategoryId.entries.forEach { cat ->
                             val isSel = cat.id == selectedCatId
-                            FilterChip(
+                            CairnSelectChip(
+                                label = "${cat.emoji} ${cat.label}",
                                 selected = isSel,
                                 onClick = { selectedCatId = cat.id },
-                                modifier = Modifier.heightIn(min = 48.dp),
-                                label = { Text("${cat.emoji} ${cat.label}", fontSize = 11.sp) }
+                                isEmberHighlight = true
                             )
                         }
                     }
@@ -1353,11 +1237,11 @@ private fun EditRecallTopicDialog(
                         )
                         learnStackCategoryChoices.forEach { (catId, catLabel) ->
                             val isSel = learnCategory.equals(catId, ignoreCase = true)
-                            FilterChip(
+                            CairnSelectChip(
+                                label = catLabel,
                                 selected = isSel,
                                 onClick = { learnCategory = catId },
-                                modifier = Modifier.heightIn(min = 48.dp),
-                                label = { Text(catLabel, fontSize = 11.sp) }
+                                isEmberHighlight = true
                             )
                         }
                     }
@@ -1383,13 +1267,11 @@ private fun EditRecallTopicDialog(
                 )
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedButton(
+                    CairnSecondaryButton(
                         onClick = onDismiss,
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
+                        modifier = Modifier.weight(1f)
                     ) { Text("Cancel") }
-                    Button(
+                    CairnPrimaryButton(
                         onClick = {
                             val check = FeynmanEngine.validateQuickCaptureInput(title, referenceOrSummary, promptOrWhy)
                             if (!check.valid) {
@@ -1405,9 +1287,7 @@ private fun EditRecallTopicDialog(
                                 )
                             }
                         },
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
+                        modifier = Modifier.weight(1f)
                     ) { Text("Save Changes") }
                 }
             }

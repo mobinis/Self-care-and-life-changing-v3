@@ -1,6 +1,6 @@
-# AI Current State — BloomQuest / Cairn (v3.5.0)
+# AI Current State — Cairn / BloomQuest (v3.5.0)
 
-Last Verified: 2026-12-08 (**NATIVE ANDROID UI TRANSFORMATION COMPLETE MATCHING PREVIEW; ALL 348 WEB TESTS PASS, ALARM LOCK 7/7 OK, COMPILE & LINT PASS**): Replaced the bubbly/cursive native Android Compose typography and shapes with clean editorial typography (`FontFamily.SansSerif` & `FontFamily.Monospace`), exact Preview Ink & Ember theme tokens (`#F8F7F4` ivory bg, `#1E201E` primary, `#E05D38` ember), 14.dp/10.dp corner shapes, redesigned Quick Actions bottom sheet (Universal Quick Add + 8 dual-column cards + 2 utility cards matching Preview), and modernized bottom nav with "Systems" tab and Insights focus allocation donut gauge. All 348 unit tests pass, alarm lock is 7/7 OK, compile_applet and lint_applet pass cleanly with 0 errors.
+Last Verified: 2026-12-08 (**STEP 3 COMPLETE — FOUNDATION, CHROME, MODALS, TODAY & TIME BLOCKING OVERHAULED TO INK & EMBER; STEP 4 IN PROGRESS**)
 
 ---
 
@@ -10,10 +10,9 @@ Last Verified: 2026-12-08 (**NATIVE ANDROID UI TRANSFORMATION COMPLETE MATCHING 
 |---|---|---|
 | **Workspace Path** | `/app/applet` | `CONFIRMED` |
 | **Upstream Repository** | `https://github.com/mobinis/Self-care-and-life-changing-v3.git` | `CONFIRMED` |
-| **Original Audited Commit** | `4acb002a7d874002e7889840411d3874b7ab7e8` (`2026-11-28`, `chore: rebrand to Cairn and update to v3.5.0`) | `CONFIRMED` |
-| **Cleanup Commits Upstream** | `cdbb6f95` (`2026-11-30`) -> **`f97a299eb274408dc26403b63867d92dea617e24`** (`2026-11-30 10:24:19 +0600`, `build: enforce persistent release signing`) | `CONFIRMED` |
 | **Local Workspace `.git` & Signing** | **Absent** (`test -d .git` = `NO_GIT`). Zero `native/local.properties` or `.local-signing/` present. | `CONFIRMED` |
-| **Current Task Stage** | **Native UI & Theme Transformation Complete Matching Preview:** Native Compose codebase has been transformed to match the clean editorial Preview design language without placeholder shells. All underlying ViewModels, Room v4 database, and domain policies remain fully wired. | `CONFIRMED` |
+| **Web Dev Server (`localhost:3000`)** | Dependencies installed; `vite` running on port `3000` (`HTTP/1.1 200 OK`). | `CONFIRMED` |
+| **Container Android Toolchain** | `/opt/android-sdk` and `/usr/lib/jvm` were cleared on container restart and must be reinstalled before running `:app:assembleDebug` / `:app:testDebugUnitTest` / `:app:lintDebug`. | `NEEDS_REINSTALL` |
 
 ---
 
@@ -22,34 +21,28 @@ Last Verified: 2026-12-08 (**NATIVE ANDROID UI TRANSFORMATION COMPLETE MATCHING 
 | Surface | Application ID / Package | Namespace | Version | SDK / Stack |
 |---|---|---|---|---|
 | **Official Native Android (`native/`)** | `io.github.mobinis.cairn` | `com.selfcarehero.nativeapp` (`PROTECTED`) | `versionCode = 36`, `versionName = "3.5.0"` | `minSdk 26`, `compileSdk 36`, `targetSdk 36`; Kotlin 2.0.21 + Compose BOM `2024.12.01` + Room v4 + `state_vault` `STORAGE_VERSION = 25` + isolated `filesDir/cairn_plugins_v1` |
-| **Web PWA & Preview (`src/`)** | `self-care-hero` (`core` preset uses `io.github.mobinis.cairn`) | N/A | `3.5.0` (`STORAGE_VERSION = 25`, isolated `cairn_plugins_v1::`) | React 19, TypeScript 5.7.3, Vite 6, Tailwind CSS v4, `vite-plugin-pwa` (23 precache entries incl. `.bloomplugin`) |
-| **Legacy `app/` (`OPEN-002` staged)** | `com.aistudio.selfcarehero.kzpvqw` | `com.example.selfcarehero` | `25` / `"2.5.0"` | `24 / 35 / 35` Kotlin/Compose WebView host; frozen |
-| **Legacy `android/` (`OPEN-003` frozen)** | `com.bloomquest.app` | `com.bloomquest.app` | `26` / `"3.4.0"` | `22 / 34 / 34` Capacitor 8.6 Java wrapper (frozen, disabled in CI) |
+| **Web PWA & Preview (`src/`)** | `self-care-hero` (`core` preset uses `io.github.mobinis.cairn`) | N/A | `3.5.0` (`STORAGE_VERSION = 25`, isolated `cairn_plugins_v1::`) | React 19, TypeScript 5.7.3, Vite 6, Tailwind CSS v4, `vite-plugin-pwa` |
+| **Legacy `app/` / `android/`** | Frozen / disabled | N/A | Frozen | Untouched |
 
 ---
 
-## 3. Signing, Binaries, Lockfiles, Protected Boundaries & Plugin Status
+## 3. Native UI & Preview Parity Progress (Current Overhaul)
 
-- **Permanent Release Keystore (`OPEN-001` Option B — `CONFIRMED` Absence Locally):**
-  - `/app/applet/.local-signing/` and `native/.local-signing/` are **NOT present** in this container (`CONFIRMED`). Under Rule 5 & Rule 9, **never** regenerate a replacement automatically.
-- **Native Build & APK Deliverables (2026-12-07 Container State):**
-  - **Container Native Toolchain:** `java`, `javac`, `keytool`, `gradle`, `adb`, `apksigner`, `/opt/jdk*`, `/opt/android-sdk*`, and `native/app/build/outputs/apk/debug/app-debug.apk` are ALL currently **absent** in this container (`BLOCKED`).
-  - Historical 2026-12-05 APK builds predated Phases 2a–3c plugin changes; a fresh `:app:testDebugUnitTest`, `:app:lintDebug`, and `:app:assembleDebug` is required on a runner with JDK 17 + Android SDK 36.
-- **Verification Gate Summary (`2026-12-07` After Final Edit):**
-  - **Protected Boundaries:** `npm run verify:alarm-lock` (**`7 / 7` OK**); `sha256sum` across all **21/21** protected native files matches Phase 1 baseline cleanly.
-  - **Web Build & Typecheck:** `npx tsc --noEmit` (**`0` errors**); `npm run build` (**PASS**, `2396` modules, `23` precache entries).
-  - **Static Kotlin & Context Checks:** Python delimiter balance (`0` errors across all 10 Kotlin source/test files), ViewModel/Builder symbol cross-references (`80/80` ViewModel calls & `22/22` `PluginVisualBuilderEngine` calls resolved), 15/15 `docs/plugin-context/*` files valid & synced, `DAILY_CALM_CHECKIN_PACKAGE` & `daily-calm-checkin.bloomplugin` SHA-256 bit-identical.
-  - **Native Gradle / Device / TalkBack / Fresh-AI (`NOT_RUN` / `BLOCKED`):** `:app:testDebugUnitTest` (`#01`–`#64`), `:app:lintDebug`, `:app:assembleDebug`, physical device QA, TalkBack/200% font/dark/high-contrast verification, and Fresh-AI external test remain **`NOT_RUN`** / **`BLOCKED`** here.
-- **Feature & Schema Gate Status:**
-  - **Time Blocking Complete Parity:** Implemented & 100% verified (`2026-12-08` Web PWA Phase 8 parity complete, 348/348 tests passing, Playwright browser verified; re-verification needed alongside Phase 2–3c on Android runner).
-  - **BloomPlugin Phases 2a–3c (`Offline Runtime`, `Export Context`, `Import AI Draft`, `Visual Builder v1`):** **Implemented on disk** (`tests #01–#64`); runtime Gradle/APK/Device/Fresh-AI verification pending `[D-001]`.
-  - **Tiers 2–5 (`Psycho-Cybernetics`, `Second Brain`, `Journal Hub`, `HOME_CARD`/`QUICK_ACTION` contributions, Theme/Font/Anim/Audio packs, Ringtone, Watch Dials) & `OPEN-008` (`v25 -> v26`):** **Strictly `DEFERRED` / `NOT SUPPORTED`**.
+- **User Directive:** Replace the native Android (`Cairn`) UI theme, typography (`Inter` + `JetBrains Mono`), Lucide-style icons, flat Ink & Ember card geometry, navigation chrome, and screen layouts to match the Web **Preview** (`src/` + Chrome Preview screenshots) 1:1 — **without** using a WebView shell. Keep 100% real Jetpack Compose screens wired to `SanctuaryViewModel`, Room v4, and alarm engines. Fix Dark Mode using layered `#0C0C0C` / `#161616` / `#1F1F1F` / `#111111` tokens and accessible `#FF9468` / `#58B87D` / `#E5A93C` / `#E66767` tones. Restyle native-only diagnostics/security views in the same Ink & Ember style, then install JDK 17 + Android SDK and compile/verify the full Debug APK.
+- **Completed (`Steps 1–3`):**
+  - Bundled static `Inter` (`inter_{regular,medium,semibold,bold}.otf`) and `JetBrains Mono` (`jetbrains_mono_{regular,medium,semibold,bold}.ttf`) in `native/app/src/main/res/font/`.
+  - Rebuilt `ui/theme/{Color.kt,Type.kt,ThemePresets.kt,Theme.kt}` & `res/values/{colors.xml,themes.xml}` with full Light & Dark `LocalSanctuaryStyle.current` semantic tokens.
+  - Built shared Ink & Ember components in `ui/components/CairnDesignKit.kt` and 36+ Lucide vector icons in `ui/components/CairnIcons.kt`.
+  - Overhauled `AppShellChrome.kt`, `GlobalModals.kt`, `PinLockScreen.kt`, `MainActivity.kt`, `TodayScreen.kt`, `TodayModals.kt`, `TimeBlockingScreen.kt`, `TimeBlockingWaveAndDial.kt`, `TimeBlockingReviewAndWeek.kt`, and `TimeBlockingModals.kt`.
+- **Remaining (`Steps 4–6`):**
+  - **Step 4 (`IN_PROGRESS`):** Align `InsightsScreen.kt`, `LifeSystemsSection.kt`, `GrowthScreen.kt`, `FeynmanRecallSection.kt`, `GrowthHubBodyAndMindMap.kt`, `MindMapSection.kt`, and `PluginsScreens.kt`.
+  - **Step 5 (`PENDING`):** Align `ReflectScreen.kt`, `UrgeSurfingScreen.kt`, `RemindersScreen.kt`, `SettingsScreen.kt`, `SelfTestSection.kt`, `AlarmHealthCheckSection.kt`, and `OemBatteryGuideDialog.kt`.
+  - **Step 6 (`PENDING`):** Reinstall OpenJDK 17 + Android SDK (`android-36`, `build-tools;36.0.0`, `platform-tools`), run `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, verify `app-debug.apk` with `apksigner`, run `npm run verify:alarm-lock`, and remove `native/local.properties` if created.
 
 ---
 
-## 4. Next Action (`GATE`)
+## 4. Protected Boundaries & Contract Invariants
 
-1. **Awaiting Preview Screenshots (User Turn 9 & 10):** The user has supplied 15 mobile screenshots of the current native app and will attach the Preview screenshots. Once provided, conduct the comprehensive UI/theme/layout overhaul of `native/app/` to align native Compose screens with the clean editorial typography and layout of the preview.
-2. Run `sh native/gradlew -p native testDebugUnitTest lintDebug assembleDebug --no-daemon` on CI (`.github/workflows/native.yml`) or a JDK 17 + Android SDK 36 environment (`[D-001]`).
-3. Install the resulting Debug APK on an Android device/emulator to verify Visual Builder v1 Canvas & Outline parity, TalkBack/a11y, process recreation, Direct Boot, and protected alarms, plus run S9.8 Fresh-AI testing.
-4. Supply offline `.local-signing/cairn-release.keystore` (`DEC-006`) before release signing, and resolve `[D-003]`–`[D-006]` / `OPEN-008` before starting Phase 4–6.
+- **Never Modify:** `native/.../alarms/*`, `DirectBootAlarmCodec.kt`, `native/.../data/*`, `native/app/schemas/*`, `AndroidManifest.xml`, `native/app/build.gradle.kts`, `.local-signing/`, `src/types/index.ts`, or the 7 Web alarm-locked files.
+- **UI Contract Rules:** Zero `Color.White`, `Color.Black`, `Color(0x`, or `FontWeight.Black` outside `ui/theme/`. Preserve all token assertions enforced by `WholeAppPolishContractTest.kt` and `NativeIdentityContractTest.kt`.
+- **Always Run Gradle From `/app/applet/native`:** `ANDROID_HOME=/opt/android-sdk JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64 /app/applet/native/gradlew -p /app/applet/native <tasks> --no-daemon --console=plain`.

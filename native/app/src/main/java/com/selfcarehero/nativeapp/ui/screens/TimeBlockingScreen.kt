@@ -26,32 +26,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Alarm
-import androidx.compose.material.icons.filled.AutoFixHigh
-import androidx.compose.material.icons.filled.BatterySaver
-import androidx.compose.material.icons.filled.Bedtime
-import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.WarningAmber
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -67,12 +46,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -87,23 +64,32 @@ import com.selfcarehero.nativeapp.domain.CircadianConfig
 import com.selfcarehero.nativeapp.domain.CircadianPhase
 import com.selfcarehero.nativeapp.domain.CircadianSleepEngine
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
+import com.selfcarehero.nativeapp.domain.RescheduleTarget
 import com.selfcarehero.nativeapp.domain.TimeBlockLifecycleEngine
 import com.selfcarehero.nativeapp.domain.TimeBlockTask
 import com.selfcarehero.nativeapp.domain.TimeBlockingAnalytics
 import com.selfcarehero.nativeapp.domain.TimeBlockingEngine
 import com.selfcarehero.nativeapp.domain.TimeBlockingMode
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
+import com.selfcarehero.nativeapp.ui.components.CairnCard
+import com.selfcarehero.nativeapp.ui.components.CairnIcons
+import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
+import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
+import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
+import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
+import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
 import com.selfcarehero.nativeapp.ui.theme.CairnInkLight
+import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
 import com.selfcarehero.nativeapp.ui.theme.CairnPaperDarkInk
-import com.selfcarehero.nativeapp.ui.theme.CairnStatusWarn
-import com.selfcarehero.nativeapp.ui.theme.CairnTimeAlertRed
+import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
+import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import com.selfcarehero.nativeapp.ui.theme.parseHexColorOrNull
-import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.YearMonth
 import kotlin.math.max
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -111,26 +97,25 @@ fun TimeBlockingScreen(
     viewModel: SanctuaryViewModel,
     modifier: Modifier = Modifier
 ) {
+    val style = LocalSanctuaryStyle.current
     val appState by viewModel.appState.collectAsState()
     val isStateLoading by viewModel.isStateLoading.collectAsState()
     val stateLoadError by viewModel.stateLoadError.collectAsState()
     val today = remember { DateTimeUtils.todayStr() }
     var selectedDate by rememberSaveable { mutableStateOf(today) }
-    var mainTab by rememberSaveable { mutableStateOf("now") } // now | plan | review
+    var mainTab by rememberSaveable { mutableStateOf("now") }
     val activeMode = remember(mainTab) { TimeBlockLifecycleEngine.normalizeMode(mainTab) }
     var timelineStyle by rememberSaveable(appState.activeTimeBlockingViewStyle) {
-        mutableStateOf(appState.activeTimeBlockingViewStyle ?: "stream") // stream | grid | stack | cards | 3day | month | schedule
+        mutableStateOf(appState.activeTimeBlockingViewStyle ?: "stream")
     }
     var categoryFilter by rememberSaveable { mutableStateOf("all") }
     var showCategoryFilterStrip by rememberSaveable { mutableStateOf(false) }
 
-    // Search & filters
     var agendaQuery by rememberSaveable { mutableStateOf("") }
     var agendaStatus by rememberSaveable { mutableStateOf("all") }
     var backlogQuery by rememberSaveable { mutableStateOf("") }
     var showIdeasDrawer by rememberSaveable { mutableStateOf(false) }
 
-    // Live device clock minutes (auto-ticks every 30s)
     var currentMinutes by remember { mutableIntStateOf(LocalTime.now().let { it.hour * 60 + it.minute }) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -139,7 +124,6 @@ fun TimeBlockingScreen(
         }
     }
 
-    // Modal & transient recovery states
     var editingBlock by remember { mutableStateOf<TimeBlockTask?>(null) }
     var showBlockDialog by remember { mutableStateOf(false) }
     var createDefaultTime by remember { mutableStateOf("09:00") }
@@ -152,7 +136,6 @@ fun TimeBlockingScreen(
     var showShutdownDialog by remember { mutableStateOf(false) }
     var showScheduleSettings by remember { mutableStateOf(false) }
 
-    // Day-session journal sync
     val existingNote = remember(selectedDate, appState.timeBlockingDaySessions, appState.jr) {
         appState.timeBlockingDaySessions.orEmpty()[selectedDate]?.wholeSessionNote
             ?: appState.jr.firstOrNull { it.timeBlockingSessionDate == selectedDate || it.d == selectedDate }?.t
@@ -193,7 +176,7 @@ fun TimeBlockingScreen(
         if (categoryFilter == "all") tbState.tasks else tbState.tasks.filter { it.category == categoryFilter }
     }
     var selectedCanvas by rememberSaveable(tbState.settings.preferredCanvasMode) {
-        mutableStateOf(tbState.settings.preferredCanvasMode ?: "wave") // wave | dial | grid
+        mutableStateOf(tbState.settings.preferredCanvasMode ?: "wave")
     }
     val hierarchicalResult = remember(filteredAllTasks, selectedDate, currentMinutes, today, isLowEnergy, tbState.settings) {
         runCatching {
@@ -221,10 +204,7 @@ fun TimeBlockingScreen(
         }.getOrNull()
     }
     val dayOverview = remember(tbState, selectedDate) {
-        TimeBlockingAnalytics.computeDayTimeSpentOverview(
-            tbState = tbState,
-            dateStr = selectedDate
-        )
+        TimeBlockingAnalytics.computeDayTimeSpentOverview(tbState = tbState, dateStr = selectedDate)
     }
     val allocationSegments = remember(tbState, selectedDate, appState.circadianConfig) {
         val cfg = appState.circadianConfig ?: CircadianConfig()
@@ -236,10 +216,7 @@ fun TimeBlockingScreen(
         )
     }
     val weeklyOverview = remember(tbState, selectedDate) {
-        TimeBlockingAnalytics.computeWeeklyTimeOverview(
-            tbState = tbState,
-            anchorDateStr = selectedDate
-        )
+        TimeBlockingAnalytics.computeWeeklyTimeOverview(tbState = tbState, anchorDateStr = selectedDate)
     }
     val circadianConfig = appState.circadianConfig ?: CircadianConfig()
     val circadianStatus = remember(currentMinutes, circadianConfig) {
@@ -269,25 +246,22 @@ fun TimeBlockingScreen(
     }
 
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        modifier = modifier
+            .fillMaxSize()
+            .background(style.bg),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 104.dp),
+        verticalArrangement = Arrangement.spacedBy(style.listSpacing)
     ) {
-        // 0. Loading / Error / Recovery / Undo States
         if (isStateLoading && appState.timeBlocks == null) {
             item {
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                ) {
+                CairnCard {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.5.dp)
-                        Text("Loading offline schedule state...", style = MaterialTheme.typography.bodyMedium)
+                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = style.ember)
+                        Text("Loading offline schedule state...", style = MaterialTheme.typography.bodyMedium, color = style.text)
                     }
                 }
             }
@@ -296,32 +270,31 @@ fun TimeBlockingScreen(
         if (stateLoadError != null || hierarchicalResult.isFailure) {
             val errMsg = stateLoadError ?: hierarchicalResult.exceptionOrNull()?.message ?: "Unable to render timeline state."
             item {
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = MaterialTheme.colorScheme.errorContainer,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error)
+                CairnCard(
+                    color = style.dangerSoft,
+                    borderColor = style.danger.copy(alpha = 0.45f)
                 ) {
-                    Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(Icons.Default.WarningAmber, contentDescription = null, tint = MaterialTheme.colorScheme.error)
-                            Text("Schedule Recovery Needed", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onErrorContainer)
-                        }
-                        Text(errMsg, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onErrorContainer)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(
-                                onClick = { viewModel.retryLoadState() },
-                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                            ) { Text("Retry") }
-                            OutlinedButton(
-                                onClick = {
-                                    selectedDate = today
-                                    categoryFilter = "all"
-                                    agendaQuery = ""
-                                    backlogQuery = ""
-                                },
-                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                            ) { Text("Reset View") }
-                        }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(CairnIcons.AlertTriangle, contentDescription = null, tint = style.danger, modifier = Modifier.size(18.dp))
+                        Text("Schedule Recovery Needed", fontWeight = FontWeight.SemiBold, color = style.text)
+                    }
+                    Text(errMsg, style = MaterialTheme.typography.bodySmall, color = style.text2)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CairnPrimaryButton(
+                            onClick = { viewModel.retryLoadState() },
+                            containerColor = style.danger,
+                            contentColor = style.onEmber,
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Retry", style = MaterialTheme.typography.labelMedium) }
+                        CairnSecondaryButton(
+                            onClick = {
+                                selectedDate = today
+                                categoryFilter = "all"
+                                agendaQuery = ""
+                                backlogQuery = ""
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Reset View", style = MaterialTheme.typography.labelMedium) }
                     }
                 }
             }
@@ -330,230 +303,212 @@ fun TimeBlockingScreen(
         if (deletedUndoBlock != null) {
             item {
                 val undoTarget = deletedUndoBlock!!
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                ) {
+                CairnCard(color = style.surfaceSunken, borderColor = style.lineStrong) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
                             text = "Removed '${undoTarget.title}'",
                             style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = FontWeight.Medium,
+                            color = style.text,
                             modifier = Modifier.weight(1f)
                         )
-                        Button(
+                        CairnPrimaryButton(
                             onClick = {
                                 viewModel.saveTimeBlock(undoTarget)
                                 deletedUndoBlock = null
-                            },
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        ) { Text("Undo") }
+                            }
+                        ) { Text("Undo", style = MaterialTheme.typography.labelMedium) }
                     }
                 }
             }
         }
 
-        // 1. Calm Header: Date Navigator + Live Clock + Schedule Window Settings + Quiet Summary
+        // 1. Calm Header: Date Navigator + Live Clock + Settings + Low-Energy/Filter
         item {
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-            ) {
-                Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                            IconButton(
-                                onClick = { selectedDate = DateTimeUtils.addDays(selectedDate, -1) },
-                                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                            ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Previous Day") }
-                            Column {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Text(
-                                        DateTimeUtils.getDayLabel(selectedDate),
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.semantics { heading() }
-                                    )
-                                    if (selectedDate == today) {
-                                        Surface(shape = RoundedCornerShape(6.dp), color = MaterialTheme.colorScheme.primaryContainer) {
-                                            Text(
-                                                "TODAY",
-                                                fontSize = 9.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                            )
-                                        }
-                                    }
-                                }
-                                Text(selectedDate, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            IconButton(
-                                onClick = { selectedDate = DateTimeUtils.addDays(selectedDate, 1) },
-                                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                            ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Next Day") }
+            CairnCard {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        IconButton(
+                            onClick = { selectedDate = DateTimeUtils.addDays(selectedDate, -1) },
+                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                        ) {
+                            Icon(CairnIcons.ChevronLeft, contentDescription = "Previous Day", tint = style.text, modifier = Modifier.size(18.dp))
                         }
-
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            if (selectedDate != today) {
-                                OutlinedButton(
-                                    onClick = { selectedDate = today },
-                                    modifier = Modifier.heightIn(min = 48.dp),
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                                ) { Text("Today", fontSize = 11.sp) }
-                            }
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .clickable {
-                                        currentMinutes = LocalTime.now().let { it.hour * 60 + it.minute }
-                                        viewModel.showToast("Clock synced & timeline sorted")
-                                    }
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Icon(Icons.Default.Refresh, contentDescription = "Sync Clock", modifier = Modifier.size(13.dp))
-                                    Text(
-                                        DateTimeUtils.formatMinutesToTime(currentMinutes),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold
-                                    )
+                        Column {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(
+                                    DateTimeUtils.getDayLabel(selectedDate),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = style.text,
+                                    modifier = Modifier.semantics { heading() }
+                                )
+                                if (selectedDate == today) {
+                                    CairnTagBadge(text = "TODAY", isEmber = true)
                                 }
                             }
-                            IconButton(
-                                onClick = { showScheduleSettings = true },
-                                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                            ) {
-                                Icon(Icons.Default.Tune, contentDescription = "Schedule Window & Tracking")
-                            }
+                            Text(
+                                selectedDate,
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                                color = style.text2
+                            )
+                        }
+                        IconButton(
+                            onClick = { selectedDate = DateTimeUtils.addDays(selectedDate, 1) },
+                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                        ) {
+                            Icon(CairnIcons.ChevronRight, contentDescription = "Next Day", tint = style.text, modifier = Modifier.size(18.dp))
                         }
                     }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "${metrics.completedTasks}/${metrics.scheduledTasks} blocks · ${metrics.completedHours}/${metrics.estimatedHours}h planned",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            FilterChip(
-                                selected = isLowEnergy,
-                                onClick = { viewModel.toggleLowEnergy() },
-                                leadingIcon = { Icon(Icons.Default.BatterySaver, contentDescription = null, modifier = Modifier.size(15.dp)) },
-                                label = { Text(if (isLowEnergy) "Low-Energy ON" else "Low-Energy", fontSize = 11.sp) },
-                                modifier = Modifier.heightIn(min = 48.dp)
-                            )
-                            if (activeMode != TimeBlockingMode.REVIEW) {
-                                FilterChip(
-                                    selected = showCategoryFilterStrip || categoryFilter != "all",
-                                    onClick = { showCategoryFilterStrip = !showCategoryFilterStrip },
-                                    label = {
-                                        Text(
-                                            if (categoryFilter == "all") "Filter" else (categoryMap[categoryFilter]?.name ?: "Filtered"),
-                                            fontSize = 11.sp
-                                        )
-                                    },
-                                    modifier = Modifier.heightIn(min = 48.dp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (selectedDate != today) {
+                            CairnSecondaryButton(
+                                onClick = { selectedDate = today },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                            ) { Text("Today", style = MaterialTheme.typography.labelSmall) }
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(style.smallCorner),
+                            color = style.emberSoft,
+                            border = BorderStroke(1.dp, style.ember.copy(alpha = 0.35f)),
+                            tonalElevation = 0.dp,
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .clickable {
+                                    currentMinutes = LocalTime.now().let { it.hour * 60 + it.minute }
+                                    viewModel.showToast("Clock synced & timeline sorted")
+                                }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(CairnIcons.RefreshCw, contentDescription = "Sync Clock", tint = style.emberText, modifier = Modifier.size(13.dp))
+                                Text(
+                                    DateTimeUtils.formatMinutesToTime(currentMinutes),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = style.emberText
                                 )
                             }
                         }
+                        IconButton(
+                            onClick = { showScheduleSettings = true },
+                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                        ) {
+                            Icon(CairnIcons.SlidersHorizontal, contentDescription = "Schedule Window & Tracking", tint = style.text2, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "${metrics.completedTasks}/${metrics.scheduledTasks} blocks · ${metrics.completedHours}/${metrics.estimatedHours}h planned",
+                        style = MaterialTheme.typography.labelMedium.copy(fontFamily = CairnMonoFamily),
+                        color = style.text2,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        CairnSelectChip(
+                            label = if (isLowEnergy) "Low-Energy ON" else "Low-Energy",
+                            selected = isLowEnergy,
+                            onClick = { viewModel.toggleLowEnergy() },
+                            icon = CairnIcons.Zap,
+                            isEmberHighlight = true
+                        )
+                        if (activeMode != TimeBlockingMode.REVIEW) {
+                            CairnSelectChip(
+                                label = if (categoryFilter == "all") "Filter" else (categoryMap[categoryFilter]?.name ?: "Filtered"),
+                                selected = showCategoryFilterStrip || categoryFilter != "all",
+                                onClick = { showCategoryFilterStrip = !showCategoryFilterStrip }
+                            )
+                        }
                     }
                 }
             }
         }
 
-        // 2. 3-Mode Information Architecture Switcher (Now | Plan | Review) & Collapsible Category Filter
+        // 2. 3-Mode Switcher (Now | Plan | Review)
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                ) {
-                    Column(modifier = Modifier.fillMaxWidth().padding(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            TimeBlockingMode.entries.forEach { mode ->
-                                val isSelected = activeMode == mode
-                                Surface(
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .heightIn(min = 48.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .clickable { mainTab = mode.id }
-                                        .semantics {
-                                            role = Role.Tab
-                                            selected = isSelected
-                                        }
-                                ) {
-                                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp)) {
-                                        Text(
-                                            text = mode.label,
-                                            style = MaterialTheme.typography.labelLarge,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
+                CairnCard(contentPadding = PaddingValues(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        TimeBlockingMode.entries.forEach { mode ->
+                            val isSelected = activeMode == mode
+                            Surface(
+                                shape = RoundedCornerShape(style.controlCorner),
+                                color = if (isSelected) style.primary else style.surfaceSunken,
+                                tonalElevation = 0.dp,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .clip(RoundedCornerShape(style.controlCorner))
+                                    .clickable { mainTab = mode.id }
+                                    .semantics {
+                                        role = Role.Tab
+                                        selected = isSelected
                                     }
+                            ) {
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp)) {
+                                    Text(
+                                        text = mode.label,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (isSelected) style.onPrimary else style.text2
+                                    )
                                 }
                             }
                         }
-                        val modeSubtitle = when (activeMode) {
-                            TimeBlockingMode.NOW -> "Now-first Practice Rail · One focal action at a time"
-                            TimeBlockingMode.PLAN -> "Flexible Day Rail · Shape today without pressure"
-                            TimeBlockingMode.REVIEW -> "Honest Review Ledger · Planned vs. what actually happened"
-                        }
-                        Text(
-                            text = modeSubtitle,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                        )
                     }
+                    val modeSubtitle = when (activeMode) {
+                        TimeBlockingMode.NOW -> "Now-first Practice Rail · One focal action at a time"
+                        TimeBlockingMode.PLAN -> "Flexible Day Rail · Shape today without pressure"
+                        TimeBlockingMode.REVIEW -> "Honest Review Ledger · Planned vs. what actually happened"
+                    }
+                    Text(
+                        text = modeSubtitle,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = style.text2,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
                 }
 
                 if ((showCategoryFilterStrip || categoryFilter != "all") && activeMode != TimeBlockingMode.REVIEW) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        FilterChip(
+                        CairnSelectChip(
+                            label = "All Categories",
                             selected = categoryFilter == "all",
-                            onClick = { categoryFilter = "all" },
-                            label = { Text("All Categories", fontSize = 11.sp) },
-                            modifier = Modifier.heightIn(min = 48.dp)
+                            onClick = { categoryFilter = "all" }
                         )
                         tbState.categories.filter { it.isArchived != true }.forEach { cat ->
-                            FilterChip(
+                            CairnSelectChip(
+                                label = "${cat.icon} ${cat.name}",
                                 selected = categoryFilter == cat.id,
-                                onClick = { categoryFilter = cat.id },
-                                label = { Text("${cat.icon} ${cat.name}", fontSize = 11.sp) },
-                                modifier = Modifier.heightIn(min = 48.dp)
+                                onClick = { categoryFilter = cat.id }
                             )
                         }
                     }
@@ -561,7 +516,7 @@ fun TimeBlockingScreen(
             }
         }
 
-        // 3. Main Mode Body (Now | Plan | Review)
+        // 3. Mode Body
         when (activeMode) {
             TimeBlockingMode.NOW -> {
                 val timeline = hierarchicalResult.getOrNull()
@@ -575,9 +530,7 @@ fun TimeBlockingScreen(
                             categoryFilter = categoryFilter,
                             onClearCategoryFilter = { categoryFilter = "all" },
                             onToggleLowEnergy = { viewModel.toggleLowEnergy() },
-                            onQuickCreate = { input ->
-                                viewModel.quickCreateTimeBlock(input, currentMinutes)
-                            },
+                            onQuickCreate = { input -> viewModel.quickCreateTimeBlock(input, currentMinutes) },
                             onStartBlock = { blockId -> viewModel.startTimeBlock(blockId) },
                             onPauseBlock = { blockId -> viewModel.pauseTimeBlock(blockId) },
                             onResumeBlock = { blockId -> viewModel.resumeTimeBlock(blockId) },
@@ -585,13 +538,13 @@ fun TimeBlockingScreen(
                             onSkipBlock = { blockId -> viewModel.skipTimeBlock(blockId) },
                             onRescheduleBlock = { blockId, target ->
                                 val adjustedTarget = when (target) {
-                                    is com.selfcarehero.nativeapp.domain.RescheduleTarget.NextFree -> target.copy(
+                                    is RescheduleTarget.NextFree -> target.copy(
                                         nowMinutes = currentMinutes,
                                         todayStr = today,
                                         startHour = tbState.settings.startHour,
                                         endHour = tbState.settings.endHour
                                     )
-                                    is com.selfcarehero.nativeapp.domain.RescheduleTarget.Recover15m -> target.copy(
+                                    is RescheduleTarget.Recover15m -> target.copy(
                                         todayStr = today,
                                         nowMinutes = currentMinutes
                                     )
@@ -652,45 +605,32 @@ fun TimeBlockingScreen(
             TimeBlockingMode.PLAN -> {
                 if (circadianConfig.enabled) {
                     item {
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = if (circadianStatus.phase == CircadianPhase.CAFFEINE_CUTOFF) {
-                                MaterialTheme.colorScheme.secondaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.surfaceVariant
-                            },
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                        CairnCard(
+                            color = if (circadianStatus.phase == CircadianPhase.CAFFEINE_CUTOFF) style.emberSoft else style.surfaceSunken
                         ) {
-                            Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text(
-                                    "CIRCADIAN PHASE (${circadianStatus.currentTimeStr}) • ${circadianStatus.label}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                                Text(circadianStatus.recommendation, style = MaterialTheme.typography.bodySmall)
-                            }
+                            Text(
+                                "CIRCADIAN PHASE (${circadianStatus.currentTimeStr}) · ${circadianStatus.label}",
+                                style = CairnSectionKicker.copy(fontFamily = CairnMonoFamily),
+                                color = style.emberText
+                            )
+                            Text(circadianStatus.recommendation, style = MaterialTheme.typography.bodySmall, color = style.text2)
                         }
                     }
                 }
 
                 if (cognitiveLoad.ericssonCeilingExceeded || cognitiveLoad.lowBufferWarning) {
                     item {
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = MaterialTheme.colorScheme.secondaryContainer,
-                            border = BorderStroke(1.dp, CairnStatusWarn)
+                        CairnCard(
+                            color = style.warnSoft,
+                            borderColor = style.warn.copy(alpha = 0.45f)
                         ) {
-                            Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(
-                                    "COGNITIVE LOAD GUARDRAIL · ${cognitiveLoad.deepWorkMinutes}m Deep Work · ${cognitiveLoad.bufferPercent}% Buffer",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = CairnStatusWarn
-                                )
-                                cognitiveLoad.warnings.forEach { warn ->
-                                    Text(warn, style = MaterialTheme.typography.bodySmall)
-                                }
+                            Text(
+                                "COGNITIVE LOAD GUARDRAIL · ${cognitiveLoad.deepWorkMinutes}m Deep Work · ${cognitiveLoad.bufferPercent}% Buffer",
+                                style = CairnSectionKicker,
+                                color = style.warn
+                            )
+                            cognitiveLoad.warnings.forEach { warn ->
+                                Text(warn, style = MaterialTheme.typography.bodySmall, color = style.text2)
                             }
                         }
                     }
@@ -714,13 +654,13 @@ fun TimeBlockingScreen(
                             onSkipBlock = { blockId -> viewModel.skipTimeBlock(blockId) },
                             onRescheduleBlock = { blockId, target ->
                                 val adjustedTarget = when (target) {
-                                    is com.selfcarehero.nativeapp.domain.RescheduleTarget.NextFree -> target.copy(
+                                    is RescheduleTarget.NextFree -> target.copy(
                                         nowMinutes = currentMinutes,
                                         todayStr = today,
                                         startHour = tbState.settings.startHour,
                                         endHour = tbState.settings.endHour
                                     )
-                                    is com.selfcarehero.nativeapp.domain.RescheduleTarget.Recover15m -> target.copy(
+                                    is RescheduleTarget.Recover15m -> target.copy(
                                         todayStr = today,
                                         nowMinutes = currentMinutes
                                     )
@@ -761,7 +701,9 @@ fun TimeBlockingScreen(
                             visualViewsContent = {
                                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Row(
-                                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .horizontalScroll(rememberScrollState()),
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
                                         listOf(
@@ -773,11 +715,10 @@ fun TimeBlockingScreen(
                                             "month" to "Month",
                                             "schedule" to "Schedule"
                                         ).forEach { (id, label) ->
-                                            FilterChip(
+                                            CairnSelectChip(
+                                                label = label,
                                                 selected = timelineStyle == id,
-                                                onClick = { timelineStyle = id },
-                                                label = { Text(label, fontSize = 11.sp) },
-                                                modifier = Modifier.heightIn(min = 48.dp)
+                                                onClick = { timelineStyle = id }
                                             )
                                         }
                                     }
@@ -802,7 +743,7 @@ fun TimeBlockingScreen(
                                         )
                                         "stream" -> SanctuarySectionCard(title = "CHRONO STREAM & FREE GAPS") {
                                             if (timelineTasks.isEmpty()) {
-                                                Text("No blocks scheduled on timeline.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                Text("No blocks scheduled on timeline.", style = MaterialTheme.typography.bodySmall, color = style.text2)
                                             }
                                             timelineTasks.forEach { block ->
                                                 TimeBlockRowCard(
@@ -823,20 +764,28 @@ fun TimeBlockingScreen(
                                                 )
                                             }
                                             if (dayGaps.isNotEmpty()) {
-                                                HorizontalDivider()
-                                                Text("OPEN SLOTS (${dayGaps.size})", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                                HorizontalDivider(thickness = 1.dp, color = style.line)
+                                                Text("OPEN SLOTS (${dayGaps.size})", style = CairnSectionKicker, color = style.text2)
                                                 dayGaps.take(5).forEach { gap ->
                                                     Row(
-                                                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable {
-                                                            editingBlock = null
-                                                            createDefaultTime = gap.startTime
-                                                            showBlockDialog = true
-                                                        }.padding(vertical = 8.dp),
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .heightIn(min = 48.dp)
+                                                            .clickable {
+                                                                editingBlock = null
+                                                                createDefaultTime = gap.startTime
+                                                                showBlockDialog = true
+                                                            }
+                                                            .padding(vertical = 8.dp),
                                                         horizontalArrangement = Arrangement.SpaceBetween,
                                                         verticalAlignment = Alignment.CenterVertically
                                                     ) {
-                                                        Text("${gap.startTime}–${gap.endTime} (${gap.durationMinutes}m free)", style = MaterialTheme.typography.bodySmall)
-                                                        Text("+ Fill", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                                                        Text(
+                                                            "${gap.startTime}–${gap.endTime} (${gap.durationMinutes}m free)",
+                                                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = CairnMonoFamily),
+                                                            color = style.text
+                                                        )
+                                                        Text("+ Fill", style = MaterialTheme.typography.labelSmall, color = style.emberText, fontWeight = FontWeight.Medium)
                                                     }
                                                 }
                                             }
@@ -855,7 +804,7 @@ fun TimeBlockingScreen(
                                         )
                                         else -> SanctuarySectionCard(title = if (timelineStyle == "stack") "PHONE STACK (${timelineTasks.size})" else "EXECUTION CARDS (${timelineTasks.size})") {
                                             if (timelineTasks.isEmpty()) {
-                                                Text("Tap '+ Add Block' to add blocks to your day.", style = MaterialTheme.typography.bodySmall)
+                                                Text("Tap '+ Add Block' to add blocks to your day.", style = MaterialTheme.typography.bodySmall, color = style.text2)
                                             } else {
                                                 timelineTasks.forEach { block ->
                                                     TimeBlockRowCard(
@@ -894,10 +843,10 @@ fun TimeBlockingScreen(
                             Text(
                                 text = "Pull quick time blocks directly from your Goals, Books, Videos, or Reflect notes.",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = style.text2
                             )
                         } else if (crossAppIdeas.isEmpty()) {
-                            Text("Add active Goals, Books, Videos, or Journal entries to pull quick blocks here.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Add active Goals, Books, Videos, or Journal entries to pull quick blocks here.", style = MaterialTheme.typography.bodySmall, color = style.text2)
                         } else {
                             crossAppIdeas.take(8).forEach { idea ->
                                 IdeaPullRow("${idea.source.uppercase()}: ${idea.title}", idea.suggestedMinutes) {
@@ -1080,6 +1029,7 @@ private fun GoogleCalendarGridCompose(
     onQuickCreateAtTime: (String) -> Unit,
     onStartFocus: (TimeBlockTask) -> Unit
 ) {
+    val style = LocalSanctuaryStyle.current
     val hourHeight = 62.dp
     val totalHeight = hourHeight * (endHour - startHour + 1)
     val density = LocalDensity.current
@@ -1087,142 +1037,136 @@ private fun GoogleCalendarGridCompose(
         TimeBlockingEngine.computeGoogleCalendarGridBlocks(tasks, selectedDate, startHour)
     }
 
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-    ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("GOOGLE-STYLE HOURLY GRID", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("${layoutBlocks.size} blocks • Tap slot to add", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    CairnCard(contentPadding = PaddingValues(12.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("HOURLY GRID", style = CairnSectionKicker, color = style.text2)
+            Text("${layoutBlocks.size} blocks · Tap slot to add", style = MaterialTheme.typography.labelSmall, color = style.text2)
+        }
+
+        Row(modifier = Modifier.fillMaxWidth().height(totalHeight)) {
+            Column(modifier = Modifier.width(46.dp)) {
+                for (h in startHour..endHour) {
+                    val lbl = when {
+                        h == 0 -> "12a"
+                        h < 12 -> "${h}a"
+                        h == 12 -> "12p"
+                        else -> "${h - 12}p"
+                    }
+                    Box(modifier = Modifier.height(hourHeight).fillMaxWidth(), contentAlignment = Alignment.TopEnd) {
+                        Text(lbl, fontSize = 10.sp, fontFamily = CairnMonoFamily, color = style.text2, modifier = Modifier.padding(end = 6.dp, top = 2.dp))
+                    }
+                }
             }
 
-            Row(modifier = Modifier.fillMaxWidth().height(totalHeight)) {
-                // Time Gutter
-                Column(modifier = Modifier.width(46.dp)) {
-                    for (h in startHour..endHour) {
-                        val lbl = when {
-                            h == 0 -> "12a"
-                            h < 12 -> "${h}a"
-                            h == 12 -> "12p"
-                            else -> "${h - 12}p"
+            BoxWithConstraints(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(totalHeight)
+                    .clip(RoundedCornerShape(style.controlCorner))
+                    .background(style.surfaceSunken)
+                    .pointerInput(selectedDate) {
+                        detectTapGestures { offset ->
+                            val hourPx = with(density) { hourHeight.toPx() }
+                            val clickedTotalMins = startHour * 60 + ((offset.y / hourPx) * 60f).roundToInt()
+                            val rounded15 = ((clickedTotalMins / 15) * 15).coerceIn(startHour * 60, endHour * 60)
+                            onQuickCreateAtTime(DateTimeUtils.formatMinutesToTime(rounded15))
                         }
-                        Box(modifier = Modifier.height(hourHeight).fillMaxWidth(), contentAlignment = Alignment.TopEnd) {
-                            Text(lbl, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(end = 6.dp, top = 2.dp))
+                    }
+            ) {
+                val canvasW = maxWidth
+                for (h in startHour..endHour) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .offset(y = hourHeight * (h - startHour))
+                            .height(1.dp)
+                            .background(style.line)
+                    )
+                }
+
+                layoutBlocks.forEach { lb ->
+                    val blockColor = parseHexColorOrNull(categoryMap[lb.task.category]?.hexColor)
+                        ?: style.primary
+                    val blockX = canvasW * lb.leftFraction
+                    val blockW = canvasW * lb.widthFraction
+                    val blockY = hourHeight * lb.topFractionHours
+                    val blockH = (hourHeight * lb.durationHours).coerceAtLeast(32.dp)
+                    val isDone = lb.task.completed || lb.task.outcome == "completed"
+
+                    Surface(
+                        modifier = Modifier
+                            .offset(x = blockX + 2.dp, y = blockY + 1.dp)
+                            .width((blockW - 4.dp).coerceAtLeast(36.dp))
+                            .height((blockH - 2.dp).coerceAtLeast(30.dp))
+                            .clickable { onSelectTask(lb.task) },
+                        shape = RoundedCornerShape(style.smallCorner),
+                        color = if (isDone) blockColor.copy(alpha = 0.22f) else blockColor.copy(alpha = 0.88f),
+                        border = BorderStroke(1.dp, blockColor),
+                        tonalElevation = 0.dp
+                    ) {
+                        val blockInkColor = if (isDone) {
+                            style.text
+                        } else if (blockColor.luminance() > 0.45f) {
+                            CairnInkLight
+                        } else {
+                            CairnPaperDarkInk
+                        }
+                        val blockActionMinSize = if (blockH >= 48.dp) 48.dp else 32.dp
+                        Row(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 6.dp, vertical = 3.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "${lb.task.scheduledTime} ${lb.task.title}",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = blockInkColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    textDecoration = if (isDone) TextDecoration.LineThrough else TextDecoration.None
+                                )
+                                if (blockH >= 46.dp) {
+                                    Text(
+                                        text = "${lb.task.estimatedDurationMinutes}m ${if (lb.task.hardAlarmEnabled == true) "· Hard Cue" else ""}",
+                                        fontSize = 9.sp,
+                                        color = if (isDone) style.text2 else blockInkColor.copy(alpha = 0.88f)
+                                    )
+                                }
+                            }
+                            Row {
+                                IconButton(
+                                    onClick = { onEditTask(lb.task) },
+                                    modifier = Modifier.sizeIn(minWidth = blockActionMinSize, minHeight = blockActionMinSize)
+                                ) {
+                                    Icon(CairnIcons.Edit3, contentDescription = "Edit block ${lb.task.title}", tint = blockInkColor, modifier = Modifier.size(14.dp))
+                                }
+                                IconButton(
+                                    onClick = { onStartFocus(lb.task) },
+                                    modifier = Modifier.sizeIn(minWidth = blockActionMinSize, minHeight = blockActionMinSize)
+                                ) {
+                                    Icon(CairnIcons.Play, contentDescription = "Start focus on ${lb.task.title}", tint = blockInkColor, modifier = Modifier.size(14.dp))
+                                }
+                            }
                         }
                     }
                 }
 
-                // Multi-column Interactive Canvas Area
-                BoxWithConstraints(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(totalHeight)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
-                        .pointerInput(selectedDate) {
-                            detectTapGestures { offset ->
-                                val hourPx = with(density) { hourHeight.toPx() }
-                                val clickedTotalMins = startHour * 60 + ((offset.y / hourPx) * 60f).roundToInt()
-                                val rounded15 = ((clickedTotalMins / 15) * 15).coerceIn(startHour * 60, endHour * 60)
-                                onQuickCreateAtTime(DateTimeUtils.formatMinutesToTime(rounded15))
-                            }
+                if (isToday && currentMinutes in (startHour * 60)..((endHour + 1) * 60)) {
+                    val nowY = hourHeight * ((currentMinutes - startHour * 60) / 60f)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .offset(y = nowY),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(color = style.ember, shape = RoundedCornerShape(4.dp), tonalElevation = 0.dp) {
+                            Text("NOW", fontSize = 8.sp, fontWeight = FontWeight.SemiBold, color = style.onEmber, modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp))
                         }
-                ) {
-                    val canvasW = maxWidth
-                    // Hour divider lines
-                    for (h in startHour..endHour) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .offset(y = hourHeight * (h - startHour))
-                                .height(1.dp)
-                                .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.55f))
-                        )
-                    }
-
-                    // Positioned Multi-Column Blocks
-                    layoutBlocks.forEach { lb ->
-                        val blockColor = parseHexColorOrNull(categoryMap[lb.task.category]?.hexColor)
-                            ?: MaterialTheme.colorScheme.primary
-                        val blockX = canvasW * lb.leftFraction
-                        val blockW = canvasW * lb.widthFraction
-                        val blockY = hourHeight * lb.topFractionHours
-                        val blockH = (hourHeight * lb.durationHours).coerceAtLeast(32.dp)
-                        val isDone = lb.task.completed || lb.task.outcome == "completed"
-
-                        Surface(
-                            modifier = Modifier
-                                .offset(x = blockX + 2.dp, y = blockY + 1.dp)
-                                .width((blockW - 4.dp).coerceAtLeast(36.dp))
-                                .height((blockH - 2.dp).coerceAtLeast(30.dp))
-                                .clickable { onSelectTask(lb.task) },
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (isDone) blockColor.copy(alpha = 0.22f) else blockColor.copy(alpha = 0.86f),
-                            border = BorderStroke(1.dp, blockColor)
-                        ) {
-                            val blockInkColor = if (isDone) {
-                                MaterialTheme.colorScheme.onSurface
-                            } else if (blockColor.luminance() > 0.45f) {
-                                CairnInkLight
-                            } else {
-                                CairnPaperDarkInk
-                            }
-                            val blockActionMinSize = if (blockH >= 48.dp) 48.dp else 32.dp
-                            Row(
-                                modifier = Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 3.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "${lb.task.scheduledTime} ${lb.task.title}",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = blockInkColor,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        textDecoration = if (isDone) TextDecoration.LineThrough else TextDecoration.None
-                                    )
-                                    if (blockH >= 46.dp) {
-                                        Text(
-                                            text = "${lb.task.estimatedDurationMinutes}m ${if (lb.task.hardAlarmEnabled == true) "🔥" else ""}",
-                                            fontSize = 9.sp,
-                                            color = if (isDone) MaterialTheme.colorScheme.onSurfaceVariant else blockInkColor.copy(alpha = 0.88f)
-                                        )
-                                    }
-                                }
-                                Row {
-                                    IconButton(
-                                        onClick = { onEditTask(lb.task) },
-                                        modifier = Modifier.sizeIn(minWidth = blockActionMinSize, minHeight = blockActionMinSize)
-                                    ) {
-                                        Icon(Icons.Default.Edit, contentDescription = "Edit block ${lb.task.title}", tint = blockInkColor, modifier = Modifier.size(14.dp))
-                                    }
-                                    IconButton(
-                                        onClick = { onStartFocus(lb.task) },
-                                        modifier = Modifier.sizeIn(minWidth = blockActionMinSize, minHeight = blockActionMinSize)
-                                    ) {
-                                        Icon(Icons.Default.PlayArrow, contentDescription = "Start focus on ${lb.task.title}", tint = blockInkColor, modifier = Modifier.size(15.dp))
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // Live NOW Indicator Bar
-                    if (isToday && currentMinutes in (startHour * 60)..((endHour + 1) * 60)) {
-                        val nowY = hourHeight * ((currentMinutes - startHour * 60) / 60f)
-                        Row(
-                            modifier = Modifier.fillMaxWidth().offset(y = nowY),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Surface(color = CairnTimeAlertRed, shape = RoundedCornerShape(4.dp)) {
-                                Text("NOW", fontSize = 8.sp, fontWeight = FontWeight.Bold, color = CairnPaperDarkInk, modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp))
-                            }
-                            Box(modifier = Modifier.weight(1f).height(2.dp).background(CairnTimeAlertRed))
-                        }
+                        Box(modifier = Modifier.weight(1f).height(2.dp).background(style.ember))
                     }
                 }
             }
@@ -1242,56 +1186,63 @@ private fun TimeBlockRowCard(
     onSendToPool: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val style = LocalSanctuaryStyle.current
     val pva = remember(block) { TimeBlockingEngine.computeTaskPlannedVsActual(block) }
     val isDone = block.completed || block.outcome == "completed"
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        border = BorderStroke(1.dp, if (isDone) MaterialTheme.colorScheme.primary.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outline)
+    CairnSunkenBox(
+        borderColor = if (isDone) style.ok.copy(alpha = 0.45f) else style.line
     ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        "${category?.icon ?: "📌"} ${block.scheduledTime}–${pva.plannedEndTime} • ${block.title}",
-                        fontWeight = FontWeight.Bold,
-                        style = MaterialTheme.typography.bodyMedium,
-                        textDecoration = if (isDone) TextDecoration.LineThrough else TextDecoration.None
-                    )
-                    Text("Planned ${pva.plannedDurationMinutes}m • Actual ${pva.actualDurationMinutes}m (${pva.differenceLabel})", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                if (block.hardAlarmEnabled == true) {
-                    Icon(Icons.Default.Alarm, contentDescription = "Hard Alarm", tint = CairnTimeAlertRed, modifier = Modifier.size(18.dp))
-                }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    "${category?.icon ?: "📌"} ${block.scheduledTime}–${pva.plannedEndTime} · ${block.title}",
+                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = style.text,
+                    textDecoration = if (isDone) TextDecoration.LineThrough else TextDecoration.None
+                )
+                Text(
+                    "Planned ${pva.plannedDurationMinutes}m · Actual ${pva.actualDurationMinutes}m (${pva.differenceLabel})",
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                    color = style.text2
+                )
             }
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+            if (block.hardAlarmEnabled == true) {
+                Icon(CairnIcons.Bell, contentDescription = "Hard Alarm", tint = style.danger, modifier = Modifier.size(16.dp))
+            }
+        }
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            IconButton(onClick = { onAdjustMinutes(-15) }, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)) {
+                Icon(CairnIcons.Minus, contentDescription = "-15m", tint = style.text2, modifier = Modifier.size(16.dp))
+            }
+            IconButton(onClick = { onAdjustMinutes(15) }, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)) {
+                Icon(CairnIcons.Plus, contentDescription = "+15m", tint = style.text2, modifier = Modifier.size(16.dp))
+            }
+            CairnSecondaryButton(
+                onClick = onFocus,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+            ) { Text("Focus", style = MaterialTheme.typography.labelSmall) }
+            CairnPrimaryButton(
+                onClick = onCheckIn,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
             ) {
-                IconButton(onClick = { onAdjustMinutes(-15) }) { Icon(Icons.Default.Remove, contentDescription = "-15m", modifier = Modifier.size(18.dp)) }
-                IconButton(onClick = { onAdjustMinutes(15) }) { Icon(Icons.Default.Add, contentDescription = "+15m", modifier = Modifier.size(18.dp)) }
-                OutlinedButton(
-                    onClick = onFocus,
-                    modifier = Modifier.heightIn(min = 48.dp),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                ) { Text("Focus", fontSize = 11.sp) }
-                Button(
-                    onClick = onCheckIn,
-                    modifier = Modifier.heightIn(min = 48.dp),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                ) {
-                    Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(14.dp))
-                    Spacer(Modifier.width(3.dp))
-                    Text(if (isDone) "Update" else "Check In", fontSize = 11.sp)
-                }
-                IconButton(onClick = onEdit) { Icon(Icons.Default.Edit, contentDescription = "Edit", modifier = Modifier.size(18.dp)) }
-                OutlinedButton(
-                    onClick = onSendToPool,
-                    modifier = Modifier.heightIn(min = 48.dp),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                ) { Text("Pool", fontSize = 11.sp) }
-                IconButton(onClick = onDelete) { Icon(Icons.Default.Delete, contentDescription = "Delete", modifier = Modifier.size(18.dp)) }
+                Icon(CairnIcons.Check, contentDescription = null, modifier = Modifier.size(13.dp))
+                Spacer(Modifier.width(3.dp))
+                Text(if (isDone) "Update" else "Check In", style = MaterialTheme.typography.labelSmall)
+            }
+            IconButton(onClick = onEdit, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)) {
+                Icon(CairnIcons.Edit3, contentDescription = "Edit", tint = style.text2, modifier = Modifier.size(16.dp))
+            }
+            CairnSecondaryButton(
+                onClick = onSendToPool,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+            ) { Text("Pool", style = MaterialTheme.typography.labelSmall) }
+            IconButton(onClick = onDelete, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)) {
+                Icon(CairnIcons.Trash2, contentDescription = "Delete", tint = style.danger, modifier = Modifier.size(16.dp))
             }
         }
     }
@@ -1310,6 +1261,7 @@ private fun CalendarSubViewSection(
     onSelectDate: (String) -> Unit,
     onCheckIn: (TimeBlockTask) -> Unit
 ) {
+    val style = LocalSanctuaryStyle.current
     when (subView) {
         "3day" -> {
             val days = listOf(selectedDate, DateTimeUtils.addDays(selectedDate, 1), DateTimeUtils.addDays(selectedDate, 2))
@@ -1317,20 +1269,17 @@ private fun CalendarSubViewSection(
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     days.forEach { dStr ->
                         val dTasks = TimeBlockingEngine.sortTimeBlockTasksChronologically(tasks.filter { it.date == dStr && it.inTimeline })
-                        Surface(
+                        CairnSunkenBox(
                             modifier = Modifier.weight(1f).clickable { onSelectDate(dStr) },
-                            shape = RoundedCornerShape(14.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            border = BorderStroke(1.dp, if (dStr == selectedDate) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline)
+                            borderColor = if (dStr == selectedDate) style.ember else style.line,
+                            contentPadding = PaddingValues(8.dp)
                         ) {
-                            Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(DateTimeUtils.getDayLabel(dStr), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall)
-                                if (dTasks.isEmpty()) {
-                                    Text("No blocks", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                } else {
-                                    dTasks.take(5).forEach { bt ->
-                                        Text("${bt.scheduledTime} ${bt.title}", fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    }
+                            Text(DateTimeUtils.getDayLabel(dStr), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelSmall, color = style.text)
+                            if (dTasks.isEmpty()) {
+                                Text("No blocks", fontSize = 10.sp, color = style.text2)
+                            } else {
+                                dTasks.take(5).forEach { bt ->
+                                    Text("${bt.scheduledTime} ${bt.title}", fontSize = 10.sp, color = style.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                         }
@@ -1343,21 +1292,23 @@ private fun CalendarSubViewSection(
             val monday = anchor.minusDays(((anchor.dayOfWeek.value - 1).toLong()))
             val weekDates = (0..6).map { monday.plusDays(it.toLong()) }
             val workload = remember(tasks, weekDates) { TimeBlockingEngine.computeWeekWorkload(tasks, weekDates) }
-            SanctuarySectionCard(title = "WEEK WORKLOAD (${workload.totalWeekHours}h planned • ${workload.completedWeekHours}h done)") {
+            SanctuarySectionCard(title = "WEEK WORKLOAD (${workload.totalWeekHours}h planned · ${workload.completedWeekHours}h done)") {
                 if (workload.busiestDay != null) {
-                    Text("Busiest: ${workload.busiestDay} • Overloaded days: ${workload.overloadedDayCount}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Busiest: ${workload.busiestDay} · Overloaded days: ${workload.overloadedDayCount}", style = MaterialTheme.typography.bodySmall, color = style.text2)
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     workload.days.forEach { day ->
                         Surface(
                             modifier = Modifier.weight(1f).clickable { onSelectDate(day.date) },
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (day.date == selectedDate) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
+                            shape = RoundedCornerShape(style.smallCorner),
+                            color = if (day.date == selectedDate) style.emberSoft else style.surfaceSunken,
+                            border = BorderStroke(1.dp, if (day.date == selectedDate) style.ember else style.line),
+                            tonalElevation = 0.dp
                         ) {
                             Column(modifier = Modifier.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(day.dayName, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                Text("${day.totalHours}h", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                Text("${day.completedCount}/${day.taskCount}", fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(day.dayName, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = style.text)
+                                Text("${day.totalHours}h", fontSize = 11.sp, fontFamily = CairnMonoFamily, fontWeight = FontWeight.SemiBold, color = style.text)
+                                Text("${day.completedCount}/${day.taskCount}", fontSize = 9.sp, fontFamily = CairnMonoFamily, color = style.text2)
                             }
                         }
                     }
@@ -1367,7 +1318,7 @@ private fun CalendarSubViewSection(
         "month" -> {
             val ym = YearMonth.from(LocalDate.parse(selectedDate))
             val daysInMonth = (1..ym.lengthOfMonth()).map { ym.atDay(it) }
-            SanctuarySectionCard(title = "MONTH GRID • ${ym.month.name} ${ym.year}") {
+            SanctuarySectionCard(title = "MONTH GRID · ${ym.month.name} ${ym.year}") {
                 daysInMonth.chunked(7).forEach { weekRow ->
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         weekRow.forEach { date ->
@@ -1375,12 +1326,23 @@ private fun CalendarSubViewSection(
                             val count = tasks.count { it.date == dIso && it.inTimeline }
                             Surface(
                                 modifier = Modifier.weight(1f).clickable { onSelectDate(dIso) },
-                                shape = RoundedCornerShape(10.dp),
-                                color = if (dIso == selectedDate) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant
+                                shape = RoundedCornerShape(style.smallCorner),
+                                color = if (dIso == selectedDate) MaterialTheme.colorScheme.primary else style.surfaceSunken,
+                                tonalElevation = 0.dp
                             ) {
                                 Column(modifier = Modifier.padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text("${date.dayOfMonth}", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (dIso == selectedDate) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
-                                    Text(if (count > 0) "${count}b" else "·", fontSize = 9.sp, color = if (dIso == selectedDate) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary)
+                                    Text(
+                                        "${date.dayOfMonth}",
+                                        fontSize = 11.sp,
+                                        fontFamily = CairnMonoFamily,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (dIso == selectedDate) MaterialTheme.colorScheme.onPrimary else style.text
+                                    )
+                                    Text(
+                                        if (count > 0) "${count}b" else "·",
+                                        fontSize = 9.sp,
+                                        color = if (dIso == selectedDate) MaterialTheme.colorScheme.onPrimary else style.emberText
+                                    )
                                 }
                             }
                         }
@@ -1397,17 +1359,22 @@ private fun CalendarSubViewSection(
                 OutlinedTextField(value = agendaQuery, onValueChange = onAgendaQueryChange, placeholder = { Text("Search schedule...") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("all", "pending", "completed").forEach { st ->
-                        FilterChip(selected = agendaStatus == st, onClick = { onAgendaStatusChange(st) }, label = { Text(st, fontSize = 11.sp) })
+                        CairnSelectChip(label = st, selected = agendaStatus == st, onClick = { onAgendaStatusChange(st) })
                     }
                 }
                 agenda.take(15).forEach { bt ->
                     val catIcon = categoryMap[bt.category]?.icon ?: "📌"
                     Row(
-                        modifier = Modifier.fillMaxWidth().clickable { onCheckIn(bt) }.padding(vertical = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clickable { onCheckIn(bt) }
+                            .padding(vertical = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("$catIcon ${bt.date} ${bt.scheduledTime} • ${bt.title}", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                        Text("${bt.estimatedDurationMinutes}m", style = MaterialTheme.typography.labelSmall)
+                        Text("$catIcon ${bt.date} ${bt.scheduledTime} · ${bt.title}", style = MaterialTheme.typography.bodySmall, color = style.text, modifier = Modifier.weight(1f))
+                        Text("${bt.estimatedDurationMinutes}m", style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily), color = style.text2)
                     }
                 }
             }
@@ -1417,11 +1384,16 @@ private fun CalendarSubViewSection(
             SanctuarySectionCard(title = "DAY AGENDA (${dayList.size})") {
                 dayList.forEach { bt ->
                     Row(
-                        modifier = Modifier.fillMaxWidth().clickable { onCheckIn(bt) }.padding(vertical = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clickable { onCheckIn(bt) }
+                            .padding(vertical = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("${bt.scheduledTime} • ${bt.title}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
-                        Text("${bt.estimatedDurationMinutes}m", style = MaterialTheme.typography.labelSmall)
+                        Text("${bt.scheduledTime} · ${bt.title}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = style.text)
+                        Text("${bt.estimatedDurationMinutes}m", style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily), color = style.text2)
                     }
                 }
             }
@@ -1431,6 +1403,7 @@ private fun CalendarSubViewSection(
 
 @Composable
 private fun TimeBlockingWeeklyHeatmapCard(tasks: List<TimeBlockTask>, selectedDate: String) {
+    val style = LocalSanctuaryStyle.current
     val anchor = LocalDate.parse(selectedDate)
     val weekDays = (6 downTo 0).map { anchor.minusDays(it.toLong()).toString() }
     val hours = listOf(6, 8, 10, 12, 14, 16, 18, 20, 22)
@@ -1439,31 +1412,32 @@ private fun TimeBlockingWeeklyHeatmapCard(tasks: List<TimeBlockTask>, selectedDa
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Spacer(Modifier.width(34.dp))
             weekDays.forEach { d ->
-                Text(DateTimeUtils.getDayLabel(d).take(3), fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text(DateTimeUtils.getDayLabel(d).take(3), fontSize = 10.sp, fontWeight = FontWeight.Medium, color = style.text2, modifier = Modifier.weight(1f))
             }
         }
         hours.forEach { h ->
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("${h}h", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(34.dp))
+                Text("${h}h", fontSize = 10.sp, fontFamily = CairnMonoFamily, color = style.text2, modifier = Modifier.width(34.dp))
                 weekDays.forEach { dStr ->
                     val mins = tasks.filter { t ->
                         t.date == dStr && t.inTimeline && (t.scheduledTime.substringBefore(":").toIntOrNull() in h..(h + 1))
                     }.sumOf { it.estimatedDurationMinutes }
-                    val alpha = when {
-                        mins >= 60 -> 0.95f
-                        mins >= 30 -> 0.6f
-                        mins > 0 -> 0.3f
-                        else -> 0.08f
+                    val step = when {
+                        mins >= 60 -> 4
+                        mins >= 30 -> 3
+                        mins >= 15 -> 2
+                        mins > 0 -> 1
+                        else -> 0
                     }
                     Box(
                         modifier = Modifier
                             .weight(1f)
                             .height(22.dp)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = alpha)),
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(style.heatColor(step)),
                         contentAlignment = Alignment.Center
                     ) {
-                        if (mins > 0) Text("${mins}", fontSize = 8.sp, color = if (alpha > 0.5f) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
+                        if (mins > 0) Text("${mins}", fontSize = 8.sp, fontFamily = CairnMonoFamily, color = if (step >= 3) style.onEmber else style.text)
                     }
                 }
             }
@@ -1473,20 +1447,32 @@ private fun TimeBlockingWeeklyHeatmapCard(tasks: List<TimeBlockTask>, selectedDa
 
 @Composable
 fun MetricMiniPill(label: String, value: String, modifier: Modifier = Modifier) {
-    Surface(modifier = modifier, shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-        Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(label, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(value, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+    val style = LocalSanctuaryStyle.current
+    CairnSunkenBox(
+        modifier = modifier,
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+    ) {
+        Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(label, fontSize = 10.sp, color = style.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(value, style = MaterialTheme.typography.labelMedium.copy(fontFamily = CairnMonoFamily), fontWeight = FontWeight.SemiBold, color = style.text)
         }
     }
 }
 
 @Composable
 private fun IdeaPullRow(title: String, minutes: Int, onAutoSchedule: (String) -> Unit) {
-    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Text(title, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        OutlinedButton(onClick = { onAutoSchedule(title) }, modifier = Modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) {
-            Text("Schedule ${minutes}m", fontSize = 11.sp)
+    val style = LocalSanctuaryStyle.current
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(title, style = MaterialTheme.typography.bodySmall, color = style.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        CairnSecondaryButton(
+            onClick = { onAutoSchedule(title) },
+            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+        ) {
+            Text("Schedule ${minutes}m", style = MaterialTheme.typography.labelSmall)
         }
     }
 }

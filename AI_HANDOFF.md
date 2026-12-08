@@ -1,10 +1,15 @@
-# SelfCare Hero OS (BloomQuest) — AI Development Handoff & Continuation Guide
+# SelfCare Hero OS (BloomQuest) -> Cairn — AI Development Handoff & Continuation Guide
+
+> **ACTIVE NATIVE ANDROID OVERHAUL (`2026-12-08`, v3.5.0):**
+> - **Workspace State:** See `AI_CURRENT_STATE.md`, `AI_TEST_EVIDENCE.md`, and `AI_SESSION_LOGS/2026-12-08_0405_native-ink-ember-full-overhaul.md` for live step-by-step handover state.
+> - **Goal:** Replace 100% of Native Android (`native/`) Compose UI theme, `Inter` + `JetBrains Mono` typography, Lucide vector icons (`CairnIcons`), flat Ink & Ember cards/controls (`CairnDesignKit`), proper layered Dark Mode (`#0C0C0C`/`#161616`/`#1F1F1F`), and screen layouts to match the Web Preview (`src/`) while keeping full `SanctuaryViewModel` + Room v4 + Alarm functionality and compiling a verified `app-debug.apk`.
+> - **Gradle Rule:** Always pass `-p /app/applet/native` (never run `./gradlew` in `/app/applet` root, which has a stale `settings.gradle.kts`). Never commit/leave `native/local.properties`.
 
 > **Repository**: mobinis/Self-care-and-life-changing-  
-> **App Name**: SelfCare Hero OS / BloomQuest  
-> **Framework & Architecture**: React 19 + TypeScript 5 + Vite 6 Single Page Application (SPA), styled with Tailwind CSS and the "Sage Sanctuary" design system. Also includes a 100% standalone, zero-framework production single-file PWA deliverable at `/public/selfcare-hero-os.html`.  
-> **Primary Build Constraints**: 100% offline-first. No external CDN links, no external fonts/images, no backend requirements. All state persists in `localStorage` (`"sch5"`, schema v13/v19) with backward-compatible migrations.  
-> **Target Format**: Offline Web PWA + Android APK bundled via Capacitor 6 & GitHub Actions workflow (`.github/workflows/build-apk.yml`).
+> **App Name**: Cairn (formerly SelfCare Hero OS / BloomQuest)  
+> **Framework & Architecture**: React 19 + TypeScript 5 + Vite 6 Preview SPA (`src/`) paired with Native Android Kotlin + Jetpack Compose (`native/`, `io.github.mobinis.cairn`).  
+> **Primary Build Constraints**: 100% offline-first. No external CDN links, no external fonts/images, no backend requirements. Room v4 + `STORAGE_VERSION = 25` + isolated `cairn_plugins_v1`.
+> **Target Format**: Offline Web PWA + Native Android APK (`native/`).
 
 ---
 

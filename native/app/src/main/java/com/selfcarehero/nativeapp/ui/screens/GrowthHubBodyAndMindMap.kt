@@ -1,9 +1,9 @@
 package com.selfcarehero.nativeapp.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -17,24 +17,17 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -51,11 +44,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -71,8 +61,17 @@ import com.selfcarehero.nativeapp.domain.WorkoutRoutineTemplate
 import com.selfcarehero.nativeapp.domain.WorkoutScienceEngine
 import com.selfcarehero.nativeapp.domain.WorkoutSet
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
+import com.selfcarehero.nativeapp.ui.components.CairnIcons
+import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
+import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
+import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
+import com.selfcarehero.nativeapp.ui.components.CairnSlider
+import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
+import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
+import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
 import com.selfcarehero.nativeapp.ui.theme.CairnStatusWarn
 import com.selfcarehero.nativeapp.ui.theme.InkEmberDarkWarn
+import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import kotlinx.coroutines.delay
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -83,6 +82,7 @@ fun CalisthenicsWorkoutHubSection(
     appState: AppState,
     viewModel: SanctuaryViewModel
 ) {
+    val style = LocalSanctuaryStyle.current
     var workoutTab by rememberSaveable { mutableStateOf("heatmap") } // heatmap | split | routines | exercises | history
     var patternFilter by rememberSaveable { mutableStateOf("all") }
     var exerciseQuery by remember { mutableStateOf("") }
@@ -126,31 +126,35 @@ fun CalisthenicsWorkoutHubSection(
         Text(
             "$totalSessions sessions • $totalReps total reps • ${totalMinutes}m logged",
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            fontFamily = CairnMonoFamily,
+            color = style.text2
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            Button(
+            CairnPrimaryButton(
                 onClick = {
                     activeTemplateForPlayer = null
                     showPlayer = true
                 },
-                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                modifier = Modifier.weight(1f)
             ) {
-                Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(4.dp))
+                Icon(CairnIcons.Play, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
                 Text("Quick Workout", maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            OutlinedButton(
+            CairnSecondaryButton(
                 onClick = { showTemplateDialog = true },
-                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                modifier = Modifier.weight(1f)
             ) {
-                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(4.dp))
+                Icon(CairnIcons.Plus, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
                 Text("New Routine", maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
 
-        Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
             listOf(
                 "heatmap" to "Muscle Map",
                 "split" to "Weekly Split",
@@ -159,16 +163,11 @@ fun CalisthenicsWorkoutHubSection(
                 "history" to "History ($totalSessions)"
             ).forEach { (id, label) ->
                 val active = workoutTab == id
-                FilterChip(
+                CairnSelectChip(
+                    label = label,
                     selected = active,
                     onClick = { workoutTab = id },
-                    label = { Text(label, fontSize = 11.sp, maxLines = 1) },
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .semantics {
-                            role = Role.Tab
-                            selected = active
-                        }
+                    isEmberHighlight = true
                 )
             }
         }
@@ -176,32 +175,38 @@ fun CalisthenicsWorkoutHubSection(
         val balanceReport = remember(appState.workoutSessions) {
             WorkoutScienceEngine.evaluateWeeklyMuscleBalance(appState.workoutSessions)
         }
-        val darkTheme = isSystemInDarkTheme()
 
         when (workoutTab) {
             "heatmap" -> {
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = if (balanceReport.meetsWhoStrengthGuideline) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                    shape = RoundedCornerShape(style.controlCorner),
+                    color = if (balanceReport.meetsWhoStrengthGuideline) style.emberSoft else style.surfaceSunken,
+                    border = BorderStroke(1.dp, if (balanceReport.meetsWhoStrengthGuideline) style.ember.copy(alpha = 0.45f) else style.line),
+                    tonalElevation = 0.dp,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("WEEKLY STRENGTH BALANCE (7D)", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                        Text(balanceReport.whoSummary, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+                        Text(
+                            "WEEKLY STRENGTH BALANCE (7D)",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = style.emberText
+                        )
+                        Text(balanceReport.whoSummary, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = style.text)
                         val ratioStr = balanceReport.pushPullRatio?.let { " • Ratio ${it}:1" } ?: ""
                         Text(
                             "Push:Pull (${balanceReport.pushSets}:${balanceReport.pullSets}$ratioStr) — ${balanceReport.pushPullGuidance}",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = style.text2
                         )
                     }
                 }
-                Text("MUSCLE STIMULUS ZONES (SCHOENFELD 2017)", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                val primaryColor = MaterialTheme.colorScheme.primary
-                val passColor = MaterialTheme.colorScheme.tertiary
-                val warnColor = if (darkTheme) InkEmberDarkWarn else CairnStatusWarn
-                val trackColor = MaterialTheme.colorScheme.surfaceVariant
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("MUSCLE STIMULUS ZONES (SCHOENFELD 2017)", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = style.text2)
+                val primaryColor = style.ember
+                val passColor = style.ok
+                val warnColor = if (style.isDark) InkEmberDarkWarn else CairnStatusWarn
+                val trackColor = style.lineStrong
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     balanceReport.groups.forEach { g ->
                         val ratio = (g.weeklySets.toFloat() / 20f).coerceIn(0f, 1f)
                         val barColor = when (g.stimulusZone) {
@@ -209,15 +214,20 @@ fun CalisthenicsWorkoutHubSection(
                             WeeklyStimulusZone.HIGH_20_PLUS -> warnColor
                             else -> primaryColor
                         }
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(g.label, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                                Text("${g.weeklySets} sets • ${g.zoneLabel}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(g.label, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = style.text)
+                                Text(
+                                    "${g.weeklySets} sets • ${g.zoneLabel}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontFamily = CairnMonoFamily,
+                                    color = style.text2
+                                )
                             }
                             Canvas(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(10.dp)
+                                    .height(8.dp)
                                     .semantics {
                                         contentDescription = "${g.label}: ${g.weeklySets} weekly sets, ${g.zoneLabel}"
                                     }
@@ -230,26 +240,40 @@ fun CalisthenicsWorkoutHubSection(
                         }
                     }
                 }
-                Text("ALL-TIME PATTERN REPS", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                Text("ALL-TIME PATTERN REPS", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = style.text2)
                 val maxReps = max(1, patternVolumes.values.maxOrNull() ?: 1)
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     patternVolumes.forEach { (pat, reps) ->
                         val ratio = (reps.toFloat() / maxReps).coerceIn(0f, 1f)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(pat.uppercase(), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, modifier = Modifier.width(68.dp))
+                            Text(
+                                pat.uppercase(),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = style.text,
+                                modifier = Modifier.width(68.dp)
+                            )
                             Canvas(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(14.dp)
+                                    .height(10.dp)
                                     .semantics { contentDescription = "${pat.uppercase()}: $reps reps" }
                             ) {
                                 drawRoundRect(color = trackColor, size = size)
-                                drawRoundRect(
-                                    color = primaryColor,
-                                    size = size.copy(width = size.width * ratio)
-                                )
+                                if (ratio > 0f) {
+                                    drawRoundRect(
+                                        color = primaryColor,
+                                        size = size.copy(width = size.width * ratio)
+                                    )
+                                }
                             }
-                            Text("$reps reps", style = MaterialTheme.typography.labelSmall, modifier = Modifier.width(56.dp))
+                            Text(
+                                "$reps reps",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontFamily = CairnMonoFamily,
+                                color = style.text2,
+                                modifier = Modifier.width(60.dp)
+                            )
                         }
                     }
                 }
@@ -262,13 +286,14 @@ fun CalisthenicsWorkoutHubSection(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(day, fontWeight = FontWeight.Bold, modifier = Modifier.width(42.dp))
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.weight(1f)) {
+                        Text(day, fontWeight = FontWeight.SemiBold, color = style.text, modifier = Modifier.width(42.dp))
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.weight(1f)) {
                             options.forEach { opt ->
-                                FilterChip(
+                                CairnSelectChip(
+                                    label = opt,
                                     selected = currentPat == opt,
                                     onClick = { weeklySplit[idx] = day to opt },
-                                    label = { Text(opt, fontSize = 10.sp) }
+                                    isEmberHighlight = true
                                 )
                             }
                         }
@@ -277,35 +302,34 @@ fun CalisthenicsWorkoutHubSection(
             }
             "routines" -> {
                 if (appState.workoutTemplates.isEmpty()) {
-                    Text("No saved workout templates yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("No saved workout templates yet.", style = MaterialTheme.typography.bodySmall, color = style.text2)
                 }
                 appState.workoutTemplates.forEach { tpl ->
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
+                    CairnSunkenBox {
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(12.dp),
+                            modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("${tpl.icon} ${tpl.name}", fontWeight = FontWeight.Bold)
+                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                Text("${tpl.icon} ${tpl.name}", fontWeight = FontWeight.SemiBold, color = style.text)
                                 Text(
                                     "${tpl.exercises.size} exercises • ~${tpl.estimatedMinutes}m",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    fontFamily = CairnMonoFamily,
+                                    color = style.text2
                                 )
                             }
-                            Button(
+                            CairnPrimaryButton(
                                 onClick = { activeTemplateForPlayer = tpl; showPlayer = true },
-                                modifier = Modifier.heightIn(min = 48.dp),
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
                             ) { Text("Start", fontSize = 11.sp) }
                             if (tpl.isCustom == true) {
-                                IconButton(onClick = { viewModel.deleteWorkoutTemplate(tpl.id) }) {
-                                    Icon(Icons.Default.Delete, contentDescription = "Delete Routine", tint = MaterialTheme.colorScheme.error)
+                                IconButton(
+                                    onClick = { viewModel.deleteWorkoutTemplate(tpl.id) },
+                                    modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                ) {
+                                    Icon(CairnIcons.Trash2, contentDescription = "Delete Routine", tint = style.danger, modifier = Modifier.size(18.dp))
                                 }
                             }
                         }
@@ -321,17 +345,20 @@ fun CalisthenicsWorkoutHubSection(
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
-                    OutlinedButton(onClick = { showCustomExerciseDialog = true }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    CairnSecondaryButton(onClick = { showCustomExerciseDialog = true }) {
                         Text("+ Custom")
                     }
                 }
-                Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     listOf("all", "push", "pull", "legs", "core", "cardio", "mobility").forEach { pat ->
-                        FilterChip(
+                        CairnSelectChip(
+                            label = pat.uppercase(),
                             selected = patternFilter == pat,
                             onClick = { patternFilter = pat },
-                            label = { Text(pat.uppercase(), fontSize = 10.sp) },
-                            modifier = Modifier.heightIn(min = 48.dp)
+                            isEmberHighlight = true
                         )
                     }
                 }
@@ -343,36 +370,39 @@ fun CalisthenicsWorkoutHubSection(
                     Text(
                         "No exercises match \"$exerciseQuery\" under ${patternFilter.uppercase()}.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = style.text2
                     )
                 }
                 filtered.take(25).forEach { ex ->
-                    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                                Text("${ex.icon} ${ex.name}", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
-                                Text("${ex.pattern.uppercase()} • ${ex.defaultSets}x${ex.defaultReps}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                            }
-                            Text("Primary: ${ex.primaryMuscle} (${ex.equipment})", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            if (ex.formCues.isNotEmpty()) {
-                                Text("Cue: ${ex.formCues.first()}", style = MaterialTheme.typography.labelSmall)
-                            }
+                    CairnSunkenBox {
+                        Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text("${ex.icon} ${ex.name}", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall, color = style.text)
+                            CairnTagBadge(text = "${ex.pattern.uppercase()} • ${ex.defaultSets}x${ex.defaultReps}", isEmber = true)
+                        }
+                        Text("Primary: ${ex.primaryMuscle} (${ex.equipment})", style = MaterialTheme.typography.labelSmall, color = style.text2)
+                        if (ex.formCues.isNotEmpty()) {
+                            Text("Cue: ${ex.formCues.first()}", style = MaterialTheme.typography.labelSmall, color = style.text)
                         }
                     }
                 }
             }
             "history" -> {
                 if (appState.workoutSessions.isEmpty()) {
-                    Text("Complete a workout to see your session logs & personal bests.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Complete a workout to see your session logs & personal bests.", style = MaterialTheme.typography.bodySmall, color = style.text2)
                 }
                 appState.workoutSessions.take(15).forEach { sess ->
-                    Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
-                        Row(modifier = Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                    CairnSunkenBox {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("💪 ${sess.routineName}", fontWeight = FontWeight.Bold)
-                                Text("${sess.date} • ${sess.durationMinutes}m • ${sess.totalVolumeReps} reps", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("💪 ${sess.routineName}", fontWeight = FontWeight.SemiBold, color = style.text)
+                                Text(
+                                    "${sess.date} • ${sess.durationMinutes}m • ${sess.totalVolumeReps} reps",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontFamily = CairnMonoFamily,
+                                    color = style.text2
+                                )
                             }
-                            Text("+${sess.xpEarned} XP", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall)
+                            CairnTagBadge(text = "+${sess.xpEarned} XP", isEmber = true)
                         }
                     }
                 }
@@ -423,6 +453,7 @@ fun WorkoutPlayerDialog(
     onDismiss: () -> Unit,
     onSaveSession: (routineName: String, durationMinutes: Int, exercises: List<WorkoutExerciseLog>, notes: String?, overallRpe: Double?) -> Unit
 ) {
+    val style = LocalSanctuaryStyle.current
     val haptic = LocalHapticFeedback.current
     var routineName by remember { mutableStateOf(template?.name ?: "Calisthenics Strength Session") }
     var phase by remember { mutableStateOf("prep") }
@@ -442,7 +473,7 @@ fun WorkoutPlayerDialog(
                         exerciseName = ex?.name ?: tex.exerciseId,
                         pattern = ex?.pattern ?: "push",
                         icon = ex?.icon ?: "💪",
-                        sets = (1..tex.sets).map { s -> WorkoutSet(s, tex.targetReps, tex.targetWeightKg ?: 0.0, false) }
+                        sets = (1..tex.sets).map { s -> WorkoutSet(s, tex.targetReps, ex?.defaultWeightKg ?: 0.0, false) }
                     )
                 }
             } else {
@@ -487,7 +518,12 @@ fun WorkoutPlayerDialog(
     }
 
     Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
+        Surface(
+            shape = RoundedCornerShape(style.cardCorner),
+            color = style.surface,
+            border = BorderStroke(1.dp, style.lineStrong),
+            tonalElevation = 0.dp
+        ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -497,14 +533,20 @@ fun WorkoutPlayerDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    "💪 Live Interval Workout Player",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
+                    "Live Interval Workout Player",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = style.text,
                     modifier = Modifier.semantics { heading() }
                 )
                 OutlinedTextField(value = routineName, onValueChange = { routineName = it }, label = { Text("Session Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
 
-                Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+                Surface(
+                    shape = RoundedCornerShape(style.controlCorner),
+                    color = style.emberSoft,
+                    border = BorderStroke(1.dp, style.ember.copy(alpha = 0.45f)),
+                    tonalElevation = 0.dp
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(12.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -514,18 +556,24 @@ fun WorkoutPlayerDialog(
                             Text(
                                 "PHASE: ${phase.uppercase()}",
                                 style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
+                                fontWeight = FontWeight.SemiBold,
+                                color = style.emberText
                             )
-                            Text("${remainingSeconds}s", fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                            Text(
+                                "${remainingSeconds}s",
+                                fontSize = 28.sp,
+                                fontFamily = CairnMonoFamily,
+                                fontWeight = FontWeight.Bold,
+                                color = style.text
+                            )
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Button(onClick = { timerRunning = !timerRunning }, modifier = Modifier.heightIn(min = 48.dp)) {
-                                Icon(if (timerRunning) Icons.Default.Pause else Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
+                            CairnPrimaryButton(onClick = { timerRunning = !timerRunning }) {
+                                Icon(if (timerRunning) CairnIcons.Pause else CairnIcons.Play, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
                                 Text(if (timerRunning) "Pause" else "Pacer")
                             }
-                            OutlinedButton(
+                            CairnSecondaryButton(
                                 onClick = {
                                     phase = when (phase) {
                                         "prep" -> "work"
@@ -533,48 +581,48 @@ fun WorkoutPlayerDialog(
                                         else -> "work"
                                     }
                                     remainingSeconds = if (phase == "rest") restDefault else 45
-                                },
-                                modifier = Modifier.heightIn(min = 48.dp)
+                                }
                             ) { Text("Skip") }
                         }
                     }
                 }
 
                 exerciseLogs.forEachIndexed { exIdx, log ->
-                    Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-                        Column(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("${log.icon} ${log.exerciseName}", fontWeight = FontWeight.Bold)
-                            log.sets.forEachIndexed { setIdx, st ->
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                                    Checkbox(
-                                        checked = st.isCompleted,
-                                        onCheckedChange = { checked ->
-                                            val updatedSets = log.sets.toMutableList()
-                                            updatedSets[setIdx] = st.copy(isCompleted = checked)
-                                            exerciseLogs[exIdx] = log.copy(sets = updatedSets)
-                                        }
+                    CairnSunkenBox {
+                        Text("${log.icon} ${log.exerciseName}", fontWeight = FontWeight.SemiBold, color = style.text)
+                        log.sets.forEachIndexed { setIdx, st ->
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                                Checkbox(
+                                    checked = st.isCompleted,
+                                    onCheckedChange = { checked ->
+                                        val updatedSets = log.sets.toMutableList()
+                                        updatedSets[setIdx] = st.copy(isCompleted = checked)
+                                        exerciseLogs[exIdx] = log.copy(sets = updatedSets)
+                                    },
+                                    colors = CheckboxDefaults.colors(
+                                        checkedColor = style.primary,
+                                        checkmarkColor = style.onPrimary,
+                                        uncheckedColor = style.text2
                                     )
-                                    Text("Set ${st.setNumber}", style = MaterialTheme.typography.labelSmall, modifier = Modifier.width(42.dp))
-                                    OutlinedButton(
-                                        onClick = {
-                                            val updatedSets = log.sets.toMutableList()
-                                            updatedSets[setIdx] = st.copy(reps = max(1, st.reps - 1))
-                                            exerciseLogs[exIdx] = log.copy(sets = updatedSets)
-                                        },
-                                        modifier = Modifier.heightIn(min = 48.dp),
-                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                                    ) { Text("-", modifier = Modifier.semantics { contentDescription = "Decrease reps for ${log.exerciseName} set ${st.setNumber}" }) }
-                                    Text("${st.reps}r", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
-                                    OutlinedButton(
-                                        onClick = {
-                                            val updatedSets = log.sets.toMutableList()
-                                            updatedSets[setIdx] = st.copy(reps = st.reps + 1)
-                                            exerciseLogs[exIdx] = log.copy(sets = updatedSets)
-                                        },
-                                        modifier = Modifier.heightIn(min = 48.dp),
-                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                                    ) { Text("+", modifier = Modifier.semantics { contentDescription = "Increase reps for ${log.exerciseName} set ${st.setNumber}" }) }
-                                }
+                                )
+                                Text("Set ${st.setNumber}", style = MaterialTheme.typography.labelSmall, fontFamily = CairnMonoFamily, color = style.text2, modifier = Modifier.width(44.dp))
+                                CairnSecondaryButton(
+                                    onClick = {
+                                        val updatedSets = log.sets.toMutableList()
+                                        updatedSets[setIdx] = st.copy(reps = max(1, st.reps - 1))
+                                        exerciseLogs[exIdx] = log.copy(sets = updatedSets)
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                                ) { Text("-", modifier = Modifier.semantics { contentDescription = "Decrease reps for ${log.exerciseName} set ${st.setNumber}" }) }
+                                Text("${st.reps}r", fontWeight = FontWeight.Bold, fontFamily = CairnMonoFamily, style = MaterialTheme.typography.bodySmall, color = style.text)
+                                CairnSecondaryButton(
+                                    onClick = {
+                                        val updatedSets = log.sets.toMutableList()
+                                        updatedSets[setIdx] = st.copy(reps = st.reps + 1)
+                                        exerciseLogs[exIdx] = log.copy(sets = updatedSets)
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                                ) { Text("+", modifier = Modifier.semantics { contentDescription = "Increase reps for ${log.exerciseName} set ${st.setNumber}" }) }
                             }
                         }
                     }
@@ -582,30 +630,34 @@ fun WorkoutPlayerDialog(
 
                 val rpeStep = ((overallRpe * 2f).roundToInt() / 2.0).coerceIn(5.0, 10.0)
                 val rpeGuide = WorkoutScienceEngine.getRpeAutoregulationGuidance(rpeStep)
-                Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Session Effort: RPE $rpeStep (${rpeGuide.rirLabel})", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                        Slider(
-                            value = overallRpe,
-                            onValueChange = { overallRpe = it },
-                            valueRange = 5f..10f,
-                            steps = 9
-                        )
-                        Text(rpeGuide.guidance, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+                CairnSunkenBox {
+                    Text(
+                        "Session Effort: RPE $rpeStep (${rpeGuide.rirLabel})",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontFamily = CairnMonoFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text
+                    )
+                    CairnSlider(
+                        value = overallRpe,
+                        onValueChange = { overallRpe = it },
+                        valueRange = 5f..10f,
+                        steps = 9
+                    )
+                    Text(rpeGuide.guidance, style = MaterialTheme.typography.labelSmall, color = style.text2)
                 }
 
                 OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Workout Notes / PR feeling") }, modifier = Modifier.fillMaxWidth())
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Cancel") }
-                    Button(
+                    CairnSecondaryButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Cancel") }
+                    CairnPrimaryButton(
                         onClick = {
                             phase = "complete"
                             val mins = max(5, elapsedTotalSeconds / 60)
                             onSaveSession(routineName, mins, exerciseLogs.toList(), notes.takeIf { it.isNotBlank() }, rpeStep)
                         },
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        modifier = Modifier.weight(1f)
                     ) { Text("Finish & Save") }
                 }
             }
@@ -619,6 +671,7 @@ fun CustomExerciseDialog(
     onDismiss: () -> Unit,
     onSave: (name: String, pattern: String, primaryMuscle: String, equipment: String, sets: Int, reps: Int) -> Unit
 ) {
+    val style = LocalSanctuaryStyle.current
     var name by rememberSaveable { mutableStateOf("") }
     var nameError by remember { mutableStateOf<String?>(null) }
     var pattern by rememberSaveable { mutableStateOf("push") }
@@ -628,7 +681,12 @@ fun CustomExerciseDialog(
     var repsStr by rememberSaveable { mutableStateOf("10") }
 
     Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
+        Surface(
+            shape = RoundedCornerShape(style.cardCorner),
+            color = style.surface,
+            border = BorderStroke(1.dp, style.lineStrong),
+            tonalElevation = 0.dp
+        ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -637,7 +695,13 @@ fun CustomExerciseDialog(
                     .padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("Add Custom Exercise", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+                Text(
+                    "Add Custom Exercise",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = style.text,
+                    modifier = Modifier.semantics { heading() }
+                )
                 OutlinedTextField(
                     value = name,
                     onValueChange = {
@@ -650,9 +714,14 @@ fun CustomExerciseDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("push", "pull", "legs", "core", "cardio", "mobility").forEach { pat ->
-                        FilterChip(selected = pattern == pat, onClick = { pattern = pat }, label = { Text(pat.uppercase(), fontSize = 10.sp) })
+                        CairnSelectChip(
+                            label = pat.uppercase(),
+                            selected = pattern == pat,
+                            onClick = { pattern = pat },
+                            isEmberHighlight = true
+                        )
                     }
                 }
                 OutlinedTextField(value = muscle, onValueChange = { muscle = it }, label = { Text("Primary Muscle") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -662,8 +731,8 @@ fun CustomExerciseDialog(
                     OutlinedTextField(value = repsStr, onValueChange = { repsStr = it.filter(Char::isDigit) }, label = { Text("Reps") }, singleLine = true, modifier = Modifier.weight(1f))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Cancel") }
-                    Button(
+                    CairnSecondaryButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Cancel") }
+                    CairnPrimaryButton(
                         onClick = {
                             if (name.isBlank()) {
                                 nameError = "Enter an exercise name."
@@ -672,7 +741,7 @@ fun CustomExerciseDialog(
                                 onDismiss()
                             }
                         },
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        modifier = Modifier.weight(1f)
                     ) { Text("Save") }
                 }
             }
@@ -686,6 +755,7 @@ fun WorkoutTemplateDialog(
     onDismiss: () -> Unit,
     onSave: (name: String, description: String, estimatedMinutes: Int, items: List<WorkoutRoutineExercise>) -> Unit
 ) {
+    val style = LocalSanctuaryStyle.current
     var name by rememberSaveable { mutableStateOf("") }
     var desc by rememberSaveable { mutableStateOf("") }
     var minsStr by rememberSaveable { mutableStateOf("30") }
@@ -693,7 +763,12 @@ fun WorkoutTemplateDialog(
     val selectedIds = remember { mutableStateListOf<String>() }
 
     Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
+        Surface(
+            shape = RoundedCornerShape(style.cardCorner),
+            color = style.surface,
+            border = BorderStroke(1.dp, style.lineStrong),
+            tonalElevation = 0.dp
+        ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -702,7 +777,13 @@ fun WorkoutTemplateDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("Create Workout Routine", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+                Text(
+                    "Create Workout Routine",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = style.text,
+                    modifier = Modifier.semantics { heading() }
+                )
                 OutlinedTextField(
                     value = name,
                     onValueChange = {
@@ -716,7 +797,7 @@ fun WorkoutTemplateDialog(
                 )
                 OutlinedTextField(value = desc, onValueChange = { desc = it }, label = { Text("Description") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = minsStr, onValueChange = { minsStr = it.filter(Char::isDigit) }, label = { Text("Estimated Minutes") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Text("Select Exercises", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                Text("Select Exercises", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text)
                 exercises.take(15).forEach { ex ->
                     val checked = ex.id in selectedIds
                     Row(
@@ -729,19 +810,27 @@ fun WorkoutTemplateDialog(
                                 if (formError != null && selectedIds.isNotEmpty() && name.isNotBlank()) formError = null
                             }
                     ) {
-                        Checkbox(checked = checked, onCheckedChange = {
-                            if (it) selectedIds.add(ex.id) else selectedIds.remove(ex.id)
-                            if (formError != null && selectedIds.isNotEmpty() && name.isNotBlank()) formError = null
-                        })
-                        Text("${ex.icon} ${ex.name} (${ex.pattern})", style = MaterialTheme.typography.bodySmall)
+                        Checkbox(
+                            checked = checked,
+                            onCheckedChange = {
+                                if (it) selectedIds.add(ex.id) else selectedIds.remove(ex.id)
+                                if (formError != null && selectedIds.isNotEmpty() && name.isNotBlank()) formError = null
+                            },
+                            colors = CheckboxDefaults.colors(
+                                checkedColor = style.primary,
+                                checkmarkColor = style.onPrimary,
+                                uncheckedColor = style.text2
+                            )
+                        )
+                        Text("${ex.icon} ${ex.name} (${ex.pattern})", style = MaterialTheme.typography.bodySmall, color = style.text)
                     }
                 }
                 formError?.let { err ->
-                    Text(err, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                    Text(err, style = MaterialTheme.typography.labelSmall, color = style.danger)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Cancel") }
-                    Button(
+                    CairnSecondaryButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Cancel") }
+                    CairnPrimaryButton(
                         onClick = {
                             when {
                                 name.isBlank() -> formError = "Enter a routine name."
@@ -760,7 +849,7 @@ fun WorkoutTemplateDialog(
                                 }
                             }
                         },
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        modifier = Modifier.weight(1f)
                     ) { Text("Create") }
                 }
             }

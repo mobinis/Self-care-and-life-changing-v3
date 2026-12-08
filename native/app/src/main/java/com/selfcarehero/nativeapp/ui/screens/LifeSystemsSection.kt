@@ -1,50 +1,38 @@
 package com.selfcarehero.nativeapp.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.RestoreFromTrash
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Today
-import androidx.compose.material.icons.filled.WarningAmber
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -55,6 +43,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -79,13 +68,25 @@ import com.selfcarehero.nativeapp.domain.SystemComputedStatus
 import com.selfcarehero.nativeapp.domain.SystemConditionMode
 import com.selfcarehero.nativeapp.domain.SystemStatusSummary
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
+import com.selfcarehero.nativeapp.ui.components.CairnCard
+import com.selfcarehero.nativeapp.ui.components.CairnIcons
+import com.selfcarehero.nativeapp.ui.components.CairnKickerHeader
 import com.selfcarehero.nativeapp.ui.components.CairnMark
+import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
+import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
+import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
+import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
+import com.selfcarehero.nativeapp.ui.components.CairnSwitch
+import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
 import com.selfcarehero.nativeapp.ui.theme.CairnFocusOrange
+import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
+import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
 import com.selfcarehero.nativeapp.ui.theme.CairnStatusPass
 import com.selfcarehero.nativeapp.ui.theme.CairnStatusWarn
 import com.selfcarehero.nativeapp.ui.theme.InkEmberDarkEmber
 import com.selfcarehero.nativeapp.ui.theme.InkEmberDarkOk
 import com.selfcarehero.nativeapp.ui.theme.InkEmberDarkWarn
+import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 
 private val LIFE_SYSTEM_PAUSE_REASONS = listOf(
     Triple("rest", "Rest & Recovery", "Intentional rest without guilt"),
@@ -114,10 +115,10 @@ fun TodaysPrimaryLifeSystemCard(
     onLogFriction: (id: String, name: String) -> Unit,
     onOpenTimeBlocking: () -> Unit = {}
 ) {
+    val style = LocalSanctuaryStyle.current
     val systems = appState.systems.orEmpty()
-    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val statusPass = if (isDark) InkEmberDarkOk else CairnStatusPass
-    val statusWarn = if (isDark) InkEmberDarkWarn else CairnStatusWarn
+    val statusPass = style.ok
+    val statusWarn = style.warn
 
     var conditionId by rememberSaveable { mutableStateOf(SystemConditionMode.NORMAL.id) }
     val condition = remember(conditionId) { SystemConditionMode.fromId(conditionId) }
@@ -138,86 +139,8 @@ fun TodaysPrimaryLifeSystemCard(
         LifeSystemEngine.selectTodaysSystemWithPausedFallback(systems, summaries, today)
     }
 
-    SanctuarySectionCard(
-        title = "PRIMARY LIFE SYSTEM",
-        actionLabel = if (primary == null) "+ Create System" else "Manage Systems",
-        onAction = {
-            if (primary == null) {
-                editingSystemId = null
-                showComposer = true
-            } else {
-                onOpenSystemsHub()
-            }
-        }
-    ) {
-        if (primary == null) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                CairnMark(
-                    size = 44.dp,
-                    emberTopStone = true,
-                    isDark = isDark,
-                    description = "Cairn"
-                )
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = "Nothing stacked yet. Add one small stone.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        text = "Start with one repeatable Life System so useful action stays simple on busy or low-energy days.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-            Button(
-                onClick = {
-                    editingSystemId = null
-                    showComposer = true
-                },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-            ) {
-                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("Create first Life System")
-            }
-        } else {
-            val summary = summaries[primary.id]
-                ?: LifeSystemEngine.computeSystemStatusSummary(primary, appState, today)
-            val linkedEntities = remember(primary, appState.rm, appState.advancedReminders, appState.multiDayAlarms, appState.timeBlocks) {
-                LifeSystemEngine.resolveLinkedEntitiesSummary(primary, appState)
-            }
-            val conditionPlan = remember(primary, condition) {
-                LifeSystemEngine.selectActionForCondition(primary, condition)
-            }
-
-            val (statusLabel, badgeColor) = resolveStatusBadge(primary, summary, statusPass, statusWarn)
-
-            val primaryActionLabel = when (summary.status) {
-                SystemComputedStatus.PAUSED -> "Resume"
-                SystemComputedStatus.RECOVERY_AVAILABLE -> "Recover"
-                SystemComputedStatus.MINIMUM_KEPT_ALIVE -> "Do standard"
-                SystemComputedStatus.STRETCH_AVAILABLE -> "Choose stretch"
-                SystemComputedStatus.STANDARD_COMPLETED -> if (primary.stretch != null) "Choose stretch" else "Do standard"
-                else -> "Do minimum"
-            }
-
-            val primaryActionLevel = when {
-                condition != SystemConditionMode.NORMAL && summary.status != SystemComputedStatus.PAUSED -> conditionPlan.level
-                summary.status == SystemComputedStatus.MINIMUM_KEPT_ALIVE -> "standard"
-                summary.status == SystemComputedStatus.STRETCH_AVAILABLE -> "stretch"
-                summary.status == SystemComputedStatus.STANDARD_COMPLETED && primary.stretch != null -> "stretch"
-                else -> "minimum"
-            }
-            val effectivePractice = remember(primary, primaryActionLevel, appState.nodes) {
-                LifeSystemEngine.getEffectivePracticeForAction(primary, primaryActionLevel, appState.nodes)
-            }
-
+    if (primary == null) {
+        CairnCard {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -225,209 +148,453 @@ fun TodaysPrimaryLifeSystemCard(
             ) {
                 Row(
                     modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(primary.icon, fontSize = 24.sp)
-                    Column {
-                        Text(primary.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    CairnSunkenBox(
+                        cornerRadius = style.controlCorner,
+                        contentPadding = PaddingValues(8.dp)
+                    ) {
+                        CairnMark(
+                            size = 28.dp,
+                            emberTopStone = true,
+                            isDark = style.isDark,
+                            description = "Cairn"
+                        )
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            primary.purpose.ifBlank { "No purpose stated yet." },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
+                            text = "TODAY'S SYSTEM",
+                            style = CairnSectionKicker,
+                            color = style.text2
+                        )
+                        Text(
+                            text = "Nothing stacked yet. Add one small stone.",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = style.text
                         )
                     }
                 }
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    border = BorderStroke(1.dp, badgeColor.copy(alpha = 0.45f))
+                Box(
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(style.smallCorner))
+                        .clickable {
+                            editingSystemId = null
+                            showComposer = true
+                        }
+                        .padding(horizontal = 8.dp),
+                    contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = statusLabel,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = badgeColor,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        text = "+ Create System",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = style.emberText,
+                        fontWeight = FontWeight.Medium
                     )
                 }
             }
+            Text(
+                text = "Start with one repeatable Life System so useful action stays calm on busy or low-energy days.",
+                style = MaterialTheme.typography.bodySmall,
+                color = style.text2
+            )
+            CairnPrimaryButton(
+                onClick = {
+                    editingSystemId = null
+                    showComposer = true
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(CairnIcons.Plus, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Create first Life System", style = MaterialTheme.typography.labelLarge)
+            }
+        }
+    } else {
+        val summary = summaries[primary.id]
+            ?: LifeSystemEngine.computeSystemStatusSummary(primary, appState, today)
+        val linkedEntities = remember(primary, appState.rm, appState.advancedReminders, appState.multiDayAlarms, appState.timeBlocks) {
+            LifeSystemEngine.resolveLinkedEntitiesSummary(primary, appState)
+        }
+        val conditionPlan = remember(primary, condition) {
+            LifeSystemEngine.selectActionForCondition(primary, condition)
+        }
+        val isMinimumFocus = appState.lowEnergyMode || appState.mvdModeEnabled == true ||
+            condition == SystemConditionMode.LOW_ENERGY || condition == SystemConditionMode.TIME_CRUNCH
+        val (statusLabel, badgeColor) = resolveStatusBadge(primary, summary, statusPass, statusWarn)
 
-            // Condition selector strip (>= 48.dp touch targets)
+        val primaryActionLabel = when (summary.status) {
+            SystemComputedStatus.PAUSED -> "Resume"
+            SystemComputedStatus.RECOVERY_AVAILABLE -> "Recover"
+            SystemComputedStatus.MINIMUM_KEPT_ALIVE -> "Do standard"
+            SystemComputedStatus.STRETCH_AVAILABLE -> "Choose stretch"
+            SystemComputedStatus.STANDARD_COMPLETED -> if (primary.stretch != null) "Choose stretch" else "Do standard"
+            else -> "Do minimum"
+        }
+
+        val primaryActionLevel = when {
+            condition != SystemConditionMode.NORMAL && summary.status != SystemComputedStatus.PAUSED -> conditionPlan.level
+            summary.status == SystemComputedStatus.MINIMUM_KEPT_ALIVE -> "standard"
+            summary.status == SystemComputedStatus.STRETCH_AVAILABLE -> "stretch"
+            summary.status == SystemComputedStatus.STANDARD_COMPLETED && primary.stretch != null -> "stretch"
+            else -> "minimum"
+        }
+        val effectivePractice = remember(primary, primaryActionLevel, appState.nodes) {
+            LifeSystemEngine.getEffectivePracticeForAction(primary, primaryActionLevel, appState.nodes)
+        }
+
+        val boxHeading = when {
+            summary.status == SystemComputedStatus.PAUSED -> LifeSystemEngine.formatPauseReasonLabel(primary.pausedReason)
+            condition != SystemConditionMode.NORMAL -> conditionPlan.label
+            summary.status == SystemComputedStatus.RECOVERY_AVAILABLE -> "Recovery option"
+            summary.status == SystemComputedStatus.MINIMUM_KEPT_ALIVE -> "Next: Standard action"
+            summary.status == SystemComputedStatus.STRETCH_AVAILABLE -> "Optional: Stretch action"
+            else -> "Smallest useful action"
+        }
+        val boxTitle = when {
+            summary.status == SystemComputedStatus.PAUSED ->
+                primary.pausedNote ?: primary.illnessOrPainPause ?: primary.emergencyPlan ?: "System paused without guilt."
+            condition != SystemConditionMode.NORMAL -> conditionPlan.title
+            summary.status == SystemComputedStatus.RECOVERY_AVAILABLE ->
+                primary.recoveryAction ?: primary.minimum.title
+            summary.status == SystemComputedStatus.MINIMUM_KEPT_ALIVE -> primary.standard.title
+            summary.status == SystemComputedStatus.STRETCH_AVAILABLE -> primary.stretch?.title ?: primary.standard.title
+            else -> primary.minimum.title
+        }
+        val boxGuidance = when {
+            summary.status == SystemComputedStatus.PAUSED -> "Tap Resume whenever capacity returns."
+            condition != SystemConditionMode.NORMAL -> conditionPlan.guidance
+            summary.status == SystemComputedStatus.RECOVERY_AVAILABLE -> "Rough day? Do the smallest version and keep the trail."
+            else -> primary.trigger?.let { "After $it, I will do: $boxTitle" } ?: "Smallest useful step: $boxTitle"
+        }
+
+        CairnCard {
+            // Header row matching TodaysSystemCard.tsx
             Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top
             ) {
-                SystemConditionMode.entries.forEach { mode ->
-                    val active = condition == mode
-                    FilterChip(
-                        selected = active,
-                        onClick = { conditionId = mode.id },
-                        label = { Text(mode.chipLabel, fontSize = 11.sp) },
+                Row(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
                         modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .semantics {
-                                role = Role.Tab
-                                selected = active
-                            }
-                    )
-                }
-            }
-
-            val boxHeading = when {
-                summary.status == SystemComputedStatus.PAUSED -> LifeSystemEngine.formatPauseReasonLabel(primary.pausedReason)
-                condition != SystemConditionMode.NORMAL -> conditionPlan.label
-                summary.status == SystemComputedStatus.RECOVERY_AVAILABLE -> "Recovery option"
-                summary.status == SystemComputedStatus.MINIMUM_KEPT_ALIVE -> "Next: Standard action"
-                summary.status == SystemComputedStatus.STRETCH_AVAILABLE -> "Optional: Stretch action"
-                else -> "Smallest useful action"
-            }
-            val boxTitle = when {
-                summary.status == SystemComputedStatus.PAUSED ->
-                    primary.pausedNote ?: primary.illnessOrPainPause ?: primary.emergencyPlan ?: "System paused without guilt."
-                condition != SystemConditionMode.NORMAL -> conditionPlan.title
-                summary.status == SystemComputedStatus.RECOVERY_AVAILABLE ->
-                    primary.recoveryAction ?: primary.minimum.title
-                summary.status == SystemComputedStatus.MINIMUM_KEPT_ALIVE -> primary.standard.title
-                summary.status == SystemComputedStatus.STRETCH_AVAILABLE -> primary.stretch?.title ?: primary.standard.title
-                else -> primary.minimum.title
-            }
-            val boxGuidance = when {
-                summary.status == SystemComputedStatus.PAUSED -> "Tap Resume whenever capacity returns."
-                condition != SystemConditionMode.NORMAL -> conditionPlan.guidance
-                summary.status == SystemComputedStatus.RECOVERY_AVAILABLE -> "Rough day? Do the smallest version and keep the trail."
-                else -> primary.trigger?.let { "After $it, I will do: $boxTitle" } ?: "Smallest useful step: $boxTitle"
-            }
-
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-            ) {
-                Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(boxHeading.uppercase(), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                    Text(boxTitle, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
-                    Text(boxGuidance, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (effectivePractice != null) {
-                        Text(
-                            "Completion record: ${effectivePractice.e} ${effectivePractice.n}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.secondary
-                        )
-                    } else {
-                        Text(
-                            "No practice linked yet — tap Edit system to link an existing practice.",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.error
-                        )
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(style.controlCorner))
+                            .background(style.surfaceSunken),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(primary.icon, fontSize = 22.sp)
                     }
-                    if (linkedEntities.timeBlocks.isNotEmpty()) {
-                        Text(
-                            "Time Block: ${linkedEntities.timeBlocks.first().title} (${linkedEntities.timeBlocks.first().subtitle.ifBlank { "planned" }})",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = statusPass
-                        )
-                    }
-                    linkedEntities.reminders.firstOrNull()?.let { rem ->
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Icon(Icons.Default.Notifications, contentDescription = null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
                             Text(
-                                "Reminder cue: ${rem.title} (${rem.timeLabel.ifBlank { "scheduled" }})",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                text = "TODAY'S SYSTEM",
+                                style = CairnSectionKicker,
+                                color = style.text2
+                            )
+                            if (primary.isPrimaryForToday == true) {
+                                CairnTagBadge(text = "Priority", isEmber = true)
+                            }
+                            if (isMinimumFocus) {
+                                CairnTagBadge(text = "Minimum focus", isEmber = true)
+                            }
+                        }
+                        Text(
+                            text = primary.name,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = style.text,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (primary.purpose.isNotBlank()) {
+                            Text(
+                                text = primary.purpose,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = style.text2,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
                 }
+                Box(
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(style.smallCorner))
+                        .clickable { onOpenSystemsHub() }
+                        .padding(horizontal = 6.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = "All Systems",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = style.emberText,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Icon(
+                            CairnIcons.ChevronRight,
+                            contentDescription = null,
+                            modifier = Modifier.size(14.dp),
+                            tint = style.emberText
+                        )
+                    }
+                }
             }
 
-            // Primary actions row
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                if (summary.status == SystemComputedStatus.PAUSED) {
-                    Button(
-                        onClick = { viewModel.resumeLifeSystem(primary.id) },
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+            // Condition selector strip
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = "Condition check",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = style.text2,
+                    fontWeight = FontWeight.Medium
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    SystemConditionMode.entries.forEach { mode ->
+                        val active = condition == mode
+                        CairnSelectChip(
+                            label = mode.chipLabel,
+                            selected = active,
+                            onClick = { conditionId = mode.id },
+                            isEmberHighlight = active && (mode == SystemConditionMode.LOW_ENERGY || mode == SystemConditionMode.ILLNESS || mode == SystemConditionMode.EMERGENCY)
+                        )
+                    }
+                }
+            }
+
+            // Active action sunken card
+            val boxBorder = when {
+                summary.status == SystemComputedStatus.PAUSED -> style.warn.copy(alpha = 0.45f)
+                summary.status == SystemComputedStatus.STRETCH_AVAILABLE -> style.ember.copy(alpha = 0.45f)
+                condition != SystemConditionMode.NORMAL && conditionPlan.recommendPause -> style.warn.copy(alpha = 0.45f)
+                else -> style.line
+            }
+            CairnSunkenBox(borderColor = boxBorder) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = boxHeading.uppercase(),
+                            style = CairnSectionKicker,
+                            color = if (summary.status == SystemComputedStatus.STRETCH_AVAILABLE) style.emberText else style.text2
+                        )
+                        Text(
+                            text = boxTitle,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = style.text
+                        )
+                    }
+                    CairnTagBadge(
+                        text = statusLabel,
+                        isEmber = summary.status == SystemComputedStatus.STRETCH_AVAILABLE,
+                        tint = badgeColor,
+                        background = if (badgeColor == statusPass) style.okSoft else style.warnSoft,
+                        border = badgeColor.copy(alpha = 0.35f)
+                    )
+                }
+
+                Text(
+                    text = boxGuidance,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = style.text2
+                )
+
+                val anchorText = primary.trigger?.let { "After $it" }
+                    ?: primary.backupCue?.let { "Backup cue: $it" }
+                if (anchorText != null) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Resume")
+                        Icon(CairnIcons.Clock, contentDescription = null, modifier = Modifier.size(13.dp), tint = style.text2)
+                        Text(
+                            text = anchorText,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = style.text2
+                        )
                     }
-                } else if (conditionPlan.recommendPause) {
-                    val pauseBtnLabel = when (condition) {
-                        SystemConditionMode.ILLNESS -> "Pause · Illness/Pain"
-                        SystemConditionMode.EMERGENCY -> "Pause · Emergency"
-                        else -> "Pause safely"
+                }
+
+                if (linkedEntities.reminders.isNotEmpty()) {
+                    val rem = linkedEntities.reminders.first()
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(CairnIcons.Bell, contentDescription = null, modifier = Modifier.size(13.dp), tint = style.text2)
+                        Text(
+                            text = "Reference: ${rem.title} (${rem.timeLabel.ifBlank { "scheduled" }})",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = style.text2
+                        )
                     }
-                    Button(
+                }
+
+                if (linkedEntities.timeBlocks.isNotEmpty()) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(CairnIcons.Calendar, contentDescription = null, modifier = Modifier.size(13.dp), tint = style.ok)
+                        Text(
+                            text = "Time Block: ${linkedEntities.timeBlocks.first().title} (${linkedEntities.timeBlocks.first().subtitle.ifBlank { "planned" }})",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = style.ok
+                        )
+                    }
+                }
+
+                if (effectivePractice != null) {
+                    Text(
+                        text = "Completion record: ${effectivePractice.e} ${effectivePractice.n}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = style.text2
+                    )
+                } else if (summary.status != SystemComputedStatus.PAUSED && !conditionPlan.recommendPause) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(CairnIcons.AlertTriangle, contentDescription = null, modifier = Modifier.size(13.dp), tint = style.danger)
+                        Text(
+                            text = "No practice linked yet — tap Edit system to link an existing practice.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = style.danger
+                        )
+                    }
+                }
+
+                if (conditionPlan.recommendPause && summary.status != SystemComputedStatus.PAUSED) {
+                    CairnSecondaryButton(
                         onClick = {
                             viewModel.pauseLifeSystem(primary.id, conditionPlan.suggestedPauseReason ?: "rest")
                             conditionId = SystemConditionMode.NORMAL.id
                         },
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Icon(Icons.Default.Pause, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(pauseBtnLabel)
-                    }
-                } else {
-                    Button(
-                        onClick = { viewModel.executeLifeSystemAction(primary.id, primaryActionLevel) },
-                        enabled = effectivePractice != null,
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                    ) {
-                        Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(primaryActionLabel)
+                        Icon(CairnIcons.Pause, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = if (condition == SystemConditionMode.ILLNESS) "Pause cleanly · Illness/Pain" else "Pause cleanly · Emergency",
+                            style = MaterialTheme.typography.labelMedium
+                        )
                     }
                 }
+            }
 
-                if (summary.status != SystemComputedStatus.PAUSED && condition == SystemConditionMode.NORMAL && summary.status != SystemComputedStatus.NOT_STARTED) {
-                    OutlinedButton(
-                        onClick = { viewModel.executeLifeSystemAction(primary.id, "minimum") },
-                        enabled = effectivePractice != null,
-                        modifier = Modifier.heightIn(min = 48.dp)
+            // Primary action & footer matching TodaysSystemCard.tsx
+            HorizontalDivider(thickness = 1.dp, color = style.line)
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = "${summary.activeDaysThisWeek}/7",
+                        style = MaterialTheme.typography.labelMedium.copy(fontFamily = CairnMonoFamily),
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text
+                    )
+                    Text(
+                        text = "active this week",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = style.text2
+                    )
+                }
+
+                if (summary.status == SystemComputedStatus.PAUSED) {
+                    CairnPrimaryButton(
+                        onClick = { viewModel.resumeLifeSystem(primary.id) },
+                        containerColor = style.ok,
+                        contentColor = style.onEmber
                     ) {
-                        Text("Do minimum")
+                        Icon(CairnIcons.Play, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Resume", style = MaterialTheme.typography.labelMedium)
+                    }
+                } else {
+                    val useEmberFill = summary.status == SystemComputedStatus.STRETCH_AVAILABLE
+                    CairnPrimaryButton(
+                        onClick = { viewModel.executeLifeSystemAction(primary.id, primaryActionLevel) },
+                        enabled = effectivePractice != null,
+                        containerColor = if (useEmberFill) style.ember else style.primary,
+                        contentColor = if (useEmberFill) style.onEmber else style.onPrimary
+                    ) {
+                        Icon(CairnIcons.CheckCircle2, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(primaryActionLabel, style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }
 
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                OutlinedButton(
+                if (summary.status != SystemComputedStatus.PAUSED && condition == SystemConditionMode.NORMAL && summary.status != SystemComputedStatus.NOT_STARTED) {
+                    CairnSecondaryButton(
+                        onClick = { viewModel.executeLifeSystemAction(primary.id, "minimum") },
+                        enabled = effectivePractice != null,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+                    ) {
+                        Text("Do minimum", style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+                CairnSecondaryButton(
                     onClick = { scheduleTargetId = primary.id },
-                    modifier = Modifier.heightIn(min = 48.dp)
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
                 ) {
-                    Icon(Icons.Default.Schedule, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Schedule Block", fontSize = 12.sp)
+                    Icon(CairnIcons.Clock, contentDescription = null, modifier = Modifier.size(15.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Schedule Block", style = MaterialTheme.typography.labelMedium)
                 }
-                OutlinedButton(
+                CairnSecondaryButton(
                     onClick = { onLogFriction(primary.id, primary.name) },
-                    modifier = Modifier.heightIn(min = 48.dp)
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
                 ) {
-                    Icon(Icons.Default.WarningAmber, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Review friction", fontSize = 12.sp)
+                    Icon(CairnIcons.AlertTriangle, contentDescription = null, modifier = Modifier.size(15.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Review friction", style = MaterialTheme.typography.labelMedium)
                 }
-                OutlinedButton(
+                CairnSecondaryButton(
                     onClick = {
                         editingSystemId = primary.id
                         showComposer = true
                     },
-                    modifier = Modifier.heightIn(min = 48.dp)
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
                 ) {
-                    Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Edit system", fontSize = 12.sp)
+                    Icon(CairnIcons.Edit3, contentDescription = null, modifier = Modifier.size(15.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Edit system", style = MaterialTheme.typography.labelMedium)
                 }
             }
         }
@@ -477,14 +644,14 @@ fun LifeSystemsHubSection(
     onOpenToday: () -> Unit = {},
     onOpenTimeBlocking: () -> Unit = {}
 ) {
+    val style = LocalSanctuaryStyle.current
     val systems = appState.systems.orEmpty()
-    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val statusPass = if (isDark) InkEmberDarkOk else CairnStatusPass
-    val statusWarn = if (isDark) InkEmberDarkWarn else CairnStatusWarn
-    val emberAccent = if (isDark) InkEmberDarkEmber else CairnFocusOrange
+    val statusPass = style.ok
+    val statusWarn = style.warn
+    val emberAccent = style.emberText
     val isLowEnergy = appState.lowEnergyMode || appState.mvdModeEnabled == true
 
-    var statusFilter by rememberSaveable { mutableStateOf("active") } // active | needs_attention | paused | archived | all
+    var statusFilter by rememberSaveable { mutableStateOf("active") }
     var editingSystemId by rememberSaveable { mutableStateOf<String?>(null) }
     var detailSystemId by rememberSaveable { mutableStateOf<String?>(null) }
     var scheduleTargetId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -495,50 +662,38 @@ fun LifeSystemsHubSection(
     var showWeeklyReviewDialog by rememberSaveable { mutableStateOf(false) }
     var recoveryEpoch by rememberSaveable { mutableIntStateOf(0) }
 
-    // 1. Loading state
     if (isStateLoading && stateLoadError == null) {
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-            modifier = Modifier.fillMaxWidth()
-        ) {
+        CairnCard {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(24.dp)
+                    .padding(12.dp)
                     .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                CircularProgressIndicator(modifier = Modifier.size(30.dp))
+                CircularProgressIndicator(modifier = Modifier.size(28.dp), color = style.ember)
                 Text(
                     text = "Loading Life Systems...",
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
+                    color = style.text
                 )
                 Text(
                     text = "Resolving minimum actions, fallbacks, and weekly review streaks.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = style.text2
                 )
             }
         }
         return
     }
 
-    // 2. Vault error state
     if (stateLoadError != null) {
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.errorContainer,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
-            modifier = Modifier.fillMaxWidth()
-        ) {
+        CairnCard(color = style.dangerSoft, borderColor = style.danger) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp)
                     .semantics { liveRegion = LiveRegionMode.Polite },
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -546,26 +701,26 @@ fun LifeSystemsHubSection(
                     text = "Could not restore Life Systems",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    color = style.danger,
                     modifier = Modifier.semantics { heading() }
                 )
                 Text(
                     text = stateLoadError,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onErrorContainer
+                    color = style.text
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    Button(
+                    CairnPrimaryButton(
                         onClick = { viewModel.retryLoadState() },
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        modifier = Modifier.weight(1f)
                     ) {
-                        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(CairnIcons.RefreshCw, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
                         Text("Retry")
                     }
-                    OutlinedButton(
+                    CairnSecondaryButton(
                         onClick = onOpenBackups,
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        modifier = Modifier.weight(1f)
                     ) {
                         Text("Open Backups")
                     }
@@ -575,7 +730,6 @@ fun LifeSystemsHubSection(
         return
     }
 
-    // 3. Safe analytics computation with recovery fallback
     val computedBundleResult = remember(systems, appState.ev, appState.frictionLogs, appState.lowEnergyMode, appState.mvdModeEnabled, today, recoveryEpoch) {
         runCatching {
             val summaries = LifeSystemEngine.computeAllSystemSummaries(
@@ -598,33 +752,26 @@ fun LifeSystemsHubSection(
     }
 
     if (computedBundleResult.isFailure) {
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = "Life Systems Recovery",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.semantics { heading() }
-                )
-                Text(
-                    text = computedBundleResult.exceptionOrNull()?.message ?: "Could not compute system metrics cleanly.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Button(
-                    onClick = {
-                        statusFilter = "all"
-                        recoveryEpoch++
-                    },
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) {
-                    Text("Reset View")
+        CairnCard(borderColor = style.danger) {
+            Text(
+                text = "Life Systems Recovery",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = style.text,
+                modifier = Modifier.semantics { heading() }
+            )
+            Text(
+                text = computedBundleResult.exceptionOrNull()?.message ?: "Could not compute system metrics cleanly.",
+                style = MaterialTheme.typography.bodySmall,
+                color = style.text2
+            )
+            CairnPrimaryButton(
+                onClick = {
+                    statusFilter = "all"
+                    recoveryEpoch++
                 }
+            ) {
+                Text("Reset View")
             }
         }
         return
@@ -660,17 +807,11 @@ fun LifeSystemsHubSection(
         }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        // Low-Energy / MVD calm banner
+    Column(verticalArrangement = Arrangement.spacedBy(style.listSpacing)) {
         if (isLowEnergy) {
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.secondaryContainer,
-                border = BorderStroke(1.dp, emberAccent),
-                modifier = Modifier.fillMaxWidth()
-            ) {
+            CairnCard(color = style.emberSoft, borderColor = style.ember.copy(alpha = 0.4f)) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -684,14 +825,12 @@ fun LifeSystemsHubSection(
                         Text(
                             text = "Minimum actions protect continuity today without streak pressure or guilt.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                            color = style.text
                         )
                     }
-                    OutlinedButton(
-                        onClick = { viewModel.exitLowEnergyMode() },
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    ) {
-                        Text("Full Mode", fontSize = 11.sp)
+                    Spacer(Modifier.width(8.dp))
+                    CairnSecondaryButton(onClick = { viewModel.exitLowEnergyMode() }) {
+                        Text("Full Mode", fontSize = 12.sp)
                     }
                 }
             }
@@ -708,7 +847,7 @@ fun LifeSystemsHubSection(
             Text(
                 "Repeatable systems connect Today priorities, Time Blocking sessions, and gentle hard-day recovery.",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = style.text2
             )
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -717,9 +856,10 @@ fun LifeSystemsHubSection(
                 MetricMiniPill("Reviews Due", "$dueReviewCount", Modifier.weight(1f))
             }
 
-            // Status filter tabs (>= 48.dp + Tab semantics)
             Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 listOf(
@@ -729,87 +869,66 @@ fun LifeSystemsHubSection(
                     "archived" to "Archived (${systems.count { it.status == "archived" }})",
                     "all" to "All (${systems.size})"
                 ).forEach { (id, label) ->
-                    val isSelected = statusFilter == id
-                    FilterChip(
-                        selected = isSelected,
+                    CairnSelectChip(
+                        label = label,
+                        selected = statusFilter == id,
                         onClick = { statusFilter = id },
-                        label = { Text(label, fontSize = 11.sp) },
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .semantics {
-                                role = Role.Tab
-                                selected = isSelected
-                            }
+                        isEmberHighlight = true
                     )
                 }
             }
 
-            // Daily Review, Weekly Review, Guide, & Quick Links to Today / Time Blocking
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Button(
-                    onClick = { showDailyCheckIn = true },
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) {
-                    Icon(Icons.Default.Today, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
+                CairnPrimaryButton(onClick = { showDailyCheckIn = true }) {
+                    Icon(CairnIcons.CalendarCheck, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
                     Text("Daily Check-In (${dailyCheckIn.remainingCount} left)", fontSize = 12.sp)
                 }
-                OutlinedButton(
-                    onClick = { showWeeklyReviewDialog = true },
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) {
-                    Icon(Icons.Default.CalendarMonth, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
+                CairnSecondaryButton(onClick = { showWeeklyReviewDialog = true }) {
+                    Icon(CairnIcons.Calendar, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
                     Text("Weekly Review (${weeklyOverview.systemsNeedingAdjustment.size})", fontSize = 12.sp)
                 }
-                OutlinedButton(
-                    onClick = { showGuideDialog = true },
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) {
+                CairnSecondaryButton(onClick = { showGuideDialog = true }) {
+                    Icon(CairnIcons.BookOpen, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
                     Text("Guide", fontSize = 12.sp)
                 }
             }
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(
-                    onClick = onOpenToday,
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                ) {
-                    Icon(Icons.Default.Today, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
+                CairnSecondaryButton(onClick = onOpenToday, modifier = Modifier.weight(1f)) {
+                    Icon(CairnIcons.CalendarCheck, contentDescription = null, modifier = Modifier.size(15.dp))
+                    Spacer(Modifier.width(5.dp))
                     Text("Today View", fontSize = 12.sp)
                 }
-                OutlinedButton(
-                    onClick = onOpenTimeBlocking,
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                ) {
-                    Icon(Icons.Default.Schedule, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
+                CairnSecondaryButton(onClick = onOpenTimeBlocking, modifier = Modifier.weight(1f)) {
+                    Icon(CairnIcons.Clock, contentDescription = null, modifier = Modifier.size(15.dp))
+                    Spacer(Modifier.width(5.dp))
                     Text("Time Blocking", fontSize = 12.sp)
                 }
             }
         }
 
-        // First-use empty vs filtered empty
         if (systems.isEmpty()) {
             SanctuarySectionCard(title = "BUILD YOUR FIRST LIFE SYSTEM") {
                 Text(
                     "Start with one keystone system (e.g., Movement, Deep Work, or Sleep Wind-Down) with a tiny hard-day minimum.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = style.text2
                 )
-                Button(
+                CairnPrimaryButton(
                     onClick = {
                         editingSystemId = null
                         showComposer = true
                     },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(CairnIcons.Plus, contentDescription = null, modifier = Modifier.size(17.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("Create First Life System")
                 }
@@ -824,12 +943,9 @@ fun LifeSystemsHubSection(
                         else -> "No systems in the \"$statusFilter\" filter."
                     },
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = style.text2
                 )
-                OutlinedButton(
-                    onClick = { statusFilter = "all" },
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) {
+                CairnSecondaryButton(onClick = { statusFilter = "all" }) {
                     Text("Show All Systems")
                 }
             }
@@ -851,44 +967,38 @@ fun LifeSystemsHubSection(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.secondaryContainer,
-                        border = BorderStroke(1.dp, badgeColor.copy(alpha = 0.45f))
-                    ) {
-                        Text(
-                            text = statusLabel,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = badgeColor,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                        )
-                    }
+                    CairnTagBadge(
+                        text = statusLabel,
+                        tint = badgeColor,
+                        background = if (badgeColor == statusPass) style.okSoft else style.warnSoft,
+                        border = badgeColor.copy(alpha = 0.4f)
+                    )
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (reviewDue) {
-                            Text("Review due", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = emberAccent)
+                            CairnTagBadge(text = "Review due", isEmber = true)
                         }
                         Text(
-                            text = (if (system.isVisibleToday) "On Today" else "Hidden Today") + " • $scheduleLabel",
+                            text = (if (system.isVisibleToday) "On Today" else "Hidden Today") + " · $scheduleLabel",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = style.text2
                         )
                     }
                 }
 
                 Text(
                     system.purpose.ifBlank { "Define the purpose this system protects." },
-                    style = MaterialTheme.typography.bodySmall
+                    style = MaterialTheme.typography.bodySmall,
+                    color = style.text
                 )
 
                 Text(
-                    "This week: ${summary.activeDaysThisWeek}/7 days • Priority: ${system.priority} • Friction (14d): ${summary.frictionCount}" +
-                        if (resolved.timeBlocks.isNotEmpty()) " • ${resolved.timeBlocks.size} block(s)" else "",
+                    "This week: ${summary.activeDaysThisWeek}/7 days · Priority: ${system.priority} · Friction (14d): ${summary.frictionCount}" +
+                        if (resolved.timeBlocks.isNotEmpty()) " · ${resolved.timeBlocks.size} block(s)" else "",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.secondary
+                    fontFamily = CairnMonoFamily,
+                    color = style.text2
                 )
 
-                // Next Action & Tiers Box
                 val nextHeadline = when (summary.status) {
                     SystemComputedStatus.PAUSED -> LifeSystemEngine.formatPauseReasonLabel(system.pausedReason)
                     SystemComputedStatus.RECOVERY_AVAILABLE -> "Recovery action: ${system.recoveryAction ?: system.minimum.title}"
@@ -898,20 +1008,18 @@ fun LifeSystemsHubSection(
                     else -> "Next small step: ${system.minimum.title}"
                 }
 
-                Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-                    Column(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(nextHeadline, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = emberAccent)
-                        Text("Minimum: ${system.minimum.title}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
-                        Text("Standard: ${system.standard.title}", style = MaterialTheme.typography.bodySmall)
-                        system.stretch?.let { st ->
-                            Text("Optional stretch: ${st.title}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        system.trigger?.let { trig ->
-                            Text("Anchor cue: After $trig", style = MaterialTheme.typography.labelSmall)
-                        }
-                        system.recoveryAction?.let { rec ->
-                            Text("Recovery plan: $rec", style = MaterialTheme.typography.labelSmall, color = statusPass)
-                        }
+                CairnSunkenBox {
+                    Text(nextHeadline, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = emberAccent)
+                    Text("Minimum: ${system.minimum.title}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = style.text)
+                    Text("Standard: ${system.standard.title}", style = MaterialTheme.typography.bodySmall, color = style.text2)
+                    system.stretch?.let { st ->
+                        Text("Optional stretch: ${st.title}", style = MaterialTheme.typography.bodySmall, color = style.text2)
+                    }
+                    system.trigger?.let { trig ->
+                        Text("Anchor cue: After $trig", style = MaterialTheme.typography.labelSmall, color = style.text2)
+                    }
+                    system.recoveryAction?.let { rec ->
+                        Text("Recovery plan: $rec", style = MaterialTheme.typography.labelSmall, color = statusPass)
                     }
                 }
 
@@ -919,82 +1027,82 @@ fun LifeSystemsHubSection(
                     Text(
                         "Reminders (read-only): " + resolved.reminders.joinToString { "${it.title} (${it.timeLabel})" },
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = style.text2
                     )
                 }
 
-                // Primary execution buttons (>= 48.dp)
                 if (system.status == "archived") {
-                    Button(
+                    CairnPrimaryButton(
                         onClick = { viewModel.restoreLifeSystem(system.id) },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Icon(Icons.Default.RestoreFromTrash, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(CairnIcons.RefreshCw, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
                         Text("Restore System")
                     }
                 } else if (system.status == "paused") {
-                    Button(
+                    CairnPrimaryButton(
                         onClick = { viewModel.resumeLifeSystem(system.id) },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        containerColor = style.ok,
+                        contentColor = style.onEmber,
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(CairnIcons.Play, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
                         Text("Resume System")
                     }
                 } else {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
+                        CairnPrimaryButton(
                             onClick = { viewModel.executeLifeSystemAction(system.id, "minimum") },
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                            modifier = Modifier.weight(1f)
                         ) {
                             Text(
                                 if (summary.status == SystemComputedStatus.RECOVERY_AVAILABLE) "Recover" else "Do minimum",
                                 fontSize = 12.sp
                             )
                         }
-                        OutlinedButton(
+                        CairnSecondaryButton(
                             onClick = { viewModel.executeLifeSystemAction(system.id, "standard") },
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                            modifier = Modifier.weight(1f)
                         ) {
                             Text("Do standard", fontSize = 12.sp)
                         }
                     }
                 }
 
-                // Management & cross-screen wiring (>= 48.dp everywhere)
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    OutlinedButton(
+                    CairnSecondaryButton(
                         onClick = { detailSystemId = system.id },
-                        modifier = Modifier.heightIn(min = 48.dp)
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
                     ) { Text("Inspect", fontSize = 11.sp) }
 
-                    OutlinedButton(
+                    CairnSecondaryButton(
                         onClick = {
                             editingSystemId = system.id
                             showComposer = true
                         },
-                        modifier = Modifier.heightIn(min = 48.dp)
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
                     ) { Text("Edit", fontSize = 11.sp) }
 
                     if (system.status == "active") {
-                        OutlinedButton(
+                        CairnSecondaryButton(
                             onClick = { scheduleTargetId = system.id },
-                            modifier = Modifier.heightIn(min = 48.dp)
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
                         ) { Text("+ Schedule Block", fontSize = 11.sp) }
 
-                        OutlinedButton(
+                        CairnSecondaryButton(
                             onClick = { viewModel.toggleLifeSystemVisibleToday(system.id) },
-                            modifier = Modifier.heightIn(min = 48.dp)
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
                         ) { Text(if (system.isVisibleToday) "Hide Today" else "Pin Today", fontSize = 11.sp) }
 
-                        OutlinedButton(
+                        CairnSecondaryButton(
                             onClick = { pausePickerSystemId = system.id },
-                            modifier = Modifier.heightIn(min = 48.dp)
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
                         ) { Text("Pause", fontSize = 11.sp) }
                     }
 
@@ -1006,9 +1114,9 @@ fun LifeSystemsHubSection(
                         modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                     ) {
                         Icon(
-                            Icons.Default.Delete,
+                            CairnIcons.Trash2,
                             contentDescription = if (system.status == "archived") "Delete ${system.name} permanently" else "Archive ${system.name}",
-                            tint = MaterialTheme.colorScheme.error
+                            tint = style.danger
                         )
                     }
                 }
@@ -1174,11 +1282,13 @@ private fun PauseLifeSystemReasonDialog(
     onDismiss: () -> Unit,
     onConfirmPause: (String) -> Unit
 ) {
+    val style = LocalSanctuaryStyle.current
     Dialog(onDismissRequest = onDismiss) {
         Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            shape = RoundedCornerShape(style.cardCorner),
+            color = style.surfaceRaised,
+            border = BorderStroke(1.dp, style.lineStrong),
+            tonalElevation = 0.dp
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(18.dp),
@@ -1188,31 +1298,34 @@ private fun PauseLifeSystemReasonDialog(
                     text = "Pause ${system.icon} ${system.name}",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
+                    color = style.text,
                     modifier = Modifier.semantics { heading() }
                 )
                 Text(
                     text = "Pausing protects your history without streak penalties. Choose why you are stepping back:",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = style.text2
                 )
                 LIFE_SYSTEM_PAUSE_REASONS.forEach { (id, title, desc) ->
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        shape = RoundedCornerShape(style.controlCorner),
+                        color = style.surfaceSunken,
+                        border = BorderStroke(1.dp, style.line),
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(style.controlCorner))
                             .clickable(role = Role.Button) { onConfirmPause(id) }
                     ) {
                         Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-                            Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                            Text(desc, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = style.text)
+                            Text(desc, style = MaterialTheme.typography.labelSmall, color = style.text2)
                         }
                     }
                 }
-                OutlinedButton(
+                CairnSecondaryButton(
                     onClick = onDismiss,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Text("Cancel")
                 }
@@ -1229,6 +1342,7 @@ private fun ScheduleLifeSystemBlockDialog(
     onDismiss: () -> Unit,
     onSchedule: (dateStr: String, placement: QuickPlacement, scheduledTimeOverride: String?, durationMinutes: Int) -> Unit
 ) {
+    val style = LocalSanctuaryStyle.current
     val tomorrow = remember(today) { DateTimeUtils.addDays(today, 1) }
     var targetDate by rememberSaveable(system.id) { mutableStateOf(today) }
     var placementId by rememberSaveable(system.id) { mutableStateOf(QuickPlacement.NEXT_FREE.name) }
@@ -1246,54 +1360,60 @@ private fun ScheduleLifeSystemBlockDialog(
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            shape = RoundedCornerShape(style.cardCorner),
+            color = style.surfaceRaised,
+            border = BorderStroke(1.dp, style.lineStrong),
+            tonalElevation = 0.dp
         ) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(18.dp).verticalScroll(rememberScrollState()),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .imePadding()
+                    .padding(18.dp)
+                    .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
                     text = "Schedule in Time Blocking",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
+                    color = style.text,
                     modifier = Modifier.semantics { heading() }
                 )
                 Text(
                     text = "Creates a linked block for ${system.icon} ${system.name} without altering existing alarms.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = style.text2
                 )
 
-                Text("Day", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                Text("Day", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = style.text2)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
+                    CairnSelectChip(
+                        label = "Today",
                         selected = targetDate == today,
                         onClick = { targetDate = today },
-                        label = { Text("Today") },
-                        modifier = Modifier.heightIn(min = 48.dp)
+                        isEmberHighlight = true
                     )
-                    FilterChip(
+                    CairnSelectChip(
+                        label = "Tomorrow",
                         selected = targetDate == tomorrow,
                         onClick = { targetDate = tomorrow },
-                        label = { Text("Tomorrow") },
-                        modifier = Modifier.heightIn(min = 48.dp)
+                        isEmberHighlight = true
                     )
                 }
 
-                Text("Placement", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                Text("Placement", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = style.text2)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(
                         QuickPlacement.NEXT_FREE to "Next Free Slot",
                         QuickPlacement.SPECIFIC_TIME to "Specific Time",
                         QuickPlacement.UNSCHEDULED to "Unscheduled Pool"
                     ).forEach { (pl, label) ->
-                        FilterChip(
+                        CairnSelectChip(
+                            label = label,
                             selected = placementId == pl.name,
                             onClick = { placementId = pl.name },
-                            label = { Text(label, fontSize = 11.sp) },
-                            modifier = Modifier.heightIn(min = 48.dp)
+                            isEmberHighlight = true
                         )
                     }
                 }
@@ -1308,28 +1428,28 @@ private fun ScheduleLifeSystemBlockDialog(
                     )
                 }
 
-                Text("Duration", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Duration", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = style.text2)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(15, 25, 45, 60).forEach { mins ->
-                        FilterChip(
+                        CairnSelectChip(
+                            label = "${mins}m",
                             selected = durationMinutes == mins,
                             onClick = { durationMinutes = mins },
-                            label = { Text("${mins}m") },
-                            modifier = Modifier.heightIn(min = 48.dp)
+                            isEmberHighlight = true
                         )
                     }
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                    CairnSecondaryButton(onClick = onDismiss, modifier = Modifier.weight(1f)) {
                         Text("Cancel")
                     }
-                    Button(
+                    CairnPrimaryButton(
                         onClick = {
                             val placement = runCatching { QuickPlacement.valueOf(placementId) }.getOrDefault(QuickPlacement.NEXT_FREE)
                             onSchedule(targetDate, placement, customStartTime, durationMinutes)
                         },
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        modifier = Modifier.weight(1f)
                     ) {
                         Text("Schedule")
                     }
@@ -1352,22 +1472,28 @@ private fun DailySystemsCheckInDialog(
     onDoAction: (String, String) -> Unit,
     onOpenToday: () -> Unit
 ) {
+    val style = LocalSanctuaryStyle.current
     val activeSystems = remember(systems) { systems.filter { it.status == "active" } }
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            shape = RoundedCornerShape(style.cardCorner),
+            color = style.surfaceRaised,
+            border = BorderStroke(1.dp, style.lineStrong),
+            tonalElevation = 0.dp
         ) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(18.dp).verticalScroll(rememberScrollState()),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(18.dp)
+                    .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
                     text = "Daily Life Systems Check-In",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
+                    color = style.text,
                     modifier = Modifier.semantics { heading() }
                 )
                 Text(
@@ -1377,54 +1503,67 @@ private fun DailySystemsCheckInDialog(
                         "${checkIn.keptAliveToday}/${checkIn.totalActiveToday} systems kept alive today • ${checkIn.remainingCount} remaining."
                     },
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (checkIn.allKeptAlive) statusPass else MaterialTheme.colorScheme.onSurfaceVariant
+                    color = if (checkIn.allKeptAlive) statusPass else style.text2
                 )
 
-                Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                CairnSunkenBox(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Low-Energy Capacity Mode", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
-                            Text("Focus purely on tiny minimum actions today.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Low-Energy Capacity Mode", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = style.text)
+                            Text("Focus purely on tiny minimum actions today.", style = MaterialTheme.typography.labelSmall, color = style.text2)
                         }
-                        Switch(checked = isLowEnergy, onCheckedChange = { onToggleLowEnergy() })
+                        CairnSwitch(
+                            checked = isLowEnergy,
+                            onCheckedChange = { onToggleLowEnergy() },
+                            contentDescriptionLabel = "Low-Energy Capacity Mode"
+                        )
                     }
                 }
 
                 if (activeSystems.isEmpty()) {
-                    Text("No active systems yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("No active systems yet.", style = MaterialTheme.typography.bodySmall, color = style.text2)
                 } else {
                     activeSystems.forEach { sys ->
                         val summary = summaries[sys.id]
                         val done = summary?.status == SystemComputedStatus.MINIMUM_KEPT_ALIVE ||
                             summary?.status == SystemComputedStatus.STANDARD_COMPLETED ||
                             summary?.status == SystemComputedStatus.STRETCH_AVAILABLE
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            border = BorderStroke(1.dp, if (done) statusPass.copy(alpha = 0.5f) else statusWarn.copy(alpha = 0.35f))
+                        CairnSunkenBox(
+                            borderColor = if (done) statusPass.copy(alpha = 0.45f) else statusWarn.copy(alpha = 0.35f),
+                            contentPadding = PaddingValues(10.dp)
                         ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(10.dp),
+                                modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text("${sys.icon} ${sys.name}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+                                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                    Text("${sys.icon} ${sys.name}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = style.text)
                                     Text(
                                         if (isLowEnergy) "Minimum: ${sys.minimum.title}" else "Standard: ${sys.standard.title}",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = style.text2
                                     )
                                 }
-                                Button(
-                                    onClick = { onDoAction(sys.id, if (isLowEnergy || !done) "minimum" else "standard") },
-                                    modifier = Modifier.heightIn(min = 48.dp)
-                                ) {
-                                    Text(if (done) "Done ✓" else "Do Min", fontSize = 11.sp)
+                                if (done) {
+                                    CairnSecondaryButton(
+                                        onClick = { onDoAction(sys.id, if (isLowEnergy) "minimum" else "standard") },
+                                        isActive = true,
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                                    ) {
+                                        Text("Done", fontSize = 11.sp)
+                                    }
+                                } else {
+                                    CairnPrimaryButton(
+                                        onClick = { onDoAction(sys.id, "minimum") },
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                                    ) {
+                                        Text("Do Min", fontSize = 11.sp)
+                                    }
                                 }
                             }
                         }
@@ -1432,10 +1571,10 @@ private fun DailySystemsCheckInDialog(
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedButton(onClick = onOpenToday, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                    CairnSecondaryButton(onClick = onOpenToday, modifier = Modifier.weight(1f)) {
                         Text("Open Today")
                     }
-                    Button(onClick = onDismiss, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                    CairnPrimaryButton(onClick = onDismiss, modifier = Modifier.weight(1f)) {
                         Text("Done")
                     }
                 }
@@ -1454,6 +1593,7 @@ private fun WeeklySystemsReviewDialog(
     onApplySingleReview: (systemId: String, nextPrompt: String) -> Unit,
     onCompleteSession: (winsText: String, frictionNotes: String, commitmentsText: String) -> Unit
 ) {
+    val style = LocalSanctuaryStyle.current
     var winsText by rememberSaveable(today) { mutableStateOf("") }
     var frictionNotes by rememberSaveable(today) { mutableStateOf("") }
     var commitmentsText by rememberSaveable(today) { mutableStateOf("") }
@@ -1462,50 +1602,59 @@ private fun WeeklySystemsReviewDialog(
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            shape = RoundedCornerShape(style.cardCorner),
+            color = style.surfaceRaised,
+            border = BorderStroke(1.dp, style.lineStrong),
+            tonalElevation = 0.dp
         ) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(18.dp).verticalScroll(rememberScrollState()),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .imePadding()
+                    .padding(18.dp)
+                    .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
                     text = "Weekly Life Systems Review",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
+                    color = style.text,
                     modifier = Modifier.semantics { heading() }
                 )
                 Text(
                     text = "Avg active days: ${weeklyOverview.averageActiveDaysThisWeek}/7 • Momentum: ${weeklyOverview.systemsWithMomentumThisWeek}/${weeklyOverview.totalActiveSystems} systems • ${weeklyOverview.pausedSystemsCount} paused",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.secondary
+                    fontFamily = CairnMonoFamily,
+                    color = style.emberText
                 )
 
                 if (weeklyOverview.systemsNeedingAdjustment.isNotEmpty()) {
-                    Text("Suggested Adjustments", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = statusWarn)
+                    Text("Suggested Adjustments", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = statusWarn)
                     weeklyOverview.systemsNeedingAdjustment.forEach { item ->
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            border = BorderStroke(1.dp, statusWarn.copy(alpha = 0.4f))
+                        CairnSunkenBox(
+                            borderColor = statusWarn.copy(alpha = 0.45f),
+                            contentPadding = PaddingValues(10.dp)
                         ) {
-                            Column(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text("${item.system.icon} ${item.system.name} (${item.summary.frictionCount} friction)", fontWeight = FontWeight.Bold)
-                                Text(item.adjustmentNote, style = MaterialTheme.typography.bodySmall)
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    OutlinedButton(
-                                        onClick = { onRefineSystem(item.system) },
-                                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                                    ) {
-                                        Text("Refine System", fontSize = 11.sp)
-                                    }
-                                    OutlinedButton(
-                                        onClick = { onApplySingleReview(item.system.id, promptDraft) },
-                                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                                    ) {
-                                        Text("Mark Reviewed", fontSize = 11.sp)
-                                    }
+                            Text(
+                                "${item.system.icon} ${item.system.name} (${item.summary.frictionCount} friction)",
+                                fontWeight = FontWeight.SemiBold,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = style.text
+                            )
+                            Text(item.adjustmentNote, style = MaterialTheme.typography.bodySmall, color = style.text2)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                CairnSecondaryButton(
+                                    onClick = { onRefineSystem(item.system) },
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text("Refine System", fontSize = 11.sp)
+                                }
+                                CairnSecondaryButton(
+                                    onClick = { onApplySingleReview(item.system.id, promptDraft) },
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text("Mark Reviewed", fontSize = 11.sp)
                                 }
                             }
                         }
@@ -1538,30 +1687,29 @@ private fun WeeklySystemsReviewDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                OutlinedButton(
+                CairnSecondaryButton(
                     onClick = { showQuestions = !showQuestions },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    isActive = showQuestions,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(if (showQuestions) "Hide 7 Reflection Questions" else "View 7 Reflection Questions")
                 }
 
                 if (showQuestions) {
-                    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            LifeSystemEngine.getWeeklySystemReflectionQuestions().forEachIndexed { idx, q ->
-                                Text("${idx + 1}. $q", style = MaterialTheme.typography.bodySmall)
-                            }
+                    CairnSunkenBox(contentPadding = PaddingValues(10.dp)) {
+                        LifeSystemEngine.getWeeklySystemReflectionQuestions().forEachIndexed { idx, q ->
+                            Text("${idx + 1}. $q", style = MaterialTheme.typography.bodySmall, color = style.text2)
                         }
                     }
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                    CairnSecondaryButton(onClick = onDismiss, modifier = Modifier.weight(1f)) {
                         Text("Close")
                     }
-                    Button(
+                    CairnPrimaryButton(
                         onClick = { onCompleteSession(winsText, frictionNotes, commitmentsText) },
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        modifier = Modifier.weight(1f)
                     ) {
                         Text("Finish Review")
                     }
@@ -1579,6 +1727,7 @@ fun LifeSystemComposerDialog(
     onDismiss: () -> Unit,
     onSave: (LifeSystem) -> Unit
 ) {
+    val style = LocalSanctuaryStyle.current
     val formKey = initialSystem?.id ?: "new_life_system"
     var name by rememberSaveable(formKey) { mutableStateOf(initialSystem?.name ?: "") }
     var area by rememberSaveable(formKey) { mutableStateOf(initialSystem?.area ?: "") }
@@ -1598,7 +1747,6 @@ fun LifeSystemComposerDialog(
         mutableStateOf(initialSystem?.activeWeekdays ?: listOf(0, 1, 2, 3, 4, 5, 6))
     }
 
-    // Real-life condition plans
     var lowEnergyPlan by rememberSaveable(formKey) { mutableStateOf(initialSystem?.lowEnergyPlan ?: "") }
     var badMoodPlan by rememberSaveable(formKey) { mutableStateOf(initialSystem?.badMoodPlan ?: "") }
     var timePressurePlan by rememberSaveable(formKey) { mutableStateOf(initialSystem?.timePressurePlan ?: "") }
@@ -1607,7 +1755,6 @@ fun LifeSystemComposerDialog(
     var emergencyPlan by rememberSaveable(formKey) { mutableStateOf(initialSystem?.emergencyPlan ?: "") }
     var illnessOrPainPause by rememberSaveable(formKey) { mutableStateOf(initialSystem?.illnessOrPainPause ?: "") }
 
-    // Links stored as saveable lists
     val availablePractices = remember(appState.nodes) { appState.nodes.filter { it.p != "0" && it.isArchived != true } }
     var selectedPracticeIds by rememberSaveable(formKey) { mutableStateOf(initialSystem?.practiceIds.orEmpty()) }
     var selectedGoalIds by rememberSaveable(formKey) { mutableStateOf(initialSystem?.linkedGoalIds.orEmpty()) }
@@ -1623,13 +1770,15 @@ fun LifeSystemComposerDialog(
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            shape = RoundedCornerShape(style.cardCorner),
+            color = style.surfaceRaised,
+            border = BorderStroke(1.dp, style.lineStrong),
+            tonalElevation = 0.dp
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .imePadding()
                     .padding(18.dp)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -1638,6 +1787,7 @@ fun LifeSystemComposerDialog(
                     text = if (initialSystem == null) "Compose Life System" else "Edit ${initialSystem.name}",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
+                    color = style.text,
                     modifier = Modifier.semantics { heading() }
                 )
 
@@ -1662,7 +1812,7 @@ fun LifeSystemComposerDialog(
                     )
                 }
                 if (nameError != null) {
-                    Text(nameError!!, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                    Text(nameError!!, style = MaterialTheme.typography.labelSmall, color = style.danger)
                 }
 
                 OutlinedTextField(
@@ -1696,7 +1846,7 @@ fun LifeSystemComposerDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
                 if (minError != null) {
-                    Text(minError!!, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                    Text(minError!!, style = MaterialTheme.typography.labelSmall, color = style.danger)
                 }
 
                 OutlinedTextField(
@@ -1710,7 +1860,7 @@ fun LifeSystemComposerDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
                 if (stdError != null) {
-                    Text(stdError!!, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                    Text(stdError!!, style = MaterialTheme.typography.labelSmall, color = style.danger)
                 }
 
                 OutlinedTextField(
@@ -1726,11 +1876,13 @@ fun LifeSystemComposerDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
                 if (trigger.isNotBlank() && minTitle.isNotBlank()) {
-                    Text(
-                        "Implementation intention: After ${trigger.trim()}, I will do ${minTitle.trim()}.",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary
-                    )
+                    CairnSunkenBox(borderColor = style.ember.copy(alpha = 0.35f), contentPadding = PaddingValues(10.dp)) {
+                        Text(
+                            "Implementation intention: After ${trigger.trim()}, I will do ${minTitle.trim()}.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = style.emberText
+                        )
+                    }
                 }
                 OutlinedTextField(
                     value = recoveryAction,
@@ -1739,35 +1891,36 @@ fun LifeSystemComposerDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Text("Priority", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                Text("Priority", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("essential", "high", "normal", "low").forEach { p ->
-                        FilterChip(
+                        CairnSelectChip(
+                            label = p.replaceFirstChar { it.uppercase() },
                             selected = priority == p,
                             onClick = { priority = p },
-                            label = { Text(p.replaceFirstChar { it.uppercase() }, fontSize = 11.sp) },
-                            modifier = Modifier.heightIn(min = 48.dp)
+                            isEmberHighlight = true
                         )
                     }
                 }
 
-                Text("Preferred time", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                Text("Preferred time", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("morning", "afternoon", "evening", "anytime").forEach { t ->
-                        FilterChip(
+                        CairnSelectChip(
+                            label = t.replaceFirstChar { it.uppercase() },
                             selected = preferredTime == t,
                             onClick = { preferredTime = t },
-                            label = { Text(t.replaceFirstChar { it.uppercase() }, fontSize = 11.sp) },
-                            modifier = Modifier.heightIn(min = 48.dp)
+                            isEmberHighlight = true
                         )
                     }
                 }
 
-                Text("Active days (${LifeSystemEngine.formatActiveWeekdaysSummary(selectedWeekdays)})", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                Text("Active days (${LifeSystemEngine.formatActiveWeekdaysSummary(selectedWeekdays)})", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     LIFE_SYSTEM_WEEKDAYS.forEach { (dayInt, dayLabel) ->
                         val active = dayInt in selectedWeekdays
-                        FilterChip(
+                        CairnSelectChip(
+                            label = dayLabel,
                             selected = active,
                             onClick = {
                                 selectedWeekdays = if (active && selectedWeekdays.size > 1) {
@@ -1778,20 +1931,19 @@ fun LifeSystemComposerDialog(
                                     selectedWeekdays
                                 }
                             },
-                            label = { Text(dayLabel, fontSize = 11.sp) },
-                            modifier = Modifier.heightIn(min = 48.dp)
+                            isEmberHighlight = true
                         )
                     }
                 }
 
-                Text("Review cadence", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                Text("Review cadence", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("weekly" to "Weekly", "monthly" to "Monthly").forEach { (id, label) ->
-                        FilterChip(
+                        CairnSelectChip(
+                            label = label,
                             selected = reviewCadence == id,
                             onClick = { reviewCadence = id },
-                            label = { Text(label, fontSize = 11.sp) },
-                            modifier = Modifier.heightIn(min = 48.dp)
+                            isEmberHighlight = true
                         )
                     }
                 }
@@ -1801,12 +1953,15 @@ fun LifeSystemComposerDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Show on Today screen", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
-                    Switch(checked = isVisibleToday, onCheckedChange = { isVisibleToday = it })
+                    Text("Show on Today screen", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = style.text)
+                    CairnSwitch(
+                        checked = isVisibleToday,
+                        onCheckedChange = { isVisibleToday = it },
+                        contentDescriptionLabel = "Show on Today screen"
+                    )
                 }
 
-                // Link existing practice
-                Text("Link existing practices (captures completion):", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                Text("Link existing practices (captures completion):", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
                 availablePractices.take(12).forEach { node ->
                     val checked = node.id in selectedPracticeIds
                     Row(
@@ -1822,19 +1977,23 @@ fun LifeSystemComposerDialog(
                             checked = checked,
                             onCheckedChange = {
                                 selectedPracticeIds = if (checked) selectedPracticeIds - node.id else selectedPracticeIds + node.id
-                            }
+                            },
+                            colors = CheckboxDefaults.colors(
+                                checkedColor = style.ember,
+                                checkmarkColor = style.onEmber,
+                                uncheckedColor = style.text3
+                            )
                         )
-                        Text("${node.e} ${node.n}", style = MaterialTheme.typography.bodySmall)
+                        Text("${node.e} ${node.n}", style = MaterialTheme.typography.bodySmall, color = style.text)
                     }
                 }
 
-                // Read-only link to existing reminders
                 val reminderOptions = remember(appState.rm, appState.multiDayAlarms) {
                     appState.rm.map { it.id to "${it.n} (${it.tm})" } +
                         appState.multiDayAlarms.orEmpty().map { it.id to "${it.label} (${it.times.firstOrNull() ?: ""})" }
                 }
                 if (reminderOptions.isNotEmpty()) {
-                    Text("Reference existing reminders (read-only):", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                    Text("Reference existing reminders (read-only):", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
                     reminderOptions.take(6).forEach { (rid, label) ->
                         val checked = rid in selectedReminderIds
                         Row(
@@ -1850,16 +2009,22 @@ fun LifeSystemComposerDialog(
                                 checked = checked,
                                 onCheckedChange = {
                                     selectedReminderIds = if (checked) selectedReminderIds - rid else selectedReminderIds + rid
-                                }
+                                },
+                                colors = CheckboxDefaults.colors(
+                                    checkedColor = style.ember,
+                                    checkmarkColor = style.onEmber,
+                                    uncheckedColor = style.text3
+                                )
                             )
-                            Text(label, style = MaterialTheme.typography.bodySmall)
+                            Text(label, style = MaterialTheme.typography.bodySmall, color = style.text)
                         }
                     }
                 }
 
-                OutlinedButton(
+                CairnSecondaryButton(
                     onClick = { showExtraLinks = !showExtraLinks },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    isActive = showExtraLinks,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(if (showExtraLinks) "Hide goals, routines & time block links" else "Link goals, routines & time blocks")
                 }
@@ -1870,7 +2035,7 @@ fun LifeSystemComposerDialog(
                             appState.roadmapGoals.map { it.id to it.title }).distinctBy { it.first }
                     }
                     if (goalOpts.isNotEmpty()) {
-                        Text("Goals:", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                        Text("Goals:", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = style.text2)
                         goalOpts.take(6).forEach { (gid, gTitle) ->
                             val checked = gid in selectedGoalIds
                             Row(
@@ -1882,15 +2047,17 @@ fun LifeSystemComposerDialog(
                                     },
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Checkbox(checked = checked, onCheckedChange = {
-                                    selectedGoalIds = if (checked) selectedGoalIds - gid else selectedGoalIds + gid
-                                })
-                                Text(gTitle, style = MaterialTheme.typography.bodySmall)
+                                Checkbox(
+                                    checked = checked,
+                                    onCheckedChange = { selectedGoalIds = if (checked) selectedGoalIds - gid else selectedGoalIds + gid },
+                                    colors = CheckboxDefaults.colors(checkedColor = style.ember, checkmarkColor = style.onEmber, uncheckedColor = style.text3)
+                                )
+                                Text(gTitle, style = MaterialTheme.typography.bodySmall, color = style.text)
                             }
                         }
                     }
                     if (appState.routines.isNotEmpty()) {
-                        Text("Routines:", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                        Text("Routines:", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = style.text2)
                         appState.routines.take(6).forEach { rt ->
                             val checked = rt.id in selectedRoutineIds
                             Row(
@@ -1902,16 +2069,18 @@ fun LifeSystemComposerDialog(
                                     },
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Checkbox(checked = checked, onCheckedChange = {
-                                    selectedRoutineIds = if (checked) selectedRoutineIds - rt.id else selectedRoutineIds + rt.id
-                                })
-                                Text("${rt.icon} ${rt.name}", style = MaterialTheme.typography.bodySmall)
+                                Checkbox(
+                                    checked = checked,
+                                    onCheckedChange = { selectedRoutineIds = if (checked) selectedRoutineIds - rt.id else selectedRoutineIds + rt.id },
+                                    colors = CheckboxDefaults.colors(checkedColor = style.ember, checkmarkColor = style.onEmber, uncheckedColor = style.text3)
+                                )
+                                Text("${rt.icon} ${rt.name}", style = MaterialTheme.typography.bodySmall, color = style.text)
                             }
                         }
                     }
                     val blockOpts = remember(appState.timeBlocks) { appState.timeBlocks.orEmpty().take(6) }
                     if (blockOpts.isNotEmpty()) {
-                        Text("Time Blocks:", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                        Text("Time Blocks:", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = style.text2)
                         blockOpts.forEach { tb ->
                             val checked = tb.id in selectedBlockIds
                             Row(
@@ -1923,18 +2092,21 @@ fun LifeSystemComposerDialog(
                                     },
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Checkbox(checked = checked, onCheckedChange = {
-                                    selectedBlockIds = if (checked) selectedBlockIds - tb.id else selectedBlockIds + tb.id
-                                })
-                                Text("${tb.scheduledTime.ifBlank { tb.date }} ${tb.title}", style = MaterialTheme.typography.bodySmall)
+                                Checkbox(
+                                    checked = checked,
+                                    onCheckedChange = { selectedBlockIds = if (checked) selectedBlockIds - tb.id else selectedBlockIds + tb.id },
+                                    colors = CheckboxDefaults.colors(checkedColor = style.ember, checkmarkColor = style.onEmber, uncheckedColor = style.text3)
+                                )
+                                Text("${tb.scheduledTime.ifBlank { tb.date }} ${tb.title}", style = MaterialTheme.typography.bodySmall, color = style.text)
                             }
                         }
                     }
                 }
 
-                OutlinedButton(
+                CairnSecondaryButton(
                     onClick = { showRealLifePlans = !showRealLifePlans },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    isActive = showRealLifePlans,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(if (showRealLifePlans) "Hide real-life fallback plans" else "Edit real-life fallback plans (7 conditions)")
                 }
@@ -1949,19 +2121,19 @@ fun LifeSystemComposerDialog(
                     OutlinedTextField(value = illnessOrPainPause, onValueChange = { illnessOrPainPause = it }, label = { Text("Illness or pain pause rule") }, modifier = Modifier.fillMaxWidth())
                 }
 
-                HorizontalDivider()
+                HorizontalDivider(color = style.line)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                    CairnSecondaryButton(onClick = onDismiss, modifier = Modifier.weight(1f)) {
                         Text("Cancel")
                     }
-                    Button(
+                    CairnPrimaryButton(
                         onClick = {
                             val check = LifeSystemEngine.validateLifeSystemDraft(name, minTitle, stdTitle)
                             if (!check.valid) {
                                 nameError = check.nameError
                                 minError = check.minError
                                 stdError = check.stdError
-                                return@Button
+                                return@CairnPrimaryButton
                             }
                             val now = System.currentTimeMillis()
                             val linkedList = selectedPracticeIds.distinct()
@@ -2026,7 +2198,7 @@ fun LifeSystemComposerDialog(
                             )
                             onSave(nextSystem)
                         },
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        modifier = Modifier.weight(1f)
                     ) {
                         Text("Save system")
                     }
@@ -2056,6 +2228,7 @@ private fun LifeSystemDetailDialog(
     onDelete: () -> Unit,
     onEdit: () -> Unit
 ) {
+    val style = LocalSanctuaryStyle.current
     val resolved = remember(system, appState.rm, appState.advancedReminders, appState.multiDayAlarms, appState.roadmapGoals, appState.connectedGoals, appState.routines, appState.timeBlocks, appState.connectedTimeBlocks) {
         LifeSystemEngine.resolveLinkedEntitiesSummary(system, appState)
     }
@@ -2067,63 +2240,67 @@ private fun LifeSystemDetailDialog(
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            shape = RoundedCornerShape(style.cardCorner),
+            color = style.surfaceRaised,
+            border = BorderStroke(1.dp, style.lineStrong),
+            tonalElevation = 0.dp
         ) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(18.dp).verticalScroll(rememberScrollState()),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(18.dp)
+                    .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
                     "${system.icon} ${system.name}",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
+                    color = style.text,
                     modifier = Modifier.semantics { heading() }
                 )
                 if (!system.area.isNullOrBlank()) {
-                    Text("Area: ${system.area}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    CairnTagBadge(text = "Area: ${system.area}", isEmber = true)
                 }
-                Text(system.purpose.ifBlank { "Purpose not set yet." }, style = MaterialTheme.typography.bodySmall)
+                Text(system.purpose.ifBlank { "Purpose not set yet." }, style = MaterialTheme.typography.bodySmall, color = style.text)
                 if (!system.whyItMatters.isNullOrBlank()) {
-                    Text("Why it matters: ${system.whyItMatters}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Why it matters: ${system.whyItMatters}", style = MaterialTheme.typography.labelSmall, color = style.text2)
                 }
 
                 summary?.let { sum ->
                     Text(
                         "Status: ${resolveStatusBadge(system, sum, statusPass, statusWarn).first} • ${sum.activeDaysThisWeek}/7 days this week",
                         style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
+                        fontFamily = CairnMonoFamily,
+                        fontWeight = FontWeight.SemiBold,
                         color = statusPass
                     )
                 }
 
-                Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-                    Column(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("Minimum: ${system.minimum.title}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
-                        Text("Standard: ${system.standard.title}", style = MaterialTheme.typography.bodySmall)
-                        system.stretch?.let { Text("Optional stretch: ${it.title}", style = MaterialTheme.typography.bodySmall) }
-                        system.trigger?.let { Text("Trigger: After $it", style = MaterialTheme.typography.labelSmall) }
-                        system.recoveryAction?.let { Text("Recovery: $it", style = MaterialTheme.typography.labelSmall, color = statusPass) }
-                    }
+                CairnSunkenBox(contentPadding = PaddingValues(12.dp)) {
+                    Text("Minimum: ${system.minimum.title}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = style.text)
+                    Text("Standard: ${system.standard.title}", style = MaterialTheme.typography.bodySmall, color = style.text2)
+                    system.stretch?.let { Text("Optional stretch: ${it.title}", style = MaterialTheme.typography.bodySmall, color = style.text2) }
+                    system.trigger?.let { Text("Trigger: After $it", style = MaterialTheme.typography.labelSmall, color = style.text2) }
+                    system.recoveryAction?.let { Text("Recovery: $it", style = MaterialTheme.typography.labelSmall, color = statusPass) }
                 }
 
                 if (system.status == "active") {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Button(onClick = { onDoAction("minimum") }, modifier = Modifier.heightIn(min = 48.dp)) {
+                        CairnPrimaryButton(onClick = { onDoAction("minimum") }) {
                             Text("Do Minimum", fontSize = 12.sp)
                         }
-                        OutlinedButton(onClick = { onDoAction("standard") }, modifier = Modifier.heightIn(min = 48.dp)) {
+                        CairnSecondaryButton(onClick = { onDoAction("standard") }) {
                             Text("Do Standard", fontSize = 12.sp)
                         }
-                        OutlinedButton(onClick = onScheduleBlock, modifier = Modifier.heightIn(min = 48.dp)) {
+                        CairnSecondaryButton(onClick = onScheduleBlock) {
                             Text("+ Schedule Block", fontSize = 12.sp)
                         }
                     }
                 }
 
                 if (linkedPractices.isNotEmpty()) {
-                    Text("LINKED PRACTICES TODAY", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                    Text("LINKED PRACTICES TODAY", style = CairnSectionKicker, color = style.text2)
                     linkedPractices.forEach { p ->
                         val done = appState.ev.any { it.n == p.id && it.d == today }
                         Row(
@@ -2134,17 +2311,21 @@ private fun LifeSystemDetailDialog(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("${p.e} ${p.n}", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                            Checkbox(checked = done, onCheckedChange = { onTogglePractice(p.id) })
+                            Text("${p.e} ${p.n}", style = MaterialTheme.typography.bodySmall, color = style.text, modifier = Modifier.weight(1f))
+                            Checkbox(
+                                checked = done,
+                                onCheckedChange = { onTogglePractice(p.id) },
+                                colors = CheckboxDefaults.colors(checkedColor = style.ember, checkmarkColor = style.onEmber, uncheckedColor = style.text3)
+                            )
                         }
                     }
                 }
 
                 if (resolved.goals.isNotEmpty()) {
-                    Text("Goals: " + resolved.goals.joinToString { it.title }, style = MaterialTheme.typography.labelSmall)
+                    Text("Goals: " + resolved.goals.joinToString { it.title }, style = MaterialTheme.typography.labelSmall, color = style.text2)
                 }
                 if (resolved.routines.isNotEmpty()) {
-                    Text("Routines: " + resolved.routines.joinToString { it.title }, style = MaterialTheme.typography.labelSmall)
+                    Text("Routines: " + resolved.routines.joinToString { it.title }, style = MaterialTheme.typography.labelSmall, color = style.text2)
                 }
                 if (resolved.timeBlocks.isNotEmpty()) {
                     Row(
@@ -2155,23 +2336,24 @@ private fun LifeSystemDetailDialog(
                         Text(
                             "Time blocks: " + resolved.timeBlocks.joinToString { "${it.title} (${it.subtitle})" },
                             style = MaterialTheme.typography.labelSmall,
-                            modifier = Modifier.weight(1f)
+                            color = style.text2,
+                            modifier = Modifier.weight(1f).padding(end = 8.dp)
                         )
-                        OutlinedButton(onClick = onOpenTimeBlocking, modifier = Modifier.heightIn(min = 48.dp)) {
+                        CairnSecondaryButton(onClick = onOpenTimeBlocking) {
                             Text("Open", fontSize = 11.sp)
                         }
                     }
                 }
                 if (resolved.reminders.isNotEmpty()) {
-                    Text("Reminders (read-only): " + resolved.reminders.joinToString { "${it.title} (${it.timeLabel})" }, style = MaterialTheme.typography.labelSmall)
+                    Text("Reminders (read-only): " + resolved.reminders.joinToString { "${it.title} (${it.timeLabel})" }, style = MaterialTheme.typography.labelSmall, color = style.text2)
                 }
 
                 if (showPauseReasons && system.status == "active") {
-                    Text("Pause reason (zero guilt):", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                    Text("Pause reason (zero guilt):", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = style.text2)
                     LIFE_SYSTEM_PAUSE_REASONS.forEach { (reasonId, title, _) ->
-                        OutlinedButton(
+                        CairnSecondaryButton(
                             onClick = { onPauseWithReason(reasonId) },
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(title)
                         }
@@ -2179,43 +2361,38 @@ private fun LifeSystemDetailDialog(
                 }
 
                 if (confirmDelete) {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error)
-                    ) {
-                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Archive or remove ${system.name}?", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
-                            Text("Archiving hides the system from Today while preserving XP history.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(onClick = onArchive, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Archive") }
-                                Button(
-                                    onClick = onDelete,
-                                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                                ) { Text("Delete") }
-                            }
+                    CairnCard(color = style.dangerSoft, borderColor = style.danger, contentPadding = PaddingValues(12.dp)) {
+                        Text("Archive or remove ${system.name}?", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall, color = style.danger)
+                        Text("Archiving hides the system from Today while preserving XP history.", style = MaterialTheme.typography.labelSmall, color = style.text2)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            CairnSecondaryButton(onClick = onArchive, modifier = Modifier.weight(1f)) { Text("Archive") }
+                            CairnPrimaryButton(
+                                onClick = onDelete,
+                                containerColor = style.danger,
+                                contentColor = style.onPrimary,
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Delete") }
                         }
                     }
                 }
 
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     if (system.status == "paused" || system.status == "archived") {
-                        OutlinedButton(onClick = onResume, modifier = Modifier.heightIn(min = 48.dp)) {
+                        CairnSecondaryButton(onClick = onResume) {
                             Text(if (system.status == "archived") "Restore" else "Resume")
                         }
                     } else {
-                        OutlinedButton(onClick = { showPauseReasons = !showPauseReasons }, modifier = Modifier.heightIn(min = 48.dp)) {
+                        CairnSecondaryButton(onClick = { showPauseReasons = !showPauseReasons }, isActive = showPauseReasons) {
                             Text("Pause")
                         }
                     }
-                    OutlinedButton(onClick = { confirmDelete = !confirmDelete }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    CairnSecondaryButton(onClick = { confirmDelete = !confirmDelete }, isActive = confirmDelete) {
                         Text("Remove")
                     }
-                    OutlinedButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
+                    CairnSecondaryButton(onClick = onDismiss) {
                         Text("Close")
                     }
-                    Button(onClick = onEdit, modifier = Modifier.heightIn(min = 48.dp)) {
+                    CairnPrimaryButton(onClick = onEdit) {
                         Text("Edit system")
                     }
                 }
@@ -2226,6 +2403,7 @@ private fun LifeSystemDetailDialog(
 
 @Composable
 private fun LifeSystemsGuideDialog(onDismiss: () -> Unit) {
+    val style = LocalSanctuaryStyle.current
     val lessons = remember {
         listOf(
             "1. Outcome vs Life System" to "Goals define what you want once; a Life System is the repeatable daily method that makes useful action easier even when motivation drops.",
@@ -2240,36 +2418,39 @@ private fun LifeSystemsGuideDialog(onDismiss: () -> Unit) {
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            shape = RoundedCornerShape(style.cardCorner),
+            color = style.surfaceRaised,
+            border = BorderStroke(1.dp, style.lineStrong),
+            tonalElevation = 0.dp
         ) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(18.dp).verticalScroll(rememberScrollState()),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(18.dp)
+                    .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
                     "Life Systems Guide",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
+                    color = style.text,
                     modifier = Modifier.semantics { heading() }
                 )
                 Text(
                     "Educational reference — never alters your reminders, alarms, or history.",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = style.text2
                 )
                 lessons.forEach { (title, body) ->
-                    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-                        Column(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(title, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                            Text(body, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
+                    CairnSunkenBox(contentPadding = PaddingValues(10.dp)) {
+                        Text(title, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text)
+                        Text(body, style = MaterialTheme.typography.bodySmall, color = style.text2)
                     }
                 }
-                Button(
+                CairnPrimaryButton(
                     onClick = onDismiss,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    modifier = Modifier.fillMaxWidth()
                 ) { Text("Close Guide") }
             }
         }

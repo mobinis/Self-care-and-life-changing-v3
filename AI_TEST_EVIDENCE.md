@@ -1,41 +1,29 @@
 # AI Test Evidence — BloomQuest / Cairn
 
-Verified: 2026-12-08 (**NATIVE UI TRANSFORMATION PASSES ALL CHECKS; ALARM LOCK `7 / 7` OK, ALL 348 WEB TESTS PASS, PYTHON CONTRACT CHECKS PASS, COMPILE & LINT PASS:** `npm run verify:alarm-lock` **`7 / 7` OK**, `sha256sum` **`21 / 21` protected native files unchanged**, `npx tsc --noEmit` **`0` errors**, `npm run build` **PASS** (`2396` modules, `23` PWA precache entries), Python Kotlin delimiter/contract checks **PASS**; `compile_applet` & `lint_applet` **PASS**)
+Last Audited: 2026-12-08 (Honest Truth Baseline Before Step 4 Resumption)
 
 ---
 
 ## 1. Environment Reality (Observed `2026-12-08`)
 
-- **Host OS & Node:** Linux container, Node / `npm` (`package-lock.json`), `python3`, `node_modules/` installed. `.git` is absent inside `/app/applet` (`GIT=NO`).
-- **Java / Android Toolchain (`BLOCKED` — Absent in Current Container):**
-  - `java`, `javac`, `keytool`, `gradle`, `adb`, `apksigner`, `/opt/jdk*`, `/opt/android-sdk*`: **`MISSING`**
-  - `native/app/build/outputs/apk/debug/app-debug.apk`: **`MISSING`**
-  - `.local-signing/` and `native/.local-signing/`: **`ABSENT`** (`DEC-006`)
+- **Host OS & Node:** Linux container, Node / `npm`, `node_modules/` installed, Vite dev server verified serving `HTTP/1.1 200 OK` on `http://127.0.0.1:3000`. `.git` is absent inside `/app/applet`.
+- **Java / Android Toolchain (`NEEDS_REINSTALL` after container restart):**
+  - `/opt/android-sdk` and `/usr/lib/jvm`: currently **absent** in this fresh container and scheduled to be reinstalled in Step 7 (or before final Kotlin verification).
+  - `native/app/build/outputs/apk/debug/app-debug.apk`: **must be rebuilt** after Steps 4–6 UI rewrites complete.
 
 ---
 
-## 2. Executed Commands & Observed Outputs (`2026-12-08` After Native UI Transformation)
+## 2. Verified Checks Prior to Step 4
 
-| Command / Check | Scope | Observed Result (`2026-12-08`) | Status |
+| Command / Check | Scope | Result | Currency |
 |---|---|---|---|
-| `npm run verify:alarm-lock` | 7 protected alarm/bridge/media files in `src/` | **`7 / 7` OK** (`[ALARM-LOCK OK]`, `exit 0`) | **`PASS`** |
-| `sha256sum` (21 protected native files) | `native/app/build.gradle.kts`, `AndroidManifest.xml`, `data/*`, `alarms/*`, `DirectBootAlarmCodec.kt`, `PinSecurityAndBackupEngine.kt`, `BackupSafManager.kt`, `libs.versions.toml` | **`21 / 21` byte-identical** to Phase 1 baseline hashes | **`PASS`** |
-| `npx tsc --noEmit` | Project-wide TypeScript static typecheck | **`0` errors** (`exit 0`) | **`PASS`** |
-| `npm run build` (`tsc && vite build`) | Production bundle compilation (`dist/`) | **PASS** (`2396` modules, `23` PWA precache entries) | **`PASS`** |
-| Python Kotlin Contract & Syntax Analyzer | All modified UI & theme Kotlin files (`Type.kt`, `Color.kt`, `ThemePresets.kt`, `AppShellChrome.kt`, `GlobalModals.kt`, `TodayScreen.kt`, `TimeBlockingScreen.kt`, `TimeBlockingWaveAndDial.kt`, `GrowthScreen.kt`, `InsightsScreen.kt`) | **`10 / 10` balanced delimiters**, `0` raw colors or `FontWeight.Black` outside `ui/theme/` | **`PASS`** |
-| `compile_applet` & `lint_applet` | Applet compilation and linting validation | **PASS** (0 errors) | **`PASS`** |
-| `npm test` | All 47 Web test suites | **`348 / 348` PASS, `0` fail, `0` skipped** | **`PASS`** |
+| `curl -fsSI http://127.0.0.1:3000` | Web Preview Vite dev server | `HTTP/1.1 200 OK` | Current (`2026-12-08`) |
+| `compileDebugKotlin` (Gradle + JDK 17 + SDK 36) | Steps 1–3 (`ui/theme/*`, `CairnDesignKit.kt`, `CairnIcons.kt`, `AppShellChrome.kt`, `GlobalModals.kt`, `PinLockScreen.kt`, `MainActivity.kt`) | `BUILD SUCCESSFUL` | Prior container (re-verified in Step 7) |
+| `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug` | Full native suite & APK after Steps 4–6 | `PENDING` (runs after Step 6 edits + SDK reinstall) | Scheduled Step 7 |
+| `npm run verify:alarm-lock` | 7 protected alarm/bridge/media files | Must be re-verified at Step 7 closeout | Scheduled Step 7 |
 
 ---
 
-## 3. Blocked / Not Run Suites (`2026-12-07`)
+## 3. Continuous Evidence Logging Policy
 
-| Check / Command | Why Blocked / Not Run | Required Environment / Action | Status |
-|---|---|---|---|
-| `sh native/gradlew -p native testDebugUnitTest --no-daemon` (`#01`–`#64`) | `java`/`javac` and Android SDK absent in container | Run on CI (`.github/workflows/native.yml`) or host with JDK 17 + Android SDK 36 | **`NOT_RUN`** (`BLOCKED`) |
-| `sh native/gradlew -p native lintDebug --no-daemon` | `java` and Android SDK absent in container | Same as above | **`NOT_RUN`** (`BLOCKED`) |
-| `sh native/gradlew -p native assembleDebug --no-daemon` & APK identity/SHA-256 verify | `java`, Android SDK, `apksigner`, and `aapt2` absent in container | Same as above | **`NOT_RUN`** (`BLOCKED`) |
-| Signed Release APK (`Cairn-v3.5.0-release.apk`) | `.local-signing/cairn-release.keystore` (`DEC-006`) absent | User supplies offline `.local-signing/cairn-release.keystore` | **`BLOCKED`** |
-| Device / Emulator / TalkBack / Process Death / Protected Alarm Smoke QA | No `adb`, `/dev/kvm`, or physical device attached | Physical Android phone / emulator | **`NOT_RUN`** (`UNVERIFIED`) |
-| S9.8 Fresh-AI Bidirectional `.bloomdraft.json` External Test | Requires external AI sessions outside offline build container | Run with external AI sessions after native APK build | **`NOT_RUN`** (`UNVERIFIED`) |
-
+Every completed step (`Step 4`, `Step 5`, `Step 6`, `Step 7`) appends exact verified build, contract check, test, lint, and APK verification results here and in `AI_CURRENT_STATE.md` / `AI_SESSION_LOGS/`.

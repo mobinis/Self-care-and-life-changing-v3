@@ -4,6 +4,8 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,31 +22,20 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material.icons.filled.RocketLaunch
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -67,8 +58,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -90,6 +79,17 @@ import com.selfcarehero.nativeapp.domain.XpAndStreakEngine
 import com.selfcarehero.nativeapp.ui.GrowthHub
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
+import com.selfcarehero.nativeapp.ui.components.CairnCard
+import com.selfcarehero.nativeapp.ui.components.CairnIcons
+import com.selfcarehero.nativeapp.ui.components.CairnKickerHeader
+import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
+import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
+import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
+import com.selfcarehero.nativeapp.ui.components.CairnSlider
+import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
+import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
+import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
+import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import java.time.YearMonth
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -101,6 +101,7 @@ fun GrowthScreen(
     onNavigate: (SanctuaryRoute) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val style = LocalSanctuaryStyle.current
     val appState by viewModel.appState.collectAsState()
     val selectedHub by viewModel.selectedGrowthHub.collectAsState()
     val isStateLoading by viewModel.isStateLoading.collectAsState()
@@ -114,77 +115,88 @@ fun GrowthScreen(
     var skillEditorTarget by remember { mutableStateOf<Pair<NodeItem?, String>?>(null) }
 
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        modifier = modifier
+            .fillMaxSize()
+            .background(style.bg),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(style.listSpacing)
     ) {
         // 1. Growth Lab Equilibrium & Companion Strip
         item {
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-            ) {
-                Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            CairnCard {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.weight(1f)
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer
-                            ) {
-                                Text(
-                                    "${radar.overallSymmetryScore}%",
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                                )
-                            }
-                            Column {
-                                Text(
-                                    "Growth Lab • Equilibrium",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.semantics { heading() }
-                                )
-                                Text(
-                                    "Lvl ${prog.level} • ${appState.dailyThreeStreak.cur}d streak • ${appState.coins} 🪙",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(style.controlCorner))
+                                .background(style.emberSoft)
+                                .border(1.dp, style.ember.copy(alpha = 0.4f), RoundedCornerShape(style.controlCorner))
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "${radar.overallSymmetryScore}%",
+                                fontFamily = CairnMonoFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 16.sp,
+                                color = style.emberText
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Growth Lab • Equilibrium",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = style.text,
+                                modifier = Modifier.semantics { heading() }
+                            )
+                            Text(
+                                text = "Lvl ${prog.level} • ${appState.dailyThreeStreak.cur}d streak • ${appState.coins} tokens",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontFamily = CairnMonoFamily,
+                                color = style.text2
+                            )
                         }
                     }
+                }
 
-                    // Companion Hubs: Digital Wellbeing & Daily Impact / Relationships
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        OutlinedButton(
-                            onClick = { showWellbeingModal = true },
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
-                        ) {
-                            Text(
-                                "📱 Wellbeing (${appState.screenTimeSessions.size})",
-                                fontSize = 11.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        OutlinedButton(
-                            onClick = { showImpactModal = true },
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
-                        ) {
-                            Text(
-                                "🤝 Impact (${appState.relationshipContacts.size})",
-                                fontSize = 11.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
+                // Companion Hubs: Digital Wellbeing & Daily Impact / Relationships
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    CairnSecondaryButton(
+                        onClick = { showWellbeingModal = true },
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                    ) {
+                        Icon(CairnIcons.Smartphone, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            "Wellbeing (${appState.screenTimeSessions.size})",
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    CairnSecondaryButton(
+                        onClick = { showImpactModal = true },
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                    ) {
+                        Icon(CairnIcons.Heart, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            "Impact (${appState.relationshipContacts.size})",
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
             }
@@ -192,66 +204,31 @@ fun GrowthScreen(
 
         // 2. Direct Grid of All 12 Hubs (Zero Nested Discovery)
         item {
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-            ) {
-                Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            "GROWTH LAB HUBS",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.semantics { heading() }
+            CairnCard {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    CairnKickerHeader(
+                        title = "GROWTH LAB HUBS",
+                        modifier = Modifier.weight(1f)
+                    )
+                    CairnTagBadge(text = "${GrowthHub.entries.size} Hubs Direct", isEmber = false)
+                }
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    GrowthHub.entries.forEach { hub ->
+                        val isSelected = selectedHub == hub
+                        CairnSelectChip(
+                            label = "${hub.emoji} ${hub.label}",
+                            selected = isSelected,
+                            onClick = { viewModel.selectGrowthHub(hub) },
+                            isEmberHighlight = true
                         )
-                        Text("${GrowthHub.entries.size} Hubs Direct", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        GrowthHub.entries.forEach { hub ->
-                            val isSelected = selectedHub == hub
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-                                border = BorderStroke(
-                                    1.dp,
-                                    if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
-                                ),
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .semantics(mergeDescendants = true) {
-                                        role = Role.Tab
-                                        selected = isSelected
-                                        contentDescription = "${hub.label} hub${if (isSelected) ", selected" else ""}"
-                                    }
-                                    .clickable { viewModel.selectGrowthHub(hub) }
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                ) {
-                                    Text(hub.emoji, fontSize = 14.sp)
-                                    Text(
-                                        hub.label,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                        }
                     }
                 }
             }
@@ -342,6 +319,7 @@ private fun DomainsSkillsHubSection(
     viewModel: SanctuaryViewModel,
     onEditNode: (NodeItem?, String) -> Unit
 ) {
+    val style = LocalSanctuaryStyle.current
     var showArchived by remember { mutableStateOf(false) }
     val expandedPillars = remember { mutableStateOf(setOf("learn", "build", "body", "mind")) }
 
@@ -354,18 +332,22 @@ private fun DomainsSkillsHubSection(
         actionLabel = "+ New Pillar",
         onAction = { onEditNode(null, "0") }
     ) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Text(
                 "Expand any domain to track sub-skills, mastery, deadlines & habits.",
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f)
+                color = style.text2,
+                modifier = Modifier.weight(1f).padding(end = 8.dp)
             )
-            FilterChip(
+            CairnSelectChip(
+                label = if (showArchived) "Hide Archived" else "Archived",
                 selected = showArchived,
                 onClick = { showArchived = !showArchived },
-                modifier = Modifier.heightIn(min = 48.dp),
-                label = { Text(if (showArchived) "Hide Archived" else "Archived", fontSize = 11.sp) }
+                isEmberHighlight = true
             )
         }
 
@@ -374,83 +356,121 @@ private fun DomainsSkillsHubSection(
             val isExpanded = pillar.id in expandedPillars.value
             val doneCount = children.count { kid -> appState.ev.any { it.n == kid.id && it.d == today } }
 
-            Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-                Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .clickable {
-                                expandedPillars.value = if (isExpanded) expandedPillars.value - pillar.id else expandedPillars.value + pillar.id
-                            },
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("${pillar.e} ${pillar.n}", fontWeight = FontWeight.Bold)
-                            Text(
-                                "${children.size} items • $doneCount logged today",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+            CairnSunkenBox {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .clickable {
+                            expandedPillars.value = if (isExpanded) expandedPillars.value - pillar.id else expandedPillars.value + pillar.id
+                        },
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("${pillar.e} ${pillar.n}", fontWeight = FontWeight.SemiBold, color = style.text)
+                        Text(
+                            "${children.size} items • $doneCount logged today",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontFamily = CairnMonoFamily,
+                            color = style.text2
+                        )
+                    }
+                    Row {
+                        IconButton(
+                            onClick = { onEditNode(null, pillar.id) },
+                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                        ) {
+                            Icon(CairnIcons.Plus, contentDescription = "Add Skill", tint = style.text, modifier = Modifier.size(18.dp))
                         }
-                        Row {
-                            IconButton(onClick = { onEditNode(null, pillar.id) }) {
-                                Icon(Icons.Default.Add, contentDescription = "Add Skill", modifier = Modifier.size(18.dp))
-                            }
-                            IconButton(onClick = { onEditNode(pillar, "0") }) {
-                                Icon(Icons.Default.Edit, contentDescription = "Edit Pillar", modifier = Modifier.size(18.dp))
-                            }
+                        IconButton(
+                            onClick = { onEditNode(pillar, "0") },
+                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                        ) {
+                            Icon(CairnIcons.Edit3, contentDescription = "Edit Pillar", tint = style.text2, modifier = Modifier.size(18.dp))
                         }
                     }
+                }
 
-                    if (isExpanded) {
-                        if (children.isEmpty()) {
-                            Text("No items inside this domain yet.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        children.forEach { kid ->
-                            val isDone = appState.ev.any { it.n == kid.id && it.d == today }
-                            Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface) {
-                                Column(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (isExpanded) {
+                    if (children.isEmpty()) {
+                        Text(
+                            "No items inside this domain yet.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = style.text2
+                        )
+                    }
+                    children.forEach { kid ->
+                        val isDone = appState.ev.any { it.n == kid.id && it.d == today }
+                        Surface(
+                            shape = RoundedCornerShape(style.smallCorner),
+                            color = style.surface,
+                            border = BorderStroke(1.dp, style.line),
+                            tonalElevation = 0.dp
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
                                     Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 48.dp)
+                                            .clickable { viewModel.toggleHabit(kid.id) }
                                     ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                            modifier = Modifier.weight(1f).heightIn(min = 48.dp).clickable { viewModel.toggleHabit(kid.id) }
+                                        Checkbox(
+                                            checked = isDone,
+                                            onCheckedChange = { viewModel.toggleHabit(kid.id) },
+                                            colors = CheckboxDefaults.colors(
+                                                checkedColor = style.primary,
+                                                checkmarkColor = style.onPrimary,
+                                                uncheckedColor = style.text2
+                                            )
+                                        )
+                                        Column {
+                                            Text(
+                                                "${kid.e} ${kid.n}",
+                                                fontWeight = FontWeight.SemiBold,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = style.text,
+                                                textDecoration = if (isDone) TextDecoration.LineThrough else null
+                                            )
+                                            Text(
+                                                "${kid.nature} • Lv ${kid.masteryLevel ?: 5}/10${kid.targetDeadline?.let { " • Due $it" } ?: ""}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontFamily = CairnMonoFamily,
+                                                color = style.text2
+                                            )
+                                        }
+                                    }
+                                    Row {
+                                        IconButton(
+                                            onClick = { onEditNode(kid, pillar.id) },
+                                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                                         ) {
-                                            Checkbox(checked = isDone, onCheckedChange = { viewModel.toggleHabit(kid.id) })
-                                            Column {
-                                                Text(
-                                                    "${kid.e} ${kid.n}",
-                                                    fontWeight = FontWeight.Bold,
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    textDecoration = if (isDone) TextDecoration.LineThrough else null
-                                                )
-                                                Text(
-                                                    "${kid.nature} • Lv ${kid.masteryLevel ?: 5}/10${kid.targetDeadline?.let { " • Due $it" } ?: ""}",
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                            }
+                                            Icon(CairnIcons.Edit3, contentDescription = "Edit", tint = style.text2, modifier = Modifier.size(18.dp))
                                         }
-                                        Row {
-                                            IconButton(onClick = { onEditNode(kid, pillar.id) }) {
-                                                Icon(Icons.Default.Edit, contentDescription = "Edit", modifier = Modifier.size(18.dp))
-                                            }
-                                            IconButton(
-                                                onClick = { viewModel.archiveNodeItem(kid.id, kid.isArchived != true) }
-                                            ) {
-                                                Icon(Icons.Default.Delete, contentDescription = "Archive", modifier = Modifier.size(18.dp))
-                                            }
+                                        IconButton(
+                                            onClick = { viewModel.archiveNodeItem(kid.id, kid.isArchived != true) },
+                                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                        ) {
+                                            Icon(CairnIcons.Trash2, contentDescription = "Archive", tint = style.danger, modifier = Modifier.size(18.dp))
                                         }
                                     }
-                                    if (!kid.whyLearn.isNullOrBlank()) {
-                                        Text("Why: ${kid.whyLearn}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                                    }
+                                }
+                                if (!kid.whyLearn.isNullOrBlank()) {
+                                    Text(
+                                        "Why: ${kid.whyLearn}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = style.emberText
+                                    )
                                 }
                             }
                         }
@@ -470,6 +490,7 @@ private fun PillarOrSkillDialog(
     onDismiss: () -> Unit,
     onSave: (NodeItem) -> Unit
 ) {
+    val style = LocalSanctuaryStyle.current
     var name by remember { mutableStateOf(initial?.n ?: "") }
     var emoji by remember { mutableStateOf(initial?.e ?: "🌱") }
     var parentId by remember { mutableStateOf(initial?.p ?: defaultParentId) }
@@ -482,19 +503,35 @@ private fun PillarOrSkillDialog(
     var nameError by remember { mutableStateOf<String?>(null) }
 
     Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
+        Surface(
+            shape = RoundedCornerShape(style.cardCorner),
+            color = style.surface,
+            border = BorderStroke(1.dp, style.lineStrong),
+            tonalElevation = 0.dp
+        ) {
             Column(
-                modifier = Modifier.fillMaxWidth().imePadding().padding(18.dp).verticalScroll(rememberScrollState()),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .imePadding()
+                    .padding(18.dp)
+                    .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
                     if (initial == null) (if (parentId == "0") "New Domain Pillar" else "New Skill / Habit") else "Edit ${initial.n}",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = style.text,
                     modifier = Modifier.semantics { heading() }
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = emoji, onValueChange = { emoji = it.take(4) }, label = { Text("Emoji") }, singleLine = true, modifier = Modifier.weight(0.28f))
+                    OutlinedTextField(
+                        value = emoji,
+                        onValueChange = { emoji = it.take(4) },
+                        label = { Text("Emoji") },
+                        singleLine = true,
+                        modifier = Modifier.weight(0.28f)
+                    )
                     OutlinedTextField(
                         value = name,
                         onValueChange = {
@@ -508,29 +545,35 @@ private fun PillarOrSkillDialog(
                     )
                 }
                 if (nameError != null) {
-                    Text(nameError!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
+                    Text(nameError!!, color = style.danger, style = MaterialTheme.typography.labelSmall)
                 }
                 if (parentId != "0") {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("skill", "habit", "technique", "concept", "course").forEach { nt ->
-                            FilterChip(
+                            CairnSelectChip(
+                                label = nt,
                                 selected = nature == nt,
                                 onClick = { nature = nt },
-                                modifier = Modifier.heightIn(min = 48.dp),
-                                label = { Text(nt, fontSize = 11.sp) }
+                                isEmberHighlight = true
                             )
                         }
                     }
-                    Text("Mastery Level: ${mastery.roundToInt()} / 10", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                    Slider(value = mastery, onValueChange = { mastery = it }, valueRange = 0f..10f, steps = 9)
+                    Text(
+                        "Mastery Level: ${mastery.roundToInt()} / 10",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontFamily = CairnMonoFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text
+                    )
+                    CairnSlider(value = mastery, onValueChange = { mastery = it }, valueRange = 0f..10f, steps = 9)
                     OutlinedTextField(value = whyLearn, onValueChange = { whyLearn = it }, label = { Text("Why Learn") }, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = lifeBenefits, onValueChange = { lifeBenefits = it }, label = { Text("Life Benefits") }, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = deadline, onValueChange = { deadline = it }, label = { Text("Target Deadline YYYY-MM-DD") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = anchor, onValueChange = { anchor = it }, label = { Text("If-Then Anchor") }, modifier = Modifier.fillMaxWidth())
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Cancel") }
-                    Button(
+                    CairnSecondaryButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Cancel") }
+                    CairnPrimaryButton(
                         onClick = {
                             if (name.isBlank()) {
                                 nameError = "Enter a title before saving."
@@ -554,7 +597,7 @@ private fun PillarOrSkillDialog(
                                 onDismiss()
                             }
                         },
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        modifier = Modifier.weight(1f)
                     ) { Text("Save") }
                 }
             }
@@ -570,6 +613,7 @@ private fun ThingsLearnedSm2HubSection(
     today: String,
     viewModel: SanctuaryViewModel
 ) {
+    val style = LocalSanctuaryStyle.current
     val items = appState.learnedItems.orEmpty()
     val dueItems = remember(items, today) { SpacedRepetitionEngine.getDueLearnedItems(items, today) }
     var revealMap by remember { mutableStateOf(emptySet<String>()) }
@@ -583,53 +627,63 @@ private fun ThingsLearnedSm2HubSection(
         Text(
             "${dueItems.size} due now • ${items.size} total crystallized insights",
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            fontFamily = CairnMonoFamily,
+            color = style.text2
         )
         if (items.isEmpty()) {
-            Text("Tap + Add Card to build your personal spaced-repetition vault.", style = MaterialTheme.typography.bodySmall)
+            Text(
+                "Tap + Add Card to build your personal spaced-repetition vault.",
+                style = MaterialTheme.typography.bodySmall,
+                color = style.text2
+            )
         }
         items.forEach { card ->
             val isDue = SpacedRepetitionEngine.isLearnedItemDue(card, today)
             val meta = SpacedRepetitionEngine.getMasteryMetadata(card.masteryLevel)
             val revealed = card.id in revealMap
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                border = if (isDue) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null
-            ) {
-                Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("${card.emoji ?: meta.icon} ${card.title}", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                        Text(
-                            if (isDue) "DUE NOW" else "Next: ${card.nextReviewDate}",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = if (isDue) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+            CairnSunkenBox(borderColor = if (isDue) style.ember else style.line) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "${card.emoji ?: meta.icon} ${card.title}",
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text,
+                        modifier = Modifier.weight(1f).padding(end = 8.dp)
+                    )
+                    CairnTagBadge(
+                        text = if (isDue) "DUE NOW" else "Next: ${card.nextReviewDate}",
+                        isEmber = isDue
+                    )
+                }
+                if (!card.recallPrompt.isNullOrBlank()) {
+                    Text(
+                        "Q: ${card.recallPrompt}",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text
+                    )
+                }
+                if (revealed || card.recallPrompt.isNullOrBlank()) {
+                    Text(card.takeaway, style = MaterialTheme.typography.bodySmall, color = style.text)
+                    if (!card.recallAnswer.isNullOrBlank()) {
+                        Text("Answer: ${card.recallAnswer}", style = MaterialTheme.typography.labelSmall, color = style.emberText)
+                    }
+                } else {
+                    CairnSecondaryButton(onClick = { revealMap = revealMap + card.id }) {
+                        Text("Reveal Answer")
+                    }
+                }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(0 to "Again (0)", 3 to "Hard (3)", 4 to "Good (4)", 5 to "Easy (5)").forEach { (grade, label) ->
+                        CairnSelectChip(
+                            label = label,
+                            selected = false,
+                            onClick = { viewModel.reviewLearnedItem(card.id, grade) },
+                            isEmberHighlight = true
                         )
-                    }
-                    if (!card.recallPrompt.isNullOrBlank()) {
-                        Text("Q: ${card.recallPrompt}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
-                    }
-                    if (revealed || card.recallPrompt.isNullOrBlank()) {
-                        Text(card.takeaway, style = MaterialTheme.typography.bodySmall)
-                        if (!card.recallAnswer.isNullOrBlank()) {
-                            Text("Answer: ${card.recallAnswer}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                        }
-                    } else {
-                        OutlinedButton(
-                            onClick = { revealMap = revealMap + card.id },
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        ) { Text("Reveal Answer") }
-                    }
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        listOf(0 to "Again (0)", 3 to "Hard (3)", 4 to "Good (4)", 5 to "Easy (5)").forEach { (grade, label) ->
-                            FilterChip(
-                                selected = false,
-                                onClick = { viewModel.reviewLearnedItem(card.id, grade) },
-                                modifier = Modifier.heightIn(min = 48.dp),
-                                label = { Text(label, fontSize = 11.sp) }
-                            )
-                        }
                     }
                 }
             }
@@ -651,6 +705,7 @@ private fun AddLearnedCardDialog(
     onDismiss: () -> Unit,
     onSave: (title: String, takeaway: String, prompt: String, answer: String) -> Unit
 ) {
+    val style = LocalSanctuaryStyle.current
     var title by remember { mutableStateOf("") }
     var takeaway by remember { mutableStateOf("") }
     var prompt by remember { mutableStateOf("") }
@@ -658,7 +713,12 @@ private fun AddLearnedCardDialog(
     var formError by remember { mutableStateOf<String?>(null) }
 
     Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
+        Surface(
+            shape = RoundedCornerShape(style.cardCorner),
+            color = style.surface,
+            border = BorderStroke(1.dp, style.lineStrong),
+            tonalElevation = 0.dp
+        ) {
             Column(
                 modifier = Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -666,7 +726,8 @@ private fun AddLearnedCardDialog(
                 Text(
                     "New SM-2 Knowledge Card",
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
+                    color = style.text,
                     modifier = Modifier.semantics { heading() }
                 )
                 OutlinedTextField(
@@ -693,11 +754,11 @@ private fun AddLearnedCardDialog(
                 OutlinedTextField(value = prompt, onValueChange = { prompt = it }, label = { Text("Recall Question (optional)") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = answer, onValueChange = { answer = it }, label = { Text("Recall Answer (optional)") }, modifier = Modifier.fillMaxWidth())
                 if (formError != null) {
-                    Text(formError!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
+                    Text(formError!!, color = style.danger, style = MaterialTheme.typography.labelSmall)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Cancel") }
-                    Button(
+                    CairnSecondaryButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Cancel") }
+                    CairnPrimaryButton(
                         onClick = {
                             if (title.isBlank() || takeaway.isBlank()) {
                                 formError = "Enter both a concept title and core takeaway."
@@ -706,7 +767,7 @@ private fun AddLearnedCardDialog(
                                 onDismiss()
                             }
                         },
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        modifier = Modifier.weight(1f)
                     ) { Text("Save Card") }
                 }
             }
@@ -721,6 +782,7 @@ private fun RoadmapHubSection(
     appState: AppState,
     viewModel: SanctuaryViewModel
 ) {
+    val style = LocalSanctuaryStyle.current
     var viewMode by rememberSaveable { mutableStateOf("list") } // list | calendar
     var showGoalDialog by remember { mutableStateOf(false) }
     var stepTargetGoalId by remember { mutableStateOf<String?>(null) }
@@ -734,17 +796,17 @@ private fun RoadmapHubSection(
         onAction = { showGoalDialog = true }
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            FilterChip(
+            CairnSelectChip(
+                label = "Goals List",
                 selected = viewMode == "list",
                 onClick = { viewMode = "list" },
-                modifier = Modifier.heightIn(min = 48.dp),
-                label = { Text("Goals List", fontSize = 11.sp) }
+                isEmberHighlight = true
             )
-            FilterChip(
+            CairnSelectChip(
+                label = "Calendar Grid",
                 selected = viewMode == "calendar",
                 onClick = { viewMode = "calendar" },
-                modifier = Modifier.heightIn(min = 48.dp),
-                label = { Text("Calendar Grid", fontSize = 11.sp) }
+                isEmberHighlight = true
             )
         }
 
@@ -753,7 +815,12 @@ private fun RoadmapHubSection(
             val scheduledDates = remember(appState.roadmapGoals, appState.roadmapSteps) {
                 (appState.roadmapGoals.mapNotNull { it.targetCompletionDate } + appState.roadmapSteps.mapNotNull { it.plannedDate }).toSet()
             }
-            Text("${ym.month.name} ${ym.year} Milestones", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
+            Text(
+                "${ym.month.name} ${ym.year} Milestones",
+                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.labelLarge,
+                color = style.text
+            )
             val daysInMonth = ym.lengthOfMonth()
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 (1..daysInMonth).chunked(7).forEach { week ->
@@ -768,15 +835,18 @@ private fun RoadmapHubSection(
                                     .semantics {
                                         contentDescription = "$dStr${if (hasMilestone) ", milestone scheduled" else ""}"
                                     },
-                                shape = RoundedCornerShape(8.dp),
-                                color = if (hasMilestone) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
+                                shape = RoundedCornerShape(style.smallCorner),
+                                color = if (hasMilestone) style.emberSoft else style.surfaceSunken,
+                                border = BorderStroke(1.dp, if (hasMilestone) style.ember.copy(alpha = 0.5f) else style.line),
+                                tonalElevation = 0.dp
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Text(
                                         if (hasMilestone) "$d•" else "$d",
                                         fontSize = 11.sp,
+                                        fontFamily = CairnMonoFamily,
                                         fontWeight = if (hasMilestone) FontWeight.Bold else FontWeight.Normal,
-                                        color = if (hasMilestone) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = if (hasMilestone) style.emberText else style.text2
                                     )
                                 }
                             }
@@ -787,98 +857,118 @@ private fun RoadmapHubSection(
             }
         } else {
             if (appState.roadmapGoals.isEmpty()) {
-                Text("No roadmap goals yet. Tap + Goal to map your next arc.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    "No roadmap goals yet. Tap + Goal to map your next arc.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = style.text2
+                )
             }
             appState.roadmapGoals.forEach { goal ->
                 val steps = appState.roadmapSteps.filter { it.goalId == goal.id }.sortedBy { it.order }
                 val doneCount = steps.count { it.isCompleted }
-                Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-                    Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("🧭 ${goal.title}", fontWeight = FontWeight.Bold)
-                                Text(
-                                    "${goal.priority.uppercase()} • ${goal.status.uppercase()} • $doneCount/${steps.size} steps${goal.targetCompletionDate?.let { " • Due $it" } ?: ""}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            IconButton(onClick = { viewModel.deleteRoadmapGoal(goal.id) }) {
-                                Icon(Icons.Default.Delete, contentDescription = "Delete Goal", modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
-                            }
+                CairnSunkenBox {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("🧭 ${goal.title}", fontWeight = FontWeight.SemiBold, color = style.text)
+                            Text(
+                                "${goal.priority.uppercase()} • ${goal.status.uppercase()} • $doneCount/${steps.size} steps${goal.targetCompletionDate?.let { " • Due $it" } ?: ""}",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontFamily = CairnMonoFamily,
+                                color = style.text2
+                            )
                         }
-                        if (goal.description.isNotBlank()) {
-                            Text(goal.description, style = MaterialTheme.typography.bodySmall)
+                        IconButton(
+                            onClick = { viewModel.deleteRoadmapGoal(goal.id) },
+                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                        ) {
+                            Icon(CairnIcons.Trash2, contentDescription = "Delete Goal", modifier = Modifier.size(18.dp), tint = style.danger)
                         }
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            listOf("planned", "in_progress", "paused", "completed").forEach { st ->
-                                FilterChip(
-                                    selected = goal.status == st,
-                                    onClick = { viewModel.updateRoadmapGoalStatus(goal.id, st) },
-                                    modifier = Modifier.heightIn(min = 48.dp),
-                                    label = { Text(st.replace('_', ' '), fontSize = 11.sp) }
-                                )
-                            }
+                    }
+                    if (goal.description.isNotBlank()) {
+                        Text(goal.description, style = MaterialTheme.typography.bodySmall, color = style.text2)
+                    }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("planned", "in_progress", "paused", "completed").forEach { st ->
+                            CairnSelectChip(
+                                label = st.replace('_', ' '),
+                                selected = goal.status == st,
+                                onClick = { viewModel.updateRoadmapGoalStatus(goal.id, st) },
+                                isEmberHighlight = true
+                            )
                         }
-                        steps.forEach { st ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { viewModel.toggleRoadmapStep(st.id) },
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                                    Checkbox(checked = st.isCompleted, onCheckedChange = { viewModel.toggleRoadmapStep(st.id) })
-                                    Text(
-                                        st.title,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        textDecoration = if (st.isCompleted) TextDecoration.LineThrough else null
+                    }
+                    steps.forEach { st ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { viewModel.toggleRoadmapStep(st.id) },
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                                Checkbox(
+                                    checked = st.isCompleted,
+                                    onCheckedChange = { viewModel.toggleRoadmapStep(st.id) },
+                                    colors = CheckboxDefaults.colors(
+                                        checkedColor = style.primary,
+                                        checkmarkColor = style.onPrimary,
+                                        uncheckedColor = style.text2
                                     )
-                                }
-                                IconButton(onClick = { viewModel.deleteRoadmapStep(st.id) }) {
-                                    Icon(Icons.Default.Delete, contentDescription = "Remove Step", modifier = Modifier.size(16.dp))
-                                }
-                            }
-                        }
-                        if (stepTargetGoalId == goal.id) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                OutlinedTextField(
-                                    value = newStepTitle,
-                                    onValueChange = {
-                                        newStepTitle = it
-                                        if (stepError != null) stepError = null
-                                    },
-                                    label = { Text("Step Title") },
-                                    isError = stepError != null,
-                                    singleLine = true,
-                                    modifier = Modifier.weight(1f)
                                 )
-                                Button(
-                                    onClick = {
-                                        if (newStepTitle.isBlank()) {
-                                            stepError = "Enter a step title."
-                                        } else {
-                                            viewModel.addRoadmapStep(goal.id, newStepTitle.trim(), newStepDate.takeIf { it.isNotBlank() })
-                                            newStepTitle = ""
-                                            newStepDate = ""
-                                            stepError = null
-                                            stepTargetGoalId = null
-                                        }
-                                    },
-                                    modifier = Modifier.heightIn(min = 48.dp)
-                                ) { Text("Add") }
+                                Text(
+                                    st.title,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = style.text,
+                                    textDecoration = if (st.isCompleted) TextDecoration.LineThrough else null
+                                )
                             }
-                            if (stepError != null) {
-                                Text(stepError!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
+                            IconButton(
+                                onClick = { viewModel.deleteRoadmapStep(st.id) },
+                                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                            ) {
+                                Icon(CairnIcons.Trash2, contentDescription = "Remove Step", tint = style.text2, modifier = Modifier.size(16.dp))
                             }
-                        } else {
-                            OutlinedButton(
-                                onClick = {
-                                    stepTargetGoalId = goal.id
-                                    stepError = null
-                                },
-                                modifier = Modifier.heightIn(min = 48.dp)
-                            ) { Text("+ Add Step") }
                         }
+                    }
+                    if (stepTargetGoalId == goal.id) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedTextField(
+                                value = newStepTitle,
+                                onValueChange = {
+                                    newStepTitle = it
+                                    if (stepError != null) stepError = null
+                                },
+                                label = { Text("Step Title") },
+                                isError = stepError != null,
+                                singleLine = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                            CairnPrimaryButton(
+                                onClick = {
+                                    if (newStepTitle.isBlank()) {
+                                        stepError = "Enter a step title."
+                                    } else {
+                                        viewModel.addRoadmapStep(goal.id, newStepTitle.trim(), newStepDate.takeIf { it.isNotBlank() })
+                                        newStepTitle = ""
+                                        newStepDate = ""
+                                        stepError = null
+                                        stepTargetGoalId = null
+                                    }
+                                }
+                            ) { Text("Add") }
+                        }
+                        if (stepError != null) {
+                            Text(stepError!!, color = style.danger, style = MaterialTheme.typography.labelSmall)
+                        }
+                    } else {
+                        CairnSecondaryButton(
+                            onClick = {
+                                stepTargetGoalId = goal.id
+                                stepError = null
+                            }
+                        ) { Text("+ Add Step") }
                     }
                 }
             }
@@ -892,7 +982,12 @@ private fun RoadmapHubSection(
         var priority by remember { mutableStateOf("high") }
         var titleError by remember { mutableStateOf<String?>(null) }
         Dialog(onDismissRequest = { showGoalDialog = false }) {
-            Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
+            Surface(
+                shape = RoundedCornerShape(style.cardCorner),
+                color = style.surface,
+                border = BorderStroke(1.dp, style.lineStrong),
+                tonalElevation = 0.dp
+            ) {
                 Column(
                     modifier = Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -900,7 +995,8 @@ private fun RoadmapHubSection(
                     Text(
                         "New Roadmap Goal",
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text,
                         modifier = Modifier.semantics { heading() }
                     )
                     OutlinedTextField(
@@ -915,23 +1011,23 @@ private fun RoadmapHubSection(
                         modifier = Modifier.fillMaxWidth()
                     )
                     if (titleError != null) {
-                        Text(titleError!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
+                        Text(titleError!!, color = style.danger, style = MaterialTheme.typography.labelSmall)
                     }
                     OutlinedTextField(value = desc, onValueChange = { desc = it }, label = { Text("Description / Outcome") }, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = deadline, onValueChange = { deadline = it }, label = { Text("Target Date YYYY-MM-DD") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("low", "medium", "high").forEach { p ->
-                            FilterChip(
+                            CairnSelectChip(
+                                label = p.uppercase(),
                                 selected = priority == p,
                                 onClick = { priority = p },
-                                modifier = Modifier.heightIn(min = 48.dp),
-                                label = { Text(p.uppercase(), fontSize = 11.sp) }
+                                isEmberHighlight = true
                             )
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        OutlinedButton(onClick = { showGoalDialog = false }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Cancel") }
-                        Button(
+                        CairnSecondaryButton(onClick = { showGoalDialog = false }, modifier = Modifier.weight(1f)) { Text("Cancel") }
+                        CairnPrimaryButton(
                             onClick = {
                                 if (title.isBlank()) {
                                     titleError = "Enter a goal title."
@@ -952,7 +1048,7 @@ private fun RoadmapHubSection(
                                     showGoalDialog = false
                                 }
                             },
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                            modifier = Modifier.weight(1f)
                         ) { Text("Create") }
                     }
                 }
@@ -968,6 +1064,7 @@ private fun TransformationStudioHubSection(
     appState: AppState,
     viewModel: SanctuaryViewModel
 ) {
+    val style = LocalSanctuaryStyle.current
     val domains = remember(appState.connectedDomains) {
         val existing = appState.connectedDomains.orEmpty()
         if (existing.isNotEmpty()) existing
@@ -996,19 +1093,32 @@ private fun TransformationStudioHubSection(
     ) {
         val activeCycles = appState.transformationCycles.orEmpty().filter { it.status == "active" }
         activeCycles.forEach { cyc ->
-            Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+            Surface(
+                shape = RoundedCornerShape(style.controlCorner),
+                color = style.emberSoft,
+                border = BorderStroke(1.dp, style.ember.copy(alpha = 0.45f)),
+                tonalElevation = 0.dp
+            ) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(12.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("✨ Active ${cyc.customDays ?: 30}-Day Transformation Cycle", fontWeight = FontWeight.Bold)
-                        Text("${cyc.startDate} -> ${cyc.endDate} • ${cyc.domainIds.size} focus domains", style = MaterialTheme.typography.labelSmall)
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                        Text(
+                            "✨ Active ${cyc.customDays ?: 30}-Day Transformation Cycle",
+                            fontWeight = FontWeight.SemiBold,
+                            color = style.text
+                        )
+                        Text(
+                            "${cyc.startDate} -> ${cyc.endDate} • ${cyc.domainIds.size} focus domains",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontFamily = CairnMonoFamily,
+                            color = style.text2
+                        )
                     }
-                    Button(
+                    CairnPrimaryButton(
                         onClick = { viewModel.completeTransformationCycle(cyc.id, "Completed with momentum") },
-                        modifier = Modifier.heightIn(min = 48.dp),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                     ) { Text("Complete", fontSize = 11.sp) }
                 }
@@ -1016,23 +1126,28 @@ private fun TransformationStudioHubSection(
         }
 
         domains.forEach { domain ->
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { editingDomain = domain }
+            CairnSunkenBox(
+                modifier = Modifier.heightIn(min = 48.dp).clickable { editingDomain = domain }
             ) {
-                Row(modifier = Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("${domain.icon} ${domain.name}", fontWeight = FontWeight.Bold)
-                        Text(domain.vision, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    }
-                    Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.surface) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                        Text("${domain.icon} ${domain.name}", fontWeight = FontWeight.SemiBold, color = style.text)
                         Text(
-                            domain.baseline.status.replace('_', ' '),
+                            domain.vision,
                             style = MaterialTheme.typography.labelSmall,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            color = style.text2,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
+                    CairnTagBadge(
+                        text = domain.baseline.status.replace('_', ' '),
+                        isEmber = domain.baseline.status == "measured"
+                    )
                 }
             }
         }
@@ -1045,16 +1160,30 @@ private fun TransformationStudioHubSection(
         var status by remember { mutableStateOf(d.baseline.status) }
         var notes by remember { mutableStateOf(d.baseline.qualitativeNotes ?: "") }
         Dialog(onDismissRequest = { editingDomain = null }) {
-            Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
-                Column(modifier = Modifier.fillMaxWidth().imePadding().padding(18.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("${d.icon} ${d.name}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+            Surface(
+                shape = RoundedCornerShape(style.cardCorner),
+                color = style.surface,
+                border = BorderStroke(1.dp, style.lineStrong),
+                tonalElevation = 0.dp
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().imePadding().padding(18.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        "${d.icon} ${d.name}",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text,
+                        modifier = Modifier.semantics { heading() }
+                    )
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("not_measured", "measured").forEach { st ->
-                            FilterChip(
+                            CairnSelectChip(
+                                label = st.replace('_', ' '),
                                 selected = status == st,
                                 onClick = { status = st },
-                                modifier = Modifier.heightIn(min = 48.dp),
-                                label = { Text(st.replace('_', ' '), fontSize = 11.sp) }
+                                isEmberHighlight = true
                             )
                         }
                     }
@@ -1062,8 +1191,8 @@ private fun TransformationStudioHubSection(
                     OutlinedTextField(value = outcome, onValueChange = { outcome = it }, label = { Text("Desired Outcome") }, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Baseline Notes") }, modifier = Modifier.fillMaxWidth())
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        OutlinedButton(onClick = { editingDomain = null }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Cancel") }
-                        Button(
+                        CairnSecondaryButton(onClick = { editingDomain = null }, modifier = Modifier.weight(1f)) { Text("Cancel") }
+                        CairnPrimaryButton(
                             onClick = {
                                 viewModel.updateTransformationDomain(
                                     d.copy(
@@ -1075,7 +1204,7 @@ private fun TransformationStudioHubSection(
                                 )
                                 editingDomain = null
                             },
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                            modifier = Modifier.weight(1f)
                         ) { Text("Save") }
                     }
                 }
@@ -1088,16 +1217,30 @@ private fun TransformationStudioHubSection(
         var chosenIds by remember { mutableStateOf(domains.take(3).map { it.id }.toSet()) }
         var cycleError by remember { mutableStateOf<String?>(null) }
         Dialog(onDismissRequest = { showCycleDialog = false }) {
-            Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
-                Column(modifier = Modifier.fillMaxWidth().imePadding().padding(18.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Launch Transformation Cycle", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+            Surface(
+                shape = RoundedCornerShape(style.cardCorner),
+                color = style.surface,
+                border = BorderStroke(1.dp, style.lineStrong),
+                tonalElevation = 0.dp
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().imePadding().padding(18.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        "Launch Transformation Cycle",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text,
+                        modifier = Modifier.semantics { heading() }
+                    )
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(7, 30, 60, 90).forEach { d ->
-                            FilterChip(
+                            CairnSelectChip(
+                                label = "${d}d",
                                 selected = days == d,
                                 onClick = { days = d },
-                                modifier = Modifier.heightIn(min = 48.dp),
-                                label = { Text("${d}d") }
+                                isEmberHighlight = true
                             )
                         }
                     }
@@ -1109,19 +1252,27 @@ private fun TransformationStudioHubSection(
                                 if (cycleError != null) cycleError = null
                             }
                         ) {
-                            Checkbox(checked = dom.id in chosenIds, onCheckedChange = {
-                                chosenIds = if (it) chosenIds + dom.id else chosenIds - dom.id
-                                if (cycleError != null) cycleError = null
-                            })
-                            Text("${dom.icon} ${dom.name}", style = MaterialTheme.typography.bodySmall)
+                            Checkbox(
+                                checked = dom.id in chosenIds,
+                                onCheckedChange = {
+                                    chosenIds = if (it) chosenIds + dom.id else chosenIds - dom.id
+                                    if (cycleError != null) cycleError = null
+                                },
+                                colors = CheckboxDefaults.colors(
+                                    checkedColor = style.primary,
+                                    checkmarkColor = style.onPrimary,
+                                    uncheckedColor = style.text2
+                                )
+                            )
+                            Text("${dom.icon} ${dom.name}", style = MaterialTheme.typography.bodySmall, color = style.text)
                         }
                     }
                     if (cycleError != null) {
-                        Text(cycleError!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
+                        Text(cycleError!!, color = style.danger, style = MaterialTheme.typography.labelSmall)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        OutlinedButton(onClick = { showCycleDialog = false }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Cancel") }
-                        Button(
+                        CairnSecondaryButton(onClick = { showCycleDialog = false }, modifier = Modifier.weight(1f)) { Text("Cancel") }
+                        CairnPrimaryButton(
                             onClick = {
                                 if (chosenIds.isEmpty()) {
                                     cycleError = "Select at least one focus domain."
@@ -1130,7 +1281,7 @@ private fun TransformationStudioHubSection(
                                     showCycleDialog = false
                                 }
                             },
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                            modifier = Modifier.weight(1f)
                         ) { Text("Start") }
                     }
                 }
@@ -1145,6 +1296,7 @@ private fun ProgressionLabHubSection(
     appState: AppState,
     viewModel: SanctuaryViewModel
 ) {
+    val style = LocalSanctuaryStyle.current
     var showCreateDialog by remember { mutableStateOf(false) }
     var logTarget by remember { mutableStateOf<MeasurableTarget?>(null) }
 
@@ -1154,35 +1306,50 @@ private fun ProgressionLabHubSection(
         onAction = { showCreateDialog = true }
     ) {
         if (appState.measurableTargets.isEmpty()) {
-            Text("No measurable targets yet. Track pages, hours, reps, or streaks.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                "No measurable targets yet. Track pages, hours, reps, or streaks.",
+                style = MaterialTheme.typography.bodySmall,
+                color = style.text2
+            )
         }
         appState.measurableTargets.forEach { t ->
             val pct = (t.currentProgress / max(1.0, t.targetValue)).toFloat().coerceIn(0f, 1f)
-            Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-                Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("${t.icon} ${t.title}", fontWeight = FontWeight.Bold)
-                            Text("${t.currentProgress.roundToInt()} / ${t.targetValue.roundToInt()} ${t.unit} (${(pct * 100).roundToInt()}%)", style = MaterialTheme.typography.labelSmall)
-                        }
-                        Button(
-                            onClick = { logTarget = t },
-                            modifier = Modifier.heightIn(min = 48.dp),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                        ) {
-                            Text("+ Log", fontSize = 11.sp)
-                        }
+            CairnSunkenBox {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                        Text("${t.icon} ${t.title}", fontWeight = FontWeight.SemiBold, color = style.text)
+                        Text(
+                            "${t.currentProgress.roundToInt()} / ${t.targetValue.roundToInt()} ${t.unit} (${(pct * 100).roundToInt()}%)",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontFamily = CairnMonoFamily,
+                            color = style.text2
+                        )
                     }
-                    LinearProgressIndicator(progress = { pct }, modifier = Modifier.fillMaxWidth().height(7.dp))
+                    CairnPrimaryButton(
+                        onClick = { logTarget = t },
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Text("+ Log", fontSize = 11.sp)
+                    }
                 }
+                LinearProgressIndicator(
+                    progress = { pct },
+                    color = style.ember,
+                    trackColor = style.lineStrong,
+                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp))
+                )
             }
         }
 
         if (appState.activityRecords.isNotEmpty()) {
-            HorizontalDivider()
-            Text("RECENT ACTIVITY LOGS", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+            HorizontalDivider(color = style.line)
+            Text("RECENT ACTIVITY LOGS", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = style.text2)
             appState.activityRecords.take(5).forEach { act ->
-                Text("• ${act.date}: ${act.title}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("• ${act.date}: ${act.title}", style = MaterialTheme.typography.labelSmall, color = style.text2)
             }
         }
     }
@@ -1193,9 +1360,23 @@ private fun ProgressionLabHubSection(
         var valStr by remember { mutableStateOf("20") }
         var titleError by remember { mutableStateOf<String?>(null) }
         Dialog(onDismissRequest = { showCreateDialog = false }) {
-            Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
-                Column(modifier = Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("New Progression Target", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+            Surface(
+                shape = RoundedCornerShape(style.cardCorner),
+                color = style.surface,
+                border = BorderStroke(1.dp, style.lineStrong),
+                tonalElevation = 0.dp
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        "New Progression Target",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text,
+                        modifier = Modifier.semantics { heading() }
+                    )
                     OutlinedTextField(
                         value = title,
                         onValueChange = {
@@ -1208,13 +1389,13 @@ private fun ProgressionLabHubSection(
                         modifier = Modifier.fillMaxWidth()
                     )
                     if (titleError != null) {
-                        Text(titleError!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
+                        Text(titleError!!, color = style.danger, style = MaterialTheme.typography.labelSmall)
                     }
                     OutlinedTextField(value = unit, onValueChange = { unit = it }, label = { Text("Unit (hours, pages, reps)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = valStr, onValueChange = { valStr = it }, label = { Text("Target Value") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        OutlinedButton(onClick = { showCreateDialog = false }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Cancel") }
-                        Button(
+                        CairnSecondaryButton(onClick = { showCreateDialog = false }, modifier = Modifier.weight(1f)) { Text("Cancel") }
+                        CairnPrimaryButton(
                             onClick = {
                                 if (title.isBlank()) {
                                     titleError = "Enter a target title."
@@ -1223,7 +1404,7 @@ private fun ProgressionLabHubSection(
                                     showCreateDialog = false
                                 }
                             },
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                            modifier = Modifier.weight(1f)
                         ) { Text("Create") }
                     }
                 }
@@ -1237,9 +1418,23 @@ private fun ProgressionLabHubSection(
         var note by remember { mutableStateOf("") }
         var deltaError by remember { mutableStateOf<String?>(null) }
         Dialog(onDismissRequest = { logTarget = null }) {
-            Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
-                Column(modifier = Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Log Progress: ${target.title}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+            Surface(
+                shape = RoundedCornerShape(style.cardCorner),
+                color = style.surface,
+                border = BorderStroke(1.dp, style.lineStrong),
+                tonalElevation = 0.dp
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        "Log Progress: ${target.title}",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text,
+                        modifier = Modifier.semantics { heading() }
+                    )
                     OutlinedTextField(
                         value = deltaStr,
                         onValueChange = {
@@ -1252,12 +1447,12 @@ private fun ProgressionLabHubSection(
                         modifier = Modifier.fillMaxWidth()
                     )
                     if (deltaError != null) {
-                        Text(deltaError!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
+                        Text(deltaError!!, color = style.danger, style = MaterialTheme.typography.labelSmall)
                     }
                     OutlinedTextField(value = note, onValueChange = { note = it }, label = { Text("Note (optional)") }, modifier = Modifier.fillMaxWidth())
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        OutlinedButton(onClick = { logTarget = null }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Cancel") }
-                        Button(
+                        CairnSecondaryButton(onClick = { logTarget = null }, modifier = Modifier.weight(1f)) { Text("Cancel") }
+                        CairnPrimaryButton(
                             onClick = {
                                 val delta = deltaStr.toDoubleOrNull()
                                 if (delta == null || delta <= 0.0) {
@@ -1267,7 +1462,7 @@ private fun ProgressionLabHubSection(
                                     logTarget = null
                                 }
                             },
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                            modifier = Modifier.weight(1f)
                         ) { Text("Save") }
                     }
                 }
@@ -1283,6 +1478,7 @@ private fun LibraryBooksAndVideosHubSection(
     appState: AppState,
     viewModel: SanctuaryViewModel
 ) {
+    val style = LocalSanctuaryStyle.current
     val context = LocalContext.current
     var filter by rememberSaveable { mutableStateOf("all") } // all | books | videos
     var logReadingBook by remember { mutableStateOf<BookResourceItem?>(null) }
@@ -1299,13 +1495,12 @@ private fun LibraryBooksAndVideosHubSection(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            FilterChip(selected = filter == "all", onClick = { filter = "all" }, modifier = Modifier.heightIn(min = 48.dp), label = { Text("All", fontSize = 11.sp) })
-            FilterChip(selected = filter == "books", onClick = { filter = "books" }, modifier = Modifier.heightIn(min = 48.dp), label = { Text("Books (${appState.bookResources.size})", fontSize = 11.sp) })
-            FilterChip(selected = filter == "videos", onClick = { filter = "videos" }, modifier = Modifier.heightIn(min = 48.dp), label = { Text("Videos (${appState.videoResources.size})", fontSize = 11.sp) })
-            OutlinedButton(
+            CairnSelectChip(label = "All", selected = filter == "all", onClick = { filter = "all" }, isEmberHighlight = true)
+            CairnSelectChip(label = "Books (${appState.bookResources.size})", selected = filter == "books", onClick = { filter = "books" }, isEmberHighlight = true)
+            CairnSelectChip(label = "Videos (${appState.videoResources.size})", selected = filter == "videos", onClick = { filter = "videos" }, isEmberHighlight = true)
+            CairnSecondaryButton(
                 onClick = { showAddVideo = true },
-                modifier = Modifier.heightIn(min = 48.dp),
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
             ) {
                 Text("+ Video", fontSize = 11.sp)
             }
@@ -1317,49 +1512,60 @@ private fun LibraryBooksAndVideosHubSection(
             Text(
                 "No books or masterclass videos yet. Add a resource to begin logging notes and pages.",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = style.text2
             )
         } else if (filter == "books" && appState.bookResources.isEmpty()) {
             Text(
                 "No books in your library yet. Tap + Book to add one.",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = style.text2
             )
         } else if (filter == "videos" && appState.videoResources.isEmpty()) {
             Text(
                 "No masterclass videos saved yet. Tap + Video to add one.",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = style.text2
             )
         }
 
         if (showBooks) {
             appState.bookResources.forEach { book ->
-                Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-                    Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("${book.coverEmoji} ${book.title}", fontWeight = FontWeight.Bold)
-                                Text("${book.author} • ${book.pagesRead}/${book.totalPages}p (${book.readingProgressPercent}%)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            Button(
-                                onClick = { logReadingBook = book },
-                                modifier = Modifier.heightIn(min = 48.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                            ) {
-                                Text("Log Pages", fontSize = 11.sp)
-                            }
+                CairnSunkenBox {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text("${book.coverEmoji} ${book.title}", fontWeight = FontWeight.SemiBold, color = style.text)
+                            Text(
+                                "${book.author} • ${book.pagesRead}/${book.totalPages}p (${book.readingProgressPercent}%)",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontFamily = CairnMonoFamily,
+                                color = style.text2
+                            )
                         }
-                        LinearProgressIndicator(progress = { (book.readingProgressPercent / 100f).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().height(6.dp))
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            listOf("want_to_read", "reading", "completed").forEach { st ->
-                                FilterChip(
-                                    selected = book.status == st,
-                                    onClick = { viewModel.updateBookStatusAndRating(book.id, st, null) },
-                                    modifier = Modifier.heightIn(min = 48.dp),
-                                    label = { Text(st.replace('_', ' '), fontSize = 11.sp) }
-                                )
-                            }
+                        CairnPrimaryButton(
+                            onClick = { logReadingBook = book },
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                        ) {
+                            Text("Log Pages", fontSize = 11.sp)
+                        }
+                    }
+                    LinearProgressIndicator(
+                        progress = { (book.readingProgressPercent / 100f).coerceIn(0f, 1f) },
+                        color = style.ember,
+                        trackColor = style.lineStrong,
+                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp))
+                    )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("want_to_read", "reading", "completed").forEach { st ->
+                            CairnSelectChip(
+                                label = st.replace('_', ' '),
+                                selected = book.status == st,
+                                onClick = { viewModel.updateBookStatusAndRating(book.id, st, null) },
+                                isEmberHighlight = true
+                            )
                         }
                     }
                 }
@@ -1368,22 +1574,42 @@ private fun LibraryBooksAndVideosHubSection(
 
         if (showVideos) {
             appState.videoResources.forEach { vid ->
-                Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-                    Row(modifier = Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                CairnSunkenBox {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("${vid.thumbnailEmoji} ${vid.title}", fontWeight = FontWeight.Bold)
-                            Text("${vid.instructor ?: vid.category} ${vid.durationLabel}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("${vid.thumbnailEmoji} ${vid.title}", fontWeight = FontWeight.SemiBold, color = style.text)
+                            Text(
+                                "${vid.instructor ?: vid.category} ${vid.durationLabel}",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontFamily = CairnMonoFamily,
+                                color = style.text2
+                            )
                         }
-                        IconButton(onClick = { viewModel.toggleVideoFavorite(vid.id) }) {
-                            Icon(if (vid.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, contentDescription = "Favorite")
+                        IconButton(
+                            onClick = { viewModel.toggleVideoFavorite(vid.id) },
+                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                        ) {
+                            Icon(
+                                CairnIcons.Heart,
+                                contentDescription = "Favorite",
+                                tint = if (vid.isFavorite) style.ember else style.text3,
+                                modifier = Modifier.size(18.dp)
+                            )
                         }
                         if (vid.url.isNotBlank()) {
-                            IconButton(onClick = {
-                                runCatching {
-                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(vid.url)))
-                                }
-                            }) {
-                                Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = "Open Video")
+                            IconButton(
+                                onClick = {
+                                    runCatching {
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(vid.url)))
+                                    }
+                                },
+                                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                            ) {
+                                Icon(CairnIcons.ArrowRight, contentDescription = "Open Video", tint = style.text, modifier = Modifier.size(18.dp))
                             }
                         }
                     }
@@ -1398,17 +1624,31 @@ private fun LibraryBooksAndVideosHubSection(
         var minsStr by remember { mutableStateOf("25") }
         var quote by remember { mutableStateOf("") }
         Dialog(onDismissRequest = { logReadingBook = null }) {
-            Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
-                Column(modifier = Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Log Reading: ${bk.title}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+            Surface(
+                shape = RoundedCornerShape(style.cardCorner),
+                color = style.surface,
+                border = BorderStroke(1.dp, style.lineStrong),
+                tonalElevation = 0.dp
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        "Log Reading: ${bk.title}",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text,
+                        modifier = Modifier.semantics { heading() }
+                    )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(value = pagesStr, onValueChange = { pagesStr = it.filter(Char::isDigit) }, label = { Text("Pages Read") }, singleLine = true, modifier = Modifier.weight(1f))
                         OutlinedTextField(value = minsStr, onValueChange = { minsStr = it.filter(Char::isDigit) }, label = { Text("Minutes") }, singleLine = true, modifier = Modifier.weight(1f))
                     }
                     OutlinedTextField(value = quote, onValueChange = { quote = it }, label = { Text("Favorite Quote / Insight") }, modifier = Modifier.fillMaxWidth())
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        OutlinedButton(onClick = { logReadingBook = null }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Cancel") }
-                        Button(
+                        CairnSecondaryButton(onClick = { logReadingBook = null }, modifier = Modifier.weight(1f)) { Text("Cancel") }
+                        CairnPrimaryButton(
                             onClick = {
                                 viewModel.logBookReadingSession(
                                     bookId = bk.id,
@@ -1418,7 +1658,7 @@ private fun LibraryBooksAndVideosHubSection(
                                 )
                                 logReadingBook = null
                             },
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                            modifier = Modifier.weight(1f)
                         ) { Text("Save") }
                     }
                 }
@@ -1432,9 +1672,23 @@ private fun LibraryBooksAndVideosHubSection(
         var pages by remember { mutableStateOf("250") }
         var titleError by remember { mutableStateOf<String?>(null) }
         Dialog(onDismissRequest = { showAddBook = false }) {
-            Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
-                Column(modifier = Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Add Book", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+            Surface(
+                shape = RoundedCornerShape(style.cardCorner),
+                color = style.surface,
+                border = BorderStroke(1.dp, style.lineStrong),
+                tonalElevation = 0.dp
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        "Add Book",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text,
+                        modifier = Modifier.semantics { heading() }
+                    )
                     OutlinedTextField(
                         value = title,
                         onValueChange = {
@@ -1447,20 +1701,23 @@ private fun LibraryBooksAndVideosHubSection(
                         modifier = Modifier.fillMaxWidth()
                     )
                     if (titleError != null) {
-                        Text(titleError!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
+                        Text(titleError!!, color = style.danger, style = MaterialTheme.typography.labelSmall)
                     }
                     OutlinedTextField(value = author, onValueChange = { author = it }, label = { Text("Author") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = pages, onValueChange = { pages = it.filter(Char::isDigit) }, label = { Text("Total Pages") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        OutlinedButton(onClick = { showAddBook = false }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Cancel") }
-                        Button(onClick = {
-                            if (title.isBlank()) {
-                                titleError = "Enter a book title."
-                            } else {
-                                viewModel.addCustomBook(title.trim(), author.trim(), pages.toIntOrNull() ?: 250, "Self-Growth")
-                                showAddBook = false
-                            }
-                        }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Add") }
+                        CairnSecondaryButton(onClick = { showAddBook = false }, modifier = Modifier.weight(1f)) { Text("Cancel") }
+                        CairnPrimaryButton(
+                            onClick = {
+                                if (title.isBlank()) {
+                                    titleError = "Enter a book title."
+                                } else {
+                                    viewModel.addCustomBook(title.trim(), author.trim(), pages.toIntOrNull() ?: 250, "Self-Growth")
+                                    showAddBook = false
+                                }
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Add") }
                     }
                 }
             }
@@ -1473,9 +1730,23 @@ private fun LibraryBooksAndVideosHubSection(
         var url by remember { mutableStateOf("") }
         var titleError by remember { mutableStateOf<String?>(null) }
         Dialog(onDismissRequest = { showAddVideo = false }) {
-            Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
-                Column(modifier = Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Add Masterclass Video", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+            Surface(
+                shape = RoundedCornerShape(style.cardCorner),
+                color = style.surface,
+                border = BorderStroke(1.dp, style.lineStrong),
+                tonalElevation = 0.dp
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        "Add Masterclass Video",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text,
+                        modifier = Modifier.semantics { heading() }
+                    )
                     OutlinedTextField(
                         value = title,
                         onValueChange = {
@@ -1488,20 +1759,23 @@ private fun LibraryBooksAndVideosHubSection(
                         modifier = Modifier.fillMaxWidth()
                     )
                     if (titleError != null) {
-                        Text(titleError!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
+                        Text(titleError!!, color = style.danger, style = MaterialTheme.typography.labelSmall)
                     }
                     OutlinedTextField(value = instructor, onValueChange = { instructor = it }, label = { Text("Instructor") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = url, onValueChange = { url = it }, label = { Text("Video URL") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        OutlinedButton(onClick = { showAddVideo = false }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Cancel") }
-                        Button(onClick = {
-                            if (title.isBlank()) {
-                                titleError = "Enter a video title."
-                            } else {
-                                viewModel.addMasterclassVideo(title.trim(), instructor.trim(), url.trim(), "Masterclass")
-                                showAddVideo = false
-                            }
-                        }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Add") }
+                        CairnSecondaryButton(onClick = { showAddVideo = false }, modifier = Modifier.weight(1f)) { Text("Cancel") }
+                        CairnPrimaryButton(
+                            onClick = {
+                                if (title.isBlank()) {
+                                    titleError = "Enter a video title."
+                                } else {
+                                    viewModel.addMasterclassVideo(title.trim(), instructor.trim(), url.trim(), "Masterclass")
+                                    showAddVideo = false
+                                }
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Add") }
                     }
                 }
             }
@@ -1515,6 +1789,7 @@ private fun ExplorationsHubSection(
     appState: AppState,
     viewModel: SanctuaryViewModel
 ) {
+    val style = LocalSanctuaryStyle.current
     var showAdd by remember { mutableStateOf(false) }
 
     SanctuarySectionCard(
@@ -1524,27 +1799,34 @@ private fun ExplorationsHubSection(
     ) {
         val list = appState.explorationItems.orEmpty()
         if (list.isEmpty()) {
-            Text("Capture dream projects, skills, or trips — convert any idea into a goal in 1 tap.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                "Capture dream projects, skills, or trips — convert any idea into a goal in 1 tap.",
+                style = MaterialTheme.typography.bodySmall,
+                color = style.text2
+            )
         }
         list.forEach { item ->
             val converted = item.status == "converted_to_goal"
-            Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-                Row(modifier = Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("💡 ${item.title}", fontWeight = FontWeight.Bold)
+            CairnSunkenBox {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                        Text("💡 ${item.title}", fontWeight = FontWeight.SemiBold, color = style.text)
                         if (item.motivation.isNotBlank()) {
-                            Text(item.motivation, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(item.motivation, style = MaterialTheme.typography.labelSmall, color = style.text2)
                         }
                     }
                     if (converted) {
-                        Text("✓ Goal", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall)
+                        CairnTagBadge(text = "✓ Goal", tint = style.ok, background = style.okSoft, border = style.ok.copy(alpha = 0.4f))
                     } else {
-                        Button(
+                        CairnPrimaryButton(
                             onClick = { viewModel.convertExplorationToGoal(item.id) },
-                            modifier = Modifier.heightIn(min = 48.dp),
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                         ) {
-                            Icon(Icons.Default.RocketLaunch, contentDescription = null, modifier = Modifier.size(14.dp))
+                            Icon(CairnIcons.Zap, contentDescription = null, modifier = Modifier.size(14.dp))
                             Spacer(Modifier.width(4.dp))
                             Text("Make Goal", fontSize = 11.sp)
                         }
@@ -1560,9 +1842,23 @@ private fun ExplorationsHubSection(
         var why by remember { mutableStateOf("") }
         var titleError by remember { mutableStateOf<String?>(null) }
         Dialog(onDismissRequest = { showAdd = false }) {
-            Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
-                Column(modifier = Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("New Exploration Idea", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+            Surface(
+                shape = RoundedCornerShape(style.cardCorner),
+                color = style.surface,
+                border = BorderStroke(1.dp, style.lineStrong),
+                tonalElevation = 0.dp
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        "New Exploration Idea",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text,
+                        modifier = Modifier.semantics { heading() }
+                    )
                     OutlinedTextField(
                         value = title,
                         onValueChange = {
@@ -1575,20 +1871,23 @@ private fun ExplorationsHubSection(
                         modifier = Modifier.fillMaxWidth()
                     )
                     if (titleError != null) {
-                        Text(titleError!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
+                        Text(titleError!!, color = style.danger, style = MaterialTheme.typography.labelSmall)
                     }
                     OutlinedTextField(value = desc, onValueChange = { desc = it }, label = { Text("Description") }, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = why, onValueChange = { why = it }, label = { Text("Why It Excites You") }, modifier = Modifier.fillMaxWidth())
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        OutlinedButton(onClick = { showAdd = false }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Cancel") }
-                        Button(onClick = {
-                            if (title.isBlank()) {
-                                titleError = "Enter an exploration idea."
-                            } else {
-                                viewModel.addExploration(title.trim(), desc.trim(), why.trim())
-                                showAdd = false
-                            }
-                        }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Save") }
+                        CairnSecondaryButton(onClick = { showAdd = false }, modifier = Modifier.weight(1f)) { Text("Cancel") }
+                        CairnPrimaryButton(
+                            onClick = {
+                                if (title.isBlank()) {
+                                    titleError = "Enter an exploration idea."
+                                } else {
+                                    viewModel.addExploration(title.trim(), desc.trim(), why.trim())
+                                    showAdd = false
+                                }
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Save") }
                     }
                 }
             }
@@ -1602,6 +1901,7 @@ private fun CompoundingHubSection(
     appState: AppState,
     viewModel: SanctuaryViewModel
 ) {
+    val style = LocalSanctuaryStyle.current
     var showAdd by remember { mutableStateOf(false) }
 
     SanctuarySectionCard(
@@ -1611,53 +1911,67 @@ private fun CompoundingHubSection(
     ) {
         val metrics = appState.compoundingMetrics.orEmpty()
         if (metrics.isEmpty()) {
-            Text("Track cumulative compounding curves (essays written, savings, pull-ups, hours).", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                "Track cumulative compounding curves (essays written, savings, pull-ups, hours).",
+                style = MaterialTheme.typography.bodySmall,
+                color = style.text2
+            )
         }
         metrics.forEach { m ->
             val pct = (m.currentValue / max(1.0, m.targetValue)).toFloat().coerceIn(0f, 1f)
-            val lineColor = MaterialTheme.colorScheme.primary
+            val lineColor = style.ember
             val linePath = remember(m.id) { Path() }
-            Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-                Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("📈 ${m.goalId}", fontWeight = FontWeight.Bold)
-                            Text("${m.currentValue.roundToInt()} / ${m.targetValue.roundToInt()} ${m.unit}", style = MaterialTheme.typography.labelSmall)
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            OutlinedButton(
-                                onClick = { viewModel.logCompoundingDelta(m.id, 1.0) },
-                                modifier = Modifier.heightIn(min = 48.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
-                            ) { Text("+1") }
-                            Button(
-                                onClick = { viewModel.logCompoundingDelta(m.id, 5.0) },
-                                modifier = Modifier.heightIn(min = 48.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
-                            ) { Text("+5") }
-                        }
+            CairnSunkenBox {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                        Text("📈 ${m.goalId}", fontWeight = FontWeight.SemiBold, color = style.text)
+                        Text(
+                            "${m.currentValue.roundToInt()} / ${m.targetValue.roundToInt()} ${m.unit}",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontFamily = CairnMonoFamily,
+                            color = style.text2
+                        )
                     }
-                    LinearProgressIndicator(progress = { pct }, modifier = Modifier.fillMaxWidth().height(6.dp))
-                    if (m.cumulativeHistory.size >= 2) {
-                        val pts = m.cumulativeHistory.takeLast(12)
-                        val maxY = max(1.0, pts.maxOf { it.value })
-                        Canvas(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(46.dp)
-                                .semantics {
-                                    contentDescription = "${m.goalId} compounding curve: ${m.currentValue.roundToInt()} of ${m.targetValue.roundToInt()} ${m.unit}"
-                                }
-                        ) {
-                            linePath.reset()
-                            pts.forEachIndexed { idx, p ->
-                                val x = if (pts.size == 1) 0f else (idx.toFloat() / (pts.size - 1)) * size.width
-                                val y = size.height - ((p.value / maxY).toFloat() * size.height * 0.85f)
-                                if (idx == 0) linePath.moveTo(x, y) else linePath.lineTo(x, y)
-                                drawCircle(color = lineColor, radius = 4f, center = Offset(x, y))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        CairnSecondaryButton(
+                            onClick = { viewModel.logCompoundingDelta(m.id, 1.0) },
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                        ) { Text("+1") }
+                        CairnPrimaryButton(
+                            onClick = { viewModel.logCompoundingDelta(m.id, 5.0) },
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                        ) { Text("+5") }
+                    }
+                }
+                LinearProgressIndicator(
+                    progress = { pct },
+                    color = style.ember,
+                    trackColor = style.lineStrong,
+                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp))
+                )
+                if (m.cumulativeHistory.size >= 2) {
+                    val pts = m.cumulativeHistory.takeLast(12)
+                    val maxY = max(1.0, pts.maxOf { it.value })
+                    Canvas(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(46.dp)
+                            .semantics {
+                                contentDescription = "${m.goalId} compounding curve: ${m.currentValue.roundToInt()} of ${m.targetValue.roundToInt()} ${m.unit}"
                             }
-                            drawPath(path = linePath, color = lineColor, style = Stroke(width = 3f, cap = StrokeCap.Round))
+                    ) {
+                        linePath.reset()
+                        pts.forEachIndexed { idx, p ->
+                            val x = if (pts.size == 1) 0f else (idx.toFloat() / (pts.size - 1)) * size.width
+                            val y = size.height - ((p.value / maxY).toFloat() * size.height * 0.85f)
+                            if (idx == 0) linePath.moveTo(x, y) else linePath.lineTo(x, y)
+                            drawCircle(color = lineColor, radius = 4f, center = Offset(x, y))
                         }
+                        drawPath(path = linePath, color = lineColor, style = Stroke(width = 3f, cap = StrokeCap.Round))
                     }
                 }
             }
@@ -1670,9 +1984,23 @@ private fun CompoundingHubSection(
         var target by remember { mutableStateOf("1000") }
         var titleError by remember { mutableStateOf<String?>(null) }
         Dialog(onDismissRequest = { showAdd = false }) {
-            Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
-                Column(modifier = Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("New Compounding Metric", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+            Surface(
+                shape = RoundedCornerShape(style.cardCorner),
+                color = style.surface,
+                border = BorderStroke(1.dp, style.lineStrong),
+                tonalElevation = 0.dp
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        "New Compounding Metric",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text,
+                        modifier = Modifier.semantics { heading() }
+                    )
                     OutlinedTextField(
                         value = title,
                         onValueChange = {
@@ -1685,20 +2013,23 @@ private fun CompoundingHubSection(
                         modifier = Modifier.fillMaxWidth()
                     )
                     if (titleError != null) {
-                        Text(titleError!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
+                        Text(titleError!!, color = style.danger, style = MaterialTheme.typography.labelSmall)
                     }
                     OutlinedTextField(value = unit, onValueChange = { unit = it }, label = { Text("Unit") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = target, onValueChange = { target = it }, label = { Text("Cumulative Target") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        OutlinedButton(onClick = { showAdd = false }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Cancel") }
-                        Button(onClick = {
-                            if (title.isBlank()) {
-                                titleError = "Enter a metric goal name."
-                            } else {
-                                viewModel.addCompoundingMetric(title.trim(), unit.ifBlank { "units" }, target.toDoubleOrNull() ?: 100.0)
-                                showAdd = false
-                            }
-                        }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Create") }
+                        CairnSecondaryButton(onClick = { showAdd = false }, modifier = Modifier.weight(1f)) { Text("Cancel") }
+                        CairnPrimaryButton(
+                            onClick = {
+                                if (title.isBlank()) {
+                                    titleError = "Enter a metric goal name."
+                                } else {
+                                    viewModel.addCompoundingMetric(title.trim(), unit.ifBlank { "units" }, target.toDoubleOrNull() ?: 100.0)
+                                    showAdd = false
+                                }
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Create") }
                     }
                 }
             }
@@ -1714,6 +2045,7 @@ private fun DigitalWellbeingModal(
     onAddApp: (name: String, ceilingMinutes: Int, isRisk: Boolean) -> Unit,
     onLogSession: (appName: String, durationMinutes: Int, isIntentional: Boolean) -> Unit
 ) {
+    val style = LocalSanctuaryStyle.current
     var appName by remember { mutableStateOf("") }
     var ceilingStr by remember { mutableStateOf("30") }
     var isRisk by remember { mutableStateOf(true) }
@@ -1722,9 +2054,23 @@ private fun DigitalWellbeingModal(
     var appError by remember { mutableStateOf<String?>(null) }
 
     Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
-            Column(modifier = Modifier.fillMaxWidth().imePadding().padding(18.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("📱 Digital Wellbeing Guardrails", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+        Surface(
+            shape = RoundedCornerShape(style.cardCorner),
+            color = style.surface,
+            border = BorderStroke(1.dp, style.lineStrong),
+            tonalElevation = 0.dp
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().imePadding().padding(18.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    "Digital Wellbeing Guardrails",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = style.text,
+                    modifier = Modifier.semantics { heading() }
+                )
                 OutlinedTextField(
                     value = appName,
                     onValueChange = {
@@ -1737,20 +2083,32 @@ private fun DigitalWellbeingModal(
                     modifier = Modifier.fillMaxWidth()
                 )
                 if (appError != null) {
-                    Text(appError!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
+                    Text(appError!!, color = style.danger, style = MaterialTheme.typography.labelSmall)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(value = ceilingStr, onValueChange = { ceilingStr = it.filter(Char::isDigit) }, label = { Text("Ceiling (m)") }, singleLine = true, modifier = Modifier.weight(1f))
                     OutlinedTextField(value = minsStr, onValueChange = { minsStr = it.filter(Char::isDigit) }, label = { Text("Session (m)") }, singleLine = true, modifier = Modifier.weight(1f))
                 }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.heightIn(min = 48.dp)) {
-                    Checkbox(checked = isRisk, onCheckedChange = { isRisk = it })
-                    Text("Doomscroll Risk", style = MaterialTheme.typography.labelSmall)
-                    Checkbox(checked = intentional, onCheckedChange = { intentional = it })
-                    Text("Intentional Use", style = MaterialTheme.typography.labelSmall)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Checkbox(
+                        checked = isRisk,
+                        onCheckedChange = { isRisk = it },
+                        colors = CheckboxDefaults.colors(checkedColor = style.primary, checkmarkColor = style.onPrimary, uncheckedColor = style.text2)
+                    )
+                    Text("Doomscroll Risk", style = MaterialTheme.typography.labelSmall, color = style.text)
+                    Checkbox(
+                        checked = intentional,
+                        onCheckedChange = { intentional = it },
+                        colors = CheckboxDefaults.colors(checkedColor = style.primary, checkmarkColor = style.onPrimary, uncheckedColor = style.text2)
+                    )
+                    Text("Intentional Use", style = MaterialTheme.typography.labelSmall, color = style.text)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(
+                    CairnSecondaryButton(
                         onClick = {
                             if (appName.isBlank()) {
                                 appError = "Enter an app name."
@@ -1759,9 +2117,9 @@ private fun DigitalWellbeingModal(
                                 appError = null
                             }
                         },
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        modifier = Modifier.weight(1f)
                     ) { Text("Track App") }
-                    Button(
+                    CairnPrimaryButton(
                         onClick = {
                             if (appName.isBlank()) {
                                 appError = "Enter an app name."
@@ -1770,15 +2128,20 @@ private fun DigitalWellbeingModal(
                                 appError = null
                             }
                         },
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        modifier = Modifier.weight(1f)
                     ) { Text("Log Session") }
                 }
-                HorizontalDivider()
+                HorizontalDivider(color = style.line)
                 appState.screenTimeApps.forEach { app ->
                     val todayMins = appState.screenTimeSessions.filter { it.appName.equals(app.name, true) && it.date == DateTimeUtils.todayStr() }.sumOf { it.durationMinutes }
-                    Text("• ${app.name}: ${todayMins}/${app.dailyCeilingMinutes}m today", style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        "• ${app.name}: ${todayMins}/${app.dailyCeilingMinutes}m today",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontFamily = CairnMonoFamily,
+                        color = style.text2
+                    )
                 }
-                OutlinedButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Close") }
+                CairnSecondaryButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text("Close") }
             }
         }
     }
@@ -1792,15 +2155,30 @@ private fun ImpactAndRelationshipsModal(
     onCheckIn: (contactId: String) -> Unit,
     onLogDeed: (title: String, target: String) -> Unit
 ) {
+    val style = LocalSanctuaryStyle.current
     var contactName by remember { mutableStateOf("") }
     var cadenceStr by remember { mutableStateOf("7") }
     var deedTitle by remember { mutableStateOf("") }
     var actionError by remember { mutableStateOf<String?>(null) }
 
     Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
-            Column(modifier = Modifier.fillMaxWidth().imePadding().padding(18.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("🤝 Relationships & Daily Impact", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+        Surface(
+            shape = RoundedCornerShape(style.cardCorner),
+            color = style.surface,
+            border = BorderStroke(1.dp, style.lineStrong),
+            tonalElevation = 0.dp
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().imePadding().padding(18.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    "Relationships & Daily Impact",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = style.text,
+                    modifier = Modifier.semantics { heading() }
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
                         value = deedTitle,
@@ -1812,7 +2190,7 @@ private fun ImpactAndRelationshipsModal(
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
-                    Button(
+                    CairnPrimaryButton(
                         onClick = {
                             if (deedTitle.isBlank()) {
                                 actionError = "Enter a good deed before logging."
@@ -1821,11 +2199,10 @@ private fun ImpactAndRelationshipsModal(
                                 deedTitle = ""
                                 actionError = null
                             }
-                        },
-                        modifier = Modifier.heightIn(min = 48.dp)
+                        }
                     ) { Text("Log") }
                 }
-                HorizontalDivider()
+                HorizontalDivider(color = style.line)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
                         value = contactName,
@@ -1837,8 +2214,14 @@ private fun ImpactAndRelationshipsModal(
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
-                    OutlinedTextField(value = cadenceStr, onValueChange = { cadenceStr = it.filter(Char::isDigit) }, label = { Text("Days") }, singleLine = true, modifier = Modifier.width(68.dp))
-                    Button(
+                    OutlinedTextField(
+                        value = cadenceStr,
+                        onValueChange = { cadenceStr = it.filter(Char::isDigit) },
+                        label = { Text("Days") },
+                        singleLine = true,
+                        modifier = Modifier.width(68.dp)
+                    )
+                    CairnPrimaryButton(
                         onClick = {
                             if (contactName.isBlank()) {
                                 actionError = "Enter a contact name before adding."
@@ -1847,29 +2230,36 @@ private fun ImpactAndRelationshipsModal(
                                 contactName = ""
                                 actionError = null
                             }
-                        },
-                        modifier = Modifier.heightIn(min = 48.dp)
+                        }
                     ) { Text("+") }
                 }
                 if (actionError != null) {
-                    Text(actionError!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
+                    Text(actionError!!, color = style.danger, style = MaterialTheme.typography.labelSmall)
                 }
                 appState.relationshipContacts.forEach { c ->
-                    Row(modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("${c.avatarEmoji} ${c.name}", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
-                            Text("Every ${c.targetCadenceDays}d • Last: ${c.lastCheckInDate.ifBlank { "Never" }}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text("${c.avatarEmoji} ${c.name}", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall, color = style.text)
+                            Text(
+                                "Every ${c.targetCadenceDays}d • Last: ${c.lastCheckInDate.ifBlank { "Never" }}",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontFamily = CairnMonoFamily,
+                                color = style.text2
+                            )
                         }
-                        OutlinedButton(
+                        CairnSecondaryButton(
                             onClick = { onCheckIn(c.id) },
-                            modifier = Modifier.heightIn(min = 48.dp),
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                         ) {
                             Text("Check In", fontSize = 11.sp)
                         }
                     }
                 }
-                OutlinedButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Close") }
+                CairnSecondaryButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text("Close") }
             }
         }
     }

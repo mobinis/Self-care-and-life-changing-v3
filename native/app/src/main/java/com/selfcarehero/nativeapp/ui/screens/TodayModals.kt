@@ -1,7 +1,6 @@
 package com.selfcarehero.nativeapp.ui.screens
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -17,23 +16,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -46,68 +32,65 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import com.selfcarehero.nativeapp.domain.AdvanceReminderOffset
-import com.selfcarehero.nativeapp.domain.DateTimeUtils
-import com.selfcarehero.nativeapp.domain.FocusSessionEngine
-import com.selfcarehero.nativeapp.domain.FutureChecklistItem
+import com.selfcarehero.nativeapp.domain.AppState
 import com.selfcarehero.nativeapp.domain.FutureHorizonPlan
-import com.selfcarehero.nativeapp.domain.NodeItem
-import com.selfcarehero.nativeapp.domain.RoutineFlow
+import com.selfcarehero.nativeapp.domain.RoutineTemplate
+import com.selfcarehero.nativeapp.ui.components.CairnIcons
+import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
+import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
+import com.selfcarehero.nativeapp.ui.components.CairnSegmentBar
+import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
+import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
+import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
+import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
+import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import kotlinx.coroutines.delay
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun RoutinePlayerModal(
-    routine: RoutineFlow,
+fun TodayQuickAddDialog(
+    appState: AppState,
+    today: String,
     onDismiss: () -> Unit,
-    onComplete: (RoutineFlow) -> Unit
+    onSaveHabit: (name: String, emoji: String, anchor: String?, cue: String?, essential: Boolean) -> Unit,
+    onSaveTask: (title: String, duration: Int, date: String) -> Unit,
+    onSaveHorizon: (title: String, startDate: String, isRange: Boolean, endDate: String?, startTime: String?, loc: String?) -> Unit
 ) {
-    val steps = routine.steps
-    var stepIdx by remember { mutableIntStateOf(0) }
-    var remainingSec by remember(stepIdx) {
-        mutableIntStateOf(steps.getOrNull(stepIdx)?.durationSeconds?.coerceAtLeast(5) ?: 60)
-    }
-    var running by remember { mutableStateOf(true) }
+    val style = LocalSanctuaryStyle.current
+    var mode by remember { mutableIntStateOf(0) } // 0=Practice, 1=Task, 2=Horizon
+    var name by remember { mutableStateOf("") }
+    var nameError by remember { mutableStateOf<String?>(null) }
+    var emoji by remember { mutableStateOf("🌿") }
+    var anchor by remember { mutableStateOf("") }
+    var essential by remember { mutableStateOf(false) }
+    var cue by remember { mutableStateOf("") }
 
-    LaunchedEffect(running, stepIdx) {
-        while (running && remainingSec > 0) {
-            delay(1000L)
-            remainingSec--
-        }
-        if (running && remainingSec == 0) {
-            if (stepIdx < steps.lastIndex) {
-                stepIdx++
-            } else {
-                running = false
-                onComplete(routine)
-                onDismiss()
-            }
-        }
-    }
+    var duration by remember { mutableIntStateOf(30) }
 
-    val currentStep = steps.getOrNull(stepIdx)
-    val mins = remainingSec / 60
-    val secs = remainingSec % 60
+    var startDate by remember { mutableStateOf(today) }
+    var isRange by remember { mutableStateOf(false) }
+    var endDate by remember { mutableStateOf(today) }
+    var startTime by remember { mutableStateOf("") }
+    var location by remember { mutableStateOf("") }
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            shape = RoundedCornerShape(style.cardCorner),
+            color = style.surfaceRaised,
+            border = BorderStroke(1.dp, style.lineStrong),
+            tonalElevation = 0.dp
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                    .imePadding()
+                    .padding(20.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -115,81 +98,177 @@ fun RoutinePlayerModal(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        "${routine.icon} ${routine.name}",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f).semantics { heading() }
+                        text = "Quick Capture",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text
                     )
-                    IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, contentDescription = "Close") }
+                    CairnSecondaryButton(onClick = onDismiss) {
+                        Icon(CairnIcons.X, contentDescription = "Close", modifier = Modifier.size(16.dp))
+                    }
                 }
 
-                if (steps.isNotEmpty()) {
-                    LinearProgressIndicator(
-                        progress = { (stepIdx + 1) / steps.size.toFloat() },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Text(
-                        text = "Step ${stepIdx + 1} of ${steps.size}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                CairnSegmentBar(
+                    items = listOf(0 to "Practice", 1 to "Task", 2 to "Horizon"),
+                    selectedValue = mode,
+                    onSelect = { mode = it; nameError = null }
+                )
 
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(18.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(currentStep?.icon ?: "✨", fontSize = 30.sp)
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it; nameError = null },
+                    label = {
                         Text(
-                            text = currentStep?.name ?: "Mindful Transition",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            textAlign = TextAlign.Center
+                            when (mode) {
+                                0 -> "Practice Name"
+                                1 -> "Task Title"
+                                else -> "Horizon Plan Title"
+                            }
                         )
-                        if (!currentStep?.guidanceNote.isNullOrBlank()) {
-                            Text(
-                                text = currentStep?.guidanceNote.orEmpty(),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.Center
+                    },
+                    singleLine = true,
+                    isError = nameError != null,
+                    supportingText = nameError?.let { { Text(it, color = style.danger) } },
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                when (mode) {
+                    0 -> {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            OutlinedTextField(
+                                value = emoji,
+                                onValueChange = { emoji = it.take(4) },
+                                label = { Text("Icon") },
+                                singleLine = true,
+                                modifier = Modifier.width(84.dp)
+                            )
+                            OutlinedTextField(
+                                value = anchor,
+                                onValueChange = { anchor = it },
+                                label = { Text("After I... (If-Then cue)") },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f)
                             )
                         }
-                        Text(
-                            text = "%02d:%02d".format(mins, secs),
-                            style = MaterialTheme.typography.displaySmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.secondary
+                        OutlinedTextField(
+                            value = cue,
+                            onValueChange = { cue = it },
+                            label = { Text("Context Tag / Location") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
                         )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(
+                                checked = essential,
+                                onCheckedChange = { essential = it },
+                                colors = CheckboxDefaults.colors(
+                                    checkedColor = style.primary,
+                                    checkmarkColor = style.onPrimary
+                                )
+                            )
+                            Text(
+                                text = "Include in Low-Energy / MVD Essentials",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = style.text
+                            )
+                        }
+                    }
+
+                    1 -> {
+                        Text(
+                            text = "ESTIMATED DURATION",
+                            style = CairnSectionKicker,
+                            color = style.text2
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(15, 30, 45, 60).forEach { mins ->
+                                CairnSelectChip(
+                                    label = "${mins}m",
+                                    selected = duration == mins,
+                                    onClick = { duration = mins },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+
+                    else -> {
+                        OutlinedTextField(
+                            value = startDate,
+                            onValueChange = { startDate = it },
+                            label = { Text("Start Date (YYYY-MM-DD)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(
+                                checked = isRange,
+                                onCheckedChange = { isRange = it },
+                                colors = CheckboxDefaults.colors(
+                                    checkedColor = style.primary,
+                                    checkmarkColor = style.onPrimary
+                                )
+                            )
+                            Text("Multi-day range", style = MaterialTheme.typography.bodySmall, color = style.text)
+                        }
+                        if (isRange) {
+                            OutlinedTextField(
+                                value = endDate,
+                                onValueChange = { endDate = it },
+                                label = { Text("End Date (YYYY-MM-DD)") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(
+                                value = startTime,
+                                onValueChange = { startTime = it },
+                                label = { Text("Time (HH:mm)") },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                            OutlinedTextField(
+                                value = location,
+                                onValueChange = { location = it },
+                                label = { Text("Location") },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                     }
                 }
 
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(onClick = { running = !running }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                        Icon(if (running) Icons.Default.Pause else Icons.Default.PlayArrow, contentDescription = null)
-                        Spacer(Modifier.width(4.dp))
-                        Text(if (running) "Pause" else "Resume")
-                    }
-                    Button(
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    CairnSecondaryButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Cancel", style = MaterialTheme.typography.labelLarge) }
+                    CairnPrimaryButton(
                         onClick = {
-                            if (stepIdx < steps.lastIndex) {
-                                stepIdx++
-                            } else {
-                                onComplete(routine)
-                                onDismiss()
+                            if (name.isBlank()) {
+                                nameError = "Please enter a name"
+                                return@CairnPrimaryButton
                             }
+                            when (mode) {
+                                0 -> onSaveHabit(name.trim(), emoji.ifBlank { "🌿" }, anchor.ifBlank { null }, cue.ifBlank { null }, essential)
+                                1 -> onSaveTask(name.trim(), duration, today)
+                                else -> onSaveHorizon(
+                                    name.trim(),
+                                    startDate,
+                                    isRange,
+                                    if (isRange) endDate else null,
+                                    startTime.ifBlank { null },
+                                    location.ifBlank { null }
+                                )
+                            }
+                            onDismiss()
                         },
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                    ) {
-                        Icon(Icons.Default.SkipNext, contentDescription = null)
-                        Spacer(Modifier.width(4.dp))
-                        Text(if (stepIdx < steps.lastIndex) "Next" else "Finish (+30 XP)")
-                    }
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Save", style = MaterialTheme.typography.labelLarge) }
                 }
             }
         }
@@ -198,432 +277,216 @@ fun RoutinePlayerModal(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun FrictionLogModalDialog(
+fun FrictionLogDialog(
     taskTitle: String,
     scheduledTime: String?,
     onDismiss: () -> Unit,
-    onSubmit: (reason: String, note: String?) -> Unit,
-    onEnableMvd: () -> Unit
+    onSave: (reason: String, adjustment: String) -> Unit
 ) {
-    val reasons = listOf(
-        "low_energy" to "🔋 Low Energy",
-        "lack_of_focus" to "🎯 Lack of Focus",
-        "unclear_steps" to "❓ Unclear Steps",
-        "environment_distraction" to "📱 Distraction",
-        "need_more_time" to "⏳ Need More Time",
-        "overwhelmed" to "🌊 Overwhelmed",
-        "hormonal_shift" to "🌙 Bodily Shift",
-        "unexpected_emergency" to "🚨 Unexpected Priority",
-        "forgot" to "💭 Forgot Cue",
-        "muscle_memory_autopilot" to "🔄 Autopilot Slip",
-        "other" to "✏️ Other Context"
-    )
-    var selectedReason by remember { mutableStateOf("low_energy") }
-    var note by remember { mutableStateOf("") }
+    val style = LocalSanctuaryStyle.current
+    var reason by remember { mutableStateOf("Energy dip") }
+    var customReason by remember { mutableStateOf("") }
+    var adjustment by remember { mutableStateOf("") }
+    val presetReasons = listOf("Energy dip", "Scope too large", "External interruption", "Unclear first step")
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            shape = RoundedCornerShape(style.cardCorner),
+            color = style.surfaceRaised,
+            border = BorderStroke(1.dp, style.lineStrong),
+            tonalElevation = 0.dp
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .imePadding()
-                    .padding(18.dp)
+                    .padding(20.dp)
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    Icon(CairnIcons.AlertTriangle, contentDescription = null, tint = style.warn, modifier = Modifier.size(18.dp))
                     Text(
-                        "🌊 Friction & Compassion Log",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f).semantics { heading() }
+                        text = "Compassion & Friction Check-In",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text
                     )
-                    IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, contentDescription = "Close") }
                 }
-                Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier.padding(10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(taskTitle, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                        if (!scheduledTime.isNullOrBlank()) {
-                            Text(scheduledTime, style = MaterialTheme.typography.labelSmall)
-                        }
-                    }
-                }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    reasons.forEach { (id, label) ->
-                        FilterChip(
-                            selected = selectedReason == id,
-                            onClick = { selectedReason = id },
-                            label = { Text(label, fontSize = 11.sp) }
+                Text(
+                    text = "For: $taskTitle" + (scheduledTime?.let { " ($it)" } ?: ""),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = style.text2
+                )
+                Text(
+                    text = "WHAT GOT IN THE WAY?",
+                    style = CairnSectionKicker,
+                    color = style.text2
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    presetReasons.forEach { preset ->
+                        CairnSelectChip(
+                            label = preset,
+                            selected = reason == preset,
+                            onClick = { reason = preset }
                         )
-                    }
-                }
-                if (selectedReason == "low_energy" || selectedReason == "overwhelmed") {
-                    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(10.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("Switch to MVD Essentials today?", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                            OutlinedButton(onClick = onEnableMvd, modifier = Modifier.heightIn(min = 48.dp)) { Text("Enable MVD", fontSize = 11.sp) }
-                        }
                     }
                 }
                 OutlinedTextField(
-                    value = note,
-                    onValueChange = { note = it },
-                    label = { Text("Compassionate note (optional)") },
+                    value = customReason,
+                    onValueChange = { customReason = it },
+                    label = { Text("Extra detail (optional)") },
                     modifier = Modifier.fillMaxWidth()
                 )
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Cancel") }
-                    Button(
+                OutlinedTextField(
+                    value = adjustment,
+                    onValueChange = { adjustment = it },
+                    label = { Text("Smallest gentler adjustment next time") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    CairnSecondaryButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Cancel", style = MaterialTheme.typography.labelLarge) }
+                    CairnPrimaryButton(
                         onClick = {
-                            onSubmit(selectedReason, note)
+                            val finalReason = if (customReason.isNotBlank()) "$reason: ${customReason.trim()}" else reason
+                            onSave(finalReason, adjustment.trim())
                             onDismiss()
                         },
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                    ) { Text("Log Friction") }
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Log Check-In", style = MaterialTheme.typography.labelLarge) }
                 }
             }
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun EditDailyChecklistModalDialog(
-    habits: List<NodeItem>,
-    pillars: List<NodeItem>,
-    onDismiss: () -> Unit,
-    onUpsertHabit: (NodeItem) -> Unit,
-    onDeleteHabit: (String) -> Unit
-) {
-    var tab by remember { mutableStateOf("all") }
-    var editing by remember { mutableStateOf<NodeItem?>(null) }
-    var creating by remember { mutableStateOf(false) }
-
-    var name by remember { mutableStateOf("") }
-    var nameError by remember { mutableStateOf<String?>(null) }
-    var emoji by remember { mutableStateOf("✨") }
-    var parentId by remember { mutableStateOf(pillars.firstOrNull()?.id ?: "body") }
-    var kind by remember { mutableStateOf("check") }
-    var goalStr by remember { mutableStateOf("1") }
-    var routineTime by remember { mutableStateOf("morning") }
-    var anchor by remember { mutableStateOf("") }
-
-    fun loadForm(node: NodeItem?) {
-        nameError = null
-        if (node == null) {
-            name = ""
-            emoji = "✨"
-            parentId = pillars.firstOrNull()?.id ?: "body"
-            kind = "check"
-            goalStr = "1"
-            routineTime = "morning"
-            anchor = ""
-        } else {
-            name = node.n
-            emoji = node.e
-            parentId = node.p
-            kind = node.k
-            goalStr = node.g.toString()
-            routineTime = node.routineTime ?: "anytime"
-            anchor = node.ifThenAnchor.orEmpty()
-        }
-    }
-
-    val filtered = habits.filter { tab == "all" || (it.routineTime ?: "anytime") == tab }
-
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .imePadding()
-                    .heightIn(max = 580.dp)
-                    .padding(16.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        "⚙️ Customize Daily Checklist",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f).semantics { heading() }
-                    )
-                    IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, contentDescription = "Close") }
-                }
-
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("all", "morning", "afternoon", "evening", "anytime").forEach { t ->
-                        FilterChip(
-                            selected = tab == t,
-                            onClick = { tab = t },
-                            label = { Text(t.replaceFirstChar { it.uppercase() }, fontSize = 11.sp) }
-                        )
-                    }
-                }
-
-                if (!creating && editing == null) {
-                    Button(
-                        onClick = {
-                            loadForm(null)
-                            creating = true
-                        },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                    ) {
-                        Icon(Icons.Default.Add, contentDescription = null)
-                        Spacer(Modifier.width(6.dp))
-                        Text("Add New Habit")
-                    }
-                }
-
-                if (creating || editing != null) {
-                    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(if (creating) "New Habit" else "Edit Habit", fontWeight = FontWeight.Bold)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedTextField(value = emoji, onValueChange = { emoji = it.take(4) }, label = { Text("Icon") }, modifier = Modifier.weight(0.3f), singleLine = true)
-                                OutlinedTextField(
-                                    value = name,
-                                    onValueChange = {
-                                        name = it
-                                        if (nameError != null && it.isNotBlank()) nameError = null
-                                    },
-                                    label = { Text("Habit Name") },
-                                    isError = nameError != null,
-                                    supportingText = nameError?.let { err -> { Text(err) } },
-                                    modifier = Modifier.weight(0.7f),
-                                    singleLine = true
-                                )
-                            }
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                listOf("check", "count", "step", "quit").forEach { k ->
-                                    FilterChip(selected = kind == k, onClick = { kind = k }, label = { Text(k, fontSize = 11.sp) })
-                                }
-                            }
-                            if (kind == "count") {
-                                OutlinedTextField(
-                                    value = goalStr,
-                                    onValueChange = { goalStr = it.filter { c -> c.isDigit() } },
-                                    label = { Text("Daily Target Count") },
-                                    singleLine = true,
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                            }
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                pillars.take(6).forEach { p ->
-                                    FilterChip(selected = parentId == p.id, onClick = { parentId = p.id }, label = { Text("${p.e} ${p.n}", fontSize = 11.sp) })
-                                }
-                            }
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                listOf("morning", "afternoon", "evening", "anytime").forEach { rt ->
-                                    FilterChip(selected = routineTime == rt, onClick = { routineTime = rt }, label = { Text(rt, fontSize = 11.sp) })
-                                }
-                            }
-                            OutlinedTextField(value = anchor, onValueChange = { anchor = it }, label = { Text("If-Then Anchor (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(onClick = { creating = false; editing = null }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Cancel") }
-                                Button(
-                                    onClick = {
-                                        if (name.isBlank()) {
-                                            nameError = "Enter a habit name."
-                                        } else {
-                                            val base = editing ?: NodeItem(id = "h_${System.currentTimeMillis()}", nature = "habit")
-                                            onUpsertHabit(
-                                                base.copy(
-                                                    p = parentId,
-                                                    e = emoji.ifBlank { "✨" },
-                                                    n = name.trim(),
-                                                    k = kind,
-                                                    g = if (kind == "count") (goalStr.toIntOrNull() ?: 1).coerceAtLeast(1) else 1,
-                                                    routineTime = routineTime,
-                                                    ifThenAnchor = anchor.trim().takeIf { it.isNotBlank() }
-                                                )
-                                            )
-                                            creating = false
-                                            editing = null
-                                        }
-                                    },
-                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                                ) { Text("Save") }
-                            }
-                        }
-                    }
-                }
-
-                HorizontalDivider()
-                filtered.forEach { h ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("${h.e} ${h.n}", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
-                            Text("${h.k} • ${h.routineTime ?: "anytime"}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        IconButton(onClick = {
-                            creating = false
-                            editing = h
-                            loadForm(h)
-                        }) { Icon(Icons.Default.Edit, contentDescription = "Edit") }
-                        IconButton(onClick = { onDeleteHabit(h.id) }) { Icon(Icons.Default.Delete, contentDescription = "Delete") }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun FutureHorizonEditorDialog(
+fun HorizonPlanDialog(
     initialPlan: FutureHorizonPlan?,
+    defaultDate: String,
     onDismiss: () -> Unit,
-    onSave: (FutureHorizonPlan) -> Unit
+    onSave: (
+        title: String,
+        startDate: String,
+        isRange: Boolean,
+        endDate: String?,
+        startTime: String?,
+        location: String?,
+        existingId: String?
+    ) -> Unit
 ) {
-    var title by remember { mutableStateOf(initialPlan?.title.orEmpty()) }
+    val style = LocalSanctuaryStyle.current
+    var title by remember { mutableStateOf(initialPlan?.title ?: "") }
     var titleError by remember { mutableStateOf<String?>(null) }
-    var startDate by remember { mutableStateOf(initialPlan?.startDate?.ifBlank { DateTimeUtils.daysFromNowStr(7) } ?: DateTimeUtils.daysFromNowStr(7)) }
-    var startTime by remember { mutableStateOf(initialPlan?.startTime ?: "09:00") }
-    var location by remember { mutableStateOf(initialPlan?.location.orEmpty()) }
-    var notes by remember { mutableStateOf(initialPlan?.notes.orEmpty()) }
-    var checklistRaw by remember {
-        mutableStateOf(initialPlan?.checklistItems?.joinToString("\n") { it.text }.orEmpty())
-    }
-    var offsetDays by remember { mutableStateOf("1") }
-    var hardAlarm by remember { mutableStateOf(initialPlan?.advanceReminders?.any { it.intensity == "hard" } == true) }
-    var woopOutcome by remember { mutableStateOf(initialPlan?.woopOutcome.orEmpty()) }
-    var woopObstacle by remember { mutableStateOf(initialPlan?.woopObstacle.orEmpty()) }
-    var woopPlan by remember { mutableStateOf(initialPlan?.woopPlan.orEmpty()) }
+    var startDate by remember { mutableStateOf(initialPlan?.startDate ?: defaultDate) }
+    var isRange by remember { mutableStateOf(initialPlan?.isRange == true) }
+    var endDate by remember { mutableStateOf(initialPlan?.endDate ?: defaultDate) }
+    var startTime by remember { mutableStateOf(initialPlan?.startTime ?: "") }
+    var location by remember { mutableStateOf(initialPlan?.location ?: "") }
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            shape = RoundedCornerShape(style.cardCorner),
+            color = style.surfaceRaised,
+            border = BorderStroke(1.dp, style.lineStrong),
+            tonalElevation = 0.dp
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .imePadding()
-                    .padding(18.dp)
+                    .padding(20.dp)
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    "🧭 Future Horizon Plan",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.semantics { heading() }
+                    text = if (initialPlan == null) "New Future Horizon" else "Edit Future Horizon",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = style.text
                 )
                 OutlinedTextField(
                     value = title,
-                    onValueChange = {
-                        title = it
-                        if (titleError != null && it.isNotBlank()) titleError = null
-                    },
-                    label = { Text("Event / Trip / Milestone Title") },
+                    onValueChange = { title = it; titleError = null },
+                    label = { Text("Event or Milestone Title") },
+                    singleLine = true,
                     isError = titleError != null,
-                    supportingText = titleError?.let { err -> { Text(err) } },
+                    supportingText = titleError?.let { { Text(it, color = style.danger) } },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = startDate,
+                    onValueChange = { startDate = it },
+                    label = { Text("Start Date (YYYY-MM-DD)") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = startDate, onValueChange = { startDate = it }, label = { Text("YYYY-MM-DD") }, singleLine = true, modifier = Modifier.weight(1f))
-                    OutlinedTextField(value = startTime, onValueChange = { startTime = it }, label = { Text("HH:mm") }, singleLine = true, modifier = Modifier.weight(0.7f))
-                }
-                OutlinedTextField(value = location, onValueChange = { location = it }, label = { Text("Location (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(
-                        value = offsetDays,
-                        onValueChange = { offsetDays = it.filter { c -> c.isDigit() } },
-                        label = { Text("Remind days before") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(
+                        checked = isRange,
+                        onCheckedChange = { isRange = it },
+                        colors = CheckboxDefaults.colors(
+                            checkedColor = style.primary,
+                            checkmarkColor = style.onPrimary
+                        )
                     )
-                    FilterChip(selected = hardAlarm, onClick = { hardAlarm = !hardAlarm }, label = { Text(if (hardAlarm) "🚨 Hard" else "🔔 Normal") }, modifier = Modifier.heightIn(min = 48.dp))
+                    Text("Date Range", style = MaterialTheme.typography.bodySmall, color = style.text)
+                }
+                if (isRange) {
+                    OutlinedTextField(
+                        value = endDate,
+                        onValueChange = { endDate = it },
+                        label = { Text("End Date (YYYY-MM-DD)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
                 OutlinedTextField(
-                    value = checklistRaw,
-                    onValueChange = { checklistRaw = it },
-                    label = { Text("Checklist items (1 per line)") },
-                    minLines = 2,
+                    value = startTime,
+                    onValueChange = { startTime = it },
+                    label = { Text("Start Time (optional, HH:mm)") },
+                    singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Notes") }, modifier = Modifier.fillMaxWidth())
-                HorizontalDivider()
-                Text("Optional WOOP Mental Contrasting (Oettingen 2014)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                OutlinedTextField(value = woopOutcome, onValueChange = { woopOutcome = it }, label = { Text("Best Outcome (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = woopObstacle, onValueChange = { woopObstacle = it }, label = { Text("Inner Obstacle (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = woopPlan, onValueChange = { woopPlan = it }, label = { Text("Then I will... (If-Then plan)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                val woopSummary = FocusSessionEngine.buildWoopImplementationIntention(woopOutcome, woopObstacle, woopPlan)
-                woopSummary.ifThenStatement?.let { stmt ->
-                    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.fillMaxWidth()) {
-                        Text(stmt, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(10.dp))
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Cancel") }
-                    Button(
+                OutlinedTextField(
+                    value = location,
+                    onValueChange = { location = it },
+                    label = { Text("Location (optional)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    CairnSecondaryButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Cancel", style = MaterialTheme.typography.labelLarge) }
+                    CairnPrimaryButton(
                         onClick = {
                             if (title.isBlank()) {
-                                titleError = "Enter a plan title."
-                            } else {
-                                val now = System.currentTimeMillis()
-                                val items = checklistRaw.lines().map { it.trim() }.filter { it.isNotBlank() }
-                                    .mapIndexed { i, text -> FutureChecklistItem(id = "chk_${now}_$i", text = text, completed = false) }
-                                val advVal = (offsetDays.toIntOrNull() ?: 1).coerceAtLeast(1)
-                                val plan = (initialPlan ?: FutureHorizonPlan(id = "fhp_$now", createdAt = now)).copy(
-                                    title = title.trim(),
-                                    startDate = startDate.trim(),
-                                    startTime = startTime.trim(),
-                                    location = location.trim().takeIf { it.isNotBlank() },
-                                    notes = notes.trim().takeIf { it.isNotBlank() },
-                                    woopOutcome = woopOutcome.trim().takeIf { it.isNotBlank() },
-                                    woopObstacle = woopObstacle.trim().takeIf { it.isNotBlank() },
-                                    woopPlan = woopPlan.trim().takeIf { it.isNotBlank() },
-                                    checklistItems = items.ifEmpty { initialPlan?.checklistItems.orEmpty() },
-                                    advanceReminders = listOf(
-                                        AdvanceReminderOffset(
-                                            id = "adv_$now",
-                                            offsetUnit = "days",
-                                            offsetValue = advVal,
-                                            enabled = true,
-                                            intensity = if (hardAlarm) "hard" else "normal"
-                                        )
-                                    ),
-                                    updatedAt = now
-                                )
-                                onSave(plan)
-                                onDismiss()
+                                titleError = "Please enter a milestone title"
+                                return@CairnPrimaryButton
                             }
+                            onSave(
+                                title.trim(),
+                                startDate.trim().ifBlank { defaultDate },
+                                isRange,
+                                if (isRange) endDate.trim() else null,
+                                startTime.trim().ifBlank { null },
+                                location.trim().ifBlank { null },
+                                initialPlan?.id
+                            )
                         },
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                    ) { Text("Save Plan") }
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Save", style = MaterialTheme.typography.labelLarge) }
                 }
             }
         }
@@ -631,64 +494,205 @@ fun FutureHorizonEditorDialog(
 }
 
 @Composable
-fun CreateContractDialog(
-    habits: List<NodeItem>,
-    maxCoins: Int,
-    onDismiss: () -> Unit,
-    onCreate: (habitId: String, habitName: String, coins: Int, days: Int) -> Unit
+fun BreathPacerDialog(
+    reducedMotion: Boolean = false,
+    onDismiss: () -> Unit
 ) {
-    var selectedHabit by remember { mutableStateOf(habits.firstOrNull()) }
-    var stakeStr by remember { mutableStateOf("10") }
-    var daysStr by remember { mutableStateOf("7") }
+    val style = LocalSanctuaryStyle.current
+    var pattern by remember { mutableStateOf("Cyclic Sighing") }
+    var running by remember { mutableStateOf(true) }
+    var phase by remember { mutableStateOf("Inhale deeply") }
+    var secondsRemaining by remember { mutableIntStateOf(4) }
+
+    LaunchedEffect(running, pattern) {
+        if (!running) return@LaunchedEffect
+        val cycle = when (pattern) {
+            "Box 4-4-4-4" -> listOf("Inhale" to 4, "Hold" to 4, "Exhale" to 4, "Hold" to 4)
+            "Coherence 5.5" -> listOf("Inhale slowly" to 6, "Exhale slowly" to 6)
+            else -> listOf("Inhale" to 3, "Top-off sip" to 2, "Long slow exhale" to 6)
+        }
+        var idx = 0
+        while (running) {
+            val (pName, secs) = cycle[idx % cycle.size]
+            phase = pName
+            for (s in secs downTo 1) {
+                secondsRemaining = s
+                delay(1000L)
+            }
+            idx++
+        }
+    }
 
     Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
+        Surface(
+            shape = RoundedCornerShape(style.cardCorner),
+            color = style.surfaceRaised,
+            border = BorderStroke(1.dp, style.lineStrong),
+            tonalElevation = 0.dp
+        ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .imePadding()
-                    .verticalScroll(rememberScrollState())
-                    .padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Text(
-                    "📜 Sign Habit Contract",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.semantics { heading() }
-                )
-                Text("Stake Carrot Coins (max $maxCoins) and double them on completion!", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (habits.isEmpty()) {
-                    Text("Add at least one habit before signing a habit contract.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(CairnIcons.Wind, contentDescription = null, tint = style.emberText, modifier = Modifier.size(18.dp))
+                    Text(
+                        text = "Breath Pacer",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text
+                    )
                 }
-                habits.take(5).forEach { h ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .clickable { selectedHabit = h }
-                            .padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Checkbox(checked = selectedHabit?.id == h.id, onCheckedChange = { selectedHabit = h })
-                        Text("${h.e} ${h.n}", style = MaterialTheme.typography.bodyMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    listOf("Cyclic Sighing", "Coherence 5.5", "Box 4-4-4-4").forEach { p ->
+                        CairnSelectChip(
+                            label = p,
+                            selected = pattern == p,
+                            onClick = { pattern = p },
+                            modifier = Modifier.weight(1f)
+                        )
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = stakeStr, onValueChange = { stakeStr = it.filter { c -> c.isDigit() } }, label = { Text("Stake 🪙") }, modifier = Modifier.weight(1f), singleLine = true)
-                    OutlinedTextField(value = daysStr, onValueChange = { daysStr = it.filter { c -> c.isDigit() } }, label = { Text("Days (3–30)") }, modifier = Modifier.weight(1f), singleLine = true)
+                CairnSunkenBox(
+                    borderColor = style.ember.copy(alpha = 0.45f)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 14.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = "${secondsRemaining}s",
+                            style = MaterialTheme.typography.displayMedium.copy(fontFamily = CairnMonoFamily),
+                            fontWeight = FontWeight.SemiBold,
+                            color = style.ember
+                        )
+                        Text(
+                            text = phase,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = style.text
+                        )
+                    }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Cancel") }
-                    Button(
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    CairnSecondaryButton(
+                        onClick = { running = !running },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(if (running) CairnIcons.Pause else CairnIcons.Play, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(if (running) "Pause" else "Resume", style = MaterialTheme.typography.labelLarge)
+                    }
+                    CairnPrimaryButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Done", style = MaterialTheme.typography.labelLarge) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun RoutinePlayerDialog(
+    routine: RoutineTemplate,
+    onDismiss: () -> Unit,
+    onComplete: (Int) -> Unit
+) {
+    val style = LocalSanctuaryStyle.current
+    var stepIndex by remember { mutableIntStateOf(0) }
+    val step = routine.steps.getOrNull(stepIndex)
+    var remaining by remember(stepIndex) { mutableIntStateOf(step?.durationSeconds ?: 30) }
+
+    LaunchedEffect(stepIndex, step) {
+        while (remaining > 0) {
+            delay(1000L)
+            remaining--
+        }
+    }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(style.cardCorner),
+            color = style.surfaceRaised,
+            border = BorderStroke(1.dp, style.lineStrong),
+            tonalElevation = 0.dp
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = routine.name,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = style.text
+                )
+                Text(
+                    text = "Step ${stepIndex + 1} of ${routine.steps.size}",
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                    color = style.emberText
+                )
+                CairnSunkenBox {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = step?.title ?: "Complete",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            textAlign = TextAlign.Center,
+                            color = style.text
+                        )
+                        Text(
+                            text = step?.instruction ?: "",
+                            style = MaterialTheme.typography.bodySmall,
+                            textAlign = TextAlign.Center,
+                            color = style.text2
+                        )
+                        Text(
+                            text = "${remaining}s",
+                            style = MaterialTheme.typography.headlineMedium.copy(fontFamily = CairnMonoFamily),
+                            fontWeight = FontWeight.SemiBold,
+                            color = style.ember
+                        )
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    CairnSecondaryButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Close", style = MaterialTheme.typography.labelLarge) }
+                    CairnPrimaryButton(
                         onClick = {
-                            val h = selectedHabit ?: return@Button
-                            onCreate(h.id, h.n, stakeStr.toIntOrNull() ?: 10, daysStr.toIntOrNull() ?: 7)
-                            onDismiss()
+                            if (stepIndex + 1 < routine.steps.size) {
+                                stepIndex++
+                            } else {
+                                onComplete(routine.xpBonus)
+                            }
                         },
-                        enabled = selectedHabit != null,
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                    ) { Text("Stake & Sign") }
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(
+                            if (stepIndex + 1 < routine.steps.size) "Next Step" else "Finish (+${routine.xpBonus} XP)",
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
                 }
             }
         }

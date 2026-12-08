@@ -3,30 +3,26 @@ package com.selfcarehero.nativeapp.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,8 +36,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Fill
@@ -61,19 +58,27 @@ import com.selfcarehero.nativeapp.domain.XpAndStreakEngine
 import com.selfcarehero.nativeapp.ui.GrowthHub
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
+import com.selfcarehero.nativeapp.ui.components.CairnCard
+import com.selfcarehero.nativeapp.ui.components.CairnIcons
+import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
+import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
+import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
+import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
+import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
+import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun InsightsScreen(
     viewModel: SanctuaryViewModel,
     onNavigate: (SanctuaryRoute) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val style = LocalSanctuaryStyle.current
     val appState by viewModel.appState.collectAsState()
     val progression = remember(appState.ev) { XpAndStreakEngine.computeProgression(appState.ev) }
     var horizonDays by rememberSaveable { mutableIntStateOf(30) }
@@ -99,142 +104,41 @@ fun InsightsScreen(
     }
 
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        modifier = modifier
+            .fillMaxSize()
+            .background(style.bg),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(style.listSpacing)
     ) {
-        // 1. Header + Horizon Filter + Quick Screen Jumps
+        // 1. Sub-tabs (Preview exact order & active soft-ember chip)
         item {
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        text = "Insights & Resilience Analytics",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.semantics { heading() }
-                    )
-                    Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf(7 to "7d", 14 to "14d", 30 to "30d", 90 to "90d", 365 to "All").forEach { (d, label) ->
-                            val active = horizonDays == d
-                            FilterChip(
-                                selected = active,
-                                onClick = { horizonDays = d },
-                                label = { Text(label, fontSize = 11.sp, maxLines = 1) },
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .semantics {
-                                        role = Role.Tab
-                                        selected = active
-                                    }
-                            )
-                        }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                        OutlinedButton(
-                            onClick = { onNavigate(SanctuaryRoute.REFLECT) },
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)
-                        ) {
-                            Text("Reflect", fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        OutlinedButton(
-                            onClick = { onNavigate(SanctuaryRoute.URGE) },
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)
-                        ) {
-                            Text("Urges", fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        OutlinedButton(
-                            onClick = { onNavigate(SanctuaryRoute.REMINDERS) },
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)
-                        ) {
-                            Text("Alarms", fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                }
-            }
-        }
-
-        // 1b. Practice Progression Card (moved out of calm top header)
-        item {
-            SanctuarySectionCard(title = "PRACTICE PROGRESSION") {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = progression.rankTitle,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            text = "Lv.${progression.level} • ${appState.dailyThreeStreak.cur}d streak • ${appState.coins} coins",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.secondaryContainer
-                    ) {
-                        Text(
-                            text = "${progression.currentXp}/${progression.neededXp} XP",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.secondary,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                        )
-                    }
-                }
-                LinearProgressIndicator(
-                    progress = { (progression.currentXp / progression.neededXp.toFloat()).coerceIn(0f, 1f) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(6.dp)
-                        .clip(RoundedCornerShape(3.dp)),
-                    color = MaterialTheme.colorScheme.secondary,
-                    trackColor = MaterialTheme.colorScheme.surfaceVariant
-                )
-            }
-        }
-
-        // 2. Sub-tabs
-        item {
-            Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(
                     "radar" to "Radar Balance",
                     "matrix" to "28-Day Matrix",
                     "deep" to "Mood & Skills",
                     "execution" to "Planned vs Actual"
                 ).forEach { (id, label) ->
-                    val active = subTab == id
-                    FilterChip(
-                        selected = active,
+                    CairnSelectChip(
+                        label = label,
+                        selected = subTab == id,
                         onClick = { subTab = id },
-                        label = { Text(label, fontSize = 11.sp, maxLines = 1) },
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .semantics {
-                                role = Role.Tab
-                                selected = active
-                            }
+                        isEmberHighlight = true
                     )
                 }
             }
         }
 
-        // 3. Body by Sub-tab
+        // 2. Body by Sub-tab (Radar Balance card right near top like Preview screenshot)
         when (subTab) {
             "radar" -> item {
-                val primaryColor = MaterialTheme.colorScheme.primary
-                val guideColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+                val polyColor = style.primary
+                val guideColor = style.line
                 val weakestAxis = radar.dimensions.minByOrNull { it.score }
                 val ringPath = remember { Path() }
                 val dataPath = remember { Path() }
@@ -244,22 +148,41 @@ fun InsightsScreen(
                 }
 
                 SanctuarySectionCard(title = "5-AXIS PILLAR BALANCE RADAR") {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Dominant: ${radar.dominantAxis}", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
-                        Text("Symmetry ${radar.overallSymmetryScore}%", fontWeight = FontWeight.Bold, color = primaryColor)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Dominant: ${radar.dominantAxis}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = style.text
+                        )
+                        Text(
+                            text = "Symmetry ${radar.overallSymmetryScore}%",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontFamily = CairnMonoFamily,
+                            fontWeight = FontWeight.Bold,
+                            color = style.text
+                        )
                     }
 
-                    Box(modifier = Modifier.fillMaxWidth().height(230.dp), contentAlignment = Alignment.Center) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(224.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
                         Canvas(
                             modifier = Modifier
-                                .size(210.dp)
+                                .size(204.dp)
                                 .semantics { contentDescription = radarSummary }
                         ) {
                             val center = Offset(size.width / 2f, size.height / 2f)
-                            val radius = min(size.width, size.height) * 0.42f
+                            val radius = min(size.width, size.height) * 0.44f
                             val count = radar.dimensions.size.coerceAtLeast(3)
 
-                            // Concentric pentagon rings
                             listOf(0.25f, 0.5f, 0.75f, 1.0f).forEach { scale ->
                                 ringPath.reset()
                                 for (i in 0 until count) {
@@ -274,7 +197,6 @@ fun InsightsScreen(
                                 drawPath(ringPath, color = guideColor, style = Stroke(width = 1.5f))
                             }
 
-                            // Axis spokes
                             for (i in 0 until count) {
                                 val angle = (i * 2.0 * PI / count) - PI / 2.0
                                 drawLine(
@@ -288,7 +210,6 @@ fun InsightsScreen(
                                 )
                             }
 
-                            // Data polygon (zero-baseline floor 0.03f so unlogged axes stay near origin)
                             dataPath.reset()
                             radar.dimensions.forEachIndexed { idx, dim ->
                                 val frac = (dim.score / 100f).coerceIn(0.03f, 1f)
@@ -298,42 +219,106 @@ fun InsightsScreen(
                                     center.y + (radius * frac * sin(angle)).toFloat()
                                 )
                                 if (idx == 0) dataPath.moveTo(pt.x, pt.y) else dataPath.lineTo(pt.x, pt.y)
-                                drawCircle(color = primaryColor, radius = 5f, center = pt)
+                                drawCircle(color = polyColor, radius = 4.5f, center = pt)
                             }
                             dataPath.close()
-                            drawPath(dataPath, color = primaryColor.copy(alpha = 0.28f), style = Fill)
-                            drawPath(dataPath, color = primaryColor, style = Stroke(width = 3f))
+                            drawPath(dataPath, color = polyColor.copy(alpha = 0.18f), style = Fill)
+                            drawPath(dataPath, color = polyColor, style = Stroke(width = 2.5f))
                         }
                     }
 
                     radar.dimensions.forEach { dim ->
-                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("${dim.icon} ${dim.label}", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                                Text("${dim.score}/100 • ${dim.details}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        val frac = (dim.score / 100f).coerceIn(0f, 1f)
+                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "${dim.icon} ${dim.label}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = style.text,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = "${dim.score}/100 · ${dim.details}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontFamily = CairnMonoFamily,
+                                    color = style.text2,
+                                    maxLines = 1
+                                )
                             }
-                            LinearProgressIndicator(progress = { (dim.score / 100f).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().height(6.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Canvas(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(4.dp)
+                                ) {
+                                    drawRoundRect(
+                                        color = style.emberSoft,
+                                        topLeft = Offset.Zero,
+                                        size = Size(size.width, size.height),
+                                        cornerRadius = CornerRadius(size.height / 2f, size.height / 2f)
+                                    )
+                                    if (frac > 0f) {
+                                        drawRoundRect(
+                                            color = style.primary,
+                                            topLeft = Offset.Zero,
+                                            size = Size(size.width * frac, size.height),
+                                            cornerRadius = CornerRadius(size.height / 2f, size.height / 2f)
+                                        )
+                                    }
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .size(4.dp)
+                                        .clip(CircleShape)
+                                        .background(style.primary)
+                                )
+                            }
                         }
                     }
 
                     if (weakestAxis != null) {
-                        Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
+                        Surface(
+                            shape = RoundedCornerShape(style.controlCorner),
+                            color = style.emberSoft,
+                            border = BorderStroke(1.dp, style.ember.copy(alpha = 0.22f)),
+                            tonalElevation = 0.dp
+                        ) {
                             Column(
-                                modifier = Modifier.fillMaxWidth().padding(10.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 Text(
-                                    "Blind-spot focus: ${weakestAxis.icon} ${weakestAxis.label} (${weakestAxis.score}/100) offers the highest leverage for symmetry.",
-                                    style = MaterialTheme.typography.labelSmall
+                                    text = "Blind-spot focus: ${weakestAxis.icon} ${weakestAxis.label} (${weakestAxis.score}/100) offers the highest leverage for symmetry.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = style.emberText
                                 )
-                                OutlinedButton(
+                                CairnSecondaryButton(
                                     onClick = {
                                         viewModel.selectGrowthHub(GrowthHub.DOMAINS)
                                         onNavigate(SanctuaryRoute.GROWTH)
                                     },
-                                    modifier = Modifier.heightIn(min = 48.dp)
+                                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
                                 ) {
-                                    Text("Rebalance Focus", fontSize = 11.sp)
+                                    Text(
+                                        text = "Rebalance Focus",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Medium,
+                                        color = style.text
+                                    )
                                 }
                             }
                         }
@@ -354,28 +339,26 @@ fun InsightsScreen(
                         heatmap.days.chunked(7).forEach { week ->
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 week.forEach { day ->
-                                    val cellColor = when (day.intensity) {
-                                        3 -> MaterialTheme.colorScheme.primary
-                                        2 -> MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
-                                        1 -> MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
-                                        else -> MaterialTheme.colorScheme.surfaceVariant
-                                    }
+                                    val cellColor = style.heatColor(day.intensity)
+                                    val cellTextColor = if (day.intensity >= 3) style.onEmber else style.text2
                                     Box(
                                         modifier = Modifier
                                             .weight(1f)
-                                            .height(34.dp)
-                                            .clip(RoundedCornerShape(8.dp))
+                                            .height(36.dp)
+                                            .clip(RoundedCornerShape(style.smallCorner))
                                             .background(cellColor)
+                                            .border(1.dp, style.line, RoundedCornerShape(style.smallCorner))
                                             .semantics(mergeDescendants = true) {
                                                 contentDescription = "${day.date}, consistency intensity ${day.intensity} of 3"
                                             },
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(
-                                            day.date.takeLast(2),
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (day.intensity >= 2) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                                            text = day.date.takeLast(2),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontFamily = CairnMonoFamily,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = cellTextColor
                                         )
                                     }
                                 }
@@ -394,11 +377,33 @@ fun InsightsScreen(
                             MetricMiniPill("Mood", "${weeklyInsights.dominantMoodEmoji} ${weeklyInsights.averageMood}", Modifier.weight(1f))
                         }
                         if (weeklyInsights.topSkills.isNotEmpty()) {
-                            Text("TOP HYBRID-SCORE HABITS & SKILLS", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                            Text(
+                                text = "TOP HYBRID-SCORE HABITS & SKILLS",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = style.text2
+                            )
                             weeklyInsights.topSkills.forEach { sk ->
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text("${sk.emoji} ${sk.name} (${sk.activeDays}d)", style = MaterialTheme.typography.bodySmall)
-                                    Text("${sk.momentumTag} • +${sk.xpEarned} XP", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                CairnSunkenBox(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "${sk.emoji} ${sk.name} (${sk.activeDays}d)",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            fontWeight = FontWeight.Medium,
+                                            color = style.text,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Text(
+                                            text = "${sk.momentumTag} · +${sk.xpEarned} XP",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontFamily = CairnMonoFamily,
+                                            color = style.emberText
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -407,20 +412,41 @@ fun InsightsScreen(
                 item {
                     SanctuarySectionCard(title = "HABIT-TO-MOOD CORRELATIONS") {
                         if (analytics.correlations.isEmpty()) {
-                            Text("Log habits and daily mood check-ins to uncover mood lift correlations.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                text = "Log habits and daily mood check-ins to uncover mood lift correlations.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = style.text2
+                            )
                         }
                         analytics.correlations.take(8).forEach { cor ->
                             val sign = if (cor.deltaPercent >= 0) "+" else ""
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text("${cor.habitEmoji} ${cor.habitName}", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
-                                    Text("Avg mood done ${cor.avgMoodDone} vs missed ${cor.avgMoodNotDone} (${cor.totalDoneDays}d)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            CairnSunkenBox(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "${cor.habitEmoji} ${cor.habitName}",
+                                            fontWeight = FontWeight.SemiBold,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = style.text
+                                        )
+                                        Text(
+                                            text = "Avg mood done ${cor.avgMoodDone} vs missed ${cor.avgMoodNotDone} (${cor.totalDoneDays}d)",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = style.text2
+                                        )
+                                    }
+                                    Text(
+                                        text = "$sign${cor.deltaPercent}%",
+                                        fontFamily = CairnMonoFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = if (cor.deltaPercent >= 0) style.ok else style.danger
+                                    )
                                 }
-                                Text(
-                                    "$sign${cor.deltaPercent}%",
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (cor.deltaPercent >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
-                                )
                             }
                         }
                     }
@@ -438,39 +464,35 @@ fun InsightsScreen(
                         }
 
                         Text(
-                            "Total Planned: ${execution.totalPlannedMinutes}m • Actual Completed: ${execution.totalActualMinutes}m",
+                            text = "Total Planned: ${execution.totalPlannedMinutes}m · Actual Completed: ${execution.totalActualMinutes}m",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            fontFamily = CairnMonoFamily,
+                            color = style.text2
                         )
 
                         val maxMins = max(60, execution.dailySeries.maxOfOrNull { max(it.plannedMinutes, it.actualMinutes) } ?: 60)
-                        val primaryColor = MaterialTheme.colorScheme.primary
-                        val outlineColor = MaterialTheme.colorScheme.outline
+                        val plannedColor = style.lineStrong
+                        val actualColor = style.ember
                         if (execution.totalPlannedMinutes == 0 && execution.totalActualMinutes == 0) {
-                            Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
-                                Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text(
-                                        "No time blocks logged in this window yet. Plan blocks in Time Blocking to compare planned vs actual execution.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    OutlinedButton(
-                                        onClick = { onNavigate(SanctuaryRoute.TIME_BLOCK) },
-                                        modifier = Modifier.heightIn(min = 48.dp)
-                                    ) {
-                                        Text("Open Time Blocking")
-                                    }
+                            CairnSunkenBox {
+                                Text(
+                                    text = "No time blocks logged in this window yet. Plan blocks in Time Blocking to compare planned vs actual execution.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = style.text2
+                                )
+                                CairnSecondaryButton(onClick = { onNavigate(SanctuaryRoute.TIME_BLOCK) }) {
+                                    Text("Open Time Blocking")
                                 }
                             }
                         } else {
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Box(modifier = Modifier.size(10.dp).background(outlineColor, RoundedCornerShape(2.dp)))
-                                    Text("Planned", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Box(modifier = Modifier.size(10.dp).background(plannedColor, RoundedCornerShape(2.dp)))
+                                    Text("Planned", style = MaterialTheme.typography.labelSmall, color = style.text2)
                                 }
-                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Box(modifier = Modifier.size(10.dp).background(primaryColor, RoundedCornerShape(2.dp)))
-                                    Text("Actual Completed", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Box(modifier = Modifier.size(10.dp).background(actualColor, RoundedCornerShape(2.dp)))
+                                    Text("Actual Completed", style = MaterialTheme.typography.labelSmall, color = style.text2)
                                 }
                             }
                             Canvas(
@@ -488,15 +510,17 @@ fun InsightsScreen(
                                     val w = colW * 0.32f
                                     val pH = (pt.plannedMinutes.toFloat() / maxMins) * size.height * 0.9f
                                     val aH = (pt.actualMinutes.toFloat() / maxMins) * size.height * 0.9f
-                                    drawRect(
-                                        color = outlineColor,
+                                    drawRoundRect(
+                                        color = plannedColor,
                                         topLeft = Offset(x, size.height - pH),
-                                        size = androidx.compose.ui.geometry.Size(w, pH)
+                                        size = Size(w, pH),
+                                        cornerRadius = CornerRadius(4f, 4f)
                                     )
-                                    drawRect(
-                                        color = primaryColor,
+                                    drawRoundRect(
+                                        color = actualColor,
                                         topLeft = Offset(x + w + 2f, size.height - aH),
-                                        size = androidx.compose.ui.geometry.Size(w, aH)
+                                        size = Size(w, aH),
+                                        cornerRadius = CornerRadius(4f, 4f)
                                     )
                                 }
                             }
@@ -509,13 +533,13 @@ fun InsightsScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 16.dp),
+                                .padding(vertical = 12.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            val trackColor = MaterialTheme.colorScheme.surfaceVariant
-                            val activeColor = MaterialTheme.colorScheme.secondary
-                            Canvas(modifier = Modifier.size(170.dp)) {
-                                val strokeWidth = 18.dp.toPx()
+                            val trackColor = style.surfaceSunken
+                            val activeColor = style.ember
+                            Canvas(modifier = Modifier.size(164.dp)) {
+                                val strokeWidth = 14.dp.toPx()
                                 val radius = (size.minDimension - strokeWidth) / 2f
                                 drawCircle(
                                     color = trackColor,
@@ -540,20 +564,21 @@ fun InsightsScreen(
                                 Text(
                                     text = "TOTAL FOCUS",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = style.text2,
                                     fontSize = 10.sp,
                                     letterSpacing = 0.5.sp
                                 )
                                 Text(
                                     text = totalHours,
                                     style = MaterialTheme.typography.headlineLarge,
-                                    fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,
-                                    fontWeight = FontWeight.Bold
+                                    fontFamily = CairnMonoFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    color = style.text
                                 )
                                 Text(
                                     text = "Logged",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = style.text2
                                 )
                             }
                         }
@@ -566,13 +591,14 @@ fun InsightsScreen(
                                 text = "CATEGORY ALLOCATION",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = style.text2
                             )
                             Text(
                                 text = "$totalHours total",
                                 style = MaterialTheme.typography.labelSmall,
+                                fontFamily = CairnMonoFamily,
                                 fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.secondary
+                                color = style.emberText
                             )
                         }
                     }
@@ -580,19 +606,144 @@ fun InsightsScreen(
                 item {
                     SanctuarySectionCard(title = "FRICTION PATTERN DIAGNOSTICS") {
                         Text(
-                            "Total: ${friction.totalLogs} (${friction.snoozeCount} snoozes • ${friction.missCount} misses • ${friction.pauseCount} pauses) • Peak: ${friction.peakWindowLabel}",
+                            text = "Total: ${friction.totalLogs} (${friction.snoozeCount} snoozes · ${friction.missCount} misses · ${friction.pauseCount} pauses) · Peak: ${friction.peakWindowLabel}",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            fontFamily = CairnMonoFamily,
+                            color = style.text2
                         )
                         friction.breakdown.take(5).forEach { st ->
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("${st.emoji} ${st.label}", style = MaterialTheme.typography.bodySmall)
-                                Text("${st.count} (${st.percentage}%)", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall)
+                                Text("${st.emoji} ${st.label}", style = MaterialTheme.typography.bodySmall, color = style.text)
+                                Text(
+                                    text = "${st.count} (${st.percentage}%)",
+                                    fontFamily = CairnMonoFamily,
+                                    fontWeight = FontWeight.SemiBold,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = style.text
+                                )
                             }
                         }
-                        Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
-                            Text(friction.recommendation, style = MaterialTheme.typography.labelSmall, modifier = Modifier.fillMaxWidth().padding(10.dp))
+                        Surface(
+                            shape = RoundedCornerShape(style.controlCorner),
+                            color = style.emberSoft,
+                            border = BorderStroke(1.dp, style.ember.copy(alpha = 0.25f))
+                        ) {
+                            Text(
+                                text = friction.recommendation,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = style.emberText,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(12.dp)
+                            )
                         }
+                    }
+                }
+            }
+        }
+
+        // 3. Practice Progression + Horizon Filter + Quick Navigation
+        item {
+            SanctuarySectionCard(title = "PRACTICE PROGRESSION") {
+                val xpFrac = (progression.currentXp / progression.neededXp.toFloat()).coerceIn(0f, 1f)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = progression.rankTitle,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = style.text
+                        )
+                        Text(
+                            text = "Lv.${progression.level} · ${appState.dailyThreeStreak.cur}d streak · ${appState.coins} coins",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = CairnMonoFamily,
+                            color = style.text2
+                        )
+                    }
+                    CairnTagBadge(
+                        text = "${progression.currentXp}/${progression.neededXp} XP",
+                        isEmber = true
+                    )
+                }
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(5.dp)
+                ) {
+                    drawRoundRect(
+                        color = style.surfaceSunken,
+                        topLeft = Offset.Zero,
+                        size = Size(size.width, size.height),
+                        cornerRadius = CornerRadius(size.height / 2f, size.height / 2f)
+                    )
+                    if (xpFrac > 0f) {
+                        drawRoundRect(
+                            color = style.ember,
+                            topLeft = Offset.Zero,
+                            size = Size(size.width * xpFrac, size.height),
+                            cornerRadius = CornerRadius(size.height / 2f, size.height / 2f)
+                        )
+                    }
+                }
+            }
+        }
+
+        item {
+            CairnCard {
+                Text(
+                    text = "Horizon & Quick Navigation",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = style.text,
+                    modifier = Modifier.semantics { heading() }
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    listOf(7 to "7d", 14 to "14d", 30 to "30d", 90 to "90d", 365 to "All").forEach { (d, label) ->
+                        CairnSelectChip(
+                            label = label,
+                            selected = horizonDays == d,
+                            onClick = { horizonDays = d },
+                            isEmberHighlight = true
+                        )
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    CairnSecondaryButton(
+                        onClick = { onNavigate(SanctuaryRoute.REFLECT) },
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+                    ) {
+                        Icon(CairnIcons.BookOpen, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text("Reflect", fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    CairnSecondaryButton(
+                        onClick = { onNavigate(SanctuaryRoute.URGE) },
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+                    ) {
+                        Icon(CairnIcons.Waves, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text("Urges", fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    CairnSecondaryButton(
+                        onClick = { onNavigate(SanctuaryRoute.REMINDERS) },
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+                    ) {
+                        Icon(CairnIcons.Bell, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text("Alarms", fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
