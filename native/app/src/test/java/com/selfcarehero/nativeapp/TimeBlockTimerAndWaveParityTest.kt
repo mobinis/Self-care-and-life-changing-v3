@@ -35,8 +35,10 @@ class TimeBlockTimerAndWaveParityTest {
     }
 
     private fun resolveRepoRoot(): File {
-        val appDir = resolveNativeAppDir()
-        return appDir.parentFile.parentFile ?: File(".")
+        val candidates = listOf(File("."), File(".."), File("../.."))
+        return candidates.firstOrNull { File(it, "tests/fixtures/timeblocking-contract-v25.json").exists() }
+            ?: resolveNativeAppDir().canonicalFile.parentFile?.parentFile
+            ?: File(".")
     }
 
     @Test
@@ -122,7 +124,7 @@ class TimeBlockTimerAndWaveParityTest {
         // Timer fixture states round-trip cleanly
         val timerActiveJson = states["timer_active"]!!.jsonObject["session"].toString()
         val activeSnap = TimeBlockTimerEngine.computeSnapshot(
-            SanctuaryJson.codec.decodeFromString(timerActiveJson),
+            SanctuaryJson.decodeFromString(timerActiveJson),
             nowEpochMs = nowEpochMs
         )
         assertEquals("work", activeSnap.phase)
@@ -130,7 +132,7 @@ class TimeBlockTimerAndWaveParityTest {
 
         val timerPausedJson = states["timer_paused"]!!.jsonObject["session"].toString()
         val pausedSnap = TimeBlockTimerEngine.computeSnapshot(
-            SanctuaryJson.codec.decodeFromString(timerPausedJson),
+            SanctuaryJson.decodeFromString(timerPausedJson),
             nowEpochMs = nowEpochMs
         )
         assertEquals("paused", pausedSnap.phase)
@@ -138,7 +140,7 @@ class TimeBlockTimerAndWaveParityTest {
 
         val timerRestJson = states["timer_rest"]!!.jsonObject["session"].toString()
         val restSnap = TimeBlockTimerEngine.computeSnapshot(
-            SanctuaryJson.codec.decodeFromString(timerRestJson),
+            SanctuaryJson.decodeFromString(timerRestJson),
             nowEpochMs = nowEpochMs
         )
         assertEquals("short_rest", restSnap.phase)
@@ -146,12 +148,12 @@ class TimeBlockTimerAndWaveParityTest {
 
         // Wave & Dial projection + midnight split + conflict + flexible + buffers
         val sampleBlocks = listOf(
-            SanctuaryJson.codec.decodeFromString<TimeBlockTask>(states["current"]!!.jsonObject["tasks"]!!.jsonArray[0].toString()),
-            SanctuaryJson.codec.decodeFromString<TimeBlockTask>(states["next"]!!.jsonObject["tasks"]!!.jsonArray[0].toString()),
-            SanctuaryJson.codec.decodeFromString<TimeBlockTask>(states["later"]!!.jsonObject["tasks"]!!.jsonArray[0].toString()),
-            SanctuaryJson.codec.decodeFromString<TimeBlockTask>(states["buffer_protected"]!!.jsonObject["tasks"]!!.jsonArray[0].toString()),
-            SanctuaryJson.codec.decodeFromString<TimeBlockTask>(states["buffer_flexible"]!!.jsonObject["tasks"]!!.jsonArray[0].toString()),
-            SanctuaryJson.codec.decodeFromString<TimeBlockTask>(states["flexible_window"]!!.jsonObject["tasks"]!!.jsonArray[0].toString()),
+            SanctuaryJson.decodeFromString<TimeBlockTask>(states["current"]!!.jsonObject["tasks"]!!.jsonArray[0].toString()),
+            SanctuaryJson.decodeFromString<TimeBlockTask>(states["next"]!!.jsonObject["tasks"]!!.jsonArray[0].toString()),
+            SanctuaryJson.decodeFromString<TimeBlockTask>(states["later"]!!.jsonObject["tasks"]!!.jsonArray[0].toString()),
+            SanctuaryJson.decodeFromString<TimeBlockTask>(states["buffer_protected"]!!.jsonObject["tasks"]!!.jsonArray[0].toString()),
+            SanctuaryJson.decodeFromString<TimeBlockTask>(states["buffer_flexible"]!!.jsonObject["tasks"]!!.jsonArray[0].toString()),
+            SanctuaryJson.decodeFromString<TimeBlockTask>(states["flexible_window"]!!.jsonObject["tasks"]!!.jsonArray[0].toString()),
             TimeBlockTask(
                 id = "midnight_1",
                 title = "Late Wind-down",
@@ -215,10 +217,10 @@ class TimeBlockTimerAndWaveParityTest {
         }
 
         // Exact + approximate past logs normalization & review insights summary
-        val exactLog = SanctuaryJson.codec.decodeFromString<UnplannedTimeLog>(
+        val exactLog = SanctuaryJson.decodeFromString<UnplannedTimeLog>(
             states["past_exact"]!!.jsonObject["pastLogs"]!!.jsonArray[0].toString()
         )
-        val approxLog = SanctuaryJson.codec.decodeFromString<UnplannedTimeLog>(
+        val approxLog = SanctuaryJson.decodeFromString<UnplannedTimeLog>(
             states["past_approximate"]!!.jsonObject["pastLogs"]!!.jsonArray[0].toString()
         )
         val normLogs = TimeBlockLifecycleEngine.normalizePastTimeLogs(listOf(exactLog, approxLog), todayStr)

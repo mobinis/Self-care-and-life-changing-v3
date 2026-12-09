@@ -925,7 +925,10 @@ internal object PluginCryptoAndPath {
             if (cp == 0 ||
                 Character.isISOControl(cp) ||
                 type == Character.FORMAT.toInt() ||
-                type == Character.CONTROL.toInt()
+                type == Character.CONTROL.toInt() ||
+                type == Character.NON_SPACING_MARK.toInt() ||
+                type == Character.COMBINING_SPACING_MARK.toInt() ||
+                type == Character.ENCLOSING_MARK.toInt()
             ) {
                 return true
             }
@@ -1163,31 +1166,7 @@ object PluginPackageValidator {
         }
 
         // Validate optional declared assets & reject forbidden script/network patterns across text/JSON entries
-        cleanEntries.forEach { (rel, bytes) ->
-            if (rel.endsWith(".svg", ignoreCase = true)) {
-                if (!PluginCryptoAndPath.isSafeSvgAsset(bytes)) {
-                    issues += PluginValidationIssue("error", "UNSAFE_SVG_ASSET", "SVG asset '$rel' contains disallowed tags or URLs.")
-                }
-            } else {
-                val utf8 = PluginCryptoAndPath.decodeUtf8Strict(bytes)
-                if (utf8 == null) {
-                    issues += PluginValidationIssue("error", "INVALID_UTF8", "File '$rel' is not valid UTF-8.")
-                } else {
-                    if (rel.endsWith(".json", ignoreCase = true)) {
-                        PluginJsonStrictScanner.findDuplicateKey(utf8)?.let { dup ->
-                            issues += PluginValidationIssue("error", "DUPLICATE_JSON_KEY", "Duplicate JSON key '$dup' in $rel.")
-                        }
-                    }
-                    PluginCryptoAndPath.hasForbiddenScriptOrNetworkContent(utf8)?.let { pattern ->
-                        issues += PluginValidationIssue(
-                            "error",
-                            "FORBIDDEN_CONTENT",
-                            "File '$rel' contains forbidden network/code reference ($pattern)."
-                        )
-                    }
-                }
-            }
-        }
+        validateEntryContents(cleanEntries, issues, validateJsonSyntax = false)
 
         validateDocumentGraph(manifest, document, hostProfile, issues)
 
@@ -1242,27 +1221,89 @@ object PluginPackageValidator {
         if (manifest.storage.namespace.isNotBlank() && manifest.storage.namespace != manifest.pluginId) {
             issues += PluginValidationIssue("error", "STORAGE_NAMESPACE_MISMATCH", "storage.namespace '${manifest.storage.namespace}' must match pluginId '${manifest.pluginId}'.")
         }
-        val tierQuotas = hostProfile.quotasForTier(manifest.tier)
-        if (manifest.storage.quotaBytes <= 0 || manifest.storage.quotaBytes > tierQuotas.maxInstanceStateBytes) {
-            issues += PluginValidationIssue("error", "INVALID_STORAGE_QUOTA", "storage.quotaBytes exceeds Tier-${manifest.tier} ceiling (${tierQuotas.maxInstanceStateBytes}).")
+        validateCommonQuotaSlotCapabilityAndAssets(
+            tier = manifest.tier,
+            quotaBytes = manifest.storage.quotaBytes,
+            targetSlots = manifest.targetSlots,
+            requestedCapabilities = manifest.requestedCapabilities,
+            assets = manifest.assets,
+            entries = entries,
+            hostProfile = hostProfile,
+            issues = issues
+        )
+    }
+
+    internal fun validateEntryContents(
+        cleanEntries: Map<String, ByteArray>,
+        issues: MutableList<PluginValidationIssue>,
+        validateJsonSyntax: Boolean = false
+    ) {
+        cleanEntries.forEach { (rel, bytes) ->
+            when {
+                rel.endsWith(".svg", ignoreCase = true) -> {
+                    if (!PluginCryptoAndPath.isSafeSvgAsset(bytes)) {
+                        issues += PluginValidationIssue("error", "UNSAFE_SVG_ASSET", "SVG asset '$rel' contains disallowed tags, scripts, or external URLs.")
+                    }
+                }
+                else -> {
+                    val utf8 = PluginCryptoAndPath.decodeUtf8Strict(bytes)
+                    if (utf8 == null) {
+                        issues += PluginValidationIssue("error", "INVALID_UTF8", "File '$rel' is not valid UTF-8.")
+                    } else {
+                        if (rel.endsWith(".json", ignoreCase = true)) {
+                            PluginJsonStrictScanner.findDuplicateKey(utf8)?.let { dup ->
+                                issues += PluginValidationIssue("error", "DUPLICATE_JSON_KEY", "Duplicate JSON key '$dup' in $rel.")
+                            }
+                            if (validateJsonSyntax) {
+                                runCatching { Json.parseToJsonElement(utf8) }.onFailure { err ->
+                                    issues += PluginValidationIssue("error", "MALFORMED_DOCUMENT", "Malformed JSON in $rel: ${err.message ?: "parse error"}")
+                                }
+                            }
+                        }
+                        PluginCryptoAndPath.hasForbiddenScriptOrNetworkContent(utf8)?.let { pattern ->
+                            issues += PluginValidationIssue(
+                                "error",
+                                "FORBIDDEN_CONTENT",
+                                "File '$rel' contains forbidden network/code reference ($pattern)."
+                            )
+                        }
+                    }
+                }
+            }
         }
-        if (manifest.targetSlots.isEmpty()) {
+    }
+
+    internal fun validateCommonQuotaSlotCapabilityAndAssets(
+        tier: Int,
+        quotaBytes: Int,
+        targetSlots: List<String>,
+        requestedCapabilities: List<String>,
+        assets: List<String>,
+        entries: Map<String, ByteArray>,
+        hostProfile: HostCompatibilityProfile,
+        issues: MutableList<PluginValidationIssue>
+    ) {
+        val tierQuotas = hostProfile.quotasForTier(tier)
+        if (quotaBytes <= 0 || quotaBytes > tierQuotas.maxInstanceStateBytes) {
+            issues += PluginValidationIssue("error", "INVALID_STORAGE_QUOTA", "storage.quotaBytes ($quotaBytes) exceeds Tier-$tier ceiling (${tierQuotas.maxInstanceStateBytes}).")
+        }
+        if (targetSlots.isEmpty()) {
             issues += PluginValidationIssue("error", "MISSING_SLOTS", "At least one target slot is required.")
         } else {
-            manifest.targetSlots.forEach { slot ->
+            targetSlots.forEach { slot ->
                 if (slot !in hostProfile.availableSlots) {
                     issues += PluginValidationIssue("error", "UNKNOWN_SLOT", "Slot '$slot' is outside host allowed slots ${hostProfile.availableSlots}.")
                 }
             }
         }
-        manifest.requestedCapabilities.forEach { cap ->
+        requestedCapabilities.forEach { cap ->
             if (CapabilityRegistry.isExplicitlyDenied(cap)) {
                 issues += PluginValidationIssue("error", "CAPABILITY_DENIED", "Capability '$cap' is explicitly denied by host security policy.")
             } else if (cap !in hostProfile.availableCapabilities) {
                 issues += PluginValidationIssue("error", "UNKNOWN_CAPABILITY", "Capability '$cap' is not in host allowlist.")
             }
         }
-        manifest.assets.forEach { assetPath ->
+        assets.forEach { assetPath ->
             val norm = PluginCryptoAndPath.normalizeRelativePath(assetPath)
             if (norm == null || !entries.containsKey(norm)) {
                 issues += PluginValidationIssue("error", "MISSING_DECLARED_ASSET", "Declared asset missing or unsafe: $assetPath")
@@ -1338,7 +1379,7 @@ object PluginPackageValidator {
             issues += PluginValidationIssue("error", "TOO_MANY_EDGES", "Connection count exceeds ${quotas.maxEdgeCount}.")
         }
         if (manifest.tier == 1 && document.routes.size > 1) {
-            issues += PluginValidationIssue("error", "TIER1_SINGLE_SCREEN_ONLY", "Tier-1 plugins may define at most 1 route; declare manifest.tier = 2 for multi-screen hubs.")
+            issues += PluginValidationIssue("error", "INVALID_ROUTE", "Tier-1 plugins may define at most 1 route; declare manifest.tier = 2 for multi-screen hubs.")
         }
         val declaredRoutes = linkedSetOf<String>()
         document.routes.forEach { route ->

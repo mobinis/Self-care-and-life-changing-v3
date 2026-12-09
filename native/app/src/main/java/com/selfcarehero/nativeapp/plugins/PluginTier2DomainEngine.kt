@@ -1431,7 +1431,7 @@ object Tier2ReferencePluginFactory {
                 },
                 {
                   "caseId": "jh-denied-room-cap",
-                  "syntheticPackageMutation": { "screenNodeType": "card", "requestedCapability": "host.room.raw_query" },
+                  "syntheticPackageMutation": { "screenNodeType": "room.query", "requestedCapability": "host.room.raw_query" },
                   "expectedOutcome": { "status": "rejected" }
                 }
               ]

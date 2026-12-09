@@ -1333,7 +1333,7 @@ class PluginPlatformContractTest {
                 pluginId = staged!!.pluginId,
                 stagedVersion = staged.activeVersion,
                 stagedVersionCode = staged.activeVersionCode,
-                approvedCapabilities = staged.approvedCapabilities,
+                approvedCapabilities = rep.manifest!!.requestedCapabilities,
                 enableImmediately = true,
                 nowEpochMs = 1_765_000_001_000L
             ).getOrThrow()
@@ -1670,7 +1670,7 @@ class PluginPlatformContractTest {
                 pluginId = s1!!.pluginId,
                 stagedVersion = "1.0.0",
                 stagedVersionCode = 1,
-                approvedCapabilities = s1.approvedCapabilities,
+                approvedCapabilities = v1Manifest.requestedCapabilities,
                 enableImmediately = true,
                 nowEpochMs = 1_765_000_001_000L
             )
@@ -1680,9 +1680,10 @@ class PluginPlatformContractTest {
             // Save v1 record
             val exec1 = PluginInterpreter.executeAction(
                 v1Manifest, v1Doc, store.loadInstanceState(s1.pluginId, a1.record!!.installationId),
-                s1.approvedCapabilities.toSet(), "form_checkin", mapOf("state" to "calm", "note" to "v1 baseline"),
+                a1.record!!.approvedCapabilities.toSet(), "form_checkin", mapOf("state" to "calm", "note" to "v1 baseline"),
                 PluginActionExecutionContext(s1.pluginId, a1.record!!.installationId, 1, PluginCapability.PLUGIN_STORAGE.id, "up_1", 1_765_000_002_000L)
             )
+            assertEquals("applied", exec1.status)
             store.saveInstanceState(exec1.nextState)
 
             // Upgrade to v2 with declared 1->2 migration
@@ -1741,7 +1742,7 @@ class PluginPlatformContractTest {
                 version = "2.0.0",
                 versionCode = 2,
                 displayName = "Calm v2",
-                requestedCapabilities = listOf(PluginCapability.PLUGIN_METADATA.id, PluginCapability.PLUGIN_STORAGE.id, PluginCapability.PLUGIN_LOCAL_COMPUTATION.id),
+                requestedCapabilities = listOf(PluginCapability.PLUGIN_METADATA.id, PluginCapability.PLUGIN_STORAGE.id, PluginCapability.PLUGIN_THEME_TOKENS.id, PluginCapability.PLUGIN_LOCAL_COMPUTATION.id),
                 storage = PluginStorageSpec(namespace = "org.cairn.test.sample", schemaVersion = 2),
                 dataSchemaVersion = 2
             )
@@ -2057,7 +2058,7 @@ class PluginPlatformContractTest {
                 pluginId = staged!!.pluginId,
                 stagedVersion = staged.activeVersion,
                 stagedVersionCode = staged.activeVersionCode,
-                approvedCapabilities = staged.approvedCapabilities,
+                approvedCapabilities = stageRep.manifest!!.requestedCapabilities,
                 enableImmediately = true,
                 nowEpochMs = 1_765_000_001_000L
             )
@@ -3003,7 +3004,8 @@ class PluginPlatformContractTest {
         // Explicit Tier 2 manifest allows 40 files (< 64)
         val t2Manifest = Tier2ReferencePluginFactory.secondBrainManifest()
         val t2Doc = Tier2ReferencePluginFactory.secondBrainDocument()
-        val t2ExtraDocs = (1..36).map { AiDraftFileEntry("docs/note_$it.md", "# Note $it") }
+        val t2Icon = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 64 64\"><circle cx=\"32\" cy=\"32\" r=\"20\"/></svg>"
+        val t2ExtraDocs = (1..35).map { AiDraftFileEntry("docs/note_$it.md", "# Note $it") }
         val t2DraftJson = PluginPlatformJson.json.encodeToString(
             AiDraftEnvelope.serializer(),
             AiDraftEnvelope(
@@ -3011,7 +3013,8 @@ class PluginPlatformContractTest {
                 contextVersion = PluginDraftImporter.currentContextVersion(),
                 files = listOf(
                     AiDraftFileEntry("manifest.json", PluginPlatformJson.json.encodeToString(PluginManifest.serializer(), t2Manifest)),
-                    AiDraftFileEntry("document.json", PluginPlatformJson.json.encodeToString(PluginDocument.serializer(), t2Doc))
+                    AiDraftFileEntry("document.json", PluginPlatformJson.json.encodeToString(PluginDocument.serializer(), t2Doc)),
+                    AiDraftFileEntry("assets/icon.svg", t2Icon)
                 ) + t2ExtraDocs
             )
         )

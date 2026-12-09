@@ -763,4 +763,29 @@ Historical note preserved from deleted `build_apk_tmp/LEGACY_README.md` (`430` B
 - **Session Log:** `AI_SESSION_LOGS/2026-12-09_0025_phase1-chunked-native-tests-and-readiness.md`.
 - **Next Action:** Execute **Phase 2** (`TimeBlockTimerAndWaveParityTest.kt` compiler fix + `plugins/*.kt` overlap cleanup + fixing the `16` `PluginPlatformContractTest` failures) using chunked `kotlinc 2.0.21`.
 
+---
+
+## Session 2026-12-09 (Part 31) — Phase 2 Plugin Overlap Cleanup, `16` Plugin Test Fixes & `TimeBlockTimerAndWaveParityTest` Fix (`COMPLETE`)
+
+- **Fixed `TimeBlockTimerAndWaveParityTest.kt` (`2/2 PASS`):**
+  - Replaced all `11` invalid `SanctuaryJson.codec.` calls with `SanctuaryJson.` and updated `resolveRepoRoot()` to search fixture candidates (`tests/fixtures/timeblocking-contract-v25.json`) / `canonicalFile.parentFile?.parentFile` so it runs cleanly from `native/app/` CWD.
+- **Deduplicated Validator Overlap & Fixed All `16` Failures Across `native/.../plugins/*.kt` & S2 Sample (`73/73 PASS`):**
+  - `PluginSchemaAndProfile.kt` & `PluginArchiveAndS2Validator.kt`: Extracted shared `PluginPackageValidator.validateEntryContents(...)` and `PluginPackageValidator.validateCommonQuotaSlotCapabilityAndAssets(...)` helpers used by both Native v1/v2 and S2 validators; added Unicode combining mark (`NON_SPACING_MARK`, `COMBINING_SPACING_MARK`, `ENCLOSING_MARK`) rejection in `PluginCryptoAndPath.hasDisallowedUnicodeOrControl` (`#31`); changed Tier-1 multi-route validation code to `INVALID_ROUTE` (`#66`).
+  - `PluginExportContext.kt`: Refined `sensitiveLeakPatterns` state-path rule to `cairn_plugins_v1/state/[^\s`"'<>]+` and updated Section 3 glossary phrasing so conceptual references don't trip false-positive redaction failures while concrete leaked file paths remain blocked (`#47, #49, #63`).
+  - `PluginDraftImporter.kt`: Stamped S2 `SIGNATURE_STATUS.txt` with `$LOCAL_SIGNATURE_STATUS` (`LOCAL_DRAFT_UNSIGNED_HUMAN_REVIEW_REQUIRED`, `#51`).
+  - `PluginVisualBuilderContracts.kt`: Exposed `emptyStateMessage` property spec on both `RECORD_LIST` and `FORM` blocks (`#60`).
+  - `PluginLifecycleAndRuntime.kt`: Allowed fresh plugin installs with `dataSchemaVersion > 1` (`prev == null` & empty prior state) to initialize cleanly (`#43`); normalized synthetic `PluginTestRunner` mutation `manifest` fields (`entryDocument`, `integrityFile`, `assets`) so `UNKNOWN_NODE_TYPE` + `CAPABILITY_DENIED` evaluate on S2/asset packages (`#45`); accepted `"cancelled"`/`"rejected"` with unchanged state on unconfirmed delete in `singleSeed` fixtures (`#71–#73`); checked `title + body` for `"non-clinical"` disclaimer (`#71`).
+  - `PluginTier2DomainEngine.kt`: Updated `jh-denied-room-cap` synthetic fixture `screenNodeType` to `"room.query"` (`#73`).
+  - `daily-calm-checkin-1.0.0/checksums.sha256` & `daily-calm-checkin-1.0.0.bloomplugin`: Regenerated checksums covering all `18` entries (`docs/CAPABILITIES.md`, `CHANGELOG.md`, `DATA_MODEL.md`, `migrations/README.md`) and rebuilt deterministic ZIP for exact folder/ZIP parity (`#32, #45`).
+  - `PluginPlatformContractTest.kt`: Passed explicit user-approved `requestedCapabilities` in `#37, #42, #51`, added `PLUGIN_THEME_TOKENS` to `#43` v2 manifest, and included `assets/icon.svg` in `#76` 38-file Tier-2 draft.
+- **Verification After Final Edit:**
+  - `PluginPlatformContractTest`: **`73/73 PASS`** (`kotlinc 2.0.21` from `CWD = /app/applet/native/app`).
+  - `Chunk A2 + Timer + B2 (excl. TimeBlockLifecycleParityTest) + C + D2 + E`: **`107/107 PASS`**.
+  - `TimeBlockLifecycleParityTest`: **`11/12 PASS`** (`TimeBlockLifecycleParityTest.kt:684` UI parity check belongs to Phase 4).
+  - `SanctuaryViewModel.kt` plugin host methods (`openPluginRunner`, `executePluginNodeAction`, `loadRecoveryEditorSession`, `navigatePluginRoute`, `togglePluginRecordFlag`) static-verified for `PluginHostRobolectricTest` (full Robolectric/AGP requires `>= 8 GiB` RAM runner or CI).
+  - `node scripts/verify-alarm-lock.mjs`: **`7/7 OK`**; `test ! -e native/local.properties`: **`OK`**.
+- **Session Log:** `AI_SESSION_LOGS/2026-12-09_0115_phase2-plugins-and-compiler-complete.md`.
+- **Next Action:** Execute **Phase 3** (Area 1: `AppShellChrome.kt`, `TodayScreen.kt`, `TodayModals.kt`, `GlobalModals.kt`).
+
+
 

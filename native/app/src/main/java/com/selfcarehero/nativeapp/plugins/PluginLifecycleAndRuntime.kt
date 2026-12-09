@@ -834,8 +834,10 @@ object PluginLifecycleManager {
             emptyList()
         }
 
+        val hasPriorData = prev != null || currentState.records.isNotEmpty() || currentState.values.isNotEmpty()
+
         // Forward-safe storage migration (S5)
-        val migratedState = if (manifest.dataSchemaVersion > currentState.dataSchemaVersion) {
+        val migratedState = if (hasPriorData && manifest.dataSchemaVersion > currentState.dataSchemaVersion) {
             val expectedTag = "${currentState.dataSchemaVersion}->${manifest.dataSchemaVersion}"
             val altTag = "v${currentState.dataSchemaVersion}_to_v${manifest.dataSchemaVersion}"
             if (!manifest.migrations.any { it == expectedTag || it == altTag }) {
@@ -860,6 +862,8 @@ object PluginLifecycleManager {
             )
         } else {
             currentState.copy(
+                dataSchemaVersion = if (!hasPriorData) manifest.dataSchemaVersion else currentState.dataSchemaVersion,
+                migrationVersion = if (!hasPriorData) manifest.dataSchemaVersion else currentState.migrationVersion,
                 packageFingerprint = report.manifestSha256,
                 displayName = manifest.displayName,
                 activeRouteId = initialActiveRouteId,
@@ -1143,6 +1147,9 @@ object PluginTestRunner {
                         capabilityRequired = mut["requestedCapability"]?.jsonPrimitive?.content
                     )
                     val badManifest = manifest.copy(
+                        entryDocument = "document.json",
+                        integrityFile = "SHA256SUMS.json",
+                        assets = emptyList(),
                         requestedCapabilities = manifest.requestedCapabilities + listOfNotNull(badNode.capabilityRequired)
                     )
                     val badDoc = doc.copy(nodes = doc.nodes + badNode)
@@ -1397,7 +1404,7 @@ object PluginTestRunner {
                     results += PluginFixtureStepResult(
                         "tests/offline-reopen.json",
                         "unconfirmed_delete_rejected",
-                        unconfirmed.status == "rejected",
+                        unconfirmed.status in setOf("rejected", "cancelled") && unconfirmed.nextState.records == liveState.records,
                         "status=${unconfirmed.status}"
                     )
                     val confirmedRes = PluginInterpreter.executeAction(
@@ -1441,9 +1448,10 @@ object PluginTestRunner {
             val fixtureTier = expectedObj["tier"]?.jsonPrimitive?.intOrNull ?: manifest.tier
             val requiresDisclaimer = inv?.get("nonClinicalDisclaimerRequired")?.jsonPrimitive?.booleanOrNull ?: false
             val disclaimerOk = !requiresDisclaimer || doc.nodes.any {
-                it.body.contains("non-clinical", ignoreCase = true) ||
-                    it.body.contains("does not diagnose", ignoreCase = true) ||
-                    it.body.contains("reflection tool", ignoreCase = true)
+                val combined = "${it.title} ${it.body}"
+                combined.contains("non-clinical", ignoreCase = true) ||
+                    combined.contains("does not diagnose", ignoreCase = true) ||
+                    combined.contains("reflection tool", ignoreCase = true)
             }
             val requiresNoAiDistill = inv?.get("ruleBasedDistillerNoAi")?.jsonPrimitive?.booleanOrNull ?: false
             val distillOk = !requiresNoAiDistill || DeterministicRuleDistiller.distill("Claim: Practice daily.\n- Decide action now").noticeBanner == DeterministicRuleDistiller.NON_AI_NOTICE

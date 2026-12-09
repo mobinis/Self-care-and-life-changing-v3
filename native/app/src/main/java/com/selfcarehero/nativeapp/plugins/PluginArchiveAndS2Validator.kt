@@ -769,42 +769,8 @@ object S2PluginPackageNormalizer {
             }
         }
 
-        // Validate every entry for SVG safety, strict UTF-8, duplicate JSON keys, and prohibited network/code content
-        cleanEntries.forEach { (rel, bytes) ->
-            when {
-                rel.endsWith(".svg", ignoreCase = true) -> {
-                    if (!PluginCryptoAndPath.isSafeSvgAsset(bytes)) {
-                        issues += PluginValidationIssue("error", "UNSAFE_SVG_ASSET", "SVG asset '$rel' contains disallowed tags, scripts, or external URLs.")
-                    }
-                }
-                rel.endsWith(".json", ignoreCase = true) -> {
-                    val utf8 = PluginCryptoAndPath.decodeUtf8Strict(bytes)
-                    if (utf8 == null) {
-                        issues += PluginValidationIssue("error", "INVALID_UTF8", "$rel is not valid UTF-8.")
-                    } else {
-                        PluginJsonStrictScanner.findDuplicateKey(utf8)?.let { dup ->
-                            issues += PluginValidationIssue("error", "DUPLICATE_JSON_KEY", "Duplicate JSON key '$dup' in $rel.")
-                        }
-                        runCatching { Json.parseToJsonElement(utf8) }.onFailure { err ->
-                            issues += PluginValidationIssue("error", "MALFORMED_DOCUMENT", "Malformed JSON in $rel: ${err.message ?: "parse error"}")
-                        }
-                        PluginCryptoAndPath.hasForbiddenScriptOrNetworkContent(utf8)?.let { pat ->
-                            issues += PluginValidationIssue("error", "FORBIDDEN_CONTENT", "File '$rel' contains forbidden network/code reference ($pat).")
-                        }
-                    }
-                }
-                else -> {
-                    val utf8 = PluginCryptoAndPath.decodeUtf8Strict(bytes)
-                    if (utf8 == null) {
-                        issues += PluginValidationIssue("error", "INVALID_UTF8", "$rel is not valid UTF-8.")
-                    } else {
-                        PluginCryptoAndPath.hasForbiddenScriptOrNetworkContent(utf8)?.let { pat ->
-                            issues += PluginValidationIssue("error", "FORBIDDEN_CONTENT", "File '$rel' contains forbidden network/code reference ($pat).")
-                        }
-                    }
-                }
-            }
-        }
+        // Validate every entry for SVG safety, strict UTF-8, duplicate JSON keys, syntax, and prohibited network/code content
+        PluginPackageValidator.validateEntryContents(cleanEntries, issues, validateJsonSyntax = true)
 
         val screensDoc = decodeStrictJson<S2ScreensDocument>(cleanEntries["graph/screens.json"], "graph/screens.json", issues)
         val workflowsDoc = decodeStrictJson<S2WorkflowsDocument>(cleanEntries["graph/workflows.json"], "graph/workflows.json", issues)
@@ -935,29 +901,19 @@ object S2PluginPackageNormalizer {
         if (manifest.tier !in hostProfile.supportedTiers) {
             issues += PluginValidationIssue("error", "UNSUPPORTED_TIER", "S2 tier=${manifest.tier} unsupported; active host tiers=${hostProfile.supportedTiers}.")
         }
-        val tierQuotas = hostProfile.quotasForTier(manifest.tier)
-        if (manifest.storage.quotaBytes <= 0 || manifest.storage.quotaBytes > tierQuotas.maxInstanceStateBytes) {
-            issues += PluginValidationIssue("error", "INVALID_STORAGE_QUOTA", "storage.quotaBytes (${manifest.storage.quotaBytes}) exceeds Tier-${manifest.tier} ceiling (${tierQuotas.maxInstanceStateBytes}).")
-        }
-        if (manifest.slots.isEmpty()) {
-            issues += PluginValidationIssue("error", "MISSING_SLOTS", "At least one target slot is required.")
-        } else {
-            manifest.slots.forEach { slot ->
-                if (slot !in hostProfile.availableSlots) {
-                    issues += PluginValidationIssue("error", "UNKNOWN_SLOT", "Slot '$slot' is outside host allowed slots ${hostProfile.availableSlots}.")
-                }
-            }
-        }
         if (manifest.logicalRoute.isNotBlank() && !manifest.logicalRoute.startsWith("plugin://${manifest.pluginId}/")) {
             issues += PluginValidationIssue("error", "INVALID_ROUTE", "logicalRoute must be scoped under plugin://${manifest.pluginId}/.")
         }
-        manifest.capabilities.forEach { cap ->
-            if (CapabilityRegistry.isExplicitlyDenied(cap)) {
-                issues += PluginValidationIssue("error", "CAPABILITY_DENIED", "Capability '$cap' is explicitly denied by host security policy.")
-            } else if (cap !in hostProfile.availableCapabilities) {
-                issues += PluginValidationIssue("error", "UNKNOWN_CAPABILITY", "Capability '$cap' is not in host allowlist.")
-            }
-        }
+        PluginPackageValidator.validateCommonQuotaSlotCapabilityAndAssets(
+            tier = manifest.tier,
+            quotaBytes = manifest.storage.quotaBytes,
+            targetSlots = manifest.slots,
+            requestedCapabilities = manifest.capabilities,
+            assets = manifest.assets,
+            entries = entries,
+            hostProfile = hostProfile,
+            issues = issues
+        )
         if (!manifest.accessibility.hostEnforcedSemantics) {
             issues += PluginValidationIssue("error", "ACCESSIBILITY_DECLARATION_INVALID", "accessibility.hostEnforcedSemantics must be true.")
         }
@@ -966,12 +922,6 @@ object S2PluginPackageNormalizer {
         }
         if (!manifest.integrity.algorithm.equals("sha256", ignoreCase = true) || !manifest.integrity.filesHashRequired) {
             issues += PluginValidationIssue("error", "INVALID_INTEGRITY_DECL", "integrity must require sha256 verification for all files.")
-        }
-        manifest.assets.forEach { assetPath ->
-            val norm = PluginCryptoAndPath.normalizeRelativePath(assetPath)
-            if (norm == null || !entries.containsKey(norm)) {
-                issues += PluginValidationIssue("error", "MISSING_DECLARED_ASSET", "Declared asset missing or unsafe: $assetPath")
-            }
         }
     }
 

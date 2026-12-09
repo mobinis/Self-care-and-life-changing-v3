@@ -1245,7 +1245,7 @@ object PluginVisualBuilderEngine {
             )
         }
 
-        if (node.type == PluginNodeType.RECORD_LIST.id) {
+        if (node.type == PluginNodeType.RECORD_LIST.id || node.type == PluginNodeType.FORM.id) {
             specs += BuilderPropertySpec(
                 key = "emptyStateMessage",
                 label = "Empty State Message",
@@ -1253,10 +1253,12 @@ object PluginVisualBuilderEngine {
                 defaultValue = "No saved entries yet.",
                 kind = BuilderPropertyFieldKind.TEXT,
                 allowedValuesOrRange = "1..200 chars shown when collection has 0 items",
-                required = true,
+                required = node.type == PluginNodeType.RECORD_LIST.id,
                 accessibilityMeaning = "Clearly informs screen-reader users when no entries exist yet.",
                 capabilityImpact = "None",
-                validationError = if (node.emptyStateMessage.isBlank()) "Empty state message helps offline clarity." else null
+                validationError = if (node.type == PluginNodeType.RECORD_LIST.id && node.emptyStateMessage.isBlank()) {
+                    "Empty state message helps offline clarity."
+                } else null
             )
         }
 

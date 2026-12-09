@@ -282,7 +282,7 @@ object PluginExportContextGenerator {
     private val sensitiveLeakPatterns: List<Regex> = listOf(
         Regex("/data/user/\\d+/"),
         Regex("/data/data/com\\.selfcarehero"),
-        Regex("cairn_plugins_v1/state/"),
+        Regex("cairn_plugins_v1/state/[^\\s`\"'<>]+"),
         Regex("-----BEGIN .* KEY-----")
     )
 
@@ -477,7 +477,7 @@ object PluginExportContextGenerator {
         appendLine("### Host Shell Rules & Glossary")
         appendLine("- **Host Shell Ownership:** Host always owns `Scaffold`, global top bar, bottom navigation (`Home`, `Time Block`, `Growth`, `Insights`), back navigation, PIN lock gate, system pickers, and error boundaries.")
         appendLine("- **Declarative Package:** Pure JSON + optional static SVG icon package (`.bloomplugin` ZIP or folder) interpreted deterministically without bytecode or JS.")
-        appendLine("- **Plugin Instance State:** Private JSON key-value + structured `PluginRecordItem` state isolated inside `cairn_plugins_v1/state/`.")
+        appendLine("- **Plugin Instance State:** Private JSON key-value + structured `PluginRecordItem` state isolated inside the host's private per-plugin storage namespace.")
         appendLine()
 
         // 4. Availability Table

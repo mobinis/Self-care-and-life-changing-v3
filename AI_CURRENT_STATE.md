@@ -1,6 +1,6 @@
 # AI Current State — Cairn / BloomQuest (v3.5.0)
 
-Last Verified: 2026-12-09 00:28 PST (**PHASE 1 COMPLETE — WEB `350/350` + NATIVE CHUNKED `kotlinc` `173/190 PASS` (`17 FAIL`); READY FOR PHASE 2 IN CHUNKED MODE**)
+Last Verified: 2026-12-09 01:15 PST (**PHASE 2 COMPLETE — `PluginPlatformContractTest` `73/73 PASS`, `TimeBlockTimerAndWaveParityTest` `2/2 PASS`, TOTAL PURE-KOTLIN `191/192 PASS` (`1` Phase 4 UI check); READY FOR PHASE 3**)
 
 ---
 
@@ -12,8 +12,8 @@ Last Verified: 2026-12-09 00:28 PST (**PHASE 1 COMPLETE — WEB `350/350` + NATI
 | **Upstream Repository** | `https://github.com/mobinis/Self-care-and-life-changing-v3.git` | `CONFIRMED` |
 | **Local Workspace `.git` & `local.properties`** | Absent (`NO_GIT`; `test ! -e native/local.properties` = `OK`). | `CONFIRMED` |
 | **Web Runtime & Tests** | `node_modules` installed; Vite dev server running; `verify:alarm-lock` **7/7 PASS**; `tsc --noEmit` (`0` errors); `compile_applet` **PASS**; `npm test` (`350/350 PASS`, `46` suites); Phase 1 Web analytics zero-floor fix & browser audit **VERIFIED**. | `VERIFIED` |
-| **Container Android Toolchain** | Sandbox is `4 GiB` RAM / `0` swap with RAM-backed `overlay` `/` (`shared`). Full AGP + KSP + Gradle caches (`1.1 GiB+`) + Vite (`~600M`) OOM at `:app:kspDebugKotlin`. **Workaround verified:** OpenJDK 17 + standalone **`kotlinc 2.0.21`** + JUnit + kotlinx-serialization + kotlinx-coroutines (`/opt/kotlin-cli/`) compiles & runs pure-Kotlin domain/plugin/parity chunks cleanly (`2,578 MiB` RAM free). Full `:app:assembleDebug`/Robolectric requires **>= 8 GiB RAM** runner or GitHub Actions (`build-apk.yml`). | `CHUNKED_KOTLINC_READY` |
-| **Current Native APK Artifacts** | `native/app/build/outputs/apk/debug/app-debug.apk` needs rebuild after Phases 2–5 complete; `public/downloads/Cairn-v3.5.0-debug.apk` reflects earlier build. | `REBUILD_PENDING` |
+| **Container Android Toolchain** | Sandbox is `4 GiB` RAM / `0` swap with RAM-backed `overlay` `/` (`shared`). Full AGP + KSP + Gradle caches OOM at `:app:kspDebugKotlin`. **Chunked `kotlinc 2.0.21` verified:** OpenJDK 17 + `/opt/kotlin-cli/` compiled & ran **`23/23`** pure-Kotlin native suites (`192` tests): **`191/192 PASS`**, with ONLY `TimeBlockLifecycleParityTest.kt:684` (Phase 4 UI parity string check) intentionally remaining. `SanctuaryViewModel` signatures for `PluginHostRobolectricTest` verified statically; full AGP/KSP/Robolectric/APK requires **>= 8 GiB RAM** runner or GitHub Actions (`build-apk.yml`). | `PHASE_2_VERIFIED` |
+| **Current Native APK Artifacts** | `native/app/build/outputs/apk/debug/app-debug.apk` needs rebuild after Phases 3–5 complete; `public/downloads/Cairn-v3.5.0-debug.apk` reflects earlier build. | `REBUILD_PENDING` |
 
 ---
 
@@ -29,13 +29,13 @@ Last Verified: 2026-12-09 00:28 PST (**PHASE 1 COMPLETE — WEB `350/350` + NATI
 
 ## 3. Phased Continuation Plan (`AI_SESSION_LOGS/2026-12-08_2130_phased-continuation-plan.md`)
 
-Run **one phase per session** (`kotlinc 2.0.21` chunks work in this 4 GiB container for pure-Kotlin logic/contract fixes; full AGP/KSP/Robolectric/APK verification requires **>= 8 GiB RAM** or CI `build-apk.yml`; see `AI_SESSION_LOGS/2026-12-09_0025_phase1-chunked-native-tests-and-readiness.md`):
+Run **one phase per session** (`kotlinc 2.0.21` chunks work in this 4 GiB container for pure-Kotlin logic/contract fixes; full AGP/KSP/Robolectric/APK verification requires **>= 8 GiB RAM** or CI `build-apk.yml`; see `AI_SESSION_LOGS/2026-12-09_0115_phase2-plugins-and-compiler-complete.md`):
 
 1. **Phase 0 (`COMPLETE`):** Web `node_modules` & Vite dev server restored, full parity audit preserved (`2026-12-08_1725_continuity-checkpoint-and-audit.md`), remaining work split cleanly into Phases 1–5.
-2. **Phase 1 (`COMPLETE`):** Web analytics zero-floor fix (`350/350 PASS`, `tsc` `0`, `verify:alarm-lock` `7/7`, Playwright browser check `0` errors). All `33/34` pure domain files + `7/7` plugin files compiled cleanly via `kotlinc 2.0.21`; `22` pure-Kotlin native test suites (`190` tests) executed cleanly in chunks (**`173 PASS, 17 FAIL`**: `16` plugin failures in `PluginPlatformContractTest` + `1` UI-parity string failure in `TimeBlockLifecycleParityTest.kt:684`); caught real `SanctuaryJson.codec` compiler error in `TimeBlockTimerAndWaveParityTest.kt`; remaining `10` Android/Room/Compose/Robolectric suites isolated and documented.
-3. **Phase 2 (`NEXT — RUNNABLE VIA CHUNKED KOTLINC`):** Fix `TimeBlockTimerAndWaveParityTest.kt` (`SanctuaryJson.codec` -> `SanctuaryJson`), clean overlapping `native/.../plugins/*.kt` helpers, and fix all `16` failing `PluginPlatformContractTest` tests (plus `PluginHostRobolectricTest` VM alignment) so all pure-Kotlin plugin & domain chunks pass `100%` here.
-4. **Phase 3 (`PENDING`):** Rebuild Area 1 (`AppShellChrome.kt`, `TodayScreen.kt`, `TodayModals.kt`, `GlobalModals.kt`) to 1:1 Web Preview parity; verify `TodayAndNavigationParityTest` + contract tests.
-5. **Phase 4 (`PENDING`):** Align Area 2 (`GrowthScreen.kt`, `LifeSystemsSection.kt`, `GrowthHubBodyAndMindMap.kt` interactive Anterior/Posterior Canvas body map, `TimeBlocking*.kt` incl. fixing `TimeBlockLifecycleParityTest.kt:684` parity checks, `RemindersScreen.kt`); verify `LifeSystemsParityTest` + `TimeBlockingOverhaulAndCircadianTest` + contract tests.
+2. **Phase 1 (`COMPLETE`):** Web analytics zero-floor fix (`350/350 PASS`, `tsc` `0`, `verify:alarm-lock` `7/7`, Playwright browser check `0` errors) + baseline chunked `kotlinc 2.0.21` audit (`173/190 PASS`, `17 FAIL`, plus `TimeBlockTimerAndWaveParityTest` compiler bug isolated).
+3. **Phase 2 (`COMPLETE — VERIFIED VIA CHUNKED KOTLINC`):** Fixed `TimeBlockTimerAndWaveParityTest.kt` (`SanctuaryJson.codec` -> `SanctuaryJson` + `resolveRepoRoot()`, **`2/2 PASS`**), deduplicated shared entry-content & quota/capability/asset validators across `PluginSchemaAndProfile.kt` & `PluginArchiveAndS2Validator.kt`, fixed all **`16`** `PluginPlatformContractTest` failures (now **`73/73 PASS`**) + synced `daily-calm-checkin-1.0.0/checksums.sha256` & `.bloomplugin` (`18` entries), verified `107/107` across remaining pure-Kotlin chunks (`A2, C, D2, E, Timer, B2 excl. TimeBlockLifecycleParityTest`), confirmed only `TimeBlockLifecycleParityTest.kt:684` (Phase 4 UI check) remains, and verified `SanctuaryViewModel` plugin host methods statically.
+4. **Phase 3 (`NEXT`):** Rebuild Area 1 (`AppShellChrome.kt`, `TodayScreen.kt`, `TodayModals.kt`, `GlobalModals.kt`) to 1:1 Web Preview parity; verify `TodayAndNavigationParityTest` + `WholeAppPolishContractTest` + Ink & Ember contract checks.
+5. **Phase 4 (`PENDING`):** Align Area 2 (`GrowthScreen.kt`, `LifeSystemsSection.kt`, `GrowthHubBodyAndMindMap.kt` interactive Anterior/Posterior Canvas body map, `TimeBlocking*.kt` incl. fixing `TimeBlockLifecycleParityTest.kt:684` parity checks, `RemindersScreen.kt`); verify `LifeSystemsParityTest` + `TimeBlockingOverhaulAndCircadianTest` + `TimeBlockLifecycleParityTest` (`12/12`) + contract tests.
 6. **Phase 5 (`PENDING`):** Rebuild Area 3 (`InsightsScreen.kt` + `AnalyticsAndReviewEngine.kt`, `SettingsScreen.kt` + `ThemeAndSafeguardsPanels.kt`), then run full Gradle verification (`:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, `apksigner verify` on `>= 8 GiB` RAM runner / CI), Web checks, headless Playwright browser audit, and final continuity sync.
 
 ---

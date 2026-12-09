@@ -388,7 +388,7 @@ object PluginDraftImporter {
         result["manifest.json"] = PluginPlatformJson.json.encodeToString(JsonObject.serializer(), patchedManifest).toByteArray(Charsets.UTF_8)
 
         if (isS2) {
-            val sigLine = "LOCAL_DRAFT_UNSIGNED\nGenerated from AI Draft — human review required before enabling.\n"
+            val sigLine = "$LOCAL_SIGNATURE_STATUS\nGenerated from AI Draft — human review required before enabling.\n"
             result["SIGNATURE_STATUS.txt"] = sigLine.toByteArray(Charsets.UTF_8)
 
             val checksumPath = PluginCryptoAndPath.normalizeRelativePath(normalizedManifest.integrityFile)
