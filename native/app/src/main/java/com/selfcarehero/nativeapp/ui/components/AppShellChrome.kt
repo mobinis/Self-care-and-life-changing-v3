@@ -472,20 +472,20 @@ fun SanctuaryBottomBar(
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .offset(y = (-4).dp),
+                            .offset(y = (-6).dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Surface(
                             modifier = Modifier.size(56.dp),
                             shape = CircleShape,
                             color = style.surface,
-                            border = BorderStroke(1.dp, style.lineStrong),
+                            border = BorderStroke(2.dp, style.surface),
                             tonalElevation = 0.dp
                         ) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .padding(3.dp),
+                                    .padding(1.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 FloatingActionButton(
@@ -568,7 +568,17 @@ private fun BottomNavTabItem(
             .padding(vertical = 4.dp, horizontal = 2.dp),
         contentAlignment = Alignment.Center
     ) {
+        if (selected) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .size(width = 20.dp, height = 2.dp)
+                    .clip(CircleShape)
+                    .background(style.ember)
+            )
+        }
         Column(
+            modifier = Modifier.padding(top = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {

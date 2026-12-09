@@ -3,39 +3,31 @@
 - **Plan Document:** `AI_SESSION_LOGS/2026-12-08_2130_phased-continuation-plan.md`
 - **Detailed Audit:** `AI_SESSION_LOGS/2026-12-08_1725_continuity-checkpoint-and-audit.md`
 - **Live Status:** `AI_CURRENT_STATE.md`
-- **Current Checkpoint:** **Phase 2 COMPLETE** (`350/350` Web tests intact; `PluginPlatformContractTest` **`73/73 PASS`**, `TimeBlockTimerAndWaveParityTest` **`2/2 PASS`**, `23` pure-Kotlin native suites / `192` tests **`191/192 PASS`** — ONLY `TimeBlockLifecycleParityTest.kt:684` Phase 4 UI-parity string check remains). Ready to execute **Phase 3** right now!
+- **Current Checkpoint:** **Phase 3 COMPLETE** (`350/350` Web tests intact; Area 1 `AppShellChrome.kt`, `GlobalModals.kt`, `TodayScreen.kt`, `TodayModals.kt` aligned 1:1 with Web Preview; Phase 3 chunk `22/22 PASS`, `PluginPlatformContractTest` + Timer `75/75 PASS`, static Compose/identity checks `4/4 PASS`). Ready to execute **Phase 4** right now!
 
 ---
 
 ## Phase 2 (`COMPLETE` — Verified `2026-12-09`)
 - Log: `AI_SESSION_LOGS/2026-12-09_0115_phase2-plugins-and-compiler-complete.md`
-- `TimeBlockTimerAndWaveParityTest.kt`: **`2/2 PASS`** (`SanctuaryJson.codec` -> `SanctuaryJson`, `resolveRepoRoot()`).
-- `PluginPlatformContractTest.kt`: **`73/73 PASS`** (`16/16` failures resolved + S2 checksum/ZIP parity + validator helper deduplication).
-- Remaining pure-Kotlin chunks (`A2, C, D2, E, Timer, B2 excl. TimeBlockLifecycleParityTest:684`): **`107/107 PASS`**; `TimeBlockLifecycleParityTest`: **`11/12 PASS`**.
+- `TimeBlockTimerAndWaveParityTest.kt`: **`2/2 PASS`**; `PluginPlatformContractTest.kt`: **`73/73 PASS`** (`16/16` failures resolved).
+
+## Phase 3 (`COMPLETE` — Verified `2026-12-09`)
+- Log: `AI_SESSION_LOGS/2026-12-09_0220_phase3-area1-today-complete.md`
+- Aligned `AppShellChrome.kt` (`20.dp x 2.dp` Ember active top bar & `+` FAB frame), `GlobalModals.kt` (scrollable `QuickActionSpeedDialSheet` & `UniversalQuickAddDialog` presets/validation), `TodayScreen.kt` (clean greeting, inline `Pause`/`Complete`/`Start`/`Resume`/`15m Recover`/`Next open slot`/`Reopen`/`Friction` controls, stacked `RECALL DUE` + `NEXT CUE`, `quickStats` tiles, Wisdom Archive shortcut), and `TodayModals.kt` (`heading()` + `LiveRegionMode.Polite`).
+- Verified `TodayAndNavigationParityTest`, `WholeAppPolishContractTest`, `LifeSystemsParityTest`, `EncryptedBackupAndGrowthLabTest`, `DirectBootAlarmStoreTest` (**`22/22 PASS`**), `PluginPlatformContractTest` + `TimeBlockTimerAndWaveParityTest` (**`75/75 PASS`**), and static delimiter/identity/color checks (`4/4` files).
 
 ---
 
-## Phase 3 Prompt — Area 1: Today Screen, App Chrome & Quick Actions Modal (RUN THIS NEXT)
-```text
-Execute ONLY Phase 3 (Area 1) from AI_SESSION_LOGS/2026-12-08_2130_phased-continuation-plan.md and AI_SESSION_LOGS/2026-12-08_1725_continuity-checkpoint-and-audit.md.
-
-1. Note container limit: this 4 GiB / 0 swap host uses standalone OpenJDK 17 + /opt/kotlin-cli/kotlinc (CWD=/app/applet/native/app) for pure-Kotlin logic/contract tests (`TodayAndNavigationParityTest`, `WholeAppPolishContractTest`); do NOT run full AGP/KSP Gradle on this host (requires >= 8 GiB runner or CI).
-2. Align AppShellChrome.kt (20.dp x 2.dp Ember top bar indicator), TodayScreen.kt (clean greeting metadata, inline Pause/Complete/Start/Resume/15m Recover/Log friction controls on active/next/recovery cards, Planned/Completed accordions, stacked full-width RECALL DUE and NEXT CUE rows), TodayModals.kt, and GlobalModals.kt with 1:1 Web Preview parity.
-3. Keep all Ink & Ember rules (zero Color.White/Color.Black/Color(0x/FontWeight.Black outside ui/theme/, >=48dp targets) and TodayAndNavigationParityTest / WholeAppPolishContractTest invariants intact.
-4. Verify TodayAndNavigationParityTest + WholeAppPolishContractTest + pure-Kotlin chunks via kotlinc (and static contract checks on modified Compose files), keep native/local.properties absent, verify alarm-lock 7/7, and update AI_CURRENT_STATE.md + AI_SESSION_LOGS/.
-```
-
----
-
-## Phase 4 Prompt — Area 2: Life Systems, Body Map, Time Blocking & Reminders
+## Phase 4 Prompt — Area 2: Life Systems, Body Map, Time Blocking & Reminders (RUN THIS NEXT)
 ```text
 Execute ONLY Phase 4 (Area 2) from AI_SESSION_LOGS/2026-12-08_2130_phased-continuation-plan.md and AI_SESSION_LOGS/2026-12-08_1725_continuity-checkpoint-and-audit.md.
 
-1. Verify GrowthScreen.kt & LifeSystemsSection.kt cleanly use the Life Systems header + collapsible Specialist Hubs (11) drawer without legacy Growth Lab chrome.
-2. Build an interactive Anterior (Front) / Posterior (Back) Canvas anatomical muscle map with Both/Front/Back toggle, Ember highlighting, clickable regions + accessible chips, and linked detail card in GrowthHubBodyAndMindMap.kt.
-3. Align TimeBlockingScreen.kt (+ WaveAndDial/ReviewAndWeek/Modals) Now mode cleanly while keeping Horizon Wave, Radial Dial, accessible schedule list, split/combine/resize/copy-day, work/rest timers, and Review intact.
-4. Replace raw OutlinedTextField quiet hours in RemindersScreen.kt with DropdownMenu selectors (22:30 / 07:00) and verify channel rows + offline footer.
-5. Verify :app:compileDebugKotlin plus LifeSystemsParityTest, TimeBlockingOverhaulAndCircadianTest, WholeAppPolishContractTest, and NativeIdentityContractTest pass 100%, then update AI_CURRENT_STATE.md + AI_SESSION_LOGS/.
+1. Note container limit: this 4 GiB / 0 swap host uses standalone OpenJDK 17 + /opt/kotlin-cli/kotlinc (CWD=/app/applet/native/app) for pure-Kotlin logic/contract tests; do NOT run full AGP/KSP Gradle on this host (requires >= 8 GiB runner or CI).
+2. Verify GrowthScreen.kt & LifeSystemsSection.kt cleanly use the Life Systems header + collapsible Specialist Hubs (11) drawer without legacy Growth Lab chrome, and keep TodaysPrimaryLifeSystemCard aligned cleanly with Web Preview.
+3. Build an interactive Anterior (Front) / Posterior (Back) Canvas anatomical muscle map with Both/Front/Back toggle, Ember highlighting, clickable regions + accessible chips, and linked detail card in GrowthHubBodyAndMindMap.kt.
+4. Align TimeBlockingScreen.kt (+ WaveAndDial/ReviewAndWeek/Modals) Now mode cleanly (fixing TimeBlockLifecycleParityTest.kt:684) while keeping Horizon Wave, Radial Dial, accessible schedule list, split/combine/resize/copy-day, work/rest timers, and Review intact.
+5. Replace raw OutlinedTextField quiet hours in RemindersScreen.kt with DropdownMenu selectors (22:30 / 07:00) and verify channel rows + offline footer.
+6. Verify LifeSystemsParityTest, TimeBlockingOverhaulAndCircadianTest, TimeBlockLifecycleParityTest (12/12), WholeAppPolishContractTest via kotlinc (and static contract/identity checks on edited Compose files), keep native/local.properties absent, verify alarm-lock 7/7, and update AI_CURRENT_STATE.md + AI_SESSION_LOGS/.
 ```
 
 ---

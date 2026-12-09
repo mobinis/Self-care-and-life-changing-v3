@@ -787,5 +787,24 @@ Historical note preserved from deleted `build_apk_tmp/LEGACY_README.md` (`430` B
 - **Session Log:** `AI_SESSION_LOGS/2026-12-09_0115_phase2-plugins-and-compiler-complete.md`.
 - **Next Action:** Execute **Phase 3** (Area 1: `AppShellChrome.kt`, `TodayScreen.kt`, `TodayModals.kt`, `GlobalModals.kt`).
 
+---
+
+## Session 2026-12-09 (Part 32) — Phase 3 Area 1 Rebuild: App Chrome, Quick Actions & Today Screen (`COMPLETE`)
+
+- **Area 1 Parity Changes (`native/app/src/main/java/com/selfcarehero/nativeapp/ui/`):**
+  - `components/AppShellChrome.kt`: Added `20.dp x 2.dp` rounded `style.ember` top active indicator bar (`Alignment.TopCenter`, `CircleShape`) on selected `BottomNavTabItem` with steady `padding(top = 4.dp)`, and aligned `SanctuaryBottomBar` center `+` FAB (`offset(y = (-6).dp)`, `BorderStroke(2.dp, style.surface)`, `padding(1.dp)`).
+  - `components/GlobalModals.kt`: Moved `QuickActionSpeedDialSheet` vertical scroll container above `"Universal Quick Add"` so hero button, 8 tiles, and bottom footer rows scroll cleanly on small viewports; added close `X` (`48.dp`), `TYPE` / `CATEGORY` / `DOMAIN / PILLAR` / `DURATION & TIMING` kickers, `15m / 30m / 45m / 60m` presets, and `HH:mm` start-time validation to `UniversalQuickAddDialog` while preserving `(onDismiss, onCreate)` and `.imePadding()`.
+  - `screens/TodayScreen.kt`: Cleaned greeting metadata (`dateFmt` in `style.emberText` + `"$greeting · Lv.${progression.level} ${progression.rankTitle}"` + `cmd.stateHeadline`), rebuilt `Immediate Context` inline block actions (`Pause` / `Complete` / `Focus` / `48.dp` Friction on `nowBlock`; `Start` / `Resume` / `Complete` / Friction on `nextBlock`; focal `RECOVERY_ONLY` hero card with `15m Recover`, `Next open slot`, and `Check`), switched secondary recovery items to `cmd.remainingRecoveryBlocks`, added `48.dp` `Reopen` on `CompletedAgendaRow`, replaced cramped 2-column Recall/Reminder cards with stacked full-width `RECALL DUE · N ITEMS` (`[Review ->]`) and `NEXT CUE · HH:mm` (`>`) rows, wired all 6 Quick Access tiles to `cmd.quickStats`, updated `More for today` summary to `"Growth & Ritual"`, and added `"Open Wisdom Archive (N saved notes)"` button.
+  - `screens/TodayModals.kt`: Added `heading()` semantics on all modal titles and `LiveRegionMode.Polite` on `BreathPacerDialog` timer readout while keeping `.imePadding()` and inline error contracts.
+- **Verification After Final Edit:**
+  - Phase 3 target pure-Kotlin chunk (`TodayAndNavigationParityTest`, `WholeAppPolishContractTest`, `LifeSystemsParityTest`, `EncryptedBackupAndGrowthLabTest`, `DirectBootAlarmStoreTest`): **`22/22 PASS`** (`kotlinc 2.0.21` from `CWD = /app/applet/native/app`).
+  - Regression chunk (`PluginPlatformContractTest` + `TimeBlockTimerAndWaveParityTest`): **`75/75 PASS`**.
+  - Static Compose contract/delimiter/identity/Ink & Ember verification (`AppShellChrome.kt`, `GlobalModals.kt`, `TodayScreen.kt`, `TodayModals.kt`): **`4/4 PASS`**.
+  - Full AGP/KSP/Compose/Robolectric/APK verification remains deferred to `>= 8 GiB` RAM runner / CI (`build-apk.yml`).
+  - `node scripts/verify-alarm-lock.mjs`: **`7/7 OK`**; `test ! -e native/local.properties`: **`OK`**.
+- **Session Log:** `AI_SESSION_LOGS/2026-12-09_0220_phase3-area1-today-complete.md`.
+- **Next Action:** Execute **Phase 4** (Area 2: `GrowthScreen.kt`, `LifeSystemsSection.kt`, `GrowthHubBodyAndMindMap.kt`, `TimeBlocking*.kt`, `RemindersScreen.kt`).
+
+
 
 

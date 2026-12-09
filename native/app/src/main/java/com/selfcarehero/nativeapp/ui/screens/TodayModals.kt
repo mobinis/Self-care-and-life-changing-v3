@@ -32,6 +32,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -101,7 +105,8 @@ fun TodayQuickAddDialog(
                         text = "Quick Capture",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.SemiBold,
-                        color = style.text
+                        color = style.text,
+                        modifier = Modifier.semantics { heading() }
                     )
                     CairnSecondaryButton(onClick = onDismiss) {
                         Icon(CairnIcons.X, contentDescription = "Close", modifier = Modifier.size(16.dp))
@@ -313,7 +318,8 @@ fun FrictionLogDialog(
                         text = "Compassion & Friction Check-In",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.SemiBold,
-                        color = style.text
+                        color = style.text,
+                        modifier = Modifier.semantics { heading() }
                     )
                 }
                 Text(
@@ -412,7 +418,8 @@ fun HorizonPlanDialog(
                     text = if (initialPlan == null) "New Future Horizon" else "Edit Future Horizon",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold,
-                    color = style.text
+                    color = style.text,
+                    modifier = Modifier.semantics { heading() }
                 )
                 OutlinedTextField(
                     value = title,
@@ -546,7 +553,8 @@ fun BreathPacerDialog(
                         text = "Breath Pacer",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.SemiBold,
-                        color = style.text
+                        color = style.text,
+                        modifier = Modifier.semantics { heading() }
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
@@ -565,7 +573,10 @@ fun BreathPacerDialog(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 14.dp),
+                            .padding(vertical = 14.dp)
+                            .semantics(mergeDescendants = true) {
+                                liveRegion = LiveRegionMode.Polite
+                            },
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
@@ -637,7 +648,8 @@ fun RoutinePlayerDialog(
                     text = routine.name,
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold,
-                    color = style.text
+                    color = style.text,
+                    modifier = Modifier.semantics { heading() }
                 )
                 Text(
                     text = if (routine.steps.isNotEmpty()) {

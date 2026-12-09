@@ -74,6 +74,7 @@ import com.selfcarehero.nativeapp.domain.XpAndStreakEngine
 import com.selfcarehero.nativeapp.ui.GrowthHub
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
+import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import kotlinx.coroutines.delay
 
@@ -162,62 +163,6 @@ fun QuickActionSpeedDialSheet(
 
             HorizontalDivider(color = style.line, thickness = 1.dp)
 
-            // Primary Action: Universal Quick Add (matches Preview ActionSheet.tsx)
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 56.dp)
-                    .clip(RoundedCornerShape(style.cardCorner))
-                    .clickable(role = Role.Button) {
-                        onDismiss()
-                        onOpenQuickAdd()
-                    }
-                    .semantics {
-                        role = Role.Button
-                        contentDescription = "Universal Quick Add: Capture a task, time block, goal, habit, or skill"
-                    },
-                shape = RoundedCornerShape(style.cardCorner),
-                color = style.primary,
-                tonalElevation = 0.dp
-            ) {
-                Row(
-                    modifier = Modifier.padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(RoundedCornerShape(style.controlCorner))
-                            .border(1.dp, style.onPrimary.copy(alpha = 0.25f), RoundedCornerShape(style.controlCorner)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = CairnIcons.Plus,
-                            contentDescription = null,
-                            tint = style.onPrimary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = "Universal Quick Add",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Medium,
-                            color = style.onPrimary
-                        )
-                        Text(
-                            text = "Capture a task, time block, goal, habit, or skill",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = style.onPrimary.copy(alpha = 0.8f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
-
-            // 8 Grid tiles
             val gridTiles = listOf(
                 QuickActionTile("Focus Timer", "Start timed focus sprint", CairnIcons.Timer, isEmber = true) { onOpenFocusTimer() },
                 QuickActionTile("Time Block", "Plan schedule slots", CairnIcons.Clock) { onNavigate(SanctuaryRoute.TIME_BLOCK, null) },
@@ -230,9 +175,65 @@ fun QuickActionSpeedDialSheet(
             )
 
             Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                // Primary Action: Universal Quick Add (matches Preview ActionSheet.tsx)
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp)
+                        .clip(RoundedCornerShape(style.cardCorner))
+                        .clickable(role = Role.Button) {
+                            onDismiss()
+                            onOpenQuickAdd()
+                        }
+                        .semantics {
+                            role = Role.Button
+                            contentDescription = "Universal Quick Add: Capture a task, time block, goal, habit, or skill"
+                        },
+                    shape = RoundedCornerShape(style.cardCorner),
+                    color = style.primary,
+                    tonalElevation = 0.dp
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(RoundedCornerShape(style.controlCorner))
+                                .border(1.dp, style.onPrimary.copy(alpha = 0.25f), RoundedCornerShape(style.controlCorner)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = CairnIcons.Plus,
+                                contentDescription = null,
+                                tint = style.onPrimary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "Universal Quick Add",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Medium,
+                                color = style.onPrimary
+                            )
+                            Text(
+                                text = "Capture a task, time block, goal, habit, or skill",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = style.onPrimary.copy(alpha = 0.8f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
                 gridTiles.chunked(2).forEach { pair ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -987,8 +988,10 @@ fun UniversalQuickAddDialog(
     var titleError by remember { mutableStateOf<String?>(null) }
     var category by remember { mutableStateOf("build") }
     var startTime by remember { mutableStateOf("10:00") }
+    var startTimeError by remember { mutableStateOf<String?>(null) }
     var durationStr by remember { mutableStateOf("30") }
     val today = remember { DateTimeUtils.todayStr() }
+    val hhmmRegex = remember { Regex("^([01]\\d|2[0-3]):[0-5]\\d$") }
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
@@ -1005,12 +1008,48 @@ fun UniversalQuickAddDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Universal Quick Add",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text,
+                        modifier = Modifier.semantics { heading() }
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(RoundedCornerShape(style.controlCorner))
+                            .clickable(role = Role.Button, onClick = onDismiss)
+                            .semantics { contentDescription = "Close quick add" },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(style.controlCorner))
+                                .background(style.surfaceSunken)
+                                .border(1.dp, style.line, RoundedCornerShape(style.controlCorner)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = CairnIcons.X,
+                                contentDescription = null,
+                                tint = style.text2,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                }
+                HorizontalDivider(color = style.line, thickness = 1.dp)
                 Text(
-                    text = "Universal Quick Add",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = style.text,
-                    modifier = Modifier.semantics { heading() }
+                    text = "TYPE",
+                    style = CairnSectionKicker,
+                    color = style.text2
                 )
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -1023,6 +1062,7 @@ fun UniversalQuickAddDialog(
                             isEmberHighlight = true,
                             onClick = {
                                 kind = id
+                                startTimeError = null
                                 category = if (id == "timeblock") "deep-work" else "build"
                             }
                         )
@@ -1036,9 +1076,14 @@ fun UniversalQuickAddDialog(
                     },
                     label = { Text("Title") },
                     isError = titleError != null,
-                    supportingText = titleError?.let { err -> { Text(err) } },
+                    supportingText = titleError?.let { err -> { Text(err, color = style.danger) } },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
+                )
+                Text(
+                    text = if (kind == "timeblock") "CATEGORY" else "DOMAIN / PILLAR",
+                    style = CairnSectionKicker,
+                    color = style.text2
                 )
                 val options = if (kind == "timeblock") {
                     listOf("deep-work", "admin", "recovery", "fitness", "creative", "personal")
@@ -1058,19 +1103,42 @@ fun UniversalQuickAddDialog(
                     }
                 }
                 if (kind == "timeblock" || kind == "task") {
+                    Text(
+                        text = "DURATION & TIMING",
+                        style = CairnSectionKicker,
+                        color = style.text2
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        listOf(15, 30, 45, 60).forEach { mins ->
+                            CairnSelectChip(
+                                label = "${mins}m",
+                                selected = durationStr == mins.toString(),
+                                onClick = { durationStr = mins.toString() },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (kind == "timeblock") {
                             OutlinedTextField(
                                 value = startTime,
-                                onValueChange = { startTime = it },
+                                onValueChange = {
+                                    startTime = it
+                                    if (startTimeError != null) startTimeError = null
+                                },
                                 label = { Text("Start HH:mm") },
+                                isError = startTimeError != null,
+                                supportingText = startTimeError?.let { err -> { Text(err, color = style.danger) } },
                                 singleLine = true,
                                 modifier = Modifier.weight(1f)
                             )
                         }
                         OutlinedTextField(
                             value = durationStr,
-                            onValueChange = { durationStr = it.filter { ch -> ch.isDigit() } },
+                            onValueChange = { durationStr = it.filter { ch -> ch.isDigit() }.take(3) },
                             label = { Text("Minutes") },
                             singleLine = true,
                             modifier = Modifier.weight(1f)
@@ -1084,19 +1152,25 @@ fun UniversalQuickAddDialog(
                     ) { Text("Cancel") }
                     CairnPrimaryButton(
                         onClick = {
-                            if (title.isBlank()) {
+                            val trimmedTitle = title.trim()
+                            val normalizedTime = startTime.trim().ifBlank { "10:00" }
+                            if (trimmedTitle.isBlank()) {
                                 titleError = "Enter a short title before saving."
-                            } else {
-                                onCreate(
-                                    kind,
-                                    title.trim(),
-                                    category,
-                                    (durationStr.toIntOrNull() ?: 30).coerceIn(5, 480),
-                                    startTime.ifBlank { "10:00" },
-                                    today
-                                )
-                                onDismiss()
+                                return@CairnPrimaryButton
                             }
+                            if (kind == "timeblock" && !hhmmRegex.matches(normalizedTime)) {
+                                startTimeError = "Use 24h HH:mm (e.g. 09:30)"
+                                return@CairnPrimaryButton
+                            }
+                            onCreate(
+                                kind,
+                                trimmedTitle,
+                                category,
+                                (durationStr.toIntOrNull() ?: 30).coerceIn(5, 480),
+                                normalizedTime,
+                                today
+                            )
+                            onDismiss()
                         },
                         modifier = Modifier.weight(1f)
                     ) { Text("Create") }
