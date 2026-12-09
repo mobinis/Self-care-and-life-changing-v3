@@ -718,3 +718,49 @@ Historical note preserved from deleted `build_apk_tmp/LEGACY_README.md` (`430` B
 - **Continuation Plan Recorded In:** `AI_SESSION_LOGS/2026-12-08_1725_continuity-checkpoint-and-audit.md` and `AI_CURRENT_STATE.md`.
 - **Next Action:** Provision OpenJDK 17 + Android SDK (`android-36`, `build-tools;36.0.0`, `platform-tools`), inspect exact test failures for the 18 plugin tests, and then rebuild Areas 1–3 properly followed by full Gradle + APK + browser verification.
 
+---
+
+## Session 2026-12-08 (Part 28) — Dev Server Recovery & Phased Continuation Breakdown (`CONFIRMED`)
+
+- **Container Recovery & Web Verification (`VERIFIED`):**
+  - After ephemeral container restart left `/app/applet/node_modules` incomplete, ran `install_applet_dependencies` cleanly, verified `compile_applet` (`PASS`), `lint_applet` (`0` errors), `verify-alarm-lock` (`PASS`), and `npm test` (`349/349 PASS` across `46` suites), and restarted Vite dev server on `http://localhost:3000` (`HTTP/1.1 200 OK`).
+  - Confirmed zero partial source edits on disk (`native/local.properties` absent).
+- **Phased Breakdown Created (`SAVED`):**
+  - Created `AI_SESSION_LOGS/2026-12-08_2130_phased-continuation-plan.md` splitting the remaining work into **Phases 1–5** with idempotent low-memory Gradle instructions (`-Xmx1500m -XX:MaxMetaspaceSize=384m -Dkotlin.compiler.execution.strategy=in-process --max-workers=1 --no-daemon`) suited to the 4 GiB container.
+  - Updated `AI_CURRENT_STATE.md` and `AI_SESSION_LOGS/2026-12-08_CONTINUATION_PROMPT.md` with copy-pasteable single-phase prompts (`Phase 1` through `Phase 5`).
+- **Next Action:** Run **Phase 1** (Web analytics contradiction fixes + OpenJDK 17 / Android SDK 36 provisioning & targeted plugin failure capture).
+
+---
+
+## Session 2026-12-08 (Part 29) — Phase 1 Web Analytics Zero-Floor Fix & Container Memory Audit (`PARTIAL / NATIVE_BLOCKED_4GB`)
+
+- **Web Analytics Contradictions Fixed (`src/` & `tests/`, `VERIFIED`):**
+  - `src/utils/analytics.ts`: Changed `computeRadialGaugeMetrics` empty-state `energyBalancePercent` default from `80` to `0`; removed `Math.max(15, ...)` synthetic baseline floors in `computeMultiAxisPillarRadar` (`0` floors + `'Unstarted'` dominant axis & `0%` symmetry when unstarted).
+  - `src/components/analytics/VisualAnalyticsView.tsx`: Removed contradictory 4-pillar `Mind / Body / Craft / Soul` SVG radar (`pillarScores`/`radarSvgData`), unified top `Pillar Harmony` tile & `handleCopySummary` to `pillarRadarData`, replaced Section 4 with `Domain Evidence Breakdown`, and replaced hardcoded mood fallback constants (`4.2 vs 3.5`, `3.2 vs 4.1`, `4.5 vs 3.7`) with real both-group sample checks (`'Insufficient data'` / `'—'`).
+  - `tests/bq-018-019-analytics-charts.test.ts`: Added regression test asserting zero-floor discipline (`0%` energy balance, `'Unstarted'`, `0%` symmetry, `0` unstarted axes).
+  - **Post-edit Web Verification:** `node scripts/verify-alarm-lock.mjs` (`7/7 OK`), `npm test` (`350/350 PASS`, `46` suites), `compile_applet` (`PASS`), `lint_applet` (`tsc --noEmit` `0` errors), and headless Playwright verification on `Insights -> Deep Analytics` (`0` console errors, `63% Symmetry` / `Care & Virtues dominant` unified across KPI & radar, `0% Vitality Balance`, `Insufficient data`).
+- **Native Gradle Diagnosis & Container Resource Limit (`BLOCKED` in 4 GiB / 0 Swap Host):**
+  - Provisioned OpenJDK 17 + Android SDK (`platforms;android-36`, `build-tools;36.0.0`, `platform-tools`), ran `:app:preDebugBuild` (`PASS`, `.gradle` = `915 MiB`) and `:app:processDebugResources` (`PASS`, auto-added `build-tools;34.0.0`, `.gradle` = `1.1 GiB`, RAM-backed `overlay` `shared` = `2,497 MiB`, remaining `available` = `1,088 MiB`).
+  - Running `:app:kspDebugKotlin` even with `-Xmx576m -XX:MaxMetaspaceSize=224m -XX:+UseSerialGC -Dkotlin.compiler.execution.strategy=in-process --max-workers=1 --no-daemon` exceeded the `4,096 MiB` / `0` swap container capacity (due to in-RAM `overlay` caches + auto-respawned `vite` RSS `~600 MiB`), triggering Linux OOM container reset.
+- **Session Log:** `AI_SESSION_LOGS/2026-12-08_2355_phase1-web-analytics-and-container-memory-blocker.md`.
+- **Next Action:** Run **Phase 2** (`PluginPlatformContractTest` `16` failures + `TimeBlockTimerAndWaveParityTest.kt` `SanctuaryJson.codec` fix) in chunked `kotlinc 2.0.21` mode.
+
+---
+
+## Session 2026-12-09 (Part 30) — Phase 1 Native Chunked `kotlinc` Unit Test Compilation & Diagnosis (`COMPLETE`)
+
+- **Why Chunked `kotlinc` Succeeded Without Hitting 4 GiB Container OOM:**
+  - Bypassed AGP/KSP Gradle daemon overhead using standalone OpenJDK 17 + `kotlinc 2.0.21` + JUnit `4.13.2` + `kotlinx-serialization 1.7.3` + `kotlinx-coroutines 1.9.0` (`/opt/kotlin-cli/`), keeping **`2,578 MiB` RAM free** (`~42s` peak compile/test per chunk).
+- **Executed Pure-Kotlin Native Unit Test Chunks (`22` Suites / `190` Tests from `CWD = /app/applet/native/app`):**
+  - `domain/*.kt` (`33/34`, excl. `LocalCrashReporter.kt`) & `plugins/*.kt` (`7/7`): **COMPILE PASS (`0` errors)**.
+  - **Plugin Chunk (`PluginPlatformContractTest`):** **`73` run: `57 PASS`, `16 FAIL`** (`#31, #32, #37, #42, #43, #45, #47, #49, #51, #60, #63, #66, #71, #72, #73, #76` — `#01, #28, #29` pass under `native/app` CWD).
+  - **Chunk A2 (`WholeAppPolishContractTest`, `EncryptedBackupAndGrowthLabTest`, `DirectBootAlarmStoreTest`):** **`11 / 11 PASS`**.
+  - **Chunk B2 (`TodayAndNavigationParityTest`, `TimeBlockLifecycleParityTest`, `TimeBlockingEngineTest`, `TimeBlockingOverhaulAndCircadianTest`, `DateTimeAndHorizonTest`):** **`32` run: `31 PASS`, `1 FAIL`** (`TimeBlockLifecycleParityTest.kt:684` missing UI parity controls in `TimeBlocking*.kt`).
+  - **Chunk C (`LifeSystemsParityTest`, `LifeSystemPolicyTest`, `FeynmanRecallParityTest`, `MindMapParityTest`, `ScienceEnginesParityTest`, `RelationshipAndAnalyticsTest`, `XpStreakAndSm2Test`, `CalendarGridAndShutdownSyncTest`):** **`48 / 48 PASS`**.
+  - **Chunk D2 (`AlarmPermissionPolicyTest`, `AlarmRingingPolicyTest`, `AlarmWatchdogPolicyTest`, `MediaAndSoundPolicyTest`):** **`17 / 17 PASS`**.
+  - **Chunk E (`SelfTestEngineAndReportTest`):** **`9 / 9 PASS`**.
+- **Remaining `11` Suites Categorized:** `TimeBlockTimerAndWaveParityTest.kt` has a real `SanctuaryJson.codec` compiler bug (target for Phase 2); `10` Android/Room/Compose/Robolectric/`BuildConfig` suites (`AdaptiveReminderAndAlarmMathTest`, `DeviceProtectedAlarmStoreTest`, `PinSecurityBackupMigrationTest`, `NativeIdentityContractTest`, `SkeletonSanityTest`, `AlarmEventAndDiagnosticTest`, `AlarmInstanceStateMachineTest`, `Chunk3UiAndWidgetContractTest`, `PluginHostRobolectricTest`, `RoomMigrationContractTest`) require a `>= 8 GiB` RAM runner or CI (`build-apk.yml`).
+- **Session Log:** `AI_SESSION_LOGS/2026-12-09_0025_phase1-chunked-native-tests-and-readiness.md`.
+- **Next Action:** Execute **Phase 2** (`TimeBlockTimerAndWaveParityTest.kt` compiler fix + `plugins/*.kt` overlap cleanup + fixing the `16` `PluginPlatformContractTest` failures) using chunked `kotlinc 2.0.21`.
+
+

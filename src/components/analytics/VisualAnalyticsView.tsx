@@ -121,47 +121,6 @@ export const VisualAnalyticsView: React.FC = () => {
   const totalDeedsCount = filteredImpact.length;
   const totalWorkoutsCount = filteredWorkouts.length;
 
-  // 3. 4-Pillars Calculation (Mind, Body, Craft, Soul)
-  const pillarScores = useMemo(() => {
-    // Mind: reading pages, reading minutes, Feynman teachbacks
-    const readingP = filteredReading.reduce((acc, r) => acc + r.pagesRead, 0);
-    const mindScore = Math.min(100, Math.round((readingP * 1.5) + (filteredReading.length * 15)));
-
-    // Body: workouts, exercises, movement minutes
-    const workoutMinutes = filteredWorkouts.reduce((acc, w) => acc + w.durationMinutes, 0);
-    const bodyScore = Math.min(100, Math.round((filteredWorkouts.length * 20) + (workoutMinutes * 0.5)));
-
-    // Craft: measurable target progress, habit check-ins, focus logs
-    const craftActs = filteredActivities.filter(a => a.domain === 'target' || a.domain === 'skill' || a.domain === 'learning');
-    const craftScore = Math.min(100, Math.round(craftActs.length * 12 + filteredActivities.length * 4));
-
-    // Soul / Connection: impact deeds, gratitude entries, relationship touchpoints
-    const deedsKarma = filteredImpact.reduce((acc, d) => acc + (d.impactRating * 15), 0);
-    const soulScore = Math.min(100, Math.round(deedsKarma + filteredImpact.length * 10));
-
-    // Zero-baseline behavioral calculation — untouched domains accurately read 0%
-    const finalScores = {
-      mind: mindScore,
-      body: bodyScore,
-      craft: craftScore,
-      soul: soulScore
-    };
-
-    // Calculate Equilibrium Balance Index (0 - 100%)
-    const vals = [finalScores.mind, finalScores.body, finalScores.craft, finalScores.soul];
-    const mean = vals.reduce((a, b) => a + b, 0) / 4;
-    const variance = vals.reduce((a, b) => a + Math.pow(b - mean, 2), 0) / 4;
-    const stdDev = Math.sqrt(variance);
-    const coefVariation = mean > 0 ? stdDev / mean : 1;
-    const equilibriumIndex = mean === 0 ? 0 : Math.max(0, Math.min(100, Math.round(100 * (1 - Math.min(1, coefVariation * 0.8)))));
-
-    return {
-      scores: finalScores,
-      equilibriumIndex,
-      dominant: mean === 0 ? 'none' : Object.entries(finalScores).sort((a, b) => b[1] - a[1])[0][0]
-    };
-  }, [filteredReading, filteredWorkouts, filteredActivities, filteredImpact]);
-
   // 4. Rolling Heatmap Grid (Last 14 weeks = 98 days)
   const heatmapData = useMemo(() => {
     const totalDays = 98; // 14 weeks
@@ -291,42 +250,48 @@ export const VisualAnalyticsView: React.FC = () => {
       }
     });
 
-    const workoutAvg = workoutDaysCount > 0 ? workoutDaysMoodSum / workoutDaysCount : 4.2;
-    const restAvg = restDaysCount > 0 ? restDaysMoodSum / restDaysCount : 3.5;
-    const workoutMoodDelta = Number((workoutAvg - restAvg).toFixed(2));
-    const workoutDeltaPercent = Math.round((workoutMoodDelta / 5) * 100);
+    const hasWorkoutSample = workoutDaysCount > 0 && restDaysCount > 0;
+    const workoutAvg = workoutDaysCount > 0 ? Number((workoutDaysMoodSum / workoutDaysCount).toFixed(1)) : null;
+    const restAvg = restDaysCount > 0 ? Number((restDaysMoodSum / restDaysCount).toFixed(1)) : null;
+    const workoutMoodDelta = workoutAvg !== null && restAvg !== null ? Number((workoutAvg - restAvg).toFixed(2)) : null;
+    const workoutDeltaPercent = workoutMoodDelta !== null ? Math.round((workoutMoodDelta / 5) * 100) : null;
 
-    const highScreenAvg = highScreenCount > 0 ? highScreenMoodSum / highScreenCount : 3.2;
-    const lowScreenAvg = lowScreenCount > 0 ? lowScreenMoodSum / lowScreenCount : 4.1;
-    const screenMoodDelta = Number((lowScreenAvg - highScreenAvg).toFixed(2));
-    const screenDeltaPercent = Math.round((screenMoodDelta / 5) * 100);
+    const hasScreenSample = highScreenCount > 0 && lowScreenCount > 0;
+    const highScreenAvg = highScreenCount > 0 ? Number((highScreenMoodSum / highScreenCount).toFixed(1)) : null;
+    const lowScreenAvg = lowScreenCount > 0 ? Number((lowScreenMoodSum / lowScreenCount).toFixed(1)) : null;
+    const screenMoodDelta = lowScreenAvg !== null && highScreenAvg !== null ? Number((lowScreenAvg - highScreenAvg).toFixed(2)) : null;
+    const screenDeltaPercent = screenMoodDelta !== null ? Math.round((screenMoodDelta / 5) * 100) : null;
 
-    const deedAvg = deedDaysCount > 0 ? deedDaysMoodSum / deedDaysCount : 4.5;
-    const noDeedAvg = noDeedDaysCount > 0 ? noDeedDaysMoodSum / noDeedDaysCount : 3.7;
-    const deedMoodDelta = Number((deedAvg - noDeedAvg).toFixed(2));
-    const deedDeltaPercent = Math.round((deedMoodDelta / 5) * 100);
+    const hasDeedSample = deedDaysCount > 0 && noDeedDaysCount > 0;
+    const deedAvg = deedDaysCount > 0 ? Number((deedDaysMoodSum / deedDaysCount).toFixed(1)) : null;
+    const noDeedAvg = noDeedDaysCount > 0 ? Number((noDeedDaysMoodSum / noDeedDaysCount).toFixed(1)) : null;
+    const deedMoodDelta = deedAvg !== null && noDeedAvg !== null ? Number((deedAvg - noDeedAvg).toFixed(2)) : null;
+    const deedDeltaPercent = deedMoodDelta !== null ? Math.round((deedMoodDelta / 5) * 100) : null;
 
     return {
       workout: {
-        workoutAvg: Number(workoutAvg.toFixed(1)),
-        restAvg: Number(restAvg.toFixed(1)),
+        workoutAvg,
+        restAvg,
         delta: workoutMoodDelta,
         deltaPercent: workoutDeltaPercent,
-        hasSample: workoutDaysCount > 0
+        sampleCount: workoutDaysCount + restDaysCount,
+        hasSample: hasWorkoutSample
       },
       screen: {
-        lowScreenAvg: Number(lowScreenAvg.toFixed(1)),
-        highScreenAvg: Number(highScreenAvg.toFixed(1)),
+        lowScreenAvg,
+        highScreenAvg,
         delta: screenMoodDelta,
         deltaPercent: screenDeltaPercent,
-        hasSample: highScreenCount > 0 || lowScreenCount > 0
+        sampleCount: highScreenCount + lowScreenCount,
+        hasSample: hasScreenSample
       },
       deed: {
-        deedAvg: Number(deedAvg.toFixed(1)),
-        noDeedAvg: Number(noDeedAvg.toFixed(1)),
+        deedAvg,
+        noDeedAvg,
         delta: deedMoodDelta,
         deltaPercent: deedDeltaPercent,
-        hasSample: deedDaysCount > 0
+        sampleCount: deedDaysCount + noDeedDaysCount,
+        hasSample: hasDeedSample
       }
     };
   }, [state]);
@@ -366,32 +331,6 @@ export const VisualAnalyticsView: React.FC = () => {
       };
     });
   }, [state.measurableTargets, state.activityRecords, today]);
-
-  // Radar Polygon Points Generator (SVG Coordinates)
-  const radarSvgData = useMemo(() => {
-    const cx = 130;
-    const cy = 130;
-    const r = 90;
-
-    // 4 Axes: Top (Mind), Right (Body), Bottom (Craft), Left (Soul)
-    const axes = [
-      { name: 'Mind', angle: -Math.PI / 2, val: pillarScores.scores.mind, color: 'var(--cat-mind)', emoji: '🧠' },
-      { name: 'Body', angle: 0, val: pillarScores.scores.body, color: 'var(--cat-body)', emoji: '💪' },
-      { name: 'Craft', angle: Math.PI / 2, val: pillarScores.scores.craft, color: 'var(--ember)', emoji: '🎯' },
-      { name: 'Soul', angle: Math.PI, val: pillarScores.scores.soul, color: 'var(--cat-people)', emoji: '🤍' }
-    ];
-
-    const points = axes.map(a => {
-      const dist = (a.val / 100) * r;
-      const x = cx + dist * Math.cos(a.angle);
-      const y = cy + dist * Math.sin(a.angle);
-      return { x, y, ...a };
-    });
-
-    const polygonPointsStr = points.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
-
-    return { cx, cy, r, axes, points, polygonPointsStr };
-  }, [pillarScores]);
 
   // 6. Milestone 6 Advanced Analytical Datasets
   const plannedVsActualData = useMemo(() => {
@@ -434,8 +373,8 @@ export const VisualAnalyticsView: React.FC = () => {
       `• Workouts Completed: ${totalWorkoutsCount}\n` +
       `• Pages Read: ${totalPagesRead}\n` +
       `• Impact Deeds: ${totalDeedsCount}\n` +
-      `• Pillar Equilibrium: ${pillarScores.equilibriumIndex}%\n` +
-      `• Dominant Focus: ${pillarScores.dominant.toUpperCase()}\n` +
+      `• Pillar Symmetry: ${pillarRadarData.overallSymmetryScore}%\n` +
+      `• Dominant Pillar: ${pillarRadarData.dominantAxis}\n` +
       `• Active Targets: ${targetProjections.filter(t => t.target.status === 'active').length} tracked`;
     navigator.clipboard.writeText(text);
     showToast('Progress summary copied to clipboard! ✨');
@@ -519,12 +458,14 @@ export const VisualAnalyticsView: React.FC = () => {
           </div>
           <div className="mt-1.5 flex items-baseline gap-1">
             <span className="text-2xl font-medium tabular-nums text-[var(--text)]">
-              {pillarScores.equilibriumIndex}%
+              {pillarRadarData.overallSymmetryScore}%
             </span>
-            <span className="text-xs text-[var(--text-2)]">balance</span>
+            <span className="text-xs text-[var(--text-2)]">symmetry</span>
           </div>
-          <span className="text-[10px] text-[var(--text-2)] capitalize">
-            {pillarScores.dominant} dominant
+          <span className="text-[10px] text-[var(--text-2)] truncate">
+            {pillarRadarData.dominantAxis === 'Unstarted'
+              ? 'No activity yet'
+              : `${pillarRadarData.dominantAxis} dominant`}
           </span>
         </div>
 
@@ -840,217 +781,98 @@ export const VisualAnalyticsView: React.FC = () => {
         )}
       </div>
 
-      {/* 4. 4-Pillar Life Balance Radar & Equilibrium Section */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {/* Radar Chart Visual */}
-        <div className="p-4 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Compass className="w-4 h-4 text-[var(--ember)]" />
-                <h3 className="text-sm font-medium text-[var(--text)]">
-                  4-Pillar Life Equilibrium Radar
-                </h3>
-              </div>
-              <span className="text-xs font-medium text-[var(--ember)] tabular-nums">
-                {pillarScores.equilibriumIndex}% Balanced
-              </span>
-            </div>
-            <p className="text-[11px] text-[var(--text-2)] mt-0.5">
-              Harmonic distribution across Mind, Body, Craft, and Soul pillars
-            </p>
+      {/* 4. Domain Evidence & Pillar Contribution Summary */}
+      <div className="p-4 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex flex-col gap-3">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center gap-2">
+            <Compass className="w-4 h-4 text-[var(--ember)]" />
+            <h3 className="text-sm font-medium text-[var(--text)]">
+              Domain Evidence Breakdown
+            </h3>
           </div>
-
-          {/* SVG Radar Chart */}
-          <div className="flex justify-center items-center py-4">
-            <svg
-              viewBox="0 0 260 260"
-              className="w-56 h-56 overflow-visible select-none"
-            >
-              {/* Concentric Grid Guides (25%, 50%, 75%, 100%) */}
-              {[0.25, 0.5, 0.75, 1.0].map((level, idx) => (
-                <circle
-                  key={idx}
-                  cx={radarSvgData.cx}
-                  cy={radarSvgData.cy}
-                  r={radarSvgData.r * level}
-                  fill="none"
-                  stroke="var(--line)"
-                  strokeDasharray={level === 0.75 ? "3 3" : undefined}
-                  strokeWidth="1"
-                />
-              ))}
-
-              {/* Radiating Axis Lines */}
-              {radarSvgData.axes.map((axis, idx) => {
-                const x2 = radarSvgData.cx + radarSvgData.r * Math.cos(axis.angle);
-                const y2 = radarSvgData.cy + radarSvgData.r * Math.sin(axis.angle);
-                return (
-                  <line
-                    key={idx}
-                    x1={radarSvgData.cx}
-                    y1={radarSvgData.cy}
-                    x2={x2}
-                    y2={y2}
-                    stroke="var(--line)"
-                    strokeWidth="1"
-                  />
-                );
-              })}
-
-              {/* Ideal Balanced Benchmark Polygon (70% benchmark) */}
-              <polygon
-                points={radarSvgData.axes.map(a => {
-                  const dist = 0.7 * radarSvgData.r;
-                  return `${(radarSvgData.cx + dist * Math.cos(a.angle)).toFixed(1)},${(radarSvgData.cy + dist * Math.sin(a.angle)).toFixed(1)}`;
-                }).join(' ')}
-                fill="none"
-                stroke="var(--line-strong)"
-                strokeWidth="1"
-                strokeDasharray="4 4"
-              />
-
-              {/* User Dynamic Polygon */}
-              <polygon
-                points={radarSvgData.polygonPointsStr}
-                fill="var(--surface-sunken)"
-                stroke="var(--primary)"
-                strokeWidth="2"
-                strokeLinejoin="round"
-                className="transition-all duration-300"
-              />
-
-              {/* Data Point Markers */}
-              {radarSvgData.points.map((pt, idx) => (
-                <g key={idx}>
-                  <circle
-                    cx={pt.x}
-                    cy={pt.y}
-                    r="4"
-                    fill="var(--ember)"
-                    stroke="var(--surface)"
-                    strokeWidth="1.5"
-                    className="transition-all duration-300"
-                  />
-                </g>
-              ))}
-
-              {/* Labels */}
-              <text x={radarSvgData.cx} y={22} textAnchor="middle" className="text-[10px] font-medium fill-[var(--text)]">
-                Mind ({pillarScores.scores.mind}%)
-              </text>
-              <text x={245} y={radarSvgData.cy + 4} textAnchor="start" className="text-[10px] font-medium fill-[var(--text)]">
-                Body ({pillarScores.scores.body}%)
-              </text>
-              <text x={radarSvgData.cx} y={250} textAnchor="middle" className="text-[10px] font-medium fill-[var(--text)]">
-                Craft ({pillarScores.scores.craft}%)
-              </text>
-              <text x={15} y={radarSvgData.cy + 4} textAnchor="end" className="text-[10px] font-medium fill-[var(--text)]">
-                Soul ({pillarScores.scores.soul}%)
-              </text>
-            </svg>
-          </div>
-
-          <div className="flex items-center justify-between text-[11px] p-2.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text-2)]">
-            <span className="flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-[var(--primary)]" />
-              Current Shape
-            </span>
-            <span className="flex items-center gap-1.5">
-              <span className="w-2 h-0.5 border-t border-dashed border-[var(--line-strong)]" />
-              70% Optimal Benchmark
-            </span>
-          </div>
+          <span className="text-xs font-medium text-[var(--ember)] tabular-nums">
+            {pillarRadarData.overallSymmetryScore}% Symmetry · {pillarRadarData.dominantAxis}
+          </span>
         </div>
+        <p className="text-[11px] text-[var(--text-2)]">
+          Verified session evidence feeding your 5-pillar equilibrium radar within the selected window.
+        </p>
 
-        {/* 4 Pillars Breakdown Cards */}
-        <div className="flex flex-col gap-2.5">
-          <div className="p-3.5 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] flex items-center justify-center">
-                <BookOpen className="w-4 h-4 text-[var(--cat-mind)]" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+          <div className="p-3.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] flex items-center justify-between">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-9 h-9 rounded-lg bg-[var(--surface)] border border-[var(--line)] flex items-center justify-center shrink-0">
+                <BookOpen className="w-4 h-4 text-[var(--cat-learn)]" />
               </div>
-              <div>
-                <span className="text-xs font-medium text-[var(--text)]">
-                  Mind & Knowledge
+              <div className="min-w-0">
+                <span className="text-xs font-medium text-[var(--text)] block truncate">
+                  Learn &amp; Wisdom
                 </span>
-                <p className="text-[10px] text-[var(--text-2)]">
-                  {totalPagesRead} pages read • {filteredReading.length} reading sessions
+                <p className="text-[10px] text-[var(--text-2)] truncate">
+                  {totalPagesRead} pages • {filteredReading.length} sessions
                 </p>
               </div>
             </div>
-            <div className="text-right">
-              <span className="text-sm font-medium text-[var(--text)] tabular-nums">
-                {pillarScores.scores.mind}%
-              </span>
-              <span className="block text-[9px] text-[var(--text-2)]">Score</span>
-            </div>
+            <span className="text-sm font-medium text-[var(--text)] tabular-nums shrink-0 ml-2">
+              {pillarRadarData.dimensions.find(d => d.key === 'learn')?.score ?? 0}%
+            </span>
           </div>
 
-          <div className="p-3.5 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] flex items-center justify-center">
-                <Dumbbell className="w-4 h-4 text-[var(--cat-body)]" />
-              </div>
-              <div>
-                <span className="text-xs font-medium text-[var(--text)]">
-                  Body & Somatics
-                </span>
-                <p className="text-[10px] text-[var(--text-2)]">
-                  {totalWorkoutsCount} workouts • {filteredWorkouts.reduce((a, b) => a + b.durationMinutes, 0)} mins moving
-                </p>
-              </div>
-            </div>
-            <div className="text-right">
-              <span className="text-sm font-medium text-[var(--text)] tabular-nums">
-                {pillarScores.scores.body}%
-              </span>
-              <span className="block text-[9px] text-[var(--text-2)]">Score</span>
-            </div>
-          </div>
-
-          <div className="p-3.5 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] flex items-center justify-center">
+          <div className="p-3.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] flex items-center justify-between">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-9 h-9 rounded-lg bg-[var(--surface)] border border-[var(--line)] flex items-center justify-center shrink-0">
                 <Zap className="w-4 h-4 text-[var(--cat-work)]" />
               </div>
-              <div>
-                <span className="text-xs font-medium text-[var(--text)]">
-                  Craft & Focus
+              <div className="min-w-0">
+                <span className="text-xs font-medium text-[var(--text)] block truncate">
+                  Build &amp; Deep Flow
                 </span>
-                <p className="text-[10px] text-[var(--text-2)]">
-                  {targetProjections.filter(t => t.target.status === 'active').length} active targets • {filteredActivities.length} logs
+                <p className="text-[10px] text-[var(--text-2)] truncate">
+                  {targetProjections.filter(t => t.target.status === 'active').length} targets • {filteredActivities.length} logs
                 </p>
               </div>
             </div>
-            <div className="text-right">
-              <span className="text-sm font-medium text-[var(--text)] tabular-nums">
-                {pillarScores.scores.craft}%
-              </span>
-              <span className="block text-[9px] text-[var(--text-2)]">Score</span>
-            </div>
+            <span className="text-sm font-medium text-[var(--text)] tabular-nums shrink-0 ml-2">
+              {pillarRadarData.dimensions.find(d => d.key === 'build')?.score ?? 0}%
+            </span>
           </div>
 
-          <div className="p-3.5 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] flex items-center justify-center">
-                <Heart className="w-4 h-4 text-[var(--cat-people)]" />
+          <div className="p-3.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] flex items-center justify-between">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-9 h-9 rounded-lg bg-[var(--surface)] border border-[var(--line)] flex items-center justify-center shrink-0">
+                <Dumbbell className="w-4 h-4 text-[var(--cat-body)]" />
               </div>
-              <div>
-                <span className="text-xs font-medium text-[var(--text)]">
-                  Soul & Connection
+              <div className="min-w-0">
+                <span className="text-xs font-medium text-[var(--text)] block truncate">
+                  Body &amp; Vitality
                 </span>
-                <p className="text-[10px] text-[var(--text-2)]">
-                  {totalDeedsCount} kindness deeds • {state.relationshipContacts?.length || 0} loved ones
+                <p className="text-[10px] text-[var(--text-2)] truncate">
+                  {totalWorkoutsCount} workouts • {filteredWorkouts.reduce((a, b) => a + b.durationMinutes, 0)}m
                 </p>
               </div>
             </div>
-            <div className="text-right">
-              <span className="text-sm font-medium text-[var(--text)] tabular-nums">
-                {pillarScores.scores.soul}%
-              </span>
-              <span className="block text-[9px] text-[var(--text-2)]">Score</span>
+            <span className="text-sm font-medium text-[var(--text)] tabular-nums shrink-0 ml-2">
+              {pillarRadarData.dimensions.find(d => d.key === 'body')?.score ?? 0}%
+            </span>
+          </div>
+
+          <div className="p-3.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] flex items-center justify-between">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-9 h-9 rounded-lg bg-[var(--surface)] border border-[var(--line)] flex items-center justify-center shrink-0">
+                <Heart className="w-4 h-4 text-[var(--cat-people)]" />
+              </div>
+              <div className="min-w-0">
+                <span className="text-xs font-medium text-[var(--text)] block truncate">
+                  Care &amp; Virtues
+                </span>
+                <p className="text-[10px] text-[var(--text-2)] truncate">
+                  {totalDeedsCount} deeds • {state.relationshipContacts?.length || 0} contacts
+                </p>
+              </div>
             </div>
+            <span className="text-sm font-medium text-[var(--text)] tabular-nums shrink-0 ml-2">
+              {pillarRadarData.dimensions.find(d => d.key === 'care')?.score ?? 0}%
+            </span>
           </div>
         </div>
       </div>
@@ -1069,73 +891,109 @@ export const VisualAnalyticsView: React.FC = () => {
           </span>
         </div>
         <p className="text-[11px] text-[var(--text-2)]">
-          How your physical training, screen discipline, and kindness causally influence your daily mental valence.
+          How your physical training, screen discipline, and kindness correlate with your logged daily mood.
         </p>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
           {/* 1. Workout vs Mood */}
           <div className="p-3.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] flex flex-col justify-between">
             <div>
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] font-medium text-[var(--text)] flex items-center gap-1.5">
                   <Dumbbell className="w-3.5 h-3.5 text-[var(--cat-body)]" />
                   <span>Physical vs. Mood</span>
                 </span>
                 <span className="text-[10px] tabular-nums font-medium px-1.5 py-0.5 rounded-md bg-[var(--surface)] border border-[var(--line)] text-[var(--text)]">
-                  +{correlations.workout.deltaPercent}% Valence
+                  {correlations.workout.hasSample && correlations.workout.deltaPercent !== null
+                    ? `${correlations.workout.deltaPercent >= 0 ? '+' : ''}${correlations.workout.deltaPercent}% Valence`
+                    : 'Insufficient data'}
                 </span>
               </div>
               <p className="text-[11px] text-[var(--text-2)] mt-1.5">
-                On workout days, your average mood is <strong className="text-[var(--text)] font-medium tabular-nums">{correlations.workout.workoutAvg} / 5</strong> compared to <strong className="text-[var(--text-2)] tabular-nums">{correlations.workout.restAvg} / 5</strong> on rest days.
+                {correlations.workout.hasSample ? (
+                  <>
+                    On workout days, your average mood is <strong className="text-[var(--text)] font-medium tabular-nums">{correlations.workout.workoutAvg} / 5</strong> compared to <strong className="text-[var(--text-2)] tabular-nums">{correlations.workout.restAvg} / 5</strong> on rest days.
+                  </>
+                ) : (
+                  'Log mood check-ins across both workout and rest days to measure your empirical somatic mood shift.'
+                )}
               </p>
             </div>
             <div className="mt-3 pt-2 border-t border-[var(--line)] flex items-center justify-between text-[10px] text-[var(--text-2)]">
               <span>Somatic uplift</span>
-              <span className="text-[var(--text)] font-medium">Strong Positive</span>
+              <span className="text-[var(--text)] font-medium">
+                {correlations.workout.hasSample && correlations.workout.delta !== null
+                  ? (correlations.workout.delta > 0 ? 'Positive Lift' : correlations.workout.delta < 0 ? 'Negative Shift' : 'Neutral')
+                  : '—'}
+              </span>
             </div>
           </div>
 
           {/* 2. Low Screen vs Calm */}
           <div className="p-3.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] flex flex-col justify-between">
             <div>
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] font-medium text-[var(--text)] flex items-center gap-1.5">
                   <Smartphone className="w-3.5 h-3.5 text-[var(--cat-work)]" />
                   <span>Digital Restraint</span>
                 </span>
                 <span className="text-[10px] tabular-nums font-medium px-1.5 py-0.5 rounded-md bg-[var(--surface)] border border-[var(--line)] text-[var(--text)]">
-                  +{correlations.screen.deltaPercent}% Calm
+                  {correlations.screen.hasSample && correlations.screen.deltaPercent !== null
+                    ? `${correlations.screen.deltaPercent >= 0 ? '+' : ''}${correlations.screen.deltaPercent}% Calm`
+                    : 'Insufficient data'}
                 </span>
               </div>
               <p className="text-[11px] text-[var(--text-2)] mt-1.5">
-                Low screen-time days (&lt;45m) average <strong className="text-[var(--text)] font-medium tabular-nums">{correlations.screen.lowScreenAvg} / 5</strong> mood vs <strong className="text-[var(--text-2)] tabular-nums">{correlations.screen.highScreenAvg} / 5</strong> during doom-scrolling.
+                {correlations.screen.hasSample ? (
+                  <>
+                    Low screen-time days (&lt;45m) average <strong className="text-[var(--text)] font-medium tabular-nums">{correlations.screen.lowScreenAvg} / 5</strong> mood vs <strong className="text-[var(--text-2)] tabular-nums">{correlations.screen.highScreenAvg} / 5</strong> on heavy screen days.
+                  </>
+                ) : (
+                  'Log screen-time sessions alongside daily mood entries across light and heavy days to compute digital calm impact.'
+                )}
               </p>
             </div>
             <div className="mt-3 pt-2 border-t border-[var(--line)] flex items-center justify-between text-[10px] text-[var(--text-2)]">
               <span>Dopamine regulation</span>
-              <span className="text-[var(--text)] font-medium">Protective</span>
+              <span className="text-[var(--text)] font-medium">
+                {correlations.screen.hasSample && correlations.screen.delta !== null
+                  ? (correlations.screen.delta > 0 ? 'Protective' : correlations.screen.delta < 0 ? 'Watch' : 'Neutral')
+                  : '—'}
+              </span>
             </div>
           </div>
 
           {/* 3. Kindness vs Fulfillment */}
           <div className="p-3.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] flex flex-col justify-between">
             <div>
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] font-medium text-[var(--text)] flex items-center gap-1.5">
                   <Heart className="w-3.5 h-3.5 text-[var(--cat-people)]" />
-                  <span>Kindness & Deeds</span>
+                  <span>Kindness &amp; Deeds</span>
                 </span>
                 <span className="text-[10px] tabular-nums font-medium px-1.5 py-0.5 rounded-md bg-[var(--surface)] border border-[var(--line)] text-[var(--text)]">
-                  +{correlations.deed.deltaPercent}% Fulfillment
+                  {correlations.deed.hasSample && correlations.deed.deltaPercent !== null
+                    ? `${correlations.deed.deltaPercent >= 0 ? '+' : ''}${correlations.deed.deltaPercent}% Fulfillment`
+                    : 'Insufficient data'}
                 </span>
               </div>
               <p className="text-[11px] text-[var(--text-2)] mt-1.5">
-                Logging at least 1 altruistic deed elevates evening emotional satisfaction by <strong className="text-[var(--text)] font-medium tabular-nums">+{correlations.deed.delta} pts</strong>.
+                {correlations.deed.hasSample && correlations.deed.delta !== null ? (
+                  <>
+                    Days with altruistic deeds differ by <strong className="text-[var(--text)] font-medium tabular-nums">{correlations.deed.delta >= 0 ? '+' : ''}{correlations.deed.delta} pts</strong> in recorded mood (<strong className="text-[var(--text)] font-medium tabular-nums">{correlations.deed.deedAvg} / 5</strong> vs <strong className="text-[var(--text-2)] tabular-nums">{correlations.deed.noDeedAvg} / 5</strong>).
+                  </>
+                ) : (
+                  'Log mood entries alongside impact deeds and baseline days to measure prosocial mood uplift.'
+                )}
               </p>
             </div>
             <div className="mt-3 pt-2 border-t border-[var(--line)] flex items-center justify-between text-[10px] text-[var(--text-2)]">
               <span>Prosocial bond</span>
-              <span className="text-[var(--text)] font-medium">Synergistic</span>
+              <span className="text-[var(--text)] font-medium">
+                {correlations.deed.hasSample && correlations.deed.delta !== null
+                  ? (correlations.deed.delta > 0 ? 'Synergistic' : correlations.deed.delta < 0 ? 'Variable' : 'Neutral')
+                  : '—'}
+              </span>
             </div>
           </div>
         </div>

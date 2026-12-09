@@ -281,6 +281,7 @@ test('Part 1 Enhancement: computeRadialGaugeMetrics calculates focus targets, ha
   assert.ok(typeof metrics.deepWorkPercent === 'number', 'Deep work percent must be a number');
   assert.ok(typeof metrics.energyBalancePercent === 'number', 'Energy balance percent must be a number');
   assert.ok(metrics.focusGoalPercent >= 0 && metrics.focusGoalPercent <= 100, 'Focus goal percent clamped 0-100');
+  assert.equal(metrics.energyBalancePercent, 0, 'Initial state with zero energy-logged blocks must report 0% energy balance');
 });
 
 test('Part 1 Enhancement: computeMultiAxisPillarRadar generates 5-axis equilibrium dimensions and symmetry score', () => {
@@ -293,6 +294,35 @@ test('Part 1 Enhancement: computeMultiAxisPillarRadar generates 5-axis equilibri
 
   const keys = radar.dimensions.map(d => d.key);
   assert.deepEqual(keys, ['learn', 'build', 'body', 'mind', 'care'], 'Dimension keys must match 5 life pillars');
+});
+
+test('Zero-floor discipline: empty state reports Unstarted, 0% Symmetry, 0% Energy Balance, and 0 on unstarted axes', () => {
+  const emptyState: AppState = {
+    ...SeedData.createInitialState(),
+    ev: [],
+    jr: [],
+    urges: [],
+    goodDeeds: [],
+    impactDeeds: [],
+    virtueRecords: [],
+    workoutSessions: [],
+    readingSessions: [],
+    connectedTasks: [],
+    connectedTimeBlocks: [],
+    habits: [],
+    ch: {}
+  };
+
+  const gauges = computeRadialGaugeMetrics(emptyState, '7d');
+  assert.equal(gauges.energyBalancePercent, 0, 'Empty state energy balance must be 0');
+  assert.equal(gauges.focusGoalPercent, 0, 'Empty state focus goal must be 0');
+  assert.equal(gauges.habitConsistencyPercent, 0, 'Empty state habit consistency must be 0');
+  assert.equal(gauges.deepWorkPercent, 0, 'Empty state deep work must be 0');
+
+  const radar = computeMultiAxisPillarRadar(emptyState, '30d');
+  assert.equal(radar.dominantAxis, 'Unstarted', 'Empty state dominant axis must report Unstarted');
+  assert.equal(radar.overallSymmetryScore, 0, 'Empty state symmetry score must be 0');
+  assert.ok(radar.dimensions.every(d => d.score === 0), 'Empty state dimensions must have 0 score without 15% synthetic floor');
 });
 
 test('Part 1 Enhancement: computeMultivariateCorrelations extracts habits, curfew, and focus relationships with mood', () => {

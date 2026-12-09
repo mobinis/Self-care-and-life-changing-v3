@@ -643,7 +643,7 @@ export function computeRadialGaugeMetrics(
   // Energy Balance
   const energyBalancePercent = totalActualMinutes > 0
     ? Math.min(100, Math.round(((recoveryMinutes * 2 + deepWorkMinutes) / (totalActualMinutes * 1.5)) * 100))
-    : 80;
+    : 0;
 
   return {
     focusGoalPercent,
@@ -855,7 +855,7 @@ export function computeMultiAxisPillarRadar(
   }).length;
   const readingSessions = (state.readingSessions || []).filter(r => r.date >= startDate).length;
   const learnRaw = learnEvents * 10 + readingSessions * 15;
-  const learnScore = Math.min(100, Math.max(15, Math.round(learnRaw * (30 / days))));
+  const learnScore = Math.min(100, Math.max(0, Math.round(learnRaw * (30 / days))));
 
   // 2. Build (Deep work, projects, tasks)
   const buildEvents = (state.ev || []).filter(e => {
@@ -865,7 +865,7 @@ export function computeMultiAxisPillarRadar(
   }).length;
   const completedTasks = (state.connectedTasks || []).filter(t => t.status === 'done').length;
   const buildRaw = buildEvents * 8 + completedTasks * 6;
-  const buildScore = Math.min(100, Math.max(15, Math.round(buildRaw * (30 / days))));
+  const buildScore = Math.min(100, Math.max(0, Math.round(buildRaw * (30 / days))));
 
   // 3. Body (Calisthenics, movement, workouts)
   const bodyEvents = (state.ev || []).filter(e => {
@@ -875,20 +875,20 @@ export function computeMultiAxisPillarRadar(
   }).length;
   const workoutSessions = (state.workoutSessions || []).filter(w => w.date >= startDate).length;
   const bodyRaw = bodyEvents * 10 + workoutSessions * 20;
-  const bodyScore = Math.min(100, Math.max(15, Math.round(bodyRaw * (30 / days))));
+  const bodyScore = Math.min(100, Math.max(0, Math.round(bodyRaw * (30 / days))));
 
   // 4. Mind (Urge surfing, breathwork, meditation)
   const urgesSurfed = (state.urges || []).filter(u => u.d >= startDate && u.outcomeStatus === 'SURFED').length;
   const reflections = (state.jr || []).filter(j => j.d >= startDate).length;
   const mindRaw = urgesSurfed * 15 + reflections * 10;
-  const mindScore = Math.min(100, Math.max(15, Math.round(mindRaw * (30 / days))));
+  const mindScore = Math.min(100, Math.max(0, Math.round(mindRaw * (30 / days))));
 
   // 5. Care (Kindness, virtues, relationships)
   const deeds = (state.impactDeeds || []).filter(d => d.date >= startDate).length;
   const goodDeeds = (state.goodDeeds || []).filter(d => d.d >= startDate).length;
   const virtuesChecked = (state.virtueRecords || []).filter(v => v.date >= startDate).length;
   const careRaw = deeds * 15 + goodDeeds * 10 + virtuesChecked * 10;
-  const careScore = Math.min(100, Math.max(15, Math.round(careRaw * (30 / days))));
+  const careScore = Math.min(100, Math.max(0, Math.round(careRaw * (30 / days))));
 
   const dimensions: MultiAxisRadarDimension[] = [
     { key: 'learn', label: 'Learn & Wisdom', score: learnScore, color: 'var(--cat-learn)', icon: 'learn', details: `${learnEvents} items studied` },
@@ -898,14 +898,17 @@ export function computeMultiAxisPillarRadar(
     { key: 'care', label: 'Care & Virtues', score: careScore, color: 'var(--cat-people)', icon: 'care', details: `${deeds + goodDeeds} deeds logged` }
   ];
 
-  // Find dominant
+  // Zero-floor equilibrium: unstarted profiles read Unstarted / 0% Symmetry
+  const activeCount = dimensions.filter(d => d.score > 0).length;
   const sorted = [...dimensions].sort((a, b) => b.score - a.score);
-  const dominantAxis = sorted[0]?.label || 'Balanced';
+  const dominantAxis = activeCount === 0 ? 'Unstarted' : (sorted[0]?.label || 'Balanced');
 
-  // Compute symmetry variance
+  // Coverage-weighted symmetry variance
   const avg = dimensions.reduce((acc, d) => acc + d.score, 0) / dimensions.length;
   const variance = dimensions.reduce((acc, d) => acc + Math.pow(d.score - avg, 2), 0) / dimensions.length;
-  const overallSymmetryScore = Math.max(0, Math.min(100, Math.round(100 - Math.sqrt(variance))));
+  const overallSymmetryScore = activeCount === 0
+    ? 0
+    : Math.max(0, Math.min(100, Math.round((100 - Math.sqrt(variance)) * (activeCount / dimensions.length))));
 
   return {
     dimensions,
