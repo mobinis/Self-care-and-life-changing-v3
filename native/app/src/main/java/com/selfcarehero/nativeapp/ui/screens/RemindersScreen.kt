@@ -28,6 +28,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -284,8 +286,20 @@ fun RemindersScreen(
                             }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(value = quietStart, onValueChange = { quietStart = it }, label = { Text("Quiet Start HH:mm") }, singleLine = true, modifier = Modifier.weight(1f))
-                            OutlinedTextField(value = quietEnd, onValueChange = { quietEnd = it }, label = { Text("Quiet End HH:mm") }, singleLine = true, modifier = Modifier.weight(1f))
+                            QuietHourDropdownField(
+                                label = "Quiet Start",
+                                value = quietStart,
+                                options = QUIET_START_OPTIONS,
+                                onSelect = { quietStart = it },
+                                modifier = Modifier.weight(1f)
+                            )
+                            QuietHourDropdownField(
+                                label = "Quiet End",
+                                value = quietEnd,
+                                options = QUIET_END_OPTIONS,
+                                onSelect = { quietEnd = it },
+                                modifier = Modifier.weight(1f)
+                            )
                         }
                         CairnPrimaryButton(
                             onClick = { viewModel.updateAdaptiveSettings(allowHard, defaultMode, quietStart, quietEnd) },
@@ -499,18 +513,18 @@ fun RemindersScreen(
                 item {
                     SanctuarySectionCard(title = "QUIET HOURS & ENABLED REMINDER CHANNELS") {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(
+                            QuietHourDropdownField(
+                                label = "Quiet Start",
                                 value = quietStart,
-                                onValueChange = { quietStart = it },
-                                label = { Text("Quiet Start") },
-                                singleLine = true,
+                                options = QUIET_START_OPTIONS,
+                                onSelect = { quietStart = it },
                                 modifier = Modifier.weight(1f)
                             )
-                            OutlinedTextField(
+                            QuietHourDropdownField(
+                                label = "Quiet End",
                                 value = quietEnd,
-                                onValueChange = { quietEnd = it },
-                                label = { Text("Quiet End") },
-                                singleLine = true,
+                                options = QUIET_END_OPTIONS,
+                                onSelect = { quietEnd = it },
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -1159,3 +1173,96 @@ private fun MultiDayAlarmDialog(
         }
     }
 }
+
+private val QUIET_START_OPTIONS = listOf(
+    "20:00", "20:30", "21:00", "21:30", "22:00", "22:30",
+    "23:00", "23:30", "00:00", "00:30", "01:00", "01:30", "02:00"
+)
+
+private val QUIET_END_OPTIONS = listOf(
+    "05:00", "05:30", "06:00", "06:30", "07:00", "07:30",
+    "08:00", "08:30", "09:00", "09:30", "10:00", "10:30"
+)
+
+@Composable
+private fun QuietHourDropdownField(
+    label: String,
+    value: String,
+    options: List<String>,
+    onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val style = LocalSanctuaryStyle.current
+    var expanded by remember { mutableStateOf(false) }
+    val resolvedOptions = remember(options, value) {
+        if (value.isNotBlank() && value !in options) listOf(value) + options else options
+    }
+
+    Box(modifier = modifier) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .clip(RoundedCornerShape(style.controlCorner))
+                .clickable(role = Role.Button) { expanded = true },
+            shape = RoundedCornerShape(style.controlCorner),
+            color = style.surfaceSunken,
+            border = BorderStroke(1.dp, style.lineStrong),
+            tonalElevation = 0.dp
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = style.text2
+                    )
+                    Text(
+                        text = value.ifBlank { "22:30" },
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontFamily = CairnMonoFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text
+                    )
+                }
+                Icon(
+                    imageVector = CairnIcons.ChevronDown,
+                    contentDescription = "Select $label",
+                    tint = style.text2,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            modifier = Modifier.background(style.surfaceRaised)
+        ) {
+            resolvedOptions.forEach { slot ->
+                val isSelected = slot == value
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = slot,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontFamily = CairnMonoFamily,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (isSelected) style.emberText else style.text
+                        )
+                    },
+                    onClick = {
+                        onSelect(slot)
+                        expanded = false
+                    }
+                )
+            }
+        }
+    }
+}
+

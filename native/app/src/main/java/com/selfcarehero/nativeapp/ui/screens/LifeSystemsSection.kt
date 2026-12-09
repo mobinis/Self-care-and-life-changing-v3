@@ -422,7 +422,7 @@ fun TodaysPrimaryLifeSystemCard(
                     color = style.text2
                 )
 
-                val anchorText = primary.trigger?.let { "After $it" }
+                val anchorText = primary.trigger?.let { "Anchor: $it" }
                     ?: primary.recoveryAction?.let { "Recovery cue: $it" }
                 if (anchorText != null) {
                     Row(

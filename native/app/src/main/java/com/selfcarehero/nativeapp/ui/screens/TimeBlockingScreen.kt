@@ -770,6 +770,7 @@ fun TimeBlockingScreen(
                             onCombineAdjacent = { a, b -> viewModel.combineAdjacentTimeBlocks(a, b) },
                             onSwitchVariant = { id, v -> viewModel.switchBlockScopeVariant(id, v) },
                             onPauseOrRetirePlan = { id, action -> viewModel.pauseOrRetireTimeBlock(id, action) },
+                            onSplitBlock = { id -> viewModel.splitTimeBlock(id) },
                             visualViewsContent = {
                                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Row(
@@ -1111,7 +1112,7 @@ private fun GoogleCalendarGridCompose(
 
     CairnCard(contentPadding = PaddingValues(12.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("HOURLY GRID", style = CairnSectionKicker, color = style.text2)
+            Text("24H TIME GRID (SECONDARY)", style = CairnSectionKicker, color = style.text2)
             Text("${layoutBlocks.size} blocks · Tap slot to add", style = MaterialTheme.typography.labelSmall, color = style.text2)
         }
 

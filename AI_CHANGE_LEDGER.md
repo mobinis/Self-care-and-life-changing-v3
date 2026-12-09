@@ -805,6 +805,26 @@ Historical note preserved from deleted `build_apk_tmp/LEGACY_README.md` (`430` B
 - **Session Log:** `AI_SESSION_LOGS/2026-12-09_0220_phase3-area1-today-complete.md`.
 - **Next Action:** Execute **Phase 4** (Area 2: `GrowthScreen.kt`, `LifeSystemsSection.kt`, `GrowthHubBodyAndMindMap.kt`, `TimeBlocking*.kt`, `RemindersScreen.kt`).
 
+---
+
+## Session 2026-12-09 (Part 33) — Phase 4 Area 2 Rebuild: Life Systems, Body Map, Time Blocking & Reminders (`COMPLETE`)
+
+- **Area 2 Parity Changes (`native/app/src/main/java/com/selfcarehero/nativeapp/ui/`):**
+  - `screens/LifeSystemsSection.kt`: Aligned `TodaysPrimaryLifeSystemCard` anchor cue formatting (`"Anchor: $it"`), matching `TodaysSystemCard.tsx`. Confirmed `GrowthScreen.kt` cleanly uses `Life Systems` + collapsible `Specialist Hubs (11)`.
+  - `screens/GrowthHubBodyAndMindMap.kt`: Added interactive `InteractiveCalisthenicsBodyMapSection` on the `"heatmap"` tab with 7-day working-set computation (`compute7DayMuscleVolume` across all 11 Web muscle keys), `Front | Back | Both` orientation switcher (`CairnSegmentBar`), WHO Coverage & Push:Pull ratio cards, Ember heat-ramp legend (`style.heatColor(0..3)` + `style.ember`), 11 accessible `48.dp` muscle chips, interactive Anterior & Posterior Canvas bezier silhouettes (`remember { Path() }`, `pointerInput` tap hit-testing), and linked selected-muscle inspection card (`Sets This Week`, `Filter Routine >`, `Calisthenics Drivers`, `Logged:` exercises).
+  - `SanctuaryViewModel.kt`, `screens/TimeBlockingScreen.kt`, `screens/TimeBlockingWaveAndDial.kt`, `screens/TimeBlockingReviewAndWeek.kt`: Added `splitTimeBlock(blockId)` on `SanctuaryViewModel` -> `TimeBlockLifecycleEngine.splitTimeBlock`; added `Buffer Cushion` summary card and `Split` button (`onSplitBlock`) on `WaveBlockCard` (`>= 10m`); added `Copy -> Tomorrow` and `Copy -> +2d` actions in `TimeBlockingPlanSection`; renamed `GoogleCalendarGridCompose` header to `"24H TIME GRID (SECONDARY)"`.
+  - `screens/RemindersScreen.kt`: Replaced both sets of Quiet Hours `OutlinedTextField`s (`health` & `feed` tabs) with `QuietHourDropdownField` interactive 30-minute `DropdownMenu` selectors (`48.dp`, `ChevronDown`), keeping all 6 reminder channels and offline evaluation footer intact.
+- **Verification After Final Edit:**
+  - Chunk A (`LifeSystemsParityTest`, `LifeSystemPolicyTest`, `WholeAppPolishContractTest`): **`17 / 17 PASS`**.
+  - Chunk B (`TimeBlockingOverhaulAndCircadianTest`, `TimeBlockLifecycleParityTest` `12/12`, `TimeBlockingEngineTest`, `TimeBlockTimerAndWaveParityTest`): **`24 / 24 PASS`**.
+  - Chunk C (`ScienceEnginesParityTest`, `TodayAndNavigationParityTest`, `MindMapParityTest`, `FeynmanRecallParityTest`, `DateTimeAndHorizonTest`): **`34 / 34 PASS`**.
+  - Static delimiter/Ink & Ember/brand check (`8/8` modified `.kt` files): **`0` errors**.
+  - `node scripts/verify-alarm-lock.mjs`: **`7 / 7 OK`**; `test ! -e native/local.properties`: **`OK`**.
+  - Full AGP/KSP/Compose/Robolectric/APK verification remains deferred to Phase 5 (`>= 8 GiB` RAM runner / CI).
+- **Session Log:** `AI_SESSION_LOGS/2026-12-09_0258_phase4-area2-complete.md`.
+- **Next Action:** Execute **Phase 5** (final phase — Area 3 `InsightsScreen.kt` + `AnalyticsAndReviewEngine.kt`, `SettingsScreen.kt` + `ThemeAndSafeguardsPanels.kt`, and full native/Web verification + APK build).
+
+
 
 
 

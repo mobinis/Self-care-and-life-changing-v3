@@ -111,7 +111,8 @@ fun EnergyWaveHorizonTimeline(
     onResizeBlock: (blockId: String, newDurationMinutes: Int) -> Unit,
     onDuplicateBlock: (blockId: String) -> Unit,
     onCombineAdjacent: (firstId: String, secondId: String) -> Unit,
-    onSwitchVariant: (blockId: String, variant: String) -> Unit
+    onSwitchVariant: (blockId: String, variant: String) -> Unit,
+    onSplitBlock: (blockId: String) -> Unit = {}
 ) {
     val style = LocalSanctuaryStyle.current
     val collapsedPeriods = remember(projection.selectedDate) { mutableStateMapOf<String, Boolean>() }
@@ -180,6 +181,43 @@ fun EnergyWaveHorizonTimeline(
                         color = style.text2,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            val totalBufferMins = projection.timeline.timelineEntries.sumOf { (it.block.bufferMinutes ?: 0).coerceAtLeast(0) }
+            val protectedCount = projection.timeline.timelineEntries.count { it.block.isBuffer == true || it.block.isProtectedRecovery == true }
+            CairnSunkenBox(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.weight(1f).padding(end = 8.dp)
+                    ) {
+                        Icon(CairnIcons.Shield, contentDescription = null, tint = style.ok, modifier = Modifier.size(15.dp))
+                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                            Text(
+                                text = "Buffer Cushion",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = style.text
+                            )
+                            Text(
+                                text = "Protected transitions absorb slip without pushing later blocks.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = style.text2
+                            )
+                        }
+                    }
+                    CairnTagBadge(
+                        text = "${totalBufferMins}m · ${protectedCount} protected",
+                        tint = style.ok,
+                        background = style.okSoft,
+                        border = style.ok.copy(alpha = 0.35f)
                     )
                 }
             }
@@ -282,7 +320,8 @@ fun EnergyWaveHorizonTimeline(
                                 },
                                 onDuplicateBlock = { onDuplicateBlock(entry.block.id) },
                                 onCombineWithNext = nextEntry?.let { nxt -> { onCombineAdjacent(entry.block.id, nxt.block.id) } },
-                                onSwitchVariant = { variant -> onSwitchVariant(entry.block.id, variant) }
+                                onSwitchVariant = { variant -> onSwitchVariant(entry.block.id, variant) },
+                                onSplitBlock = { onSplitBlock(entry.block.id) }
                             )
                         }
                     }
@@ -306,7 +345,8 @@ private fun WaveBlockCard(
     onResizeBlock: (deltaMinutes: Int) -> Unit,
     onDuplicateBlock: () -> Unit,
     onCombineWithNext: (() -> Unit)?,
-    onSwitchVariant: (String) -> Unit
+    onSwitchVariant: (String) -> Unit,
+    onSplitBlock: () -> Unit = {}
 ) {
     val style = LocalSanctuaryStyle.current
     val block = entry.block
@@ -478,6 +518,12 @@ private fun WaveBlockCard(
                 Icon(CairnIcons.Copy, contentDescription = null, modifier = Modifier.size(13.dp))
                 Spacer(Modifier.width(4.dp))
                 Text("Dup", style = MaterialTheme.typography.labelSmall)
+            }
+            if (derived.durationMinutes >= 10) {
+                CairnSecondaryButton(
+                    onClick = onSplitBlock,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                ) { Text("Split", style = MaterialTheme.typography.labelSmall) }
             }
             if (onCombineWithNext != null && nextEntry != null) {
                 CairnSecondaryButton(

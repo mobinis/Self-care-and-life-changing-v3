@@ -2289,6 +2289,15 @@ class SanctuaryViewModel(
         }
     }
 
+    fun splitTimeBlock(blockId: String) {
+        val nowMs = System.currentTimeMillis()
+        updateState(rescheduleAlarms = true, toast = "Split block into 2 halves") { s ->
+            val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
+            val updated = TimeBlockLifecycleEngine.splitTimeBlock(tbState.tasks, blockId, nowMs)
+            TimeBlockingEngine.syncTimeBlockingToAppState(tbState.copy(tasks = updated), s, nowMs)
+        }
+    }
+
     fun duplicateTimeBlock(blockId: String, targetDate: String? = null) {
         val nowMs = System.currentTimeMillis()
         updateState(rescheduleAlarms = true, toast = "Duplicated block") { s ->

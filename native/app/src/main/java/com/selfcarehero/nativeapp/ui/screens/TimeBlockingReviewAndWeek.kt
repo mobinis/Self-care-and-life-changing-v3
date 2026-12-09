@@ -985,7 +985,8 @@ fun TimeBlockingPlanSection(
     onDuplicateBlock: (String) -> Unit = {},
     onCombineAdjacent: (String, String) -> Unit = { _, _ -> },
     onSwitchVariant: (String, String) -> Unit = { _, _ -> },
-    onPauseOrRetirePlan: (String, String) -> Unit = { _, _ -> }
+    onPauseOrRetirePlan: (String, String) -> Unit = { _, _ -> },
+    onSplitBlock: (String) -> Unit = {}
 ) {
     val style = LocalSanctuaryStyle.current
     val systemMap = remember(appState.systems) { appState.systems.orEmpty().associateBy { it.id } }
@@ -1010,14 +1011,25 @@ fun TimeBlockingPlanSection(
                         isEmberHighlight = true
                     )
                 }
-                CairnSecondaryButton(
-                    onClick = {
-                        val target = if (timeline.selectedDate == today) tomorrow else DateTimeUtils.addDays(timeline.selectedDate, 1)
-                        onCopyDayPlan(timeline.selectedDate, target)
-                        onJumpToDate(target)
-                    },
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                ) { Text("Copy Day -> Next", style = MaterialTheme.typography.labelSmall) }
+                val plus2d = remember(today) { DateTimeUtils.addDays(today, 2) }
+                if (timeline.selectedDate != tomorrow) {
+                    CairnSecondaryButton(
+                        onClick = {
+                            onCopyDayPlan(timeline.selectedDate, tomorrow)
+                            onJumpToDate(tomorrow)
+                        },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                    ) { Text("Copy -> Tomorrow", style = MaterialTheme.typography.labelSmall) }
+                }
+                if (timeline.selectedDate != plus2d) {
+                    CairnSecondaryButton(
+                        onClick = {
+                            onCopyDayPlan(timeline.selectedDate, plus2d)
+                            onJumpToDate(plus2d)
+                        },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                    ) { Text("Copy -> +2d", style = MaterialTheme.typography.labelSmall) }
+                }
                 CairnSecondaryButton(
                     onClick = onOpenSplitRange,
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
@@ -1074,7 +1086,8 @@ fun TimeBlockingPlanSection(
                 onResizeBlock = onResizeBlock,
                 onDuplicateBlock = onDuplicateBlock,
                 onCombineAdjacent = onCombineAdjacent,
-                onSwitchVariant = onSwitchVariant
+                onSwitchVariant = onSwitchVariant,
+                onSplitBlock = onSplitBlock
             )
         } else {
             val remainingHours = formatMinsShort(timeline.counts.remainingPlannedMinutes)
