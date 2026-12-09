@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
@@ -111,23 +113,89 @@ fun RemindersScreen(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(style.listSpacing)
     ) {
-        // 1. Header & Tab Switcher
+        // 1. Adaptive Reminders Header Card (matching Screenshot_20261209-061645_Chrome.png) + Tab Switcher
         item {
             CairnCard {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        "Alarms, Reminders & Reliability",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = style.text,
-                        modifier = Modifier.semantics { heading() }
-                    )
-                    Text(
-                        "${alarmsInRoom.count { it.enabled }} active Room schedules • ${activeReminders.size} adaptive alerts",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontFamily = CairnMonoFamily,
-                        color = style.text2
-                    )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(style.controlCorner),
+                        color = style.primary.copy(alpha = 0.14f),
+                        border = BorderStroke(1.dp, style.primary.copy(alpha = 0.45f)),
+                        tonalElevation = 0.dp,
+                        modifier = Modifier.size(44.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(CairnIcons.Bell, contentDescription = null, tint = style.primary, modifier = Modifier.size(20.dp))
+                        }
+                    }
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                "Adaptive Reminders",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = style.text,
+                                modifier = Modifier.semantics { heading() }
+                            )
+                            CairnTagBadge(
+                                text = "${activeReminders.size}",
+                                isEmber = true
+                            )
+                        }
+                        Text(
+                            "Unified cross-domain intelligence & mindful cues",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = style.text2
+                        )
+                        Text(
+                            "${alarmsInRoom.count { it.enabled }} active schedules · ${activeReminders.size} cues",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontFamily = CairnMonoFamily,
+                            color = style.text3
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Surface(
+                            shape = RoundedCornerShape(style.controlCorner),
+                            color = style.surfaceSunken,
+                            border = BorderStroke(1.dp, style.line),
+                            tonalElevation = 0.dp
+                        ) {
+                            IconButton(
+                                onClick = { viewModel.toggleAdaptiveSoundEnabled() },
+                                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                            ) {
+                                Icon(
+                                    if (settings.soundEnabled) CairnIcons.Volume2 else CairnIcons.VolumeX,
+                                    contentDescription = if (settings.soundEnabled) "Mute reminder audio" else "Unmute reminder audio",
+                                    tint = if (settings.soundEnabled) style.ok else style.text2,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(style.controlCorner),
+                            color = if (subTab == "health") style.primary else style.surfaceSunken,
+                            border = BorderStroke(1.dp, if (subTab == "health") style.primary else style.line),
+                            tonalElevation = 0.dp
+                        ) {
+                            IconButton(
+                                onClick = { viewModel.selectRemindersSubTab(if (subTab == "health") "feed" else "health") },
+                                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                            ) {
+                                Icon(
+                                    CairnIcons.SlidersHorizontal,
+                                    contentDescription = "Reminder Delivery Settings",
+                                    tint = if (subTab == "health") style.onPrimary else style.text2,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
                 }
 
                 Row(
@@ -426,6 +494,83 @@ fun RemindersScreen(
                                 }
                             }
                         }
+                    }
+                }
+                item {
+                    SanctuarySectionCard(title = "QUIET HOURS & ENABLED REMINDER CHANNELS") {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(
+                                value = quietStart,
+                                onValueChange = { quietStart = it },
+                                label = { Text("Quiet Start") },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                            OutlinedTextField(
+                                value = quietEnd,
+                                onValueChange = { quietEnd = it },
+                                label = { Text("Quiet End") },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        if (quietStart != settings.quietHoursStart || quietEnd != settings.quietHoursEnd) {
+                            CairnPrimaryButton(
+                                onClick = { viewModel.updateAdaptiveSettings(allowHard, defaultMode, quietStart, quietEnd) },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("Save Quiet Hours") }
+                        }
+                        Text(
+                            "ENABLED REMINDER CHANNELS",
+                            style = CairnSectionKicker,
+                            color = style.text2
+                        )
+                        val ch = settings.channels
+                        val channelRows = listOf(
+                            Triple("🌅 Routines & Habit Anchors", ch.routines) { v: Boolean -> ch.copy(routines = v) },
+                            Triple("🎯 Targets & Milestone Deadlines", ch.targets) { v: Boolean -> ch.copy(targets = v) },
+                            Triple("🤝 Relationship Circle Cadences", ch.relationships) { v: Boolean -> ch.copy(relationships = v) },
+                            Triple("🌙 Digital Wind-Down Curfew", ch.screenCurfew) { v: Boolean -> ch.copy(screenCurfew = v) },
+                            Triple("☕ Caffeine Cutoff Reminder", ch.caffeineCutoff) { v: Boolean -> ch.copy(caffeineCutoff = v) },
+                            Triple("📚 Roadmap Learning Sessions", ch.learning) { v: Boolean -> ch.copy(learning = v) }
+                        )
+                        channelRows.forEach { (title, enabled, copyFn) ->
+                            CairnSunkenBox(
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .clickable { viewModel.updateAdaptiveChannels(copyFn(!enabled)) }
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = title,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.Medium,
+                                        color = style.text,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Checkbox(
+                                        checked = enabled,
+                                        onCheckedChange = { checked -> viewModel.updateAdaptiveChannels(copyFn(checked)) },
+                                        colors = CheckboxDefaults.colors(
+                                            checkedColor = style.primary,
+                                            checkmarkColor = style.onPrimary,
+                                            uncheckedColor = style.text2
+                                        )
+                                    )
+                                }
+                            }
+                        }
+                        Text(
+                            "⚡ 100% Offline & Private on-device evaluation",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = style.text3
+                        )
                     }
                 }
                 if (frictionLogs.isNotEmpty() || appState.frictionLogs.orEmpty().isNotEmpty()) {

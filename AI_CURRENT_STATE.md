@@ -1,6 +1,6 @@
 # AI Current State — Cairn / BloomQuest (v3.5.0)
 
-Last Verified: 2026-12-08 (**NATIVE INK & EMBER PREVIEW ALIGNMENT OVERHAUL COMPLETE — DEBUG APK BUILT, SIGNED & VERIFIED; ALL WEB & UI CONTRACT CHECKS PASSING**)
+Last Verified: 2026-12-08 (**CHECKPOINT SAVED BEFORE JDK/SDK PROVISIONING & AREAS 1–3 REBUILD + PLUGIN TEST FIXES**)
 
 ---
 
@@ -11,9 +11,8 @@ Last Verified: 2026-12-08 (**NATIVE INK & EMBER PREVIEW ALIGNMENT OVERHAUL COMPL
 | **Workspace Path** | `/app/applet` | `CONFIRMED` |
 | **Upstream Repository** | `https://github.com/mobinis/Self-care-and-life-changing-v3.git` | `CONFIRMED` |
 | **Local Workspace `.git` & `local.properties`** | Absent (`NO_GIT`; `test ! -e native/local.properties` = `OK`). | `CONFIRMED` |
-| **Web Build & Tests** | `npm run verify:alarm-lock` (`exit 0`), `npx tsc --noEmit` (`exit 0`), `npm test` (`348/348` across `47` suites). | `PASSED` |
-| **Container Android Toolchain** | OpenJDK 17 (`/usr/lib/jvm/java-17-openjdk-amd64`) & Android SDK (`/opt/android-sdk`: `android-36`, `build-tools;36.0.0`, `platform-tools`). | `PROVISIONED` |
-| **Debug APK Artifact** | `native/app/build/outputs/apk/debug/app-debug.apk` (`24M`), `apksigner verify` v2/v3 verified. | `BUILT & VERIFIED` |
+| **Container Android Toolchain** | Container reset: JDK 17 & Android SDK (`android-36`, `build-tools;36.0.0`) pending re-provisioning in Step 2. | `PENDING_PROVISION` |
+| **Current Native APK Artifacts** | `native/app/build/outputs/apk/debug/app-debug.apk` needs fresh rebuild once Areas 1–3 redo and plugin fixes complete; `public/downloads/Cairn-v3.5.0-debug.apk` reflects earlier build. | `REBUILD_PENDING` |
 
 ---
 
@@ -27,18 +26,20 @@ Last Verified: 2026-12-08 (**NATIVE INK & EMBER PREVIEW ALIGNMENT OVERHAUL COMPL
 
 ---
 
-## 3. Native UI & Preview Parity Summary (`Steps 1–7 DONE`)
+## 3. Active Work Checkpoint & Continuation Path (`AI_SESSION_LOGS/2026-12-08_1725_continuity-checkpoint-and-audit.md`)
 
-- **Steps 1–3 (`DONE`):** Static `Inter` & `JetBrains Mono` bundled fonts, Ink & Ember light/dark semantic tokens (`LocalSanctuaryStyle`), `CairnDesignKit.kt`, `CairnIcons.kt`, `AppShellChrome.kt`, `GlobalModals.kt`, `PinLockScreen.kt`, and `MainActivity.kt`.
-- **Step 4 (`DONE`):** Rebuilt `TodayScreen.kt` (matching `MainActivity` + `TodayNavigationEngine` + `XpAndStreakEngine` + `TimeBlockTimerEngine` + single plugin-detail slot policy) & `TodayModals.kt` (`RoutineFlow`), plus `TimeBlockingScreen.kt`, `TimeBlockingWaveAndDial.kt`, `TimeBlockingReviewAndWeek.kt`, and `TimeBlockingModals.kt`.
-- **Step 5 (`DONE`):** Aligned `InsightsScreen.kt` (`Role.Tab` + `48.dp`), `LifeSystemsSection.kt`, `GrowthScreen.kt` (`Role.Tab` + `48.dp`), `FeynmanRecallSection.kt`, `GrowthHubBodyAndMindMap.kt` (`Role.Tab` + `48.dp`), `MindMapSection.kt`, and `PluginsScreens.kt`.
-- **Step 6 (`DONE`):** Aligned `ReflectScreen.kt`, `UrgeSurfingScreen.kt`, `RemindersScreen.kt`, `SettingsScreen.kt`, `SelfTestSection.kt`, `AlarmHealthCheckSection.kt`, and `OemBatteryGuideDialog.kt`.
-- **Step 7 (`DONE`):** `:app:compileDebugKotlin`, `:app:lintDebug`, and `:app:assembleDebug` succeeded cleanly; `WholeAppPolishContractTest` (`5/5`) and `NativeIdentityContractTest` (`10/10`) passed; `30/32` native unit test suites passed (`230/248` tests, with `18` pre-existing Phase-4 plugin-platform drift failures isolated in `PluginPlatformContractTest` and `PluginHostRobolectricTest`).
+1. **Step 1 (`COMPLETE`):** Truthful continuity checkpoint and full UI/plugin gap audit saved prior to code changes.
+2. **Step 2 (`NEXT`):** Provision OpenJDK 17 (`/usr/lib/jvm/java-17-openjdk-amd64`) + Android SDK (`/opt/android-sdk`: `platforms;android-36`, `build-tools;36.0.0`, `platform-tools`), then diagnose the 18 failures in `PluginPlatformContractTest` (`16`) and `PluginHostRobolectricTest` (`2`).
+3. **Step 3 (`PENDING`):** Properly rebuild Area 1 (`TodayScreen.kt`, `AppShellChrome.kt`, `TodayModals.kt`, `GlobalModals.kt`) to 1:1 Web Preview layout & behavior.
+4. **Step 4 (`PENDING`):** Properly align Area 2 (`GrowthScreen.kt`, `LifeSystemsSection.kt`, `GrowthHubBodyAndMindMap.kt` interactive Anterior/Posterior SVG/Canvas body map, `TimeBlocking*.kt`, `RemindersScreen.kt`).
+5. **Step 5 (`PENDING`):** Properly rebuild Area 3 (`InsightsScreen.kt` radar vertex labels, 28-day matrix layout, full Deep Analytics charts; `SettingsScreen.kt` + `ThemeAndSafeguardsPanels.kt` MVD selectable rows, live `{N} found` placeholder badge, font customization, `UX-01`/`UX-02` About rows, Life Systems Guide; Web `src/utils/analytics.ts` + `src/components/analytics/VisualAnalyticsView.tsx` contradiction fixes), clean overlapping `plugins/*.kt`, and fix all 18 failing plugin tests.
+6. **Step 6 (`PENDING`):** Full Gradle `:app:testDebugUnitTest` (100% pass), `:app:lintDebug`, `:app:assembleDebug` (+ `:app:assembleRelease` R8 check), `apksigner verify`, Web checks (`verify:alarm-lock`, `tsc --noEmit`, `npm test`, `compile_applet`, `lint_applet`), headless browser visual audit, and final continuity sync.
 
 ---
 
 ## 4. Protected Boundaries & Contract Invariants
 
-- **Never Modify:** `native/.../alarms/*`, `DirectBootAlarmCodec.kt`, `native/.../data/*`, `native/app/schemas/*`, `AndroidManifest.xml`, `native/app/build.gradle.kts`, `.local-signing/`, `src/types/index.ts`, or the 7 Web alarm-locked files.
-- **UI Contract Rules:** Zero `Color.White`, `Color.Black`, `Color(0x`, or `FontWeight.Black` outside `ui/theme/`. All `WholeAppPolishContractTest.kt` and `NativeIdentityContractTest.kt` assertions pass.
+- **Never Modify:** `native/.../alarms/*`, `DirectBootAlarmCodec.kt`, `native/.../data/*`, `native/app/schemas/*`, `AndroidManifest.xml`, `native/app/build.gradle.kts`, `native/gradle/libs.versions.toml`, `.local-signing/`, `src/types/index.ts`, or the 7 Web alarm-locked files.
+- **UI Contract Rules:** Zero `Color.White`, `Color.Black`, `Color(0x`, or `FontWeight.Black` outside `ui/theme/`. All `WholeAppPolishContractTest.kt` and `NativeIdentityContractTest.kt` assertions must pass.
 - **Gradle Invocation:** `ANDROID_HOME=/opt/android-sdk JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64 /app/applet/native/gradlew -p /app/applet/native <tasks> --no-daemon --console=plain`.
+

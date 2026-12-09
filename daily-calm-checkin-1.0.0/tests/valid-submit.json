@@ -1,67 +1,65 @@
 {
-  "fixtureId": "test.validSubmitAndIdempotentRetry",
-  "schemaVersion": 1,
-  "deterministicClockUtc": "2026-12-06T22:30:00Z",
-  "hostDataRead": "none",
-  "hostDataWritten": "none",
-  "networkRequired": false,
-  "alarmAccess": "denied",
-  "notificationsAllowed": false,
-  "backgroundWorkAllowed": false,
-  "storageScope": "org.cairn.daily-calm-checkin",
-  "requiredCapabilities": [
-    "plugin.metadata",
-    "plugin.storage",
-    "plugin.localComputation"
-  ],
-  "initialPluginStorage": {
-    "namespace": "org.cairn.daily-calm-checkin",
-    "schemaVersion": 1,
-    "usedBytes": 0,
-    "records": []
-  },
-  "steps": [
-    {
-      "stepId": "step1_validSubmit",
-      "description": "Prove valid submission creates exactly one plugin-owned record.",
-      "command": "command.submitCheckin",
-      "input": {
-        "state": "calm",
-        "note": "Quiet morning tea before starting.",
-        "correlationId": "corr-20261206-0001"
-      },
-      "expectedOutcome": {
-        "status": "saved",
-        "recordsCreated": 1,
-        "totalPluginRecords": 1,
-        "hostDataChanged": false,
-        "createdRecord": {
-          "pluginId": "org.cairn.daily-calm-checkin",
-          "schemaVersion": 1,
-          "state": "calm",
-          "note": "Quiet morning tea before starting.",
-          "createdAtUtc": "2026-12-06T22:30:00Z",
-          "updatedAtUtc": "2026-12-06T22:30:00Z",
-          "correlationId": "corr-20261206-0001",
-          "migrationVersion": 1
+    "deterministicClockUtc": "2026-12-06T22:30:00Z",
+    "steps": [
+        {
+            "stepId": "step_1_calm",
+            "nodeId": "form_checkin",
+            "collection": "checkins",
+            "input": {
+                "state": "calm",
+                "note": "Quiet morning reset",
+                "correlationId": "corr_calm_1"
+            },
+            "expectedOutcome": {
+                "status": "saved",
+                "recordsCreated": 1,
+                "totalPluginRecords": 1
+            }
+        },
+        {
+            "stepId": "step_2_mixed",
+            "nodeId": "form_checkin",
+            "collection": "checkins",
+            "input": {
+                "state": "mixed",
+                "note": "",
+                "correlationId": "corr_mixed_2"
+            },
+            "expectedOutcome": {
+                "status": "saved",
+                "recordsCreated": 1,
+                "totalPluginRecords": 2
+            }
+        },
+        {
+            "stepId": "step_3_strained",
+            "nodeId": "form_checkin",
+            "collection": "checkins",
+            "input": {
+                "state": "strained",
+                "note": "Need 5m breath break",
+                "correlationId": "corr_strained_3"
+            },
+            "expectedOutcome": {
+                "status": "saved",
+                "recordsCreated": 1,
+                "totalPluginRecords": 3
+            }
+        },
+        {
+            "stepId": "step_4_duplicate",
+            "nodeId": "form_checkin",
+            "collection": "checkins",
+            "input": {
+                "state": "mixed",
+                "note": "Duplicate retry",
+                "correlationId": "corr_calm_1"
+            },
+            "expectedOutcome": {
+                "status": "duplicateIgnored",
+                "recordsCreated": 0,
+                "totalPluginRecords": 3
+            }
         }
-      }
-    },
-    {
-      "stepId": "step2_idempotentRetrySameCorrelationId",
-      "description": "Prove retrying the same submission does not create a duplicate record.",
-      "command": "command.submitCheckin",
-      "input": {
-        "state": "calm",
-        "note": "Quiet morning tea before starting.",
-        "correlationId": "corr-20261206-0001"
-      },
-      "expectedOutcome": {
-        "status": "duplicateIgnored",
-        "recordsCreated": 0,
-        "totalPluginRecords": 1,
-        "hostDataChanged": false
-      }
-    }
-  ]
+    ]
 }

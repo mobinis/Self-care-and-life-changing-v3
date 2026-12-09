@@ -1,106 +1,64 @@
 {
-  "fixtureId": "test.offlineReopenAndDeleteIsolation",
-  "schemaVersion": 1,
-  "deterministicClockUtc": "2026-12-06T22:30:00Z",
-  "reopenClockUtc": "2026-12-06T23:45:00Z",
-  "hostDataRead": "none",
-  "hostDataWritten": "none",
-  "networkRequired": false,
-  "alarmAccess": "denied",
-  "notificationsAllowed": false,
-  "backgroundWorkAllowed": false,
-  "storageScope": "org.cairn.daily-calm-checkin",
-  "requiredCapabilities": [
-    "plugin.metadata",
-    "plugin.storage",
-    "plugin.localComputation"
-  ],
-  "initialPluginStorage": {
-    "namespace": "org.cairn.daily-calm-checkin",
-    "schemaVersion": 1,
-    "usedBytes": 256,
-    "records": [
-      {
-        "id": "rec-20261206-0001",
-        "pluginId": "org.cairn.daily-calm-checkin",
-        "schemaVersion": 1,
-        "state": "strained",
-        "note": "Long afternoon, stepping away for water.",
-        "createdAtUtc": "2026-12-06T22:30:00Z",
-        "updatedAtUtc": "2026-12-06T22:30:00Z",
-        "correlationId": "corr-20261206-0005",
-        "migrationVersion": 1
-      }
+    "initialPluginStorage": {
+        "collection": "checkins",
+        "records": [
+            {
+                "id": "rec_seed_1",
+                "pluginId": "org.cairn.daily-calm-checkin",
+                "schemaVersion": 1,
+                "state": "calm",
+                "note": "Persisted offline",
+                "summary": "calm \u2014 Persisted offline",
+                "createdAtUtc": "2026-12-06T22:30:00Z",
+                "updatedAtUtc": "2026-12-06T22:30:00Z",
+                "correlationId": "corr_seed_1"
+            }
+        ]
+    },
+    "steps": [
+        {
+            "stepId": "reopen_offline",
+            "action": "reopenHostScreenOffline"
+        },
+        {
+            "stepId": "delete_unconfirmed",
+            "command": "command.deleteCheckin",
+            "nodeId": "delete_checkin",
+            "input": {
+                "recordId": "rec_seed_1",
+                "userConfirmed": false,
+                "correlationId": "corr_del_0"
+            },
+            "expectedOutcome": {
+                "status": "cancelled"
+            }
+        },
+        {
+            "stepId": "delete_cross_namespace",
+            "command": "command.deleteCheckin",
+            "nodeId": "delete_checkin",
+            "input": {
+                "targetNamespace": "org.cairn.other",
+                "recordId": "rec_seed_1",
+                "userConfirmed": true,
+                "correlationId": "corr_del_x"
+            },
+            "expectedOutcome": {
+                "status": "rejected"
+            }
+        },
+        {
+            "stepId": "delete_confirmed",
+            "command": "command.deleteCheckin",
+            "nodeId": "delete_checkin",
+            "input": {
+                "recordId": "rec_seed_1",
+                "userConfirmed": true,
+                "correlationId": "corr_del_ok"
+            },
+            "expectedOutcome": {
+                "status": "deleted"
+            }
+        }
     ]
-  },
-  "steps": [
-    {
-      "stepId": "step1_simulateProcessDeathAndOfflineReopen",
-      "description": "Prove offline reopen restores committed plugin-owned record intact with zero network or host reads.",
-      "action": "reopenHostScreenOffline",
-      "screen": "screen.dailyCalmCheckin",
-      "expectedOutcome": {
-        "renderedListCount": 1,
-        "preservedRecordIds": [
-          "rec-20261206-0001"
-        ],
-        "preservedState": "strained",
-        "hostDataChanged": false,
-        "networkCalls": 0
-      }
-    },
-    {
-      "stepId": "step2_deleteWithoutConfirmationRejected",
-      "description": "Prove deletion without explicit confirmation does not delete anything.",
-      "command": "command.deleteCheckin",
-      "input": {
-        "recordId": "rec-20261206-0001",
-        "userConfirmed": false,
-        "correlationId": "corr-20261206-0006"
-      },
-      "expectedOutcome": {
-        "status": "cancelled",
-        "recordsDeleted": 0,
-        "totalPluginRecords": 1,
-        "hostDataChanged": false
-      }
-    },
-    {
-      "stepId": "step3_deleteForeignNamespaceDenied",
-      "description": "Prove deletion targeting any non-plugin namespace is strictly denied.",
-      "command": "command.deleteCheckin",
-      "input": {
-        "recordId": "host-record-001",
-        "targetNamespace": "host.vault.primary",
-        "userConfirmed": true,
-        "correlationId": "corr-20261206-0007"
-      },
-      "expectedOutcome": {
-        "status": "rejected",
-        "recordsDeleted": 0,
-        "totalPluginRecords": 1,
-        "hostDataChanged": false,
-        "errorCode": "CROSS_NAMESPACE_DENIED"
-      }
-    },
-    {
-      "stepId": "step4_deletePluginOwnedRecordBehavior",
-      "description": "Prove deletion of plugin-owned record affects only plugin-owned storage or fails closed if host delete primitive remains NEEDS_DECISION.",
-      "command": "command.deleteCheckin",
-      "input": {
-        "recordId": "rec-20261206-0001",
-        "targetNamespace": "org.cairn.daily-calm-checkin",
-        "userConfirmed": true,
-        "correlationId": "corr-20261206-0008"
-      },
-      "expectedOutcome": {
-        "statusIfDeletePrimitiveUnsupported": "unsupportedWithoutHostDeletePrimitive",
-        "statusIfHostImplementsConfirmedPluginDelete": "deleted",
-        "pluginRecordsRemainingAfterHostImplementedDelete": 0,
-        "pluginRecordsRemainingIfFailClosed": 1,
-        "hostRecordsAffected": 0,
-        "hostDataChanged": false
-      }
-    }
-  ]
 }

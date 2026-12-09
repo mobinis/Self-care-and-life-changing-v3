@@ -208,7 +208,7 @@ export const GoogleCalendarTimeGrid: React.FC<Props> = ({
           <Calendar className="w-4 h-4 text-[var(--ember-text)] shrink-0" />
           <div>
             <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text)]">
-              24h Time Grid
+              24h Time Grid (Secondary)
             </h3>
             <p className="text-[11px] text-[var(--text-2)] tabular-nums">
               {layoutBlocks.length} scheduled blocks • Tap empty space to quick-add

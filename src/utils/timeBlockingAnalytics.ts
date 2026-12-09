@@ -835,16 +835,36 @@ export function computeReviewInsightsSummary(
   tasks: TimeBlockTask[],
   pastLogs: UnplannedTimeLog[],
   dateStr: string,
-  options: { todayStr?: string; nowMinutes?: number } = {}
+  options?: { todayStr?: string; nowMinutes?: number }
+): ReviewInsightsSummary;
+export function computeReviewInsightsSummary(
+  tasks: TimeBlockTask[],
+  pastLogs: UnplannedTimeLog[],
+  dateStr: string,
+  todayStr?: string,
+  nowMinutes?: number
+): ReviewInsightsSummary;
+export function computeReviewInsightsSummary(
+  tasks: TimeBlockTask[],
+  pastLogs: UnplannedTimeLog[],
+  dateStr: string,
+  todayStrOrOptions: string | { todayStr?: string; nowMinutes?: number } = {},
+  nowMinutesOverride?: number
 ): ReviewInsightsSummary {
+  const options =
+    typeof todayStrOrOptions === 'string'
+      ? { todayStr: todayStrOrOptions, nowMinutes: nowMinutesOverride }
+      : todayStrOrOptions;
   const todayStr = options.todayStr || DateUtils.todayStr();
   const nowMinutes =
     typeof options.nowMinutes === 'number'
       ? options.nowMinutes
-      : (() => {
-          const d = new Date();
-          return d.getHours() * 60 + d.getMinutes();
-        })();
+      : typeof nowMinutesOverride === 'number'
+        ? nowMinutesOverride
+        : (() => {
+            const d = new Date();
+            return d.getHours() * 60 + d.getMinutes();
+          })();
 
   const dayBlocks = (tasks || []).filter(t => t.date === dateStr);
   const dayLogs = (pastLogs || []).filter(l => l.date === dateStr);

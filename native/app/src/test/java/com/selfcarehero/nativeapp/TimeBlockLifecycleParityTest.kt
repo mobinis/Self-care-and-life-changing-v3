@@ -612,4 +612,80 @@ class TimeBlockLifecycleParityTest {
         assertTrue(rwSrc.contains("resolvePastTimeLinkStatus"))
         assertTrue(screenSrc.contains("savePastTimeLog"))
     }
+
+    @Test
+    fun splitTimeBlockAndBufferProjectionAndCopyDayPlanMaintainParityContracts() {
+        val original = TimeBlockTask(
+            id = "tb_split_src",
+            title = "Deep Architecture",
+            category = "deep-work",
+            estimatedDurationMinutes = 60,
+            scheduledTime = "09:00",
+            plannedEndTime = "10:00",
+            date = today,
+            inTimeline = true,
+            bufferMinutes = 15,
+            hardAlarmEnabled = true
+        )
+        val sibling = TimeBlockTask(
+            id = "tb_sib",
+            title = "Team Sync",
+            category = "admin",
+            estimatedDurationMinutes = 30,
+            scheduledTime = "13:00",
+            plannedEndTime = "13:30",
+            date = today,
+            inTimeline = true
+        )
+        val shortBlock = TimeBlockTask(
+            id = "tb_short",
+            title = "Micro check",
+            category = "admin",
+            estimatedDurationMinutes = 5,
+            scheduledTime = "15:00",
+            plannedEndTime = "15:05",
+            date = today,
+            inTimeline = true
+        )
+
+        // Short (<10m) block should remain unsplit
+        val unsplit = TimeBlockLifecycleEngine.splitTimeBlock(listOf(original, sibling, shortBlock), "tb_short", 1700000000000L)
+        assertEquals(3, unsplit.size)
+
+        // 60m block splits cleanly into two non-overlapping 30m halves with buffer kept at the tail
+        val splitResult = TimeBlockLifecycleEngine.splitTimeBlock(listOf(original, sibling), "tb_split_src", 1700000000000L)
+        assertEquals(3, splitResult.size)
+        val part1 = splitResult.first { it.id == "tb_split_src" }
+        val part2 = splitResult.first { it.id != "tb_split_src" && it.id.contains("_split_") }
+        val untouched = splitResult.first { it.id == "tb_sib" }
+        assertEquals("Deep Architecture (Part 1)", part1.title)
+        assertEquals("09:00", part1.scheduledTime)
+        assertEquals("09:30", part1.plannedEndTime)
+        assertEquals(30, part1.estimatedDurationMinutes)
+        assertNull(part1.bufferMinutes)
+        assertEquals("Deep Architecture (Part 2)", part2.title)
+        assertEquals("09:30", part2.scheduledTime)
+        assertEquals("10:00", part2.plannedEndTime)
+        assertEquals(30, part2.estimatedDurationMinutes)
+        assertEquals(15, part2.bufferMinutes)
+        assertEquals("13:00", untouched.scheduledTime)
+
+        // Multi-day copyDayPlan skips exact duplicates cleanly
+        val nextDay = "2026-12-03"
+        val (copiedOnce, added1) = TimeBlockLifecycleEngine.copyDayPlan(splitResult, today, nextDay, nowMs = 1700000001000L)
+        assertEquals(3, added1)
+        val (_, added2) = TimeBlockLifecycleEngine.copyDayPlan(copiedOnce, today, nextDay, nowMs = 1700000002000L)
+        assertEquals(0, added2)
+
+        // UI checks: visible Buffer Cushion card + Split + 24H TIME GRID (SECONDARY)
+        val waveDialSrc = File(resolveNativeAppDir(), "src/main/java/com/selfcarehero/nativeapp/ui/screens/TimeBlockingWaveAndDial.kt").readText()
+        val screenSrc = File(resolveNativeAppDir(), "src/main/java/com/selfcarehero/nativeapp/ui/screens/TimeBlockingScreen.kt").readText()
+        val rwSrc = File(resolveNativeAppDir(), "src/main/java/com/selfcarehero/nativeapp/ui/screens/TimeBlockingReviewAndWeek.kt").readText()
+        assertTrue(waveDialSrc.contains("Buffer Cushion"))
+        assertTrue(waveDialSrc.contains("onSplitBlock"))
+        assertTrue(rwSrc.contains("Copy -> Tomorrow"))
+        assertTrue(rwSrc.contains("Copy -> +2d"))
+        assertTrue(screenSrc.contains("24H TIME GRID (SECONDARY)"))
+        assertFalse(screenSrc.contains("GOOGLE-STYLE HOURLY GRID"))
+    }
 }

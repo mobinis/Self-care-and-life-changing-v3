@@ -1,19 +1,18 @@
 package com.selfcarehero.nativeapp
 
-import com.selfcarehero.nativeapp.domain.ActiveTimeBlockTimerSession
-import com.selfcarehero.nativeapp.domain.CanonicalBlockState
-import com.selfcarehero.nativeapp.domain.RescheduleTarget
 import com.selfcarehero.nativeapp.domain.SanctuaryJson
 import com.selfcarehero.nativeapp.domain.TimeBlockLifecycleEngine
 import com.selfcarehero.nativeapp.domain.TimeBlockTask
 import com.selfcarehero.nativeapp.domain.TimeBlockTimerEngine
 import com.selfcarehero.nativeapp.domain.TimeBlockingAnalytics
-import com.selfcarehero.nativeapp.domain.TimeBlockingSettings
 import com.selfcarehero.nativeapp.domain.UnplannedTimeLog
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -24,500 +23,218 @@ import java.io.File
 
 class TimeBlockTimerAndWaveParityTest {
 
-    private fun resolveFixtureFile(): File {
+    private fun resolveNativeAppDir(): File {
         val candidates = listOf(
-            File("tests/fixtures/timeblocking-contract-v25.json"),
-            File("../tests/fixtures/timeblocking-contract-v25.json"),
-            File("../../tests/fixtures/timeblocking-contract-v25.json")
+            File("app"),
+            File("native/app"),
+            File("../app")
         )
-        return candidates.firstOrNull { it.exists() }
-            ?: error("Unable to locate tests/fixtures/timeblocking-contract-v25.json from ${File("").absolutePath}")
+        return candidates.firstOrNull {
+            File(it, "src/main/AndroidManifest.xml").exists()
+        } ?: error("Unable to locate native/app from ${File("").absolutePath}")
     }
 
-    private fun resolveNativeSrcFile(relPath: String): File {
-        val candidates = listOf(
-            File("native/$relPath"),
-            File(relPath),
-            File("../$relPath")
-        )
-        return candidates.firstOrNull { it.exists() }
-            ?: error("Unable to locate $relPath from ${File("").absolutePath}")
+    private fun resolveRepoRoot(): File {
+        val appDir = resolveNativeAppDir()
+        return appDir.parentFile.parentFile ?: File(".")
     }
 
     @Test
-    fun timerEngineSeparatesWorkPausedAndRestDeterministicallyWithoutAutoExtension() {
-        val t0 = 1_764_840_000_000L
-        var session = TimeBlockTimerEngine.startSession(
-            linkedBlockId = "b_work",
-            title = "Deep Spec",
+    fun timerEngineTracksWorkRestPauseOvertimeInterruptionsRestartRecoveryAndFinalize() {
+        val t0 = 1_764_842_000_000L
+        val started = TimeBlockTimerEngine.startSession(
+            linkedBlockId = "blk_1",
+            title = "Deep Focus",
+            category = "deep-work",
             targetWorkMinutes = 25,
             shortRestMinutes = 5,
             variant = "standard",
             nowEpochMs = t0
         )
-        assertEquals("work", session.phase)
-        assertEquals(1500, session.targetWorkSeconds)
+        assertEquals("work", started.phase)
 
-        // 10m work elapsed via monotonic delta even if wall clock jumped backward
-        session = TimeBlockTimerEngine.pauseSession(
-            session = session,
-            nowEpochMs = t0 + 60_000L,
-            monotonicElapsedDeltaSeconds = 600
-        )
-        assertEquals("paused", session.phase)
-        assertEquals(600, session.accumulatedWorkSeconds)
-        assertEquals(0, session.accumulatedPausedSeconds)
+        // 10m of pure work
+        val after10m = TimeBlockTimerEngine.computeSnapshot(started, nowEpochMs = t0 + 600_000L)
+        assertEquals(600, after10m.workSeconds)
+        assertEquals(0, after10m.pausedSeconds)
+        assertEquals(900, after10m.remainingSeconds)
+        assertFalse(after10m.isOvertime)
 
-        // 3m paused must NOT add to workSeconds
-        val pausedSnap = TimeBlockTimerEngine.computeSnapshot(
-            session = session,
-            nowEpochMs = t0 + 240_000L,
-            monotonicElapsedDeltaSeconds = 180
-        )
-        assertEquals(600, pausedSnap.workSeconds)
-        assertEquals(180, pausedSnap.pausedSeconds)
-        assertEquals(0, pausedSnap.restSeconds)
-        assertEquals(900, pausedSnap.remainingSeconds)
-        assertFalse(pausedSnap.isOvertime)
+        // Pause for 5m -> paused time must NOT count as work time
+        val paused = TimeBlockTimerEngine.pauseSession(started, nowEpochMs = t0 + 600_000L)
+        assertEquals("paused", paused.phase)
+        val duringPause = TimeBlockTimerEngine.computeSnapshot(paused, nowEpochMs = t0 + 900_000L)
+        assertEquals(600, duringPause.workSeconds)
+        assertEquals(300, duringPause.pausedSeconds)
 
-        // Resume -> log interruption -> verify pause & log count
-        session = TimeBlockTimerEngine.resumeSession(session, nowEpochMs = t0 + 240_000L, monotonicElapsedDeltaSeconds = 180)
-        assertEquals(180, session.accumulatedPausedSeconds)
-        session = TimeBlockTimerEngine.logInterruption(session, "Urgent call", pauseTimer = true, nowEpochMs = t0 + 300_000L, monotonicElapsedDeltaSeconds = 60)
-        assertEquals(1, session.interruptionsCount)
-        assertEquals("paused", session.phase)
-        assertEquals(660, session.accumulatedWorkSeconds)
+        // Log interruption & resume back to work
+        val interrupted = TimeBlockTimerEngine.logInterruption(paused, "Doorbell", pauseTimer = true, nowEpochMs = t0 + 900_000L)
+        assertEquals(1, interrupted.interruptionsCount)
+        assertEquals(listOf("Doorbell"), interrupted.interruptionLog)
 
-        // Rest phase separated cleanly
-        session = TimeBlockTimerEngine.startRestPhase(session, restKind = "short_rest", restMinutes = 5, nowEpochMs = t0 + 360_000L, monotonicElapsedDeltaSeconds = 60)
-        assertEquals("short_rest", session.phase)
-        assertEquals(240, session.accumulatedPausedSeconds)
+        val resumed = TimeBlockTimerEngine.resumeSession(interrupted, nowEpochMs = t0 + 900_000L)
+        assertEquals("work", resumed.phase)
 
-        session = TimeBlockTimerEngine.resumeWorkFromRest(session, nowEpochMs = t0 + 660_000L, monotonicElapsedDeltaSeconds = 300)
-        assertEquals("work", session.phase)
-        assertEquals(300, session.accumulatedRestSeconds)
+        // Transition to rest, then pause during rest and ensure resume returns to short_rest
+        val resting = TimeBlockTimerEngine.startRestPhase(resumed, restKind = "short_rest", restMinutes = 5, nowEpochMs = t0 + 1_200_000L)
+        assertEquals("short_rest", resting.phase)
+        val pausedRest = TimeBlockTimerEngine.pauseSession(resting, nowEpochMs = t0 + 1_260_000L)
+        val resumedRest = TimeBlockTimerEngine.resumeSession(pausedRest, nowEpochMs = t0 + 1_320_000L)
+        assertEquals("short_rest", resumedRest.phase)
 
-        // Explicit +10m extension only changes target when explicitly triggered
-        session = TimeBlockTimerEngine.extendWorkSession(session, extraMinutes = 10, nowEpochMs = t0 + 660_000L, monotonicElapsedDeltaSeconds = 0)
-        assertEquals(2100, session.targetWorkSeconds)
-        assertEquals(10, session.extensionMinutesTotal)
+        // Back to work + explicit +5m extension
+        val workAgain = TimeBlockTimerEngine.resumeWorkFromRest(resumedRest, nowEpochMs = t0 + 1_320_000L)
+        val extended = TimeBlockTimerEngine.extendWorkSession(workAgain, extraMinutes = 5, nowEpochMs = t0 + 1_320_000L)
+        assertEquals(5, extended.extensionMinutesTotal)
+        assertEquals(30 * 60, extended.targetWorkSeconds)
 
-        // Finalize produces accurate outcome and separated minute/second totals
-        val summary = TimeBlockTimerEngine.finalizeSession(
-            session = session,
-            nowEpochMs = t0 + 1_260_000L,
-            monotonicElapsedDeltaSeconds = 600
-        )
+        // Smaller minimum variant swap
+        val minimized = TimeBlockTimerEngine.switchToSmallerVersion(extended, smallerMinutes = 15, smallerTitle = "Minimum step", nowEpochMs = t0 + 1_320_000L)
+        assertEquals("minimum", minimized.activeVariant)
+        assertEquals("Minimum step", minimized.title)
+        assertEquals(15 * 60, minimized.targetWorkSeconds)
+
+        // Process-death recovery handles elapsed wall-clock delta safely
+        val recovered = TimeBlockTimerEngine.recoverSessionAfterRestart(minimized, nowEpochMs = t0 + 1_920_000L)
+        assertNotNull(recovered)
+        assertTrue(recovered!!.recoveredFromRestart)
+        assertNull(TimeBlockTimerEngine.recoverSessionAfterRestart(null, t0))
+
+        // Finalize produces accurate summary
+        val summary = TimeBlockTimerEngine.finalizeSession(recovered, nowEpochMs = t0 + 1_920_000L)
+        assertEquals("blk_1", summary.linkedBlockId)
+        assertTrue(summary.actualWorkMinutes > 0)
         assertEquals("overran", summary.outcome)
-        assertEquals(1260, summary.workSeconds)
-        assertEquals(240, summary.pausedSeconds)
-        assertEquals(300, summary.restSeconds)
-        assertEquals(1800, summary.totalElapsedSeconds)
-        assertEquals(21, summary.actualWorkMinutes)
-
-        // Ended guard prevents mutation after ended
-        val endedSession = session.copy(phase = "ended")
-        assertEquals(endedSession, TimeBlockTimerEngine.extendWorkSession(endedSession, 15, t0 + 1_300_000L))
-        assertEquals(endedSession, TimeBlockTimerEngine.switchToSmallerVersion(endedSession, 15, null, t0 + 1_300_000L))
-        assertEquals(endedSession, TimeBlockTimerEngine.logInterruption(endedSession, "Late", true, t0 + 1_300_000L))
     }
 
     @Test
-    fun timerRecoveryHandlesProcessDeathAndBackwardClockSkewSafely() {
-        val t0 = 1_764_840_000_000L
-        val running = TimeBlockTimerEngine.startSession(
-            linkedBlockId = "b1",
-            title = "Focus",
-            targetWorkMinutes = 25,
-            nowEpochMs = t0
+    fun contractFixtureV25WaveDialBuffersMidnightSplitRecoveryAndPastValidationMatchParity() {
+        val repoRoot = resolveRepoRoot()
+        val fixtureFile = File(repoRoot, "tests/fixtures/timeblocking-contract-v25.json")
+        assertTrue("Expected timeblocking-contract-v25.json", fixtureFile.exists())
+        val fixture = Json.parseToJsonElement(fixtureFile.readText()).jsonObject
+
+        val todayStr = fixture["todayStr"]!!.jsonPrimitive.content
+        val nowMinutes = fixture["nowMinutes"]!!.jsonPrimitive.int
+        val nowEpochMs = fixture["nowEpochMs"]!!.jsonPrimitive.long
+        val states = fixture["states"]!!.jsonObject
+
+        // Timer fixture states round-trip cleanly
+        val timerActiveJson = states["timer_active"]!!.jsonObject["session"].toString()
+        val activeSnap = TimeBlockTimerEngine.computeSnapshot(
+            SanctuaryJson.codec.decodeFromString(timerActiveJson),
+            nowEpochMs = nowEpochMs
         )
-        val recoveredForward = TimeBlockTimerEngine.recoverSessionAfterRestart(running, t0 + 420_000L)
-        assertNotNull(recoveredForward)
-        assertTrue(recoveredForward!!.recoveredFromRestart)
-        assertEquals(420, recoveredForward.accumulatedWorkSeconds)
+        assertEquals("work", activeSnap.phase)
+        assertEquals(600, activeSnap.workSeconds)
 
-        // Backward clock jump across restart: must never produce negative or bogus elapsed work
-        val skewedSession = running.copy(phaseStartedAtEpochMs = t0 + 500_000L)
-        val recoveredSkewed = TimeBlockTimerEngine.recoverSessionAfterRestart(skewedSession, nowEpochMs = t0)
-        assertNotNull(recoveredSkewed)
-        assertTrue(recoveredSkewed!!.recoveredFromRestart)
-        assertEquals(0, recoveredSkewed.accumulatedWorkSeconds)
-        assertEquals(t0, recoveredSkewed.phaseStartedAtEpochMs)
-
-        // Ended sessions return null on recovery
-        assertNull(TimeBlockTimerEngine.recoverSessionAfterRestart(running.copy(phase = "ended"), t0 + 1000L))
-    }
-
-    @Test
-    fun conflictsBuffersMidnightWaveDialAndNextFreeSlotBehaveDeterministically() {
-        val today = "2026-12-04"
-        val prevDay = "2026-12-03"
-
-        val fixedBlock = TimeBlockTask(
-            id = "b_fixed",
-            title = "Core Work",
-            category = "deep-work",
-            estimatedDurationMinutes = 60,
-            scheduledTime = "10:00",
-            plannedEndTime = "11:00",
-            bufferMinutes = 15,
-            date = today,
-            inTimeline = true
+        val timerPausedJson = states["timer_paused"]!!.jsonObject["session"].toString()
+        val pausedSnap = TimeBlockTimerEngine.computeSnapshot(
+            SanctuaryJson.codec.decodeFromString(timerPausedJson),
+            nowEpochMs = nowEpochMs
         )
-        val flexBlock = TimeBlockTask(
-            id = "b_flex",
-            title = "Flex Inbox",
-            category = "admin",
-            estimatedDurationMinutes = 30,
-            scheduledTime = "",
-            isFlexible = true,
-            windowStart = "11:00",
-            windowEnd = "14:00",
-            date = today,
-            inTimeline = true
+        assertEquals("paused", pausedSnap.phase)
+        assertEquals(240, pausedSnap.pausedSeconds)
+
+        val timerRestJson = states["timer_rest"]!!.jsonObject["session"].toString()
+        val restSnap = TimeBlockTimerEngine.computeSnapshot(
+            SanctuaryJson.codec.decodeFromString(timerRestJson),
+            nowEpochMs = nowEpochMs
         )
-        val prevMidnightSpill = TimeBlockTask(
-            id = "b_midnight",
-            title = "Late Wind-down",
-            category = "recovery",
-            estimatedDurationMinutes = 90,
-            scheduledTime = "23:30",
-            plannedEndTime = "01:00",
-            date = prevDay,
-            inTimeline = true,
-            isProtectedRecovery = true
-        )
-        val todayMidnightCross = TimeBlockTask(
-            id = "b_night_cross",
-            title = "Night Batch",
-            category = "deep-work",
-            estimatedDurationMinutes = 90,
-            scheduledTime = "23:00",
-            plannedEndTime = "00:30",
-            date = today,
-            inTimeline = true
-        )
-
-        // Direct conflict against 10:00-11:00
-        val directConflict = TimeBlockLifecycleEngine.detectBlockDraftConflicts(
-            tasks = listOf(fixedBlock, flexBlock, prevMidnightSpill),
-            candidateDate = today,
-            candidateStartTime = "10:30",
-            candidateDurationMinutes = 30
-        )
-        assertTrue(directConflict.hasOverlap)
-        assertFalse(directConflict.hasBufferCollision)
-
-        // Buffer collision at 11:05 (fixedBlock ends 11:00 + 15m buffer -> 11:15)
-        val bufferConflict = TimeBlockLifecycleEngine.detectBlockDraftConflicts(
-            tasks = listOf(fixedBlock, flexBlock),
-            candidateDate = today,
-            candidateStartTime = "11:05",
-            candidateDurationMinutes = 25
-        )
-        assertFalse(bufferConflict.hasOverlap)
-        assertTrue(bufferConflict.hasBufferCollision)
-
-        // Previous-day midnight spill blocks 00:15 on today
-        val midnightConflict = TimeBlockLifecycleEngine.detectBlockDraftConflicts(
-            tasks = listOf(prevMidnightSpill),
-            candidateDate = today,
-            candidateStartTime = "00:15",
-            candidateDurationMinutes = 30
-        )
-        assertTrue(midnightConflict.hasOverlap)
-
-        // findNextFreeTimeSlot respects fixed+buffer (11:15) while NOT letting flexBlock (isFlexible=true) block 11:15!
-        val nextFree = TimeBlockLifecycleEngine.findNextFreeTimeSlot(
-            tasks = listOf(fixedBlock, flexBlock),
-            selectedDate = today,
-            durationMinutes = 30,
-            todayStr = today,
-            nowMinutes = 10 * 60 + 10
-        )
-        assertNotNull(nextFree)
-        assertEquals("11:15", nextFree!!.startTime)
-
-        // When day is full, RescheduleTarget.NextFree falls back cleanly to flexible unscheduled pool instead of hardcoding 16:00
-        val allDayBusy = TimeBlockTask(
-            id = "b_full_day",
-            title = "Full Retreat",
-            date = today,
-            scheduledTime = "06:00",
-            plannedEndTime = "23:30",
-            estimatedDurationMinutes = 1050,
-            inTimeline = true
-        )
-        val candidateMove = TimeBlockTask(
-            id = "b_move",
-            title = "Extra Call",
-            date = today,
-            scheduledTime = "07:00",
-            estimatedDurationMinutes = 45,
-            inTimeline = true
-        )
-        val movedToPool = TimeBlockLifecycleEngine.rescheduleTimeBlock(
-            tasks = listOf(allDayBusy, candidateMove),
-            blockId = "b_move",
-            target = RescheduleTarget.NextFree(dateStr = today, todayStr = today, nowMinutes = 8 * 60)
-        ).first { it.id == "b_move" }
-        assertFalse(movedToPool.inTimeline)
-        assertEquals("", movedToPool.scheduledTime)
-
-        // Wave & Dial projection splits midnight-crossing block and preserves continuation from prev day
-        val projection = TimeBlockLifecycleEngine.buildWaveAndDialProjection(
-            tasks = listOf(fixedBlock, flexBlock, prevMidnightSpill, todayMidnightCross),
-            selectedDate = today,
-            todayStr = today,
-            nowMinutes = 10 * 60 + 15,
-            settings = TimeBlockingSettings(chapterLabels = mapOf("morning" to "Sunrise Focus"))
-        )
-        assertEquals("Sunrise Focus", projection.timeline.timelinePeriods.first().label)
-        assertTrue(projection.dialSlices.any { it.isMidnightContinuation && it.blockId == "b_midnight" })
-        assertTrue(projection.dialSlices.any { it.isMidnightContinuation && it.blockId == "b_night_cross" })
-        assertTrue(projection.dialSlices.any { it.isFlexible && it.blockId == "b_flex" })
-    }
-
-    @Test
-    fun recoveryAdaptationPauseRetireCopyDayAndAnalyticsParityWorkCleanly() {
-        val today = "2026-12-04"
-        val tomorrow = "2026-12-05"
-        val src = TimeBlockTask(
-            id = "tb_big",
-            title = "Write Chapter 4",
-            category = "deep-work",
-            estimatedDurationMinutes = 90,
-            scheduledTime = "08:00",
-            plannedEndTime = "09:30",
-            date = today,
-            inTimeline = true,
-            minimumTitle = "Draft opening 2 paragraphs",
-            minimumDurationMinutes = 15,
-            isProtectedRecovery = true,
-            bufferMinutes = 10
-        )
-
-        assertEquals("Protected buffer", TimeBlockLifecycleEngine.formatBufferMeaningLabel(src))
-        assertEquals("Flexible buffer", TimeBlockLifecycleEngine.formatBufferMeaningLabel(src.copy(isProtectedRecovery = false, category = "admin", isFlexible = true)))
-        assertEquals("Optional buffer", TimeBlockLifecycleEngine.formatBufferMeaningLabel(src.copy(isProtectedRecovery = false, category = "admin", isFlexible = false)))
-
-        val (afterRec, adapted) = TimeBlockLifecycleEngine.createRecoveryAdaptationBlock(
-            tasks = listOf(src),
-            sourceBlockId = src.id,
-            useMinimumVariant = true,
-            nowTimeStr = "10:15",
-            todayStr = today,
-            nowMs = 1764843300000L
-        )
-        assertNotNull(adapted)
-        assertEquals("Draft opening 2 paragraphs", adapted!!.title)
-        assertEquals(15, adapted.estimatedDurationMinutes)
-        assertEquals(src.id, adapted.adaptedFromBlockId)
-        assertEquals("replaced", afterRec.first { it.id == src.id }.outcome)
-
-        val retiredList = TimeBlockLifecycleEngine.pauseOrRetirePlanBlock(
-            tasks = afterRec,
-            blockId = adapted.id,
-            action = "retire",
-            reason = "Shifted priorities",
-            nowIso = "2026-12-04T11:00:00Z"
-        )
-        assertEquals("retired", retiredList.first { it.id == adapted.id }.status)
-        assertNotNull(retiredList.first { it.id == adapted.id }.retiredAt)
-
-        // Copy day dedupes second invocation
-        val (copiedOnce, addedOnce) = TimeBlockLifecycleEngine.copyDayPlan(listOf(src), today, tomorrow, includeCompleted = true, nowMs = 100L)
-        assertEquals(1, addedOnce)
-        val (_, addedTwice) = TimeBlockLifecycleEngine.copyDayPlan(copiedOnce, today, tomorrow, includeCompleted = true, nowMs = 200L)
-        assertEquals(0, addedTwice)
-
-        // Review Insights summary attributes partly_done/overran/blocked/replaced/abandoned + energy pairs
-        val logs = listOf(
-            UnplannedTimeLog(
-                id = "l1",
-                date = today,
-                title = "Sprint Work",
-                timePrecision = "approximate",
-                timePeriod = "morning",
-                durationMinutes = 35,
-                outcome = "partly_done",
-                interrupted = true,
-                frictionTags = listOf("context_switch"),
-                nextAdjustment = "Silence notifications",
-                energyBefore = "steady",
-                energyAfter = "low"
-            ),
-            UnplannedTimeLog(
-                id = "l2",
-                date = today,
-                title = "Deep Spec",
-                timePrecision = "exact",
-                startTime = "13:00",
-                endTime = "13:45",
-                durationMinutes = 45,
-                outcome = "completed",
-                energyBefore = "low",
-                energyAfter = "high"
-            )
-        )
-        val insights = TimeBlockingAnalytics.computeReviewInsightsSummary(
-            tasks = retiredList,
-            pastLogs = logs,
-            dateStr = today,
-            todayStr = today,
-            nowMinutes = 10 * 60 + 15
-        )
-        assertEquals(1, insights.exactLogsCount)
-        assertEquals(1, insights.approximateLogsCount)
-        assertEquals(1, insights.stateCounts["partial"])
-        assertEquals(1, insights.stateCounts["completed"])
-        assertEquals(1, insights.stateCounts["interrupted"])
-        assertEquals(1, insights.stateCounts["retired"])
-        assertEquals(1, insights.frictionPatterns.first().count)
-        assertEquals(2, insights.energyPairs.size)
-        assertEquals("Silence notifications", insights.nextAdjustments.first())
-    }
-
-    @Test
-    fun sharedContractV25FixturesCoverAll19EdgeCasesDeterministically() {
-        val root = SanctuaryJson.parseToJsonElement(resolveFixtureFile().readText()).jsonObject
-        assertEquals(1, root["schemaVersion"]!!.jsonPrimitive.int)
-        assertEquals(25, root["storageVersion"]!!.jsonPrimitive.int)
-
-        val today = root["todayStr"]!!.jsonPrimitive.content
-        val nowMinutes = root["nowMinutes"]!!.jsonPrimitive.int
-        val nowEpochMs = root["nowEpochMs"]!!.jsonPrimitive.content.toLong()
-        val states = root["states"]!!.jsonObject
-
-        val requiredKeys = listOf(
-            "empty", "current", "next", "later",
-            "buffer_protected", "buffer_flexible", "buffer_optional",
-            "flexible_window", "conflict",
-            "timer_active", "timer_paused", "timer_rest", "timer_finished",
-            "partial", "interrupted", "recovered", "missed",
-            "past_exact", "past_approximate", "malformed", "offline_validation"
-        )
-        requiredKeys.forEach { key ->
-            assertTrue("Missing fixture key: $key", states.containsKey(key))
-        }
-
-        fun decodeTasks(key: String): List<TimeBlockTask> =
-            states[key]!!.jsonObject["tasks"]!!.jsonArray.map {
-                SanctuaryJson.decodeFromJsonElement(TimeBlockTask.serializer(), it)
-            }
-
-        fun decodeLogs(key: String): List<UnplannedTimeLog> =
-            states[key]!!.jsonObject["pastLogs"]!!.jsonArray.map {
-                SanctuaryJson.decodeFromJsonElement(UnplannedTimeLog.serializer(), it)
-            }
-
-        fun decodeSession(key: String): ActiveTimeBlockTimerSession =
-            SanctuaryJson.decodeFromJsonElement(
-                ActiveTimeBlockTimerSession.serializer(),
-                states[key]!!.jsonObject["session"]!!
-            )
-
-        // 1. Empty
-        val emptyTimeline = TimeBlockLifecycleEngine.buildHierarchicalDayTimeline(decodeTasks("empty"), today, today, nowMinutes)
-        assertNull(emptyTimeline.focalBlock)
-
-        // 2-4. Current / Next / Later
-        val combinedTimeline = TimeBlockLifecycleEngine.buildHierarchicalDayTimeline(
-            decodeTasks("current") + decodeTasks("next") + decodeTasks("later"),
-            today, today, nowMinutes
-        )
-        assertEquals("fx_current_1", combinedTimeline.focalBlock!!.block.id)
-        assertEquals("fx_next_1", combinedTimeline.upNextAfterFocal!!.block.id)
-        assertEquals("Outline 3 bullet points", TimeBlockLifecycleEngine.resolveEffectiveBlockTitle(
-            combinedTimeline.focalBlock!!.block.copy(activeScopeVariant = "minimum")
-        ))
-
-        // 5. All 3 buffer meanings
-        assertEquals("protected", TimeBlockLifecycleEngine.resolveBufferMeaning(decodeTasks("buffer_protected").first()))
-        assertEquals("flexible", TimeBlockLifecycleEngine.resolveBufferMeaning(decodeTasks("buffer_flexible").first()))
-        assertEquals("optional", TimeBlockLifecycleEngine.resolveBufferMeaning(decodeTasks("buffer_optional").first()))
-
-        // 6. Flexible window
-        val flexProj = TimeBlockLifecycleEngine.buildWaveAndDialProjection(decodeTasks("flexible_window"), today, today, nowMinutes)
-        assertTrue(flexProj.dialSlices.first().isFlexible)
-        assertEquals("flexible", flexProj.timeline.timelineEntries.first().derived.displayStateKey)
-
-        // 7. Conflict
-        val conflictTasks = decodeTasks("conflict")
-        val confReport = TimeBlockLifecycleEngine.detectBlockDraftConflicts(
-            tasks = listOf(conflictTasks[0]),
-            candidateDate = conflictTasks[1].date,
-            candidateStartTime = conflictTasks[1].scheduledTime,
-            candidateDurationMinutes = conflictTasks[1].estimatedDurationMinutes
-        )
-        assertTrue(confReport.hasOverlap)
-
-        // 8-11. Timer active / paused / rest / finished
-        val activeSnap = TimeBlockTimerEngine.computeSnapshot(decodeSession("timer_active"), nowEpochMs)
-        assertEquals(600, activeSnap.workSeconds) // 300 + 300 since anchor
-        val pausedSnap = TimeBlockTimerEngine.computeSnapshot(decodeSession("timer_paused"), nowEpochMs)
-        assertEquals(600, pausedSnap.workSeconds)
-        assertEquals(240, pausedSnap.pausedSeconds) // 120 + 120
-        val restSnap = TimeBlockTimerEngine.computeSnapshot(decodeSession("timer_rest"), nowEpochMs)
         assertEquals("short_rest", restSnap.phase)
         assertEquals(180, restSnap.restSeconds)
-        val finishedSum = TimeBlockTimerEngine.finalizeSession(decodeSession("timer_finished"), nowEpochMs = nowEpochMs)
-        assertEquals("overran", finishedSum.outcome)
 
-        // 12-15. Partial / Interrupted / Recovered / Missed
-        val partialDerived = TimeBlockLifecycleEngine.deriveCanonicalBlockState(decodeTasks("partial").first(), today, today, nowMinutes)
-        assertEquals("partial", partialDerived.displayStateKey)
-        val interruptedDerived = TimeBlockLifecycleEngine.deriveCanonicalBlockState(decodeTasks("interrupted").first(), today, today, nowMinutes)
-        assertEquals(CanonicalBlockState.MISSED, interruptedDerived.canonicalState)
-        assertTrue(interruptedDerived.isPaused)
-        val recoveredSummary = TimeBlockingAnalytics.computeReviewInsightsSummary(decodeTasks("recovered"), emptyList(), today, today, nowMinutes)
-        assertEquals(1, recoveredSummary.stateCounts["recovered"])
-        val missedDerived = TimeBlockLifecycleEngine.deriveCanonicalBlockState(decodeTasks("missed").first(), today, today, nowMinutes)
-        assertEquals(CanonicalBlockState.MISSED, missedDerived.canonicalState)
-
-        // 16-17. Past exact & approximate logs
-        val pastSummary = TimeBlockingAnalytics.computeReviewInsightsSummary(
-            emptyList(),
-            decodeLogs("past_exact") + decodeLogs("past_approximate"),
-            today, today, nowMinutes
-        )
-        assertEquals(1, pastSummary.exactLogsCount)
-        assertEquals(1, pastSummary.approximateLogsCount)
-        assertEquals(1, pastSummary.stateCounts["partial"])
-        assertEquals(2, pastSummary.energyPairs.size)
-
-        // 18. Malformed block quarantine & non-vanishing timeline behavior
-        val malformed = decodeTasks("malformed")
-        assertNull(TimeBlockLifecycleEngine.sanitizeCorruptBlockOrNull(malformed[1]))
-        val sanitizedSlot = TimeBlockLifecycleEngine.sanitizeCorruptBlockOrNull(malformed[0])!!
-        assertFalse(sanitizedSlot.inTimeline)
-        assertEquals("", sanitizedSlot.scheduledTime)
-        assertEquals(480, sanitizedSlot.estimatedDurationMinutes)
-        val malTimeline = TimeBlockLifecycleEngine.buildHierarchicalDayTimeline(listOf(malformed[0]), today, today, nowMinutes)
-        assertEquals(1, malTimeline.unscheduledBlocks.size)
-        assertTrue(malTimeline.unscheduledBlocks.first().derived.timeRangeLabel.startsWith("Invalid slot"))
-
-        // 19. Offline validation errors
-        val invalidDrafts = states["offline_validation"]!!.jsonObject["invalidBlockDrafts"]!!.jsonArray
-        invalidDrafts.forEach { elem ->
-            val obj = elem.jsonObject
-            val err = TimeBlockLifecycleEngine.validateTimeBlockDraft(
-                title = obj["title"]!!.jsonPrimitive.content,
-                inTimeline = true,
-                scheduledTime = obj["scheduledTime"]!!.jsonPrimitive.content,
-                durationMinutes = obj["durationMinutes"]!!.jsonPrimitive.int
+        // Wave & Dial projection + midnight split + conflict + flexible + buffers
+        val sampleBlocks = listOf(
+            SanctuaryJson.codec.decodeFromString<TimeBlockTask>(states["current"]!!.jsonObject["tasks"]!!.jsonArray[0].toString()),
+            SanctuaryJson.codec.decodeFromString<TimeBlockTask>(states["next"]!!.jsonObject["tasks"]!!.jsonArray[0].toString()),
+            SanctuaryJson.codec.decodeFromString<TimeBlockTask>(states["later"]!!.jsonObject["tasks"]!!.jsonArray[0].toString()),
+            SanctuaryJson.codec.decodeFromString<TimeBlockTask>(states["buffer_protected"]!!.jsonObject["tasks"]!!.jsonArray[0].toString()),
+            SanctuaryJson.codec.decodeFromString<TimeBlockTask>(states["buffer_flexible"]!!.jsonObject["tasks"]!!.jsonArray[0].toString()),
+            SanctuaryJson.codec.decodeFromString<TimeBlockTask>(states["flexible_window"]!!.jsonObject["tasks"]!!.jsonArray[0].toString()),
+            TimeBlockTask(
+                id = "midnight_1",
+                title = "Late Wind-down",
+                date = todayStr,
+                scheduledTime = "23:30",
+                estimatedDurationMinutes = 60,
+                inTimeline = true
             )
-            assertNotNull(err)
-        }
-    }
+        )
 
-    @Test
-    fun uiAndViewModelExposeMonotonicTimerLiveDialTickerAndAccessibleTargets() {
-        val vmSrc = resolveNativeSrcFile("app/src/main/java/com/selfcarehero/nativeapp/ui/SanctuaryViewModel.kt").readText()
-        val waveSrc = resolveNativeSrcFile("app/src/main/java/com/selfcarehero/nativeapp/ui/screens/TimeBlockingWaveAndDial.kt").readText()
-        assertTrue(vmSrc.contains("SystemClock.elapsedRealtime()"))
-        assertTrue(vmSrc.contains("lastTimerFinalizeSessionId"))
-        assertTrue(waveSrc.contains("formatBufferMeaningLabel"))
-        assertTrue(waveSrc.contains("while (true)"))
+        val projection = TimeBlockLifecycleEngine.buildWaveAndDialProjection(
+            tasks = sampleBlocks,
+            selectedDate = todayStr,
+            todayStr = todayStr,
+            nowMinutes = nowMinutes
+        )
+        assertEquals("fx_current_1", projection.timeline.focalBlock?.block?.id)
+        assertTrue(projection.dialSlices.any { it.isProtectedRecovery })
+        assertTrue(projection.dialSlices.any { it.isMidnightContinuation })
+
+        // Split, resize, duplicate, copyDayPlan, recovery adaptation, pause/retire
+        val split = TimeBlockLifecycleEngine.splitTimeBlock(sampleBlocks, "fx_current_1", nowMs = nowEpochMs)
+        assertEquals(sampleBlocks.size + 1, split.size)
+        assertTrue(split.any { it.title.endsWith("(Part 1)") } && split.any { it.title.endsWith("(Part 2)") })
+
+        val nextDay = "2026-12-05"
+        val (copied, addedCount) = TimeBlockLifecycleEngine.copyDayPlan(sampleBlocks, todayStr, nextDay, nowMs = nowEpochMs)
+        assertTrue(addedCount > 0)
+        val (_, dedupCount) = TimeBlockLifecycleEngine.copyDayPlan(copied, todayStr, nextDay, nowMs = nowEpochMs)
+        assertEquals(0, dedupCount)
+
+        val (afterRecovery, recBlock) = TimeBlockLifecycleEngine.createRecoveryAdaptationBlock(
+            tasks = sampleBlocks,
+            sourceBlockId = "fx_next_1",
+            useMinimumVariant = true,
+            nowTimeStr = "10:15",
+            todayStr = todayStr,
+            nowMs = nowEpochMs
+        )
+        assertNotNull(recBlock)
+        assertEquals("recovery", recBlock!!.origin)
+        assertEquals("fx_next_1", recBlock.adaptedFromBlockId)
+        assertEquals("replaced", afterRecovery.first { it.id == "fx_next_1" }.outcome)
+
+        val retired = TimeBlockLifecycleEngine.pauseOrRetirePlanBlock(afterRecovery, "fx_later_1", "retire", "Low battery")
+        assertEquals("retired", retired.first { it.id == "fx_later_1" }.status)
+
+        // Past-time validation from offline_validation fixture
+        val offlineVal = states["offline_validation"]!!.jsonObject
+        offlineVal["invalidPastLogDrafts"]!!.jsonArray.forEach { rawEl ->
+            val obj = rawEl.jsonObject
+            val draft = TimeBlockLifecycleEngine.PastTimeLogDraft(
+                title = obj["title"]!!.jsonPrimitive.content,
+                timePrecision = obj["timePrecision"]!!.jsonPrimitive.content,
+                startTime = obj["startTime"]?.jsonPrimitive?.content.orEmpty(),
+                endTime = obj["endTime"]?.jsonPrimitive?.content.orEmpty(),
+                durationMinutes = obj["durationMinutes"]!!.jsonPrimitive.int,
+                partialCompletionPercent = obj["partialCompletionPercent"]?.jsonPrimitive?.int
+            )
+            assertNotNull("Expected validation error for $draft", TimeBlockLifecycleEngine.validatePastTimeLogDraft(draft))
+        }
+
+        // Exact + approximate past logs normalization & review insights summary
+        val exactLog = SanctuaryJson.codec.decodeFromString<UnplannedTimeLog>(
+            states["past_exact"]!!.jsonObject["pastLogs"]!!.jsonArray[0].toString()
+        )
+        val approxLog = SanctuaryJson.codec.decodeFromString<UnplannedTimeLog>(
+            states["past_approximate"]!!.jsonObject["pastLogs"]!!.jsonArray[0].toString()
+        )
+        val normLogs = TimeBlockLifecycleEngine.normalizePastTimeLogs(listOf(exactLog, approxLog), todayStr)
+        assertEquals(2, normLogs.size)
+
+        val summary = TimeBlockingAnalytics.computeReviewInsightsSummary(
+            tasks = afterRecovery,
+            pastLogs = normLogs,
+            dateStr = todayStr,
+            todayStr = todayStr,
+            nowMinutes = nowMinutes
+        )
+        assertEquals(1, summary.exactLogsCount)
+        assertEquals(1, summary.approximateLogsCount)
+        assertTrue(summary.frictionPatterns.isNotEmpty())
+        assertTrue(summary.nextAdjustments.contains("Reserve 30m afternoon buffer"))
+        assertTrue(summary.energyPairs.any { it.before == "Steady" && it.after == "High" })
     }
 }

@@ -7,7 +7,8 @@ import {
   collectCrossAppBlockIdeas,
   formatMinutesReadable,
   evaluateCognitiveLoad,
-  resolveUnplannedIntervalOrNull
+  resolveUnplannedIntervalOrNull,
+  computeReviewInsightsSummary
 } from '../src/utils/timeBlockingAnalytics';
 import {
   DEFAULT_CATEGORY_REGISTRY,
@@ -19,6 +20,31 @@ import {
   upsertPastTimeLog,
   resolvePastTimeLinkStatus
 } from '../src/utils/timeBlockingEngine';
+import {
+  buildWaveAndDialProjection,
+  detectBlockDraftConflicts,
+  resizeTimeBlock,
+  splitTimeBlock,
+  duplicateTimeBlock,
+  combineAdjacentBlocks,
+  copyDayPlan,
+  createRecoveryAdaptationBlock,
+  pauseOrRetirePlanBlock,
+  formatEnergyCheckInLabel,
+} from '../src/utils/timeBlockLifecycle';
+import {
+  startTimerSession,
+  pauseTimerSession,
+  resumeTimerSession,
+  startRestPhase,
+  resumeWorkFromRest,
+  extendWorkSession,
+  switchToSmallerVersion,
+  logTimerInterruption,
+  recoverTimerSessionAfterRestart,
+  computeTimerSnapshot,
+  finalizeTimerSession,
+} from '../src/utils/focusSessionEngine';
 import { SeedData } from '../src/data/seedData';
 import { storagePersistence, STORAGE_VERSION } from '../src/services/storagePersistence';
 import type { TimeBlockTask, UnplannedTimeLog } from '../src/types';
@@ -378,5 +404,311 @@ describe('Time Blocking Overhaul: Analytics, Overlap Math & Settings Persistence
     assert.equal(once.unplannedTimeLogs?.[0].durationMinutes, 30);
     assert.equal(normalizePastTimeLogs([], dateStr).length, 0);
   });
+
+  it('8. buildWaveAndDialProjection groups chapters, splits midnight-crossing slices, and computes active countdown', () => {
+    const prevDate = '2026-11-22';
+    const tasks: TimeBlockTask[] = [
+      {
+        id: 'tb_midnight_prev',
+        title: 'Late Release Monitor',
+        category: 'deep-work',
+        estimatedDurationMinutes: 120,
+        actualDurationMinutes: 120,
+        scheduledTime: '23:00',
+        plannedEndTime: '01:00',
+        date: prevDate,
+        inTimeline: true,
+        status: 'planned',
+      },
+      {
+        id: 'tb_active_now',
+        title: 'Morning Writing Sprint',
+        category: 'deep-work',
+        estimatedDurationMinutes: 60,
+        actualDurationMinutes: 60,
+        scheduledTime: '09:00',
+        plannedEndTime: '10:00',
+        date: dateStr,
+        inTimeline: true,
+        status: 'inProgress',
+        bufferMinutes: 10,
+      },
+      {
+        id: 'tb_flex_afternoon',
+        title: 'Flexible Reading Window',
+        category: 'learning',
+        estimatedDurationMinutes: 45,
+        actualDurationMinutes: 45,
+        scheduledTime: '',
+        windowStart: '14:00',
+        windowEnd: '17:00',
+        date: dateStr,
+        inTimeline: true,
+        isFlexible: true,
+        status: 'planned',
+      },
+    ];
+
+    const proj = buildWaveAndDialProjection(tasks, {
+      selectedDate: dateStr,
+      todayStr: dateStr,
+      nowMinutes: 9 * 60 + 20, // 09:20 -> 40m left of 60m active
+    });
+
+    assert.equal(proj.timeline.timelinePeriods.length, 2); // morning + afternoon
+    assert.equal(proj.timeline.timelinePeriods[0].key, 'morning');
+    assert.equal(proj.timeline.timelinePeriods[1].key, 'afternoon');
+    assert.equal(proj.activeCountdownLabel, '40m left of 60m');
+
+    const contSlice = proj.dialSlices.find(s => s.isMidnightContinuation && s.blockId === 'tb_midnight_prev');
+    assert.ok(contSlice, 'Previous day 23:00-01:00 block must spill 00:00-01:00 slice into selected date');
+    assert.equal(contSlice.startMinuteInDay, 0);
+    assert.equal(contSlice.endMinuteInDay, 60);
+
+    const flexSlice = proj.dialSlices.find(s => s.blockId === 'tb_flex_afternoon');
+    assert.ok(flexSlice);
+    assert.equal(flexSlice.isFlexible, true);
+  });
+
+  it('9. detectBlockDraftConflicts detects direct overlap and transition buffer collisions cleanly', () => {
+    const existing: TimeBlockTask[] = [
+      {
+        id: 'tb_focus',
+        title: 'Core Architecture',
+        category: 'deep-work',
+        estimatedDurationMinutes: 60,
+        actualDurationMinutes: 60,
+        scheduledTime: '09:00',
+        plannedEndTime: '10:00',
+        bufferMinutes: 15, // buffer protects 10:00..10:15
+        date: dateStr,
+        inTimeline: true,
+      },
+    ];
+
+    const directHit = detectBlockDraftConflicts(existing, dateStr, '09:30', 45, 0);
+    assert.equal(directHit.hasOverlap, true);
+    assert.equal(directHit.directConflicts.length, 1);
+    assert.ok(directHit.explanation.includes('Overlaps Core Architecture'));
+
+    const bufferHit = detectBlockDraftConflicts(existing, dateStr, '10:05', 30, 0);
+    assert.equal(bufferHit.hasOverlap, false);
+    assert.equal(bufferHit.hasBufferCollision, true);
+    assert.equal(bufferHit.bufferConflicts.length, 1);
+    assert.ok(bufferHit.explanation.includes('Touches transition buffer'));
+
+    const clearSlot = detectBlockDraftConflicts(existing, dateStr, '10:20', 30, 5);
+    assert.equal(clearSlot.hasOverlap, false);
+    assert.equal(clearSlot.hasBufferCollision, false);
+  });
+
+  it('10. Lifecycle mutations handle resize, split, duplicate, combine, copyDayPlan, recovery, pause, and retire', () => {
+    const base: TimeBlockTask[] = [
+      {
+        id: 'tb_a',
+        title: 'Design Spec',
+        category: 'deep-work',
+        estimatedDurationMinutes: 60,
+        actualDurationMinutes: 60,
+        scheduledTime: '09:00',
+        plannedEndTime: '10:00',
+        date: dateStr,
+        inTimeline: true,
+        status: 'planned',
+        minimumTitle: 'Outline 3 headings',
+        minimumDurationMinutes: 15,
+      },
+    ];
+
+    const resized = resizeTimeBlock(base, 'tb_a', 90);
+    assert.equal(resized[0].estimatedDurationMinutes, 90);
+    assert.equal(resized[0].plannedEndTime, '10:30');
+
+    const splitList = splitTimeBlock(resized, 'tb_a', 1700000000000);
+    assert.equal(splitList.length, 2);
+    assert.equal(splitList[0].title, 'Design Spec (Part 1)');
+    assert.equal(splitList[0].estimatedDurationMinutes, 45);
+    assert.equal(splitList[0].plannedEndTime, '09:45');
+    assert.equal(splitList[1].title, 'Design Spec (Part 2)');
+    assert.equal(splitList[1].scheduledTime, '09:45');
+    assert.equal(splitList[1].estimatedDurationMinutes, 45);
+
+    const combined = combineAdjacentBlocks(splitList, splitList[0].id, splitList[1].id);
+    assert.equal(combined.length, 1);
+    assert.equal(combined[0].estimatedDurationMinutes, 90);
+
+    const withDup = duplicateTimeBlock(combined, 'tb_a', '2026-11-24', 1700000000100);
+    assert.equal(withDup.length, 2);
+    assert.equal(withDup.filter(t => t.date === '2026-11-24').length, 1);
+
+    const copied = copyDayPlan(combined, dateStr, '2026-11-25', true, 1700000000200);
+    assert.equal(copied.copiedCount, 1);
+    assert.equal(copied.tasks.filter(t => t.date === '2026-11-25').length, 1);
+
+    const rec = createRecoveryAdaptationBlock(base, 'tb_a', {
+      useMinimumVariant: true,
+      nowTimeStr: '11:00',
+      todayStr: dateStr,
+      nowMs: 1700000000300,
+    });
+    assert.ok(rec.adapted);
+    assert.equal(rec.adapted.title, 'Outline 3 headings');
+    assert.equal(rec.adapted.estimatedDurationMinutes, 15);
+    assert.equal(rec.adapted.outcome, 'recovered');
+    assert.equal(rec.tasks.find(t => t.id === 'tb_a')?.outcome, 'replaced');
+
+    const paused = pauseOrRetirePlanBlock(base, 'tb_a', 'pause', 'Low energy today');
+    assert.equal(paused[0].status, 'paused');
+    assert.equal(paused[0].inTimeline, false);
+
+    const retired = pauseOrRetirePlanBlock(paused, 'tb_a', 'retire', 'No longer needed', '2026-11-23T18:00:00Z');
+    assert.equal(retired[0].status, 'retired');
+    assert.equal(retired[0].retiredAt, '2026-11-23T18:00:00Z');
+  });
+
+  it('11. Persisted epoch timer excludes paused seconds from work, tracks rest/interruptions, and recovers across restart', () => {
+    const t0 = 1_700_000_000_000;
+    let session = startTimerSession({
+      linkedBlockId: 'tb_1',
+      title: 'Deep Focus',
+      targetWorkMinutes: 30,
+      shortRestMinutes: 5,
+      nowEpochMs: t0,
+    });
+
+    // Work 10m (600s)
+    session = pauseTimerSession(session, t0 + 600_000);
+    assert.equal(session.phase, 'paused');
+    assert.equal(session.accumulatedWorkSeconds, 600);
+
+    // Pause 5m (300s) -> must NOT count toward workSeconds
+    session = resumeTimerSession(session, t0 + 900_000);
+    assert.equal(session.phase, 'work');
+    assert.equal(session.accumulatedPausedSeconds, 300);
+
+    // Rest 3m (180s) after another 2m (120s) work
+    session = startRestPhase(session, 'short_rest', 5, t0 + 1_020_000);
+    assert.equal(session.accumulatedWorkSeconds, 720);
+    assert.equal(session.phase, 'short_rest');
+
+    session = resumeWorkFromRest(session, t0 + 1_200_000);
+    assert.equal(session.accumulatedRestSeconds, 180);
+    assert.equal(session.phase, 'work');
+
+    // Extend +5m, log 1 interruption (pauses), resume, switch to 15m smaller version, simulate restart recovery
+    session = extendWorkSession(session, 5, t0 + 1_200_000);
+    assert.equal(session.extensionMinutesTotal, 5);
+    session = logTimerInterruption(session, 'Doorbell', true, t0 + 1_260_000); // +60s work -> 780s total
+    assert.equal(session.interruptionsCount, 1);
+    assert.equal(session.phase, 'paused');
+
+    // Simulated restart 120s later while paused
+    const recovered = recoverTimerSessionAfterRestart(session, t0 + 1_380_000);
+    assert.ok(recovered);
+    assert.equal(recovered.recoveredFromRestart, true);
+    const snap = computeTimerSnapshot(recovered, t0 + 1_380_000);
+    assert.equal(snap.workSeconds, 780);
+    assert.equal(snap.pausedSeconds, 420); // 300 + 120 paused
+    assert.equal(snap.restSeconds, 180);
+
+    const smaller = switchToSmallerVersion(recovered, 15, 'Core 15m Win', t0 + 1_380_000);
+    assert.equal(smaller.activeVariant, 'minimum');
+    assert.equal(smaller.targetWorkSeconds, 15 * 60);
+
+    const finalized = finalizeTimerSession(smaller, {
+      outcomeOverride: 'completed',
+      nowEpochMs: t0 + 1_500_000, // +120s more work -> 900s = 15m
+    });
+    assert.equal(finalized.actualWorkMinutes, 15);
+    assert.equal(finalized.workSeconds, 900);
+    assert.equal(finalized.pausedSeconds, 420);
+    assert.equal(finalized.restSeconds, 180);
+    assert.equal(finalized.interruptionsCount, 1);
+    assert.equal(finalized.outcome, 'completed');
+  });
+
+  it('12. computeReviewInsightsSummary aggregates state counts, friction patterns, adjustments, and energy before/after pairs', () => {
+    const blocks: TimeBlockTask[] = [
+      {
+        id: 'tb_done',
+        title: 'Write Spec',
+        category: 'deep-work',
+        estimatedDurationMinutes: 45,
+        scheduledTime: '09:00',
+        date: dateStr,
+        inTimeline: true,
+        completed: true,
+        status: 'done',
+        outcome: 'completed',
+      },
+      {
+        id: 'tb_rec',
+        title: 'Write Spec (Minimum step)',
+        category: 'deep-work',
+        estimatedDurationMinutes: 15,
+        scheduledTime: '11:00',
+        date: dateStr,
+        inTimeline: true,
+        completed: true,
+        status: 'done',
+        outcome: 'recovered',
+        origin: 'recovery',
+        adaptedFromBlockId: 'tb_orig',
+      },
+    ];
+
+    const pastLogs: UnplannedTimeLog[] = [
+      {
+        id: 'log_1',
+        date: dateStr,
+        startTime: '13:00',
+        endTime: '13:30',
+        timePrecision: 'exact',
+        durationMinutes: 30,
+        title: 'Unexpected deploy check',
+        category: 'admin',
+        outcome: 'partly_done',
+        interrupted: true,
+        frictionTags: ['urgent_request', 'context_switch'],
+        nextAdjustment: 'Batch deploy checks at 16:00',
+        energyBefore: 'steady',
+        energyAfter: 'low',
+        createdAt: '2026-11-23T13:35:00Z',
+      },
+      {
+        id: 'log_2',
+        date: dateStr,
+        startTime: '',
+        endTime: '',
+        timePrecision: 'approximate',
+        timePeriod: 'evening',
+        durationMinutes: 25,
+        title: 'Wind-down reading',
+        category: 'learning',
+        outcome: 'completed',
+        frictionTags: ['context_switch'],
+        energyBefore: 'low',
+        energyAfter: 'steady',
+        createdAt: '2026-11-23T21:00:00Z',
+      },
+    ];
+
+    const summary = computeReviewInsightsSummary(blocks, pastLogs, dateStr, dateStr, 15 * 60);
+    assert.equal(summary.exactLogsCount, 1);
+    assert.equal(summary.approximateLogsCount, 1);
+    assert.equal(summary.stateCounts.completed, 2); // 1 block + 1 log
+    assert.equal(summary.stateCounts.recovered, 1);
+    assert.equal(summary.stateCounts.partial, 1);
+    assert.equal(summary.stateCounts.interrupted, 1);
+    assert.equal(summary.frictionPatterns[0].tag, 'context_switch');
+    assert.equal(summary.frictionPatterns[0].count, 2);
+    assert.equal(summary.recoveryDecisions.length, 1);
+    assert.deepEqual(summary.nextAdjustments, ['Batch deploy checks at 16:00']);
+    assert.equal(summary.energyPairs.length, 2);
+    assert.equal(summary.energyPairs[0].before, 'Steady');
+    assert.equal(summary.energyPairs[0].after, 'Low');
+    assert.equal(formatEnergyCheckInLabel('prefer_not_to_say'), 'Prefer not to say');
+  });
 });
+
 

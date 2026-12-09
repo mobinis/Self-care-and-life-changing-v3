@@ -6,6 +6,7 @@ import {
   parseTimeMinutes,
   sortTimeBlockTasksChronologically,
 } from './timeBlockingEngine';
+export { formatEnergyCheckInLabel } from './timeBlockingAnalytics';
 
 export type CanonicalBlockState =
   | 'scheduled'
@@ -1295,17 +1296,35 @@ export function detectBlockDraftConflicts(
   };
 }
 
+export interface WaveDialProjectionOptions {
+  selectedDate?: string;
+  todayStr?: string;
+  nowMinutes?: number;
+  lowEnergyMode?: boolean;
+  settings?: TimeBlockingSettings | null;
+  categoryMap?: Record<string, CategoryTag>;
+}
+
 export function buildWaveAndDialProjection(
   tasks: TimeBlockTask[],
   selectedDate: string,
-  options: {
-    todayStr?: string;
-    nowMinutes?: number;
-    lowEnergyMode?: boolean;
-    settings?: TimeBlockingSettings | null;
-    categoryMap?: Record<string, CategoryTag>;
-  } = {}
+  options?: WaveDialProjectionOptions
+): WaveDialDayProjection;
+export function buildWaveAndDialProjection(
+  tasks: TimeBlockTask[],
+  options: WaveDialProjectionOptions & { selectedDate: string }
+): WaveDialDayProjection;
+export function buildWaveAndDialProjection(
+  tasks: TimeBlockTask[],
+  selectedDateOrOptions: string | (WaveDialProjectionOptions & { selectedDate: string }),
+  maybeOptions: WaveDialProjectionOptions = {}
 ): WaveDialDayProjection {
+  const selectedDate =
+    typeof selectedDateOrOptions === 'string'
+      ? selectedDateOrOptions
+      : selectedDateOrOptions.selectedDate;
+  const options =
+    typeof selectedDateOrOptions === 'string' ? maybeOptions : selectedDateOrOptions;
   const todayStr = options.todayStr || DateUtils.todayStr();
   const nowMinutes =
     typeof options.nowMinutes === 'number'
@@ -1554,14 +1573,89 @@ export function duplicateTimeBlock(
   return sortTimeBlockTasksChronologically([...tasks, dup]);
 }
 
+export function splitTimeBlock(
+  tasks: TimeBlockTask[],
+  blockId: string,
+  nowMs: number = Date.now()
+): TimeBlockTask[] {
+  const source = tasks.find(t => t.id === blockId);
+  if (!source) return tasks;
+  const totalDur = getBlockDurationMinutes(source);
+  if (totalDur < 10) return tasks;
+
+  const rawHalf = Math.floor(totalDur / 2);
+  const firstDur = Math.max(5, Math.min(totalDur - 5, Math.floor((rawHalf + 2) / 5) * 5));
+  const secondDur = totalDur - firstDur;
+
+  const hasExactSlot = Boolean(source.inTimeline && !source.isFlexible && isValidHHMM(source.scheduledTime));
+  const firstEnd = hasExactSlot ? calculateEndTime(source.scheduledTime, firstDur) : source.plannedEndTime;
+  const secondStart = hasExactSlot ? firstEnd || '' : source.scheduledTime;
+  const secondEnd = hasExactSlot ? calculateEndTime(secondStart, secondDur) : source.plannedEndTime;
+
+  const cleanBaseTitle = source.title.replace(/ \(Part 1\)$/, '').trim();
+  const nowIso = new Date(nowMs).toISOString();
+  const part1: TimeBlockTask = {
+    ...source,
+    title: `${cleanBaseTitle} (Part 1)`,
+    estimatedDurationMinutes: firstDur,
+    actualDurationMinutes: firstDur,
+    plannedEndTime: firstEnd,
+    bufferMinutes: undefined,
+    updatedAt: nowIso,
+  };
+  const part2: TimeBlockTask = {
+    ...source,
+    id: `tb_${nowMs}_split_${tasks.length + 1}`,
+    title: `${cleanBaseTitle} (Part 2)`,
+    estimatedDurationMinutes: secondDur,
+    actualDurationMinutes: secondDur,
+    scheduledTime: secondStart,
+    plannedEndTime: secondEnd,
+    completed: false,
+    completedAt: null,
+    actualStartTime: undefined,
+    actualEndTime: undefined,
+    status: 'planned',
+    outcome: undefined,
+    checkInStatus: undefined,
+    checkInCompletedAt: undefined,
+    hardAlarmEnabled: false,
+    createdAt: nowIso,
+    updatedAt: nowIso,
+  };
+
+  return sortTimeBlockTasksChronologically([
+    ...tasks.map(t => (t.id === source.id ? part1 : t)),
+    part2,
+  ]);
+}
+
 export function copyDayPlan(
   tasks: TimeBlockTask[],
   sourceDate: string,
   targetDate: string,
-  options: { includeCompleted?: boolean; nowMs?: number } = {}
+  options?: { includeCompleted?: boolean; nowMs?: number }
+): { tasks: TimeBlockTask[]; copiedCount: number };
+export function copyDayPlan(
+  tasks: TimeBlockTask[],
+  sourceDate: string,
+  targetDate: string,
+  includeCompleted?: boolean,
+  nowMs?: number
+): { tasks: TimeBlockTask[]; copiedCount: number };
+export function copyDayPlan(
+  tasks: TimeBlockTask[],
+  sourceDate: string,
+  targetDate: string,
+  includeCompletedOrOptions: boolean | { includeCompleted?: boolean; nowMs?: number } = {},
+  nowMsOverride?: number
 ): { tasks: TimeBlockTask[]; copiedCount: number } {
+  const options =
+    typeof includeCompletedOrOptions === 'boolean'
+      ? { includeCompleted: includeCompletedOrOptions, nowMs: nowMsOverride }
+      : includeCompletedOrOptions;
   const includeCompleted = options.includeCompleted ?? true;
-  const nowMs = options.nowMs ?? Date.now();
+  const nowMs = options.nowMs ?? nowMsOverride ?? Date.now();
   if (sourceDate === targetDate) return { tasks, copiedCount: 0 };
 
   const sourceBlocks = tasks.filter(

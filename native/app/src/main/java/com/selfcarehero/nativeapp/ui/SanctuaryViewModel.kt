@@ -2900,6 +2900,20 @@ class SanctuaryViewModel(
         }
     }
 
+    fun toggleAdaptiveSoundEnabled() {
+        updateState(rescheduleAlarms = true) { s ->
+            val base = s.adaptiveReminderSettings ?: AdaptiveReminderEngine.DEFAULT_SETTINGS
+            s.copy(adaptiveReminderSettings = base.copy(soundEnabled = !base.soundEnabled))
+        }
+    }
+
+    fun updateAdaptiveChannels(channels: AdaptiveReminderChannels) {
+        updateState(rescheduleAlarms = true) { s ->
+            val base = s.adaptiveReminderSettings ?: AdaptiveReminderEngine.DEFAULT_SETTINGS
+            s.copy(adaptiveReminderSettings = base.copy(channels = channels))
+        }
+    }
+
     fun snoozeAdaptiveReminder(reminderId: String, minutes: Int = 30) {
         val until = System.currentTimeMillis() + minutes * 60_000L
         updateState(toast = "Snoozed reminder for ${minutes}m") { s ->
@@ -3620,7 +3634,7 @@ class SanctuaryViewModel(
             val s = appState.value
             val inv = BackupEngine.getAppStateInventory(s)
             val md = buildString {
-                appendLine("# Cairn Sanctuary System Report (${DateTimeUtils.todayStr()})")
+                appendLine("# Cairn System Report (${DateTimeUtils.todayStr()})")
                 appendLine()
                 appendLine("- **Level**: ${inv.level} (${inv.xp} XP · ${inv.coins} coins)")
                 appendLine("- **Habits & Skills**: ${inv.habitsCount}")

@@ -24,6 +24,8 @@ data class SanctuaryStyleConfig(
     val reducedMotion: Boolean = false,
     val hapticsEnabled: Boolean = true,
     val soundEnabled: Boolean = true,
+    val fontFamilyPreset: String = "inter",
+    val fontScaleFactor: Float = 1.0f,
     val isDark: Boolean = false,
     val accentColor: Color = InkEmberLightEmber,
     val warmSurface: Color = InkEmberLightSurface,
@@ -160,6 +162,8 @@ fun buildScreenStyleConfig(
         "compact" -> 8.dp
         else -> 10.dp
     }
+    val resolvedFontPreset = normalizeFontPresetId(settings?.fontFamilyPreset)
+    val resolvedFontScale = (settings?.fontScaleFactor ?: 1.0).toFloat().coerceIn(0.85f, 1.3f)
 
     if (isDark) {
         val bg = when (preset) {
@@ -239,6 +243,8 @@ fun buildScreenStyleConfig(
             reducedMotion = settings?.reducedMotion == true,
             hapticsEnabled = settings?.enableHaptics ?: true,
             soundEnabled = settings?.soundTunePreference != "muted",
+            fontFamilyPreset = resolvedFontPreset,
+            fontScaleFactor = resolvedFontScale,
             isDark = true,
             accentColor = ember,
             warmSurface = surface,
@@ -354,6 +360,8 @@ fun buildScreenStyleConfig(
             reducedMotion = settings?.reducedMotion == true,
             hapticsEnabled = settings?.enableHaptics ?: true,
             soundEnabled = settings?.soundTunePreference != "muted",
+            fontFamilyPreset = resolvedFontPreset,
+            fontScaleFactor = resolvedFontScale,
             isDark = false,
             accentColor = ember,
             warmSurface = surface,
@@ -515,7 +523,7 @@ fun ResolveScreenSanctuaryStyle(
     CompositionLocalProvider(LocalSanctuaryStyle provides resolvedStyle) {
         androidx.compose.material3.MaterialTheme(
             colorScheme = buildColorSchemeForPreset(resolvedStyle, isDarkMode),
-            typography = SageTypography,
+            typography = buildTypographyForPreset(resolvedStyle.fontFamilyPreset, resolvedStyle.fontScaleFactor),
             shapes = buildShapesForPreset(resolvedStyle.borderRadiusFactor),
             content = content
         )

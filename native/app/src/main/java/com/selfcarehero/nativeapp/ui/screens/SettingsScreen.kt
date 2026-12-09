@@ -31,7 +31,6 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -40,7 +39,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,48 +47,58 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.selfcarehero.nativeapp.BuildConfig
-import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.NativeBuildIdentity
 import com.selfcarehero.nativeapp.domain.PinAttemptLimiter
 import com.selfcarehero.nativeapp.domain.PinLockoutState
-import com.selfcarehero.nativeapp.domain.ThemePersonalizationSettings
+import com.selfcarehero.nativeapp.domain.XpAndStreakEngine
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
-import com.selfcarehero.nativeapp.ui.components.BiometricAuthHelper
 import com.selfcarehero.nativeapp.ui.components.CairnCard
 import com.selfcarehero.nativeapp.ui.components.CairnIcons
 import com.selfcarehero.nativeapp.ui.components.CairnMark
 import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
 import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
-import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
-import com.selfcarehero.nativeapp.ui.components.CairnSlider
 import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
-import com.selfcarehero.nativeapp.ui.components.CairnSwitch
+import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
+import com.selfcarehero.nativeapp.ui.components.DataSafeguardsPanel
+import com.selfcarehero.nativeapp.ui.components.RewardShopPanel
 import com.selfcarehero.nativeapp.ui.components.ScreenSecurityEffect
+import com.selfcarehero.nativeapp.ui.components.ThemePersonalizationPanel
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
 import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
-import com.selfcarehero.nativeapp.ui.theme.normalizeStylePresetId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
-import kotlin.math.roundToInt
+
+private data class SettingsTabDef(
+    val id: String,
+    val label: String,
+    val icon: ImageVector
+)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -108,9 +116,6 @@ fun SettingsScreen(
     val appState by viewModel.appState.collectAsState()
     val alarmHealth by viewModel.alarmHealth.collectAsState()
     val prefs by viewModel.prefs.collectAsState()
-    val preview by viewModel.pendingImportPreview.collectAsState()
-    val preImportRestorePointMs by viewModel.preImportRestorePointMs.collectAsState()
-    val syncToken by viewModel.encryptedSyncToken.collectAsState()
     val selfTestState by viewModel.selfTestState.collectAsState()
     val isRunningSelfTest by viewModel.isRunningSelfTest.collectAsState()
     val guidedCountdownSec by viewModel.guidedCountdownSeconds.collectAsState()
@@ -119,8 +124,9 @@ fun SettingsScreen(
     val lastProbeOutput by viewModel.lastProbeOutput.collectAsState()
     val alarmEvents by viewModel.alarmEvents.collectAsState()
     val crashReport by viewModel.crashReport.collectAsState()
+    val progression = remember(appState.ev) { XpAndStreakEngine.computeProgression(appState.ev) }
 
-    var subTab by rememberSaveable { mutableStateOf("profile") } // profile | selftest | about | themes | security | rewards | backup
+    var subTab by rememberSaveable { mutableStateOf("profile") } // profile | resilience | appearance | notifications | data | about | selftest
 
     // Profile drafts
     val savedName = remember(appState.userSettings, prefs.userName) {
@@ -139,38 +145,9 @@ fun SettingsScreen(
     var coreStatement by remember(savedStatement) { mutableStateOf(savedStatement) }
     var sprintTitle by remember(savedSprint) { mutableStateOf(savedSprint) }
     var customAvatarPath by remember(savedAvatar) { mutableStateOf(savedAvatar) }
-
-    // Theme drafts
-    val theme = appState.themePersonalization ?: ThemePersonalizationSettings()
-    var preset by remember(theme) { mutableStateOf(normalizeStylePresetId(theme.activePreset ?: theme.preset ?: prefs.stylePreset)) }
-    var density by remember(theme) { mutableStateOf(theme.layoutDensity ?: theme.density ?: "comfortable") }
-    var accentHex by remember(theme) {
-        val raw = theme.customAccentColor ?: theme.accentColor ?: "#E4572E"
-        val upgraded = if (raw.equals("#87A96B", true) || raw.equals("#3D7D62", true)) "#E4572E" else raw
-        mutableStateOf(upgraded)
-    }
-    var radiusFactor by remember(theme) { mutableFloatStateOf((theme.borderRadiusFactor ?: 1.0).toFloat()) }
-    var reducedMotion by remember(theme) { mutableStateOf(theme.reducedMotion == true) }
-    var haptics by remember(theme) { mutableStateOf(theme.enableHaptics ?: true) }
-    var soundMuted by remember(theme) { mutableStateOf(theme.soundTunePreference == "muted") }
-
-    // PIN & Biometric drafts
-    var newPin by remember { mutableStateOf("") }
-    var lockApp by remember(appState.lockAppLaunch) { mutableStateOf(appState.lockAppLaunch) }
-    var lockJournal by remember(appState.lockJournal) { mutableStateOf(appState.lockJournal) }
-    var lockUrges by remember(appState.lockUrges) { mutableStateOf(appState.lockUrges) }
-    var lockReviews by remember(appState.lockReviews) { mutableStateOf(appState.lockReviews ?: true) }
-    val biometricHardwareAvailable = remember(context) { BiometricAuthHelper.canAuthenticate(context) }
-    var biometricEnabled by remember(appState.biometricUnlockEnabled, prefs.biometricUnlockEnabled) {
-        mutableStateOf(appState.biometricUnlockEnabled == true || prefs.biometricUnlockEnabled)
-    }
-
-    // Encrypted backup drafts
-    var encPassphrase by remember { mutableStateOf("") }
-    var pasteToken by remember { mutableStateOf("") }
     var showFactoryResetConfirm by remember { mutableStateOf(false) }
 
-    ScreenSecurityEffect(secure = subTab == "security" || showFactoryResetConfirm)
+    ScreenSecurityEffect(secure = subTab == "data" || showFactoryResetConfirm)
 
     val imagePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -188,28 +165,15 @@ fun SettingsScreen(
         }
     }
 
-    val exportJsonLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/json")
-    ) { uri ->
-        if (uri != null) viewModel.exportSafBackupToUri(uri)
-    }
-
-    val importJsonLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null) viewModel.previewSafImportFromUri(uri)
-    }
-
-    val exportEncryptedArchiveLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/octet-stream")
-    ) { uri ->
-        if (uri != null) viewModel.exportEncryptedArchiveToUri(uri, encPassphrase)
-    }
-
-    val importEncryptedArchiveLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null) viewModel.previewEncryptedArchiveFromUri(uri, encPassphrase)
+    val tabs = remember {
+        listOf(
+            SettingsTabDef("profile", "Profile", CairnIcons.User),
+            SettingsTabDef("resilience", "Resilience", CairnIcons.Shield),
+            SettingsTabDef("appearance", "Appearance", CairnIcons.Palette),
+            SettingsTabDef("notifications", "Alarms", CairnIcons.Bell),
+            SettingsTabDef("data", "Data & Privacy", CairnIcons.Database),
+            SettingsTabDef("about", "About", CairnIcons.Info)
+        )
     }
 
     LazyColumn(
@@ -219,85 +183,64 @@ fun SettingsScreen(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(style.listSpacing)
     ) {
-        item {
-            CairnCard {
-                Text(
-                    "Settings, Themes & Vault",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = style.text,
-                    modifier = Modifier.semantics { heading() }
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    listOf(
-                        "profile" to "Profile & MVD",
-                        "selftest" to "Device self-test & checklist",
-                        "about" to "About",
-                        "themes" to "Themes & Feel",
-                        "security" to "PIN Security",
-                        "rewards" to "Reward Shop",
-                        "backup" to "Backup & Reset"
-                    ).forEach { (id, label) ->
-                        CairnSelectChip(
-                            label = label,
-                            selected = subTab == id,
-                            onClick = { subTab = id },
-                            isEmberHighlight = true
-                        )
+        // Preview 2x3 6-Tab Navigation Grid
+        item(key = "settings_tabs") {
+            CairnSunkenBox(contentPadding = PaddingValues(6.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    tabs.chunked(3).forEach { rowTabs ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            rowTabs.forEach { tab ->
+                                val active = subTab == tab.id || (subTab == "selftest" && tab.id == "data")
+                                Surface(
+                                    shape = RoundedCornerShape(style.controlCorner),
+                                    color = if (active) style.primary else Color.Transparent,
+                                    tonalElevation = 0.dp,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp)
+                                        .clip(RoundedCornerShape(style.controlCorner))
+                                        .clickable { subTab = tab.id }
+                                        .semantics {
+                                            role = Role.Tab
+                                            selected = active
+                                        }
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp),
+                                        horizontalArrangement = Arrangement.Center,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            tab.icon,
+                                            contentDescription = null,
+                                            tint = if (active) style.onPrimary else style.text2,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Spacer(Modifier.width(4.dp))
+                                        Text(
+                                            text = tab.label,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                                            color = if (active) style.onPrimary else style.text2,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
         }
 
         when (subTab) {
+            // SUB-TAB 1: PROFILE
             "profile" -> {
-                item {
-                    SanctuarySectionCard(
-                        title = "ALARM RELIABILITY & HEALTH CHECK (${alarmHealth.passedChecksCount}/${alarmHealth.totalChecksCount})",
-                        actionLabel = "Open Health Check",
-                        onAction = {
-                            viewModel.selectRemindersSubTab("health")
-                            onOpenAlarmHealth()
-                        }
-                    ) {
-                        Text(
-                            text = if (alarmHealth.allCriticalReady) {
-                                "Exact alarms, notifications, lockscreen alerts, and alarm volume look healthy. ${alarmHealth.scheduledCount} schedules armed."
-                            } else {
-                                "One or more critical settings need attention so reminders and hard alarms always fire on time."
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (alarmHealth.allCriticalReady) style.text2 else style.danger
-                        )
-                        CairnPrimaryButton(
-                            onClick = {
-                                viewModel.selectRemindersSubTab("health")
-                                onOpenAlarmHealth()
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("Open Alarm Health Check & 10s Test")
-                        }
-                        CairnSecondaryButton(
-                            onClick = { subTab = "selftest" },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("Open Device Self-Test & Checklist")
-                        }
-                        CairnSecondaryButton(
-                            onClick = onOpenPlugins,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Icon(CairnIcons.Puzzle, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Open Plugins & Visual Builder")
-                        }
-                    }
-                }
-                item {
+                item(key = "settings_profile_card") {
                     var avatarBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
                     var avatarReadable by remember { mutableStateOf(true) }
                     LaunchedEffect(customAvatarPath) {
@@ -328,12 +271,7 @@ fun SettingsScreen(
                         }
                     }
 
-                    SanctuarySectionCard(title = "PROFILE & IDENTITY COMPASS") {
-                        OutlinedTextField(value = userName, onValueChange = { userName = it }, label = { Text("Display Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = coreStatement, onValueChange = { coreStatement = it }, label = { Text("Identity Statement") }, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = sprintTitle, onValueChange = { sprintTitle = it }, label = { Text("90-Day Sprint Focus") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-
-                        Text("CUSTOM ICON", style = CairnSectionKicker, color = style.text2)
+                    CairnCard {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -342,11 +280,10 @@ fun SettingsScreen(
                             Surface(
                                 modifier = Modifier.size(48.dp),
                                 shape = RoundedCornerShape(style.controlCorner),
-                                color = style.surfaceSunken,
+                                color = style.emberSoft,
                                 border = BorderStroke(
                                     1.dp,
-                                    if (customAvatarPath.isNotBlank() && !avatarReadable) style.danger
-                                    else style.lineStrong
+                                    if (customAvatarPath.isNotBlank() && !avatarReadable) style.danger else style.ember.copy(alpha = 0.35f)
                                 ),
                                 tonalElevation = 0.dp
                             ) {
@@ -359,12 +296,6 @@ fun SettingsScreen(
                                             contentScale = ContentScale.Crop,
                                             modifier = Modifier.fillMaxSize()
                                         )
-                                        customAvatarPath.isNotBlank() && !avatarReadable -> Icon(
-                                            CairnIcons.AlertTriangle,
-                                            contentDescription = "Missing custom icon",
-                                            tint = style.danger,
-                                            modifier = Modifier.size(20.dp)
-                                        )
                                         else -> CairnMark(
                                             size = 28.dp,
                                             emberTopStone = true,
@@ -376,26 +307,42 @@ fun SettingsScreen(
                             }
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = when {
-                                        customAvatarPath.isBlank() -> "Default icon"
-                                        avatarReadable -> "Preview icon active"
-                                        else -> "Custom icon missing or unreadable"
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
+                                    text = userName.ifBlank { "Personal Profile" },
+                                    style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = if (customAvatarPath.isNotBlank() && !avatarReadable) style.danger else style.text
+                                    color = style.text,
+                                    modifier = Modifier.semantics { heading() }
                                 )
                                 Text(
-                                    text = if (customAvatarPath.isNotBlank() && !avatarReadable) {
-                                        "Default icon fallback is active until you choose a new image or remove it."
-                                    } else {
-                                        "PNG, JPG, or WebP up to 5 MiB stored privately on device."
-                                    },
-                                    style = MaterialTheme.typography.labelSmall,
+                                    text = "Level ${progression.level} · ${progression.rankTitle} · ${appState.coins} coins · ${appState.dailyThreeStreak.cur}d rhythm",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
                                     color = style.text2
                                 )
                             }
                         }
+
+                        HorizontalDivider(color = style.line)
+
+                        OutlinedTextField(
+                            value = userName,
+                            onValueChange = { userName = it },
+                            label = { Text("Display Name") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = coreStatement,
+                            onValueChange = { coreStatement = it },
+                            label = { Text("Personal Note & Purpose") },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = sprintTitle,
+                            onValueChange = { sprintTitle = it },
+                            label = { Text("90-Day Sprint Focus") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
 
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                             CairnSecondaryButton(
@@ -404,7 +351,7 @@ fun SettingsScreen(
                             ) {
                                 Icon(CairnIcons.Layers, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text("Choose image")
+                                Text("Choose icon")
                             }
                             if (customAvatarPath.isNotBlank()) {
                                 CairnSecondaryButton(
@@ -417,22 +364,61 @@ fun SettingsScreen(
                                 ) {
                                     Icon(CairnIcons.Trash2, contentDescription = null, modifier = Modifier.size(16.dp), tint = style.danger)
                                     Spacer(Modifier.width(6.dp))
-                                    Text("Remove custom icon", color = style.danger)
+                                    Text("Remove", color = style.danger)
                                 }
                             }
                         }
                         CairnPrimaryButton(
                             onClick = { viewModel.saveProfile(userName, coreStatement, sprintTitle, customAvatarPath) },
                             modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("Save Profile")
-                        }
+                        ) { Text("Save Profile") }
                     }
                 }
-                item {
-                    SanctuarySectionCard(title = "MVD ESSENTIALS SELECTOR") {
-                        val selectedIds = (appState.mvdEssentialTaskIds ?: appState.lowEnergyEssentialIds).toSet()
-                        val habits = appState.nodes.filter { it.p != "0" && it.isArchived != true }
+            }
+
+            // SUB-TAB 2: RESILIENCE (MVD Mode + Selected Essential Practices + Friction Log Patterns)
+            "resilience" -> {
+                item(key = "settings_resilience_mvd") {
+                    val mvdActive = appState.mvdModeEnabled == true || appState.lowEnergyMode
+                    val selectedIds = (appState.mvdEssentialTaskIds ?: appState.lowEnergyEssentialIds).toSet()
+                    val habits = appState.nodes.filter { it.p != "0" && it.isArchived != true }
+
+                    CairnCard {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                Text(
+                                    "Minimum Viable Day (MVD Mode)",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = style.text
+                                )
+                                Text(
+                                    "Reduces Today to only your essential minimum practices on low-energy days.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = style.text2
+                                )
+                            }
+                            CairnPrimaryButton(
+                                onClick = { viewModel.toggleMvdMode() },
+                                containerColor = if (mvdActive) style.ember else style.surfaceSunken,
+                                contentColor = if (mvdActive) style.onEmber else style.text,
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                            ) {
+                                Text(if (mvdActive) "MVD Active" else "Enable MVD", style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+
+                        HorizontalDivider(color = style.line)
+                        Text(
+                            "SELECTED ESSENTIAL MVD PRACTICES (${selectedIds.size})",
+                            style = CairnSectionKicker,
+                            color = style.text2
+                        )
+
                         habits.take(15).forEach { h ->
                             val isChecked = h.id in selectedIds
                             Row(
@@ -461,240 +447,58 @@ fun SettingsScreen(
                         }
                     }
                 }
-            }
 
-            "themes" -> item {
-                SanctuarySectionCard(title = "STYLE PRESETS & TACTILE FEEL") {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            "Dark Mode",
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = style.text
-                        )
-                        CairnSwitch(
-                            checked = isDarkMode,
-                            onCheckedChange = { viewModel.toggleDarkMode() },
-                            contentDescriptionLabel = "Dark Mode"
-                        )
+                item(key = "settings_resilience_friction") {
+                    val logs = appState.frictionLogs.orEmpty()
+                    val counts = remember(logs) {
+                        val map = mutableMapOf<String, Int>()
+                        logs.forEach { l -> map[l.reason] = (map[l.reason] ?: 0) + 1 }
+                        map
                     }
-                    Text("3 INK & EMBER PRESETS", style = CairnSectionKicker, color = style.text2)
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
+                    val patternItems = remember(counts) {
                         listOf(
-                            "ink_ember_default" to "Ink & Ember Default",
-                            "editorial_paper" to "Editorial Paper",
-                            "compact_grid" to "Compact Grid"
-                        ).forEach { (id, label) ->
-                            CairnSelectChip(
-                                label = label,
-                                selected = preset == id,
-                                onClick = { preset = id },
-                                isEmberHighlight = true
-                            )
-                        }
+                            Triple("Low Energy", counts["low_energy"] ?: 0, CairnIcons.Zap),
+                            Triple("Lack of Focus", counts["lack_of_focus"] ?: 0, CairnIcons.Target),
+                            Triple("Unclear Steps", counts["unclear_steps"] ?: 0, CairnIcons.Lightbulb),
+                            Triple("Need More Time", counts["need_more_time"] ?: 0, CairnIcons.Timer),
+                            Triple("Distracted", counts["environment_distraction"] ?: 0, CairnIcons.Smartphone),
+                            Triple("Overwhelmed", counts["overwhelmed"] ?: 0, CairnIcons.Waves),
+                            Triple("Physical / Body", counts["hormonal_shift"] ?: 0, CairnIcons.Activity),
+                            Triple("Emergency", counts["unexpected_emergency"] ?: 0, CairnIcons.AlertTriangle),
+                            Triple("Missed Cue", counts["forgot"] ?: 0, CairnIcons.Clock),
+                            Triple("Autopilot", counts["muscle_memory_autopilot"] ?: 0, CairnIcons.RefreshCw),
+                            Triple("Other", counts["other"] ?: 0, CairnIcons.Edit3)
+                        )
                     }
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        listOf("comfortable" to "Comfortable Density", "compact" to "Compact Density").forEach { (id, label) ->
-                            CairnSelectChip(
-                                label = label,
-                                selected = density == id,
-                                onClick = { density = id },
-                                isEmberHighlight = true
-                            )
-                        }
-                    }
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        listOf(
-                            "#E4572E" to "Ember",
-                            "#151515" to "Ink",
-                            "#2F7A4D" to "Forest",
-                            "#3B82F6" to "Cobalt",
-                            "#B56E18" to "Amber"
-                        ).forEach { (hex, lbl) ->
-                            CairnSelectChip(
-                                label = lbl,
-                                selected = accentHex.equals(hex, true),
-                                onClick = { accentHex = hex },
-                                isEmberHighlight = true
-                            )
-                        }
-                    }
-                    OutlinedTextField(value = accentHex, onValueChange = { accentHex = it }, label = { Text("Custom Accent Hex") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    Text(
-                        "Corner Radius Scale: ${(radiusFactor * 100).roundToInt()}%",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontFamily = CairnMonoFamily,
-                        color = style.text2
-                    )
-                    CairnSlider(value = radiusFactor, onValueChange = { radiusFactor = it }, valueRange = 0.5f..1.4f)
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Tactile Haptics", style = MaterialTheme.typography.bodySmall, color = style.text)
-                        CairnSwitch(checked = haptics, onCheckedChange = { haptics = it }, contentDescriptionLabel = "Tactile Haptics")
-                    }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Reduced Motion", style = MaterialTheme.typography.bodySmall, color = style.text)
-                        CairnSwitch(checked = reducedMotion, onCheckedChange = { reducedMotion = it }, contentDescriptionLabel = "Reduced Motion")
-                    }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Mute Chime Sounds", style = MaterialTheme.typography.bodySmall, color = style.text)
-                        CairnSwitch(checked = soundMuted, onCheckedChange = { soundMuted = it }, contentDescriptionLabel = "Mute Chime Sounds")
-                    }
-                    CairnPrimaryButton(
-                        onClick = {
-                            viewModel.updateThemePersonalization(
-                                ThemePersonalizationSettings(
-                                    activePreset = preset,
-                                    preset = preset,
-                                    layoutDensity = density,
-                                    density = density,
-                                    accentColor = accentHex,
-                                    customAccentColor = accentHex,
-                                    borderRadiusFactor = radiusFactor.toDouble(),
-                                    reducedMotion = reducedMotion,
-                                    enableHaptics = haptics,
-                                    soundTunePreference = if (soundMuted) "muted" else "chime"
-                                )
-                            )
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("Apply Theme") }
-                }
-            }
 
-            "security" -> item {
-                SanctuarySectionCard(title = "PBKDF2 PIN & BIOMETRIC VAULT LOCK") {
-                    Text(
-                        if (appState.pinLockEnabled) {
-                            "PIN Lock is ACTIVE (salted PBKDF2-HMAC-SHA256) with attempt rate-limiting and screenshot protection."
-                        } else {
-                            "Enter any 4-digit PIN to protect private vaults with PBKDF2-HMAC-SHA256."
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = style.text2
-                    )
-                    OutlinedTextField(
-                        value = newPin,
-                        onValueChange = { newPin = it.filter(Char::isDigit).take(4) },
-                        label = { Text("4-Digit PIN (leave blank + Save to disable)") },
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Lock App Launch", style = MaterialTheme.typography.bodySmall, color = style.text)
-                        CairnSwitch(checked = lockApp, onCheckedChange = { lockApp = it }, contentDescriptionLabel = "Lock App Launch")
-                    }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Lock Journal & Reflections", style = MaterialTheme.typography.bodySmall, color = style.text)
-                        CairnSwitch(checked = lockJournal, onCheckedChange = { lockJournal = it }, contentDescriptionLabel = "Lock Journal & Reflections")
-                    }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Lock Urge Surfing Recovery", style = MaterialTheme.typography.bodySmall, color = style.text)
-                        CairnSwitch(checked = lockUrges, onCheckedChange = { lockUrges = it }, contentDescriptionLabel = "Lock Urge Surfing Recovery")
-                    }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Lock Weekly/Monthly Reviews", style = MaterialTheme.typography.bodySmall, color = style.text)
-                        CairnSwitch(checked = lockReviews, onCheckedChange = { lockReviews = it }, contentDescriptionLabel = "Lock Weekly/Monthly Reviews")
-                    }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                            Text("Unlock with Biometrics (Fingerprint / Face)", style = MaterialTheme.typography.bodySmall, color = style.text)
-                            if (!biometricHardwareAvailable) {
-                                Text(
-                                    "Set up fingerprint or face unlock in phone settings to enable biometrics.",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = style.text2
-                                )
+                    SanctuarySectionCard(title = "FRICTION LOG PATTERNS (${logs.size} ENTRIES)") {
+                        patternItems.chunked(2).forEach { pair ->
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                pair.forEach { (label, cnt, icon) ->
+                                    CairnSunkenBox(modifier = Modifier.weight(1f), contentPadding = PaddingValues(10.dp)) {
+                                        Column(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Icon(icon, contentDescription = null, tint = style.text2, modifier = Modifier.size(16.dp))
+                                            Text("$cnt", style = MaterialTheme.typography.titleSmall.copy(fontFamily = CairnMonoFamily), fontWeight = FontWeight.SemiBold, color = style.text)
+                                            Text(label, style = MaterialTheme.typography.labelSmall, color = style.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        }
+                                    }
+                                }
+                                if (pair.size == 1) Spacer(Modifier.weight(1f))
                             }
                         }
-                        if (biometricHardwareAvailable) {
-                            CairnSwitch(
-                                checked = biometricEnabled,
-                                onCheckedChange = { biometricEnabled = it },
-                                contentDescriptionLabel = "Unlock with Biometrics"
-                            )
-                        } else {
-                            Text("Unavailable", style = MaterialTheme.typography.labelSmall, color = style.text3)
-                        }
-                    }
-                    CairnPrimaryButton(
-                        onClick = {
-                            viewModel.savePinConfiguration(
-                                rawPin = newPin,
-                                lockAppLaunch = lockApp,
-                                lockJournal = lockJournal,
-                                lockUrges = lockUrges,
-                                lockReviews = lockReviews,
-                                biometricEnabled = biometricEnabled && biometricHardwareAvailable
-                            )
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(CairnIcons.Lock, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(if (newPin.length == 4) "Save 4-Digit PIN Lock" else "Disable PIN Lock")
-                    }
-                }
-            }
-
-            "rewards" -> item {
-                SanctuarySectionCard(title = "CARROT COIN REWARD SHOP") {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(
-                            "Balance: ${appState.coins} 🪙",
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontFamily = CairnMonoFamily,
-                            fontWeight = FontWeight.SemiBold,
-                            color = style.text
-                        )
-                        Text(
-                            "Rest Shields: ${appState.restDayTokens} 🛡️",
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontFamily = CairnMonoFamily,
-                            fontWeight = FontWeight.SemiBold,
-                            color = style.emberText
-                        )
-                    }
-                    CairnPrimaryButton(onClick = { viewModel.buyRestDayShield(15) }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Buy Rest-Day Shield Token (15 🪙)")
-                    }
-                    appState.rewardShop.forEach { rw ->
-                        CairnSunkenBox {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                                    Text(
-                                        "${rw.icon} ${rw.title}",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = style.text
-                                    )
-                                    Text(
-                                        "Redeemed ${rw.redeemedCount ?: 0} times",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontFamily = CairnMonoFamily,
-                                        color = style.text2
-                                    )
-                                }
-                                CairnSecondaryButton(onClick = { viewModel.redeemReward(rw.id) }) {
-                                    Text("${rw.cost} 🪙", fontFamily = CairnMonoFamily)
+                        if (logs.isNotEmpty()) {
+                            HorizontalDivider(color = style.line)
+                            Text("RECENT FRICTION LOGS", style = CairnSectionKicker, color = style.text2)
+                            logs.take(5).forEach { log ->
+                                CairnSunkenBox(contentPadding = PaddingValues(10.dp)) {
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text(log.taskTitle ?: log.taskId, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = style.text, modifier = Modifier.weight(1f))
+                                        CairnTagBadge(text = log.reason.replace('_', ' '))
+                                    }
                                 }
                             }
                         }
@@ -702,154 +506,92 @@ fun SettingsScreen(
                 }
             }
 
-            "backup" -> {
-                item {
-                    SanctuarySectionCard(title = "PORTABLE JSON BACKUP & RESTORE (v20–v24)") {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            CairnPrimaryButton(
-                                onClick = { exportJsonLauncher.launch("cairn-backup-${DateTimeUtils.todayStr()}.json") },
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Icon(CairnIcons.Upload, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("Export JSON")
-                            }
-                            CairnSecondaryButton(
-                                onClick = { importJsonLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Icon(CairnIcons.Download, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("Import JSON")
-                            }
-                        }
+            // SUB-TAB 3: APPEARANCE (Fonts + Theme Presets + Layout Density + Accent + Per-Screen Overrides)
+            "appearance" -> {
+                item(key = "settings_appearance_panel") {
+                    ThemePersonalizationPanel(
+                        viewModel = viewModel,
+                        isDarkMode = isDarkMode
+                    )
+                }
+            }
 
-                        if (preview != null) {
-                            val p = preview!!
-                            CairnSunkenBox(borderColor = if (p.valid) style.lineStrong else style.danger) {
-                                if (!p.valid) {
-                                    Text("Invalid backup: ${p.error}", color = style.danger, style = MaterialTheme.typography.bodySmall)
+            // SUB-TAB 4: ALARMS & NATIVE RELIABILITY
+            "notifications" -> {
+                item(key = "settings_alarms_panel") {
+                    SanctuarySectionCard(
+                        title = "ALARM RELIABILITY & HEALTH CHECK (${alarmHealth.passedChecksCount}/${alarmHealth.totalChecksCount})",
+                        actionLabel = "Open Health Check",
+                        onAction = {
+                            viewModel.selectRemindersSubTab("health")
+                            onOpenAlarmHealth()
+                        }
+                    ) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = if (alarmHealth.allCriticalReady) {
+                                    "Exact alarms, notifications, lockscreen alerts, and alarm volume look healthy. ${alarmHealth.scheduledCount} schedules armed."
                                 } else {
-                                    Text("Verified: ${p.sourceFormat}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = style.text)
-                                    p.inventoryDiff.forEach { d ->
-                                        Text("${d.label}: ${d.current} -> ${d.incoming}", style = MaterialTheme.typography.labelSmall, fontFamily = CairnMonoFamily, color = style.text2)
-                                    }
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                        CairnPrimaryButton(onClick = { viewModel.commitPendingImport() }, modifier = Modifier.weight(1f)) { Text("Restore All") }
-                                        CairnSecondaryButton(onClick = { viewModel.dismissPendingImport() }, modifier = Modifier.weight(1f)) { Text("Cancel") }
-                                    }
-                                }
-                            }
+                                    "One or more critical settings need attention so reminders and hard alarms always fire on time."
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (alarmHealth.allCriticalReady) style.text2 else style.danger,
+                                modifier = Modifier.weight(1f).padding(end = 8.dp)
+                            )
+                            CairnTagBadge(
+                                text = if (alarmHealth.allCriticalReady) "Native Ready" else "Check Needed",
+                                isEmber = !alarmHealth.allCriticalReady
+                            )
                         }
-                    }
-                }
-
-                item {
-                    SanctuarySectionCard(title = "ENCRYPTED ARCHIVE (.scb ZIP + AES-256-GCM)") {
+                        CairnPrimaryButton(
+                            onClick = {
+                                viewModel.selectRemindersSubTab("health")
+                                onOpenAlarmHealth()
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Open Alarm Health Check & 10s Test") }
                         Text(
-                            "Recommended: compresses & encrypts your full backup into a single authenticated .scb archive (PBKDF2 600,000 rounds + AES-GCM-256) and saves a pre-import restore point before overwriting.",
-                            style = MaterialTheme.typography.labelSmall,
+                            text = "${appState.advancedReminders.orEmpty().size} scheduled reminders · ${appState.multiDayAlarms.orEmpty().size} multi-day recurring alarms",
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
                             color = style.text2
                         )
-                        OutlinedTextField(
-                            value = encPassphrase,
-                            onValueChange = { encPassphrase = it },
-                            label = { Text("Archive Passphrase (min 6 chars for .scb)") },
-                            visualTransformation = PasswordVisualTransformation(),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            CairnPrimaryButton(
-                                onClick = {
-                                    exportEncryptedArchiveLauncher.launch("cairn-backup-${DateTimeUtils.todayStr()}.scb")
-                                },
-                                enabled = encPassphrase.length >= 6,
-                                modifier = Modifier.weight(1f)
-                            ) { Text("Export .scb") }
-                            CairnSecondaryButton(
-                                onClick = {
-                                    importEncryptedArchiveLauncher.launch(arrayOf("application/octet-stream", "*/*"))
-                                },
-                                enabled = encPassphrase.isNotEmpty(),
-                                modifier = Modifier.weight(1f)
-                            ) { Text("Decrypt & Preview") }
-                        }
-
-                        if (preImportRestorePointMs != null) {
-                            val rpText = java.time.Instant.ofEpochMilli(preImportRestorePointMs!!)
-                                .atZone(java.time.ZoneId.systemDefault())
-                                .toLocalTime()
-                                .let { "%02d:%02d".format(it.hour, it.minute) }
-                            CairnSunkenBox {
-                                Text(
-                                    "Pre-import restore snapshot saved ($rpText)",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontFamily = CairnMonoFamily,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = style.text
-                                )
-                                CairnSecondaryButton(
-                                    onClick = { viewModel.restoreLastPreImportSnapshot() },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) { Text("Restore Pre-Import Snapshot") }
-                            }
-                        }
-
-                        HorizontalDivider(color = style.line)
-                        CairnPrimaryButton(
-                            onClick = { viewModel.generateEncryptedSyncToken(encPassphrase) },
-                            enabled = encPassphrase.length >= 4,
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text("Generate Encrypted Sync Token") }
-
-                        if (syncToken.isNotBlank()) {
-                            CairnSunkenBox {
-                                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        syncToken.take(64) + "...",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontFamily = CairnMonoFamily,
-                                        color = style.text2,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    IconButton(
-                                        onClick = {
-                                            clipboard.setText(AnnotatedString(syncToken))
-                                            viewModel.showToast("Encrypted token copied")
-                                        },
-                                        modifier = Modifier.size(48.dp)
-                                    ) {
-                                        Icon(CairnIcons.Copy, contentDescription = "Copy Token", tint = style.text, modifier = Modifier.size(18.dp))
-                                    }
-                                }
-                            }
-                        }
-
-                        OutlinedTextField(
-                            value = pasteToken,
-                            onValueChange = { pasteToken = it },
-                            label = { Text("Paste Encrypted Sync Token to Restore") },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        CairnSecondaryButton(
-                            onClick = { viewModel.restoreFromEncryptedSyncToken(pasteToken, encPassphrase) },
-                            enabled = pasteToken.isNotBlank() && encPassphrase.isNotBlank(),
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text("Decrypt Token & Restore") }
                     }
                 }
+            }
 
-                item {
-                    SanctuarySectionCard(title = "DATA HYGIENE & FACTORY RESET") {
+            // SUB-TAB 5: DATA & PRIVACY (PIN + Backups + Plugins + Rewards + Self-Test + Reset)
+            "data" -> {
+                item(key = "settings_data_safeguards") {
+                    DataSafeguardsPanel(
+                        viewModel = viewModel,
+                        onOpenPlugins = onOpenPlugins
+                    )
+                }
+                item(key = "settings_plugins_and_selftest") {
+                    SanctuarySectionCard(title = "PLUGINS, DIAGNOSTICS & HYGIENE") {
+                        CairnSecondaryButton(
+                            onClick = onOpenPlugins,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(CairnIcons.Puzzle, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Open Plugins & Visual Builder")
+                        }
+                        CairnSecondaryButton(
+                            onClick = { subTab = "selftest" },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(CairnIcons.Wrench, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Open Device Self-Test & Checklist")
+                        }
                         CairnSecondaryButton(
                             onClick = { viewModel.clearDemoAndPlaceholders() },
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Icon(CairnIcons.Sparkles, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Clear Placeholder / Sample Items")
+                            Text("Clear Sample & Placeholder Tasks")
                         }
                         CairnPrimaryButton(
                             onClick = { showFactoryResetConfirm = true },
@@ -859,21 +601,12 @@ fun SettingsScreen(
                         ) { Text("Factory Reset App State") }
                     }
                 }
+                item(key = "settings_reward_shop") {
+                    RewardShopPanel(viewModel = viewModel)
+                }
             }
 
-            "selftest" -> selfTestAndChecklistItems(
-                viewModel = viewModel,
-                state = selfTestState,
-                isRunning = isRunningSelfTest,
-                countdownSeconds = guidedCountdownSec,
-                countdownLabel = guidedCountdownLabel,
-                inspector = selfTestInspector,
-                lastProbeOutput = lastProbeOutput,
-                recentEvents = alarmEvents,
-                crashReport = crashReport,
-                onDismissCrashReport = { viewModel.dismissCrashReport() }
-            )
-
+            // SUB-TAB 6: ABOUT
             "about" -> {
                 item(key = "settings_about_identity") {
                     val buildInfoLine = NativeBuildIdentity.formatBuildInfoLine(
@@ -908,35 +641,16 @@ fun SettingsScreen(
                                     color = style.text2
                                 )
                                 Text(
-                                    text = "Build Type: ${BuildConfig.BUILD_TYPE_LABEL}",
+                                    text = "Version ${BuildConfig.VERSION_NAME} (code ${BuildConfig.VERSION_CODE}) · Schema v${appState.v}",
                                     style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.SemiBold,
+                                    fontFamily = CairnMonoFamily,
                                     color = style.emberText
                                 )
                             }
                         }
                         Text(
-                            text = "Version: v${BuildConfig.VERSION_NAME} (code ${BuildConfig.VERSION_CODE})",
+                            text = "Cairn is an offline-first personal tool for repeatable Life Systems, time blocking, and recovery on difficult days without shame metrics.",
                             style = MaterialTheme.typography.bodySmall,
-                            fontFamily = CairnMonoFamily,
-                            color = style.text
-                        )
-                        Text(
-                            text = "Package ID: ${BuildConfig.APPLICATION_ID}",
-                            style = MaterialTheme.typography.bodySmall,
-                            fontFamily = CairnMonoFamily,
-                            color = style.text2
-                        )
-                        Text(
-                            text = "Build Time (UTC): ${BuildConfig.BUILD_TIME_UTC}",
-                            style = MaterialTheme.typography.bodySmall,
-                            fontFamily = CairnMonoFamily,
-                            color = style.text2
-                        )
-                        Text(
-                            text = "Source Hash: ${BuildConfig.SOURCE_HASH}",
-                            style = MaterialTheme.typography.bodySmall,
-                            fontFamily = CairnMonoFamily,
                             color = style.text2
                         )
                         CairnSunkenBox {
@@ -968,11 +682,6 @@ fun SettingsScreen(
                         HorizontalDivider(color = style.line)
                         Text(
                             text = "Privacy & Architecture: 100% offline-first native Kotlin + Jetpack Compose app. Zero WebView, zero web asset bundle, zero network trackers or ads.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = style.text2
-                        )
-                        Text(
-                            text = "Android Install & Play Protect Note: Verified direct APK builds are signed cleanly without Play Store tracking. Android may show a standard one-time Play Protect prompt when sideloading; verify the SHA-256 fingerprint against the Build Info Line above.",
                             style = MaterialTheme.typography.bodySmall,
                             color = style.text2
                         )
@@ -1029,6 +738,20 @@ fun SettingsScreen(
                     }
                 }
             }
+
+            // DEVICE SELF-TEST & CHECKLIST VIEW
+            "selftest" -> selfTestAndChecklistItems(
+                viewModel = viewModel,
+                state = selfTestState,
+                isRunning = isRunningSelfTest,
+                countdownSeconds = guidedCountdownSec,
+                countdownLabel = guidedCountdownLabel,
+                inspector = selfTestInspector,
+                lastProbeOutput = lastProbeOutput,
+                recentEvents = alarmEvents,
+                crashReport = crashReport,
+                onDismissCrashReport = { viewModel.dismissCrashReport() }
+            )
         }
     }
 

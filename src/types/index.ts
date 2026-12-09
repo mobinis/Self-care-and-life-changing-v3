@@ -657,6 +657,43 @@ export interface ActiveTimeBlockTimerSession {
   recoveredFromRestart?: boolean;
 }
 
+export type TimerPhase = ActiveTimeBlockTimerSession['phase'];
+
+export interface TimerSessionSnapshot {
+  phase: TimerPhase;
+  phaseLabel: string;
+  workSeconds: number;
+  pausedSeconds: number;
+  restSeconds: number;
+  totalElapsedSeconds: number;
+  phaseElapsedSeconds: number;
+  phaseTargetSeconds: number;
+  remainingSeconds: number;
+  isOvertime: boolean;
+  overtimeSeconds: number;
+  formattedRemaining: string;
+  formattedWork: string;
+  formattedPaused: string;
+  formattedRest: string;
+  formattedTotal: string;
+}
+
+export interface TimerFinalizedSummary {
+  linkedBlockId: string | null;
+  title: string;
+  actualWorkMinutes: number;
+  plannedWorkMinutes: number;
+  workSeconds: number;
+  pausedSeconds: number;
+  restSeconds: number;
+  totalElapsedSeconds: number;
+  extensionMinutesTotal: number;
+  interruptionsCount: number;
+  activeVariant: 'minimum' | 'standard' | 'stretch';
+  outcome: 'completed' | 'partly_done' | 'interrupted' | 'overran' | 'cancelled';
+  notes: string | null;
+}
+
 export type FeynmanReviewChoice = 'soon' | 'tomorrow' | 'few_days' | 'next_week' | 'later';
 
 export interface RecallAttempt {

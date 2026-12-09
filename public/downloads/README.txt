@@ -3,20 +3,21 @@ Package ID: io.github.mobinis.cairn (versionCode 36)
 Target Android SDK: 36 / Min SDK: 26 (Pure Native Kotlin/Compose in native/)
 Web Architecture: React 19 / TypeScript / Vite / Tailwind CSS v4 (Ink & Ember)
 
-Fresh Verified Deliverables:
-- Cairn-v3.5.0-debug.apk (23,356,465 bytes / 22.27 MB — Signed Debug APK)
-  SHA-256: 2079a1a7adc8a982077ce6d9db0b9f5dab943910f7bbf81f1cdfb499c1ed3946
-  Signing Cert SHA-256 (debug-only.keystore): 1d7d2ecb97ab4b799cac1259369c9e98368cb41d273d252423350983bd99fe48
-  Local URL: /downloads/Cairn-v3.5.0-debug.apk
-  Gofile Mirror (temporary guest upload): https://gofile.io/d/lTIjvjqJ
-  Note: Release R8 build (assembleRelease) compiles & shrinks cleanly; release APK signing
-  is BLOCKED until .local-signing/cairn-release.keystore is provided (DEC-006 / Rule 5).
-
-- BloomQuest-v3.5.0-Source-and-AndroidCI.zip (12.62 MB)
-  Complete fresh React/TS source (src/), official native/ Kotlin Compose project (build.gradle.kts),
+Verified Local Deliverables on Disk:
+- BloomQuest-v3.5.0-Source-and-AndroidCI.zip (5,310,940 bytes / 5.06 MB)
+  Complete React/TS source (src/), official native/ Kotlin Compose project (build.gradle.kts),
   GitHub Actions CI (.github/workflows/native.yml), docs, and test suite.
-  SHA-256: 5f52dc48325444248fb21c21e73f744ed3ce3fef866125820722164bdaf867e7
+  SHA-256: 2a39cc7eb989eff7f3b910d52ffdbd2b0e0dbe60203c37db8ce439c9d5f05a68
+  Alias archive (identical SHA-256): Cairn-v3.5.0-Complete-Release.zip
 
-- BloomQuest-v3.5.0-Web-and-Docs.zip (3.48 MB)
+- BloomQuest-v3.5.0-Web-and-Docs.zip (3,647,906 bytes / 3.48 MB)
   Production offline-first Web/PWA bundle (dist/) and documentation ready for deployment.
   SHA-256: f765274d3bf995c926fa933089953426c0529cb1a3605086cf80c4d863a9a978
+  Alias archive (identical SHA-256): Cairn-v3.5.0-Offline-Web.zip
+
+Android APK Status:
+- No compiled .apk binaries (Cairn-v3.5.0-debug.apk or Cairn-v3.5.0-release.apk) are
+  currently present on local disk; JDK 17 and Android SDK are unavailable in this container.
+- Build a Debug APK locally or via GitHub Actions CI (.github/workflows/native.yml);
+  release APK signing remains BLOCKED until .local-signing/cairn-release.keystore is
+  provided (DEC-006 / Rule 5).

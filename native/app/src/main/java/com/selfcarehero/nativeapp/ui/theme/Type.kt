@@ -22,93 +22,185 @@ val CairnMonoFamily = FontFamily(
     Font(R.font.jetbrains_mono_bold, FontWeight.Bold)
 )
 
-val SageTypography = Typography(
-    displaySmall = TextStyle(
-        fontFamily = CairnSansFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 32.sp,
-        lineHeight = 38.sp,
-        letterSpacing = (-0.5).sp,
-        fontFeatureSettings = "tnum"
+val CairnSerifFamily = FontFamily(
+    Font(R.font.noto_serif_regular, FontWeight.Normal),
+    Font(R.font.noto_serif_bold, FontWeight.Medium),
+    Font(R.font.noto_serif_bold, FontWeight.SemiBold),
+    Font(R.font.noto_serif_bold, FontWeight.Bold)
+)
+
+val CairnDisplaySerifFamily = FontFamily(
+    Font(R.font.noto_serif_display_regular, FontWeight.Normal),
+    Font(R.font.noto_serif_display_bold, FontWeight.Medium),
+    Font(R.font.noto_serif_display_bold, FontWeight.SemiBold),
+    Font(R.font.noto_serif_display_bold, FontWeight.Bold)
+)
+
+val CairnHumanistSansFamily = FontFamily(
+    Font(R.font.noto_sans_regular, FontWeight.Normal),
+    Font(R.font.noto_sans_bold, FontWeight.Medium),
+    Font(R.font.noto_sans_bold, FontWeight.SemiBold),
+    Font(R.font.noto_sans_bold, FontWeight.Bold)
+)
+
+data class FontPresetMeta(
+    val id: String,
+    val title: String,
+    val subtitle: String,
+    val specimen: String,
+    val bodyFamily: FontFamily,
+    val displayFamily: FontFamily
+)
+
+val CairnFontPresets: List<FontPresetMeta> = listOf(
+    FontPresetMeta(
+        id = "inter",
+        title = "Inter Crisp (Default)",
+        subtitle = "Preview-matched modern neo-grotesque for high legibility.",
+        specimen = "Quiet clarity · 08:30",
+        bodyFamily = CairnSansFamily,
+        displayFamily = CairnSansFamily
     ),
-    headlineLarge = TextStyle(
-        fontFamily = CairnSansFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 26.sp,
-        lineHeight = 32.sp,
-        letterSpacing = (-0.4).sp
+    FontPresetMeta(
+        id = "editorial_serif",
+        title = "Editorial Serif",
+        subtitle = "Warm literary Noto Serif headings paired with clean Inter body.",
+        specimen = "Reflective journal · 08:30",
+        bodyFamily = CairnSansFamily,
+        displayFamily = CairnSerifFamily
     ),
-    headlineMedium = TextStyle(
-        fontFamily = CairnSansFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 22.sp,
-        lineHeight = 28.sp,
-        letterSpacing = (-0.3).sp
+    FontPresetMeta(
+        id = "display_serif",
+        title = "High-Contrast Serif",
+        subtitle = "Full Noto Serif body and expressive display headings.",
+        specimen = "Stoic evening review · 08:30",
+        bodyFamily = CairnSerifFamily,
+        displayFamily = CairnDisplaySerifFamily
     ),
-    headlineSmall = TextStyle(
-        fontFamily = CairnSansFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 19.sp,
-        lineHeight = 25.sp,
-        letterSpacing = (-0.25).sp
+    FontPresetMeta(
+        id = "clean_sans",
+        title = "Noto Humanist",
+        subtitle = "Open, calm humanist sans-serif for extended reading sessions.",
+        specimen = "Calm practice · 08:30",
+        bodyFamily = CairnHumanistSansFamily,
+        displayFamily = CairnHumanistSansFamily
     ),
-    titleLarge = TextStyle(
-        fontFamily = CairnSansFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 17.sp,
-        lineHeight = 22.sp,
-        letterSpacing = (-0.2).sp
-    ),
-    titleMedium = TextStyle(
-        fontFamily = CairnSansFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 15.sp,
-        lineHeight = 21.sp,
-        letterSpacing = (-0.15).sp
-    ),
-    titleSmall = TextStyle(
-        fontFamily = CairnSansFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 13.5.sp,
-        lineHeight = 18.sp
-    ),
-    bodyLarge = TextStyle(
-        fontFamily = CairnSansFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 15.sp,
-        lineHeight = 22.sp
-    ),
-    bodyMedium = TextStyle(
-        fontFamily = CairnSansFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 13.5.sp,
-        lineHeight = 19.sp
-    ),
-    bodySmall = TextStyle(
-        fontFamily = CairnSansFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 12.sp,
-        lineHeight = 16.sp
-    ),
-    labelLarge = TextStyle(
-        fontFamily = CairnSansFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 13.sp,
-        lineHeight = 18.sp
-    ),
-    labelMedium = TextStyle(
-        fontFamily = CairnSansFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 11.5.sp,
-        lineHeight = 15.sp
-    ),
-    labelSmall = TextStyle(
-        fontFamily = CairnSansFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 10.5.sp,
-        lineHeight = 14.sp
+    FontPresetMeta(
+        id = "jetbrains_mono",
+        title = "JetBrains Precision",
+        subtitle = "Technical monospace clarity for schedules, telemetry & notes.",
+        specimen = "BLOCK_08:30 // +25M",
+        bodyFamily = CairnMonoFamily,
+        displayFamily = CairnMonoFamily
     )
 )
+
+fun normalizeFontPresetId(raw: String?): String {
+    val clean = raw?.trim()?.lowercase()
+    return CairnFontPresets.firstOrNull { it.id == clean }?.id ?: "inter"
+}
+
+fun resolveFontPresetMeta(raw: String?): FontPresetMeta {
+    val id = normalizeFontPresetId(raw)
+    return CairnFontPresets.first { it.id == id }
+}
+
+fun buildTypographyForPreset(fontPresetId: String?, fontScaleFactor: Float = 1.0f): Typography {
+    val meta = resolveFontPresetMeta(fontPresetId)
+    val s = fontScaleFactor.coerceIn(0.85f, 1.3f)
+    val body = meta.bodyFamily
+    val display = meta.displayFamily
+
+    return Typography(
+        displaySmall = TextStyle(
+            fontFamily = display,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = (32f * s).sp,
+            lineHeight = (38f * s).sp,
+            letterSpacing = (-0.5).sp,
+            fontFeatureSettings = "tnum"
+        ),
+        headlineLarge = TextStyle(
+            fontFamily = display,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = (26f * s).sp,
+            lineHeight = (32f * s).sp,
+            letterSpacing = (-0.4).sp
+        ),
+        headlineMedium = TextStyle(
+            fontFamily = display,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = (22f * s).sp,
+            lineHeight = (28f * s).sp,
+            letterSpacing = (-0.3).sp
+        ),
+        headlineSmall = TextStyle(
+            fontFamily = display,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = (19f * s).sp,
+            lineHeight = (25f * s).sp,
+            letterSpacing = (-0.25).sp
+        ),
+        titleLarge = TextStyle(
+            fontFamily = display,
+            fontWeight = FontWeight.Medium,
+            fontSize = (17f * s).sp,
+            lineHeight = (22f * s).sp,
+            letterSpacing = (-0.2).sp
+        ),
+        titleMedium = TextStyle(
+            fontFamily = body,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = (15f * s).sp,
+            lineHeight = (21f * s).sp,
+            letterSpacing = (-0.15).sp
+        ),
+        titleSmall = TextStyle(
+            fontFamily = body,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = (13.5f * s).sp,
+            lineHeight = (18f * s).sp
+        ),
+        bodyLarge = TextStyle(
+            fontFamily = body,
+            fontWeight = FontWeight.Normal,
+            fontSize = (15f * s).sp,
+            lineHeight = (22f * s).sp
+        ),
+        bodyMedium = TextStyle(
+            fontFamily = body,
+            fontWeight = FontWeight.Normal,
+            fontSize = (13.5f * s).sp,
+            lineHeight = (19f * s).sp
+        ),
+        bodySmall = TextStyle(
+            fontFamily = body,
+            fontWeight = FontWeight.Normal,
+            fontSize = (12f * s).sp,
+            lineHeight = (16f * s).sp
+        ),
+        labelLarge = TextStyle(
+            fontFamily = body,
+            fontWeight = FontWeight.Medium,
+            fontSize = (13f * s).sp,
+            lineHeight = (18f * s).sp
+        ),
+        labelMedium = TextStyle(
+            fontFamily = body,
+            fontWeight = FontWeight.Medium,
+            fontSize = (11.5f * s).sp,
+            lineHeight = (15f * s).sp
+        ),
+        labelSmall = TextStyle(
+            fontFamily = body,
+            fontWeight = FontWeight.Medium,
+            fontSize = (10.5f * s).sp,
+            lineHeight = (14f * s).sp
+        )
+    )
+}
+
+val SageTypography = buildTypographyForPreset("inter", 1.0f)
 
 val CairnMonospaceNumber = TextStyle(
     fontFamily = CairnMonoFamily,

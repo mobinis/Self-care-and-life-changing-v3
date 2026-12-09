@@ -419,31 +419,26 @@ fun TodayScreen(
                             color = style.text2
                         )
                     }
-                    Spacer(Modifier.width(12.dp))
+                    Spacer(Modifier.width(10.dp))
                     CairnSunkenBox(
                         cornerRadius = style.controlCorner,
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                     ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
                             Icon(
                                 CairnIcons.Flame,
                                 contentDescription = "Streak",
                                 tint = style.ember,
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(16.dp)
                             )
                             Text(
                                 text = "${appState.dailyThreeStreak.cur}d",
-                                style = MaterialTheme.typography.titleMedium.copy(fontFamily = CairnMonoFamily),
+                                style = MaterialTheme.typography.labelLarge.copy(fontFamily = CairnMonoFamily),
                                 fontWeight = FontWeight.SemiBold,
-                                color = style.text
-                            )
-                            Text(
-                                text = "streak",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = style.text2
+                                color = style.emberText
                             )
                         }
                     }
@@ -479,8 +474,8 @@ fun TodayScreen(
                         }
                     }
                 }
-
-
+            }
+        }
 
         // 3. Today's Primary Life System Card
         item(key = "primary-life-system") {
@@ -934,130 +929,29 @@ fun TodayScreen(
             }
         }
 
-        // 6. Future Horizon Plans
-        item(key = "horizon-plans") {
-            val horizons = appState.futureHorizonPlans.orEmpty().sortedBy { it.startDate }
-            SanctuarySectionCard(
-                title = "FUTURE HORIZONS",
-                actionLabel = "+ Add Horizon",
-                onAction = {
-                    editingHorizonPlan = null
-                    showHorizonModal = true
-                }
-            ) {
-                if (horizons.isEmpty()) {
-                    CairnSunkenBox {
-                        Text(
-                            text = "No upcoming milestones or events pinned yet.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = style.text2
-                        )
-                    }
-                } else {
-                    horizons.take(4).forEach { plan ->
-                        CairnSunkenBox {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(
-                                        text = "🗓️ ${plan.title}",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = style.text,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = buildString {
-                                            append(plan.startDate)
-                                            if (plan.isRange && !plan.endDate.isNullOrBlank()) append(" → ${plan.endDate}")
-                                            if (!plan.startTime.isNullOrBlank()) append(" @ ${plan.startTime}")
-                                            if (!plan.location.isNullOrBlank()) append(" · ${plan.location}")
-                                        },
-                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
-                                        color = style.text2,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(48.dp)
-                                            .clip(RoundedCornerShape(style.smallCorner))
-                                            .clickable {
-                                                editingHorizonPlan = plan
-                                                showHorizonModal = true
-                                            },
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(CairnIcons.Edit3, contentDescription = "Edit ${plan.title}", tint = style.text2, modifier = Modifier.size(16.dp))
-                                    }
-                                    if (confirmDeleteHorizonId == plan.id) {
-                                        CairnSecondaryButton(
-                                            onClick = {
-                                                viewModel.deleteFutureHorizonPlan(plan.id)
-                                                confirmDeleteHorizonId = null
-                                            },
-                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                                        ) {
-                                            Text("Confirm", style = MaterialTheme.typography.labelSmall, color = style.danger)
-                                        }
-                                    } else {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(48.dp)
-                                                .clip(RoundedCornerShape(style.smallCorner))
-                                                .clickable { confirmDeleteHorizonId = plan.id },
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Icon(CairnIcons.Trash2, contentDescription = "Delete ${plan.title}", tint = style.text2, modifier = Modifier.size(16.dp))
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // 7. Offline Plugins Shortcut (Dedicated slot stays on approved.plugin.detail)
+        // 6. Offline Plugins & Visual Builder Card (matches Preview)
         item(key = "plugins-launcher") {
             SanctuarySectionCard(
-                title = "PLUGINS & BUILDER",
-                actionLabel = "Plugin Studio",
+                title = "PLUGINS & BUILDER (${enabledPlugins.size})",
+                actionLabel = "Manage Plugins",
                 onAction = { onNavigate(SanctuaryRoute.PLUGINS) }
             ) {
                 if (enabledPlugins.isEmpty()) {
-                    CairnSunkenBox {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        CairnSecondaryButton(
+                            onClick = { onNavigate(SanctuaryRoute.PLUGINS) },
+                            modifier = Modifier.weight(1f)
                         ) {
-                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(
-                                    text = "Offline Declarative Plugins",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Medium,
-                                    color = style.text
-                                )
-                                Text(
-                                    text = "${pluginRegistry.size} installed · open Plugin Studio to manage or build packages.",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = style.text2
-                                )
-                            }
-                            CairnSecondaryButton(
-                                onClick = { onNavigate(SanctuaryRoute.PLUGINS) },
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
-                            ) {
-                                Text("Browse", style = MaterialTheme.typography.labelSmall)
-                            }
+                            Text("Load .bloomplugin", style = MaterialTheme.typography.labelSmall)
+                        }
+                        CairnSecondaryButton(
+                            onClick = { onNavigate(SanctuaryRoute.PLUGIN_EDITOR) },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Visual Builder", style = MaterialTheme.typography.labelSmall)
                         }
                     }
                 } else {
@@ -1105,22 +999,128 @@ fun TodayScreen(
             }
         }
 
-        // 8. More for Today (Collapsible Secondary Deck)
+        // 7. More for Today (Collapsible Secondary Deck including Future Horizons)
         item(key = "more-for-today") {
+            val horizons = appState.futureHorizonPlans.orEmpty().sortedBy { it.startDate }
             SanctuarySectionCard(
                 title = "MORE FOR TODAY",
-                actionLabel = if (showMoreForToday) "Collapse" else "Expand",
+                actionLabel = if (showMoreForToday) "Hide" else "Open",
                 onAction = { showMoreForToday = !showMoreForToday }
             ) {
                 val moodText = latestJournalOverall?.let { "${it.m + 1}/5" } ?: "—"
                 Text(
-                    text = "$habitsDoneCount/${habits.size} practices · Mood $moodText · ${if (appState.mvdModeEnabled == true) "MVD On" else "Standard Scope"}",
+                    text = "Practices $habitsDoneCount/${habits.size} · Horizons ${horizons.size} · Mood $moodText",
                     style = MaterialTheme.typography.bodySmall,
                     color = style.text2
                 )
 
                 AnimatedVisibility(visible = showMoreForToday) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        HorizontalDivider(thickness = 1.dp, color = style.line)
+
+                        // Future Horizon Plans
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "FUTURE HORIZONS (${horizons.size})",
+                                    style = CairnSectionKicker,
+                                    color = style.text2
+                                )
+                                CairnSecondaryButton(
+                                    onClick = {
+                                        editingHorizonPlan = null
+                                        showHorizonModal = true
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                ) {
+                                    Icon(CairnIcons.Plus, contentDescription = null, modifier = Modifier.size(13.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Plan Horizon", style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                            if (horizons.isEmpty()) {
+                                CairnSunkenBox {
+                                    Text(
+                                        text = "Plan trips, study milestones, or walks with advance reminders.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = style.text2
+                                    )
+                                }
+                            } else {
+                                horizons.take(4).forEach { plan ->
+                                    CairnSunkenBox {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                Text(
+                                                    text = "🗓️ ${plan.title}",
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = style.text,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Text(
+                                                    text = buildString {
+                                                        append(plan.startDate)
+                                                        if (plan.isRange && !plan.endDate.isNullOrBlank()) append(" → ${plan.endDate}")
+                                                        if (!plan.startTime.isNullOrBlank()) append(" @ ${plan.startTime}")
+                                                        if (!plan.location.isNullOrBlank()) append(" · ${plan.location}")
+                                                    },
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                                                    color = style.text2,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(48.dp)
+                                                        .clip(RoundedCornerShape(style.smallCorner))
+                                                        .clickable {
+                                                            editingHorizonPlan = plan
+                                                            showHorizonModal = true
+                                                        },
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Icon(CairnIcons.Edit3, contentDescription = "Edit ${plan.title}", tint = style.text2, modifier = Modifier.size(16.dp))
+                                                }
+                                                if (confirmDeleteHorizonId == plan.id) {
+                                                    CairnSecondaryButton(
+                                                        onClick = {
+                                                            viewModel.deleteFutureHorizonPlan(plan.id)
+                                                            confirmDeleteHorizonId = null
+                                                        },
+                                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                                    ) {
+                                                        Text("Confirm", style = MaterialTheme.typography.labelSmall, color = style.danger)
+                                                    }
+                                                } else {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(48.dp)
+                                                            .clip(RoundedCornerShape(style.smallCorner))
+                                                            .clickable { confirmDeleteHorizonId = plan.id },
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        Icon(CairnIcons.Trash2, contentDescription = "Delete ${plan.title}", tint = style.text2, modifier = Modifier.size(16.dp))
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
                         HorizontalDivider(thickness = 1.dp, color = style.line)
 
                         // Mode Toggle

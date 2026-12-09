@@ -114,6 +114,7 @@ fun GrowthScreen(
 
     var showWellbeingModal by remember { mutableStateOf(false) }
     var showImpactModal by remember { mutableStateOf(false) }
+    var showSpecialistHubs by rememberSaveable { mutableStateOf(false) }
     var skillEditorTarget by remember { mutableStateOf<Pair<NodeItem?, String>?>(null) }
 
     LazyColumn(
@@ -123,7 +124,7 @@ fun GrowthScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(style.listSpacing)
     ) {
-        // 1. Growth Lab Equilibrium & Companion Strip
+        // 1. Preview Life Systems Top Card & Collapsible Specialist Hubs (11)
         item {
             CairnCard {
                 Row(
@@ -138,105 +139,154 @@ fun GrowthScreen(
                     ) {
                         Box(
                             modifier = Modifier
+                                .size(42.dp)
                                 .clip(RoundedCornerShape(style.controlCorner))
-                                .background(style.emberSoft)
-                                .border(1.dp, style.ember.copy(alpha = 0.4f), RoundedCornerShape(style.controlCorner))
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                                .background(style.surfaceSunken)
+                                .border(1.dp, style.line, RoundedCornerShape(style.controlCorner)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(
-                                text = "${radar.overallSymmetryScore}%",
-                                fontFamily = CairnMonoFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 16.sp,
-                                color = style.emberText
+                            Icon(
+                                imageVector = CairnIcons.SlidersHorizontal,
+                                contentDescription = null,
+                                tint = style.primary,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Growth Lab • Equilibrium",
+                                text = "Life Systems",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 color = style.text,
                                 modifier = Modifier.semantics { heading() }
                             )
                             Text(
-                                text = "Lvl ${prog.level} • ${appState.dailyThreeStreak.cur}d streak • ${appState.coins} tokens",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontFamily = CairnMonoFamily,
+                                text = "Repeatable methods, minimum actions, and recovery plans.",
+                                style = MaterialTheme.typography.bodySmall,
                                 color = style.text2
                             )
                         }
                     }
-                }
-
-                // Companion Hubs: Digital Wellbeing & Daily Impact / Relationships
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    Spacer(Modifier.width(8.dp))
                     CairnSecondaryButton(
-                        onClick = { showWellbeingModal = true },
-                        modifier = Modifier.weight(1f),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                        onClick = {
+                            if (selectedHub == GrowthHub.SYSTEMS && !showSpecialistHubs) {
+                                showSpecialistHubs = true
+                            } else {
+                                showSpecialistHubs = false
+                                viewModel.selectGrowthHub(GrowthHub.SYSTEMS)
+                            }
+                        },
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                        modifier = Modifier.heightIn(min = 48.dp)
                     ) {
-                        Icon(CairnIcons.Smartphone, contentDescription = null, modifier = Modifier.size(15.dp))
-                        Spacer(Modifier.width(6.dp))
                         Text(
-                            "Wellbeing (${appState.screenTimeSessions.size})",
-                            fontSize = 12.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    CairnSecondaryButton(
-                        onClick = { showImpactModal = true },
-                        modifier = Modifier.weight(1f),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
-                    ) {
-                        Icon(CairnIcons.Heart, contentDescription = null, modifier = Modifier.size(15.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            "Impact (${appState.relationshipContacts.size})",
-                            fontSize = 12.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            text = if (selectedHub == GrowthHub.SYSTEMS && !showSpecialistHubs) {
+                                "Specialist Hubs (11)"
+                            } else {
+                                "Back to Systems"
+                            },
+                            style = MaterialTheme.typography.labelMedium
                         )
                     }
                 }
-            }
-        }
 
-        // 2. Direct Grid of All 12 Hubs (Zero Nested Discovery)
-        item {
-            CairnCard {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    CairnKickerHeader(
-                        title = "GROWTH LAB HUBS",
-                        modifier = Modifier.weight(1f)
+                if (showSpecialistHubs || selectedHub != GrowthHub.SYSTEMS) {
+                    HorizontalDivider(color = style.line)
+                    Text(
+                        text = "SPECIALIST HUBS",
+                        style = CairnSectionKicker,
+                        color = style.text2
                     )
-                    CairnTagBadge(text = "${GrowthHub.entries.size} Hubs Direct", isEmber = false)
-                }
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    GrowthHub.entries.forEach { hub ->
-                        val isSelected = selectedHub == hub
-                        CairnSelectChip(
-                            label = "${hub.emoji} ${hub.label}",
-                            selected = isSelected,
-                            onClick = { viewModel.selectGrowthHub(hub) },
-                            isEmberHighlight = true,
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .semantics {
-                                    role = Role.Tab
-                                    selected = isSelected
+                    val specialistHubs = remember {
+                        GrowthHub.entries.filter { it != GrowthHub.SYSTEMS }
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        specialistHubs.chunked(2).forEach { pair ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                pair.forEach { hub ->
+                                    val isSelected = selectedHub == hub
+                                    Surface(
+                                        shape = RoundedCornerShape(style.controlCorner),
+                                        color = if (isSelected) style.primary else style.surfaceSunken,
+                                        border = BorderStroke(
+                                            1.dp,
+                                            if (isSelected) style.primary else style.line
+                                        ),
+                                        tonalElevation = 0.dp,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 48.dp)
+                                            .clip(RoundedCornerShape(style.controlCorner))
+                                            .clickable {
+                                                viewModel.selectGrowthHub(hub)
+                                            }
+                                            .semantics {
+                                                role = Role.Tab
+                                                selected = isSelected
+                                            }
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 10.dp, vertical = 10.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Text(hub.emoji, fontSize = 14.sp)
+                                            Text(
+                                                text = hub.label,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.Medium,
+                                                color = if (isSelected) style.onPrimary else style.text2,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
                                 }
-                        )
+                                if (pair.size == 1) {
+                                    Spacer(Modifier.weight(1f))
+                                }
+                            }
+                        }
+                    }
+
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        CairnSecondaryButton(
+                            onClick = { showWellbeingModal = true },
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                        ) {
+                            Icon(CairnIcons.Smartphone, contentDescription = null, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                "Wellbeing (${appState.screenTimeSessions.size})",
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        CairnSecondaryButton(
+                            onClick = { showImpactModal = true },
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                        ) {
+                            Icon(CairnIcons.Heart, contentDescription = null, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                "Impact (${appState.relationshipContacts.size})",
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
             }
@@ -249,7 +299,8 @@ fun GrowthScreen(
                     appState = appState,
                     today = today,
                     viewModel = viewModel,
-                    onEditNode = { node, parentId -> skillEditorTarget = node to parentId }
+                    onEditNode = { node, parentId -> skillEditorTarget = node to parentId },
+                    onOpenMindMap = { viewModel.selectGrowthHub(GrowthHub.MINDMAP) }
                 )
                 GrowthHub.SYSTEMS -> LifeSystemsHubSection(
                     appState = appState,
@@ -320,51 +371,197 @@ fun GrowthScreen(
 }
 
 // === HUB 1: DOMAINS & PILLAR SKILLS TREE ===
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DomainsSkillsHubSection(
     appState: AppState,
     today: String,
     viewModel: SanctuaryViewModel,
-    onEditNode: (NodeItem?, String) -> Unit
+    onEditNode: (NodeItem?, String) -> Unit,
+    onOpenMindMap: () -> Unit = {}
 ) {
     val style = LocalSanctuaryStyle.current
     var showArchived by remember { mutableStateOf(false) }
+    var skillsViewMode by rememberSaveable { mutableStateOf("all") } // all | outline
     val expandedPillars = remember { mutableStateOf(setOf("learn", "build", "body", "mind")) }
 
     val pillars = remember(appState.nodes, showArchived) {
         appState.nodes.filter { it.p == "0" && (showArchived || it.isArchived != true) }
     }
+    val activePractices = remember(appState.nodes) {
+        appState.nodes.filter { it.p != "0" && it.isArchived != true }
+    }
+    val doneTodayCount = remember(activePractices, appState.ev, today) {
+        activePractices.count { p -> appState.ev.any { it.n == p.id && it.d == today } }
+    }
+    val activeSystemsCount = remember(appState.systems) {
+        appState.systems.orEmpty().count { it.status == "active" }
+    }
 
-    SanctuarySectionCard(
-        title = "DOMAINS, PILLARS & SKILL TREE",
-        actionLabel = "+ New Pillar",
-        onAction = { onEditNode(null, "0") }
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                "Expand any domain to track sub-skills, mastery, deadlines & habits.",
-                style = MaterialTheme.typography.labelSmall,
-                color = style.text2,
-                modifier = Modifier.weight(1f).padding(end = 8.dp)
-            )
-            CairnSelectChip(
-                label = if (showArchived) "Hide Archived" else "Archived",
-                selected = showArchived,
-                onClick = { showArchived = !showArchived },
-                isEmberHighlight = true
-            )
+    Column(verticalArrangement = Arrangement.spacedBy(style.listSpacing)) {
+        CairnCard {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .sizeIn(minWidth = 52.dp, minHeight = 48.dp)
+                            .clip(RoundedCornerShape(style.controlCorner))
+                            .background(style.surfaceSunken)
+                            .border(1.dp, style.line, RoundedCornerShape(style.controlCorner))
+                            .padding(horizontal = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "$doneTodayCount/${activePractices.size}",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontFamily = CairnMonoFamily,
+                            fontWeight = FontWeight.Medium,
+                            color = style.emberText
+                        )
+                    }
+                    Column {
+                        Text(
+                            text = "Domains & Practices Overview",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = style.text
+                        )
+                        Text(
+                            text = "${pillars.size} pillars · $activeSystemsCount active systems · $doneTodayCount completed today",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = style.text2
+                        )
+                    }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CairnTagBadge(text = "${appState.dailyThreeStreak.cur}d active", isEmber = true)
+                CairnTagBadge(text = "${appState.coins} coins", isEmber = false)
+            }
         }
 
-        pillars.forEach { pillar ->
-            val children = appState.nodes.filter { it.p == pillar.id && (showArchived || it.isArchived != true) }
-            val isExpanded = pillar.id in expandedPillars.value
-            val doneCount = children.count { kid -> appState.ev.any { it.n == kid.id && it.d == today } }
+        SanctuarySectionCard(
+            title = "PILLARS & SKILL TREE",
+            actionLabel = "+ New Pillar",
+            onAction = { onEditNode(null, "0") }
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    listOf(
+                        "all" to "All Pillars",
+                        "outline" to "Outline",
+                        "mindmap" to "Mind Map"
+                    ).forEach { (id, label) ->
+                        val active = skillsViewMode == id
+                        CairnSelectChip(
+                            label = label,
+                            selected = active,
+                            onClick = {
+                                if (id == "mindmap") onOpenMindMap()
+                                else skillsViewMode = id
+                            },
+                            isEmberHighlight = true,
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .semantics {
+                                    role = Role.Tab
+                                    selected = active
+                                }
+                        )
+                    }
+                }
+                CairnSelectChip(
+                    label = if (showArchived) "Hide Archived" else "Archived",
+                    selected = showArchived,
+                    onClick = { showArchived = !showArchived },
+                    isEmberHighlight = true
+                )
+            }
 
-            CairnSunkenBox {
+            if (skillsViewMode == "outline") {
+                if (pillars.isEmpty()) {
+                    Text(
+                        "No domains yet. Tap + New Pillar to add your first domain.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = style.text2
+                    )
+                } else {
+                    pillars.forEach { pillar ->
+                        val children = appState.nodes.filter { it.p == pillar.id && (showArchived || it.isArchived != true) }
+                        CairnSunkenBox {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    "${pillar.e} ${pillar.n}",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = style.text,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    "${children.size} items",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                                    color = style.text2
+                                )
+                            }
+                            if (children.isEmpty()) {
+                                Text("No items inside this domain yet.", style = MaterialTheme.typography.labelSmall, color = style.text2)
+                            } else {
+                                children.forEach { kid ->
+                                    val isDone = appState.ev.any { it.n == kid.id && it.d == today }
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 48.dp)
+                                            .clickable { viewModel.toggleHabit(kid.id) }
+                                            .padding(start = 8.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "${if (isDone) "✓" else "○"} ${kid.e} ${kid.n}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = if (isDone) style.ok else style.text,
+                                            textDecoration = if (isDone) TextDecoration.LineThrough else null,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Text(
+                                            text = "Lv ${kid.masteryLevel ?: 5}/10",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                                            color = style.text2
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                pillars.forEach { pillar ->
+                    val children = appState.nodes.filter { it.p == pillar.id && (showArchived || it.isArchived != true) }
+                    val isExpanded = pillar.id in expandedPillars.value
+                    val doneCount = children.count { kid -> appState.ev.any { it.n == kid.id && it.d == today } }
+
+                    CairnSunkenBox {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -487,6 +684,8 @@ private fun DomainsSkillsHubSection(
             }
         }
     }
+}
+}
 }
 
 @OptIn(ExperimentalLayoutApi::class)

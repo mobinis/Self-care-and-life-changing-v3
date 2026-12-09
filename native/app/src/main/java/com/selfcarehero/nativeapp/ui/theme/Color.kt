@@ -189,3 +189,9 @@ val CairnPillarCare = CatPeopleLight
 val CairnPillarFaith = CatRestLight
 val CairnWaveSage = InkEmberLightEmber
 val CairnWaveAmber = InkEmberLightWarn
+
+// Theme personalization accent swatches
+val ThemeSwatchForest = Color(0xFF2F7A4D)
+val ThemeSwatchCobalt = Color(0xFF3B82F6)
+val ThemeSwatchAmber = Color(0xFFD97706)
+

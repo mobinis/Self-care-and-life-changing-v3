@@ -456,7 +456,7 @@ export const VisualAnalyticsView: React.FC = () => {
             </span>
           </div>
           <p className="text-[11px] text-[var(--text-2)] mt-0.5">
-            Empirical habit correlations, 4-pillar polar balance & milestone trajectories
+            Empirical habit correlations, 5-pillar equilibrium radar &amp; milestone trajectories
           </p>
         </div>
 

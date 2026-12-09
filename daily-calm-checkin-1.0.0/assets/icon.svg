@@ -1,6 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Daily Calm Check-in icon">
-  <rect x="8" y="8" width="48" height="48" rx="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-opacity="0.24"/>
-  <rect x="16" y="42" width="32" height="10" rx="5" fill="currentColor" fill-opacity="0.88"/>
-  <rect x="21" y="29" width="22" height="9" rx="4.5" fill="currentColor" fill-opacity="0.72"/>
-  <circle cx="32" cy="19" r="6" fill="currentColor"/>
+  <rect x="8" y="42" width="48" height="14" rx="7" fill="#3D7D62"/>
+  <rect x="14" y="26" width="36" height="13" rx="6.5" fill="#5D9A80"/>
+  <rect x="22" y="10" width="20" height="13" rx="6.5" fill="#E86A24"/>
 </svg>

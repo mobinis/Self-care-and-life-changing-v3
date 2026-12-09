@@ -60,11 +60,34 @@ import com.selfcarehero.nativeapp.domain.BackupEngine
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.ThemePersonalizationSettings
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
+import com.selfcarehero.nativeapp.ui.theme.CairnFontPresets
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
 import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
+import com.selfcarehero.nativeapp.ui.theme.CompactDarkBg
+import com.selfcarehero.nativeapp.ui.theme.CompactDarkSurface
+import com.selfcarehero.nativeapp.ui.theme.CompactLightBg
+import com.selfcarehero.nativeapp.ui.theme.CompactLightSurface
+import com.selfcarehero.nativeapp.ui.theme.EditorialDarkBg
+import com.selfcarehero.nativeapp.ui.theme.EditorialDarkPrimary
+import com.selfcarehero.nativeapp.ui.theme.EditorialDarkSurface
+import com.selfcarehero.nativeapp.ui.theme.EditorialLightBg
+import com.selfcarehero.nativeapp.ui.theme.EditorialLightSurface
+import com.selfcarehero.nativeapp.ui.theme.InkEmberDarkBg
+import com.selfcarehero.nativeapp.ui.theme.InkEmberDarkEmber
+import com.selfcarehero.nativeapp.ui.theme.InkEmberDarkPrimary
+import com.selfcarehero.nativeapp.ui.theme.InkEmberDarkSurface
+import com.selfcarehero.nativeapp.ui.theme.InkEmberLightBg
+import com.selfcarehero.nativeapp.ui.theme.InkEmberLightEmber
+import com.selfcarehero.nativeapp.ui.theme.InkEmberLightEmberText
+import com.selfcarehero.nativeapp.ui.theme.InkEmberLightPrimary
+import com.selfcarehero.nativeapp.ui.theme.InkEmberLightSurface
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
+import com.selfcarehero.nativeapp.ui.theme.ThemeSwatchAmber
+import com.selfcarehero.nativeapp.ui.theme.ThemeSwatchCobalt
+import com.selfcarehero.nativeapp.ui.theme.ThemeSwatchForest
 import com.selfcarehero.nativeapp.ui.theme.isDefaultOrLegacyAccentHex
 import com.selfcarehero.nativeapp.ui.theme.normalizeDensityId
+import com.selfcarehero.nativeapp.ui.theme.normalizeFontPresetId
 import com.selfcarehero.nativeapp.ui.theme.normalizeStylePresetId
 import com.selfcarehero.nativeapp.ui.theme.parseHexColorOrNull
 import kotlinx.coroutines.launch
@@ -130,42 +153,49 @@ fun ThemePersonalizationPanel(
     var newTagName by rememberSaveable { mutableStateOf("") }
     var newTagColorHex by rememberSaveable { mutableStateOf("#10B981") }
 
+    val currentFontPreset = remember(theme.fontFamilyPreset) {
+        normalizeFontPresetId(theme.fontFamilyPreset)
+    }
+    val currentFontScale = remember(theme.fontScaleFactor) {
+        (theme.fontScaleFactor ?: 1.0).toFloat().coerceIn(0.85f, 1.3f)
+    }
+
     val presets = listOf(
         PresetCardMeta(
             id = "ink_ember_default",
             title = "Ink & Ember Default",
             subtitle = "Warm stone paper in light mode, true charcoal ink in dark mode, single Ember marker.",
             markerHex = if (isDarkMode) "#FF7A45" else "#E4572E",
-            previewBg = if (isDarkMode) Color(0xFF0C0C0C) else Color(0xFFF6F5F2),
-            previewSurface = if (isDarkMode) Color(0xFF161616) else Color(0xFFFFFFFF),
-            previewMarker = if (isDarkMode) Color(0xFFFF7A45) else Color(0xFFE4572E)
+            previewBg = if (isDarkMode) InkEmberDarkBg else InkEmberLightBg,
+            previewSurface = if (isDarkMode) InkEmberDarkSurface else InkEmberLightSurface,
+            previewMarker = if (isDarkMode) InkEmberDarkEmber else InkEmberLightEmber
         ),
         PresetCardMeta(
             id = "editorial_paper",
             title = "Editorial Paper",
             subtitle = "Quieter hairline surfaces, relaxed reading spacing, and restrained Ember emphasis.",
             markerHex = if (isDarkMode) "#F2F1ED" else "#151515",
-            previewBg = if (isDarkMode) Color(0xFF0E0E0D) else Color(0xFFF9F8F5),
-            previewSurface = if (isDarkMode) Color(0xFF171715) else Color(0xFFFFFFFF),
-            previewMarker = if (isDarkMode) Color(0xFFF2F1ED) else Color(0xFF151515)
+            previewBg = if (isDarkMode) EditorialDarkBg else EditorialLightBg,
+            previewSurface = if (isDarkMode) EditorialDarkSurface else EditorialLightSurface,
+            previewMarker = if (isDarkMode) EditorialDarkPrimary else InkEmberLightPrimary
         ),
         PresetCardMeta(
             id = "compact_grid",
             title = "Compact Grid",
             subtitle = "Tighter vertical rhythm and crisp 8–10dp corners for structured planning.",
             markerHex = if (isDarkMode) "#FF7A45" else "#B33F1C",
-            previewBg = if (isDarkMode) Color(0xFF0A0A0A) else Color(0xFFF3F2EE),
-            previewSurface = if (isDarkMode) Color(0xFF151515) else Color(0xFFFFFFFF),
-            previewMarker = if (isDarkMode) Color(0xFFFF7A45) else Color(0xFFB33F1C)
+            previewBg = if (isDarkMode) CompactDarkBg else CompactLightBg,
+            previewSurface = if (isDarkMode) CompactDarkSurface else CompactLightSurface,
+            previewMarker = if (isDarkMode) InkEmberDarkEmber else InkEmberLightEmberText
         )
     )
 
     val accentOptions = listOf(
-        AccentOptionMeta("Default Ember", null, if (isDarkMode) Color(0xFFFF7A45) else Color(0xFFE4572E)),
-        AccentOptionMeta("Ink / Ivory", null, if (isDarkMode) Color(0xFFF1F0EC) else Color(0xFF151515)),
-        AccentOptionMeta("Forest", "#2F7A4D", Color(0xFF2F7A4D)),
-        AccentOptionMeta("Cobalt", "#3B82F6", Color(0xFF3B82F6)),
-        AccentOptionMeta("Amber", "#D97706", Color(0xFFD97706))
+        AccentOptionMeta("Default Ember", null, if (isDarkMode) InkEmberDarkEmber else InkEmberLightEmber),
+        AccentOptionMeta("Ink / Ivory", null, if (isDarkMode) InkEmberDarkPrimary else InkEmberLightPrimary),
+        AccentOptionMeta("Forest", "#2F7A4D", ThemeSwatchForest),
+        AccentOptionMeta("Cobalt", "#3B82F6", ThemeSwatchCobalt),
+        AccentOptionMeta("Amber", "#D97706", ThemeSwatchAmber)
     )
 
     fun commitTheme(transform: (ThemePersonalizationSettings) -> ThemePersonalizationSettings) {
@@ -225,7 +255,9 @@ fun ThemePersonalizationPanel(
                                 soundTunePreference = "calm_bell",
                                 enableHaptics = true,
                                 enablePersistentAlarmOverlay = true,
-                                screenOverrides = emptyMap()
+                                screenOverrides = emptyMap(),
+                                fontFamilyPreset = "inter",
+                                fontScaleFactor = 1.0
                             )
                         )
                     },
@@ -368,6 +400,80 @@ fun ThemePersonalizationPanel(
                         selected = currentDensity == id,
                         onClick = {
                             commitTheme { it.copy(layoutDensity = id, density = id) }
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+
+            HorizontalDivider(color = style.line)
+
+            // 2b. Typography & Bundled Fonts
+            Text("FONT FAMILY & TEXT SCALE", style = CairnSectionKicker, color = style.text2)
+            Text(
+                "Bundled offline typefaces and global text scaling across every native tab.",
+                style = MaterialTheme.typography.labelSmall,
+                color = style.text2
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                CairnFontPresets.forEach { fontMeta ->
+                    val selected = currentFontPreset == fontMeta.id
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(style.cardCorner))
+                            .clickable(role = Role.RadioButton) {
+                                commitTheme { it.copy(fontFamilyPreset = fontMeta.id) }
+                            },
+                        shape = RoundedCornerShape(style.cardCorner),
+                        color = if (selected) style.emberSoft else style.surfaceSunken,
+                        border = BorderStroke(1.dp, if (selected) style.ember else style.line),
+                        tonalElevation = 0.dp
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    fontMeta.title,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontFamily = fontMeta.displayFamily,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = style.text
+                                )
+                                Text(
+                                    fontMeta.subtitle,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = style.text2
+                                )
+                            }
+                            Text(
+                                fontMeta.specimen,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontFamily = fontMeta.bodyFamily,
+                                color = if (selected) style.emberText else style.text2,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(
+                    0.9f to "90%",
+                    1.0f to "100%",
+                    1.1f to "110%",
+                    1.2f to "120%"
+                ).forEach { (scaleVal, label) ->
+                    CairnSelectChip(
+                        label = label,
+                        selected = kotlin.math.abs(currentFontScale - scaleVal) < 0.04f,
+                        onClick = {
+                            commitTheme { it.copy(fontScaleFactor = scaleVal.toDouble()) }
                         },
                         modifier = Modifier.weight(1f)
                     )
@@ -1240,7 +1346,7 @@ fun DataSafeguardsPanel(
                         },
                         enabled = resetConfirmInput.trim().equals("RESET", ignoreCase = false),
                         containerColor = style.danger,
-                        contentColor = Color.White,
+                        contentColor = style.onPrimary,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Icon(CairnIcons.AlertTriangle, contentDescription = null, modifier = Modifier.size(16.dp))

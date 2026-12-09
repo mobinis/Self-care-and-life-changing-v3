@@ -110,6 +110,7 @@ fun TimeBlockingScreen(
     }
     var categoryFilter by rememberSaveable { mutableStateOf("all") }
     var showCategoryFilterStrip by rememberSaveable { mutableStateOf(false) }
+    var showToolsDrawer by rememberSaveable { mutableStateOf(false) }
 
     var agendaQuery by rememberSaveable { mutableStateOf("") }
     var agendaStatus by rememberSaveable { mutableStateOf("all") }
@@ -327,158 +328,62 @@ fun TimeBlockingScreen(
             }
         }
 
-        // 1. Calm Header: Date Navigator + Live Clock + Settings + Low-Energy/Filter
+        // 1. Preview-parity Mode Header: [Now | Plan | Review] + Contextual CTAs + Collapsible Tools/Date Tier
         item {
-            CairnCard {
+            CairnCard(contentPadding = PaddingValues(12.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                        IconButton(
-                            onClick = { selectedDate = DateTimeUtils.addDays(selectedDate, -1) },
-                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                        ) {
-                            Icon(CairnIcons.ChevronLeft, contentDescription = "Previous Day", tint = style.text, modifier = Modifier.size(18.dp))
-                        }
-                        Column {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(
-                                    DateTimeUtils.getDayLabel(selectedDate),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = style.text,
-                                    modifier = Modifier.semantics { heading() }
-                                )
-                                if (selectedDate == today) {
-                                    CairnTagBadge(text = "TODAY", isEmber = true)
-                                }
-                            }
-                            Text(
-                                selectedDate,
-                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
-                                color = style.text2
-                            )
-                        }
-                        IconButton(
-                            onClick = { selectedDate = DateTimeUtils.addDays(selectedDate, 1) },
-                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                        ) {
-                            Icon(CairnIcons.ChevronRight, contentDescription = "Next Day", tint = style.text, modifier = Modifier.size(18.dp))
-                        }
-                    }
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        if (selectedDate != today) {
-                            CairnSecondaryButton(
-                                onClick = { selectedDate = today },
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                            ) { Text("Today", style = MaterialTheme.typography.labelSmall) }
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(style.smallCorner),
-                            color = style.emberSoft,
-                            border = BorderStroke(1.dp, style.ember.copy(alpha = 0.35f)),
-                            tonalElevation = 0.dp,
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .clickable {
-                                    currentMinutes = LocalTime.now().let { it.hour * 60 + it.minute }
-                                    viewModel.showToast("Clock synced & timeline sorted")
-                                }
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(CairnIcons.RefreshCw, contentDescription = "Sync Clock", tint = style.emberText, modifier = Modifier.size(13.dp))
-                                Text(
-                                    DateTimeUtils.formatMinutesToTime(currentMinutes),
-                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = style.emberText
-                                )
-                            }
-                        }
-                        IconButton(
-                            onClick = { showScheduleSettings = true },
-                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                        ) {
-                            Icon(CairnIcons.SlidersHorizontal, contentDescription = "Schedule Window & Tracking", tint = style.text2, modifier = Modifier.size(18.dp))
-                        }
-                    }
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "${metrics.completedTasks}/${metrics.scheduledTasks} blocks · ${metrics.completedHours}/${metrics.estimatedHours}h planned",
-                        style = MaterialTheme.typography.labelMedium.copy(fontFamily = CairnMonoFamily),
-                        color = style.text2,
+                    CairnSunkenBox(
                         modifier = Modifier.weight(1f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        CairnSelectChip(
-                            label = if (isLowEnergy) "Low-Energy ON" else "Low-Energy",
-                            selected = isLowEnergy,
-                            onClick = { viewModel.toggleLowEnergy() },
-                            icon = CairnIcons.Zap,
-                            isEmberHighlight = true
-                        )
-                        if (activeMode != TimeBlockingMode.REVIEW) {
-                            CairnSelectChip(
-                                label = if (categoryFilter == "all") "Filter" else (categoryMap[categoryFilter]?.name ?: "Filtered"),
-                                selected = showCategoryFilterStrip || categoryFilter != "all",
-                                onClick = { showCategoryFilterStrip = !showCategoryFilterStrip }
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        // 2. 3-Mode Switcher (Now | Plan | Review)
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                CairnCard(contentPadding = PaddingValues(8.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        contentPadding = PaddingValues(4.dp)
                     ) {
-                        TimeBlockingMode.entries.forEach { mode ->
-                            val isSelected = activeMode == mode
-                            Surface(
-                                shape = RoundedCornerShape(style.controlCorner),
-                                color = if (isSelected) style.primary else style.surfaceSunken,
-                                tonalElevation = 0.dp,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = 48.dp)
-                                    .clip(RoundedCornerShape(style.controlCorner))
-                                    .clickable { mainTab = mode.id }
-                                    .semantics {
-                                        role = Role.Tab
-                                        selected = isSelected
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            TimeBlockingMode.entries.forEach { mode ->
+                                val isSelected = activeMode == mode
+                                Surface(
+                                    shape = RoundedCornerShape(style.smallCorner),
+                                    color = if (isSelected) style.primary else style.surfaceSunken,
+                                    tonalElevation = 0.dp,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp)
+                                        .clip(RoundedCornerShape(style.smallCorner))
+                                        .clickable { mainTab = mode.id }
+                                        .semantics {
+                                            role = Role.Tab
+                                            selected = isSelected
+                                        }
+                                ) {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp)
+                                    ) {
+                                        Text(
+                                            text = mode.label,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                            color = if (isSelected) style.onPrimary else style.text2,
+                                            maxLines = 1
+                                        )
                                     }
-                            ) {
-                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp)) {
-                                    Text(
-                                        text = mode.label,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = if (isSelected) style.onPrimary else style.text2
-                                    )
                                 }
                             }
                         }
                     }
+                }
+
+                // Contextual Action CTAs matching Preview
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     val modeSubtitle = when (activeMode) {
                         TimeBlockingMode.NOW -> "Now-first Practice Rail · One focal action at a time"
                         TimeBlockingMode.PLAN -> "Flexible Day Rail · Shape today without pressure"
@@ -488,28 +393,195 @@ fun TimeBlockingScreen(
                         text = modeSubtitle,
                         style = MaterialTheme.typography.labelSmall,
                         color = style.text2,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 8.dp),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        when (activeMode) {
+                            TimeBlockingMode.NOW -> {
+                                CairnSecondaryButton(
+                                    onClick = {
+                                        editingPastLogId = null
+                                        pastLogOriginBlockId = null
+                                        showPastTimeDialog = true
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                ) {
+                                    Icon(CairnIcons.Clock, contentDescription = null, modifier = Modifier.size(14.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Log past", style = MaterialTheme.typography.labelSmall)
+                                }
+                                if (!isLowEnergy) {
+                                    CairnSelectChip(
+                                        label = "Tools",
+                                        selected = showToolsDrawer,
+                                        onClick = { showToolsDrawer = !showToolsDrawer },
+                                        icon = CairnIcons.SlidersHorizontal,
+                                        isEmberHighlight = false
+                                    )
+                                }
+                            }
+                            TimeBlockingMode.PLAN -> {
+                                Surface(
+                                    shape = RoundedCornerShape(style.smallCorner),
+                                    color = style.surfaceSunken,
+                                    border = BorderStroke(1.dp, style.ok.copy(alpha = 0.55f)),
+                                    tonalElevation = 0.dp,
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .clickable {
+                                            currentMinutes = LocalTime.now().let { it.hour * 60 + it.minute }
+                                            viewModel.showToast("Clock synced & timeline sorted")
+                                        }
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                    ) {
+                                        Icon(CairnIcons.RefreshCw, contentDescription = "Sync Clock", tint = style.ok, modifier = Modifier.size(13.dp))
+                                        Text(
+                                            "Sync (${DateTimeUtils.formatMinutesToTime(currentMinutes)})",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = style.ok
+                                        )
+                                    }
+                                }
+                                CairnPrimaryButton(
+                                    onClick = openCreateBlockModal,
+                                    containerColor = style.ember,
+                                    contentColor = style.onEmber,
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                                ) {
+                                    Icon(CairnIcons.Plus, contentDescription = null, modifier = Modifier.size(15.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Add Block", style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                            TimeBlockingMode.REVIEW -> {
+                                IconButton(
+                                    onClick = { showScheduleSettings = true },
+                                    modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                ) {
+                                    Icon(CairnIcons.SlidersHorizontal, contentDescription = "Schedule Window & Tracking", tint = style.text2, modifier = Modifier.size(18.dp))
+                                }
+                            }
+                        }
+                    }
                 }
 
-                if ((showCategoryFilterStrip || categoryFilter != "all") && activeMode != TimeBlockingMode.REVIEW) {
+                // Tier 2: Date Stepper + Filters + Low-Energy + Hours (always visible in Plan; collapsible via Tools in Now)
+                if (activeMode == TimeBlockingMode.PLAN || (activeMode == TimeBlockingMode.NOW && showToolsDrawer && !isLowEnergy)) {
+                    HorizontalDivider(color = style.line)
+
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        CairnSelectChip(
-                            label = "All Categories",
-                            selected = categoryFilter == "all",
-                            onClick = { categoryFilter = "all" }
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                            IconButton(
+                                onClick = { selectedDate = DateTimeUtils.addDays(selectedDate, -1) },
+                                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                            ) {
+                                Icon(CairnIcons.ChevronLeft, contentDescription = "Previous Day", tint = style.text, modifier = Modifier.size(18.dp))
+                            }
+                            Column {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(
+                                        DateTimeUtils.getDayLabel(selectedDate),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = style.text,
+                                        modifier = Modifier.semantics { heading() }
+                                    )
+                                    if (selectedDate == today) {
+                                        CairnTagBadge(text = "TODAY", isEmber = true)
+                                    }
+                                }
+                                Text(
+                                    selectedDate,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                                    color = style.text2
+                                )
+                            }
+                            IconButton(
+                                onClick = { selectedDate = DateTimeUtils.addDays(selectedDate, 1) },
+                                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                            ) {
+                                Icon(CairnIcons.ChevronRight, contentDescription = "Next Day", tint = style.text, modifier = Modifier.size(18.dp))
+                            }
+                        }
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            if (selectedDate != today) {
+                                CairnSecondaryButton(
+                                    onClick = { selectedDate = today },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                                ) { Text("Today", style = MaterialTheme.typography.labelSmall) }
+                            }
+                            IconButton(
+                                onClick = { showScheduleSettings = true },
+                                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                            ) {
+                                Icon(CairnIcons.SlidersHorizontal, contentDescription = "Schedule Window & Tracking", tint = style.text2, modifier = Modifier.size(18.dp))
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "${metrics.completedTasks}/${metrics.scheduledTasks} blocks · ${metrics.completedHours}/${metrics.estimatedHours}h planned",
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                            color = style.text2,
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
-                        tbState.categories.filter { it.isArchived != true }.forEach { cat ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                             CairnSelectChip(
-                                label = "${cat.icon} ${cat.name}",
-                                selected = categoryFilter == cat.id,
-                                onClick = { categoryFilter = cat.id }
+                                label = if (isLowEnergy) "Low-Energy ON" else "Low-Energy",
+                                selected = isLowEnergy,
+                                onClick = { viewModel.toggleLowEnergy() },
+                                icon = CairnIcons.Zap,
+                                isEmberHighlight = true
                             )
+                            CairnSelectChip(
+                                label = if (categoryFilter == "all") "Filter" else (categoryMap[categoryFilter]?.name ?: "Filtered"),
+                                selected = showCategoryFilterStrip || categoryFilter != "all",
+                                onClick = { showCategoryFilterStrip = !showCategoryFilterStrip }
+                            )
+                        }
+                    }
+
+                    if (showCategoryFilterStrip || categoryFilter != "all") {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            CairnSelectChip(
+                                label = "All Categories",
+                                selected = categoryFilter == "all",
+                                onClick = { categoryFilter = "all" }
+                            )
+                            tbState.categories.filter { it.isArchived != true }.forEach { cat ->
+                                CairnSelectChip(
+                                    label = "${cat.icon} ${cat.name}",
+                                    selected = categoryFilter == cat.id,
+                                    onClick = { categoryFilter = cat.id }
+                                )
+                            }
                         }
                     }
                 }

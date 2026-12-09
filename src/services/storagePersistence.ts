@@ -769,6 +769,9 @@ class StoragePersistenceService {
     if (!Array.isArray(state.futureHorizonPlans)) {
       state.futureHorizonPlans = state.futureHorizonPlans || [];
     }
+    if (state.activeTimeBlockTimer && state.activeTimeBlockTimer.phase === 'ended') {
+      state.activeTimeBlockTimer = null;
+    }
     state.v = Math.max(state.v || 0, STORAGE_VERSION);
     return state;
   }

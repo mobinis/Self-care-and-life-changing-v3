@@ -70,6 +70,7 @@ fun SelfCareHeroNativeTheme(
 ) {
     val style = buildStyleConfig(themeSettings, presetOverride, isDarkMode)
     val colorScheme = buildColorSchemeForPreset(style, isDarkMode)
+    val typography = buildTypographyForPreset(style.fontFamilyPreset, style.fontScaleFactor)
     val shapes = buildShapesForPreset(style.borderRadiusFactor)
     val view = LocalView.current
 
@@ -88,7 +89,7 @@ fun SelfCareHeroNativeTheme(
     ProvideSanctuaryStyle(style) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = SageTypography,
+            typography = typography,
             shapes = shapes,
             content = content
         )

@@ -711,7 +711,9 @@ data class ThemePersonalizationSettings(
     val soundTunePreference: String? = null,
     val enableHaptics: Boolean? = null,
     val enablePersistentAlarmOverlay: Boolean? = null,
-    val screenOverrides: Map<String, ScreenThemeOverride>? = null
+    val screenOverrides: Map<String, ScreenThemeOverride>? = null,
+    val fontFamilyPreset: String? = "inter",
+    val fontScaleFactor: Double? = 1.0
 )
 
 @Serializable

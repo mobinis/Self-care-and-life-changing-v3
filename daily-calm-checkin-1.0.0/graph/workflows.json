@@ -1,217 +1,161 @@
 {
-  "schemaVersion": 1,
-  "workflows": [
-    {
-      "graphId": "workflow.submitCheckin",
-      "trigger": {
-        "type": "user.command",
-        "command": "command.submitCheckin"
-      },
-      "inputs": {
-        "state": {
-          "type": "string",
-          "allowedValues": [
-            "calm",
-            "mixed",
-            "strained"
-          ],
-          "required": true
+    "schemaVersion": 1,
+    "workflows": [
+        {
+            "graphId": "wf_submit_checkin",
+            "specSupportStatus": "SUPPORTED_IN_SPEC",
+            "trigger": {
+                "type": "command",
+                "command": "command.submitCheckin"
+            },
+            "inputs": {
+                "state": "enum(calm|mixed|strained)",
+                "note": "string<=280"
+            },
+            "outputs": {
+                "status": "saved|duplicateIgnored|rejected"
+            },
+            "limits": {
+                "maxNodes": 8,
+                "maxLoopIterations": 4,
+                "timeoutMs": 100,
+                "allowRecursion": false
+            },
+            "errorPath": "node.err_invalid_input",
+            "emptyLoadingPermissionStates": {
+                "empty": "No check-ins recorded.",
+                "loading": "Saving offline...",
+                "permissionDenied": "Grant plugin.storage to save entries."
+            },
+            "capabilitiesUsed": [
+                "plugin.storage",
+                "plugin.localComputation"
+            ],
+            "unsupportedNodesRequired": [],
+            "fallbackSafeBehavior": "Reject invalid input without partial state mutation.",
+            "nodes": [
+                {
+                    "id": "cond_valid_state",
+                    "type": "logic.condition",
+                    "predicate": "state in ['calm', 'mixed', 'strained']",
+                    "onTrue": "write_checkin",
+                    "onFalse": "err_invalid_input",
+                    "namespace": "",
+                    "collection": "",
+                    "record": null,
+                    "hostWrites": 0,
+                    "themeToken": "",
+                    "title": "Validate Enum State",
+                    "body": ""
+                },
+                {
+                    "id": "write_checkin",
+                    "type": "write.record",
+                    "predicate": "",
+                    "onTrue": "",
+                    "onFalse": "",
+                    "namespace": "org.cairn.daily-calm-checkin",
+                    "collection": "checkins",
+                    "record": {
+                        "state": "$input.state",
+                        "note": "$input.note"
+                    },
+                    "hostWrites": 0,
+                    "themeToken": "secondary",
+                    "title": "Persist Check-in",
+                    "body": ""
+                },
+                {
+                    "id": "err_invalid_input",
+                    "type": "ui.card",
+                    "predicate": "",
+                    "onTrue": "",
+                    "onFalse": "",
+                    "namespace": "",
+                    "collection": "",
+                    "record": null,
+                    "hostWrites": 0,
+                    "themeToken": "error",
+                    "title": "Invalid Check-in Input",
+                    "body": "State must be calm, mixed, or strained."
+                }
+            ]
         },
-        "note": {
-          "type": "string",
-          "maxLength": 280,
-          "required": false
-        },
-        "correlationId": {
-          "type": "string",
-          "required": true
+        {
+            "graphId": "wf_delete_checkin",
+            "specSupportStatus": "SUPPORTED_IN_SPEC",
+            "trigger": {
+                "type": "command",
+                "command": "command.deleteCheckin"
+            },
+            "inputs": {
+                "recordId": "string",
+                "userConfirmed": "boolean"
+            },
+            "outputs": {
+                "status": "deleted|cancelled|rejected"
+            },
+            "limits": {
+                "maxNodes": 4,
+                "maxLoopIterations": 2,
+                "timeoutMs": 100,
+                "allowRecursion": false
+            },
+            "errorPath": "node.err_delete_denied",
+            "emptyLoadingPermissionStates": {
+                "empty": "No entry selected.",
+                "loading": "Deleting...",
+                "permissionDenied": "Grant plugin.storage to delete."
+            },
+            "capabilitiesUsed": [
+                "plugin.storage"
+            ],
+            "unsupportedNodesRequired": [],
+            "fallbackSafeBehavior": "Cancel if unconfirmed.",
+            "nodes": [
+                {
+                    "id": "confirm_del",
+                    "type": "confirm.step",
+                    "predicate": "userConfirmed == true",
+                    "onTrue": "del_record",
+                    "onFalse": "err_delete_denied",
+                    "namespace": "",
+                    "collection": "",
+                    "record": null,
+                    "hostWrites": 0,
+                    "themeToken": "error",
+                    "title": "Confirm Entry Deletion",
+                    "body": ""
+                },
+                {
+                    "id": "del_record",
+                    "type": "delete.record",
+                    "predicate": "",
+                    "onTrue": "",
+                    "onFalse": "",
+                    "namespace": "org.cairn.daily-calm-checkin",
+                    "collection": "checkins",
+                    "record": null,
+                    "hostWrites": 0,
+                    "themeToken": "error",
+                    "title": "Delete Plugin Check-in",
+                    "body": ""
+                },
+                {
+                    "id": "err_delete_denied",
+                    "type": "ui.card",
+                    "predicate": "",
+                    "onTrue": "",
+                    "onFalse": "",
+                    "namespace": "",
+                    "collection": "",
+                    "record": null,
+                    "hostWrites": 0,
+                    "themeToken": "error",
+                    "title": "Deletion Cancelled",
+                    "body": "Explicit confirmation required."
+                }
+            ]
         }
-      },
-      "outputs": {
-        "status": "saved | validationError | duplicateIgnored | quotaExceeded",
-        "record": "CheckinRecord | null"
-      },
-      "limits": {
-        "maxNodes": 16,
-        "maxLoopIterations": 0,
-        "timeoutMs": 200,
-        "allowRecursion": false
-      },
-      "errorPath": "node.errorValidationFailed",
-      "emptyLoadingPermissionStates": {
-        "empty": "states.empty",
-        "loading": "states.loading",
-        "permissionDenied": "Reject write and retain existing plugin records unchanged"
-      },
-      "capabilitiesUsed": [
-        "plugin.storage",
-        "plugin.localComputation"
-      ],
-      "nodes": [
-        {
-          "id": "validateRequiredState",
-          "type": "logic.condition",
-          "predicate": "input.state in ['calm', 'mixed', 'strained']",
-          "onTrue": "validateNoteLength",
-          "onFalse": "errorValidationFailed"
-        },
-        {
-          "id": "validateNoteLength",
-          "type": "logic.condition",
-          "predicate": "length(trim(input.note ?? '')) <= 280",
-          "onTrue": "checkIdempotentRetry",
-          "onFalse": "errorNoteTooLong"
-        },
-        {
-          "id": "checkIdempotentRetry",
-          "type": "logic.condition",
-          "predicate": "not exists(plugin.records.checkins where correlationId == input.correlationId)",
-          "onTrue": "checkStorageQuota",
-          "onFalse": "ignoreDuplicateRetry"
-        },
-        {
-          "id": "checkStorageQuota",
-          "type": "logic.condition",
-          "predicate": "plugin.storage.usedBytes + estimatedRecordBytes <= 65536",
-          "onTrue": "writeCheckinRecord",
-          "onFalse": "errorQuotaExceeded"
-        },
-        {
-          "id": "writeCheckinRecord",
-          "type": "write.record",
-          "namespace": "org.cairn.daily-calm-checkin",
-          "collection": "plugin.records.checkins",
-          "record": {
-            "id": "deterministic-or-host-generated-uuid",
-            "pluginId": "org.cairn.daily-calm-checkin",
-            "schemaVersion": 1,
-            "state": "input.state",
-            "note": "trim(input.note ?? '')",
-            "createdAtUtc": "clockFixtureOrHostTimestamp",
-            "updatedAtUtc": "clockFixtureOrHostTimestamp",
-            "correlationId": "input.correlationId",
-            "migrationVersion": 1
-          },
-          "hostWrites": 0
-        },
-        {
-          "id": "errorValidationFailed",
-          "type": "ui.card",
-          "themeToken": "statusWarning",
-          "title": "Selection required",
-          "body": "Choose calm, mixed, or strained before saving. No record was written."
-        },
-        {
-          "id": "errorNoteTooLong",
-          "type": "ui.card",
-          "themeToken": "statusWarning",
-          "title": "Note too long",
-          "body": "Keep optional note at or under 280 characters. No record was written."
-        },
-        {
-          "id": "ignoreDuplicateRetry",
-          "type": "ui.card",
-          "themeToken": "statusPositive",
-          "title": "Already recorded",
-          "body": "Retry ignored safely without creating a duplicate entry."
-        },
-        {
-          "id": "errorQuotaExceeded",
-          "type": "ui.card",
-          "themeToken": "statusWarning",
-          "title": "Storage limit reached",
-          "body": "Plugin storage quota of 65536 bytes is full. No record was written."
-        }
-      ]
-    },
-    {
-      "graphId": "workflow.deleteCheckin",
-      "specSupportStatus": "NEEDS_DECISION",
-      "trigger": {
-        "type": "user.command",
-        "command": "command.deleteCheckin"
-      },
-      "inputs": {
-        "recordId": {
-          "type": "string",
-          "required": true
-        },
-        "userConfirmed": {
-          "type": "boolean",
-          "required": true
-        },
-        "correlationId": {
-          "type": "string",
-          "required": true
-        }
-      },
-      "outputs": {
-        "status": "unsupportedWithoutHostDeletePrimitive | cancelled | rejected"
-      },
-      "limits": {
-        "maxNodes": 8,
-        "maxLoopIterations": 0,
-        "timeoutMs": 200,
-        "allowRecursion": false
-      },
-      "errorPath": "node.deleteUnsupportedNotice",
-      "emptyLoadingPermissionStates": {
-        "empty": "No deletion executed",
-        "loading": "Awaiting confirmation",
-        "permissionDenied": "Delete denied; no plugin or host data changed"
-      },
-      "capabilitiesUsed": [
-        "plugin.storage",
-        "plugin.localComputation"
-      ],
-      "unsupportedNodesRequired": [
-        {
-          "missingPrimitive": "ui.confirmDialog",
-          "reason": "Supplied specifications require explicit user confirmation before delete but do not normatively define a confirmation modal node ID."
-        },
-        {
-          "missingPrimitive": "delete.record",
-          "reason": "Supplied specifications list write.record in Master Specification Section 4 but omit a normative record deletion primitive node ID."
-        }
-      ],
-      "fallbackSafeBehavior": "Validate explicit confirmation and strict plugin namespace ownership first; fail closed cleanly without executing deletion or touching any host record until HostCompatibilityProfile defines delete.record and confirmation primitives.",
-      "nodes": [
-        {
-          "id": "verifyNamespaceOwnership",
-          "type": "logic.condition",
-          "predicate": "targetRecord.namespace == 'org.cairn.daily-calm-checkin' and targetRecord.pluginId == 'org.cairn.daily-calm-checkin'",
-          "onTrue": "verifyExplicitConfirmation",
-          "onFalse": "rejectHostOrForeignRecord"
-        },
-        {
-          "id": "verifyExplicitConfirmation",
-          "type": "logic.condition",
-          "predicate": "input.userConfirmed == true",
-          "onTrue": "deleteUnsupportedNotice",
-          "onFalse": "deleteCancelledNotice"
-        },
-        {
-          "id": "deleteUnsupportedNotice",
-          "type": "ui.card",
-          "themeToken": "statusWarning",
-          "title": "Deletion requires finalized host delete primitive (NEEDS_DECISION)",
-          "body": "The declarative specifications do not define a normative delete node ID yet. This safer fallback refuses unstandardized mutations and leaves host data untouched."
-        },
-        {
-          "id": "deleteCancelledNotice",
-          "type": "ui.card",
-          "themeToken": "surfaceSecondary",
-          "title": "Deletion cancelled",
-          "body": "No plugin-owned record was removed."
-        },
-        {
-          "id": "rejectHostOrForeignRecord",
-          "type": "ui.card",
-          "themeToken": "statusWarning",
-          "title": "Cross-namespace access denied",
-          "body": "Only records owned by org.cairn.daily-calm-checkin may ever be targeted."
-        }
-      ]
-    }
-  ]
+    ]
 }

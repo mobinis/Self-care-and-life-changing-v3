@@ -710,3 +710,11 @@ Historical note preserved from deleted `build_apk_tmp/LEGACY_README.md` (`430` B
   - TypeScript & Compilation: `compile_applet` **PASS**, `lint_applet` **PASS** (0 errors).
 - **Session Log:** `AI_SESSION_LOGS/2026-12-08_0230_native-ui-preview-alignment.md`.
 
+---
+
+## Session 2026-12-08 (Part 27) — Pre-Rebuild Continuity Checkpoint & Full Parity/Analytics Audit
+
+- **Why Recorded First:** Per user directive after rejecting rushed passes across Areas 1–3, recorded exact prior work on disk, container toolchain status (`JDK/SDK` pending fresh container provisioning), remaining native/web UI parity & Insights contradiction gaps, and the 18 pending `PluginPlatformContractTest` / `PluginHostRobolectricTest` failures before editing any source code.
+- **Continuation Plan Recorded In:** `AI_SESSION_LOGS/2026-12-08_1725_continuity-checkpoint-and-audit.md` and `AI_CURRENT_STATE.md`.
+- **Next Action:** Provision OpenJDK 17 + Android SDK (`android-36`, `build-tools;36.0.0`, `platform-tools`), inspect exact test failures for the 18 plugin tests, and then rebuild Areas 1–3 properly followed by full Gradle + APK + browser verification.
+

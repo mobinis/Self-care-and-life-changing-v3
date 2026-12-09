@@ -837,7 +837,7 @@ fun LifeSystemsHubSection(
         }
 
         SanctuarySectionCard(
-            title = "LIFE SYSTEMS (${systems.count { it.status == "active" }} active)",
+            title = "LIFE SYSTEMS",
             actionLabel = "+ New System",
             onAction = {
                 editingSystemId = null
@@ -845,15 +845,15 @@ fun LifeSystemsHubSection(
             }
         ) {
             Text(
-                "Repeatable systems connect Today priorities, Time Blocking sessions, and gentle hard-day recovery.",
+                "Repeatable methods that keep momentum alive. Goals are optional; systems protect your daily floor.",
                 style = MaterialTheme.typography.bodySmall,
                 color = style.text2
             )
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MetricMiniPill("Today Kept Alive", "${dailyCheckIn.keptAliveToday}/${dailyCheckIn.totalActiveToday}", Modifier.weight(1f))
-                MetricMiniPill("Needs Recovery", "$needsAttentionCount", Modifier.weight(1f))
-                MetricMiniPill("Reviews Due", "$dueReviewCount", Modifier.weight(1f))
+                MetricMiniPill("Active Systems", "${systems.count { it.status == "active" }}", Modifier.weight(1f))
+                MetricMiniPill("Kept Alive Today", "${dailyCheckIn.keptAliveToday}/${dailyCheckIn.totalActiveToday}", Modifier.weight(1f))
+                MetricMiniPill("Needs Attention", "$needsAttentionCount", Modifier.weight(1f))
             }
 
             Row(
@@ -864,10 +864,10 @@ fun LifeSystemsHubSection(
             ) {
                 listOf(
                     "active" to "Active (${systems.count { it.status == "active" }})",
-                    "needs_attention" to "Needs Recovery ($needsAttentionCount)",
+                    "needs_attention" to "Needs Attention ($needsAttentionCount)",
+                    "all" to "All (${systems.size})",
                     "paused" to "Paused (${systems.count { it.status == "paused" }})",
-                    "archived" to "Archived (${systems.count { it.status == "archived" }})",
-                    "all" to "All (${systems.size})"
+                    "archived" to "Archived (${systems.count { it.status == "archived" }})"
                 ).forEach { (id, label) ->
                     CairnSelectChip(
                         label = label,
@@ -883,10 +883,10 @@ fun LifeSystemsHubSection(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                CairnPrimaryButton(onClick = { showDailyCheckIn = true }) {
+                CairnSecondaryButton(onClick = { showDailyCheckIn = true }) {
                     Icon(CairnIcons.CalendarCheck, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Daily Check-In (${dailyCheckIn.remainingCount} left)", fontSize = 12.sp)
+                    Text("Daily Check-In (${dailyCheckIn.remainingCount})", fontSize = 12.sp)
                 }
                 CairnSecondaryButton(onClick = { showWeeklyReviewDialog = true }) {
                     Icon(CairnIcons.Calendar, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -899,25 +899,12 @@ fun LifeSystemsHubSection(
                     Text("Guide", fontSize = 12.sp)
                 }
             }
-
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CairnSecondaryButton(onClick = onOpenToday, modifier = Modifier.weight(1f)) {
-                    Icon(CairnIcons.CalendarCheck, contentDescription = null, modifier = Modifier.size(15.dp))
-                    Spacer(Modifier.width(5.dp))
-                    Text("Today View", fontSize = 12.sp)
-                }
-                CairnSecondaryButton(onClick = onOpenTimeBlocking, modifier = Modifier.weight(1f)) {
-                    Icon(CairnIcons.Clock, contentDescription = null, modifier = Modifier.size(15.dp))
-                    Spacer(Modifier.width(5.dp))
-                    Text("Time Blocking", fontSize = 12.sp)
-                }
-            }
         }
 
         if (systems.isEmpty()) {
             SanctuarySectionCard(title = "BUILD YOUR FIRST LIFE SYSTEM") {
                 Text(
-                    "Start with one keystone system (e.g., Movement, Deep Work, or Sleep Wind-Down) with a tiny hard-day minimum.",
+                    "Create a life system with a small minimum action to keep daily habits resilient when energy is low.",
                     style = MaterialTheme.typography.bodySmall,
                     color = style.text2
                 )
@@ -930,14 +917,14 @@ fun LifeSystemsHubSection(
                 ) {
                     Icon(CairnIcons.Plus, contentDescription = null, modifier = Modifier.size(17.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Create First Life System")
+                    Text("Create Life System")
                 }
             }
         } else if (filtered.isEmpty()) {
             SanctuarySectionCard(title = "NO SYSTEMS IN THIS VIEW") {
                 Text(
                     text = when (statusFilter) {
-                        "needs_attention" -> "All active systems look balanced — no recovery flags right now."
+                        "needs_attention" -> "All active systems look balanced — no attention flags right now."
                         "paused" -> "No paused systems."
                         "archived" -> "No archived systems."
                         else -> "No systems in the \"$statusFilter\" filter."
@@ -957,168 +944,186 @@ fun LifeSystemsHubSection(
             val resolved = remember(system, appState.rm, appState.advancedReminders, appState.multiDayAlarms, appState.timeBlocks, appState.connectedTimeBlocks) {
                 LifeSystemEngine.resolveLinkedEntitiesSummary(system, appState)
             }
-            val (statusLabel, badgeColor) = resolveStatusBadge(system, summary, statusPass, statusWarn)
-            val reviewDue = LifeSystemEngine.isReviewDue(system, today)
-            val scheduleLabel = LifeSystemEngine.formatActiveWeekdaysSummary(system.activeWeekdays)
+            val (statusLabel, _) = resolveStatusBadge(system, summary, statusPass, statusWarn)
 
-            SanctuarySectionCard(title = "${system.icon} ${system.name.uppercase()}") {
+            val actionHeading = when (summary.status) {
+                SystemComputedStatus.PAUSED -> LifeSystemEngine.formatPauseReasonLabel(system.pausedReason)
+                SystemComputedStatus.RECOVERY_AVAILABLE -> "Recovery Option"
+                SystemComputedStatus.MINIMUM_KEPT_ALIVE -> "Next: Standard Version"
+                SystemComputedStatus.STRETCH_AVAILABLE -> "Next: Stretch (Optional)"
+                SystemComputedStatus.STANDARD_COMPLETED -> "Completed Today"
+                else -> "Smallest Useful Action"
+            }
+            val currentActionText = when (summary.status) {
+                SystemComputedStatus.PAUSED -> system.pausedNote ?: system.illnessOrPainPause ?: system.emergencyPlan ?: "System paused gently with history intact."
+                SystemComputedStatus.RECOVERY_AVAILABLE -> system.recoveryAction ?: system.minimum.title
+                SystemComputedStatus.MINIMUM_KEPT_ALIVE -> system.standard.title
+                SystemComputedStatus.STRETCH_AVAILABLE -> system.stretch?.title ?: system.standard.title
+                SystemComputedStatus.STANDARD_COMPLETED -> system.stretch?.title ?: system.standard.title
+                else -> system.minimum.title
+            }
+            val currentActionSubtext = when (summary.status) {
+                SystemComputedStatus.PAUSED -> "Resume whenever you are ready."
+                SystemComputedStatus.RECOVERY_AVAILABLE -> "Low-friction recovery to keep momentum alive."
+                SystemComputedStatus.MINIMUM_KEPT_ALIVE -> system.standard.description
+                SystemComputedStatus.STRETCH_AVAILABLE -> system.stretch?.description ?: system.standard.description
+                SystemComputedStatus.STANDARD_COMPLETED -> "Completed for today — rhythm kept alive."
+                else -> system.minimum.description
+            }
+            val (primaryLabel, primaryLevel) = when (summary.status) {
+                SystemComputedStatus.MINIMUM_KEPT_ALIVE -> "Do standard" to "standard"
+                SystemComputedStatus.STRETCH_AVAILABLE -> "Do stretch" to "stretch"
+                SystemComputedStatus.STANDARD_COMPLETED -> if (system.stretch != null) "Do stretch" to "stretch" else "Completed" to "standard"
+                SystemComputedStatus.RECOVERY_AVAILABLE -> "Recover" to "minimum"
+                else -> "Do minimum" to "minimum"
+            }
+
+            CairnCard {
+                // Top Meta & Status Row (1:1 SystemCard.tsx)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    CairnTagBadge(
-                        text = statusLabel,
-                        tint = badgeColor,
-                        background = if (badgeColor == statusPass) style.okSoft else style.warnSoft,
-                        border = badgeColor.copy(alpha = 0.4f)
+                    Text(
+                        text = buildString {
+                            append("LIFE SYSTEM")
+                            if (system.priority == "essential") append(" · Priority")
+                            if (resolved.reminders.isNotEmpty()) append(" · Reminder ref")
+                        },
+                        style = CairnSectionKicker,
+                        color = style.text2
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        if (reviewDue) {
-                            CairnTagBadge(text = "Review due", isEmber = true)
-                        }
+                    Text(
+                        text = statusLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Medium,
+                        color = style.text2
+                    )
+                }
+
+                // System Identity Header
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    CairnSunkenBox(
+                        cornerRadius = style.controlCorner,
+                        contentPadding = PaddingValues(10.dp)
+                    ) {
+                        Text(system.icon, fontSize = 20.sp)
+                    }
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            text = (if (system.isVisibleToday) "On Today" else "Hidden Today") + " · $scheduleLabel",
+                            text = system.name,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = style.text
+                        )
+                        if (system.purpose.isNotBlank()) {
+                            Text(
+                                text = system.purpose,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = style.text2,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+
+                // Smallest Useful Action Sunken Card
+                CairnSunkenBox {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = actionHeading,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Medium,
+                            color = emberAccent
+                        )
+                        if (system.preferredTime.isNotBlank() && system.preferredTime != "anytime") {
+                            Text(
+                                text = system.preferredTime.replaceFirstChar { it.uppercase() },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = style.text2
+                            )
+                        }
+                    }
+                    Text(
+                        text = currentActionText,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium,
+                        color = style.text
+                    )
+                    if (!currentActionSubtext.isNullOrBlank()) {
+                        Text(
+                            text = currentActionSubtext,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = style.text2,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    system.trigger?.takeIf { it.isNotBlank() }?.let { trig ->
+                        HorizontalDivider(color = style.line)
+                        Text(
+                            text = "Cue: $trig",
                             style = MaterialTheme.typography.labelSmall,
                             color = style.text2
                         )
                     }
                 }
 
-                Text(
-                    system.purpose.ifBlank { "Define the purpose this system protects." },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = style.text
-                )
-
-                Text(
-                    "This week: ${summary.activeDaysThisWeek}/7 days · Priority: ${system.priority} · Friction (14d): ${summary.frictionCount}" +
-                        if (resolved.timeBlocks.isNotEmpty()) " · ${resolved.timeBlocks.size} block(s)" else "",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontFamily = CairnMonoFamily,
-                    color = style.text2
-                )
-
-                val nextHeadline = when (summary.status) {
-                    SystemComputedStatus.PAUSED -> LifeSystemEngine.formatPauseReasonLabel(system.pausedReason)
-                    SystemComputedStatus.RECOVERY_AVAILABLE -> "Recovery action: ${system.recoveryAction ?: system.minimum.title}"
-                    SystemComputedStatus.MINIMUM_KEPT_ALIVE -> "Next step: ${system.standard.title}"
-                    SystemComputedStatus.STRETCH_AVAILABLE -> "Optional stretch: ${system.stretch?.title ?: system.standard.title}"
-                    SystemComputedStatus.STANDARD_COMPLETED -> "Completed today — rhythm kept alive"
-                    else -> "Next small step: ${system.minimum.title}"
-                }
-
-                CairnSunkenBox {
-                    Text(nextHeadline, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = emberAccent)
-                    Text("Minimum: ${system.minimum.title}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = style.text)
-                    Text("Standard: ${system.standard.title}", style = MaterialTheme.typography.bodySmall, color = style.text2)
-                    system.stretch?.let { st ->
-                        Text("Optional stretch: ${st.title}", style = MaterialTheme.typography.bodySmall, color = style.text2)
-                    }
-                    system.trigger?.let { trig ->
-                        Text("Anchor cue: After $trig", style = MaterialTheme.typography.labelSmall, color = style.text2)
-                    }
-                    system.recoveryAction?.let { rec ->
-                        Text("Recovery plan: $rec", style = MaterialTheme.typography.labelSmall, color = statusPass)
-                    }
-                }
-
-                if (resolved.reminders.isNotEmpty()) {
+                // Weekly Rhythm Row
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Text(
-                        "Reminders (read-only): " + resolved.reminders.joinToString { "${it.title} (${it.timeLabel})" },
+                        text = "${summary.activeDaysThisWeek}/7 active days this week" +
+                            if (summary.frictionCount > 0) " · ${summary.frictionCount} friction logged" else "",
                         style = MaterialTheme.typography.labelSmall,
-                        color = style.text2
+                        fontFamily = CairnMonoFamily,
+                        color = if (summary.frictionCount > 0) statusWarn else style.text2
                     )
                 }
 
-                if (system.status == "archived") {
-                    CairnPrimaryButton(
-                        onClick = { viewModel.restoreLifeSystem(system.id) },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(CairnIcons.RefreshCw, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Restore System")
-                    }
-                } else if (system.status == "paused") {
-                    CairnPrimaryButton(
-                        onClick = { viewModel.resumeLifeSystem(system.id) },
-                        containerColor = style.ok,
-                        contentColor = style.onEmber,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(CairnIcons.Play, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Resume System")
-                    }
-                } else {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CairnPrimaryButton(
-                            onClick = { viewModel.executeLifeSystemAction(system.id, "minimum") },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text(
-                                if (summary.status == SystemComputedStatus.RECOVERY_AVAILABLE) "Recover" else "Do minimum",
-                                fontSize = 12.sp
-                            )
-                        }
-                        CairnSecondaryButton(
-                            onClick = { viewModel.executeLifeSystemAction(system.id, "standard") },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text("Do standard", fontSize = 12.sp)
-                        }
-                    }
-                }
-
-                FlowRow(
+                // Primary Action + Open (matching SystemCard.tsx 2-button bar)
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    CairnSecondaryButton(
-                        onClick = { detailSystemId = system.id },
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
-                    ) { Text("Inspect", fontSize = 11.sp) }
-
-                    CairnSecondaryButton(
-                        onClick = {
-                            editingSystemId = system.id
-                            showComposer = true
-                        },
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
-                    ) { Text("Edit", fontSize = 11.sp) }
-
-                    if (system.status == "active") {
-                        CairnSecondaryButton(
-                            onClick = { scheduleTargetId = system.id },
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
-                        ) { Text("+ Schedule Block", fontSize = 11.sp) }
-
-                        CairnSecondaryButton(
-                            onClick = { viewModel.toggleLifeSystemVisibleToday(system.id) },
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
-                        ) { Text(if (system.isVisibleToday) "Hide Today" else "Pin Today", fontSize = 11.sp) }
-
-                        CairnSecondaryButton(
-                            onClick = { pausePickerSystemId = system.id },
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
-                        ) { Text("Pause", fontSize = 11.sp) }
+                    if (system.status == "archived") {
+                        CairnPrimaryButton(
+                            onClick = { viewModel.restoreLifeSystem(system.id) },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Restore") }
+                    } else if (system.status == "paused") {
+                        CairnPrimaryButton(
+                            onClick = { viewModel.resumeLifeSystem(system.id) },
+                            containerColor = style.ok,
+                            contentColor = style.onEmber,
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Resume") }
+                    } else {
+                        CairnPrimaryButton(
+                            onClick = { viewModel.executeLifeSystemAction(system.id, primaryLevel) },
+                            enabled = summary.status != SystemComputedStatus.STANDARD_COMPLETED || system.stretch != null,
+                            containerColor = if (primaryLevel == "stretch") style.ember else style.primary,
+                            contentColor = if (primaryLevel == "stretch") style.onEmber else style.onPrimary,
+                            modifier = Modifier.weight(1f)
+                        ) { Text(primaryLabel) }
                     }
-
-                    IconButton(
-                        onClick = {
-                            if (system.status == "archived") viewModel.deleteLifeSystem(system.id)
-                            else viewModel.archiveLifeSystem(system.id)
-                        },
-                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                    ) {
-                        Icon(
-                            CairnIcons.Trash2,
-                            contentDescription = if (system.status == "archived") "Delete ${system.name} permanently" else "Archive ${system.name}",
-                            tint = style.danger
-                        )
-                    }
+                    CairnSecondaryButton(
+                        onClick = { detailSystemId = system.id }
+                    ) { Text("Open") }
                 }
             }
         }

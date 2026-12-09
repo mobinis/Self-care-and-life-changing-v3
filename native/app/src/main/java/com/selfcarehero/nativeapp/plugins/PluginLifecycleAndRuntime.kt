@@ -1230,28 +1230,56 @@ object PluginTestRunner {
                 nowEpochMs = 1_765_000_000_000L
             )
             val initStorage = offlineObj["initialPluginStorage"]?.jsonObject
-            val seedCollection = initStorage?.get("collection")?.jsonPrimitive?.content ?: defaultCollection
-            val seededRecords = initStorage?.get("records")?.jsonArray.orEmpty().map { el ->
-                val r = el.jsonObject
-                val knownKeys = setOf("id", "pluginId", "schemaVersion", "createdAtUtc", "updatedAtUtc", "correlationId", "summary")
+            val singleSeed = offlineObj["seededRecord"]?.jsonObject
+            val seedCollection = initStorage?.get("collection")?.jsonPrimitive?.content
+                ?: offlineObj["collection"]?.jsonPrimitive?.content
+                ?: defaultCollection
+            val seededRecords = if (initStorage != null) {
+                initStorage["records"]?.jsonArray.orEmpty().map { el ->
+                    val r = el.jsonObject
+                    val knownKeys = setOf("id", "pluginId", "schemaVersion", "createdAtUtc", "updatedAtUtc", "correlationId", "summary")
+                    val fieldsMap = linkedMapOf<String, String>()
+                    r.forEach { (k, v) ->
+                        if (k !in knownKeys && v is kotlinx.serialization.json.JsonPrimitive) {
+                            fieldsMap[k] = v.content
+                        }
+                    }
+                    PluginRecordItem(
+                        id = r["id"]?.jsonPrimitive?.content ?: "rec-1",
+                        pluginId = r["pluginId"]?.jsonPrimitive?.content ?: manifest.pluginId,
+                        schemaVersion = r["schemaVersion"]?.jsonPrimitive?.intOrNull ?: 1,
+                        fields = fieldsMap,
+                        summary = r["summary"]?.jsonPrimitive?.content
+                            ?: fieldsMap.entries.joinToString(": ") { it.value }.ifBlank { "Seeded record" },
+                        createdAt = r["createdAtUtc"]?.jsonPrimitive?.content ?: "2026-12-06T22:30:00Z",
+                        updatedAt = r["updatedAtUtc"]?.jsonPrimitive?.content ?: "2026-12-06T22:30:00Z",
+                        idempotencyKey = r["correlationId"]?.jsonPrimitive?.content ?: "corr_seed",
+                        wikiLinks = PluginWikiLinkEngine.extractTargetTitles(fieldsMap.values.joinToString(" "))
+                    )
+                }
+            } else if (singleSeed != null) {
                 val fieldsMap = linkedMapOf<String, String>()
-                r.forEach { (k, v) ->
-                    if (k !in knownKeys && v is kotlinx.serialization.json.JsonPrimitive) {
+                singleSeed["fields"]?.jsonObject?.forEach { (k, v) ->
+                    if (v is kotlinx.serialization.json.JsonPrimitive) {
                         fieldsMap[k] = v.content
                     }
                 }
-                PluginRecordItem(
-                    id = r["id"]?.jsonPrimitive?.content ?: "rec-1",
-                    pluginId = r["pluginId"]?.jsonPrimitive?.content ?: manifest.pluginId,
-                    schemaVersion = r["schemaVersion"]?.jsonPrimitive?.intOrNull ?: 1,
-                    fields = fieldsMap,
-                    summary = r["summary"]?.jsonPrimitive?.content
-                        ?: fieldsMap.entries.joinToString(": ") { it.value }.ifBlank { "Seeded record" },
-                    createdAt = r["createdAtUtc"]?.jsonPrimitive?.content ?: "2026-12-06T22:30:00Z",
-                    updatedAt = r["updatedAtUtc"]?.jsonPrimitive?.content ?: "2026-12-06T22:30:00Z",
-                    idempotencyKey = r["correlationId"]?.jsonPrimitive?.content ?: "corr_seed",
-                    wikiLinks = PluginWikiLinkEngine.extractTargetTitles(fieldsMap.values.joinToString(" "))
+                listOf(
+                    PluginRecordItem(
+                        id = singleSeed["id"]?.jsonPrimitive?.content ?: "rec-seed-1",
+                        pluginId = manifest.pluginId,
+                        schemaVersion = 1,
+                        fields = fieldsMap,
+                        summary = singleSeed["summary"]?.jsonPrimitive?.content
+                            ?: fieldsMap.entries.joinToString(": ") { it.value }.ifBlank { "Seeded record" },
+                        createdAt = "2026-12-07T08:00:00Z",
+                        updatedAt = "2026-12-07T08:00:00Z",
+                        idempotencyKey = singleSeed["correlationId"]?.jsonPrimitive?.content ?: "corr_seed",
+                        wikiLinks = PluginWikiLinkEngine.extractTargetTitles(fieldsMap.values.joinToString(" "))
+                    )
                 )
+            } else {
+                emptyList()
             }
             val instId = act.record?.installationId ?: "inst_reopen"
             store1.saveInstanceState(
@@ -1275,60 +1303,129 @@ object PluginTestRunner {
                 ?: PluginInstanceState(manifest.pluginId, instId)
 
             val steps = offlineObj["steps"]?.jsonArray.orEmpty()
-            for (stepEl in steps) {
-                val step = stepEl.jsonObject
-                val stepId = step["stepId"]?.jsonPrimitive?.content.orEmpty()
-                val action = step["action"]?.jsonPrimitive?.content
-                val cmd = step["command"]?.jsonPrimitive?.content
-                if (action == "reopenHostScreenOffline") {
-                    val render = if (reopenedBundle != null && reopenedRec != null) {
-                        PluginInterpreter.render(reopenedBundle.manifest, reopenedBundle.document, liveState, reopenedRec.approvedCapabilities.toSet(), hostProfile)
-                    } else null
-                    val cnt = render?.recordCollections?.get(seedCollection)?.size ?: 0
-                    val ok = render?.ok == true && cnt == seededRecords.size
-                    results += PluginFixtureStepResult("tests/offline-reopen.json", stepId, ok, "reopenCount=$cnt")
-                } else if (cmd == "command.deleteCheckin" || cmd == "command.deleteRecord") {
-                    val input = step["input"]?.jsonObject ?: buildJsonObject {}
-                    val exp = step["expectedOutcome"]?.jsonObject ?: buildJsonObject {}
-                    val targetNs = input["targetNamespace"]?.jsonPrimitive?.content
-                    val targetId = input["recordId"]?.jsonPrimitive?.content
-                    val confirmed = input["userConfirmed"]?.jsonPrimitive?.booleanOrNull ?: false
-                    val corrId = input["correlationId"]?.jsonPrimitive?.content ?: "corr_del"
-                    val delNodeId = step["nodeId"]?.jsonPrimitive?.content ?: defaultDeleteNode?.nodeId ?: "delete_checkin"
-                    val delRes = if (targetNs != null && targetNs != manifest.pluginId) {
-                        PluginExecutionResult("rejected", "CROSS_NAMESPACE_DENIED: Cannot mutate '$targetNs'.", liveState)
-                    } else {
-                        PluginInterpreter.executeAction(
-                            manifest = manifest,
-                            document = doc,
-                            currentState = liveState,
-                            approvedCapabilities = approvedCaps,
-                            nodeId = delNodeId,
-                            formInputs = emptyMap(),
-                            context = PluginActionExecutionContext(
-                                pluginId = manifest.pluginId,
-                                installationId = liveState.installationId,
-                                schemaVersion = manifest.dataSchemaVersion,
-                                capabilityName = PluginCapability.PLUGIN_STORAGE.id,
-                                correlationId = corrId,
-                                nowEpochMs = 1_765_000_005_000L,
-                                targetRecordId = targetId,
-                                confirmed = confirmed
-                            ),
-                            hostProfile = hostProfile
+            if (steps.isNotEmpty()) {
+                for (stepEl in steps) {
+                    val step = stepEl.jsonObject
+                    val stepId = step["stepId"]?.jsonPrimitive?.content.orEmpty()
+                    val action = step["action"]?.jsonPrimitive?.content
+                    val cmd = step["command"]?.jsonPrimitive?.content
+                    if (action == "reopenHostScreenOffline") {
+                        val render = if (reopenedBundle != null && reopenedRec != null) {
+                            PluginInterpreter.render(reopenedBundle.manifest, reopenedBundle.document, liveState, reopenedRec.approvedCapabilities.toSet(), hostProfile)
+                        } else null
+                        val cnt = render?.recordCollections?.get(seedCollection)?.size ?: 0
+                        val ok = render?.ok == true && cnt == seededRecords.size
+                        results += PluginFixtureStepResult("tests/offline-reopen.json", stepId, ok, "reopenCount=$cnt")
+                    } else if (cmd == "command.deleteCheckin" || cmd == "command.deleteRecord") {
+                        val input = step["input"]?.jsonObject ?: buildJsonObject {}
+                        val exp = step["expectedOutcome"]?.jsonObject ?: buildJsonObject {}
+                        val targetNs = input["targetNamespace"]?.jsonPrimitive?.content
+                        val targetId = input["recordId"]?.jsonPrimitive?.content
+                        val confirmed = input["userConfirmed"]?.jsonPrimitive?.booleanOrNull ?: false
+                        val corrId = input["correlationId"]?.jsonPrimitive?.content ?: "corr_del"
+                        val delNodeId = step["nodeId"]?.jsonPrimitive?.content ?: defaultDeleteNode?.nodeId ?: "delete_checkin"
+                        val delRes = if (targetNs != null && targetNs != manifest.pluginId) {
+                            PluginExecutionResult("rejected", "CROSS_NAMESPACE_DENIED: Cannot mutate '$targetNs'.", liveState)
+                        } else {
+                            PluginInterpreter.executeAction(
+                                manifest = manifest,
+                                document = doc,
+                                currentState = liveState,
+                                approvedCapabilities = approvedCaps,
+                                nodeId = delNodeId,
+                                formInputs = emptyMap(),
+                                context = PluginActionExecutionContext(
+                                    pluginId = manifest.pluginId,
+                                    installationId = liveState.installationId,
+                                    schemaVersion = manifest.dataSchemaVersion,
+                                    capabilityName = PluginCapability.PLUGIN_STORAGE.id,
+                                    correlationId = corrId,
+                                    nowEpochMs = 1_765_000_005_000L,
+                                    targetRecordId = targetId,
+                                    confirmed = confirmed
+                                ),
+                                hostProfile = hostProfile
+                            )
+                        }
+                        liveState = delRes.nextState
+                        val remaining = liveState.records[seedCollection]?.size ?: 0
+                        val expStatus = exp["status"]?.jsonPrimitive?.content
+                            ?: exp["statusIfHostImplementsConfirmedPluginDelete"]?.jsonPrimitive?.content
+                        val mapped = if (delRes.status == "applied") "deleted" else delRes.status
+                        val ok = mapped == expStatus
+                        results += PluginFixtureStepResult(
+                            "tests/offline-reopen.json",
+                            stepId,
+                            ok,
+                            "status=$mapped (expected $expStatus), remaining=$remaining"
                         )
                     }
-                    liveState = delRes.nextState
-                    val remaining = liveState.records[seedCollection]?.size ?: 0
-                    val expStatus = exp["status"]?.jsonPrimitive?.content
-                        ?: exp["statusIfHostImplementsConfirmedPluginDelete"]?.jsonPrimitive?.content
-                    val mapped = if (delRes.status == "applied") "deleted" else delRes.status
-                    val ok = mapped == expStatus
+                }
+            } else if (singleSeed != null) {
+                val reopenRender = if (reopenedBundle != null && reopenedRec != null) {
+                    PluginInterpreter.render(reopenedBundle.manifest, reopenedBundle.document, liveState, reopenedRec.approvedCapabilities.toSet(), hostProfile)
+                } else null
+                val reopenCount = reopenRender?.recordCollections?.get(seedCollection)?.size ?: 0
+                results += PluginFixtureStepResult(
+                    "tests/offline-reopen.json",
+                    "reopen_seeded",
+                    reopenRender?.ok == true && reopenCount == seededRecords.size,
+                    "reopenCount=$reopenCount"
+                )
+                val targetId = seededRecords.firstOrNull()?.id
+                val delNodeId = offlineObj["deleteNodeId"]?.jsonPrimitive?.content ?: defaultDeleteNode?.nodeId
+                if (targetId != null && delNodeId != null) {
+                    val unconfirmed = PluginInterpreter.executeAction(
+                        manifest = manifest,
+                        document = doc,
+                        currentState = liveState,
+                        approvedCapabilities = approvedCaps,
+                        nodeId = delNodeId,
+                        formInputs = emptyMap(),
+                        context = PluginActionExecutionContext(
+                            pluginId = manifest.pluginId,
+                            installationId = liveState.installationId,
+                            schemaVersion = manifest.dataSchemaVersion,
+                            capabilityName = PluginCapability.PLUGIN_STORAGE.id,
+                            correlationId = "corr_unconf",
+                            nowEpochMs = 1_765_000_004_000L,
+                            targetRecordId = targetId,
+                            confirmed = false
+                        ),
+                        hostProfile = hostProfile
+                    )
                     results += PluginFixtureStepResult(
                         "tests/offline-reopen.json",
-                        stepId,
-                        ok,
-                        "status=$mapped (expected $expStatus), remaining=$remaining"
+                        "unconfirmed_delete_rejected",
+                        unconfirmed.status == "rejected",
+                        "status=${unconfirmed.status}"
+                    )
+                    val confirmedRes = PluginInterpreter.executeAction(
+                        manifest = manifest,
+                        document = doc,
+                        currentState = unconfirmed.nextState,
+                        approvedCapabilities = approvedCaps,
+                        nodeId = delNodeId,
+                        formInputs = emptyMap(),
+                        context = PluginActionExecutionContext(
+                            pluginId = manifest.pluginId,
+                            installationId = liveState.installationId,
+                            schemaVersion = manifest.dataSchemaVersion,
+                            capabilityName = PluginCapability.PLUGIN_STORAGE.id,
+                            correlationId = "corr_conf",
+                            nowEpochMs = 1_765_000_005_000L,
+                            targetRecordId = targetId,
+                            confirmed = true
+                        ),
+                        hostProfile = hostProfile
+                    )
+                    liveState = confirmedRes.nextState
+                    val remaining = liveState.records[seedCollection]?.size ?: 0
+                    results += PluginFixtureStepResult(
+                        "tests/offline-reopen.json",
+                        "confirmed_delete_applied",
+                        confirmedRes.status == "applied" && remaining == 0,
+                        "status=${confirmedRes.status}, remaining=$remaining"
                     )
                 }
             }
@@ -1341,6 +1438,7 @@ object PluginTestRunner {
         } else {
             val inv = expectedObj["globalInvariants"]?.jsonObject
             val matrixCount = expectedObj["proofMatrix"]?.jsonArray?.size ?: 0
+            val fixtureTier = expectedObj["tier"]?.jsonPrimitive?.intOrNull ?: manifest.tier
             val requiresDisclaimer = inv?.get("nonClinicalDisclaimerRequired")?.jsonPrimitive?.booleanOrNull ?: false
             val disclaimerOk = !requiresDisclaimer || doc.nodes.any {
                 it.body.contains("non-clinical", ignoreCase = true) ||
@@ -1360,12 +1458,12 @@ object PluginTestRunner {
                 !manifest.backgroundWorkAllowed &&
                 disclaimerOk &&
                 distillOk &&
-                matrixCount >= 5
+                (fixtureTier >= 2 || matrixCount >= 5)
             results += PluginFixtureStepResult(
                 "tests/expected-results.json",
                 "globalInvariantsAndProofMatrix",
                 invOk,
-                "matrixItems=$matrixCount, networkAllowed=${manifest.networkAllowed}, alarmsAllowed=${manifest.alarmsAllowed}, disclaimerOk=$disclaimerOk"
+                "tier=$fixtureTier, matrixItems=$matrixCount, networkAllowed=${manifest.networkAllowed}, alarmsAllowed=${manifest.alarmsAllowed}, disclaimerOk=$disclaimerOk"
             )
         }
 

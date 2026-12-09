@@ -3,16 +3,8 @@
   "versionCode": 36,
   "packageName": "io.github.mobinis.cairn",
   "localApkAvailable": false,
-  "localDebugApkAvailable": true,
-  "apkBuildStatus": "Verified signed Debug APK (Cairn-v3.5.0-debug.apk, 23,356,465 bytes, v2+v3 debug-only keystore) built & hosted; Release R8 compilation verified (app-release-unsigned.apk), release signing BLOCKED pending .local-signing/cairn-release.keystore (DEC-006).",
-  "debugApk": {
-    "fileName": "Cairn-v3.5.0-debug.apk",
-    "fileSizeBytes": 23356465,
-    "sha256": "2079a1a7adc8a982077ce6d9db0b9f5dab943910f7bbf81f1cdfb499c1ed3946",
-    "certSha256": "1d7d2ecb97ab4b799cac1259369c9e98368cb41d273d252423350983bd99fe48",
-    "localUrl": "/downloads/Cairn-v3.5.0-debug.apk",
-    "verified": true
-  },
+  "localDebugApkAvailable": false,
+  "apkBuildStatus": "No compiled .apk binaries are currently present on local disk; JDK 17 and Android SDK are unavailable in this container. Build Cairn-v3.5.0-debug.apk or unsigned release locally via Gradle/GitHub Actions CI (signed release APK also requires .local-signing/cairn-release.keystore per DEC-006).",
   "webAndDocs": {
     "fileName": "BloomQuest-v3.5.0-Web-and-Docs.zip",
     "fileSizeBytes": 3647906,
@@ -22,21 +14,12 @@
   },
   "sourceAndAndroidCI": {
     "fileName": "BloomQuest-v3.5.0-Source-and-AndroidCI.zip",
-    "fileSizeBytes": 13235455,
-    "sha256": "5f52dc48325444248fb21c21e73f744ed3ce3fef866125820722164bdaf867e7",
+    "fileSizeBytes": 5310940,
+    "sha256": "2a39cc7eb989eff7f3b910d52ffdbd2b0e0dbe60203c37db8ce439c9d5f05a68",
     "localUrl": "/downloads/BloomQuest-v3.5.0-Source-and-AndroidCI.zip",
     "verified": true
   },
-  "mirrors": [
-    {
-      "name": "Gofile.io (Signed Debug APK)",
-      "variant": "Signed Debug APK (22.27 MB)",
-      "url": "https://gofile.io/d/lTIjvjqJ",
-      "sha256": "2079a1a7adc8a982077ce6d9db0b9f5dab943910f7bbf81f1cdfb499c1ed3946",
-      "sizeBytes": 23356465,
-      "verified": true
-    }
-  ],
+  "mirrors": [],
   "repoUrl": "https://github.com/mobinis/Self-care-and-life-changing-v3",
   "actionsUrl": "https://github.com/mobinis/Self-care-and-life-changing-v3/actions/workflows/native.yml"
 }

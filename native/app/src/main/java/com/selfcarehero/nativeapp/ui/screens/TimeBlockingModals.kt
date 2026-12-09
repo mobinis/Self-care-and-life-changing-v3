@@ -89,7 +89,8 @@ fun CreateOrEditTimeBlockDialog(
     onOpenCheckIn: ((TimeBlockTask) -> Unit)? = null,
     onDeleteBlock: ((TimeBlockTask) -> Unit)? = null,
     onDuplicateBlock: ((TimeBlockTask) -> Unit)? = null,
-    onPauseOrRetirePlan: ((blockId: String, action: String) -> Unit)? = null
+    onPauseOrRetirePlan: ((blockId: String, action: String) -> Unit)? = null,
+    onSplitBlock: ((TimeBlockTask) -> Unit)? = null
 ) {
     val style = LocalSanctuaryStyle.current
     val blockKey = initialBlock?.id ?: "new"
@@ -730,6 +731,16 @@ fun CreateOrEditTimeBlockDialog(
                                     onClick = { dupCb(initialBlock); onDismiss() },
                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                                 ) { Text("Duplicate", style = MaterialTheme.typography.labelSmall) }
+                            }
+
+                            if (initialBlock.estimatedDurationMinutes >= 10) {
+                                onSplitBlock?.let { splitCb ->
+                                    OutlinedButton(
+                                        onClick = { splitCb(initialBlock); onDismiss() },
+                                        modifier = Modifier.heightIn(min = 48.dp),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                    ) { Text("Split 1/2", fontSize = 11.sp) }
+                                }
                             }
 
                             onPauseOrRetirePlan?.let { prCb ->

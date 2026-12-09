@@ -2117,6 +2117,54 @@ object TimeBlockLifecycleEngine {
         return tasks.filterNot { it.id == tail.id }.map { if (it.id == merged.id) merged else it }
     }
 
+    fun splitTimeBlock(
+        tasks: List<TimeBlockTask>,
+        blockId: String,
+        nowMs: Long = System.currentTimeMillis()
+    ): List<TimeBlockTask> {
+        val source = tasks.firstOrNull { it.id == blockId } ?: return tasks
+        val totalDur = getBlockDurationMinutes(source)
+        if (totalDur < 10) return tasks
+
+        val rawHalf = totalDur / 2
+        val firstDur = (((rawHalf + 2) / 5) * 5).coerceIn(5, totalDur - 5)
+        val secondDur = totalDur - firstDur
+
+        val hasExactSlot = source.inTimeline && source.isFlexible != true && isValidHHMM(source.scheduledTime)
+        val firstEnd = if (hasExactSlot) DateTimeUtils.calculateEndTime(source.scheduledTime, firstDur) else source.plannedEndTime
+        val secondStart = if (hasExactSlot) firstEnd.orEmpty() else source.scheduledTime
+        val secondEnd = if (hasExactSlot) DateTimeUtils.calculateEndTime(secondStart, secondDur) else source.plannedEndTime
+
+        val cleanBaseTitle = source.title.removeSuffix(" (Part 1)").trim()
+        val part1 = source.copy(
+            title = "$cleanBaseTitle (Part 1)",
+            estimatedDurationMinutes = firstDur,
+            actualDurationMinutes = firstDur,
+            plannedEndTime = firstEnd,
+            bufferMinutes = null
+        )
+        val part2 = source.copy(
+            id = "tb_${nowMs}_split_${tasks.size + 1}",
+            title = "$cleanBaseTitle (Part 2)",
+            estimatedDurationMinutes = secondDur,
+            actualDurationMinutes = secondDur,
+            scheduledTime = secondStart,
+            plannedEndTime = secondEnd,
+            completed = false,
+            completedAt = null,
+            actualStartTime = null,
+            actualEndTime = null,
+            status = "planned",
+            outcome = null,
+            checkInStatus = null,
+            checkInCompletedAt = null,
+            hardAlarmEnabled = false
+        )
+        return TimeBlockingEngine.sortTimeBlockTasksChronologically(
+            tasks.map { if (it.id == source.id) part1 else it } + part2
+        )
+    }
+
     fun duplicateTimeBlock(
         tasks: List<TimeBlockTask>,
         blockId: String,

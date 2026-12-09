@@ -915,4 +915,43 @@ object CairnIcons {
             }
         }
     }
+
+    val Volume2: ImageVector by lazy {
+        lucideIcon("Volume2") { stroke, w ->
+            path(stroke = stroke, strokeLineWidth = w, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(11f, 5f); lineTo(6f, 9f); horizontalLineTo(2f); verticalLineTo(15f); horizontalLineTo(6f); lineTo(11f, 19f); close()
+                moveTo(15.54f, 8.46f); curveTo(16.48f, 9.4f, 17f, 10.67f, 17f, 12f); curveTo(17f, 13.33f, 16.48f, 14.6f, 15.54f, 15.54f)
+                moveTo(19.07f, 4.93f); curveTo(20.94f, 6.8f, 22f, 9.35f, 22f, 12f); curveTo(22f, 14.65f, 20.94f, 17.2f, 19.07f, 19.07f)
+            }
+        }
+    }
+
+    val VolumeX: ImageVector by lazy {
+        lucideIcon("VolumeX") { stroke, w ->
+            path(stroke = stroke, strokeLineWidth = w, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(11f, 5f); lineTo(6f, 9f); horizontalLineTo(2f); verticalLineTo(15f); horizontalLineTo(6f); lineTo(11f, 19f); close()
+                moveTo(22f, 9f); lineTo(16f, 15f)
+                moveTo(16f, 9f); lineTo(22f, 15f)
+            }
+        }
+    }
+
+    val User: ImageVector by lazy {
+        lucideIcon("User") { stroke, w ->
+            path(stroke = stroke, strokeLineWidth = w, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(19f, 21f); verticalLineTo(19f); curveTo(19f, 16.8f, 17.2f, 15f, 15f, 15f); horizontalLineTo(9f); curveTo(6.8f, 15f, 5f, 16.8f, 5f, 19f); verticalLineTo(21f)
+                moveTo(16f, 7f); arcTo(4f, 4f, 0f, true, true, 8f, 7f); arcTo(4f, 4f, 0f, true, true, 16f, 7f); close()
+            }
+        }
+    }
+
+    val Info: ImageVector by lazy {
+        lucideIcon("Info") { stroke, w ->
+            path(stroke = stroke, strokeLineWidth = w, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(22f, 12f); arcTo(10f, 10f, 0f, true, true, 2f, 12f); arcTo(10f, 10f, 0f, true, true, 22f, 12f); close()
+                moveTo(12f, 16f); verticalLineTo(12f)
+                moveTo(12f, 8f); horizontalLineTo(12.01f)
+            }
+        }
+    }
 }

@@ -1,40 +1,39 @@
 {
-  "schemaVersion": 1,
-  "hostCommands": [],
-  "pluginCommands": [
-    {
-      "id": "command.submitCheckin",
-      "specSupportStatus": "SUPPORTED_IN_SPEC",
-      "workflowRef": "workflow.submitCheckin",
-      "idempotencyKeyField": "correlationId",
-      "allowedNamespace": "org.cairn.daily-calm-checkin",
-      "hostDataRead": "none",
-      "hostDataWritten": "none",
-      "requiresCapabilities": [
-        "plugin.storage",
-        "plugin.localComputation"
-      ],
-      "offlineCapable": true
-    },
-    {
-      "id": "command.deleteCheckin",
-      "specSupportStatus": "NEEDS_DECISION",
-      "workflowRef": "workflow.deleteCheckin",
-      "idempotencyKeyField": "correlationId",
-      "allowedNamespace": "org.cairn.daily-calm-checkin",
-      "requiresExplicitConfirmation": true,
-      "missingSpecPrimitives": [
-        "ui.confirmDialog",
-        "delete.record"
-      ],
-      "fallbackBehavior": "Fail closed cleanly without deleting or touching host data until HostCompatibilityProfile normatively defines delete.record and explicit confirmation modal primitives.",
-      "hostDataRead": "none",
-      "hostDataWritten": "none",
-      "requiresCapabilities": [
-        "plugin.storage",
-        "plugin.localComputation"
-      ],
-      "offlineCapable": true
-    }
-  ]
+    "schemaVersion": 1,
+    "hostCommands": [],
+    "pluginCommands": [
+        {
+            "id": "command.submitCheckin",
+            "specSupportStatus": "SUPPORTED_IN_SPEC",
+            "workflowRef": "wf_submit_checkin",
+            "idempotencyKeyField": "correlationId",
+            "allowedNamespace": "org.cairn.daily-calm-checkin",
+            "requiresExplicitConfirmation": false,
+            "missingSpecPrimitives": [],
+            "fallbackBehavior": "Reject invalid input without partial writes.",
+            "hostDataRead": "none",
+            "hostDataWritten": "none",
+            "requiresCapabilities": [
+                "plugin.storage",
+                "plugin.localComputation"
+            ],
+            "offlineCapable": true
+        },
+        {
+            "id": "command.deleteCheckin",
+            "specSupportStatus": "SUPPORTED_IN_SPEC",
+            "workflowRef": "wf_delete_checkin",
+            "idempotencyKeyField": "correlationId",
+            "allowedNamespace": "org.cairn.daily-calm-checkin",
+            "requiresExplicitConfirmation": true,
+            "missingSpecPrimitives": [],
+            "fallbackBehavior": "Cancel cleanly if unconfirmed.",
+            "hostDataRead": "none",
+            "hostDataWritten": "none",
+            "requiresCapabilities": [
+                "plugin.storage"
+            ],
+            "offlineCapable": true
+        }
+    ]
 }
