@@ -3414,4 +3414,187 @@ class PluginPlatformContractTest {
             rootDir.deleteRecursively()
         }
     }
+
+    // 83. Phase 5 Multi-Screen Route Manager (Add, Rename, Reassign Node Route, Active Route Insertion & Safe Delete Fallback)
+    @Test
+    fun `83 phase 5 multi-screen route manager supports add rename node reassignment activeRouteId insert and safe delete fallback`() {
+        val base = PluginVisualEditorEngine.createDefaultDraft(
+            draftId = "draft_phase5_routes",
+            pluginId = "org.cairn.phase5-routes",
+            displayName = "Multi-Screen Hub"
+        )
+        var draft = base
+
+        // Invalid slug and duplicate routes fail cleanly
+        val badSlug = PluginVisualBuilderEngine.addRouteToDraft(draft, "Bad Slug!", "Invalid")
+        assertNotNull("Invalid route slug must be rejected", badSlug.second)
+
+        val addedRehearsal = PluginVisualBuilderEngine.addRouteToDraft(draft, "rehearsal", "Action Rehearsal", "Step-by-step practice")
+        assertNull("Valid sub-screen must succeed", addedRehearsal.second)
+        draft = addedRehearsal.first
+        assertEquals(2, draft.tier)
+        assertEquals(2, draft.document.routes.size)
+
+        val dupErr = PluginVisualBuilderEngine.addRouteToDraft(draft, "rehearsal", "Duplicate")
+        assertNotNull("Duplicate routeId must be rejected", dupErr.second)
+
+        // Rename sub-screen
+        draft = PluginVisualBuilderEngine.updateRouteInDraft(draft, "rehearsal", "Practice Hub", "Updated guide")
+        assertEquals("Practice Hub", draft.document.routes.first { it.routeId == "rehearsal" }.title)
+
+        // Insert block directly onto 'rehearsal' via activeRouteId
+        var session = PluginVisualEditorEngine.startSession(draft)
+        val navItem = PluginVisualEditorEngine.paletteItems.first { it.nodeType == PluginNodeType.NAVIGATE_ROUTE }
+        val cardItem = PluginVisualEditorEngine.paletteItems.first { it.nodeType == PluginNodeType.CARD }
+
+        val addNavMain = PluginVisualBuilderEngine.insertNodeFromPaletteRelative(
+            session = session,
+            item = navItem,
+            activeRouteId = "main"
+        )
+        assertTrue(addNavMain.accepted)
+        session = addNavMain.session
+        val navNodeId = session.selectedNodeId!!
+        val navNode = session.draft.document.nodes.first { it.nodeId == navNodeId }
+        assertEquals("main", navNode.routeId)
+        assertEquals("rehearsal", navNode.targetRouteId)
+
+        val addCardRehearsal = PluginVisualBuilderEngine.insertNodeFromPaletteRelative(
+            session = session,
+            item = cardItem,
+            targetNodeId = navNodeId,
+            activeRouteId = "rehearsal"
+        )
+        assertTrue(addCardRehearsal.accepted)
+        session = addCardRehearsal.session
+        val rehearsalCardId = session.selectedNodeId!!
+        val rehearsalCard = session.draft.document.nodes.first { it.nodeId == rehearsalCardId }
+        assertEquals("rehearsal", rehearsalCard.routeId)
+        assertEquals(null, rehearsalCard.parentId)
+
+        // Delete 'rehearsal' route -> safely reassigns blocks AND navigate_route targetRouteId back to 'main'
+        val afterDelete = PluginVisualBuilderEngine.deleteRouteFromDraft(session.draft, "rehearsal", "main")
+        assertEquals(1, afterDelete.document.routes.size)
+        assertEquals("main", afterDelete.document.nodes.first { it.nodeId == rehearsalCardId }.routeId)
+        assertEquals("main", afterDelete.document.nodes.first { it.nodeId == navNodeId }.targetRouteId)
+    }
+
+    // 84. Phase 5 Tier-2 Visual Property Specs & Authoring Roundtrip
+    @Test
+    fun `84 phase 5 tier 2 property specs and applyPropertyValues configure navigate search timer distill and wikilink blocks`() {
+        val (draftWithRoute, _) = PluginVisualBuilderEngine.addRouteToDraft(
+            PluginVisualEditorEngine.createDefaultDraft(pluginId = "org.cairn.phase5-props"),
+            "notes",
+            "Notes Index"
+        )
+        var session = PluginVisualEditorEngine.startSession(draftWithRoute)
+
+        val timerPal = PluginVisualEditorEngine.paletteItems.first { it.nodeType == PluginNodeType.TIMER_COUNTDOWN }
+        val searchPal = PluginVisualEditorEngine.paletteItems.first { it.nodeType == PluginNodeType.SEARCH_BAR }
+        val distillPal = PluginVisualEditorEngine.paletteItems.first { it.nodeType == PluginNodeType.DISTILL_NOTE }
+        val wikiPal = PluginVisualEditorEngine.paletteItems.first { it.nodeType == PluginNodeType.WIKILINK_INDEX }
+
+        session = PluginVisualBuilderEngine.insertNodeFromPaletteRelative(session, timerPal).session
+        val timerId = session.selectedNodeId!!
+        val timerUpdated = PluginVisualBuilderEngine.applyPropertyValues(
+            session.draft.document.nodes.first { it.nodeId == timerId },
+            mapOf("timerMinutes" to "12", "autoPause" to "false", "soundHook" to "soft_chime")
+        )
+        assertEquals(12, timerUpdated.timerMinutes)
+        assertFalse(timerUpdated.autoPause)
+        assertEquals("soft_chime", timerUpdated.soundHook)
+
+        session = PluginVisualBuilderEngine.insertNodeFromPaletteRelative(session, searchPal).session
+        val searchId = session.selectedNodeId!!
+        val searchUpdated = PluginVisualBuilderEngine.applyPropertyValues(
+            session.draft.document.nodes.first { it.nodeId == searchId },
+            mapOf("recordCollection" to "notes", "targetVariable" to "q", "debounceMs" to "450")
+        )
+        assertEquals("notes", searchUpdated.recordCollection)
+        assertEquals("q", searchUpdated.targetVariable)
+        assertEquals(450, searchUpdated.debounceMs)
+
+        session = PluginVisualBuilderEngine.insertNodeFromPaletteRelative(session, distillPal).session
+        val distillId = session.selectedNodeId!!
+        val distillUpdated = PluginVisualBuilderEngine.applyPropertyValues(
+            session.draft.document.nodes.first { it.nodeId == distillId },
+            mapOf("sourceNodeId" to "input_note", "recordCollection" to "notes")
+        )
+        assertEquals("input_note", distillUpdated.sourceNodeId)
+        assertEquals("notes", distillUpdated.recordCollection)
+
+        session = PluginVisualBuilderEngine.insertNodeFromPaletteRelative(session, wikiPal).session
+        val wikiId = session.selectedNodeId!!
+        val wikiSpecs = PluginVisualBuilderEngine.buildPropertySpecsForNode(
+            session.draft,
+            session.draft.document.nodes.first { it.nodeId == wikiId }
+        )
+        assertTrue(wikiSpecs.any { it.key == "includeBacklinks" })
+        assertTrue(wikiSpecs.any { it.key == "excludeArchived" })
+        assertTrue(wikiSpecs.any { it.key == "allowDanglingCreation" })
+
+        val wikiUpdated = PluginVisualBuilderEngine.applyPropertyValues(
+            session.draft.document.nodes.first { it.nodeId == wikiId },
+            mapOf("includeBacklinks" to "true", "excludeArchived" to "false", "allowDanglingCreation" to "false")
+        )
+        assertTrue(wikiUpdated.includeBacklinks)
+        assertFalse(wikiUpdated.excludeArchived)
+        assertFalse(wikiUpdated.allowDanglingCreation)
+    }
+
+    // 85. Phase 5 End-to-End Multi-Screen Compilation & Interpreter Execution (Navigation + Deterministic Rule Distill)
+    @Test
+    fun `85 phase 5 compiled multi screen tier 2 package passes validation navigates screens and executes rule distillation`() {
+        var draft = PluginVisualEditorEngine.createDefaultDraft(
+            draftId = "draft_phase5_e2e",
+            pluginId = "org.cairn.phase5-hub",
+            displayName = "Calm Reflection Hub"
+        )
+        draft = PluginVisualBuilderEngine.addRouteToDraft(draft, "distill", "Distiller Screen").first
+        var session = PluginVisualEditorEngine.startSession(draft)
+
+        val navPal = PluginVisualEditorEngine.paletteItems.first { it.nodeType == PluginNodeType.NAVIGATE_ROUTE }
+        val distillPal = PluginVisualEditorEngine.paletteItems.first { it.nodeType == PluginNodeType.DISTILL_NOTE }
+
+        session = PluginVisualBuilderEngine.insertNodeFromPaletteRelative(session, navPal, activeRouteId = "main").session
+        val navId = session.selectedNodeId!!
+        val navNode = PluginVisualBuilderEngine.applyPropertyValues(
+            session.draft.document.nodes.first { it.nodeId == navId },
+            mapOf("targetRouteId" to "distill", "targetRouteArgs" to "source=main, mode=calm")
+        )
+        session = PluginVisualEditorEngine.updateNode(session, navNode)
+
+        session = PluginVisualBuilderEngine.insertNodeFromPaletteRelative(session, distillPal, activeRouteId = "distill").session
+        val (manifest, doc) = PluginVisualEditorEngine.compileDraftToManifestAndDoc(session.draft)
+        val entries = PluginVisualEditorEngine.compileDraftToEntries(session.draft)
+        val valReport = PluginPackageValidator.validateEntries(entries)
+        assertTrue("Compiled Phase 5 Tier-2 package must pass validation: ${valReport.issues}", valReport.valid)
+
+        val caps = manifest.requestedCapabilities.toSet()
+        val initialState = PluginInstanceState(manifest.pluginId, "inst_p5", activeRouteId = "main")
+        val navResult = PluginInterpreter.executeAction(
+            manifest = manifest,
+            document = doc,
+            currentState = initialState,
+            approvedCapabilities = caps,
+            nodeId = navId,
+            formInputs = emptyMap(),
+            context = PluginActionExecutionContext(
+                pluginId = manifest.pluginId,
+                installationId = "inst_p5",
+                schemaVersion = 1,
+                capabilityName = PluginCapability.PLUGIN_LOCAL_COMPUTATION.id,
+                correlationId = "p5_nav_1",
+                nowEpochMs = 1_765_600_000_000L
+            )
+        )
+        assertEquals("applied", navResult.status)
+        assertEquals("distill", navResult.nextState.activeRouteId)
+        assertEquals("calm", navResult.nextState.routeArgs["mode"])
+
+        val renderedOnDistill = PluginInterpreter.render(manifest, doc, navResult.nextState, caps)
+        assertTrue(renderedOnDistill.ok)
+        assertTrue(renderedOnDistill.visibleNodes.any { it.node.type == PluginNodeType.DISTILL_NOTE.id })
+        assertFalse(renderedOnDistill.visibleNodes.any { it.node.routeId == "main" })
+    }
 }

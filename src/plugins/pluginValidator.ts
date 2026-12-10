@@ -6,6 +6,7 @@ import {
   NODE_DEFAULT_CAPABILITIES,
   PLUGIN_NODE_TYPE_LABELS,
   quotasForTier,
+  TIER3_CONTRIBUTION_SLOTS,
   type HostCompatibilityProfile,
   type PluginDocument,
   type PluginFieldDef,
@@ -17,6 +18,7 @@ import {
   type PluginValueTypeId,
   type PluginVariableDef,
 } from './pluginSchema';
+import { validateAppearancePackBundle } from './pluginAppearanceEngine';
 import {
   decodeUtf8Strict,
   findDuplicateJsonKey,
@@ -257,6 +259,7 @@ function validateCommonQuotaSlotCapabilityAndAssets(params: {
   if (!Array.isArray(targetSlots) || targetSlots.length === 0) {
     issues.push({ severity: 'error', code: 'MISSING_SLOTS', message: 'At least one target slot is required.' });
   } else {
+    let hasTier3Slot = false;
     for (const slot of targetSlots) {
       if (!(hostProfile.availableSlots as string[]).includes(slot)) {
         issues.push({
@@ -264,7 +267,16 @@ function validateCommonQuotaSlotCapabilityAndAssets(params: {
           code: 'UNKNOWN_SLOT',
           message: `Slot '${slot}' is outside host allowed slots [${hostProfile.availableSlots.join(', ')}].`,
         });
+      } else if ((TIER3_CONTRIBUTION_SLOTS as readonly string[]).includes(slot)) {
+        hasTier3Slot = true;
       }
+    }
+    if (hasTier3Slot && !(requestedCapabilities || []).includes('plugin.slot.contribute')) {
+      issues.push({
+        severity: 'error',
+        code: 'CAPABILITY_MISMATCH',
+        message: "Targeting Tier-3 host contribution slots requires declaring 'plugin.slot.contribute' in requestedCapabilities.",
+      });
     }
   }
   for (const cap of requestedCapabilities || []) {
@@ -1220,6 +1232,10 @@ export function validatePluginEntries(
       variables: Array.isArray(parsedDoc.variables) ? parsedDoc.variables : [],
       nodes: Array.isArray(parsedDoc.nodes) ? parsedDoc.nodes : [],
       connections: Array.isArray(parsedDoc.connections) ? parsedDoc.connections : [],
+      appearancePack:
+        parsedDoc.appearancePack && typeof parsedDoc.appearancePack === 'object'
+          ? parsedDoc.appearancePack
+          : undefined,
     };
   } catch (err) {
     issues.push({
@@ -1297,6 +1313,19 @@ export function validateDocumentGraph(
       code: 'INVALID_ROUTE',
       message: 'Tier-1 plugins may define at most 1 route; declare manifest.tier = 2 for multi-screen hubs.',
     });
+  }
+
+  if (document.appearancePack) {
+    const appRes = validateAppearancePackBundle(document.appearancePack);
+    if (!appRes.valid) {
+      for (const msg of appRes.issues) {
+        issues.push({
+          severity: 'error',
+          code: 'APPEARANCE_PACK_INVALID',
+          message: msg,
+        });
+      }
+    }
   }
 
   const declaredRoutes = new Set<string>();

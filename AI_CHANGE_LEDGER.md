@@ -936,4 +936,31 @@ Historical note preserved from deleted `build_apk_tmp/LEGACY_README.md` (`430` B
 - **Documentation & Tracking Updated:** `docs/PHASE_4_REPORT.md`, `AI_CURRENT_STATE.md`, `AI_TEST_EVIDENCE.md`, `AI_CHANGE_LEDGER.md`, `AI_SESSION_LOGS/2026-12-10_phase4-drag-drop-outline-autosave.md`.
 - **Next Chunk:** **Phase 5** — Multi-Screen Nested Hubs, Route Manager, WikiLink Backlink Index, Bounded Timer, Deterministic Rule Distiller, and Full Test Parity.
 
+---
+
+## Session 2026-12-10 (Part 39) — Phase 5 (Multi-Screen Route Manager & Tier-2 Visual Authoring UI across Web + Native) (`COMPLETE` on Web / `COMPLETE_ON_DISK` on Native; Native Build `BLOCKED`)
+
+- **Web Runtime, Editor & Renderer (`src/plugins/` & `src/components/plugins/`):**
+  - `src/plugins/pluginEditorEngine.ts`: Added multi-screen route manager helpers (`addRouteToDraft`, `updateRouteInDraft`, `deleteRouteFromDraft` safely reassigning blocks & `navigate_route.targetRouteId` back to `'main'`, `setNodeRoute`, 16-route ceiling, automatic Tier-2 promotion); updated `insertNodeFromPaletteRelative` to scope `targetNodeId` to `activeRouteId` so cross-screen stale selections do not misplace new blocks onto another screen.
+  - `src/components/plugins/PluginsWorkspaceView.tsx`: Added Step 2 `Screens & Navigation` route switcher tab bar, `Manage Screens & Sub-Routes` modal (`z-[60]`, `pb-24 sm:pb-6`, Ink & Ember solid scrim), route-scoped block filtering & `handleSelectRoute` selection sync, `Screen Location` block property selector, and inline Tier-2 visual authoring panels for `navigate_route` (target screen + `key=value` route args), `timer_countdown` (1–30m slider + stepper, `autoPause`, host-mediated `soundHook`), `search_bar` (collection, variable, 100–1000ms debounce), `distill_note` (source node ID, collection, explicit **Deterministic Non-AI Extraction** banner), and `wikilink_index` (collection, `includeBacklinks`, `excludeArchived`, `allowDanglingCreation`); replaced `backdrop-blur-xs` and `text-white` with Ink & Ember tokens.
+  - `src/components/plugins/PluginDeclarativeRenderer.tsx`: Wired bounded timer `visibilitychange` `autoPause` and `soundHook` playback cue on completion, `search_bar` `excludeArchived` enforcement, and `wikilink_index` `includeBacklinks` / `allowDanglingCreation` toggles; replaced `text-white` with `text-[var(--on-primary)]`.
+- **Native Android Implementation (`native/` — `COMPLETE_ON_DISK`):**
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/plugins/PluginSchemaAndProfile.kt`: Confirmed/extended Tier-2 fields (`debounceMs`, `autoPause`, `soundHook`, `includeBacklinks`, `excludeArchived`, `allowDanglingCreation`).
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/plugins/PluginVisualBuilderContracts.kt`: Added 1:1 `addRouteToDraft`, `updateRouteInDraft`, `deleteRouteFromDraft`, `setNodeRoute`, Tier-2 `applyPropertyValues`, and active-route-scoped `insertNodeFromPaletteRelative(..., activeRouteId)`.
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/ui/SanctuaryViewModel.kt`: Added `addEditorRoute`, `updateEditorRoute`, `deleteEditorRoute`, `setEditorNodeRoute`, forwarded `activeRouteId` into palette & child node insertion methods, and updated `selectEditorNode(nodeId: String?)`.
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/ui/screens/PluginsScreens.kt`: Added Step 2 `SCREENS & NAVIGATION` card, `ScreenManagerDialog`, `screenNodes`-scoped `YOUR SCREEN BLOCKS` (`moveEditorNodeRelative` drag-and-drop), nullable route selection sync in `selectBuilderRoute`, and inline `Screen Location` + Tier-2 panels (`NAVIGATE_ROUTE`, `TIMER_COUNTDOWN`, `SEARCH_BAR`, `DISTILL_NOTE`, `WIKILINK_INDEX`), plus runtime `soundHook`, `excludeArchived`, `includeBacklinks`, and `allowDanglingCreation` wiring.
+- **Verification Tests & Parity Suites:**
+  - `tests/pluginPhase5.test.ts` (**3/3 PASS**): Validates route CRUD, safe delete fallback, cross-route `activeRouteId` override on `insertNodeFromPaletteRelative`, 16-route cap, full Tier-2 package compile/`validatePluginEntries`/route transition/deterministic non-AI distiller roundtrip, Web/Native UI & `#83–#85` contract markers, Ink & Ember hygiene, and Kotlin comment/string-aware brace balance.
+  - `native/app/src/test/java/com/selfcarehero/nativeapp/PluginPlatformContractTest.kt`: Appended Contract Tests **`#83`, `#84`, `#85`**.
+- **Browser Critique & Verification (`playwright-cli` on `http://localhost:3000`):**
+  - **Round 1 Defect Caught & Fixed:** Clicking `Bounded UI Countdown` while `Focus Hub` (`focus_hub`) was active initially placed the block onto `Scratchpad` due to stale `selectedNodeId`; fixed across Web (`pluginEditorEngine.ts` + `PluginsWorkspaceView.tsx`) and Native (`PluginVisualBuilderContracts.kt` + `SanctuaryViewModel.kt` + `PluginsScreens.kt`), plus raised `Manage Screens` modal z-index cleanly over `BottomNav`.
+  - **Round 2 (`PASS`):** Desktop `1440x900` (`Focus Hub` add -> `Bounded UI Countdown` & `Navigate Route` -> Live Preview timer Start/Pause & `Open Screen` -> `Rule Distill` deterministic non-AI banner -> deleting custom screen reassigning 2 blocks to `Scratchpad` `3 -> 5`, `0` console errors/warnings) + Mobile `390x844` (`scrollWidth === 390`, `overflow: false`).
+- **Verification Executed (`PASS` on Web; Native `BLOCKED` / `NOT_RUN`):**
+  - `npm run verify:alarm-lock`: **`7/7 PASS`**.
+  - `npx tsc --noEmit`: **`0` errors**.
+  - `npm test`: **`367/367 PASS`** (`50` suites).
+  - `compile_applet` & `lint_applet`: **`PASS`**.
+  - Native toolchain (`java`, `javac`, `gradle`, `adb`, `apksigner`): **`NONE_FOUND`** (installation deferred per user directive).
+- **Documentation & Tracking Updated:** `docs/PHASE_5_REPORT.md`, `AI_CURRENT_STATE.md`, `AI_TEST_EVIDENCE.md`, `AI_CHANGE_LEDGER.md`, `docs/BLOOMPLUGIN_PROGRESS.md`, `PROJECT_STATUS.md`, `AI_SESSION_LOGS/2026-12-10_phase5-multiscreen-and-tier2-ui.md`.
+- **Next Chunk:** **Phase 6** — Safe Host Contributions (read-only redacted summary projections, explicitly confirmed host command broker, and error-isolated host slots).
 

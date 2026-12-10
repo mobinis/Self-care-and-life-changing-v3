@@ -1,0 +1,21 @@
+# Session Log — 2026-12-10: Phase 5 Multi-Screen Nested Hubs & Tier-2 Visual Authoring UI
+
+- **Phase Completed:** Phase 5 (`COMPLETE` on Web & `COMPLETE_ON_DISK` on Native; Native Gradle/JVM/APK `BLOCKED` / `NOT_RUN` pending user-approved JDK 17 + Android SDK).
+- **Web Deliverables:**
+  - `src/plugins/pluginEditorEngine.ts` (route manager mutations + active-route-scoped `insertNodeFromPaletteRelative`).
+  - `src/components/plugins/PluginsWorkspaceView.tsx` (Step 2 `Screens & Navigation` tab bar, `Manage Screens & Sub-Routes` modal, `Screen Location` selector, inline Tier-2 panels for `navigate_route`, `timer_countdown`, `search_bar`, `distill_note`, and `wikilink_index`, Ink & Ember token cleanup).
+  - `src/components/plugins/PluginDeclarativeRenderer.tsx` (bounded timer `autoPause` + `soundHook`, `excludeArchived`, `includeBacklinks`, `allowDanglingCreation`, Ink & Ember token cleanup).
+  - `tests/pluginPhase5.test.ts` (3 test suites covering route CRUD, cross-route safety, Tier-2 execution/non-AI distiller, Ink & Ember hygiene, and Kotlin brace parity).
+- **Native Deliverables (`COMPLETE_ON_DISK`):**
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/plugins/PluginSchemaAndProfile.kt`
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/plugins/PluginVisualBuilderContracts.kt`
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/ui/SanctuaryViewModel.kt`
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/ui/screens/PluginsScreens.kt`
+  - `native/app/src/test/java/com/selfcarehero/nativeapp/PluginPlatformContractTest.kt` (Tests `#83`–`#85`).
+- **Verification Summary:**
+  - `npm run verify:alarm-lock` -> `7/7 PASS`.
+  - `npx tsc --noEmit` -> `0` errors.
+  - `npm test` -> `367/367 PASS` (`50` suites).
+  - `compile_applet` & `lint_applet` -> `PASS`.
+  - `playwright-cli` (`1440x900` & `390x844`) -> Round 1 caught and fixed cross-route stale `selectedNodeId` insertion bug across Web & Native; Round 2 passed all journeys with `0` console errors/warnings and `0` mobile overflow (`390 === 390`).
+  - Native Gradle / APK build -> `BLOCKED` / `NOT_RUN` (container lacks JDK/Android SDK per user instruction).

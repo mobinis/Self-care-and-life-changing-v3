@@ -108,79 +108,79 @@ object PluginAvailabilityRegistry {
         WantedFeatureAvailability(
             feature = "Growth / Systems specialist hubs (GROWTH_HUB, SYSTEMS_SPECIALIST_HUB)",
             tierLabel = "Tier 2 and 3",
-            requiresFromHost = "Contribution registry + tab decision [D-005]",
-            plannedPhase = "Phase 5",
-            status = "NOT SUPPORTED (PLANNED Phase 5)"
+            requiresFromHost = "Error-isolated contribution registry + capability plugin.slot.contribute",
+            plannedPhase = "Phase 6 (Implemented On Disk)",
+            status = "AVAILABLE (ON DISK — GRADLE/DEVICE VERIFICATION PENDING)"
         ),
         WantedFeatureAvailability(
             feature = "Home / Today host cards (HOME_CARD & redacted projections)",
             tierLabel = "Tier 3",
             requiresFromHost = "TodaySummaryProjection + HOME_CARD contribution host",
-            plannedPhase = "Phase 5",
-            status = "NOT SUPPORTED (PLANNED Phase 5)"
+            plannedPhase = "Phase 6 (Implemented On Disk)",
+            status = "AVAILABLE (ON DISK — GRADLE/DEVICE VERIFICATION PENDING)"
         ),
         WantedFeatureAvailability(
             feature = "Quick Actions contributions (QUICK_ACTION)",
             tierLabel = "Tier 3",
-            requiresFromHost = "QUICK_ACTION contribution registry + command broker",
-            plannedPhase = "Phase 5",
-            status = "NOT SUPPORTED (PLANNED Phase 5)"
+            requiresFromHost = "QUICK_ACTION contribution registry + confirmed command broker",
+            plannedPhase = "Phase 6 (Implemented On Disk)",
+            status = "AVAILABLE (ON DISK — GRADLE/DEVICE VERIFICATION PENDING)"
         ),
         WantedFeatureAvailability(
             feature = "Insights tools & radar projections (INSIGHTS_TOOL)",
             tierLabel = "Tier 3",
-            requiresFromHost = "Metric projections + INSIGHTS_TOOL host slot",
-            plannedPhase = "Phase 5",
-            status = "NOT SUPPORTED (PLANNED Phase 5)"
+            requiresFromHost = "Redacted summary projections + INSIGHTS_TOOL host slot",
+            plannedPhase = "Phase 6 (Implemented On Disk)",
+            status = "AVAILABLE (ON DISK — GRADLE/DEVICE VERIFICATION PENDING)"
         ),
         WantedFeatureAvailability(
             feature = "Time Blocking companion tools (TIME_BLOCK_COMPANION)",
             tierLabel = "Tier 3",
-            requiresFromHost = "TimeBlockSummaryProjection + companion broker",
-            plannedPhase = "Phase 5",
-            status = "NOT SUPPORTED (PLANNED Phase 5)"
+            requiresFromHost = "TimeBlockSummaryProjection + confirmed companion broker",
+            plannedPhase = "Phase 6 (Implemented On Disk)",
+            status = "AVAILABLE (ON DISK — GRADLE/DEVICE VERIFICATION PENDING)"
         ),
         WantedFeatureAvailability(
             feature = "Theme variants and theme editor",
             tierLabel = "Tier 4",
-            requiresFromHost = "Theme pack schema, contrast audit & automatic rollback",
-            plannedPhase = "Phase 6a",
-            status = "NOT SUPPORTED (PLANNED Phase 6)"
+            requiresFromHost = "WCAG AA contrast auditor & automatic Ink & Ember rollback",
+            plannedPhase = "Phase 7a (Implemented On Disk)",
+            status = "AVAILABLE (ON DISK — GRADLE/DEVICE VERIFICATION PENDING)"
         ),
         WantedFeatureAvailability(
             feature = "Font packs and font editor",
             tierLabel = "Tier 4",
-            requiresFromHost = "Font validator & dynamic font-scaling fallback",
-            plannedPhase = "Phase 6b",
-            status = "NOT SUPPORTED (PLANNED Phase 6)"
+            requiresFromHost = "Local allowlist font validator & 0.9x..2.0x scale bounds",
+            plannedPhase = "Phase 7b (Implemented On Disk)",
+            status = "AVAILABLE (ON DISK — GRADLE/DEVICE VERIFICATION PENDING)"
         ),
         WantedFeatureAvailability(
             feature = "Animation style packs and editor",
             tierLabel = "Tier 4",
-            requiresFromHost = "Bounded animation presets & reduced-motion enforcement",
-            plannedPhase = "Phase 6c",
-            status = "NOT SUPPORTED (PLANNED Phase 6)"
+            requiresFromHost = "<=350ms bounded motion presets & reduced-motion 0ms collapse",
+            plannedPhase = "Phase 7c (Implemented On Disk)",
+            status = "AVAILABLE (ON DISK — GRADLE/DEVICE VERIFICATION PENDING)"
         ),
         WantedFeatureAvailability(
             feature = "In-app audio packs",
             tierLabel = "Tier 4",
-            requiresFromHost = "Local playback broker (non-alarm audio only)",
-            plannedPhase = "Phase 6d",
-            status = "NOT SUPPORTED (PLANNED Phase 6)"
+            requiresFromHost = "Local procedural USAGE_MEDIA chime playback (alarmChannelTouched=false)",
+            plannedPhase = "Phase 7d (Implemented On Disk)",
+            status = "AVAILABLE (ON DISK — GRADLE/DEVICE VERIFICATION PENDING)"
         ),
         WantedFeatureAvailability(
-            feature = "OS Ringtone selection",
-            tierLabel = "Tier 4 / 5",
-            requiresFromHost = "Host-mediated native module & explicit OS confirmation (alarms stay protected)",
-            plannedPhase = "Phase 6d",
-            status = "NOT SUPPORTED (NEEDS_DECISION [D-006])"
+            feature = "OS Ringtone selection (Guarded Ringtone Catalog vs Tier 5 Direct Alarm injection)",
+            tierLabel = "Tier 4 (Preview Cue) / Tier 5 (OS Alarm Override Denied)",
+            requiresFromHost = "Guarded mindfulness cue preview catalog available offline; AlarmManager channel remains permanently isolated",
+            plannedPhase = "Phase 7d / Tier 5 Native Only",
+            status = "AVAILABLE (PREVIEW CUE CATALOG ONLY — ALARMS PROTECTED)"
         ),
         WantedFeatureAvailability(
             feature = "Watch-style dial catalogs & wearable sync",
-            tierLabel = "Tier 4 / 5",
-            requiresFromHost = "Preview catalog first; hardware sync requires chosen wearable target",
-            plannedPhase = "Phase 6e",
-            status = "NOT SUPPORTED (NEEDS_DECISION [D-006])"
+            tierLabel = "Tier 4 (Preview Catalog) / Tier 5 (Wearable SDK Hardware Sync)",
+            requiresFromHost = "Preview dial catalog available offline; Tier 5 hardware wearable SDK telemetry sync remains native-only",
+            plannedPhase = "Phase 7e / Tier 5 Native Only",
+            status = "AVAILABLE (PREVIEW CATALOG ONLY — NO WEARABLE SDK SYNC)"
         ),
         WantedFeatureAvailability(
             feature = "Local AI assist capability (plugin.localAiAssist)",
@@ -222,14 +222,15 @@ object PluginValidationErrorCatalog {
         ValidationErrorCatalogEntry("DENIED_SUBSYSTEM_REQUEST", "error", "networkAllowed, alarmsAllowed, notificationsAllowed, or backgroundWorkAllowed is true.", "Set all 4 flags to false."),
         ValidationErrorCatalogEntry("NETWORK_PROHIBITED", "error", "S2 manifest attempts to enable network access.", "Set offlineOnly = true and permissions/network disabled."),
         ValidationErrorCatalogEntry("STORAGE_NAMESPACE_MISMATCH", "error", "storage.namespace does not equal pluginId.", "Set storage.namespace (or S2 storage namespace) identically to pluginId."),
-        ValidationErrorCatalogEntry("UNSUPPORTED_TIER", "error", "Manifest tier is outside supported host tiers [1, 2].", "Set tier = 1 or tier = 2."),
+        ValidationErrorCatalogEntry("UNSUPPORTED_TIER", "error", "Manifest tier is outside supported host tiers [1, 2, 3, 4].", "Set tier between 1 and 4 (Tier 5 is host-native only)."),
         ValidationErrorCatalogEntry("INVALID_ROUTE", "error", "Route declaration or navigate_route target is blank, duplicate, or escapes plugin namespace.", "Declare routeId/title in document.routes and match targetRouteId."),
-        ValidationErrorCatalogEntry("INVALID_STORAGE_QUOTA", "error", "Requested storage quota exceeds Tier-1 (65,536 B) or Tier-2 (2,097,152 B) ceiling.", "Adjust storage.quotaBytes within your selected tier ceiling."),
-        ValidationErrorCatalogEntry("MISSING_SLOTS", "error", "No UI slot declared.", "Declare targetSlots = [\"approved.plugin.detail\"]."),
-        ValidationErrorCatalogEntry("UNKNOWN_SLOT", "error", "Slot is not in host allowlist [approved.plugin.detail].", "Target only approved.plugin.detail."),
-        ValidationErrorCatalogEntry("CAPABILITY_DENIED", "error", "Requested host.*, network, alarm, notification, or Direct Boot capability.", "Request only plugin.metadata, plugin.storage, plugin.themeTokens, plugin.localComputation."),
+        ValidationErrorCatalogEntry("INVALID_STORAGE_QUOTA", "error", "Requested storage quota exceeds Tier-1 (65,536 B) or Tier-2+ (2,097,152 B) ceiling.", "Adjust storage.quotaBytes within your selected tier ceiling."),
+        ValidationErrorCatalogEntry("MISSING_SLOTS", "error", "No UI slot declared.", "Declare at least one approved UI slot from availableSlots (e.g. approved.plugin.detail, home.card, settings.section)."),
+        ValidationErrorCatalogEntry("UNKNOWN_SLOT", "error", "Slot is outside host allowlist availableSlots.", "Target only registered slots from UI_SLOT_CATALOG."),
+        ValidationErrorCatalogEntry("CAPABILITY_DENIED", "error", "Requested host.*, network, alarm, notification, or Direct Boot capability.", "Request only capabilities listed in the 15-capability host allowlist."),
         ValidationErrorCatalogEntry("UNKNOWN_CAPABILITY", "error", "Capability string is unrecognized by host registry.", "Use exact canonical capability IDs from Section 5."),
-        ValidationErrorCatalogEntry("CAPABILITY_MISMATCH", "error", "Node uses a token/operation without declaring its capability in manifest.", "Declare every needed capability in manifest.requestedCapabilities / capabilities."),
+        ValidationErrorCatalogEntry("CAPABILITY_MISMATCH", "error", "Node or Tier-3 slot uses a feature/slot without declaring its capability in manifest.", "Declare every needed capability (including plugin.slot.contribute for Tier-3 slots) in manifest.requestedCapabilities."),
+        ValidationErrorCatalogEntry("APPEARANCE_PACK_INVALID", "error", "Tier-4 appearancePack fails WCAG AA contrast (>=4.5:1 text / >=3.0:1 UI), allowlisted fonts, <=350ms motion, non-alarm audio isolation, or preview-only watch status.", "Fix appearance contrast/bounds or roll back to Ink & Ember Classic."),
         ValidationErrorCatalogEntry("MISSING_INTEGRITY", "error", "SHA256SUMS.json or checksums.sha256 is missing.", "Provide complete SHA-256 digest map covering every package file."),
         ValidationErrorCatalogEntry("MALFORMED_INTEGRITY", "error", "Integrity file format or 64-hex SHA digest syntax is invalid.", "Use valid SHA256SUMS.json or sha256sum `<hex>  <path>` format."),
         ValidationErrorCatalogEntry("SHA256_MISMATCH", "error", "File content digest does not match declared SHA-256.", "Recompute checksums after final edits."),
@@ -571,7 +572,7 @@ object PluginExportContextGenerator {
         appendLine("| `minHostVersionCode` | Int | Optional (`36`) | Must be `<= ${profile.hostVersionCode}` |")
         appendLine("| `maxHostVersionCode` | Int | Optional (`999`) | Must be `>= ${profile.hostVersionCode}` |")
         appendLine("| `tier` | Int | Optional (`1`) | Active host tiers: `${profile.supportedTiers.joinToString()}` |")
-        appendLine("| `targetSlots` | List<String> | Required | Must only contain `approved.plugin.detail` |")
+        appendLine("| `targetSlots` | List<String> | Required | Subset of `${profile.availableSlots.joinToString()}` |")
         appendLine("| `requestedCapabilities` | List<String> | Required | Subset of `${profile.availableCapabilities.joinToString()}` |")
         appendLine("| `networkAllowed` | Boolean | Required (`false`) | Must be `false` |")
         appendLine("| `alarmsAllowed` | Boolean | Required (`false`) | Must be `false` |")
@@ -644,17 +645,21 @@ object PluginExportContextGenerator {
         // 10. Host Contributions
         appendLine("## 10. Host Contributions")
         appendLine()
-        appendLine("**Status: `NOT SUPPORTED` in host API v1 (Planned for Phase 5).**")
-        appendLine("- Contribution surfaces (`HOME_CARD`, `QUICK_ACTION`, `GROWTH_HUB`, `SYSTEMS_SPECIALIST_HUB`, `INSIGHTS_TOOL`, `TIME_BLOCK_COMPANION`, `SETTINGS_SECTION`, `SEARCH_PROVIDER`) and redacted host projections (`TodaySummaryProjection`, `TimeBlockSummaryProjection`, etc.) do not exist yet in this build.")
-        appendLine("- Target only slot `approved.plugin.detail` (`Tier 1` or `Tier 2`).")
+        appendLine("**Status: `AVAILABLE (Tier 3 Safe Host Contributions On Disk)`.**")
+        appendLine("- Contribution surfaces (`home.card`, `quick.action`, `growth.hub`, `systems.specialist_hub`, `insights.tool`, `time_block.companion`, `settings.section`, `search.provider`) require `plugin.slot.contribute` and render with strict node budgets and error isolation.")
+        appendLine("- Redacted Projections: `{{host.today.*}}` (`plugin.projection.todaySummary`) and `{{host.timeblock.*}}` (`plugin.projection.timeBlockSummary`) expose aggregate counts and windows only — zero private notes, PINs, Room rows, or alarm records.")
+        appendLine("- Command Broker: `queue_suggestion` and `open_host_route` require explicit user confirmation and are rate-limited to 3 proposals per 60s.")
         appendLine()
 
         // 11. Design and Media Packs
         appendLine("## 11. Design and Media Packs")
         appendLine()
-        appendLine("**Status: `NOT SUPPORTED` in host API v1 (Planned for Phase 6).**")
-        appendLine("- Theme packs/editors (Phase 6a), Font packs/editors (Phase 6b), Animation style packs (Phase 6c), Offline non-alarm Audio packs (Phase 6d), Host-confirmed OS Ringtone selection (`[D-006]`), and Watch/Dial preview catalogs (`[D-006]`) are not active yet.")
-        appendLine("- Report `HOST API REQUIRED / NOT CURRENTLY SUPPORTED` if asked to build any of these right now.")
+        appendLine("**Status: `AVAILABLE (Tier 4 Appearance & Media Extensions On Disk — Tier 5 Native Hardware Sync Remains Host-Only)`.**")
+        appendLine("- `themePack` (`plugin.appearance.themePack`): Light/dark palettes validated for WCAG AA (>= 4.5:1 body ink, >= 3.0:1 UI accent) with automatic fallback to Ink & Ember Classic.")
+        appendLine("- `fontPack` (`plugin.appearance.fontPack`): Local allowlisted font stacks only (`system-sans`, `inter`, `serif-editorial`, `mono-tabular`, `rounded-humanist`, `system-mono`) + `0.9x..2.0x` scale factor (zero remote URLs).")
+        appendLine("- `motionPack` (`plugin.appearance.motionPack`): Bounded `<= 350ms` curves collapsing to `0ms` when reduced-motion is enabled.")
+        appendLine("- `audioPack` & Guarded Ringtone Catalog (`plugin.media.audioPack`, `plugin.media.ringtoneCatalog`): Procedural `USAGE_MEDIA` tones only (`alarmChannelTouched = false`, `channelIsolation = NON_ALARM_MEDIA_ONLY`); never touches AlarmManager or Direct Boot.")
+        appendLine("- `watchCatalog` (`plugin.appearance.watchCatalog`): Offline radial dial previews (`syncStatus = PREVIEW_ONLY_NO_WEARABLE_SDK`); hardware wearable sync remains Tier-5 native only.")
         appendLine()
 
         // 12. Validation
@@ -761,6 +766,8 @@ object PluginExportContextGenerator {
         appendLine("- Cryptographic publisher signature verification is not enabled yet; packages and AI drafts install as local unsigned development packages with explicit confirmation.")
         appendLine()
         appendLine("### Recent Platform Changelog")
+        appendLine("- **Phase 7 (Tier-4 Declarative Appearance & Media Extensions):** Added `PluginAppearanceAndMediaEngine` with WCAG AA contrast auditor & automatic Ink & Ember rollback (`APPEARANCE_PACK_INVALID`), allowlisted local Font Packs (`0.9x..2.0x`), bounded `<=350ms` & reduced-motion animation engine, offline non-alarm procedural chimes, guarded Ringtone Catalog API, and preview-only Watch/Dial catalog.")
+        appendLine("- **Phase 6 (Tier-3 Safe Host Contributions):** Added `PluginHostContributionsEngine` with 8 opt-in host UI slots, redacted `TodaySummaryProjection` & `TimeBlockSummaryProjection`, local Federated Search (`search.provider`), and confirmation-gated 3/60s rate-limited `HostCommandBroker`.")
         appendLine("- **Phase 4a–4d (Tier-2 Big Hubs On Disk):** Added Tier-2 Multi-Screen Local-Domain runtime (`PluginTier2DomainEngine`) with isolated `routeId`/`routeStack` navigation, Tier-2 quotas (2 MiB state / 5,000 records per collection), offline filtered search (`search_bar`), `[[WikiLink]]` backlink graph & dangling note creation (`wikilink_index`), bounded 1–30 min in-memory UI timer (`timer_countdown`), 9-step deterministic non-AI `distill_note`, and bundled reference plugins `org.cairn.psycho-cybernetics`, `org.cairn.second-brain`, and `org.cairn.journal-hub`. `plugin.localAiAssist` remains `UNAVAILABLE_NEEDS_DECISION`.")
         appendLine("- **Phase 3c (Visual Builder v1):** Upgraded `PluginVisualBuilderEngine` + `PluginVisualEditorScreen` with `container` nesting (`parentId`), pre-commit drag/drop & connection validation, accessible outline parity (`Indent`, `Outdent`, `Wrap in Container`, `Extract Component`, safe delete impact analysis), live 12-metric compatibility checker, catalog-driven property forms, `.bloomdraft.json` load/export, `SavedStateHandle` + disk process-death recovery (preserving invalid local drafts for correction), and 10-gate `.bloomplugin` export.")
         appendLine("- **Phase 3b (Import AI Draft):** Added `.bloomdraft.json` / pasted draft importer (`PluginDraftImporter` + `ImportAiDraftDialog`) with text-only enforcement, full S2/v1 validation, older-context warnings, post-validation SHA-256 generation, pre-stage summary, and `Copy errors`.")

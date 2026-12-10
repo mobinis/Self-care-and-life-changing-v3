@@ -147,6 +147,7 @@ import {
   startTimeBlock
 } from '../../utils/timeBlockLifecycle';
 import { DateUtils } from '../../utils/dateUtils';
+import { IsolatedPluginSlotSection } from '../plugins/IsolatedPluginSlotSection';
 
 type MainViewTab = 'now' | 'plan' | 'review';
 type ReviewScopeTab = 'day' | 'week';
@@ -2666,6 +2667,9 @@ export const TimeBlockingView: React.FC = () => {
           )}
         </div>
       )}
+
+      {/* Phase 6 Tier-3 Error-Isolated Time-Block Companion Slot */}
+      <IsolatedPluginSlotSection slotId="time_block.companion" compact={true} />
 
       {/* 5. Utility Footbar: JSON Backup, Test Alert & Tag Manager (collapsed behind Tools on Now tab) */}
       {(activeTab !== 'now' || (isToolsDrawerOpen && !isLowEnergy)) && (

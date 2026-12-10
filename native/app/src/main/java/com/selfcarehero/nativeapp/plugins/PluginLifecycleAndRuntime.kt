@@ -248,7 +248,7 @@ data class PluginSlotUiState(
  */
 object PluginSlotRenderer {
     fun supportsSlot(targetSlots: List<String>): Boolean =
-        PluginSlotId.APPROVED_PLUGIN_DETAIL.id in targetSlots
+        targetSlots.any { PluginSlotId.fromId(it) != null }
 
     fun resolveSlotState(
         selectedPluginId: String?,
@@ -745,7 +745,7 @@ object PluginLifecycleManager {
         hostProfile: HostCompatibilityProfile = HostCompatibilityProfile()
     ): Result<PluginRenderResult> {
         if (!PluginSlotRenderer.supportsSlot(manifest.targetSlots)) {
-            return Result.failure(SecurityException("SMOKE_TEST_FAILED: Plugin targetSlots does not target approved.plugin.detail."))
+            return Result.failure(SecurityException("SMOKE_TEST_FAILED: Plugin targetSlots does not target any allowed host UI slot."))
         }
         val rendered = PluginInterpreter.render(
             manifest = manifest,

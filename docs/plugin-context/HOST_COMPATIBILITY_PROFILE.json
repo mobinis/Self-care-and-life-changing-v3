@@ -65,13 +65,32 @@
         "record_list"
     ],
     "availableSlots": [
-        "approved.plugin.detail"
+        "approved.plugin.detail",
+        "home.card",
+        "quick.action",
+        "growth.hub",
+        "systems.specialist_hub",
+        "insights.tool",
+        "time_block.companion",
+        "settings.section",
+        "search.provider"
     ],
     "availableCapabilities": [
         "plugin.metadata",
         "plugin.storage",
         "plugin.themeTokens",
-        "plugin.localComputation"
+        "plugin.localComputation",
+        "plugin.slot.contribute",
+        "plugin.projection.todaySummary",
+        "plugin.projection.timeBlockSummary",
+        "plugin.command.queueSuggestion",
+        "plugin.command.openHostRoute",
+        "plugin.appearance.themePack",
+        "plugin.appearance.fontPack",
+        "plugin.appearance.motionPack",
+        "plugin.media.audioPack",
+        "plugin.media.ringtoneCatalog",
+        "plugin.appearance.watchCatalog"
     ],
     "deniedCapabilities": [
         "host.read.*",
@@ -104,12 +123,11 @@
     "localAiAssistStatus": "UNAVAILABLE_NEEDS_DECISION",
     "supportedTiers": [
         1,
-        2
-    ],
-    "plannedOrDeferredTiers": [
+        2,
         3,
         4
     ],
+    "plannedOrDeferredTiers": [],
     "hostNativeOnlyTiers": [
         5
     ],
@@ -180,10 +198,8 @@
         "Host migrations (1->2->3->4) and host backup/import (BackupEngine, BackupSafManager)"
     ],
     "unsupportedFeatures": [
-        "Tier 3 host-surface projections & contributions (HOME_CARD, QUICK_ACTION, GROWTH_HUB, SYSTEMS_SPECIALIST_HUB, INSIGHTS_TOOL, TIME_BLOCK_COMPANION)",
-        "Tier 4 host-mediated theme/font/animation/audio packs & editors",
-        "Tier 4/5 OS ringtone assignment & wearable watch/dial sync"
+        "Tier 5 hardware wearable SDK telemetry sync & unmediated host OS ringtone receiver injection"
     ],
     "profileContractVersion": 1,
-    "verificationState": "PHASE_4_TIER2_BIG_HUBS_ON_DISK_BUILD_UNVERIFIED_IN_CONTAINER"
+    "verificationState": "PHASE_7_TIER4_APPEARANCE_MEDIA_ON_DISK_BUILD_UNVERIFIED_IN_CONTAINER"
 }

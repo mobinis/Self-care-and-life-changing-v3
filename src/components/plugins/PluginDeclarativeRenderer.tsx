@@ -246,20 +246,35 @@ const PluginNodeCard: React.FC<PluginNodeCardProps> = ({
   }, [boundedMinutes, node.nodeId]);
 
   useEffect(() => {
+    if (!timerRunning || node.autoPause === false) return;
+    const handleVis = () => {
+      if (document.visibilityState === 'hidden') {
+        setTimerRunning(false);
+      }
+    };
+    document.addEventListener('visibilitychange', handleVis);
+    return () => document.removeEventListener('visibilitychange', handleVis);
+  }, [timerRunning, node.autoPause]);
+
+  useEffect(() => {
     if (!timerRunning) return;
     const id = setInterval(() => {
       setSecondsLeft((prev) => {
         if (prev <= 1) {
           setTimerRunning(false);
-          onExecute(formValues);
+          onExecute({
+            ...formValues,
+            ...(node.soundHook ? { soundHook: node.soundHook } : {}),
+          });
           return 0;
         }
         return prev - 1;
       });
     }, 1000);
     return () => clearInterval(id);
-  }, [timerRunning]);
+  }, [timerRunning, node.soundHook]);
 
+  const effectiveIncludeArchived = node.excludeArchived ? false : includeArchived;
   const searchResults = useMemo(() => {
     if (type !== 'search_bar') return [];
     return PluginTier2SearchEngine.searchRecords(allCollections, {
@@ -268,7 +283,7 @@ const PluginNodeCard: React.FC<PluginNodeCardProps> = ({
       paraFilter: searchPara || null,
       favoritesOnly,
       draftsOnly,
-      includeArchived,
+      includeArchived: effectiveIncludeArchived,
       limit: compact ? 5 : 40,
     });
   }, [
@@ -279,7 +294,7 @@ const PluginNodeCard: React.FC<PluginNodeCardProps> = ({
     searchPara,
     favoritesOnly,
     draftsOnly,
-    includeArchived,
+    effectiveIncludeArchived,
     compact,
   ]);
 
@@ -514,7 +529,7 @@ const PluginNodeCard: React.FC<PluginNodeCardProps> = ({
                         }
                         setConfirmingDeleteId(null);
                       }}
-                      className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[var(--danger)] text-white text-xs font-medium inline-flex items-center gap-1.5"
+                      className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[var(--danger)] text-[var(--on-primary)] text-xs font-medium inline-flex items-center gap-1.5"
                     >
                       <Trash2 className="w-3.5 h-3.5 stroke-[1.75]" />
                       <span>Confirm Delete</span>
@@ -604,15 +619,17 @@ const PluginNodeCard: React.FC<PluginNodeCardProps> = ({
               />
               <span>Drafts</span>
             </label>
-            <label className="min-h-[44px] inline-flex items-center gap-1.5 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={includeArchived}
-                onChange={(e) => setIncludeArchived(e.target.checked)}
-                className="w-4 h-4 accent-[var(--primary)]"
-              />
-              <span>Include Archived</span>
-            </label>
+            {!node.excludeArchived && (
+              <label className="min-h-[44px] inline-flex items-center gap-1.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={includeArchived}
+                  onChange={(e) => setIncludeArchived(e.target.checked)}
+                  className="w-4 h-4 accent-[var(--primary)]"
+                />
+                <span>Include Archived</span>
+              </label>
+            )}
           </div>
           <div className="flex flex-col gap-1.5">
             {searchResults.length === 0 ? (
@@ -710,8 +727,11 @@ const PluginNodeCard: React.FC<PluginNodeCardProps> = ({
               <div className="text-[11px] text-[var(--text-2)] tabular-nums">
                 Indexed notes: {wikiLinkIndex.totalNotes} · Dangling links:{' '}
                 {wikiLinkIndex.danglingLinks.length}
+                {node.includeBacklinks !== false
+                  ? ` · Backlinked targets: ${Object.keys(wikiLinkIndex.backlinksByRecordId).length}`
+                  : ''}
               </div>
-              {wikiLinkIndex.danglingLinks.length > 0 && (
+              {node.allowDanglingCreation !== false && wikiLinkIndex.danglingLinks.length > 0 && (
                 <div className="flex flex-wrap gap-1.5">
                   {wikiLinkIndex.danglingLinks.map((dl) => (
                     <button

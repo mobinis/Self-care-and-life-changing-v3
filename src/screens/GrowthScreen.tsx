@@ -43,6 +43,7 @@ import { PillarBalanceRadarChart } from '../components/analytics/PillarBalanceRa
 import { soundManager } from '../utils/soundHaptics';
 import { DateUtils } from '../utils/dateUtils';
 import { EntityIcon } from '../components/common/EntityIcon';
+import { IsolatedPluginSlotSection } from '../components/plugins/IsolatedPluginSlotSection';
 
 export type GrowthCategory =
   | 'systems'
@@ -234,7 +235,14 @@ export const GrowthScreen: React.FC = () => {
       </div>
 
       {/* 2. TAB: LIFE SYSTEMS */}
-      {selectedCategory === 'systems' && <SystemsOverviewView />}
+      {selectedCategory === 'systems' && (
+        <>
+          <SystemsOverviewView />
+          <IsolatedPluginSlotSection slotId="systems.specialist_hub" />
+        </>
+      )}
+
+      <IsolatedPluginSlotSection slotId="growth.hub" />
 
       {/* 3. TAB 1: DOMAINS & PRACTICES OVERVIEW */}
       {selectedCategory === 'domains' && (

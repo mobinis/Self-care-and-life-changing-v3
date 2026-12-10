@@ -1310,7 +1310,13 @@ fun PluginDeclarativeRenderer(
                                 remainingSecs -= 1
                             } else if (isRunning && remainingSecs <= 0) {
                                 isRunning = false
-                                onExecuteAction(node.nodeId, mapOf("completed" to "true"), false)
+                                val timerInputs = buildMap {
+                                    put("completed", "true")
+                                    node.soundHook?.takeIf { it.isNotBlank() && it != "none" }?.let {
+                                        put("soundHook", it)
+                                    }
+                                }
+                                onExecuteAction(node.nodeId, timerInputs, false)
                             }
                         }
 
@@ -1393,7 +1399,7 @@ fun PluginDeclarativeRenderer(
                                     paraFilter = paraFilter.ifBlank { null },
                                     favoritesOnly = favOnly,
                                     draftsOnly = draftOnly,
-                                    includeArchived = includeArch,
+                                    includeArchived = if (node.excludeArchived) false else includeArch,
                                     limit = 20
                                 )
                             )
@@ -1420,12 +1426,14 @@ fun PluginDeclarativeRenderer(
                                 onClick = { draftOnly = !draftOnly },
                                 isEmberHighlight = true
                             )
-                            CairnSelectChip(
-                                label = "Include Archived",
-                                selected = includeArch,
-                                onClick = { includeArch = !includeArch },
-                                isEmberHighlight = true
-                            )
+                            if (!node.excludeArchived) {
+                                CairnSelectChip(
+                                    label = "Include Archived",
+                                    selected = includeArch,
+                                    onClick = { includeArch = !includeArch },
+                                    isEmberHighlight = true
+                                )
+                            }
                             if (collectionKey == "notes" || collectionKey == null) {
                                 listOf("Project", "Area", "Resource", "Archive").forEach { para ->
                                     CairnSelectChip(
@@ -1498,42 +1506,46 @@ fun PluginDeclarativeRenderer(
                                 fontWeight = FontWeight.SemiBold,
                                 color = style.emberText
                             )
-                            idxReport.backlinksByRecordId.forEach { (_, refs) ->
-                                if (refs.isNotEmpty()) {
-                                    val first = refs.first()
-                                    Text(
-                                        text = "• [[${first.targetTitle}]] <- linked from ${refs.joinToString { "[[${it.sourceTitle}]]" }}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = style.text2
-                                    )
+                            if (node.includeBacklinks) {
+                                idxReport.backlinksByRecordId.forEach { (_, refs) ->
+                                    if (refs.isNotEmpty()) {
+                                        val first = refs.first()
+                                        Text(
+                                            text = "• [[${first.targetTitle}]] <- linked from ${refs.joinToString { "[[${it.sourceTitle}]]" }}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = style.text2
+                                        )
+                                    }
                                 }
                             }
-                            idxReport.danglingLinks.forEach { dangling ->
-                                Surface(
-                                    shape = RoundedCornerShape(style.smallCorner),
-                                    color = style.surface,
-                                    border = BorderStroke(1.dp, style.ember.copy(alpha = 0.45f)),
-                                    tonalElevation = 0.dp
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth().padding(8.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
+                            if (node.allowDanglingCreation) {
+                                idxReport.danglingLinks.forEach { dangling ->
+                                    Surface(
+                                        shape = RoundedCornerShape(style.smallCorner),
+                                        color = style.surface,
+                                        border = BorderStroke(1.dp, style.ember.copy(alpha = 0.45f)),
+                                        tonalElevation = 0.dp
                                     ) {
                                         Row(
-                                            modifier = Modifier.weight(1f).padding(end = 8.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            modifier = Modifier.fillMaxWidth().padding(8.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            Icon(CairnIcons.Link2, contentDescription = null, modifier = Modifier.size(16.dp), tint = style.emberText)
-                                            Column {
-                                                Text("[[${dangling.targetTitle}]] (uncreated)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text)
-                                                Text("Referenced in ${dangling.referencedByIds.size} note(s)", style = MaterialTheme.typography.labelSmall, color = style.text2)
+                                            Row(
+                                                modifier = Modifier.weight(1f).padding(end = 8.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                Icon(CairnIcons.Link2, contentDescription = null, modifier = Modifier.size(16.dp), tint = style.emberText)
+                                                Column {
+                                                    Text("[[${dangling.targetTitle}]] (uncreated)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text)
+                                                    Text("Referenced in ${dangling.referencedByIds.size} note(s)", style = MaterialTheme.typography.labelSmall, color = style.text2)
+                                                }
                                             }
+                                            CairnSecondaryButton(
+                                                onClick = { onCreateWikiNote(dangling.targetTitle) }
+                                            ) { Text("Create Note") }
                                         }
-                                        CairnSecondaryButton(
-                                            onClick = { onCreateWikiNote(dangling.targetTitle) }
-                                        ) { Text("Create Note") }
                                     }
                                 }
                             }
@@ -1804,15 +1816,30 @@ fun PluginVisualEditorScreen(
         draft.document.nodes.sortedBy { it.orderIndex }
     }
     val nodeMap = remember(orderedNodes) { orderedNodes.associateBy { it.nodeId } }
+    val declaredRoutes = remember(draft.document.routes) {
+        draft.document.routes.ifEmpty {
+            listOf(PluginScreenRouteDef("main", "Main Screen", "Primary landing screen"))
+        }
+    }
+    var builderStep by rememberSaveable { mutableIntStateOf(1) }
+    var activeRouteId by rememberSaveable(draft.draftId) {
+        mutableStateOf(declaredRoutes.first().routeId)
+    }
+    val currentRouteId = remember(activeRouteId, declaredRoutes) {
+        if (declaredRoutes.any { it.routeId == activeRouteId }) activeRouteId else declaredRoutes.first().routeId
+    }
+    val screenNodes = remember(orderedNodes, currentRouteId) {
+        orderedNodes.filter { (it.routeId.ifBlank { "main" }) == currentRouteId }
+    }
     val selectedNode = orderedNodes.firstOrNull { it.nodeId == session.selectedNodeId }
 
-    var builderStep by rememberSaveable { mutableIntStateOf(1) }
     var showAdvanced by rememberSaveable { mutableStateOf(false) }
     var insertPlacement by rememberSaveable { mutableStateOf(BuilderDropPlacement.AFTER) }
     var pendingDeleteImpact by remember { mutableStateOf<DeleteImpactReport?>(null) }
     var showLoadDraftDialog by rememberSaveable { mutableStateOf(false) }
     var showAddChildSheetForId by remember { mutableStateOf<String?>(null) }
     var showHistoryDialog by rememberSaveable { mutableStateOf(false) }
+    var showScreenManagerDialog by rememberSaveable { mutableStateOf(false) }
     var checkpointReasonInput by rememberSaveable { mutableStateOf("Manual Snapshot") }
     var draggingNodeId by remember { mutableStateOf<String?>(null) }
     var dragTargetIndex by remember { mutableStateOf<Int?>(null) }
@@ -1841,6 +1868,16 @@ fun PluginVisualEditorScreen(
     }
     var previewNotice by rememberSaveable {
         mutableStateOf("Interactive offline preview — try tapping buttons or saving an entry.")
+    }
+
+    fun selectBuilderRoute(routeId: String) {
+        activeRouteId = routeId
+        if (previewState.activeRouteId != routeId) {
+            previewState = previewState.copy(activeRouteId = routeId)
+            previewNotice = "Switched preview to screen '$routeId'."
+        }
+        val firstOnRoute = orderedNodes.firstOrNull { (it.routeId.ifBlank { "main" }) == routeId }
+        viewModel.selectEditorNode(firstOnRoute?.nodeId)
     }
 
     LaunchedEffect(draft.pluginId, draft.document.routes) {
@@ -2481,12 +2518,83 @@ fun PluginVisualEditorScreen(
             }
 
             item {
-                SanctuarySectionCard(title = "YOUR SCREEN BLOCKS") {
+                val activeScreenTitle = declaredRoutes.firstOrNull { it.routeId == currentRouteId }?.title ?: currentRouteId
+                SanctuarySectionCard(
+                    title = "SCREENS & NAVIGATION (${declaredRoutes.size})",
+                    actionLabel = "Manage Screens",
+                    onAction = { showScreenManagerDialog = true }
+                ) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        declaredRoutes.forEach { r ->
+                            val isSelectedRoute = r.routeId == currentRouteId
+                            val countForRoute = orderedNodes.count { (it.routeId.ifBlank { "main" }) == r.routeId }
+                            Surface(
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .clip(RoundedCornerShape(style.smallCorner))
+                                    .clickable(role = Role.Tab) { selectBuilderRoute(r.routeId) }
+                                    .semantics {
+                                        role = Role.Tab
+                                        selected = isSelectedRoute
+                                        contentDescription = "${r.title}, $countForRoute blocks"
+                                    },
+                                shape = RoundedCornerShape(style.smallCorner),
+                                color = if (isSelectedRoute) style.primary else style.surfaceSunken,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (isSelectedRoute) style.primary else style.line
+                                ),
+                                tonalElevation = 0.dp
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        text = r.title,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (isSelectedRoute) style.onPrimary else style.text
+                                    )
+                                    Text(
+                                        text = countForRoute.toString(),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontFamily = CairnMonoFamily,
+                                        color = if (isSelectedRoute) style.onPrimary else style.text2
+                                    )
+                                }
+                            }
+                        }
+                        CairnSecondaryButton(onClick = { showScreenManagerDialog = true }) {
+                            Icon(CairnIcons.Plus, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("New Screen")
+                        }
+                    }
+                    Text(
+                        text = if (declaredRoutes.size <= 1) {
+                            "Single-screen Tier-1 layout. Add a sub-screen to build multi-page hubs with Navigate Buttons."
+                        } else {
+                            "Editing screen '$activeScreenTitle' (@$currentRouteId). New blocks below will be placed here."
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = style.text2
+                    )
+                }
+            }
+
+            item {
+                val activeScreenTitle = declaredRoutes.firstOrNull { it.routeId == currentRouteId }?.title ?: currentRouteId
+                SanctuarySectionCard(title = "YOUR SCREEN BLOCKS · ${activeScreenTitle.uppercase()}") {
                     Text(
                         text = if (session.mode == EditorCanvasMode.VISUAL_DRAG_DROP) {
-                            "Long-press and drag any block to reorder, or use the outline actions below."
+                            "Long-press and drag any block to reorder on @$currentRouteId, or use the outline actions below."
                         } else {
-                            "Accessible outline tree: nest inside containers, move out, wrap, or reorder without dragging."
+                            "Accessible outline tree for @$currentRouteId: nest inside containers, move out, wrap, or reorder without dragging."
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = style.text2
@@ -2536,9 +2644,9 @@ fun PluginVisualEditorScreen(
                         }
                     }
 
-                    if (orderedNodes.isEmpty()) {
+                    if (screenNodes.isEmpty()) {
                         Text(
-                            text = "No blocks yet. Add a Summary Card or Check-In Form from the palette below.",
+                            text = "No blocks on this screen yet. Tap a block in Add a Block below to place one onto $activeScreenTitle.",
                             style = MaterialTheme.typography.bodySmall,
                             color = style.text2
                         )
@@ -2587,7 +2695,7 @@ fun PluginVisualEditorScreen(
                         }
 
                         draggingNodeId?.let { activeDragId ->
-                            val targetPos = (dragTargetIndex ?: orderedNodes.indexOfFirst { it.nodeId == activeDragId }).coerceIn(0, (orderedNodes.size - 1).coerceAtLeast(0))
+                            val targetPos = (dragTargetIndex ?: screenNodes.indexOfFirst { it.nodeId == activeDragId }).coerceIn(0, (screenNodes.size - 1).coerceAtLeast(0))
                             CairnSunkenBox(
                                 borderColor = style.ember,
                                 contentPadding = PaddingValues(10.dp)
@@ -2601,7 +2709,7 @@ fun PluginVisualEditorScreen(
                             }
                         }
 
-                        orderedNodes.forEachIndexed { idx, node ->
+                        screenNodes.forEachIndexed { idx, node ->
                             val isSelected = node.nodeId == session.selectedNodeId
                             val isDraggingSelf = draggingNodeId == node.nodeId
                             val isDragTarget = draggingNodeId != null && dragTargetIndex == idx && !isDraggingSelf
@@ -2609,9 +2717,9 @@ fun PluginVisualEditorScreen(
                                 (PluginVisualBuilderEngine.computeHierarchyDepthOfNode(nodeMap, node.nodeId) - 1).coerceAtLeast(0)
                             }
                             val isContainer = node.type == PluginNodeType.CONTAINER.id
-                            var dragOffsetY by remember(node.nodeId, orderedNodes.size) { mutableFloatStateOf(0f) }
-                            val spokenSummary = remember(node, idx, orderedNodes.size, depth) {
-                                "Level $depth, ${PluginVisualEditorEngine.describeNodeForAccessibility(node, idx, orderedNodes.size)}"
+                            var dragOffsetY by remember(node.nodeId, screenNodes.size) { mutableFloatStateOf(0f) }
+                            val spokenSummary = remember(node, idx, screenNodes.size, depth) {
+                                "Level $depth, ${PluginVisualEditorEngine.describeNodeForAccessibility(node, idx, screenNodes.size)}"
                             }
 
                             Surface(
@@ -2622,7 +2730,7 @@ fun PluginVisualEditorScreen(
                                     .clickable { viewModel.selectEditorNode(node.nodeId) }
                                     .then(
                                         if (session.mode == EditorCanvasMode.VISUAL_DRAG_DROP) {
-                                            Modifier.pointerInput(node.nodeId, idx, orderedNodes.size) {
+                                            Modifier.pointerInput(node.nodeId, idx, screenNodes.size) {
                                                 detectDragGesturesAfterLongPress(
                                                     onDragStart = {
                                                         draggingNodeId = node.nodeId
@@ -2631,9 +2739,11 @@ fun PluginVisualEditorScreen(
                                                     },
                                                     onDragEnd = {
                                                         val stepShift = (dragOffsetY / 110f).roundToInt()
-                                                        val destIdx = (idx + stepShift).coerceIn(0, (orderedNodes.size - 1).coerceAtLeast(0))
-                                                        if (destIdx != idx) {
-                                                            viewModel.moveEditorNodeToIndex(node.nodeId, destIdx)
+                                                        val destIdx = (idx + stepShift).coerceIn(0, (screenNodes.size - 1).coerceAtLeast(0))
+                                                        val destNode = screenNodes.getOrNull(destIdx)
+                                                        if (destNode != null && destNode.nodeId != node.nodeId) {
+                                                            val placement = if (destIdx > idx) BuilderDropPlacement.AFTER else BuilderDropPlacement.BEFORE
+                                                            viewModel.moveEditorNodeRelative(node.nodeId, destNode.nodeId, placement)
                                                         }
                                                         dragOffsetY = 0f
                                                         draggingNodeId = null
@@ -2648,7 +2758,7 @@ fun PluginVisualEditorScreen(
                                                         change.consume()
                                                         dragOffsetY += dragAmount.y
                                                         val stepShift = (dragOffsetY / 110f).roundToInt()
-                                                        dragTargetIndex = (idx + stepShift).coerceIn(0, (orderedNodes.size - 1).coerceAtLeast(0))
+                                                        dragTargetIndex = (idx + stepShift).coerceIn(0, (screenNodes.size - 1).coerceAtLeast(0))
                                                     }
                                                 )
                                             }
@@ -2806,31 +2916,327 @@ fun PluginVisualEditorScreen(
                             )
                         }
 
-                        if (selectedNode.type == PluginNodeType.TIMER_COUNTDOWN.id) {
+                        if (declaredRoutes.size > 1) {
                             Text(
-                                text = "Timer Minutes (${selectedNode.timerMinutes.coerceIn(1, 30)} min, screen-only)",
+                                text = "Screen Location",
                                 style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
                                 color = style.text
                             )
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                CairnSecondaryButton(
-                                    onClick = {
-                                        val nextMin = (selectedNode.timerMinutes - 1).coerceIn(1, 30)
-                                        viewModel.updateEditorNode(selectedNode.copy(timerMinutes = nextMin))
-                                    }
-                                ) { Text("-1 min") }
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                declaredRoutes.forEach { r ->
+                                    CairnSelectChip(
+                                        label = r.title,
+                                        selected = (selectedNode.routeId.ifBlank { "main" }) == r.routeId,
+                                        onClick = {
+                                            viewModel.setEditorNodeRoute(selectedNode.nodeId, r.routeId)
+                                            selectBuilderRoute(r.routeId)
+                                        },
+                                        isEmberHighlight = true
+                                    )
+                                }
+                            }
+                        }
+
+                        if (selectedNode.type == PluginNodeType.NAVIGATE_ROUTE.id) {
+                            CairnSunkenBox(contentPadding = PaddingValues(12.dp)) {
                                 Text(
-                                    text = "${selectedNode.timerMinutes.coerceIn(1, 30)} min",
-                                    fontFamily = CairnMonoFamily,
+                                    text = "Navigation Target Settings",
+                                    style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = style.text
                                 )
-                                CairnSecondaryButton(
-                                    onClick = {
-                                        val nextMin = (selectedNode.timerMinutes + 1).coerceIn(1, 30)
-                                        viewModel.updateEditorNode(selectedNode.copy(timerMinutes = nextMin))
+                                Text(
+                                    text = "Choose Destination Screen:",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = style.text2
+                                )
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    declaredRoutes.forEach { r ->
+                                        CairnSelectChip(
+                                            label = "${r.title} (@${r.routeId})",
+                                            selected = selectedNode.targetRouteId == r.routeId,
+                                            onClick = {
+                                                viewModel.updateEditorNode(selectedNode.copy(targetRouteId = r.routeId))
+                                            },
+                                            isEmberHighlight = true
+                                        )
                                     }
-                                ) { Text("+1 min") }
+                                }
+                                val formattedRouteArgs = remember(selectedNode.targetRouteArgs) {
+                                    selectedNode.targetRouteArgs.entries.joinToString(", ") { "${it.key}=${it.value}" }
+                                }
+                                var routeArgsDraft by remember(selectedNode.nodeId, formattedRouteArgs) {
+                                    mutableStateOf(formattedRouteArgs)
+                                }
+                                OutlinedTextField(
+                                    value = routeArgsDraft,
+                                    onValueChange = { raw ->
+                                        routeArgsDraft = raw
+                                        val parsedArgs = LinkedHashMap<String, String>()
+                                        raw.split(',').forEach { part ->
+                                            val eq = part.indexOf('=')
+                                            if (eq > 0) {
+                                                val k = part.substring(0, eq).trim()
+                                                val v = part.substring(eq + 1).trim()
+                                                if (k.isNotBlank()) parsedArgs[k] = v
+                                            }
+                                        }
+                                        viewModel.updateEditorNode(selectedNode.copy(targetRouteArgs = parsedArgs))
+                                    },
+                                    label = { Text("Route Parameters (key=value, ...)") },
+                                    placeholder = { Text("tab=overview, focus=calm") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+
+                        if (selectedNode.type == PluginNodeType.TIMER_COUNTDOWN.id) {
+                            CairnSunkenBox(contentPadding = PaddingValues(12.dp)) {
+                                Text(
+                                    text = "Bounded Timer Configuration (${selectedNode.timerMinutes.coerceIn(1, 30)} min, screen-only)",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = style.text
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    CairnSecondaryButton(
+                                        onClick = {
+                                            val nextMin = (selectedNode.timerMinutes - 1).coerceIn(1, 30)
+                                            viewModel.updateEditorNode(selectedNode.copy(timerMinutes = nextMin))
+                                        }
+                                    ) { Text("-1 min") }
+                                    Text(
+                                        text = "${selectedNode.timerMinutes.coerceIn(1, 30)} min",
+                                        fontFamily = CairnMonoFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        color = style.text
+                                    )
+                                    CairnSecondaryButton(
+                                        onClick = {
+                                            val nextMin = (selectedNode.timerMinutes + 1).coerceIn(1, 30)
+                                            viewModel.updateEditorNode(selectedNode.copy(timerMinutes = nextMin))
+                                        }
+                                    ) { Text("+1 min") }
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
+                                        .clip(RoundedCornerShape(style.smallCorner))
+                                        .clickable(role = Role.Switch) {
+                                            viewModel.updateEditorNode(selectedNode.copy(autoPause = !selectedNode.autoPause))
+                                        },
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = "Auto-Pause on Screen Switch",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = style.text,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    CairnSwitch(
+                                        checked = selectedNode.autoPause,
+                                        onCheckedChange = {
+                                            viewModel.updateEditorNode(selectedNode.copy(autoPause = it))
+                                        },
+                                        contentDescriptionLabel = "Auto-Pause on Screen Switch"
+                                    )
+                                }
+                                Text(
+                                    text = "Completion Sound Hook (non-alarm UI cue):",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = style.text2
+                                )
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    listOf(
+                                        "none" to "None",
+                                        "calm_bell" to "Calm Bell",
+                                        "soft_chime" to "Soft Chime",
+                                        "gentle_gong" to "Gentle Gong"
+                                    ).forEach { (hookId, hookLabel) ->
+                                        val currentHook = selectedNode.soundHook ?: "none"
+                                        CairnSelectChip(
+                                            label = hookLabel,
+                                            selected = currentHook == hookId,
+                                            onClick = {
+                                                viewModel.updateEditorNode(selectedNode.copy(soundHook = hookId))
+                                            },
+                                            isEmberHighlight = true
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        if (selectedNode.type == PluginNodeType.SEARCH_BAR.id) {
+                            CairnSunkenBox(contentPadding = PaddingValues(12.dp)) {
+                                Text(
+                                    text = "Offline Search Bar Settings",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = style.text
+                                )
+                                OutlinedTextField(
+                                    value = selectedNode.recordCollection.orEmpty(),
+                                    onValueChange = {
+                                        viewModel.updateEditorNode(
+                                            selectedNode.copy(recordCollection = it.ifBlank { null })
+                                        )
+                                    },
+                                    label = { Text("Target Collection (Blank = All)") },
+                                    placeholder = { Text("notes") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                OutlinedTextField(
+                                    value = selectedNode.targetVariable ?: "search_query",
+                                    onValueChange = {
+                                        viewModel.updateEditorNode(
+                                            selectedNode.copy(targetVariable = it.ifBlank { "search_query" })
+                                        )
+                                    },
+                                    label = { Text("Query Variable Key") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = "Debounce:",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = style.text2
+                                    )
+                                    CairnSecondaryButton(
+                                        onClick = {
+                                            val nextMs = (selectedNode.debounceMs - 100).coerceIn(100, 1000)
+                                            viewModel.updateEditorNode(selectedNode.copy(debounceMs = nextMs))
+                                        }
+                                    ) { Text("-100ms") }
+                                    Text(
+                                        text = "${selectedNode.debounceMs.coerceIn(100, 1000)} ms",
+                                        fontFamily = CairnMonoFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        color = style.text
+                                    )
+                                    CairnSecondaryButton(
+                                        onClick = {
+                                            val nextMs = (selectedNode.debounceMs + 100).coerceIn(100, 1000)
+                                            viewModel.updateEditorNode(selectedNode.copy(debounceMs = nextMs))
+                                        }
+                                    ) { Text("+100ms") }
+                                }
+                            }
+                        }
+
+                        if (selectedNode.type == PluginNodeType.DISTILL_NOTE.id) {
+                            CairnSunkenBox(
+                                borderColor = style.ember.copy(alpha = 0.45f),
+                                contentPadding = PaddingValues(12.dp)
+                            ) {
+                                Text(
+                                    text = "Rule-Based Note Distiller Settings",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = style.text
+                                )
+                                Text(
+                                    text = DeterministicRuleDistiller.NON_AI_NOTICE + " (9-step local markdown parser extracting headings, bullets, action prefixes, questions, and [[WikiLinks]]).",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = style.emberText
+                                )
+                                OutlinedTextField(
+                                    value = selectedNode.sourceNodeId.orEmpty(),
+                                    onValueChange = {
+                                        viewModel.updateEditorNode(
+                                            selectedNode.copy(sourceNodeId = it.ifBlank { null })
+                                        )
+                                    },
+                                    label = { Text("Source Input Field / Variable Key") },
+                                    placeholder = { Text("source_text") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                OutlinedTextField(
+                                    value = selectedNode.recordCollection.orEmpty(),
+                                    onValueChange = {
+                                        viewModel.updateEditorNode(
+                                            selectedNode.copy(recordCollection = it.ifBlank { null })
+                                        )
+                                    },
+                                    label = { Text("Destination Collection (e.g. notes)") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+
+                        if (selectedNode.type == PluginNodeType.WIKILINK_INDEX.id) {
+                            CairnSunkenBox(contentPadding = PaddingValues(12.dp)) {
+                                Text(
+                                    text = "[[WikiLink]] Graph Index Settings",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = style.text
+                                )
+                                OutlinedTextField(
+                                    value = selectedNode.recordCollection ?: selectedNode.linkTargetCollection ?: "notes",
+                                    onValueChange = {
+                                        val cleaned = it.ifBlank { "notes" }
+                                        viewModel.updateEditorNode(
+                                            selectedNode.copy(
+                                                recordCollection = cleaned,
+                                                linkTargetCollection = cleaned
+                                            )
+                                        )
+                                    },
+                                    label = { Text("Notes Collection to Index") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                listOf(
+                                    Triple("Include Reverse Backlinks", selectedNode.includeBacklinks) { nextVal: Boolean ->
+                                        viewModel.updateEditorNode(selectedNode.copy(includeBacklinks = nextVal))
+                                    },
+                                    Triple("Exclude Archived Notes", selectedNode.excludeArchived) { nextVal: Boolean ->
+                                        viewModel.updateEditorNode(selectedNode.copy(excludeArchived = nextVal))
+                                    },
+                                    Triple("Allow Creating Stub Notes", selectedNode.allowDanglingCreation) { nextVal: Boolean ->
+                                        viewModel.updateEditorNode(selectedNode.copy(allowDanglingCreation = nextVal))
+                                    }
+                                ).forEach { (switchLabel, checked, onToggle) ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 48.dp)
+                                            .clip(RoundedCornerShape(style.smallCorner))
+                                            .clickable(role = Role.Switch) { onToggle(!checked) },
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(
+                                            text = switchLabel,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = style.text,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        CairnSwitch(
+                                            checked = checked,
+                                            onCheckedChange = onToggle,
+                                            contentDescriptionLabel = switchLabel
+                                        )
+                                    }
+                                }
                             }
                         }
 
@@ -3050,8 +3456,11 @@ fun PluginVisualEditorScreen(
                         }
                     }
 
+                    val scopedSelectedNode = selectedNode?.takeIf {
+                        (it.routeId.ifBlank { "main" }) == currentRouteId
+                    }
                     Text(
-                        text = "Insertion Placement relative to '${selectedNode?.title ?: "end of screen"}':",
+                        text = "Insertion Placement relative to '${scopedSelectedNode?.title ?: "end of screen"}':",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = style.text
@@ -3059,7 +3468,7 @@ fun PluginVisualEditorScreen(
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         BuilderDropPlacement.entries.forEach { placement ->
                             val insideBlocked = placement == BuilderDropPlacement.INSIDE &&
-                                selectedNode?.type != PluginNodeType.CONTAINER.id
+                                scopedSelectedNode?.type != PluginNodeType.CONTAINER.id
                             CairnSelectChip(
                                 label = if (insideBlocked) "${placement.label} (Select Container)" else placement.label,
                                 selected = insertPlacement == placement,
@@ -3069,7 +3478,7 @@ fun PluginVisualEditorScreen(
                         }
                     }
 
-                    val activePlacement = if (insertPlacement == BuilderDropPlacement.INSIDE && selectedNode?.type != PluginNodeType.CONTAINER.id) {
+                    val activePlacement = if (insertPlacement == BuilderDropPlacement.INSIDE && scopedSelectedNode?.type != PluginNodeType.CONTAINER.id) {
                         BuilderDropPlacement.AFTER
                     } else {
                         insertPlacement
@@ -3082,16 +3491,17 @@ fun PluginVisualEditorScreen(
                                     .contains(session.paletteQuery, ignoreCase = true))
                     }
                     filteredPalette.forEach { item ->
-                        val dropBlockReason = remember(draft, selectedNode, activePlacement, item) {
+                        val dropBlockReason = remember(draft, scopedSelectedNode, activePlacement, currentRouteId, item) {
                             PluginVisualBuilderEngine.validateDropPlacement(
                                 draft = draft,
                                 movingNodeId = null,
-                                targetNodeId = selectedNode?.nodeId,
+                                targetNodeId = scopedSelectedNode?.nodeId,
                                 placement = activePlacement,
                                 candidateNode = PluginNodeDef(
                                     nodeId = "probe",
                                     type = item.nodeType.id,
                                     title = item.defaultTitle,
+                                    routeId = currentRouteId,
                                     capabilityRequired = item.capabilityRequired
                                 )
                             )
@@ -3102,7 +3512,12 @@ fun PluginVisualEditorScreen(
                                 .heightIn(min = 56.dp)
                                 .clip(RoundedCornerShape(style.controlCorner))
                                 .clickable(role = Role.Button) {
-                                    viewModel.insertEditorPaletteItemRelative(item, selectedNode?.nodeId, activePlacement)
+                                    viewModel.insertEditorPaletteItemRelative(
+                                        item,
+                                        scopedSelectedNode?.nodeId,
+                                        activePlacement,
+                                        currentRouteId
+                                    )
                                 },
                             shape = RoundedCornerShape(style.controlCorner),
                             color = if (dropBlockReason == null) style.surfaceSunken else style.dangerSoft,
@@ -3419,7 +3834,7 @@ fun PluginVisualEditorScreen(
                     PluginVisualEditorEngine.paletteItems.forEach { item ->
                         CairnSecondaryButton(
                             onClick = {
-                                viewModel.addEditorChildNode(containerId, item)
+                                viewModel.addEditorChildNode(containerId, item, currentRouteId)
                                 showAddChildSheetForId = null
                             },
                             modifier = Modifier.fillMaxWidth()
@@ -3602,6 +4017,297 @@ fun PluginVisualEditorScreen(
             onSaveToUri = { uri -> viewModel.saveExportContextToUri(uri) },
             onDismiss = { viewModel.dismissExportContextPreview() }
         )
+    }
+
+    if (showScreenManagerDialog) {
+        ScreenManagerDialog(
+            routes = declaredRoutes,
+            orderedNodes = orderedNodes,
+            activeRouteId = currentRouteId,
+            onSelectRoute = { selectBuilderRoute(it) },
+            onAddRoute = { id, title, desc ->
+                viewModel.addEditorRoute(id, title, desc)
+                selectBuilderRoute(id)
+            },
+            onUpdateRoute = { id, title, desc -> viewModel.updateEditorRoute(id, title, desc) },
+            onDeleteRoute = { id ->
+                viewModel.deleteEditorRoute(id, "main")
+                if (activeRouteId == id) {
+                    selectBuilderRoute("main")
+                }
+            },
+            onDismiss = { showScreenManagerDialog = false }
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ScreenManagerDialog(
+    routes: List<PluginScreenRouteDef>,
+    orderedNodes: List<PluginNodeDef>,
+    activeRouteId: String,
+    onSelectRoute: (String) -> Unit,
+    onAddRoute: (routeId: String, title: String, description: String) -> Unit,
+    onUpdateRoute: (routeId: String, title: String, description: String) -> Unit,
+    onDeleteRoute: (routeId: String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val style = LocalSanctuaryStyle.current
+    var renamingRouteId by rememberSaveable { mutableStateOf<String?>(null) }
+    var renameTitleInput by rememberSaveable { mutableStateOf("") }
+    var renameDescInput by rememberSaveable { mutableStateOf("") }
+    var confirmDeleteRoute by remember { mutableStateOf<PluginScreenRouteDef?>(null) }
+    var newRouteIdInput by rememberSaveable { mutableStateOf("") }
+    var newRouteTitleInput by rememberSaveable { mutableStateOf("") }
+    var newRouteDescInput by rememberSaveable { mutableStateOf("") }
+    var routeFormError by rememberSaveable { mutableStateOf<String?>(null) }
+
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(
+            modifier = Modifier.fillMaxWidth().padding(14.dp).imePadding(),
+            shape = RoundedCornerShape(style.cardCorner),
+            color = style.surface,
+            border = BorderStroke(1.dp, style.lineStrong),
+            tonalElevation = 0.dp
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 660.dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(CairnIcons.Layers, contentDescription = null, tint = style.primary, modifier = Modifier.size(18.dp))
+                        Text(
+                            text = "Manage Screens & Sub-Routes",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = style.text,
+                            modifier = Modifier.semantics { heading() }
+                        )
+                    }
+                    CairnSecondaryButton(onClick = onDismiss) { Text("Close") }
+                }
+
+                Text(
+                    text = "Build multi-screen hubs offline. Deleting any custom screen safely reassigns its blocks to Main Screen.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = style.text2
+                )
+
+                Text(
+                    text = "Current Screens (${routes.size})",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = style.text
+                )
+
+                routes.forEach { route ->
+                    val blockCount = orderedNodes.count { (it.routeId.ifBlank { "main" }) == route.routeId }
+                    val isMain = route.routeId == "main"
+                    val isEditing = renamingRouteId == route.routeId
+                    CairnSunkenBox(
+                        borderColor = if (route.routeId == activeRouteId) style.primary else style.line,
+                        contentPadding = PaddingValues(12.dp)
+                    ) {
+                        if (isEditing) {
+                            OutlinedTextField(
+                                value = renameTitleInput,
+                                onValueChange = { renameTitleInput = it },
+                                label = { Text("Screen Title") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            OutlinedTextField(
+                                value = renameDescInput,
+                                onValueChange = { renameDescInput = it },
+                                label = { Text("Description (optional)") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                CairnPrimaryButton(
+                                    onClick = {
+                                        if (renameTitleInput.isNotBlank()) {
+                                            onUpdateRoute(route.routeId, renameTitleInput.trim(), renameDescInput.trim())
+                                            renamingRouteId = null
+                                        }
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                ) { Text("Save") }
+                                CairnSecondaryButton(
+                                    onClick = { renamingRouteId = null },
+                                    modifier = Modifier.weight(1f)
+                                ) { Text("Cancel") }
+                            }
+                        } else {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                    Text(
+                                        text = "${route.title} (@${route.routeId})",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = style.text
+                                    )
+                                    if (route.description.isNotBlank()) {
+                                        Text(
+                                            text = route.description,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = style.text2
+                                        )
+                                    }
+                                    Text(
+                                        text = "$blockCount block(s) assigned",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontFamily = CairnMonoFamily,
+                                        color = style.emberText
+                                    )
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    if (route.routeId != activeRouteId) {
+                                        CairnSecondaryButton(onClick = { onSelectRoute(route.routeId) }) {
+                                            Text("Open")
+                                        }
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            renamingRouteId = route.routeId
+                                            renameTitleInput = route.title
+                                            renameDescInput = route.description
+                                        },
+                                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                    ) {
+                                        Icon(CairnIcons.Edit3, contentDescription = "Rename ${route.title}", tint = style.text, modifier = Modifier.size(18.dp))
+                                    }
+                                    if (!isMain && routes.size > 1) {
+                                        IconButton(
+                                            onClick = { confirmDeleteRoute = route },
+                                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                        ) {
+                                            Icon(CairnIcons.Trash2, contentDescription = "Delete ${route.title}", tint = style.danger, modifier = Modifier.size(18.dp))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                confirmDeleteRoute?.let { deleting ->
+                    val affectedCount = orderedNodes.count { (it.routeId.ifBlank { "main" }) == deleting.routeId }
+                    CairnSunkenBox(
+                        borderColor = style.danger,
+                        contentPadding = PaddingValues(12.dp)
+                    ) {
+                        Text(
+                            text = "Confirm Deleting Screen '${deleting.title}'",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = style.danger
+                        )
+                        Text(
+                            text = "$affectedCount block(s) currently placed here will be safely moved to Main Screen so no work is lost.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = style.text
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            CairnPrimaryButton(
+                                onClick = {
+                                    onDeleteRoute(deleting.routeId)
+                                    confirmDeleteRoute = null
+                                },
+                                containerColor = style.danger,
+                                contentColor = style.onPrimary,
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Delete & Reassign") }
+                            CairnSecondaryButton(
+                                onClick = { confirmDeleteRoute = null },
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Cancel") }
+                        }
+                    }
+                }
+
+                HorizontalDivider(color = style.line)
+                Text(
+                    text = "Add New Sub-Screen",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = style.text
+                )
+                OutlinedTextField(
+                    value = newRouteIdInput,
+                    onValueChange = { raw ->
+                        newRouteIdInput = raw.lowercase().replace(Regex("[^a-z0-9_-]"), "")
+                        routeFormError = null
+                    },
+                    label = { Text("Route ID (slug, e.g. rehearsal)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = newRouteTitleInput,
+                    onValueChange = {
+                        newRouteTitleInput = it
+                        routeFormError = null
+                    },
+                    label = { Text("Screen Title (e.g. Action Rehearsal)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = newRouteDescInput,
+                    onValueChange = { newRouteDescInput = it },
+                    label = { Text("Description (optional)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                routeFormError?.let { err ->
+                    Text(err, style = MaterialTheme.typography.labelSmall, color = style.danger)
+                }
+                CairnPrimaryButton(
+                    onClick = {
+                        val slug = newRouteIdInput.trim().lowercase()
+                        val title = newRouteTitleInput.trim()
+                        if (!slug.matches(Regex("^[a-z0-9_-]{1,32}$"))) {
+                            routeFormError = "Route ID must be 1–32 lowercase letters, digits, hyphens, or underscores."
+                        } else if (title.isBlank()) {
+                            routeFormError = "Screen title is required."
+                        } else if (routes.any { it.routeId == slug }) {
+                            routeFormError = "Route '$slug' already exists."
+                        } else {
+                            onAddRoute(slug, title, newRouteDescInput.trim())
+                            onSelectRoute(slug)
+                            newRouteIdInput = ""
+                            newRouteTitleInput = ""
+                            newRouteDescInput = ""
+                            routeFormError = null
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(CairnIcons.Plus, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Add Screen Route")
+                }
+            }
+        }
     }
 }
 

@@ -5,8 +5,9 @@
 **App identity:** Cairn (`io.github.mobinis.cairn`, namespace `com.selfcarehero.nativeapp`, `v3.5.0`, `versionCode = 36`, Room `v4`, Vault `STORAGE_VERSION = 25`).
 
 ```text
-Current phase and step: Phase 4 (Tier 2 Multi-Screen Local-Domain Big Hubs — S10 / Phase 4a–4d) — COMPLETE ON DISK (written & statically verified; native Gradle compile/unit-test/lint/APK/device checks remain NOT_RUN / BLOCKED because JDK 17 & Android SDK 36 are absent in container)
+Current phase and step: Transformation Track Phase 5 (Multi-Screen Route Manager & Tier-2 Visual Authoring UI) — COMPLETE ON WEB / COMPLETE ON DISK ON NATIVE (`367/367` Web tests across `50` suites, Playwright Chromium `1440x900` & `390x844` PASS, Contract Tests `#83–#85` written; native Gradle compile/unit-test/lint/APK/device checks remain NOT_RUN / BLOCKED because JDK 17 & Android SDK 36 are absent in container)
 Done and proven (command and result):
+  - Transformation Phase 5 Web + Native-on-disk (2026-12-10): Multi-Screen Route Manager, route-scoped block filtering & insertion, and inline Tier-2 visual authoring UI (`navigate_route`, `timer_countdown` with `autoPause`/`soundHook`, `search_bar` debounce, `distill_note` non-AI rule banner, `wikilink_index` toggles), plus `tests/pluginPhase5.test.ts` (`3/3`) and Contract Tests `#83–#85` (`docs/PHASE_5_REPORT.md`).
   - Phase 1 read-only audit completed cleanly.
   - Phase 2a–2f (S1–S5, S10, S12, S14 Tier-1 core engine, archive/S2/v1 dual validator, isolated storage, orphan/re-link/staged-import, slot state machine, lifecycle/smoke-test/rollback/quarantine, S10 runner, tests #01–#46) completed on disk.
   - Phase 3a (`PluginExportContext.kt`, `SanctuaryViewModel.kt`, `PluginsScreens.kt`, `PluginSchemaAndProfile.kt`, synced `docs/plugin-context/*`, tests #47–#50) completed on disk.

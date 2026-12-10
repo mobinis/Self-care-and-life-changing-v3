@@ -372,24 +372,38 @@ object PluginVisualBuilderEngine {
                 extraIssues += PluginValidationIssue(
                     "error",
                     "UNSUPPORTED_HOST_CONTRIBUTION",
-                    "Host contribution '${contrib.slotId}' is Tier 3/Phase 5 and unsupported in API v${hostProfile.pluginApiVersion}."
+                    "Host contribution '${contrib.slotId}' is outside host slots ${hostProfile.availableSlots}."
                 )
             }
             if (contrib.requestedProjection.isNotBlank()) {
                 hostProj += contrib.requestedProjection
-                extraIssues += PluginValidationIssue(
-                    "error",
-                    "HOST_DATA_ACCESS_DENIED",
-                    "Host projection '${contrib.requestedProjection}' is unavailable in Tier ${manifest.tier} (Phase 5 Tier 3)."
-                )
+                val projOk = when (contrib.requestedProjection) {
+                    "TodaySummaryProjection" -> PluginCapability.PLUGIN_PROJECTION_TODAY_SUMMARY.id in manifest.requestedCapabilities
+                    "TimeBlockSummaryProjection" -> PluginCapability.PLUGIN_PROJECTION_TIME_BLOCK_SUMMARY.id in manifest.requestedCapabilities
+                    else -> false
+                }
+                if (!projOk) {
+                    extraIssues += PluginValidationIssue(
+                        "error",
+                        "HOST_DATA_ACCESS_DENIED",
+                        "Host projection '${contrib.requestedProjection}' is denied or lacks matching Tier-3 projection capability."
+                    )
+                }
             }
             if (contrib.requestedCommand.isNotBlank()) {
                 hostCmds += contrib.requestedCommand
-                extraIssues += PluginValidationIssue(
-                    "error",
-                    "HOST_COMMAND_DENIED",
-                    "Host command '${contrib.requestedCommand}' is unavailable in Tier ${manifest.tier} (Phase 5 Tier 3)."
-                )
+                val cmdOk = when (contrib.requestedCommand) {
+                    "queue_suggestion" -> PluginCapability.PLUGIN_COMMAND_QUEUE_SUGGESTION.id in manifest.requestedCapabilities
+                    "open_host_route" -> PluginCapability.PLUGIN_COMMAND_OPEN_HOST_ROUTE.id in manifest.requestedCapabilities
+                    else -> false
+                }
+                if (!cmdOk) {
+                    extraIssues += PluginValidationIssue(
+                        "error",
+                        "HOST_COMMAND_DENIED",
+                        "Host command '${contrib.requestedCommand}' is denied or lacks matching Tier-3 broker capability."
+                    )
+                }
             }
         }
 
@@ -462,8 +476,8 @@ object PluginVisualBuilderEngine {
             maxGraphDepth = tierQuotas.maxGraphDepth,
             accessibilityPassed = a11yPassed,
             accessibilitySummary = a11ySummary,
-            previewSupport = "UNAVAILABLE IN PREVIEW — Phase 3c Visual Builder & Phase 4 Tier-2 Hubs are Native Android only",
-            nativeSupport = "Tier ${manifest.tier} Offline Native (API v${hostProfile.pluginApiVersion} • Slot: approved.plugin.detail)"
+            previewSupport = "Tier ${manifest.tier} Offline Studio Preview (API v${hostProfile.pluginApiVersion})",
+            nativeSupport = "Tier ${manifest.tier} Offline Native (API v${hostProfile.pluginApiVersion} • Slots: ${manifest.targetSlots.joinToString()})"
         )
     }
 
@@ -546,7 +560,8 @@ object PluginVisualBuilderEngine {
         item: PluginPaletteItem,
         targetNodeId: String? = null,
         placement: BuilderDropPlacement = BuilderDropPlacement.AFTER,
-        hostProfile: HostCompatibilityProfile = HostCompatibilityProfile()
+        hostProfile: HostCompatibilityProfile = HostCompatibilityProfile(),
+        activeRouteId: String? = null
     ): EditorMutationResult {
         val curDraft = syncAuthoritativeDraftModel(session.draft)
         val ordered = curDraft.document.nodes.sortedBy { it.orderIndex }.toMutableList()
@@ -580,8 +595,28 @@ object PluginVisualBuilderEngine {
         } else {
             emptyList()
         }
-        val defaultVar = if (item.nodeType == PluginNodeType.VARIABLE_SET || item.nodeType == PluginNodeType.CONFIRMATION) {
-            nextVars.firstOrNull()?.key
+        val rawTargetNodeObj = targetNodeId?.let { tid -> ordered.firstOrNull { it.nodeId == tid } }
+        val defaultRouteId = curDraft.document.routes.firstOrNull()?.routeId ?: "main"
+        val targetNodeObj = if (
+            !activeRouteId.isNullOrBlank() &&
+            rawTargetNodeObj != null &&
+            rawTargetNodeObj.routeId.ifBlank { defaultRouteId } != activeRouteId
+        ) {
+            null
+        } else {
+            rawTargetNodeObj
+        }
+        val effectiveTargetId = targetNodeObj?.nodeId
+        val resolvedRouteId = activeRouteId?.takeIf { it.isNotBlank() }
+            ?: targetNodeObj?.routeId?.takeIf { it.isNotBlank() }
+            ?: defaultRouteId
+        val defaultVar = when (item.nodeType) {
+            PluginNodeType.VARIABLE_SET, PluginNodeType.CONFIRMATION -> nextVars.firstOrNull()?.key
+            PluginNodeType.SEARCH_BAR -> "search_query"
+            else -> null
+        }
+        val defaultTargetRouteId = if (item.nodeType == PluginNodeType.NAVIGATE_ROUTE) {
+            curDraft.document.routes.firstOrNull { it.routeId != resolvedRouteId }?.routeId ?: resolvedRouteId
         } else {
             null
         }
@@ -605,13 +640,21 @@ object PluginVisualBuilderEngine {
                 ""
             },
             accessibilityLabel = item.defaultTitle,
-            minTouchTargetDp = 48
+            minTouchTargetDp = 48,
+            routeId = resolvedRouteId,
+            targetRouteId = defaultTargetRouteId,
+            timerMinutes = 5,
+            debounceMs = 300,
+            autoPause = true,
+            includeBacklinks = true,
+            excludeArchived = true,
+            allowDanglingCreation = true
         )
 
         val rejection = validateDropPlacement(
             draft = curDraft,
             movingNodeId = null,
-            targetNodeId = targetNodeId,
+            targetNodeId = effectiveTargetId,
             placement = placement,
             candidateNode = newNode,
             hostProfile = hostProfile
@@ -620,10 +663,10 @@ object PluginVisualBuilderEngine {
             return EditorMutationResult(accepted = false, session = session, rejectionReason = rejection)
         }
 
-        val targetIdx = targetNodeId?.let { tid -> ordered.indexOfFirst { it.nodeId == tid } } ?: -1
+        val targetIdx = effectiveTargetId?.let { tid -> ordered.indexOfFirst { it.nodeId == tid } } ?: -1
         val assignedParent = when {
-            targetNodeId == null -> null
-            placement == BuilderDropPlacement.INSIDE -> targetNodeId
+            effectiveTargetId == null -> null
+            placement == BuilderDropPlacement.INSIDE -> effectiveTargetId
             else -> ordered.getOrNull(targetIdx)?.parentId
         }
         val placedNode = newNode.copy(parentId = assignedParent)
@@ -1265,6 +1308,18 @@ object PluginVisualBuilderEngine {
                 capabilityImpact = "Requires plugin.localComputation",
                 validationError = if (node.targetRouteId.isNullOrBlank()) "targetRouteId is required." else null
             )
+            specs += BuilderPropertySpec(
+                key = "targetRouteArgs",
+                label = "Route Parameters (key=value, ...)",
+                currentValue = node.targetRouteArgs.entries.joinToString(", ") { "${it.key}=${it.value}" },
+                defaultValue = "",
+                kind = BuilderPropertyFieldKind.TEXT,
+                allowedValuesOrRange = "Optional comma-separated key=value pairs",
+                required = false,
+                accessibilityMeaning = "Passes typed route arguments into destination sub-screen.",
+                capabilityImpact = "None",
+                validationError = null
+            )
         }
 
         if (node.type == PluginNodeType.TIMER_COUNTDOWN.id) {
@@ -1281,14 +1336,122 @@ object PluginVisualBuilderEngine {
                 capabilityImpact = "Requires plugin.localComputation",
                 validationError = if (node.timerMinutes !in 1..30) "Timer must be within 1..30 minutes." else null
             )
+            specs += BuilderPropertySpec(
+                key = "autoPause",
+                label = "Auto-Pause on Screen Switch",
+                currentValue = node.autoPause.toString(),
+                defaultValue = "true",
+                kind = BuilderPropertyFieldKind.BOOLEAN,
+                allowedValuesOrRange = "true / false",
+                required = false,
+                accessibilityMeaning = "Pauses timer when navigating away from sub-screen.",
+                capabilityImpact = "None",
+                validationError = null
+            )
+            specs += BuilderPropertySpec(
+                key = "soundHook",
+                label = "Completion Sound Hook",
+                currentValue = node.soundHook ?: "calm_bell",
+                defaultValue = "calm_bell",
+                kind = BuilderPropertyFieldKind.ENUM_CHIPS,
+                allowedValuesOrRange = "none, calm_bell, soft_chime, gentle_gong",
+                allowedValues = listOf("none", "calm_bell", "soft_chime", "gentle_gong"),
+                required = false,
+                accessibilityMeaning = "Plays host-mediated non-alarm audio on completion.",
+                capabilityImpact = "Host audio feedback",
+                validationError = null
+            )
         }
 
-        if (node.type in setOf(PluginNodeType.FORM.id, PluginNodeType.RECORD_LIST.id, PluginNodeType.STATE_WRITE.id, PluginNodeType.DELETE_RECORD.id, PluginNodeType.SEARCH_BAR.id, PluginNodeType.WIKILINK_INDEX.id)) {
+        if (node.type == PluginNodeType.SEARCH_BAR.id) {
+            specs += BuilderPropertySpec(
+                key = "targetVariable",
+                label = "Search Query Variable",
+                currentValue = node.targetVariable ?: "search_query",
+                defaultValue = "search_query",
+                kind = BuilderPropertyFieldKind.VARIABLE_PICKER,
+                allowedValuesOrRange = if (vars.isEmpty()) "Declare variable or use search_query" else vars.joinToString(", "),
+                allowedValues = if ("search_query" in vars) vars else (listOf("search_query") + vars),
+                required = false,
+                accessibilityMeaning = "Stores the active query text locally.",
+                capabilityImpact = "Requires plugin.localComputation",
+                validationError = null
+            )
+            specs += BuilderPropertySpec(
+                key = "debounceMs",
+                label = "Search Debounce (ms)",
+                currentValue = node.debounceMs.toString(),
+                defaultValue = "300",
+                kind = BuilderPropertyFieldKind.INT_STEPPER,
+                allowedValuesOrRange = "100..1000 ms debounce window",
+                intRange = 100..1000,
+                required = false,
+                accessibilityMeaning = "Delays search execution until typing pauses.",
+                capabilityImpact = "None",
+                validationError = if (node.debounceMs !in 50..2000) "Debounce should be 100..1000ms." else null
+            )
+        }
+
+        if (node.type == PluginNodeType.DISTILL_NOTE.id) {
+            specs += BuilderPropertySpec(
+                key = "sourceNodeId",
+                label = "Source Input Block ID",
+                currentValue = node.sourceNodeId.orEmpty(),
+                defaultValue = "",
+                kind = BuilderPropertyFieldKind.TEXT,
+                allowedValuesOrRange = "Block ID of text source (e.g. form body)",
+                required = false,
+                accessibilityMeaning = "Source text extracted via 9 deterministic non-AI steps.",
+                capabilityImpact = "Requires plugin.localComputation",
+                validationError = null
+            )
+        }
+
+        if (node.type == PluginNodeType.WIKILINK_INDEX.id) {
+            specs += BuilderPropertySpec(
+                key = "includeBacklinks",
+                label = "Include Reverse Backlinks",
+                currentValue = node.includeBacklinks.toString(),
+                defaultValue = "true",
+                kind = BuilderPropertyFieldKind.BOOLEAN,
+                allowedValuesOrRange = "true / false",
+                required = false,
+                accessibilityMeaning = "Displays incoming links referencing each note.",
+                capabilityImpact = "None",
+                validationError = null
+            )
+            specs += BuilderPropertySpec(
+                key = "excludeArchived",
+                label = "Exclude Archived Notes",
+                currentValue = node.excludeArchived.toString(),
+                defaultValue = "true",
+                kind = BuilderPropertyFieldKind.BOOLEAN,
+                allowedValuesOrRange = "true / false",
+                required = false,
+                accessibilityMeaning = "Filters out archived notes from backlink index.",
+                capabilityImpact = "None",
+                validationError = null
+            )
+            specs += BuilderPropertySpec(
+                key = "allowDanglingCreation",
+                label = "Allow Creating Stub Notes",
+                currentValue = node.allowDanglingCreation.toString(),
+                defaultValue = "true",
+                kind = BuilderPropertyFieldKind.BOOLEAN,
+                allowedValuesOrRange = "true / false",
+                required = false,
+                accessibilityMeaning = "Tapping unresolved [[Links]] creates placeholder note.",
+                capabilityImpact = "Requires capability: plugin.storage",
+                validationError = null
+            )
+        }
+
+        if (node.type in setOf(PluginNodeType.FORM.id, PluginNodeType.RECORD_LIST.id, PluginNodeType.STATE_WRITE.id, PluginNodeType.DELETE_RECORD.id, PluginNodeType.SEARCH_BAR.id, PluginNodeType.WIKILINK_INDEX.id, PluginNodeType.DISTILL_NOTE.id)) {
             specs += BuilderPropertySpec(
                 key = "recordCollection",
                 label = "Isolated Collection Name",
                 currentValue = node.recordCollection.orEmpty(),
-                defaultValue = "checkins",
+                defaultValue = if (node.type == PluginNodeType.DISTILL_NOTE.id) "notes" else "checkins",
                 kind = BuilderPropertyFieldKind.TEXT,
                 allowedValuesOrRange = "Non-empty slug inside plugin storage (plugin.storage)",
                 required = true,
@@ -1384,6 +1547,18 @@ object PluginVisualBuilderEngine {
         val nextTouch = values["minTouchTargetDp"]?.toIntOrNull() ?: node.minTouchTargetDp
         val nextReqConfirm = values["requiresConfirmation"]?.toBooleanStrictOrNull() ?: node.requiresConfirmation
         val nextTimerMinutes = values["timerMinutes"]?.toIntOrNull() ?: node.timerMinutes
+        val nextDebounce = values["debounceMs"]?.toIntOrNull() ?: node.debounceMs
+        val nextAutoPause = values["autoPause"]?.toBooleanStrictOrNull() ?: node.autoPause
+        val nextSoundHook = values.get("soundHook")?.takeIf { it.isNotBlank() && it != "none" } ?: if (values["soundHook"] == "none") null else node.soundHook
+        val nextIncludeBacklinks = values["includeBacklinks"]?.toBooleanStrictOrNull() ?: node.includeBacklinks
+        val nextExcludeArchived = values["excludeArchived"]?.toBooleanStrictOrNull() ?: node.excludeArchived
+        val nextAllowDangling = values["allowDanglingCreation"]?.toBooleanStrictOrNull() ?: node.allowDanglingCreation
+        val parsedArgs = values["targetRouteArgs"]?.split(",")
+            ?.mapNotNull { pair ->
+                val parts = pair.split("=", limit = 2)
+                if (parts.size == 2 && parts[0].trim().isNotBlank()) parts[0].trim() to parts[1].trim() else null
+            }?.toMap() ?: node.targetRouteArgs
+
         return node.copy(
             title = values["title"] ?: node.title,
             body = values["body"] ?: node.body,
@@ -1393,7 +1568,15 @@ object PluginVisualBuilderEngine {
             actionLabel = values["actionLabel"] ?: node.actionLabel,
             routeId = values["routeId"]?.takeIf { it.isNotBlank() } ?: node.routeId,
             targetRouteId = values.get("targetRouteId")?.takeIf { it.isNotBlank() } ?: if (values.containsKey("targetRouteId")) null else node.targetRouteId,
+            targetRouteArgs = parsedArgs,
             timerMinutes = nextTimerMinutes,
+            debounceMs = nextDebounce,
+            autoPause = nextAutoPause,
+            soundHook = nextSoundHook,
+            includeBacklinks = nextIncludeBacklinks,
+            excludeArchived = nextExcludeArchived,
+            allowDanglingCreation = nextAllowDangling,
+            sourceNodeId = values.get("sourceNodeId")?.takeIf { it.isNotBlank() } ?: if (values.containsKey("sourceNodeId")) null else node.sourceNodeId,
             recordCollection = values.get("recordCollection")?.takeIf { it.isNotBlank() } ?: if (values.containsKey("recordCollection")) null else node.recordCollection,
             emptyStateMessage = values["emptyStateMessage"] ?: node.emptyStateMessage,
             targetVariable = values.get("targetVariable")?.takeIf { it.isNotBlank() } ?: if (values.containsKey("targetVariable")) null else node.targetVariable,
@@ -1401,6 +1584,99 @@ object PluginVisualBuilderEngine {
             requiresConfirmation = nextReqConfirm,
             confirmationPrompt = values["confirmationPrompt"] ?: node.confirmationPrompt
         )
+    }
+
+    fun addRouteToDraft(
+        draft: EditorDraftDocument,
+        routeId: String,
+        title: String,
+        description: String = ""
+    ): Pair<EditorDraftDocument, String?> {
+        val cleanId = routeId.trim().lowercase()
+        val cleanTitle = title.trim()
+        if (cleanId.isBlank() || !cleanId.matches(Regex("^[a-z0-9_-]{1,32}$"))) {
+            return draft to "Route ID must be 1–32 lowercase alphanumeric characters, hyphens, or underscores."
+        }
+        if (cleanTitle.isBlank()) {
+            return draft to "Screen title is required."
+        }
+        val currentRoutes = draft.document.routes.ifEmpty {
+            listOf(PluginScreenRouteDef("main", "Main Screen", "Primary landing screen"))
+        }
+        if (currentRoutes.any { it.routeId == cleanId }) {
+            return draft to "Route ID '$cleanId' already exists."
+        }
+        if (currentRoutes.size >= 16) {
+            return draft to "Cannot exceed 16 screen routes per add-on."
+        }
+        val nextRoutes = currentRoutes + PluginScreenRouteDef(cleanId, cleanTitle, description.trim())
+        val nextDraft = draft.copy(
+            tier = 2,
+            document = draft.document.copy(routes = nextRoutes)
+        )
+        return syncAuthoritativeDraftModel(nextDraft) to null
+    }
+
+    fun updateRouteInDraft(
+        draft: EditorDraftDocument,
+        routeId: String,
+        title: String,
+        description: String = ""
+    ): EditorDraftDocument {
+        val currentRoutes = draft.document.routes.ifEmpty {
+            listOf(PluginScreenRouteDef("main", "Main Screen", "Primary landing screen"))
+        }
+        val cleanTitle = title.trim().ifBlank { return draft }
+        val nextRoutes = currentRoutes.map { r ->
+            if (r.routeId == routeId) r.copy(title = cleanTitle, description = description.trim()) else r
+        }
+        return syncAuthoritativeDraftModel(draft.copy(document = draft.document.copy(routes = nextRoutes)))
+    }
+
+    fun deleteRouteFromDraft(
+        draft: EditorDraftDocument,
+        routeId: String,
+        fallbackRouteId: String = "main"
+    ): EditorDraftDocument {
+        val currentRoutes = draft.document.routes.ifEmpty {
+            listOf(PluginScreenRouteDef("main", "Main Screen", "Primary landing screen"))
+        }
+        if (currentRoutes.size <= 1 || currentRoutes.none { it.routeId == routeId }) {
+            return draft
+        }
+        val remaining = currentRoutes.filter { it.routeId != routeId }
+        val targetFallback = if (remaining.any { it.routeId == fallbackRouteId }) fallbackRouteId else remaining.first().routeId
+        val nextNodes = draft.document.nodes.map { n ->
+            var node = n
+            if (node.routeId == routeId) {
+                node = node.copy(routeId = targetFallback)
+            }
+            if (node.type == PluginNodeType.NAVIGATE_ROUTE.id && node.targetRouteId == routeId) {
+                node = node.copy(targetRouteId = targetFallback)
+            }
+            node
+        }
+        return syncAuthoritativeDraftModel(
+            draft.copy(
+                tier = if (remaining.size > 1) 2 else (draft.tier.coerceAtLeast(1)),
+                document = draft.document.copy(routes = remaining, nodes = nextNodes)
+            )
+        )
+    }
+
+    fun setNodeRoute(
+        draft: EditorDraftDocument,
+        nodeId: String,
+        routeId: String
+    ): EditorDraftDocument {
+        val currentRoutes = draft.document.routes.ifEmpty {
+            listOf(PluginScreenRouteDef("main", "Main Screen", "Primary landing screen"))
+        }
+        if (currentRoutes.none { it.routeId == routeId }) return draft
+        val nextNodes = draft.document.nodes.map {
+            if (it.nodeId == nodeId) it.copy(routeId = routeId) else it
+        }
+        return syncAuthoritativeDraftModel(draft.copy(document = draft.document.copy(nodes = nextNodes)))
     }
 
     fun exportDraftAsBloomDraftJson(
@@ -1522,7 +1798,7 @@ object PluginVisualBuilderEngine {
         val storageErrs = allIssues.filter { it.code in storageCodes }
 
         // 6. Accessibility
-        val a11yCodes = setOf("ACCESSIBILITY_VIOLATION", "ACCESSIBILITY_DECLARATION_INVALID", "DELETE_REQUIRES_CONFIRMATION")
+        val a11yCodes = setOf("ACCESSIBILITY_VIOLATION", "ACCESSIBILITY_DECLARATION_INVALID", "DELETE_REQUIRES_CONFIRMATION", "APPEARANCE_PACK_INVALID")
         val a11yErrs = allIssues.filter { it.code in a11yCodes }
 
         // 7. Resource / Performance
@@ -1541,10 +1817,11 @@ object PluginVisualBuilderEngine {
         val gate8Passed = compat.valid && simFailed.isEmpty()
 
         // 9. Capability & Data-Effect Review
+        val deniedHostReq = allIssues.any { it.code == "HOST_DATA_ACCESS_DENIED" || it.code == "HOST_COMMAND_DENIED" }
         val gate9Passed = capErrs.isEmpty() &&
+            !deniedHostReq &&
             !manifest.networkAllowed && !manifest.alarmsAllowed &&
-            !manifest.notificationsAllowed && !manifest.backgroundWorkAllowed &&
-            compat.hostProjectionsRequested.isEmpty() && compat.hostCommandsRequested.isEmpty()
+            !manifest.notificationsAllowed && !manifest.backgroundWorkAllowed
 
         // 10. Final Checksum & ZIP round-trip validation
         val zipBytes = PluginImporter.writeDeterministicZip(entries)

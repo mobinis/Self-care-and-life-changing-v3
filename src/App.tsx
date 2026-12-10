@@ -24,6 +24,8 @@ import { HighPriorityAlarmModal } from './components/reminders/HighPriorityAlarm
 import { Lock } from 'lucide-react';
 import { soundManager } from './utils/soundHaptics';
 import { pushNavHistory, resolveBackTab } from './utils/todayNavigation';
+import { getSharedPluginStore } from './plugins/pluginHostBridge';
+import { applyAppearancePackCssVariables } from './plugins/pluginAppearanceEngine';
 
 const FullAppPinLock: React.FC = () => {
   const { unlockWithPin } = useApp();
@@ -162,6 +164,29 @@ const AppContent: React.FC = () => {
       // ignore in browser
     }
   }, [state.isDarkMode]);
+
+  // Restore saved Tier-4 Appearance & Media Pack CSS overrides cleanly on mount/theme flip
+  useEffect(() => {
+    try {
+      const store = getSharedPluginStore();
+      const sel = store.loadAppearanceSelection();
+      if (sel.themePack || sel.fontPack || sel.motionPack) {
+        const hostReducedMotion =
+          typeof window !== 'undefined' &&
+          typeof window.matchMedia === 'function' &&
+          window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        applyAppearancePackCssVariables({
+          themePack: sel.themePack ?? undefined,
+          fontPack: sel.fontPack ?? undefined,
+          motionPack: sel.motionPack ?? undefined,
+          isDarkTheme: Boolean(state.isDarkMode),
+          hostReducedMotion: Boolean(state.themePersonalization?.reducedMotion || hostReducedMotion),
+        });
+      }
+    } catch {
+      // keep Ink & Ember CSS defaults cleanly if plugin storage unavailable
+    }
+  }, [state.isDarkMode, state.themePersonalization?.reducedMotion]);
 
   // Native Android hardware Back button handler: close top modal or navigate back step before exiting
   useEffect(() => {

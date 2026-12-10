@@ -13,13 +13,16 @@ import {
   type InstalledPluginRecord,
   type OrphanedPluginDataSummary,
   type PluginDataBackupEnvelope,
+  type PluginFontPack,
   type PluginInstanceState,
   type PluginLifecycleState,
   type PluginManifest,
+  type PluginMotionPack,
   type PluginPackageBundle,
   type PluginRecordItem,
   type PluginRegistryEnvelope,
   type PluginRollbackSnapshot,
+  type PluginThemePack,
   type PluginValidationIssue,
   type PluginValidationReport,
   type RelinkValidationReport,
@@ -968,10 +971,14 @@ export class IsolatedPluginStore {
     }
 
     // S5 Smoke Test before enabling!
-    if (!manifest.targetSlots.includes(APPROVED_PLUGIN_SLOTS[0])) {
+    if (
+      !manifest.targetSlots.some((slot) =>
+        (hostProfile.availableSlots as string[]).includes(slot)
+      )
+    ) {
       return {
         ok: false,
-        error: 'SMOKE_TEST_FAILED: Plugin targetSlots does not target approved.plugin.detail.',
+        error: 'SMOKE_TEST_FAILED: Plugin targetSlots does not target any host-approved slot.',
       };
     }
     const smoke = renderPluginDocument(
@@ -1770,5 +1777,55 @@ export class IsolatedPluginStore {
 
   deleteDraftCheckpoints(draftId: string): void {
     this.driver.removeItem(this.historyKey(draftId));
+  }
+
+  loadAppearanceSelection(): {
+    themePack: PluginThemePack | null;
+    fontPack: PluginFontPack | null;
+    motionPack: PluginMotionPack | null;
+    assignedRingtoneToneId: string | null;
+    selectedDialId: string | null;
+  } {
+    const raw = this.driver.getItem(`${PLUGIN_STORAGE_NAMESPACE}/appearance_selection`);
+    if (!raw) {
+      return {
+        themePack: null,
+        fontPack: null,
+        motionPack: null,
+        assignedRingtoneToneId: null,
+        selectedDialId: null,
+      };
+    }
+    try {
+      const parsed = JSON.parse(raw);
+      return {
+        themePack: parsed.themePack ?? null,
+        fontPack: parsed.fontPack ?? null,
+        motionPack: parsed.motionPack ?? null,
+        assignedRingtoneToneId: parsed.assignedRingtoneToneId ?? null,
+        selectedDialId: parsed.selectedDialId ?? null,
+      };
+    } catch {
+      return {
+        themePack: null,
+        fontPack: null,
+        motionPack: null,
+        assignedRingtoneToneId: null,
+        selectedDialId: null,
+      };
+    }
+  }
+
+  saveAppearanceSelection(sel: {
+    themePack: PluginThemePack | null;
+    fontPack: PluginFontPack | null;
+    motionPack: PluginMotionPack | null;
+    assignedRingtoneToneId: string | null;
+    selectedDialId: string | null;
+  }): void {
+    this.driver.setItem(
+      `${PLUGIN_STORAGE_NAMESPACE}/appearance_selection`,
+      JSON.stringify(sel)
+    );
   }
 }

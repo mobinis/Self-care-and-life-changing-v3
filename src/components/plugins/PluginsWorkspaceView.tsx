@@ -12,6 +12,7 @@ import {
   ChevronRight,
   ChevronUp,
   Clock,
+  Compass,
   Copy,
   Download,
   Edit3,
@@ -35,6 +36,7 @@ import {
 import { useApp } from '../../context/AppContext';
 import { executePluginNodeAction, renderPluginDocument } from '../../plugins/pluginInterpreter';
 import {
+  addRouteToDraft,
   addVariable,
   analyzeDeleteImpact,
   applyDraftChange,
@@ -44,6 +46,7 @@ import {
   computeHierarchyDepthOfNode,
   connectNodes,
   deleteNodeSafely,
+  deleteRouteFromDraft,
   describeBlockInPlainEnglish,
   describeNodeForAccessibility,
   describePermissionInPlainEnglish,
@@ -62,12 +65,15 @@ import {
   PALETTE_ITEMS,
   redoEditorSession,
   type SamplePluginSlug,
+  setNodeRoute,
   simulatePluginDraft,
   STARTER_TEMPLATES,
   startEditorSession,
   summarizeDraftDiff,
+  toggleDraftTargetSlot,
   undoEditorSession,
   updateNode,
+  updateRouteInDraft,
   wrapInContainer,
 } from '../../plugins/pluginEditorEngine';
 import {
@@ -80,9 +86,11 @@ import {
   ALLOWED_PLUGIN_CAPABILITIES,
   ALLOWED_THEME_TOKENS,
   ALLOWED_VALUE_TYPES,
+  APPROVED_PLUGIN_SLOTS,
   createHostCompatibilityProfile,
   PLUGIN_CAPABILITY_REGISTRY,
   PLUGIN_NODE_TYPE_LABELS,
+  PLUGIN_SLOT_BUDGETS,
   type BuilderDropPlacement,
   type DeleteImpactReport,
   type DraftHistoryCheckpoint,
@@ -94,13 +102,16 @@ import {
   type PluginNodeDef,
   type PluginNodeTypeId,
   type PluginPaletteItem,
+  type PluginScreenRouteDef,
   type PluginSimulationPresetId,
+  type PluginSlotId,
   type PluginValidationReport,
   type PluginValueTypeId,
 } from '../../plugins/pluginSchema';
 import { readPluginZipAsync } from '../../plugins/pluginZip';
 import { soundManager } from '../../utils/soundHaptics';
 import { PluginDeclarativeRenderer, type PluginActionOptions } from './PluginDeclarativeRenderer';
+import { AppearanceMediaStudioPanel } from './AppearanceMediaStudioPanel';
 
 export type PluginsWorkspaceMode = 'plugins' | 'plugin_detail' | 'plugin_editor';
 
@@ -138,6 +149,7 @@ export const PluginsWorkspaceView: React.FC<PluginsWorkspaceViewProps> = ({ mode
   const [importBackupText, setImportBackupText] = useState<string>('');
   const [uninstallConfirmId, setUninstallConfirmId] = useState<string | null>(null);
   const [isLoadingSample, setIsLoadingSample] = useState<SamplePluginSlug | null>(null);
+  const [studioTab, setStudioTab] = useState<'library' | 'appearance'>('library');
 
   const stageWithCapabilityDefaults = (report: PluginValidationReport) => {
     setPendingReport(report);
@@ -383,7 +395,7 @@ export const PluginsWorkspaceView: React.FC<PluginsWorkspaceViewProps> = ({ mode
             </h2>
             <p className="text-xs text-[var(--text-2)] mt-0.5 tabular-nums">
               API v{hostProfile.pluginApiVersion} · Host v{hostProfile.hostVersionName} (
-              {hostProfile.hostVersionCode}) · Slot: approved.plugin.detail
+              {hostProfile.hostVersionCode}) · {APPROVED_PLUGIN_SLOTS.length} Approved Slots · Tiers 1–4 Offline
             </p>
           </div>
           <div className="w-10 h-10 rounded-xl bg-[var(--ember-soft)] text-[var(--ember-text)] border border-[var(--ember)]/30 flex items-center justify-center shrink-0">
@@ -395,6 +407,43 @@ export const PluginsWorkspaceView: React.FC<PluginsWorkspaceViewProps> = ({ mode
           Protected boundaries enforced: zero code execution, zero scripts or WebView, zero
           network calls, zero host data access, and zero host Room or alarm table mutations.
         </p>
+
+        {/* Studio Section Switcher: Add-On Library vs Tier-4 Appearance & Media */}
+        <div
+          role="tablist"
+          aria-label="Plugin Studio views"
+          className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)]"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={studioTab === 'library'}
+            onClick={() => setStudioTab('library')}
+            className={`min-h-[44px] px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
+              studioTab === 'library'
+                ? 'bg-[var(--primary)] text-[var(--on-primary)]'
+                : 'text-[var(--text-2)] hover:text-[var(--text)]'
+            }`}
+          >
+            Add-On Library &amp; Slots
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={studioTab === 'appearance'}
+            onClick={() => setStudioTab('appearance')}
+            className={`min-h-[44px] px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
+              studioTab === 'appearance'
+                ? 'bg-[var(--primary)] text-[var(--on-primary)]'
+                : 'text-[var(--text-2)] hover:text-[var(--text)]'
+            }`}
+          >
+            Appearance &amp; Media Packs
+          </button>
+        </div>
+
+        {studioTab === 'library' && (
+          <>
 
         <div className="flex flex-wrap items-center gap-2 pt-1">
           <button
@@ -451,7 +500,14 @@ export const PluginsWorkspaceView: React.FC<PluginsWorkspaceViewProps> = ({ mode
             </button>
           ))}
         </div>
+          </>
+        )}
       </section>
+
+      {studioTab === 'appearance' ? (
+        <AppearanceMediaStudioPanel />
+      ) : (
+        <>
 
       {/* Staged Package Review & Deny-by-Default Permission Confirmation */}
       {pendingReport && (
@@ -742,7 +798,7 @@ export const PluginsWorkspaceView: React.FC<PluginsWorkspaceViewProps> = ({ mode
                             notifyPluginsChanged();
                             showToast('Uninstalled and wiped plugin storage.');
                           }}
-                          className="min-h-[44px] px-3 py-2 rounded-lg bg-[var(--danger)] text-white text-xs font-medium"
+                          className="min-h-[44px] px-3 py-2 rounded-lg bg-[var(--danger)] text-[var(--on-primary)] text-xs font-medium"
                         >
                           Wipe Everything
                         </button>
@@ -848,6 +904,8 @@ export const PluginsWorkspaceView: React.FC<PluginsWorkspaceViewProps> = ({ mode
           Restore Plugin-Only Data
         </button>
       </section>
+        </>
+      )}
     </div>
   );
 };
@@ -981,6 +1039,46 @@ const PluginVisualEditorScreen: React.FC<PluginVisualEditorScreenProps> = ({
   });
   const [actionFeedback, setActionFeedback] = useState<string | null>(null);
 
+  // Phase 5: Multi-Screen Route Manager & Active Screen Switcher State
+  const [activeRouteId, setActiveRouteId] = useState<string>(
+    () => initialDraft.document.routes?.[0]?.routeId ?? 'main'
+  );
+  const [showScreenManagerModal, setShowScreenManagerModal] = useState<boolean>(false);
+  const [newRouteIdInput, setNewRouteIdInput] = useState<string>('');
+  const [newRouteTitleInput, setNewRouteTitleInput] = useState<string>('');
+  const [newRouteDescInput, setNewRouteDescInput] = useState<string>('');
+  const [renamingRouteId, setRenamingRouteId] = useState<string | null>(null);
+  const [renameRouteTitleInput, setRenameRouteTitleInput] = useState<string>('');
+  const [confirmDeleteRoute, setConfirmDeleteRoute] = useState<PluginScreenRouteDef | null>(null);
+
+  const declaredRoutes = useMemo<PluginScreenRouteDef[]>(() => {
+    return session.draft.document.routes && session.draft.document.routes.length > 0
+      ? session.draft.document.routes
+      : [{ routeId: 'main', title: 'Main Screen', description: 'Primary landing screen' }];
+  }, [session.draft.document.routes]);
+
+  useEffect(() => {
+    if (!declaredRoutes.some((r) => r.routeId === activeRouteId)) {
+      const fallback = declaredRoutes[0]?.routeId ?? 'main';
+      setActiveRouteId(fallback);
+      setPreviewState((p) => ({ ...p, activeRouteId: fallback }));
+    }
+  }, [declaredRoutes, activeRouteId]);
+
+  const handleSelectRoute = (rId: string) => {
+    setActiveRouteId(rId);
+    setPreviewState((p) => ({ ...p, activeRouteId: rId }));
+    setSession((s) => {
+      const firstOnRoute = [...s.draft.document.nodes]
+        .sort((a, b) => a.orderIndex - b.orderIndex)
+        .find((n) => (n.routeId || 'main') === rId);
+      return {
+        ...s,
+        selectedNodeId: firstOnRoute ? firstOnRoute.nodeId : null,
+      };
+    });
+  };
+
   const [simPreset, setSimPreset] = useState<PluginSimulationPresetId>('empty_offline');
   const [varKeyInput, setVarKeyInput] = useState('');
   const [varLabelInput, setVarLabelInput] = useState('');
@@ -1044,6 +1142,12 @@ const PluginVisualEditorScreen: React.FC<PluginVisualEditorScreenProps> = ({
   const orderedNodes = useMemo(
     () => [...session.draft.document.nodes].sort((a, b) => a.orderIndex - b.orderIndex),
     [session.draft.document.nodes]
+  );
+
+  const currentRouteId = activeRouteId || declaredRoutes[0]?.routeId || 'main';
+  const screenNodes = useMemo(
+    () => orderedNodes.filter((n) => (n.routeId || 'main') === currentRouteId),
+    [orderedNodes, currentRouteId]
   );
 
   const nodeMap = useMemo(
@@ -1526,10 +1630,54 @@ const PluginVisualEditorScreen: React.FC<PluginVisualEditorScreenProps> = ({
                   >
                     <option value="1">Tier 1 (Single Screen)</option>
                     <option value="2">Tier 2 (Multi-Screen Hub)</option>
+                    <option value="3">Tier 3 (Host Contribution Slots)</option>
+                    <option value="4">Tier 4 (Appearance &amp; Media Packs)</option>
                   </select>
                 </label>
               </div>
             )}
+
+            {/* Target Slots Multi-Select (Tier 3 Safe Contributions) */}
+            <div className="pt-2 border-t border-[var(--line)] space-y-2">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="text-xs font-medium text-[var(--text)]">
+                  Target Host Slots ({(session.draft.targetSlots || ['approved.plugin.detail']).length})
+                </span>
+                <span className="text-[11px] text-[var(--text-2)]">
+                  Opt in to redacted Home, Growth, Time Block, Insights, Settings, or Search cards.
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                {APPROVED_PLUGIN_SLOTS.map((slotId: PluginSlotId) => {
+                  const selected = (session.draft.targetSlots || ['approved.plugin.detail']).includes(
+                    slotId
+                  );
+                  const budget = PLUGIN_SLOT_BUDGETS[slotId];
+                  return (
+                    <button
+                      key={slotId}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => applyMutationResult((s) => toggleDraftTargetSlot(s, slotId))}
+                      className={`min-h-[44px] px-3 py-2 rounded-lg border text-left transition-colors ${
+                        selected
+                          ? 'bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)]'
+                          : 'bg-[var(--surface-sunken)] text-[var(--text)] border-[var(--line)] hover:border-[var(--line-strong)]'
+                      }`}
+                    >
+                      <div className="text-xs font-medium truncate">{budget.title}</div>
+                      <div
+                        className={`text-[10px] font-mono truncate ${
+                          selected ? 'opacity-85' : 'text-[var(--text-2)]'
+                        }`}
+                      >
+                        {slotId}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
 
             <div className="flex justify-end pt-1">
               <button
@@ -1551,6 +1699,73 @@ const PluginVisualEditorScreen: React.FC<PluginVisualEditorScreenProps> = ({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
             {/* Left Column: Blocks + Editor + Palette */}
             <div className="lg:col-span-7 space-y-4">
+              {/* Phase 5: Multi-Screen Switcher & Route Manager */}
+              <section className="p-3.5 rounded-xl bg-[var(--surface)] border border-[var(--line)] space-y-2.5">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-1.5">
+                    <Compass className="w-4 h-4 stroke-[1.75] text-[var(--primary)]" />
+                    <span className="text-xs font-semibold text-[var(--text)]">Screens &amp; Navigation</span>
+                    <span className="text-[11px] font-mono text-[var(--text-2)] tabular-nums">
+                      ({declaredRoutes.length} screen{declaredRoutes.length > 1 ? 's' : ''})
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowScreenManagerModal(true)}
+                    className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-medium text-[var(--text)] inline-flex items-center gap-1.5 hover:border-[var(--line-strong)]"
+                  >
+                    <Layers className="w-3.5 h-3.5 stroke-[1.75]" />
+                    <span>Manage Screens</span>
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Add-on Screens">
+                  {declaredRoutes.map((route) => {
+                    const isCurrent = currentRouteId === route.routeId;
+                    const count = orderedNodes.filter((n) => (n.routeId || 'main') === route.routeId).length;
+                    return (
+                      <button
+                        key={route.routeId}
+                        type="button"
+                        role="tab"
+                        aria-selected={isCurrent}
+                        onClick={() => handleSelectRoute(route.routeId)}
+                        className={`min-h-[44px] px-3.5 py-1.5 rounded-lg text-xs font-medium border inline-flex items-center gap-1.5 transition-colors ${
+                          isCurrent
+                            ? 'bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)] font-semibold'
+                            : 'bg-[var(--surface-sunken)] text-[var(--text)] border-[var(--line)] hover:border-[var(--line-strong)]'
+                        }`}
+                      >
+                        <span>{route.title}</span>
+                        <span
+                          className={`px-1.5 py-0.5 rounded text-[10px] font-mono ${
+                            isCurrent
+                              ? 'bg-[var(--on-primary)]/20 text-[var(--on-primary)]'
+                              : 'bg-[var(--surface)] text-[var(--text-2)]'
+                          }`}
+                        >
+                          {count}
+                        </span>
+                      </button>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNewRouteIdInput('');
+                      setNewRouteTitleInput('');
+                      setNewRouteDescInput('');
+                      setShowScreenManagerModal(true);
+                    }}
+                    className="min-h-[44px] px-2.5 py-1.5 rounded-lg bg-[var(--surface-sunken)] border border-dashed border-[var(--line)] text-xs text-[var(--text-2)] hover:text-[var(--text)] hover:border-[var(--line-strong)] inline-flex items-center gap-1"
+                    title="Add another sub-screen to this add-on"
+                  >
+                    <Plus className="w-3.5 h-3.5 stroke-[1.75]" />
+                    <span>New Screen</span>
+                  </button>
+                </div>
+              </section>
+
               {/* Current Screen Blocks */}
               <section className="p-4 rounded-xl bg-[var(--surface)] border border-[var(--line)] space-y-3">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -1706,13 +1921,16 @@ const PluginVisualEditorScreen: React.FC<PluginVisualEditorScreenProps> = ({
                   </div>
                 )}
 
-                {orderedNodes.length === 0 ? (
-                  <p className="text-xs text-[var(--text-2)] py-2">
-                    No blocks yet. Add a card or check-in form from the palette below.
-                  </p>
+                {screenNodes.length === 0 ? (
+                  <div className="py-6 px-4 text-center rounded-xl bg-[var(--surface-sunken)] border border-dashed border-[var(--line)] space-y-1.5">
+                    <p className="text-xs font-medium text-[var(--text)]">No blocks on this screen yet</p>
+                    <p className="text-[11px] text-[var(--text-2)]">
+                      Click any block in the palette below to add it directly to &quot;{declaredRoutes.find((r) => r.routeId === currentRouteId)?.title || currentRouteId}&quot;.
+                    </p>
+                  </div>
                 ) : (
                   <div className="space-y-2">
-                    {orderedNodes.map((node, idx) => {
+                    {screenNodes.map((node, idx) => {
                       const isSelected = node.nodeId === session.selectedNodeId;
                       const isDraggingSelf = draggedNodeId === node.nodeId;
                       const dropCue =
@@ -1804,7 +2022,7 @@ const PluginVisualEditorScreen: React.FC<PluginVisualEditorScreenProps> = ({
                             aria-label={describeNodeForAccessibility(
                               node,
                               idx,
-                              orderedNodes.length
+                              screenNodes.length
                             )}
                             className={`p-3 rounded-xl border transition-colors ${
                               dropCue === 'inside'
@@ -1838,6 +2056,31 @@ const PluginVisualEditorScreen: React.FC<PluginVisualEditorScreenProps> = ({
                                     {parentTitle ? ` · Inside ${parentTitle}` : ''}
                                     {' · '}
                                     {describeBlockInPlainEnglish(node.type)}
+                                    {node.type === 'navigate_route' && (
+                                      <span className="text-[var(--primary)] font-medium">
+                                        {' · '}➔ {declaredRoutes.find((r) => r.routeId === node.targetRouteId)?.title || node.targetRouteId || 'Screen'}
+                                      </span>
+                                    )}
+                                    {node.type === 'search_bar' && (
+                                      <span className="text-[var(--ember-text)] font-medium">
+                                        {' · '}Search in {node.recordCollection || 'all'} ({node.debounceMs ?? 300}ms)
+                                      </span>
+                                    )}
+                                    {node.type === 'timer_countdown' && (
+                                      <span className="text-[var(--ember-text)] font-medium">
+                                        {' · '}{node.timerMinutes ?? 5}m timer ({node.autoPause !== false ? 'auto-pause' : 'continuous'})
+                                      </span>
+                                    )}
+                                    {node.type === 'distill_note' && (
+                                      <span className="text-[var(--primary)] font-medium">
+                                        {' · '}9-step local rule distiller
+                                      </span>
+                                    )}
+                                    {node.type === 'wikilink_index' && (
+                                      <span className="text-[var(--primary)] font-medium">
+                                        {' · '}[[WikiLinks]] in {node.recordCollection || 'notes'}
+                                      </span>
+                                    )}
                                     {showAdvanced && node.routeId ? ` · @${node.routeId}` : ''}
                                     {showAdvanced && node.capabilityRequired
                                       ? ` · ${node.capabilityRequired}`
@@ -1976,27 +2219,307 @@ const PluginVisualEditorScreen: React.FC<PluginVisualEditorScreenProps> = ({
                       </label>
                     )}
 
-                    {selectedNode.type === 'timer_countdown' && (
+                    {declaredRoutes.length > 1 && (
                       <label className="flex flex-col gap-1">
-                        <span className="text-xs font-medium text-[var(--text)]">
-                          Timer Minutes (1–30, screen-only)
-                        </span>
-                        <input
-                          type="number"
-                          min={1}
-                          max={30}
-                          value={selectedNode.timerMinutes ?? 5}
+                        <span className="text-xs font-medium text-[var(--text)]">Screen Location</span>
+                        <select
+                          value={selectedNode.routeId || 'main'}
                           onChange={(e) =>
-                            setSession((s) =>
-                              updateNode(s, {
-                                ...selectedNode,
-                                timerMinutes: Number(e.target.value) || 5,
-                              })
-                            )
+                            applyMutationResult((s) => setNodeRoute(s, selectedNode.nodeId, e.target.value))
                           }
-                          className="min-h-[44px] px-3 py-2 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs tabular-nums text-[var(--text)]"
-                        />
+                          className="min-h-[44px] px-2.5 py-2 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)]"
+                        >
+                          {declaredRoutes.map((r) => (
+                            <option key={r.routeId} value={r.routeId}>
+                              {r.title} (@{r.routeId})
+                            </option>
+                          ))}
+                        </select>
                       </label>
+                    )}
+
+                    {selectedNode.type === 'timer_countdown' && (
+                      <div className="space-y-2.5 p-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)]">
+                        <label className="flex flex-col gap-1">
+                          <span className="text-xs font-medium text-[var(--text)]">
+                            Timer Minutes (1–30 min bounded UI countdown)
+                          </span>
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="range"
+                              min={1}
+                              max={30}
+                              value={selectedNode.timerMinutes ?? 5}
+                              onChange={(e) =>
+                                setSession((s) =>
+                                  updateNode(s, {
+                                    ...selectedNode,
+                                    timerMinutes: Number(e.target.value) || 5,
+                                  })
+                                )
+                              }
+                              className="flex-1 accent-[var(--primary)]"
+                            />
+                            <input
+                              type="number"
+                              min={1}
+                              max={30}
+                              value={selectedNode.timerMinutes ?? 5}
+                              onChange={(e) =>
+                                setSession((s) =>
+                                  updateNode(s, {
+                                    ...selectedNode,
+                                    timerMinutes: Math.max(1, Math.min(30, Number(e.target.value) || 5)),
+                                  })
+                                )
+                              }
+                              className="w-16 min-h-[44px] px-2.5 py-2 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs tabular-nums text-center text-[var(--text)]"
+                            />
+                          </div>
+                        </label>
+                        <label className="flex items-center justify-between p-2.5 rounded-lg bg-[var(--surface)] border border-[var(--line)]">
+                          <span className="text-xs text-[var(--text)]">Auto-pause on screen switch</span>
+                          <input
+                            type="checkbox"
+                            checked={selectedNode.autoPause !== false}
+                            onChange={(e) =>
+                              setSession((s) =>
+                                updateNode(s, { ...selectedNode, autoPause: e.target.checked })
+                              )
+                            }
+                            className="w-4 h-4 accent-[var(--primary)]"
+                          />
+                        </label>
+                        <label className="flex flex-col gap-1">
+                          <span className="text-xs font-medium text-[var(--text)]">Completion Sound Hook</span>
+                          <select
+                            value={selectedNode.soundHook || 'calm_bell'}
+                            onChange={(e) =>
+                              setSession((s) =>
+                                updateNode(s, {
+                                  ...selectedNode,
+                                  soundHook: e.target.value === 'none' ? undefined : e.target.value,
+                                })
+                              )
+                            }
+                            className="min-h-[44px] px-2.5 py-2 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs text-[var(--text)]"
+                          >
+                            <option value="none">None (silent)</option>
+                            <option value="calm_bell">Calm Bell (calm chime)</option>
+                            <option value="soft_chime">Soft Chime (subtle)</option>
+                            <option value="gentle_gong">Gentle Gong (mindful cue)</option>
+                          </select>
+                        </label>
+                      </div>
+                    )}
+
+                    {selectedNode.type === 'navigate_route' && (
+                      <div className="space-y-2.5 p-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)]">
+                        <label className="flex flex-col gap-1">
+                          <span className="text-xs font-medium text-[var(--text)]">Target Sub-Screen Route</span>
+                          <select
+                            value={selectedNode.targetRouteId || ''}
+                            onChange={(e) =>
+                              setSession((s) =>
+                                updateNode(s, { ...selectedNode, targetRouteId: e.target.value || null })
+                              )
+                            }
+                            className="min-h-[44px] px-2.5 py-2 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs text-[var(--text)]"
+                          >
+                            <option value="">Select destination screen...</option>
+                            {declaredRoutes.map((r) => (
+                              <option key={r.routeId} value={r.routeId}>
+                                {r.title} (@{r.routeId})
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <label className="flex flex-col gap-1">
+                          <span className="text-xs font-medium text-[var(--text)]">
+                            Route Parameters (key=value, ...)
+                          </span>
+                          <input
+                            type="text"
+                            placeholder="e.g. noteId=selected, mode=edit"
+                            value={
+                              selectedNode.targetRouteArgs
+                                ? Object.entries(selectedNode.targetRouteArgs)
+                                    .map(([k, v]) => `${k}=${v}`)
+                                    .join(', ')
+                                : ''
+                            }
+                            onChange={(e) => {
+                              const text = e.target.value;
+                              const parsed: Record<string, string> = {};
+                              text.split(',').forEach((pair) => {
+                                const [k, v] = pair.split('=').map((s) => s.trim());
+                                if (k && v !== undefined) parsed[k] = v;
+                              });
+                              setSession((s) =>
+                                updateNode(s, {
+                                  ...selectedNode,
+                                  targetRouteArgs: Object.keys(parsed).length > 0 ? parsed : undefined,
+                                })
+                              );
+                            }}
+                            className="min-h-[44px] px-3 py-2 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs font-mono text-[var(--text)]"
+                          />
+                        </label>
+                      </div>
+                    )}
+
+                    {selectedNode.type === 'search_bar' && (
+                      <div className="space-y-2.5 p-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)]">
+                        <label className="flex flex-col gap-1">
+                          <span className="text-xs font-medium text-[var(--text)]">Target Collection Name</span>
+                          <input
+                            type="text"
+                            value={selectedNode.recordCollection || ''}
+                            placeholder="e.g. notes or checkins"
+                            onChange={(e) =>
+                              setSession((s) =>
+                                updateNode(s, {
+                                  ...selectedNode,
+                                  recordCollection: e.target.value || null,
+                                })
+                              )
+                            }
+                            className="min-h-[44px] px-3 py-2 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs font-mono text-[var(--text)]"
+                          />
+                        </label>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          <label className="flex flex-col gap-1">
+                            <span className="text-[11px] text-[var(--text-2)]">Query Variable</span>
+                            <input
+                              type="text"
+                              value={selectedNode.targetVariable || 'search_query'}
+                              onChange={(e) =>
+                                setSession((s) =>
+                                  updateNode(s, {
+                                    ...selectedNode,
+                                    targetVariable: e.target.value || 'search_query',
+                                  })
+                                )
+                              }
+                              className="min-h-[44px] px-3 py-2 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs font-mono text-[var(--text)]"
+                            />
+                          </label>
+                          <label className="flex flex-col gap-1">
+                            <span className="text-[11px] text-[var(--text-2)]">Debounce (ms, 100–1000)</span>
+                            <input
+                              type="number"
+                              min={100}
+                              max={1000}
+                              step={50}
+                              value={selectedNode.debounceMs ?? 300}
+                              onChange={(e) =>
+                                setSession((s) =>
+                                  updateNode(s, {
+                                    ...selectedNode,
+                                    debounceMs: Math.max(100, Math.min(1000, Number(e.target.value) || 300)),
+                                  })
+                                )
+                              }
+                              className="min-h-[44px] px-3 py-2 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs tabular-nums text-[var(--text)]"
+                            />
+                          </label>
+                        </div>
+                      </div>
+                    )}
+
+                    {selectedNode.type === 'distill_note' && (
+                      <div className="space-y-2.5 p-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)]">
+                        <label className="flex flex-col gap-1">
+                          <span className="text-xs font-medium text-[var(--text)]">Source Input Block ID</span>
+                          <input
+                            type="text"
+                            placeholder="e.g. form_checkin or body"
+                            value={selectedNode.sourceNodeId || ''}
+                            onChange={(e) =>
+                              setSession((s) =>
+                                updateNode(s, { ...selectedNode, sourceNodeId: e.target.value || null })
+                              )
+                            }
+                            className="min-h-[44px] px-3 py-2 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs font-mono text-[var(--text)]"
+                          />
+                        </label>
+                        <label className="flex flex-col gap-1">
+                          <span className="text-xs font-medium text-[var(--text)]">Destination Collection Name</span>
+                          <input
+                            type="text"
+                            placeholder="e.g. notes"
+                            value={selectedNode.recordCollection || 'notes'}
+                            onChange={(e) =>
+                              setSession((s) =>
+                                updateNode(s, { ...selectedNode, recordCollection: e.target.value || 'notes' })
+                              )
+                            }
+                            className="min-h-[44px] px-3 py-2 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs font-mono text-[var(--text)]"
+                          />
+                        </label>
+                        <div className="p-3 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs text-[var(--text-2)] leading-relaxed">
+                          <span className="font-semibold text-[var(--text)]">Deterministic Non-AI Extraction: </span>
+                          Extracts headings, bullets, questions (?), and action prefixes (todo:, next:, review:, etc.) 100% locally using fixed offline rules. Strictly zero AI or network calls.
+                        </div>
+                      </div>
+                    )}
+
+                    {selectedNode.type === 'wikilink_index' && (
+                      <div className="space-y-2.5 p-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)]">
+                        <label className="flex flex-col gap-1">
+                          <span className="text-xs font-medium text-[var(--text)]">Notes Collection Name</span>
+                          <input
+                            type="text"
+                            placeholder="e.g. notes"
+                            value={selectedNode.recordCollection || 'notes'}
+                            onChange={(e) =>
+                              setSession((s) =>
+                                updateNode(s, { ...selectedNode, recordCollection: e.target.value || 'notes' })
+                              )
+                            }
+                            className="min-h-[44px] px-3 py-2 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs font-mono text-[var(--text)]"
+                          />
+                        </label>
+                        <label className="flex items-center justify-between p-2.5 rounded-lg bg-[var(--surface)] border border-[var(--line)]">
+                          <span className="text-xs text-[var(--text)]">Include Reverse Backlinks</span>
+                          <input
+                            type="checkbox"
+                            checked={selectedNode.includeBacklinks !== false}
+                            onChange={(e) =>
+                              setSession((s) =>
+                                updateNode(s, { ...selectedNode, includeBacklinks: e.target.checked })
+                              )
+                            }
+                            className="w-4 h-4 accent-[var(--primary)]"
+                          />
+                        </label>
+                        <label className="flex items-center justify-between p-2.5 rounded-lg bg-[var(--surface)] border border-[var(--line)]">
+                          <span className="text-xs text-[var(--text)]">Exclude Archived Notes</span>
+                          <input
+                            type="checkbox"
+                            checked={selectedNode.excludeArchived !== false}
+                            onChange={(e) =>
+                              setSession((s) =>
+                                updateNode(s, { ...selectedNode, excludeArchived: e.target.checked })
+                              )
+                            }
+                            className="w-4 h-4 accent-[var(--primary)]"
+                          />
+                        </label>
+                        <label className="flex items-center justify-between p-2.5 rounded-lg bg-[var(--surface)] border border-[var(--line)]">
+                          <span className="text-xs text-[var(--text)]">Allow Creating Stub Notes for Unlinked [[Targets]]</span>
+                          <input
+                            type="checkbox"
+                            checked={selectedNode.allowDanglingCreation !== false}
+                            onChange={(e) =>
+                              setSession((s) =>
+                                updateNode(s, { ...selectedNode, allowDanglingCreation: e.target.checked })
+                              )
+                            }
+                            className="w-4 h-4 accent-[var(--primary)]"
+                          />
+                        </label>
+                      </div>
                     )}
 
                     {selectedNode.type === 'delete_record' && (
@@ -2081,27 +2604,6 @@ const PluginVisualEditorScreen: React.FC<PluginVisualEditorScreenProps> = ({
                                   updateNode(s, {
                                     ...selectedNode,
                                     recordCollection: e.target.value || null,
-                                  })
-                                )
-                              }
-                              className="min-h-[44px] px-3 py-2 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-mono text-[var(--text)]"
-                            />
-                          </label>
-                        )}
-
-                        {selectedNode.type === 'navigate_route' && (
-                          <label className="flex flex-col gap-1">
-                            <span className="text-[11px] text-[var(--text-2)]">
-                              Target Sub-Screen Route ID
-                            </span>
-                            <input
-                              type="text"
-                              value={selectedNode.targetRouteId || ''}
-                              onChange={(e) =>
-                                setSession((s) =>
-                                  updateNode(s, {
-                                    ...selectedNode,
-                                    targetRouteId: e.target.value || null,
                                   })
                                 )
                               }
@@ -2343,17 +2845,22 @@ const PluginVisualEditorScreen: React.FC<PluginVisualEditorScreenProps> = ({
                       key={item.id}
                       type="button"
                       onClick={() => {
+                        const scopedSelectedNode =
+                          selectedNode && (selectedNode.routeId || 'main') === currentRouteId
+                            ? selectedNode
+                            : null;
                         const effectivePlacement =
-                          insertPlacement === 'inside' && selectedNode?.type !== 'container'
+                          insertPlacement === 'inside' && scopedSelectedNode?.type !== 'container'
                             ? 'after'
                             : insertPlacement;
                         applyMutationResult((s) =>
                           insertNodeFromPaletteRelative(
                             s,
                             item,
-                            s.selectedNodeId,
+                            scopedSelectedNode?.nodeId ?? null,
                             effectivePlacement,
-                            hostProfile
+                            hostProfile,
+                            currentRouteId
                           )
                         );
                       }}
@@ -2810,6 +3317,240 @@ const PluginVisualEditorScreen: React.FC<PluginVisualEditorScreenProps> = ({
                 })}
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Screen Manager Modal */}
+      {showScreenManagerModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Manage Add-on Screens"
+          className="fixed inset-0 z-[60] bg-black/75 flex items-center justify-center p-4 pb-24 sm:pb-6"
+        >
+          <div className="w-full max-w-lg rounded-2xl bg-[var(--surface)] border border-[var(--line)] shadow-xl p-5 space-y-4 max-h-[82vh] overflow-y-auto">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Layers className="w-5 h-5 stroke-[1.75] text-[var(--primary)]" />
+                <h3 className="text-sm font-semibold text-[var(--text)]">
+                  Manage Screens &amp; Sub-Routes
+                </h3>
+              </div>
+              <button
+                type="button"
+                aria-label="Close Screen Manager"
+                onClick={() => {
+                  setShowScreenManagerModal(false);
+                  setRenamingRouteId(null);
+                  setConfirmDeleteRoute(null);
+                }}
+                className="min-w-[44px] min-h-[44px] rounded-lg bg-[var(--surface-sunken)] text-[var(--text-2)] hover:text-[var(--text)] flex items-center justify-center"
+              >
+                <X className="w-4 h-4 stroke-[1.75]" />
+              </button>
+            </div>
+
+            <p className="text-xs text-[var(--text-2)] leading-relaxed">
+              Multi-screen add-ons allow non-coders to create structured multi-page experiences (e.g. Overview, Belief Audit, Rehearsal, Notes). Navigation buttons can transition seamlessly between these screens offline.
+            </p>
+
+            {/* Existing screens list */}
+            <div className="space-y-2">
+              <span className="text-xs font-semibold text-[var(--text)]">
+                Current Screens ({declaredRoutes.length})
+              </span>
+              <div className="space-y-2">
+                {declaredRoutes.map((r) => {
+                  const blockCount = orderedNodes.filter((n) => (n.routeId || 'main') === r.routeId).length;
+                  const isMain = r.routeId === 'main';
+                  const isEditing = renamingRouteId === r.routeId;
+                  return (
+                    <div
+                      key={r.routeId}
+                      className="p-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] space-y-2"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          {isEditing ? (
+                            <div className="flex items-center gap-2">
+                              <input
+                                type="text"
+                                aria-label="Edit screen title"
+                                value={renameRouteTitleInput}
+                                onChange={(e) => setRenameRouteTitleInput(e.target.value)}
+                                className="min-h-[44px] flex-1 px-3 py-1.5 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs text-[var(--text)]"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (renameRouteTitleInput.trim()) {
+                                    applyMutationResult((s) =>
+                                      updateRouteInDraft(s, r.routeId, { title: renameRouteTitleInput.trim() })
+                                    );
+                                    setRenamingRouteId(null);
+                                  }
+                                }}
+                                className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--on-primary)] text-xs font-medium"
+                              >
+                                Save
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setRenamingRouteId(null)}
+                                className="min-h-[44px] px-2.5 py-1.5 rounded-lg bg-[var(--surface)] text-[var(--text-2)] text-xs"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          ) : (
+                            <>
+                              <div className="flex items-center gap-2">
+                                <span className="text-xs font-semibold text-[var(--text)]">{r.title}</span>
+                                <span className="text-[11px] font-mono text-[var(--text-2)] bg-[var(--surface)] px-1.5 py-0.5 rounded">
+                                  @{r.routeId}
+                                </span>
+                              </div>
+                              {r.description && (
+                                <div className="text-[11px] text-[var(--text-2)] mt-0.5">{r.description}</div>
+                              )}
+                              <div className="text-[10px] text-[var(--ember-text)] mt-1 font-mono">
+                                {blockCount} block(s) assigned
+                              </div>
+                            </>
+                          )}
+                        </div>
+
+                        {!isEditing && (
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setRenamingRouteId(r.routeId);
+                                setRenameRouteTitleInput(r.title);
+                              }}
+                              className="min-w-[44px] min-h-[44px] rounded-lg bg-[var(--surface)] border border-[var(--line)] text-[var(--text)] flex items-center justify-center text-xs"
+                              title="Rename Screen"
+                            >
+                              <Edit3 className="w-3.5 h-3.5 stroke-[1.75]" />
+                            </button>
+                            {!isMain && declaredRoutes.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteRoute(r)}
+                                className="min-w-[44px] min-h-[44px] rounded-lg bg-[var(--surface)] border border-[var(--line)] text-[var(--danger)] flex items-center justify-center text-xs"
+                                title="Delete Screen"
+                              >
+                                <Trash2 className="w-3.5 h-3.5 stroke-[1.75]" />
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Delete confirmation dialog */}
+            {confirmDeleteRoute && (
+              <div className="p-3.5 rounded-xl bg-[var(--danger-soft)] border border-[var(--danger)]/30 space-y-2">
+                <div className="flex items-center gap-2 text-xs font-semibold text-[var(--danger)]">
+                  <AlertTriangle className="w-4 h-4 stroke-[1.75]" />
+                  <span>Confirm Deleting Screen &quot;{confirmDeleteRoute.title}&quot;</span>
+                </div>
+                <p className="text-[11px] text-[var(--text)] leading-relaxed">
+                  Any blocks currently placed on this screen ({orderedNodes.filter((n) => (n.routeId || 'main') === confirmDeleteRoute.routeId).length} block(s)) will be safely moved to &quot;Main Screen&quot; so you do not lose your work.
+                </p>
+                <div className="flex items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      applyMutationResult((s) => deleteRouteFromDraft(s, confirmDeleteRoute.routeId, 'main'));
+                      if (activeRouteId === confirmDeleteRoute.routeId) {
+                        setActiveRouteId('main');
+                        setPreviewState((p) => ({ ...p, activeRouteId: 'main' }));
+                      }
+                      setConfirmDeleteRoute(null);
+                    }}
+                    className="min-h-[44px] px-3.5 py-1.5 rounded-lg bg-[var(--danger)] text-[var(--on-primary)] text-xs font-medium"
+                  >
+                    Delete &amp; Reassign Blocks
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDeleteRoute(null)}
+                    className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)]"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Add new screen form */}
+            <div className="pt-2 border-t border-[var(--line)] space-y-3">
+              <span className="text-xs font-semibold text-[var(--text)]">Add New Sub-Screen</span>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <label className="flex flex-col gap-1">
+                  <span className="text-[11px] text-[var(--text-2)]">Route ID (slug)</span>
+                  <input
+                    type="text"
+                    placeholder="e.g. rehearsal"
+                    value={newRouteIdInput}
+                    onChange={(e) => setNewRouteIdInput(e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, ''))}
+                    className="min-h-[44px] px-3 py-2 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-mono text-[var(--text)]"
+                  />
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="text-[11px] text-[var(--text-2)]">Screen Title</span>
+                  <input
+                    type="text"
+                    placeholder="e.g. Guided Rehearsal"
+                    value={newRouteTitleInput}
+                    onChange={(e) => setNewRouteTitleInput(e.target.value)}
+                    className="min-h-[44px] px-3 py-2 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)]"
+                  />
+                </label>
+              </div>
+              <label className="flex flex-col gap-1">
+                <span className="text-[11px] text-[var(--text-2)]">Description (optional)</span>
+                <input
+                  type="text"
+                  placeholder="e.g. Theater of the Mind mental rehearsal steps"
+                  value={newRouteDescInput}
+                  onChange={(e) => setNewRouteDescInput(e.target.value)}
+                  className="min-h-[44px] px-3 py-2 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)]"
+                />
+              </label>
+              <button
+                type="button"
+                disabled={!newRouteIdInput.trim() || !newRouteTitleInput.trim()}
+                onClick={() => {
+                  const cleanId = newRouteIdInput.trim().toLowerCase();
+                  const cleanTitle = newRouteTitleInput.trim();
+                  if (cleanId && cleanTitle) {
+                    applyMutationResult((s) => {
+                      const res = addRouteToDraft(s, cleanId, cleanTitle, newRouteDescInput.trim(), hostProfile);
+                      return res.accepted
+                        ? { ...res, session: { ...res.session, selectedNodeId: null } }
+                        : res;
+                    });
+                    setActiveRouteId(cleanId);
+                    setPreviewState((p) => ({ ...p, activeRouteId: cleanId }));
+                    setNewRouteIdInput('');
+                    setNewRouteTitleInput('');
+                    setNewRouteDescInput('');
+                    setShowScreenManagerModal(false);
+                  }
+                }}
+                className="min-h-[44px] px-4 py-2 rounded-lg bg-[var(--primary)] text-[var(--on-primary)] text-xs font-medium inline-flex items-center gap-1.5 disabled:opacity-50"
+              >
+                <Plus className="w-4 h-4 stroke-[1.75]" />
+                <span>Add Screen</span>
+              </button>
+            </div>
           </div>
         </div>
       )}

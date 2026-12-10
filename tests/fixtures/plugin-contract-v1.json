@@ -11,12 +11,33 @@
     "supportedPackageSchemaVersions": [1],
     "roomVersion": 4,
     "storageVersion": 25,
-    "availableSlots": ["approved.plugin.detail"],
+    "availableSlots": [
+      "approved.plugin.detail",
+      "home.card",
+      "quick.action",
+      "growth.hub",
+      "systems.specialist_hub",
+      "insights.tool",
+      "time_block.companion",
+      "settings.section",
+      "search.provider"
+    ],
     "availableCapabilities": [
       "plugin.metadata",
       "plugin.storage",
       "plugin.themeTokens",
-      "plugin.localComputation"
+      "plugin.localComputation",
+      "plugin.slot.contribute",
+      "plugin.projection.todaySummary",
+      "plugin.projection.timeBlockSummary",
+      "plugin.command.queueSuggestion",
+      "plugin.command.openHostRoute",
+      "plugin.appearance.themePack",
+      "plugin.appearance.fontPack",
+      "plugin.appearance.motionPack",
+      "plugin.media.audioPack",
+      "plugin.media.ringtoneCatalog",
+      "plugin.appearance.watchCatalog"
     ],
     "deniedCapabilities": [
       "host.read.*",

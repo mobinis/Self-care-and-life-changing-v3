@@ -54,6 +54,10 @@ import {
   runAndCommitPluginAction,
 } from '../plugins/pluginHostBridge';
 import { PluginDeclarativeRenderer } from '../components/plugins/PluginDeclarativeRenderer';
+import {
+  FederatedPluginSearchBar,
+  IsolatedPluginSlotSection,
+} from '../components/plugins/IsolatedPluginSlotSection';
 
 
 export const TodayScreen: React.FC = () => {
@@ -1150,6 +1154,11 @@ export const TodayScreen: React.FC = () => {
               </section>
             );
           })()}
+
+          {/* 3C. Phase 6 Tier-3 Error-Isolated Contribution Slots & Federated Search */}
+          <IsolatedPluginSlotSection slotId="home.card" />
+          <IsolatedPluginSlotSection slotId="quick.action" compact={true} />
+          <FederatedPluginSearchBar />
 
           {/* 4. COLLAPSIBLE SECONDARY TOOLS ("More for today") — keeps Today calm on phone */}
           <section aria-label="Additional daily checklists and planning" className="flex flex-col gap-3">

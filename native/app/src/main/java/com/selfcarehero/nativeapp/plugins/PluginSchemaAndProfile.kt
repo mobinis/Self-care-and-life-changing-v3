@@ -109,8 +109,8 @@ data class HostCompatibilityProfile(
     val availableCapabilities: List<String> = PluginCapability.entries.map { it.id },
     val deniedCapabilities: List<String> = CapabilityRegistry.explicitlyDeniedCapabilities,
     val localAiAssistStatus: String = "UNAVAILABLE_NEEDS_DECISION",
-    val supportedTiers: List<Int> = listOf(1, 2),
-    val plannedOrDeferredTiers: List<Int> = listOf(3, 4),
+    val supportedTiers: List<Int> = listOf(1, 2, 3, 4),
+    val plannedOrDeferredTiers: List<Int> = emptyList(),
     val hostNativeOnlyTiers: List<Int> = listOf(5),
     val allowedThemeTokens: List<String> = PluginThemeTokenRegistry.allowedTokens,
     val lifecycleStates: List<String> = PluginLifecycleState.entries.map { it.id },
@@ -128,14 +128,12 @@ data class HostCompatibilityProfile(
     val quotas: PluginQuotas = PluginQuotas(),
     val protectedBoundaries: List<String> = ProtectedBoundaryRegistry.protectedSubsystems,
     val unsupportedFeatures: List<String> = listOf(
-        "Tier 3 host-surface projections & contributions (HOME_CARD, QUICK_ACTION, GROWTH_HUB, SYSTEMS_SPECIALIST_HUB, INSIGHTS_TOOL, TIME_BLOCK_COMPANION)",
-        "Tier 4 host-mediated theme/font/animation/audio packs & editors",
-        "Tier 4/5 OS ringtone assignment & wearable watch/dial sync"
+        "Tier 5 hardware wearable SDK telemetry sync & unmediated host OS ringtone receiver injection"
     ),
     val profileContractVersion: Int = 1,
-    val verificationState: String = "PHASE_4_TIER2_BIG_HUBS_ON_DISK_BUILD_UNVERIFIED_IN_CONTAINER"
+    val verificationState: String = "PHASE_7_TIER4_APPEARANCE_MEDIA_ON_DISK_BUILD_UNVERIFIED_IN_CONTAINER"
 ) {
-    fun quotasForTier(tier: Int): PluginQuotas = if (tier == 2) {
+    fun quotasForTier(tier: Int): PluginQuotas = if (tier >= 2) {
         quotas.copy(
             maxPackageBytes = quotas.maxTier2PackageBytes,
             maxFileCount = quotas.maxTier2FileCount,
@@ -224,14 +222,65 @@ enum class PluginLifecycleState(val id: String) {
     UNINSTALLED("uninstalled")
 }
 
-/**
- * First implementation provides strictly ONE host-owned native UI slot.
- */
-enum class PluginSlotId(val id: String, val label: String, val description: String) {
+enum class PluginSlotId(
+    val id: String,
+    val label: String,
+    val description: String,
+    val isTier3Contribution: Boolean = false
+) {
     APPROVED_PLUGIN_DETAIL(
         id = "approved.plugin.detail",
         label = "Plugin Detail Slot",
-        description = "Host-owned full detail container inside PluginDetailScreen; host owns Scaffold, top bar, back navigation, lock gate, and error boundaries."
+        description = "Host-owned full detail container inside PluginDetailScreen; host owns Scaffold, top bar, back navigation, lock gate, and error boundaries.",
+        isTier3Contribution = false
+    ),
+    HOME_CARD(
+        id = "home.card",
+        label = "Today Home Card",
+        description = "Bounded, error-isolated summary card slot inside TodayScreen; host enforces node budgets and redacts all private records.",
+        isTier3Contribution = true
+    ),
+    QUICK_ACTION(
+        id = "quick.action",
+        label = "Today Quick Action",
+        description = "Bounded quick action chip/card strip on TodayScreen triggering isolated plugin actions or confirmed broker proposals.",
+        isTier3Contribution = true
+    ),
+    GROWTH_HUB(
+        id = "growth.hub",
+        label = "Growth Hub Contribution",
+        description = "Opt-in companion section inside GrowthScreen alongside host domains and systems.",
+        isTier3Contribution = true
+    ),
+    SYSTEMS_SPECIALIST_HUB(
+        id = "systems.specialist_hub",
+        label = "Systems Specialist Hub",
+        description = "Specialist system rhythm card inside Growth -> Life Systems.",
+        isTier3Contribution = true
+    ),
+    INSIGHTS_TOOL(
+        id = "insights.tool",
+        label = "Insights Companion Tool",
+        description = "Offline interpretive reflection tool slot on InsightsScreen.",
+        isTier3Contribution = true
+    ),
+    TIME_BLOCK_COMPANION(
+        id = "time_block.companion",
+        label = "Time-Block Companion",
+        description = "Bounded companion card on TimeBlockingScreen with redacted minute/next-window projections only.",
+        isTier3Contribution = true
+    ),
+    SETTINGS_SECTION(
+        id = "settings.section",
+        label = "Settings Add-On Section",
+        description = "Sandboxed customization/status card inside SettingsScreen (zero PIN/Keystore/alarm mutation).",
+        isTier3Contribution = true
+    ),
+    SEARCH_PROVIDER(
+        id = "search.provider",
+        label = "Local Federated Search Provider",
+        description = "Opt-in local keyword search contributor queried strictly within this plugin's isolated namespace.",
+        isTier3Contribution = true
     );
 
     companion object {
@@ -240,8 +289,7 @@ enum class PluginSlotId(val id: String, val label: String, val description: Stri
 }
 
 /**
- * First implementation capability allowlist.
- * ONLY these 4 capabilities exist in the allowed capability registry.
+ * Capability allowlist (4 core + 5 Tier-3 host contribution + 6 Tier-4 appearance/media = 15 allowed capabilities).
  */
 enum class PluginCapability(
     val id: String,
@@ -272,6 +320,72 @@ enum class PluginCapability(
         title = "Bounded Local Computation",
         description = "Run deterministic form validation, enum checks, idempotency deduplication, and local variable updates offline.",
         tier = 0
+    ),
+    PLUGIN_SLOT_CONTRIBUTE(
+        id = "plugin.slot.contribute",
+        title = "Host Contribution Slots",
+        description = "Render bounded, error-isolated declarative cards inside opt-in Today, Growth, Systems, Time Blocking, Insights, Settings, or Search slots.",
+        tier = 3
+    ),
+    PLUGIN_PROJECTION_TODAY_SUMMARY(
+        id = "plugin.projection.todaySummary",
+        title = "Redacted Today Summary Projection",
+        description = "Read strictly redacted daily counts (done/open tasks, energy tier, active systems) with zero personal notes or PINs.",
+        tier = 3
+    ),
+    PLUGIN_PROJECTION_TIME_BLOCK_SUMMARY(
+        id = "plugin.projection.timeBlockSummary",
+        title = "Redacted Time-Block Summary Projection",
+        description = "Read strictly redacted daily planned/completed minutes and next block window with zero private task notes.",
+        tier = 3
+    ),
+    PLUGIN_COMMAND_QUEUE_SUGGESTION(
+        id = "plugin.command.queueSuggestion",
+        title = "User-Confirmed Suggestion Queue",
+        description = "Propose an uncommitted habit or time-block draft suggestion; applies ONLY after explicit user confirmation inside the rate-limited broker.",
+        tier = 3
+    ),
+    PLUGIN_COMMAND_OPEN_HOST_ROUTE(
+        id = "plugin.command.openHostRoute",
+        title = "User-Confirmed Safe Navigation",
+        description = "Navigate to an approved non-sensitive host tab on explicit user tap (never triggers alarms or lock settings).",
+        tier = 3
+    ),
+    PLUGIN_APPEARANCE_THEME_PACK(
+        id = "plugin.appearance.themePack",
+        title = "WCAG-Audited Theme Pack",
+        description = "Declare light/dark palette tokens validated offline for >= 4.5:1 text / >= 3.0:1 UI contrast with automatic rollback.",
+        tier = 4
+    ),
+    PLUGIN_APPEARANCE_FONT_PACK(
+        id = "plugin.appearance.fontPack",
+        title = "Local Font Pack & Scale",
+        description = "Select allowlisted local typography pairings and dynamic scale multipliers without remote font URLs.",
+        tier = 4
+    ),
+    PLUGIN_APPEARANCE_MOTION_PACK(
+        id = "plugin.appearance.motionPack",
+        title = "Bounded Motion & Animation Pack",
+        description = "Declare <= 350ms easing presets that automatically collapse to 0ms when host reduced-motion is enabled.",
+        tier = 4
+    ),
+    PLUGIN_MEDIA_AUDIO_PACK(
+        id = "plugin.media.audioPack",
+        title = "Offline Non-Alarm Audio Pack",
+        description = "Play bounded procedural mindfulness chimes and focus bells strictly outside protected phone alarm channels.",
+        tier = 4
+    ),
+    PLUGIN_MEDIA_RINGTONE_CATALOG(
+        id = "plugin.media.ringtoneCatalog",
+        title = "Guarded Ringtone Catalog Preview",
+        description = "Browse and preview user-confirmed mindfulness cue tones isolated from Direct Boot and phone alarm channels.",
+        tier = 4
+    ),
+    PLUGIN_APPEARANCE_WATCH_CATALOG(
+        id = "plugin.appearance.watchCatalog",
+        title = "Preview-Only Watch & Dial Catalog",
+        description = "Preview radial dials and watch faces offline inside Cairn Studio (hardware wearable sync remains preview-only).",
+        tier = 4
     );
 
     companion object {
@@ -559,7 +673,14 @@ data class PluginNodeDef(
     val targetRouteArgs: Map<String, String> = emptyMap(),
     val timerMinutes: Int = 5,
     val sourceNodeId: String? = null,
-    val linkTargetCollection: String? = null
+    val linkTargetCollection: String? = null,
+    // Phase 5 Tier-2 Visual Authoring UI properties
+    val debounceMs: Int = 300,
+    val autoPause: Boolean = true,
+    val soundHook: String? = null,
+    val includeBacklinks: Boolean = true,
+    val excludeArchived: Boolean = true,
+    val allowDanglingCreation: Boolean = true
 )
 
 @Serializable
@@ -579,7 +700,8 @@ data class PluginDocument(
     val collections: List<PluginCollectionDef> = emptyList(),
     val variables: List<PluginVariableDef> = emptyList(),
     val nodes: List<PluginNodeDef> = emptyList(),
-    val connections: List<PluginConnectionDef> = emptyList()
+    val connections: List<PluginConnectionDef> = emptyList(),
+    val appearancePack: PluginAppearancePackBundle? = null
 )
 
 @Serializable
@@ -1290,10 +1412,20 @@ object PluginPackageValidator {
         if (targetSlots.isEmpty()) {
             issues += PluginValidationIssue("error", "MISSING_SLOTS", "At least one target slot is required.")
         } else {
+            var hasTier3Slot = false
             targetSlots.forEach { slot ->
                 if (slot !in hostProfile.availableSlots) {
                     issues += PluginValidationIssue("error", "UNKNOWN_SLOT", "Slot '$slot' is outside host allowed slots ${hostProfile.availableSlots}.")
+                } else if (PluginSlotId.fromId(slot)?.isTier3Contribution == true) {
+                    hasTier3Slot = true
                 }
+            }
+            if (hasTier3Slot && PluginCapability.PLUGIN_SLOT_CONTRIBUTE.id !in requestedCapabilities) {
+                issues += PluginValidationIssue(
+                    "error",
+                    "CAPABILITY_MISMATCH",
+                    "Targeting Tier-3 host contribution slots requires declaring 'plugin.slot.contribute' in requestedCapabilities."
+                )
             }
         }
         requestedCapabilities.forEach { cap ->
@@ -1380,6 +1512,16 @@ object PluginPackageValidator {
         }
         if (manifest.tier == 1 && document.routes.size > 1) {
             issues += PluginValidationIssue("error", "INVALID_ROUTE", "Tier-1 plugins may define at most 1 route; declare manifest.tier = 2 for multi-screen hubs.")
+        }
+        document.appearancePack?.let { pack ->
+            val appRes = PluginAppearanceAndMediaEngine.validateAppearancePackBundle(pack)
+            if (!appRes.valid) {
+                issues += PluginValidationIssue(
+                    "error",
+                    "APPEARANCE_PACK_INVALID",
+                    "Appearance pack invalid: ${appRes.issues.joinToString("; ")}"
+                )
+            }
         }
         val declaredRoutes = linkedSetOf<String>()
         document.routes.forEach { route ->
@@ -1727,7 +1869,30 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
     private val retainedDir: File = File(rootDir, "retained").apply { mkdirs() }
     private val draftsDir: File = File(rootDir, "drafts").apply { mkdirs() }
     private val registryFile: File = File(rootDir, "registry.json")
+    private val appearanceSelectionFile: File = File(rootDir, "appearance_selection.json")
     private val storeLock = Any()
+
+    fun loadAppearanceSelection(): HostAppearanceSelection = synchronized(storeLock) {
+        if (!appearanceSelectionFile.exists()) return@synchronized HostAppearanceSelection()
+        runCatching {
+            PluginPlatformJson.tolerantJson.decodeFromString<HostAppearanceSelection>(
+                appearanceSelectionFile.readText(Charsets.UTF_8)
+            )
+        }.getOrElse { HostAppearanceSelection() }
+    }
+
+    fun saveAppearanceSelection(selection: HostAppearanceSelection) = synchronized(storeLock) {
+        appearanceSelectionFile.parentFile?.mkdirs()
+        val tmp = File(appearanceSelectionFile.parentFile, "appearance_selection.json.tmp")
+        tmp.writeText(
+            PluginPlatformJson.json.encodeToString(HostAppearanceSelection.serializer(), selection),
+            Charsets.UTF_8
+        )
+        if (!tmp.renameTo(appearanceSelectionFile)) {
+            appearanceSelectionFile.writeText(tmp.readText(Charsets.UTF_8), Charsets.UTF_8)
+            tmp.delete()
+        }
+    }
 
     private fun pluginPackageSlotDir(pluginId: String, version: String, versionCode: Int): File {
         require(PluginCryptoAndPath.isValidPluginId(pluginId)) { "Invalid pluginId for isolated slot: $pluginId" }
@@ -3124,7 +3289,92 @@ object PluginVisualEditorEngine {
                 )
             )
         )
-    ) + Tier2ReferencePluginFactory.starterTemplatesForTier2()
+    ) + Tier2ReferencePluginFactory.starterTemplatesForTier2() + listOf(
+        PluginStarterTemplate(
+            id = "tpl_today_pulse_card",
+            title = "Today Focus Pulse Card (Tier 3)",
+            summary = "Safe Home Card slot contribution showing redacted practice completion counts and next focus window.",
+            draft = EditorDraftDocument(
+                draftId = "tpl_today_pulse_card",
+                pluginId = "org.cairn.custom.today-pulse",
+                displayName = "Today Focus Pulse",
+                description = "Redacted daily rhythm summary card contributed cleanly into the Home slot.",
+                version = "1.0.0",
+                tier = 3,
+                targetSlots = listOf(PluginSlotId.HOME_CARD.id, PluginSlotId.APPROVED_PLUGIN_DETAIL.id),
+                requestedCapabilities = listOf(
+                    PluginCapability.PLUGIN_METADATA.id,
+                    PluginCapability.PLUGIN_THEME_TOKENS.id,
+                    PluginCapability.PLUGIN_LOCAL_COMPUTATION.id,
+                    PluginCapability.PLUGIN_SLOT_CONTRIBUTE.id,
+                    PluginCapability.PLUGIN_PROJECTION_TODAY_SUMMARY.id,
+                    PluginCapability.PLUGIN_PROJECTION_TIME_BLOCK_SUMMARY.id
+                ),
+                document = PluginDocument(
+                    schemaVersion = 1,
+                    nodes = listOf(
+                        PluginNodeDef(
+                            nodeId = "pulse_card",
+                            type = PluginNodeType.CARD.id,
+                            title = "Rhythm Pulse: {{host.today.completedCount}}/{{host.today.totalCount}} done",
+                            body = "Energy mode: {{host.today.energyMode}} · Next block: {{host.timeblock.nextWindow}} · Planned: {{host.timeblock.plannedMinutes}} min.",
+                            orderIndex = 0,
+                            themeToken = "secondary",
+                            capabilityRequired = PluginCapability.PLUGIN_METADATA.id,
+                            accessibilityLabel = "Today Focus Pulse Summary Card"
+                        )
+                    )
+                )
+            )
+        ),
+        PluginStarterTemplate(
+            id = "tpl_cedar_appearance_pack",
+            title = "Cedar & Chimes Appearance Pack (Tier 4)",
+            summary = "WCAG AA verified Cedar Paper palette, editorial serif font pack, calm motion, mindfulness chimes & dial catalog.",
+            draft = EditorDraftDocument(
+                draftId = "tpl_cedar_appearance_pack",
+                pluginId = "org.cairn.custom.cedar-appearance",
+                displayName = "Cedar & Chimes Appearance Pack",
+                description = "Offline accessible palette, typography, bounded motion, non-alarm bells, and watch dial preview.",
+                version = "1.0.0",
+                tier = 4,
+                targetSlots = listOf(PluginSlotId.SETTINGS_SECTION.id, PluginSlotId.APPROVED_PLUGIN_DETAIL.id),
+                requestedCapabilities = listOf(
+                    PluginCapability.PLUGIN_METADATA.id,
+                    PluginCapability.PLUGIN_THEME_TOKENS.id,
+                    PluginCapability.PLUGIN_SLOT_CONTRIBUTE.id,
+                    PluginCapability.PLUGIN_APPEARANCE_THEME_PACK.id,
+                    PluginCapability.PLUGIN_APPEARANCE_FONT_PACK.id,
+                    PluginCapability.PLUGIN_APPEARANCE_MOTION_PACK.id,
+                    PluginCapability.PLUGIN_MEDIA_AUDIO_PACK.id,
+                    PluginCapability.PLUGIN_MEDIA_RINGTONE_CATALOG.id,
+                    PluginCapability.PLUGIN_APPEARANCE_WATCH_CATALOG.id
+                ),
+                document = PluginDocument(
+                    schemaVersion = 1,
+                    nodes = listOf(
+                        PluginNodeDef(
+                            nodeId = "cedar_summary",
+                            type = PluginNodeType.CARD.id,
+                            title = "Cedar & Stone Paper Pack",
+                            body = "Includes WCAG AA light & dark palettes, Editorial Serif font preset, 120ms reduced-motion-safe motion curve, and 3 non-alarm chimes.",
+                            orderIndex = 0,
+                            themeToken = "primary",
+                            capabilityRequired = PluginCapability.PLUGIN_METADATA.id,
+                            accessibilityLabel = "Cedar and Stone Paper Appearance Pack Summary"
+                        )
+                    ),
+                    appearancePack = PluginAppearancePackBundle(
+                        themePack = PluginAppearanceAndMediaEngine.BUILTIN_THEME_PACKS[1],
+                        fontPack = PluginAppearanceAndMediaEngine.BUILTIN_FONT_PACKS[1],
+                        motionPack = PluginAppearanceAndMediaEngine.BUILTIN_MOTION_PACKS[1],
+                        audioPack = PluginAppearanceAndMediaEngine.BUILTIN_AUDIO_PACK,
+                        watchCatalog = PluginAppearanceAndMediaEngine.BUILTIN_WATCH_DIAL_CATALOG
+                    )
+                )
+            )
+        )
+    )
 
     fun createDefaultDraft(
         draftId: String = "draft_calm",
@@ -3435,11 +3685,59 @@ object PluginVisualEditorEngine {
         return PluginPackageValidator.validateEntries(entries).issues
     }
 
+    fun toggleDraftTargetSlot(session: PluginEditorSession, slotId: String): PluginEditorSession {
+        if (PluginSlotId.fromId(slotId) == null) return session
+        val current = session.draft.targetSlots.toMutableSet()
+        if (slotId in current) {
+            if (current.size <= 1) {
+                return session.copy(lastActionNotice = "At least one target slot must stay selected.")
+            }
+            current.remove(slotId)
+        } else {
+            current.add(slotId)
+        }
+        val nextSlots = current.toList()
+        val hasTier3 = nextSlots.any { PluginSlotId.fromId(it)?.isTier3Contribution == true }
+        val nextDraft = session.draft.copy(
+            targetSlots = nextSlots,
+            tier = maxOf(session.draft.tier, if (hasTier3) 3 else 1)
+        )
+        return applyDraftChange(session, nextDraft).copy(
+            lastActionNotice = "Updated target slots: ${nextSlots.joinToString()}"
+        )
+    }
+
     fun compileDraftToManifestAndDoc(draft: EditorDraftDocument): Pair<PluginManifest, PluginDocument> {
         val synced = syncRequestedCapabilities(draft)
         val cleanId = synced.pluginId.trim()
-        val effectiveTier = if (synced.tier >= 2 || synced.document.routes.size > 1) 2 else 1
-        val compiledDoc = if (effectiveTier >= 2 && synced.document.routes.isEmpty() && synced.routes.isNotEmpty()) {
+        val tier3Caps = setOf(
+            PluginCapability.PLUGIN_SLOT_CONTRIBUTE.id,
+            PluginCapability.PLUGIN_PROJECTION_TODAY_SUMMARY.id,
+            PluginCapability.PLUGIN_PROJECTION_TIME_BLOCK_SUMMARY.id,
+            PluginCapability.PLUGIN_COMMAND_QUEUE_SUGGESTION.id,
+            PluginCapability.PLUGIN_COMMAND_OPEN_HOST_ROUTE.id
+        )
+        val tier4Caps = setOf(
+            PluginCapability.PLUGIN_APPEARANCE_THEME_PACK.id,
+            PluginCapability.PLUGIN_APPEARANCE_FONT_PACK.id,
+            PluginCapability.PLUGIN_APPEARANCE_MOTION_PACK.id,
+            PluginCapability.PLUGIN_MEDIA_AUDIO_PACK.id,
+            PluginCapability.PLUGIN_MEDIA_RINGTONE_CATALOG.id,
+            PluginCapability.PLUGIN_APPEARANCE_WATCH_CATALOG.id
+        )
+        val hasTier4 = (synced.document.appearancePack != null) ||
+            synced.requestedCapabilities.any { it in tier4Caps } ||
+            synced.tier >= 4
+        val hasTier3 = synced.targetSlots.any { PluginSlotId.fromId(it)?.isTier3Contribution == true } ||
+            synced.requestedCapabilities.any { it in tier3Caps } ||
+            synced.tier == 3
+        val effectiveTier = when {
+            hasTier4 -> 4
+            hasTier3 -> 3
+            synced.tier >= 2 || synced.document.routes.size > 1 -> 2
+            else -> 1
+        }
+        val baseDoc = if (effectiveTier >= 2 && synced.document.routes.isEmpty() && synced.routes.isNotEmpty()) {
             synced.document.copy(
                 routes = synced.routes.map { r ->
                     val screenTitle = synced.screens.firstOrNull { it.screenId == r.screenId }?.title
@@ -3450,6 +3748,11 @@ object PluginVisualEditorEngine {
         } else {
             synced.document
         }
+        val compiledDoc = baseDoc.copy(
+            nodes = baseDoc.nodes.map { n ->
+                n.copy(accessibilityLabel = n.accessibilityLabel.trim().ifBlank { n.title.trim().ifBlank { n.nodeId } })
+            }
+        )
         val storageQuota = if (effectiveTier >= 2) 2_097_152 else 65_536
         val manifest = PluginManifest(
             schemaVersion = 1,
@@ -3466,7 +3769,7 @@ object PluginVisualEditorEngine {
             signatureStatus = "UNSIGNED_DEVELOPMENT_HUMAN_REVIEW_REQUIRED",
             minHostVersionCode = 36,
             maxHostVersionCode = 999,
-            targetSlots = listOf(PluginSlotId.APPROVED_PLUGIN_DETAIL.id),
+            targetSlots = synced.targetSlots,
             requestedCapabilities = synced.requestedCapabilities,
             networkAllowed = false,
             alarmsAllowed = false,
@@ -3479,7 +3782,19 @@ object PluginVisualEditorEngine {
 
     private fun syncRequestedCapabilities(draft: EditorDraftDocument): EditorDraftDocument {
         val derived = linkedSetOf<String>()
+        val validSlots = draft.targetSlots.filter { PluginSlotId.fromId(it) != null }.distinct()
+        val effectiveSlots = validSlots.ifEmpty { listOf(PluginSlotId.APPROVED_PLUGIN_DETAIL.id) }
+        if (effectiveSlots.any { PluginSlotId.fromId(it)?.isTier3Contribution == true }) {
+            derived += PluginCapability.PLUGIN_SLOT_CONTRIBUTE.id
+        }
         draft.document.nodes.forEach { n ->
+            val joined = "${n.title} ${n.body}"
+            if (joined.contains("{{host.today.")) {
+                derived += PluginCapability.PLUGIN_PROJECTION_TODAY_SUMMARY.id
+            }
+            if (joined.contains("{{host.timeblock.")) {
+                derived += PluginCapability.PLUGIN_PROJECTION_TIME_BLOCK_SUMMARY.id
+            }
             n.capabilityRequired?.takeIf { it.isNotBlank() && it in CapabilityRegistry.allowedIds }?.let { derived += it }
             if (n.themeToken != "surface") derived += PluginCapability.PLUGIN_THEME_TOKENS.id
             if (n.type in setOf(
@@ -3505,11 +3820,18 @@ object PluginVisualEditorEngine {
                 derived += PluginCapability.PLUGIN_LOCAL_COMPUTATION.id
             }
         }
+        draft.document.appearancePack?.let { pack ->
+            if (pack.themePack != null) derived += PluginCapability.PLUGIN_APPEARANCE_THEME_PACK.id
+            if (pack.fontPack != null) derived += PluginCapability.PLUGIN_APPEARANCE_FONT_PACK.id
+            if (pack.motionPack != null) derived += PluginCapability.PLUGIN_APPEARANCE_MOTION_PACK.id
+            if (pack.audioPack != null) derived += PluginCapability.PLUGIN_MEDIA_AUDIO_PACK.id
+            if (!pack.watchCatalog.isNullOrEmpty()) derived += PluginCapability.PLUGIN_APPEARANCE_WATCH_CATALOG.id
+        }
         val filtered = (draft.requestedCapabilities + derived)
             .filter { it in CapabilityRegistry.allowedIds }
             .distinct()
         return draft.copy(
-            targetSlots = listOf(PluginSlotId.APPROVED_PLUGIN_DETAIL.id),
+            targetSlots = effectiveSlots,
             requestedCapabilities = filtered
         )
     }
@@ -3696,7 +4018,7 @@ object PluginContextPackGenerator {
         }
 
         val limitationsMd = buildString {
-            appendLine("# Known Limitations (Phase 4 Tier-2 Big Hubs On Disk)")
+            appendLine("# Known Limitations (Phase 7 Tier-4 Appearance & Media On Disk)")
             appendLine()
             profile.unsupportedFeatures.forEach { appendLine("- $it") }
             appendLine("- `plugin.localAiAssist` status: `${profile.localAiAssistStatus}`.")
@@ -3706,6 +4028,12 @@ object PluginContextPackGenerator {
 
         val changelogMd = buildString {
             appendLine("# Plugin Platform Changelog")
+            appendLine()
+            appendLine("## v1.9.0-phase7-tier4-appearance-media (Phase 7 — Host v3.5.0 / versionCode 36)")
+            appendLine("- Added Tier-4 Declarative Appearance & Media Extensions (`PluginAppearanceAndMediaEngine`): WCAG AA contrast auditor with automatic Ink & Ember rollback (`APPEARANCE_PACK_INVALID`), allowlisted local Font Packs + `0.9x..2.0x` scale, bounded `<=350ms` & reduced-motion animation engine, offline non-alarm procedural chimes, guarded Ringtone Catalog API, and preview-only Watch/Dial catalog.")
+            appendLine()
+            appendLine("## v1.8.0-phase6-tier3-host-contributions (Phase 6 — Host v3.5.0 / versionCode 36)")
+            appendLine("- Added Tier-3 Safe Host Contributions (`PluginHostContributionsEngine`): 8 opt-in host UI slots (`home.card`, `quick.action`, `growth.hub`, `systems.specialist_hub`, `insights.tool`, `time_block.companion`, `settings.section`, `search.provider`), redacted `TodaySummaryProjection` & `TimeBlockSummaryProjection`, local Federated Search, and user-confirmed 3/60s rate-limited `HostCommandBroker`.")
             appendLine()
             appendLine("## v1.7.0-phase4-tier2-big-hubs (Phase 4a-4d — Host v3.5.0 / versionCode 36)")
             appendLine("- Added Tier-2 Multi-Screen Local-Domain runtime (`PluginTier2DomainEngine`): isolated `routeId`/`routeStack` navigation inside `approved.plugin.detail`, Tier-2 isolated storage quotas (2 MiB state / 5,000 records per collection), offline filtered search (`SEARCH_BAR`), deterministic `[[WikiLink]]` backlink indexing & dangling note creation (`WIKILINK_INDEX`), bounded 1-30 min in-memory countdown (`TIMER_COUNTDOWN`), and 9-step deterministic non-AI `DISTILL_NOTE`.")

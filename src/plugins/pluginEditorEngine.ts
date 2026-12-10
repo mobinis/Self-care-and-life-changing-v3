@@ -1,10 +1,14 @@
 import {
   ALLOWED_PLUGIN_CAPABILITIES,
+  APPROVED_PLUGIN_SLOTS,
   createHostCompatibilityProfile,
   isExplicitlyDeniedCapability,
   NODE_DEFAULT_CAPABILITIES,
   PLUGIN_NODE_TYPE_LABELS,
   quotasForTier,
+  TIER3_CONTRIBUTION_SLOTS,
+  TIER3_PLUGIN_CAPABILITIES,
+  TIER4_PLUGIN_CAPABILITIES,
   type BuilderComponentDef,
   type BuilderDropPlacement,
   type BuilderOperationAvailability,
@@ -23,10 +27,18 @@ import {
   type PluginPaletteItem,
   type PluginSimulationPresetId,
   type PluginSimulationReport,
+  type PluginSlotId,
   type PluginStarterTemplate,
   type PluginValidationIssue,
   type PluginVariableDef,
 } from './pluginSchema';
+import {
+  BUILTIN_AUDIO_PACK,
+  BUILTIN_FONT_PACKS,
+  BUILTIN_MOTION_PACKS,
+  BUILTIN_THEME_PACKS,
+  BUILTIN_WATCH_DIAL_CATALOG,
+} from './pluginAppearanceEngine';
 import { executePluginNodeAction, renderPluginDocument } from './pluginInterpreter';
 import { validatePluginEntries } from './pluginValidator';
 import {
@@ -995,13 +1007,120 @@ export const STARTER_TEMPLATES: PluginStarterTemplate[] = [
     summary: 'Multi-screen private journal with entry templates, user-authored mood labels, drafts/tags/favorites & search.',
     draft: createJournalHubDraft(),
   },
+  {
+    id: 'tpl_today_pulse_card',
+    title: 'Today Focus Pulse Card (Tier 3)',
+    summary: 'Safe Home Card slot contribution showing redacted practice completion counts and next focus window.',
+    draft: {
+      draftId: 'tpl_today_pulse_card',
+      pluginId: 'org.cairn.custom.today-pulse',
+      displayName: 'Today Focus Pulse',
+      description: 'Redacted daily rhythm summary card contributed cleanly into the Home slot.',
+      version: '1.0.0',
+      tier: 3,
+      targetSlots: ['home.card', 'approved.plugin.detail'],
+      requestedCapabilities: [
+        'plugin.metadata',
+        'plugin.themeTokens',
+        'plugin.localComputation',
+        'plugin.slot.contribute',
+        'plugin.projection.todaySummary',
+        'plugin.projection.timeBlockSummary',
+      ],
+      document: {
+        schemaVersion: 1,
+        variables: [],
+        nodes: [
+          {
+            nodeId: 'pulse_card',
+            type: 'card',
+            title: 'Rhythm Pulse: {{host.today.completedCount}}/{{host.today.totalCount}} done',
+            body: 'Energy mode: {{host.today.energyMode}} · Next block: {{host.timeblock.nextWindow}} · Planned: {{host.timeblock.plannedMinutes}} min.',
+            orderIndex: 0,
+            themeToken: 'secondary',
+            capabilityRequired: 'plugin.metadata',
+          },
+        ],
+        connections: [],
+      },
+      updatedAtEpochMs: Date.now(),
+    },
+  },
+  {
+    id: 'tpl_cedar_appearance_pack',
+    title: 'Cedar & Chimes Appearance Pack (Tier 4)',
+    summary: 'WCAG AA verified Cedar Paper palette, editorial serif font pack, calm motion, mindfulness chimes & dial catalog.',
+    draft: {
+      draftId: 'tpl_cedar_appearance_pack',
+      pluginId: 'org.cairn.custom.cedar-appearance',
+      displayName: 'Cedar & Chimes Appearance Pack',
+      description: 'Offline accessible palette, typography, bounded motion, non-alarm bells, and watch dial preview.',
+      version: '1.0.0',
+      tier: 4,
+      targetSlots: ['settings.section', 'approved.plugin.detail'],
+      requestedCapabilities: [
+        'plugin.metadata',
+        'plugin.themeTokens',
+        'plugin.slot.contribute',
+        'plugin.appearance.themePack',
+        'plugin.appearance.fontPack',
+        'plugin.appearance.motionPack',
+        'plugin.media.audioPack',
+        'plugin.media.ringtoneCatalog',
+        'plugin.appearance.watchCatalog',
+      ],
+      document: {
+        schemaVersion: 1,
+        variables: [],
+        nodes: [
+          {
+            nodeId: 'cedar_summary',
+            type: 'card',
+            title: 'Cedar & Stone Paper Pack',
+            body: 'Includes WCAG AA light & dark palettes, Editorial Serif font preset, 120ms reduced-motion-safe motion curve, and 3 non-alarm chimes.',
+            orderIndex: 0,
+            themeToken: 'primary',
+            capabilityRequired: 'plugin.metadata',
+          },
+        ],
+        connections: [],
+        appearancePack: {
+          themePack: BUILTIN_THEME_PACKS[1],
+          fontPack: BUILTIN_FONT_PACKS[1],
+          motionPack: BUILTIN_MOTION_PACKS[1],
+          audioPack: BUILTIN_AUDIO_PACK,
+          watchCatalog: BUILTIN_WATCH_DIAL_CATALOG,
+        },
+      },
+      updatedAtEpochMs: Date.now(),
+    },
+  },
 ];
 
 const ALLOWED_CAP_SET = new Set<string>(ALLOWED_PLUGIN_CAPABILITIES);
 
+const ALLOWED_SLOT_SET = new Set<string>(APPROVED_PLUGIN_SLOTS);
+const TIER3_SLOT_SET = new Set<string>(TIER3_CONTRIBUTION_SLOTS);
+
 function syncRequestedCapabilities(draft: EditorDraftDocument): EditorDraftDocument {
   const derived = new Set<string>();
+  const validSlots = Array.from(
+    new Set((draft.targetSlots || []).filter((s) => ALLOWED_SLOT_SET.has(s)))
+  );
+  const effectiveSlots = validSlots.length > 0 ? validSlots : ['approved.plugin.detail'];
+
+  if (effectiveSlots.some((s) => TIER3_SLOT_SET.has(s))) {
+    derived.add('plugin.slot.contribute');
+  }
+
   for (const n of draft.document.nodes) {
+    const joinedText = `${n.title || ''} ${n.body || ''}`;
+    if (joinedText.includes('{{host.today.')) {
+      derived.add('plugin.projection.todaySummary');
+    }
+    if (joinedText.includes('{{host.timeblock.')) {
+      derived.add('plugin.projection.timeBlockSummary');
+    }
     if (n.capabilityRequired && ALLOWED_CAP_SET.has(n.capabilityRequired.trim())) {
       derived.add(n.capabilityRequired.trim());
     }
@@ -1029,13 +1148,56 @@ function syncRequestedCapabilities(draft: EditorDraftDocument): EditorDraftDocum
       derived.add('plugin.localComputation');
     }
   }
+
+  const pack = draft.document.appearancePack;
+  if (pack?.themePack) derived.add('plugin.appearance.themePack');
+  if (pack?.fontPack) derived.add('plugin.appearance.fontPack');
+  if (pack?.motionPack) derived.add('plugin.appearance.motionPack');
+  if (pack?.audioPack) derived.add('plugin.media.audioPack');
+  if (pack?.watchCatalog && pack.watchCatalog.length > 0) {
+    derived.add('plugin.appearance.watchCatalog');
+  }
+
   const filtered = Array.from(
     new Set([...(draft.requestedCapabilities || []), ...derived].filter((c) => ALLOWED_CAP_SET.has(c)))
   );
   return {
     ...draft,
-    targetSlots: ['approved.plugin.detail'],
+    targetSlots: effectiveSlots,
     requestedCapabilities: filtered,
+  };
+}
+
+export function toggleDraftTargetSlot(
+  session: PluginEditorSession,
+  slotId: PluginSlotId
+): EditorMutationResult {
+  const current = new Set(session.draft.targetSlots || ['approved.plugin.detail']);
+  if (current.has(slotId)) {
+    if (current.size === 1) {
+      return {
+        accepted: false,
+        session,
+        rejectionReason: 'At least one target slot must stay selected.',
+        noticeMessage: null,
+      };
+    }
+    current.delete(slotId);
+  } else {
+    current.add(slotId);
+  }
+  const nextSlots = Array.from(current);
+  const hasTier3 = nextSlots.some((s) => TIER3_SLOT_SET.has(s));
+  const nextDraft: EditorDraftDocument = {
+    ...session.draft,
+    targetSlots: nextSlots,
+    tier: Math.max(session.draft.tier ?? 1, hasTier3 ? 3 : 1),
+  };
+  return {
+    accepted: true,
+    session: applyDraftChange(session, nextDraft),
+    rejectionReason: null,
+    noticeMessage: `Updated target slots: ${nextSlots.join(', ')}`,
   };
 }
 
@@ -1049,8 +1211,25 @@ export function compileDraftToManifestAndDoc(draft: EditorDraftDocument): {
 } {
   const synced = syncRequestedCapabilities(draft);
   const cleanId = synced.pluginId.trim();
-  const effectiveTier =
-    (synced.tier ?? 1) >= 2 || (synced.document.routes?.length ?? 0) > 1 ? 2 : 1;
+  const hasTier4 =
+    Boolean(synced.document.appearancePack) ||
+    synced.requestedCapabilities.some((c) =>
+      (TIER4_PLUGIN_CAPABILITIES as readonly string[]).includes(c)
+    ) ||
+    (synced.tier ?? 1) >= 4;
+  const hasTier3 =
+    synced.targetSlots.some((s) => TIER3_SLOT_SET.has(s)) ||
+    synced.requestedCapabilities.some((c) =>
+      (TIER3_PLUGIN_CAPABILITIES as readonly string[]).includes(c)
+    ) ||
+    (synced.tier ?? 1) === 3;
+  const effectiveTier = hasTier4
+    ? 4
+    : hasTier3
+      ? 3
+      : (synced.tier ?? 1) >= 2 || (synced.document.routes?.length ?? 0) > 1
+        ? 2
+        : 1;
   const storageQuota = effectiveTier >= 2 ? 2_097_152 : 65_536;
 
   const manifest: PluginManifest = {
@@ -1069,7 +1248,7 @@ export function compileDraftToManifestAndDoc(draft: EditorDraftDocument): {
     iconName: 'extension',
     minHostVersionCode: 36,
     maxHostVersionCode: 999,
-    targetSlots: ['approved.plugin.detail'],
+    targetSlots: synced.targetSlots,
     requestedCapabilities: synced.requestedCapabilities,
     networkAllowed: false,
     alarmsAllowed: false,
@@ -1396,15 +1575,20 @@ export function insertNodeFromPaletteRelative(
   item: PluginPaletteItem,
   targetNodeId: string | null = null,
   placement: BuilderDropPlacement = 'after',
-  hostProfile: HostCompatibilityProfile = createHostCompatibilityProfile()
+  hostProfile: HostCompatibilityProfile = createHostCompatibilityProfile(),
+  activeRouteId?: string
 ): EditorMutationResult {
   const ordered = [...session.draft.document.nodes].sort((a, b) => a.orderIndex - b.orderIndex);
   const newId = generateUniqueNodeId(item.nodeType, ordered);
-  const defaultRouteId = session.draft.document.routes?.[0]?.routeId;
+  const defaultRouteId = session.draft.document.routes?.[0]?.routeId ?? 'main';
   const defaultTargetRoute = session.draft.document.routes?.[1]?.routeId ?? defaultRouteId;
-  const targetNode = targetNodeId ? ordered.find((n) => n.nodeId === targetNodeId) ?? null : null;
-  const parentId = placement === 'inside' ? targetNodeId : targetNode?.parentId ?? null;
-  const routeId = targetNode?.routeId ?? defaultRouteId;
+  const rawTargetNode = targetNodeId ? ordered.find((n) => n.nodeId === targetNodeId) ?? null : null;
+  const rawTargetRoute = rawTargetNode ? (rawTargetNode.routeId || defaultRouteId) : null;
+  const targetNode =
+    activeRouteId && rawTargetRoute && rawTargetRoute !== activeRouteId ? null : rawTargetNode;
+  const effectiveTargetId = targetNode?.nodeId ?? null;
+  const parentId = placement === 'inside' ? effectiveTargetId : targetNode?.parentId ?? null;
+  const routeId = activeRouteId || targetNode?.routeId || defaultRouteId;
 
   const { newNode, nextVariables } = buildStarterPaletteNode(
     session,
@@ -1418,7 +1602,7 @@ export function insertNodeFromPaletteRelative(
   const rejection = validateDropPlacement(
     session.draft,
     null,
-    targetNodeId,
+    effectiveTargetId,
     placement,
     newNode,
     hostProfile
@@ -1434,8 +1618,8 @@ export function insertNodeFromPaletteRelative(
 
   const nextNodes = [...ordered];
   let insertAt = nextNodes.length;
-  if (targetNodeId) {
-    const targetIdx = nextNodes.findIndex((n) => n.nodeId === targetNodeId);
+  if (effectiveTargetId) {
+    const targetIdx = nextNodes.findIndex((n) => n.nodeId === effectiveTargetId);
     if (targetIdx >= 0) {
       if (placement === 'before') {
         insertAt = targetIdx;
@@ -2054,6 +2238,228 @@ export function disconnectEdge(
   });
 }
 
+export function addRouteToDraft(
+  session: PluginEditorSession,
+  routeId: string,
+  title: string,
+  description: string = '',
+  _hostProfile: HostCompatibilityProfile = createHostCompatibilityProfile()
+): EditorMutationResult {
+  const cleanId = routeId.trim().toLowerCase();
+  const cleanTitle = title.trim();
+  if (!cleanId || !/^[a-z0-9_-]{1,32}$/.test(cleanId)) {
+    return {
+      accepted: false,
+      session,
+      rejectionReason: 'Route ID must be 1–32 lowercase alphanumeric characters, hyphens, or underscores.',
+      noticeMessage: null,
+    };
+  }
+  if (!cleanTitle) {
+    return {
+      accepted: false,
+      session,
+      rejectionReason: 'Screen title is required.',
+      noticeMessage: null,
+    };
+  }
+  const currentRoutes = session.draft.document.routes ?? [
+    { routeId: 'main', title: 'Main Screen', description: 'Primary landing screen' },
+  ];
+  if (currentRoutes.some((r) => r.routeId === cleanId)) {
+    return {
+      accepted: false,
+      session,
+      rejectionReason: `Route ID '${cleanId}' already exists.`,
+      noticeMessage: null,
+    };
+  }
+  const maxRoutes = 16;
+  if (currentRoutes.length >= maxRoutes) {
+    return {
+      accepted: false,
+      session,
+      rejectionReason: `Cannot exceed ${maxRoutes} screen routes per add-on.`,
+      noticeMessage: null,
+    };
+  }
+  const nextRoutes = [
+    ...currentRoutes,
+    { routeId: cleanId, title: cleanTitle, description: description.trim() },
+  ];
+  const nextDraft: EditorDraftDocument = {
+    ...session.draft,
+    tier: 2,
+    document: {
+      ...session.draft.document,
+      routes: nextRoutes,
+    },
+  };
+  const updatedSession = applyDraftChange(session, nextDraft);
+  return {
+    accepted: true,
+    session: updatedSession,
+    rejectionReason: null,
+    noticeMessage: `Added sub-screen '${cleanTitle}' (${cleanId}).`,
+  };
+}
+
+export function updateRouteInDraft(
+  session: PluginEditorSession,
+  routeId: string,
+  updates: { title?: string; description?: string }
+): EditorMutationResult {
+  const currentRoutes = session.draft.document.routes ?? [
+    { routeId: 'main', title: 'Main Screen', description: 'Primary landing screen' },
+  ];
+  const target = currentRoutes.find((r) => r.routeId === routeId);
+  if (!target) {
+    return {
+      accepted: false,
+      session,
+      rejectionReason: `Screen route '${routeId}' not found.`,
+      noticeMessage: null,
+    };
+  }
+  const nextTitle = updates.title !== undefined ? updates.title.trim() : target.title;
+  if (!nextTitle) {
+    return {
+      accepted: false,
+      session,
+      rejectionReason: 'Screen title cannot be blank.',
+      noticeMessage: null,
+    };
+  }
+  const nextRoutes = currentRoutes.map((r) =>
+    r.routeId === routeId
+      ? {
+          ...r,
+          title: nextTitle,
+          description: updates.description !== undefined ? updates.description.trim() : r.description,
+        }
+      : r
+  );
+  const nextDraft: EditorDraftDocument = {
+    ...session.draft,
+    document: {
+      ...session.draft.document,
+      routes: nextRoutes,
+    },
+  };
+  const updatedSession = applyDraftChange(session, nextDraft);
+  return {
+    accepted: true,
+    session: updatedSession,
+    rejectionReason: null,
+    noticeMessage: `Updated screen '${nextTitle}'.`,
+  };
+}
+
+export function deleteRouteFromDraft(
+  session: PluginEditorSession,
+  routeId: string,
+  fallbackRouteId: string = 'main'
+): EditorMutationResult {
+  const currentRoutes = session.draft.document.routes ?? [
+    { routeId: 'main', title: 'Main Screen', description: 'Primary landing screen' },
+  ];
+  if (currentRoutes.length <= 1) {
+    return {
+      accepted: false,
+      session,
+      rejectionReason: 'Cannot delete the only remaining screen.',
+      noticeMessage: null,
+    };
+  }
+  if (!currentRoutes.some((r) => r.routeId === routeId)) {
+    return {
+      accepted: false,
+      session,
+      rejectionReason: `Screen route '${routeId}' does not exist.`,
+      noticeMessage: null,
+    };
+  }
+  const remainingRoutes = currentRoutes.filter((r) => r.routeId !== routeId);
+  const targetFallback = remainingRoutes.some((r) => r.routeId === fallbackRouteId)
+    ? fallbackRouteId
+    : remainingRoutes[0].routeId;
+
+  const nextNodes = session.draft.document.nodes.map((n) => {
+    let modified = false;
+    let nextNode = { ...n };
+    if (nextNode.routeId === routeId) {
+      nextNode.routeId = targetFallback;
+      modified = true;
+    }
+    if (nextNode.type === 'navigate_route' && nextNode.targetRouteId === routeId) {
+      nextNode.targetRouteId = targetFallback;
+      modified = true;
+    }
+    return modified ? nextNode : n;
+  });
+
+  const nextDraft: EditorDraftDocument = {
+    ...session.draft,
+    tier: remainingRoutes.length > 1 ? 2 : (session.draft.tier ?? 1),
+    document: {
+      ...session.draft.document,
+      routes: remainingRoutes,
+      nodes: nextNodes,
+    },
+  };
+  const updatedSession = applyDraftChange(session, nextDraft);
+  return {
+    accepted: true,
+    session: updatedSession,
+    rejectionReason: null,
+    noticeMessage: `Deleted screen '${routeId}'. Any assigned blocks were moved to '${targetFallback}'.`,
+  };
+}
+
+export function setNodeRoute(
+  session: PluginEditorSession,
+  nodeId: string,
+  routeId: string
+): EditorMutationResult {
+  const currentRoutes = session.draft.document.routes ?? [
+    { routeId: 'main', title: 'Main Screen', description: 'Primary landing screen' },
+  ];
+  if (!currentRoutes.some((r) => r.routeId === routeId)) {
+    return {
+      accepted: false,
+      session,
+      rejectionReason: `Unknown route '${routeId}'.`,
+      noticeMessage: null,
+    };
+  }
+  const targetNode = session.draft.document.nodes.find((n) => n.nodeId === nodeId);
+  if (!targetNode) {
+    return {
+      accepted: false,
+      session,
+      rejectionReason: `Block '${nodeId}' not found.`,
+      noticeMessage: null,
+    };
+  }
+  const nextNodes = session.draft.document.nodes.map((n) =>
+    n.nodeId === nodeId ? { ...n, routeId } : n
+  );
+  const nextDraft: EditorDraftDocument = {
+    ...session.draft,
+    document: {
+      ...session.draft.document,
+      nodes: nextNodes,
+    },
+  };
+  const updatedSession = applyDraftChange(session, nextDraft);
+  return {
+    accepted: true,
+    session: updatedSession,
+    rejectionReason: null,
+    noticeMessage: `Moved block '${targetNode.title}' to screen '${routeId}'.`,
+  };
+}
+
 export function undoEditorSession(session: PluginEditorSession): PluginEditorSession {
   if (session.undoStack.length === 0) return session;
   const prev = session.undoStack[session.undoStack.length - 1];
@@ -2267,6 +2673,10 @@ export function describeTemplateGoal(templateId: string): string {
       return 'Keep connected offline notes with [[WikiLink]] cross-links, clean search, and a rule-based key-point distiller.';
     case 'tpl_journal_hub':
       return 'A calm private multi-screen journal with prompt templates, personal tags, favorites, and offline search.';
+    case 'tpl_today_pulse_card':
+      return 'Contribute a safe Home Card displaying redacted daily progress counts and your next focus block window.';
+    case 'tpl_cedar_appearance_pack':
+      return 'Apply WCAG AA verified Cedar & Stone palettes, Editorial serif fonts, bounded motion, non-alarm chimes, and watch dial previews.';
     default:
       return 'Start from a safe offline layout and tailor the blocks to fit your daily routine.';
   }
@@ -2315,6 +2725,28 @@ export function describePermissionInPlainEnglish(capabilityId: string): string {
       return 'Matches Cairn’s active calm theme colors and readable contrast automatically.';
     case 'plugin.localComputation':
       return 'Runs buttons, forms, timers, and rule checks offline right inside this screen.';
+    case 'plugin.slot.contribute':
+      return 'Lets this add-on show an isolated card inside an opt-in screen slot like Home or Growth.';
+    case 'plugin.projection.todaySummary':
+      return 'Shows anonymous daily totals (habits done and energy mode) — never private notes or alarm times.';
+    case 'plugin.projection.timeBlockSummary':
+      return 'Shows anonymous time-block minute totals and next window — never private task notes.';
+    case 'plugin.command.queueSuggestion':
+      return 'Suggests a gentle practice or focus block you can review and approve with one tap.';
+    case 'plugin.command.openHostRoute':
+      return 'Lets an add-on button open an approved tab like Today or Time Blocking after you tap it.';
+    case 'plugin.appearance.themePack':
+      return 'Provides a WCAG-checked light and dark palette with automatic safe contrast rollback.';
+    case 'plugin.appearance.fontPack':
+      return 'Selects built-in local typography presets and readable text size scaling (no downloads).';
+    case 'plugin.appearance.motionPack':
+      return 'Adjusts subtle animation timing while always obeying reduced-motion accessibility.';
+    case 'plugin.media.audioPack':
+      return 'Plays soft mindfulness bells offline without touching your wake-up or reminder alarms.';
+    case 'plugin.media.ringtoneCatalog':
+      return 'Lets you preview and pick non-alarm focus chime cues with explicit confirmation.';
+    case 'plugin.appearance.watchCatalog':
+      return 'Shows offline watch-face and dial layout previews inside Appearance Studio.';
     default:
       return `Permission ${capabilityId} runs strictly offline inside the add-on sandbox.`;
   }

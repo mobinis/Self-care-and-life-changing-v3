@@ -6,9 +6,9 @@
 **Web & PWA Architecture:** React 19 / TypeScript / Vite / Tailwind CSS v4 (`Ink & Ember` palette)  
 **Native Android Architecture:** Pure Kotlin & Jetpack Compose in `native/` (Zero WebView, Zero Cordova/Capacitor in native builds)  
 **Database & Vault Versions:** Room `AppDatabase` v4, Portable JSON Vault `STORAGE_VERSION = 25`, Plugin Storage `cairn_plugins_v1`  
-**Active Milestone:** Phase 4 Complete on Disk (`Phase 4 Tier-2 Multi-Screen Big Hubs`)  
-**Current Active Task:** Phase 5 Preparation (`Host Extension Surfaces & S13 UI Parity`)  
-**Date of Record:** 2026-12-07  
+**Active Milestone:** Transformation Phase 5 Complete on Web & Disk (`Multi-Screen Route Manager & Tier-2 Visual Authoring UI`)  
+**Current Active Task:** Transformation Phase 6 Preparation (`Safe Host Contributions — Redacted Projections & Confirmed Command Broker`)  
+**Date of Record:** 2026-12-10  
 **Design Authority:** Ink & Ember (`#F6F5F2` paper, `#151515` ink, `#E4572E` ember; zero-pill discipline, 48dp minimum touch targets)  
 
 ---
@@ -17,7 +17,7 @@
 
 Cairn is a privacy-first, offline behavioral companion uniting habit automaticity, structured time-blocking, calisthenics progression, emotional resilience, spaced repetition, reflective journaling, and an isolated declarative plugin platform into a single cohesive architecture.
 
-All core operational systems, Time Blocking Slices 1 & 2, and Declarative Plugin Platform Phases 1 through 4d are **COMPLETE ON DISK and statically verified**. Web tests pass 348/348, alarm safety lock is 7/7 byte-identical, and native contract test suites cover all 77 contract cases. Native APK compilation and physical device testing remain gated on external CI/hardware runner availability (`[D-001]`).
+All core operational systems, Time Blocking Slices 1 & 2, and Plugin Transformation Phases 1 through 5 (including Drag & Drop + Outline parity, 15-entry version history, crash recovery, Multi-Screen Route Manager, and Tier-2 visual authoring UI) are **COMPLETE on Web & `COMPLETE_ON_DISK` on Native**. Web tests pass `367/367` across `50` suites, alarm safety lock is `7/7`, and native contract test suites cover cases `#1–#85`. Native APK compilation and physical device testing remain `BLOCKED` / `NOT_RUN` pending user-approved JDK 17 + Android SDK provisioning (`[D-001]`).
 
 ---
 

@@ -34,6 +34,8 @@ import { restoreBundledMediaAssets } from '../utils/backupMediaPortability';
 import { FrictionReason, FrictionLogEntry } from '../types';
 import { DateUtils } from '../utils/dateUtils';
 import { ThemePersonalizationManager } from '../components/settings/ThemePersonalizationManager';
+import { IsolatedPluginSlotSection } from '../components/plugins/IsolatedPluginSlotSection';
+import { AppearanceMediaStudioPanel } from '../components/plugins/AppearanceMediaStudioPanel';
 
 type SettingsTab = 'profile' | 'resilience' | 'appearance' | 'notifications' | 'data' | 'about';
 
@@ -508,8 +510,14 @@ export const SettingsScreen: React.FC = () => {
 
       {/* SUB-TAB 3: APPEARANCE & EXPERIENCE */}
       {activeSubTab === 'appearance' && (
-        <ThemePersonalizationManager />
+        <div className="space-y-4">
+          <ThemePersonalizationManager />
+          <AppearanceMediaStudioPanel />
+        </div>
       )}
+
+      {/* Phase 6 Tier-3 Error-Isolated Settings Slot */}
+      <IsolatedPluginSlotSection slotId="settings.section" />
 
       {/* SUB-TAB 4: NOTIFICATIONS & NATIVE ALARMS */}
       {activeSubTab === 'notifications' && (

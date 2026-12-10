@@ -137,24 +137,33 @@ import com.selfcarehero.nativeapp.plugins.EditorDraftDocument
 import com.selfcarehero.nativeapp.plugins.EditorRecoverySnapshot
 import com.selfcarehero.nativeapp.plugins.ExportContextOptions
 import com.selfcarehero.nativeapp.plugins.ExportContextPreview
+import com.selfcarehero.nativeapp.plugins.FederatedPluginSearchHit
+import com.selfcarehero.nativeapp.plugins.HostAppearanceSelection
+import com.selfcarehero.nativeapp.plugins.HostCommandBroker
+import com.selfcarehero.nativeapp.plugins.HostCommandProposal
 import com.selfcarehero.nativeapp.plugins.HostCompatibilityProfile
 import com.selfcarehero.nativeapp.plugins.HostRouteDescriptor
+import com.selfcarehero.nativeapp.plugins.HostSlotContributionItem
 import com.selfcarehero.nativeapp.plugins.InstalledPluginRecord
 import com.selfcarehero.nativeapp.plugins.IsolatedPluginStore
 import com.selfcarehero.nativeapp.plugins.OrphanedPluginDataSummary
 import com.selfcarehero.nativeapp.plugins.PluginActionExecutionContext
 import com.selfcarehero.nativeapp.plugins.PluginActivationOutcome
+import com.selfcarehero.nativeapp.plugins.PluginAppearanceAndMediaEngine
 import com.selfcarehero.nativeapp.plugins.PluginCapability
 import com.selfcarehero.nativeapp.plugins.PluginCapabilityBroker
 import com.selfcarehero.nativeapp.plugins.PluginCryptoAndPath
 import com.selfcarehero.nativeapp.plugins.PluginDraftImporter
 import com.selfcarehero.nativeapp.plugins.PluginEditorSession
 import com.selfcarehero.nativeapp.plugins.PluginExportContextGenerator
+import com.selfcarehero.nativeapp.plugins.PluginFontPack
+import com.selfcarehero.nativeapp.plugins.PluginHostContributionsEngine
 import com.selfcarehero.nativeapp.plugins.PluginImporter
 import com.selfcarehero.nativeapp.plugins.PluginInstanceState
 import com.selfcarehero.nativeapp.plugins.PluginInterpreter
 import com.selfcarehero.nativeapp.plugins.PluginLifecycleManager
 import com.selfcarehero.nativeapp.plugins.PluginLifecycleState
+import com.selfcarehero.nativeapp.plugins.PluginMotionPack
 import com.selfcarehero.nativeapp.plugins.PluginNodeDef
 import com.selfcarehero.nativeapp.plugins.PluginNodeType
 import com.selfcarehero.nativeapp.plugins.PluginPackageBundle
@@ -164,10 +173,12 @@ import com.selfcarehero.nativeapp.plugins.PluginRenderResult
 import com.selfcarehero.nativeapp.plugins.PluginScreenRouteDef
 import com.selfcarehero.nativeapp.plugins.PluginSimulationPreset
 import com.selfcarehero.nativeapp.plugins.PluginSimulationReport
+import com.selfcarehero.nativeapp.plugins.PluginSlotId
 import com.selfcarehero.nativeapp.plugins.PluginSlotRenderer
 import com.selfcarehero.nativeapp.plugins.PluginSlotUiState
 import com.selfcarehero.nativeapp.plugins.PluginStarterTemplate
 import com.selfcarehero.nativeapp.plugins.PluginTextSanitizer
+import com.selfcarehero.nativeapp.plugins.PluginThemePack
 import com.selfcarehero.nativeapp.plugins.PluginValidationIssue
 import com.selfcarehero.nativeapp.plugins.PluginValidationReport
 import com.selfcarehero.nativeapp.plugins.PluginVariableDef
@@ -176,8 +187,13 @@ import com.selfcarehero.nativeapp.plugins.PluginVisualEditorEngine
 import com.selfcarehero.nativeapp.plugins.PluginWikiLinkEngine
 import com.selfcarehero.nativeapp.plugins.PreExportGateReport
 import com.selfcarehero.nativeapp.plugins.RelinkValidationReport
+import com.selfcarehero.nativeapp.plugins.ResolvedMotionRuntime
 import com.selfcarehero.nativeapp.plugins.StagedDataImportPreview
+import com.selfcarehero.nativeapp.plugins.ThemePackAuditReport
+import com.selfcarehero.nativeapp.plugins.TimeBlockSummaryProjection
+import com.selfcarehero.nativeapp.plugins.TodaySummaryProjection
 import com.selfcarehero.nativeapp.plugins.UninstallDataPolicy
+import com.selfcarehero.nativeapp.plugins.WatchDialPreset
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -376,6 +392,7 @@ class SanctuaryViewModel(
     private val pluginIoDispatcher = Dispatchers.IO.limitedParallelism(1)
     val pluginStore = IsolatedPluginStore(application.filesDir)
     val hostCompatibilityProfile = HostCompatibilityProfile()
+    val hostCommandBroker = HostCommandBroker()
 
     private val _pluginRegistry = MutableStateFlow<List<InstalledPluginRecord>>(emptyList())
     val pluginRegistry: StateFlow<List<InstalledPluginRecord>> = _pluginRegistry.asStateFlow()
@@ -394,6 +411,63 @@ class SanctuaryViewModel(
 
     private val _todayPluginSlotItems = MutableStateFlow<List<Pair<InstalledPluginRecord, PluginRenderResult>>>(emptyList())
     val todayPluginSlotItems: StateFlow<List<Pair<InstalledPluginRecord, PluginRenderResult>>> = _todayPluginSlotItems.asStateFlow()
+
+    // Phase 6: Safe Host Contributions, Projections, Federated Search & Brokered Proposals
+    private val _todaySlotContributions = MutableStateFlow<List<HostSlotContributionItem>>(emptyList())
+    val todaySlotContributions: StateFlow<List<HostSlotContributionItem>> = _todaySlotContributions.asStateFlow()
+
+    private val _quickActionSlotContributions = MutableStateFlow<List<HostSlotContributionItem>>(emptyList())
+    val quickActionSlotContributions: StateFlow<List<HostSlotContributionItem>> = _quickActionSlotContributions.asStateFlow()
+
+    private val _growthSlotContributions = MutableStateFlow<List<HostSlotContributionItem>>(emptyList())
+    val growthSlotContributions: StateFlow<List<HostSlotContributionItem>> = _growthSlotContributions.asStateFlow()
+
+    private val _systemsSlotContributions = MutableStateFlow<List<HostSlotContributionItem>>(emptyList())
+    val systemsSlotContributions: StateFlow<List<HostSlotContributionItem>> = _systemsSlotContributions.asStateFlow()
+
+    private val _insightsSlotContributions = MutableStateFlow<List<HostSlotContributionItem>>(emptyList())
+    val insightsSlotContributions: StateFlow<List<HostSlotContributionItem>> = _insightsSlotContributions.asStateFlow()
+
+    private val _timeBlockSlotContributions = MutableStateFlow<List<HostSlotContributionItem>>(emptyList())
+    val timeBlockSlotContributions: StateFlow<List<HostSlotContributionItem>> = _timeBlockSlotContributions.asStateFlow()
+
+    private val _settingsSlotContributions = MutableStateFlow<List<HostSlotContributionItem>>(emptyList())
+    val settingsSlotContributions: StateFlow<List<HostSlotContributionItem>> = _settingsSlotContributions.asStateFlow()
+
+    private val _searchProviderCount = MutableStateFlow(0)
+    val searchProviderCount: StateFlow<Int> = _searchProviderCount.asStateFlow()
+
+    private val _pendingHostCommandProposals = MutableStateFlow<List<HostCommandProposal>>(emptyList())
+    val pendingHostCommandProposals: StateFlow<List<HostCommandProposal>> = _pendingHostCommandProposals.asStateFlow()
+
+    private val _federatedSearchQuery = MutableStateFlow("")
+    val federatedSearchQuery: StateFlow<String> = _federatedSearchQuery.asStateFlow()
+
+    private val _federatedSearchHits = MutableStateFlow<List<FederatedPluginSearchHit>>(emptyList())
+    val federatedSearchHits: StateFlow<List<FederatedPluginSearchHit>> = _federatedSearchHits.asStateFlow()
+
+    // Phase 7: Declarative Appearance & Media Extensions
+    private val _activeAppearanceSelection = MutableStateFlow(HostAppearanceSelection())
+    val activeAppearanceSelection: StateFlow<HostAppearanceSelection> = _activeAppearanceSelection.asStateFlow()
+
+    private val _lastThemeAuditReport = MutableStateFlow<ThemePackAuditReport?>(
+        PluginAppearanceAndMediaEngine.auditAndApplyThemePack(PluginAppearanceAndMediaEngine.BUILTIN_THEME_PACKS.first())
+    )
+    val lastThemeAuditReport: StateFlow<ThemePackAuditReport?> = _lastThemeAuditReport.asStateFlow()
+
+    private val _activeThemePack = MutableStateFlow(PluginAppearanceAndMediaEngine.BUILTIN_THEME_PACKS.first())
+    val activeThemePack: StateFlow<PluginThemePack> = _activeThemePack.asStateFlow()
+
+    private val _resolvedFontScale = MutableStateFlow(1.0)
+    val resolvedFontScale: StateFlow<Double> = _resolvedFontScale.asStateFlow()
+
+    private val _resolvedMotionRuntime = MutableStateFlow(
+        PluginAppearanceAndMediaEngine.resolveEffectiveMotion(PluginAppearanceAndMediaEngine.BUILTIN_MOTION_PACKS[1], hostReducedMotion = false)
+    )
+    val resolvedMotionRuntime: StateFlow<ResolvedMotionRuntime> = _resolvedMotionRuntime.asStateFlow()
+
+    private val _lastRingtoneStatusMessage = MutableStateFlow("Non-alarm cue media isolated from phone alarms.")
+    val lastRingtoneStatusMessage: StateFlow<String> = _lastRingtoneStatusMessage.asStateFlow()
 
     private val _pendingStagedPluginReport = MutableStateFlow<PluginValidationReport?>(null)
     val pendingStagedPluginReport: StateFlow<PluginValidationReport?> = _pendingStagedPluginReport.asStateFlow()
@@ -4367,8 +4441,83 @@ class SanctuaryViewModel(
         _orphanedPluginData.value = pluginStore.scanOrphanedData()
         _pluginDrafts.value = pluginStore.listEditorDrafts()
 
-        // Single host-owned UI slot is approved.plugin.detail (Today slot remains clean).
-        _todayPluginSlotItems.value = emptyList()
+        // Phase 6: Build strictly redacted host projections & evaluate opt-in Tier-3 slots
+        val currentAppState = appState.value
+        val todayIso = DateTimeUtils.todayStr()
+        val nowCalendar = java.util.Calendar.getInstance()
+        val nowMins = nowCalendar.get(java.util.Calendar.HOUR_OF_DAY) * 60 + nowCalendar.get(java.util.Calendar.MINUTE)
+        val todayProj = PluginHostContributionsEngine.buildRedactedTodaySummaryProjection(currentAppState, todayIso, nowMins)
+        val timeBlockProj = PluginHostContributionsEngine.buildRedactedTimeBlockSummaryProjection(currentAppState.timeBlocks, todayIso, nowMins)
+
+        val homeContributions = PluginHostContributionsEngine.getSlotContributions(
+            store = pluginStore,
+            slotId = PluginSlotId.HOME_CARD.id,
+            todayProj = todayProj,
+            timeBlockProj = timeBlockProj,
+            hostProfile = hostCompatibilityProfile
+        )
+        _todaySlotContributions.value = homeContributions
+        _todayPluginSlotItems.value = homeContributions.map { it.record to it.renderResult }
+        _quickActionSlotContributions.value = PluginHostContributionsEngine.getSlotContributions(
+            store = pluginStore,
+            slotId = PluginSlotId.QUICK_ACTION.id,
+            todayProj = todayProj,
+            timeBlockProj = timeBlockProj,
+            hostProfile = hostCompatibilityProfile
+        )
+        _growthSlotContributions.value = PluginHostContributionsEngine.getSlotContributions(
+            store = pluginStore,
+            slotId = PluginSlotId.GROWTH_HUB.id,
+            todayProj = todayProj,
+            timeBlockProj = timeBlockProj,
+            hostProfile = hostCompatibilityProfile
+        )
+        _systemsSlotContributions.value = PluginHostContributionsEngine.getSlotContributions(
+            store = pluginStore,
+            slotId = PluginSlotId.SYSTEMS_SPECIALIST_HUB.id,
+            todayProj = todayProj,
+            timeBlockProj = timeBlockProj,
+            hostProfile = hostCompatibilityProfile
+        )
+        _insightsSlotContributions.value = PluginHostContributionsEngine.getSlotContributions(
+            store = pluginStore,
+            slotId = PluginSlotId.INSIGHTS_TOOL.id,
+            todayProj = todayProj,
+            timeBlockProj = timeBlockProj,
+            hostProfile = hostCompatibilityProfile
+        )
+        _timeBlockSlotContributions.value = PluginHostContributionsEngine.getSlotContributions(
+            store = pluginStore,
+            slotId = PluginSlotId.TIME_BLOCK_COMPANION.id,
+            todayProj = todayProj,
+            timeBlockProj = timeBlockProj,
+            hostProfile = hostCompatibilityProfile
+        )
+        _settingsSlotContributions.value = PluginHostContributionsEngine.getSlotContributions(
+            store = pluginStore,
+            slotId = PluginSlotId.SETTINGS_SECTION.id,
+            todayProj = todayProj,
+            timeBlockProj = timeBlockProj,
+            hostProfile = hostCompatibilityProfile
+        )
+        _searchProviderCount.value = PluginHostContributionsEngine.getSlotContributions(
+            store = pluginStore,
+            slotId = PluginSlotId.SEARCH_PROVIDER.id,
+            todayProj = todayProj,
+            timeBlockProj = timeBlockProj,
+            hostProfile = hostCompatibilityProfile
+        ).size
+
+        _pendingHostCommandProposals.value = hostCommandBroker.listPendingProposals()
+        val currentQuery = _federatedSearchQuery.value.trim()
+        _federatedSearchHits.value = if (currentQuery.isNotBlank()) {
+            PluginHostContributionsEngine.queryFederatedPluginSearch(pluginStore, currentQuery)
+        } else {
+            emptyList()
+        }
+
+        // Phase 7: Restore & audit persisted appearance selection
+        syncAppearanceStateFromSelection(pluginStore.loadAppearanceSelection(), persistToDisk = false)
 
         val selId = _selectedPluginId.value
         val selRec = if (!selId.isNullOrBlank()) records.firstOrNull { it.pluginId == selId } else null
@@ -5149,7 +5298,7 @@ class SanctuaryViewModel(
     ) {
         val sess = _pluginEditorSession.value
         val cur = sess.draft
-        val nextTier = tier?.coerceIn(1, 2) ?: cur.tier
+        val nextTier = tier?.coerceIn(1, 4) ?: cur.tier
         val nextDoc = if (nextTier >= 2 && cur.document.routes.isEmpty()) {
             val defaultRouteId = cur.document.nodes.firstOrNull()?.routeId?.ifBlank { "overview" } ?: "overview"
             cur.document.copy(
@@ -5182,6 +5331,11 @@ class SanctuaryViewModel(
         updateEditorDraftMetadata(tier = tier)
     }
 
+    fun toggleEditorTargetSlot(slotId: String) {
+        val next = PluginVisualEditorEngine.toggleDraftTargetSlot(_pluginEditorSession.value, slotId)
+        commitEditorSession(next)
+    }
+
     fun setEditorCanvasMode(mode: EditorCanvasMode) {
         commitEditorSession(_pluginEditorSession.value.copy(mode = mode), clearGateReport = false)
     }
@@ -5193,7 +5347,7 @@ class SanctuaryViewModel(
         )
     }
 
-    fun selectEditorNode(nodeId: String) {
+    fun selectEditorNode(nodeId: String?) {
         commitEditorSession(_pluginEditorSession.value.copy(selectedNodeId = nodeId), clearGateReport = false)
     }
 
@@ -5212,21 +5366,23 @@ class SanctuaryViewModel(
         )
     }
 
-    fun addEditorPaletteItem(item: PluginPaletteItem) {
-        insertEditorPaletteItemRelative(item, null, BuilderDropPlacement.AFTER)
+    fun addEditorPaletteItem(item: PluginPaletteItem, activeRouteId: String? = null) {
+        insertEditorPaletteItemRelative(item, null, BuilderDropPlacement.AFTER, activeRouteId)
     }
 
     fun insertEditorPaletteItemRelative(
         item: PluginPaletteItem,
         targetNodeId: String?,
-        placement: BuilderDropPlacement
+        placement: BuilderDropPlacement,
+        activeRouteId: String? = null
     ) {
         val res = PluginVisualBuilderEngine.insertNodeFromPaletteRelative(
             session = _pluginEditorSession.value,
             item = item,
             targetNodeId = targetNodeId,
             placement = placement,
-            hostProfile = hostCompatibilityProfile
+            hostProfile = hostCompatibilityProfile,
+            activeRouteId = activeRouteId
         )
         if (!res.accepted) {
             val msg = res.rejectionReason ?: "Drop rejected"
@@ -5237,8 +5393,8 @@ class SanctuaryViewModel(
         }
     }
 
-    fun addEditorChildNode(containerId: String, item: PluginPaletteItem) {
-        insertEditorPaletteItemRelative(item, containerId, BuilderDropPlacement.INSIDE)
+    fun addEditorChildNode(containerId: String, item: PluginPaletteItem, activeRouteId: String? = null) {
+        insertEditorPaletteItemRelative(item, containerId, BuilderDropPlacement.INSIDE, activeRouteId)
     }
 
     fun moveEditorNodeRelative(
@@ -5381,6 +5537,37 @@ class SanctuaryViewModel(
 
     fun disconnectEditorEdge(edgeId: String) {
         commitEditorSession(PluginVisualEditorEngine.disconnectEdge(_pluginEditorSession.value, edgeId))
+    }
+
+    fun addEditorRoute(routeId: String, title: String, description: String = "") {
+        val (nextDraft, err) = PluginVisualBuilderEngine.addRouteToDraft(_pluginEditorSession.value.draft, routeId, title, description)
+        if (err != null) {
+            _pluginEditorSession.value = _pluginEditorSession.value.copy(lastActionNotice = err)
+            showToast(err)
+        } else {
+            val nextSess = PluginVisualEditorEngine.applyDraftChange(_pluginEditorSession.value, nextDraft)
+            commitEditorSession(nextSess.copy(lastActionNotice = "Added sub-screen '$title' ($routeId)"))
+            showToast("Added screen '$title'")
+        }
+    }
+
+    fun updateEditorRoute(routeId: String, title: String, description: String = "") {
+        val nextDraft = PluginVisualBuilderEngine.updateRouteInDraft(_pluginEditorSession.value.draft, routeId, title, description)
+        val nextSess = PluginVisualEditorEngine.applyDraftChange(_pluginEditorSession.value, nextDraft)
+        commitEditorSession(nextSess.copy(lastActionNotice = "Updated screen '$title'"))
+    }
+
+    fun deleteEditorRoute(routeId: String, fallbackRouteId: String = "main") {
+        val nextDraft = PluginVisualBuilderEngine.deleteRouteFromDraft(_pluginEditorSession.value.draft, routeId, fallbackRouteId)
+        val nextSess = PluginVisualEditorEngine.applyDraftChange(_pluginEditorSession.value, nextDraft)
+        commitEditorSession(nextSess.copy(lastActionNotice = "Deleted screen '$routeId'"))
+        showToast("Deleted screen '$routeId'")
+    }
+
+    fun setEditorNodeRoute(nodeId: String, routeId: String) {
+        val nextDraft = PluginVisualBuilderEngine.setNodeRoute(_pluginEditorSession.value.draft, nodeId, routeId)
+        val nextSess = PluginVisualEditorEngine.applyDraftChange(_pluginEditorSession.value, nextDraft)
+        commitEditorSession(nextSess.copy(lastActionNotice = "Moved block to screen '$routeId'"))
     }
 
     fun undoEditor() {
@@ -5808,5 +5995,207 @@ class SanctuaryViewModel(
 
     fun dismissAiDraftPreview() {
         _pendingAiDraftPreview.value = null
+    }
+
+    // === PHASE 6: HOST CONTRIBUTIONS, FEDERATED SEARCH & CONFIRMED COMMAND BROKER ===
+
+    fun stageHostCommandProposal(
+        pluginId: String,
+        approvedCapabilities: List<String>,
+        commandType: String,
+        title: String,
+        summary: String,
+        targetRoute: String? = null,
+        suggestionKind: String? = null,
+        suggestionDurationMin: Int? = null
+    ) {
+        val outcome = hostCommandBroker.stageCommandProposal(
+            pluginId = pluginId,
+            approvedCapabilities = approvedCapabilities,
+            commandType = commandType,
+            title = title,
+            summary = summary,
+            targetRoute = targetRoute,
+            suggestionKind = suggestionKind,
+            suggestionDurationMin = suggestionDurationMin
+        )
+        _pendingHostCommandProposals.value = hostCommandBroker.listPendingProposals()
+        showToast(outcome.message)
+    }
+
+    fun confirmHostCommandProposal(
+        proposalId: String,
+        confirmed: Boolean,
+        onNavigateRoute: (SanctuaryRoute) -> Unit = {}
+    ) {
+        val outcome = hostCommandBroker.confirmProposal(proposalId, confirmed)
+        _pendingHostCommandProposals.value = hostCommandBroker.listPendingProposals()
+        if (outcome.ok && outcome.proposal != null) {
+            val prop = outcome.proposal
+            if (prop.commandType == "open_host_route" && !prop.targetRoute.isNullOrBlank()) {
+                val target = SanctuaryRoute.entries.firstOrNull { it.route == prop.targetRoute }
+                if (target != null) {
+                    onNavigateRoute(target)
+                }
+            } else if (prop.commandType == "queue_suggestion") {
+                openQuickAdd()
+            }
+        }
+        showToast(outcome.message)
+    }
+
+    fun runFederatedPluginSearch(query: String) {
+        _federatedSearchQuery.value = query
+        viewModelScope.launch(pluginIoDispatcher) {
+            _federatedSearchHits.value = if (query.isBlank()) {
+                emptyList()
+            } else {
+                PluginHostContributionsEngine.queryFederatedPluginSearch(pluginStore, query)
+            }
+        }
+    }
+
+    // === PHASE 7: APPEARANCE & MEDIA EXTENSIONS ===
+
+    private fun syncAppearanceStateFromSelection(
+        selection: HostAppearanceSelection,
+        persistToDisk: Boolean
+    ) {
+        val themePack = PluginAppearanceAndMediaEngine.BUILTIN_THEME_PACKS
+            .firstOrNull { it.packId == selection.themePackId }
+            ?: PluginAppearanceAndMediaEngine.BUILTIN_THEME_PACKS.first()
+        val audit = PluginAppearanceAndMediaEngine.auditAndApplyThemePack(themePack)
+        val fontPack = PluginAppearanceAndMediaEngine.BUILTIN_FONT_PACKS
+            .firstOrNull { it.packId == selection.fontPackId }
+            ?: PluginAppearanceAndMediaEngine.BUILTIN_FONT_PACKS.first()
+        val fontCheck = PluginAppearanceAndMediaEngine.validateFontPack(
+            fontPack.copy(scaleFactor = selection.fontScaleOverride)
+        )
+        val motionPack = PluginAppearanceAndMediaEngine.BUILTIN_MOTION_PACKS
+            .firstOrNull { it.packId == selection.motionPackId }
+            ?: PluginAppearanceAndMediaEngine.BUILTIN_MOTION_PACKS[1]
+        val motionRuntime = PluginAppearanceAndMediaEngine.resolveEffectiveMotion(
+            pack = motionPack,
+            hostReducedMotion = selection.reducedMotionEnabled
+        )
+
+        val resolvedSelection = selection.copy(
+            themePackId = audit.effectivePack.packId,
+            fontPackId = fontCheck.normalizedPack.packId,
+            fontScaleOverride = fontCheck.normalizedPack.scaleFactor
+        )
+        _activeAppearanceSelection.value = resolvedSelection
+        _lastThemeAuditReport.value = audit
+        _activeThemePack.value = audit.effectivePack
+        _resolvedFontScale.value = fontCheck.normalizedPack.scaleFactor
+        _resolvedMotionRuntime.value = motionRuntime
+        if (persistToDisk) {
+            viewModelScope.launch(pluginIoDispatcher) {
+                pluginStore.saveAppearanceSelection(resolvedSelection)
+            }
+        }
+    }
+
+    fun selectThemePack(packId: String) {
+        val next = _activeAppearanceSelection.value.copy(themePackId = packId)
+        syncAppearanceStateFromSelection(next, persistToDisk = true)
+        showToast("Applied theme pack: ${_activeThemePack.value.name}")
+    }
+
+    fun runContrastRollbackSelfTest(testLowContrast: Boolean = true) {
+        val base = _activeThemePack.value
+        val candidate = if (testLowContrast) {
+            base.copy(
+                light = base.light.copy(
+                    surface = "#D9D7D0",
+                    text = "#B8B5AD"
+                )
+            )
+        } else {
+            base
+        }
+        val audit = PluginAppearanceAndMediaEngine.auditAndApplyThemePack(candidate)
+        _lastThemeAuditReport.value = audit
+        _activeThemePack.value = audit.effectivePack
+        if (audit.rolledBackToDefault) {
+            val next = _activeAppearanceSelection.value.copy(themePackId = audit.effectivePack.packId)
+            _activeAppearanceSelection.value = next
+            viewModelScope.launch(pluginIoDispatcher) { pluginStore.saveAppearanceSelection(next) }
+            showToast("Unreadable contrast rejected — auto-rolled back to Ink & Ember safe default")
+        } else {
+            showToast("Contrast verified WCAG AA (>= 4.5:1)")
+        }
+    }
+
+    fun selectFontPack(packId: String) {
+        val fp = PluginAppearanceAndMediaEngine.BUILTIN_FONT_PACKS.firstOrNull { it.packId == packId } ?: return
+        val next = _activeAppearanceSelection.value.copy(
+            fontPackId = fp.packId,
+            fontScaleOverride = fp.scaleFactor
+        )
+        syncAppearanceStateFromSelection(next, persistToDisk = true)
+        showToast("Applied font pack: ${fp.name}")
+    }
+
+    fun updateFontScale(scale: Double) {
+        val clamped = scale.coerceIn(0.9, 2.0)
+        val next = _activeAppearanceSelection.value.copy(fontScaleOverride = clamped)
+        syncAppearanceStateFromSelection(next, persistToDisk = true)
+    }
+
+    fun selectMotionPack(packId: String) {
+        val next = _activeAppearanceSelection.value.copy(motionPackId = packId)
+        syncAppearanceStateFromSelection(next, persistToDisk = true)
+    }
+
+    fun toggleReducedMotion(enabled: Boolean) {
+        val next = _activeAppearanceSelection.value.copy(reducedMotionEnabled = enabled)
+        syncAppearanceStateFromSelection(next, persistToDisk = true)
+    }
+
+    fun previewMindfulnessTone(toneId: String) {
+        val tone = PluginAppearanceAndMediaEngine.BUILTIN_AUDIO_PACK.tones
+            .firstOrNull { it.toneId == toneId } ?: return
+        viewModelScope.launch(Dispatchers.Default) {
+            val played = PluginAppearanceAndMediaEngine.previewAudioToneSafe(tone)
+            _lastRingtoneStatusMessage.value = if (played) {
+                "Previewed '${tone.label}' safely via USAGE_MEDIA (alarm channels untouched)."
+            } else {
+                "Verified '${tone.label}' spec offline (${tone.frequenciesHz.joinToString("/")} Hz · ${tone.channelIsolation})."
+            }
+            showToast(_lastRingtoneStatusMessage.value)
+        }
+    }
+
+    fun assignMindfulnessCue(toneId: String, isAlarmChannelTarget: Boolean = false) {
+        val tone = PluginAppearanceAndMediaEngine.BUILTIN_AUDIO_PACK.tones
+            .firstOrNull { it.toneId == toneId } ?: return
+        val outcome = PluginAppearanceAndMediaEngine.requestGuardedRingtoneAssignment(
+            tone = tone,
+            userConfirmed = true,
+            isAlarmChannelTarget = isAlarmChannelTarget
+        )
+        _lastRingtoneStatusMessage.value = outcome.message
+        if (outcome.ok && !outcome.assignedToneId.isNullOrBlank()) {
+            val next = _activeAppearanceSelection.value.copy(mindfulnessCueToneId = outcome.assignedToneId)
+            syncAppearanceStateFromSelection(next, persistToDisk = true)
+        }
+        showToast(outcome.message)
+    }
+
+    fun selectWatchDialPreview(dialId: String) {
+        val next = _activeAppearanceSelection.value.copy(selectedWatchDialId = dialId)
+        syncAppearanceStateFromSelection(next, persistToDisk = true)
+        val dial = PluginAppearanceAndMediaEngine.BUILTIN_WATCH_DIAL_CATALOG.firstOrNull { it.dialId == dialId }
+        if (dial != null) {
+            showToast("Selected preview dial: ${dial.name}")
+        }
+    }
+
+    fun resetAppearanceDefaults() {
+        val defaults = HostAppearanceSelection()
+        syncAppearanceStateFromSelection(defaults, persistToDisk = true)
+        _lastRingtoneStatusMessage.value = "Reset to verified Ink & Ember Classic defaults."
+        showToast("Appearance & media packs reset to defaults")
     }
 }

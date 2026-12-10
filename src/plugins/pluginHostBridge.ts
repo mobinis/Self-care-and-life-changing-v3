@@ -1,4 +1,5 @@
 import { executePluginNodeAction, renderPluginDocument } from './pluginInterpreter';
+import { HostCommandBroker } from './pluginHostContributions';
 import {
   createHostCompatibilityProfile,
   type HostCompatibilityProfile,
@@ -12,12 +13,20 @@ import {
 import { IsolatedPluginStore } from './pluginStorage';
 
 let sharedPluginStore: IsolatedPluginStore | null = null;
+let sharedCommandBroker: HostCommandBroker | null = null;
 
 export function getSharedPluginStore(): IsolatedPluginStore {
   if (!sharedPluginStore) {
     sharedPluginStore = new IsolatedPluginStore();
   }
   return sharedPluginStore;
+}
+
+export function getSharedHostCommandBroker(): HostCommandBroker {
+  if (!sharedCommandBroker) {
+    sharedCommandBroker = new HostCommandBroker();
+  }
+  return sharedCommandBroker;
 }
 
 export interface TodayPluginSlotItem {

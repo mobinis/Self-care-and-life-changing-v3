@@ -11,14 +11,55 @@ export type PluginLifecycleState =
   | 'removed'
   | 'uninstalled';
 
-export const APPROVED_PLUGIN_SLOTS = ['approved.plugin.detail'] as const;
+export const CORE_PLUGIN_SLOTS = ['approved.plugin.detail'] as const;
+
+export const TIER3_CONTRIBUTION_SLOTS = [
+  'home.card',
+  'quick.action',
+  'growth.hub',
+  'systems.specialist_hub',
+  'insights.tool',
+  'time_block.companion',
+  'settings.section',
+  'search.provider',
+] as const;
+
+export type Tier3ContributionSlotId = (typeof TIER3_CONTRIBUTION_SLOTS)[number];
+
+export const APPROVED_PLUGIN_SLOTS = [
+  ...CORE_PLUGIN_SLOTS,
+  ...TIER3_CONTRIBUTION_SLOTS,
+] as const;
 export type PluginSlotId = (typeof APPROVED_PLUGIN_SLOTS)[number];
 
-export const ALLOWED_PLUGIN_CAPABILITIES = [
+export const CORE_PLUGIN_CAPABILITIES = [
   'plugin.metadata',
   'plugin.storage',
   'plugin.themeTokens',
   'plugin.localComputation',
+] as const;
+
+export const TIER3_PLUGIN_CAPABILITIES = [
+  'plugin.slot.contribute',
+  'plugin.projection.todaySummary',
+  'plugin.projection.timeBlockSummary',
+  'plugin.command.queueSuggestion',
+  'plugin.command.openHostRoute',
+] as const;
+
+export const TIER4_PLUGIN_CAPABILITIES = [
+  'plugin.appearance.themePack',
+  'plugin.appearance.fontPack',
+  'plugin.appearance.motionPack',
+  'plugin.media.audioPack',
+  'plugin.media.ringtoneCatalog',
+  'plugin.appearance.watchCatalog',
+] as const;
+
+export const ALLOWED_PLUGIN_CAPABILITIES = [
+  ...CORE_PLUGIN_CAPABILITIES,
+  ...TIER3_PLUGIN_CAPABILITIES,
+  ...TIER4_PLUGIN_CAPABILITIES,
 ] as const;
 
 export type PluginCapabilityId = (typeof ALLOWED_PLUGIN_CAPABILITIES)[number];
@@ -199,7 +240,7 @@ export function quotasForTier(
   tier: number,
   baseQuotas: PluginQuotas = DEFAULT_PLUGIN_QUOTAS
 ): PluginQuotas {
-  if (tier === 2) {
+  if (tier >= 2) {
     return {
       ...baseQuotas,
       maxPackageBytes: baseQuotas.maxTier2PackageBytes,
@@ -318,7 +359,255 @@ export const PLUGIN_CAPABILITY_REGISTRY: Record<PluginCapabilityId, PluginCapabi
     description: 'Run deterministic form validation, enum checks, idempotency deduplication, and local variable updates offline.',
     tier: 0,
   },
+  'plugin.slot.contribute': {
+    id: 'plugin.slot.contribute',
+    title: 'Host Contribution Slots',
+    description: 'Render bounded, error-isolated declarative cards inside opt-in Today, Growth, Systems, Time Blocking, Insights, Settings, or Search slots.',
+    tier: 3,
+  },
+  'plugin.projection.todaySummary': {
+    id: 'plugin.projection.todaySummary',
+    title: 'Redacted Today Summary Projection',
+    description: 'Read strictly redacted daily counts (done/open tasks, energy tier, active systems) with zero personal notes or PINs.',
+    tier: 3,
+  },
+  'plugin.projection.timeBlockSummary': {
+    id: 'plugin.projection.timeBlockSummary',
+    title: 'Redacted Time-Block Summary Projection',
+    description: 'Read strictly redacted daily planned/completed minutes and next block window with zero private task notes.',
+    tier: 3,
+  },
+  'plugin.command.queueSuggestion': {
+    id: 'plugin.command.queueSuggestion',
+    title: 'User-Confirmed Suggestion Queue',
+    description: 'Propose an uncommitted habit or time-block draft suggestion; applies ONLY after explicit user confirmation inside the rate-limited broker.',
+    tier: 3,
+  },
+  'plugin.command.openHostRoute': {
+    id: 'plugin.command.openHostRoute',
+    title: 'User-Confirmed Safe Navigation',
+    description: 'Navigate to an approved non-sensitive host tab on explicit user tap (never triggers alarms or lock settings).',
+    tier: 3,
+  },
+  'plugin.appearance.themePack': {
+    id: 'plugin.appearance.themePack',
+    title: 'WCAG-Audited Theme Pack',
+    description: 'Declare light/dark palette tokens validated offline for >= 4.5:1 text / >= 3.0:1 UI contrast with automatic rollback.',
+    tier: 4,
+  },
+  'plugin.appearance.fontPack': {
+    id: 'plugin.appearance.fontPack',
+    title: 'Local Font Pack & Scale',
+    description: 'Select allowlisted local typography pairings and dynamic scale multipliers without remote font URLs.',
+    tier: 4,
+  },
+  'plugin.appearance.motionPack': {
+    id: 'plugin.appearance.motionPack',
+    title: 'Bounded Motion & Animation Pack',
+    description: 'Declare <= 350ms easing presets that automatically collapse to 0ms when host reduced-motion is enabled.',
+    tier: 4,
+  },
+  'plugin.media.audioPack': {
+    id: 'plugin.media.audioPack',
+    title: 'Offline Non-Alarm Audio Pack',
+    description: 'Play bounded procedural mindfulness chimes and focus bells strictly outside protected phone alarm channels.',
+    tier: 4,
+  },
+  'plugin.media.ringtoneCatalog': {
+    id: 'plugin.media.ringtoneCatalog',
+    title: 'Guarded Ringtone Catalog Preview',
+    description: 'Browse and preview user-confirmed mindfulness cue tones isolated from Direct Boot and phone alarm channels.',
+    tier: 4,
+  },
+  'plugin.appearance.watchCatalog': {
+    id: 'plugin.appearance.watchCatalog',
+    title: 'Preview-Only Watch & Dial Catalog',
+    description: 'Preview radial dials and watch faces offline inside Cairn Studio (hardware wearable sync remains preview-only).',
+    tier: 4,
+  },
 };
+
+export interface SlotBudgetSpec {
+  slotId: PluginSlotId;
+  title: string;
+  maxActivePlugins: number;
+  maxNodesPerPlugin: number;
+  requiresTier: number;
+}
+
+export const PLUGIN_SLOT_BUDGETS: Record<PluginSlotId, SlotBudgetSpec> = {
+  'approved.plugin.detail': {
+    slotId: 'approved.plugin.detail',
+    title: 'Plugin Detail Runner',
+    maxActivePlugins: 16,
+    maxNodesPerPlugin: 250,
+    requiresTier: 1,
+  },
+  'home.card': {
+    slotId: 'home.card',
+    title: 'Today Home Card',
+    maxActivePlugins: 3,
+    maxNodesPerPlugin: 8,
+    requiresTier: 3,
+  },
+  'quick.action': {
+    slotId: 'quick.action',
+    title: 'Today Quick Action',
+    maxActivePlugins: 3,
+    maxNodesPerPlugin: 4,
+    requiresTier: 3,
+  },
+  'growth.hub': {
+    slotId: 'growth.hub',
+    title: 'Growth Hub Contribution',
+    maxActivePlugins: 3,
+    maxNodesPerPlugin: 25,
+    requiresTier: 3,
+  },
+  'systems.specialist_hub': {
+    slotId: 'systems.specialist_hub',
+    title: 'Systems Specialist Hub',
+    maxActivePlugins: 3,
+    maxNodesPerPlugin: 25,
+    requiresTier: 3,
+  },
+  'insights.tool': {
+    slotId: 'insights.tool',
+    title: 'Insights Companion Tool',
+    maxActivePlugins: 3,
+    maxNodesPerPlugin: 12,
+    requiresTier: 3,
+  },
+  'time_block.companion': {
+    slotId: 'time_block.companion',
+    title: 'Time-Block Companion',
+    maxActivePlugins: 2,
+    maxNodesPerPlugin: 8,
+    requiresTier: 3,
+  },
+  'settings.section': {
+    slotId: 'settings.section',
+    title: 'Settings Add-On Section',
+    maxActivePlugins: 2,
+    maxNodesPerPlugin: 12,
+    requiresTier: 3,
+  },
+  'search.provider': {
+    slotId: 'search.provider',
+    title: 'Local Federated Search Provider',
+    maxActivePlugins: 5,
+    maxNodesPerPlugin: 8,
+    requiresTier: 3,
+  },
+};
+
+export interface TodaySummaryProjection {
+  dateIso: string;
+  totalHabitsCount: number;
+  completedHabitsCount: number;
+  activeSystemsCount: number;
+  energyMode: 'low_energy' | 'standard';
+  overdueBlocksCount: number;
+  scheduledBlocksCount: number;
+}
+
+export interface TimeBlockSummaryProjection {
+  dateIso: string;
+  plannedMinutesTotal: number;
+  completedMinutesTotal: number;
+  activeCategoryLabel: string;
+  nextWindowLabel: string;
+  blocksRemainingCount: number;
+}
+
+export type HostBrokerCommandType = 'queue_suggestion' | 'open_host_route';
+
+export interface HostCommandProposal {
+  proposalId: string;
+  pluginId: string;
+  commandType: HostBrokerCommandType;
+  title: string;
+  summary: string;
+  targetRoute?: 'today' | 'timeblocking' | 'growth' | 'insights' | 'settings';
+  suggestionKind?: 'reflection_prompt' | 'focus_block_draft' | 'habit_nudge';
+  suggestionDurationMin?: number;
+  createdAtEpochMs: number;
+}
+
+export interface ThemeVariantPalette {
+  bg: string;
+  surface: string;
+  surfaceSunken: string;
+  text: string;
+  text2: string;
+  primary: string;
+  onPrimary: string;
+  ember: string;
+  emberText: string;
+  line: string;
+}
+
+export interface PluginThemePack {
+  packId: string;
+  name: string;
+  description: string;
+  light: ThemeVariantPalette;
+  dark: ThemeVariantPalette;
+}
+
+export interface PluginFontPack {
+  packId: string;
+  name: string;
+  displayFont: 'system-sans' | 'inter' | 'serif-editorial' | 'mono-tabular' | 'rounded-humanist';
+  bodyFont: 'system-sans' | 'inter' | 'serif-editorial' | 'mono-tabular' | 'rounded-humanist';
+  monoFont: 'mono-tabular' | 'system-mono';
+  scaleFactor: number;
+}
+
+export interface PluginMotionPack {
+  packId: string;
+  name: string;
+  durationMs: number;
+  easing: 'ease-out' | 'cubic-bezier(0.2, 0.8, 0.2, 1)' | 'linear';
+  obeysReducedMotion: true;
+}
+
+export interface PluginAudioToneSpec {
+  toneId: string;
+  label: string;
+  category: 'mindfulness_bell' | 'focus_chime' | 'breath_cue';
+  waveform: 'sine' | 'triangle';
+  frequenciesHz: number[];
+  durationMs: number;
+  gainCap: number;
+  channelIsolation: 'NON_ALARM_MEDIA_ONLY';
+}
+
+export interface PluginAudioPack {
+  packId: string;
+  name: string;
+  description: string;
+  alarmChannelTouched: false;
+  tones: PluginAudioToneSpec[];
+}
+
+export interface WatchDialPreset {
+  dialId: string;
+  name: string;
+  layout: 'minimal_ring' | 'focus_arc' | 'circadian_quadrant' | 'breath_cadence';
+  accentToken: PluginThemeToken;
+  showsNextBlockWindow: boolean;
+  showsHabitRatio: boolean;
+  syncStatus: 'PREVIEW_ONLY_NO_WEARABLE_SDK';
+}
+
+export interface PluginAppearancePackBundle {
+  themePack?: PluginThemePack;
+  fontPack?: PluginFontPack;
+  motionPack?: PluginMotionPack;
+  audioPack?: PluginAudioPack;
+  watchCatalog?: WatchDialPreset[];
+}
 
 export function createHostCompatibilityProfile(): HostCompatibilityProfile {
   return {
@@ -348,17 +637,12 @@ export function createHostCompatibilityProfile(): HostCompatibilityProfile {
     supportedValueTypes: [
       'text', 'enum', 'boolean', 'number', 'duration_minutes', 'utc_timestamp', 'record_list',
     ],
-    availableSlots: ['approved.plugin.detail'],
-    availableCapabilities: [
-      'plugin.metadata',
-      'plugin.storage',
-      'plugin.themeTokens',
-      'plugin.localComputation',
-    ],
+    availableSlots: [...APPROVED_PLUGIN_SLOTS],
+    availableCapabilities: [...ALLOWED_PLUGIN_CAPABILITIES],
     deniedCapabilities: [...EXPLICITLY_DENIED_CAPABILITIES],
     localAiAssistStatus: 'UNAVAILABLE_NEEDS_DECISION',
-    supportedTiers: [1, 2],
-    plannedOrDeferredTiers: [3, 4],
+    supportedTiers: [1, 2, 3, 4],
+    plannedOrDeferredTiers: [],
     hostNativeOnlyTiers: [5],
     allowedThemeTokens: [...ALLOWED_THEME_TOKENS],
     lifecycleStates: [
@@ -370,9 +654,7 @@ export function createHostCompatibilityProfile(): HostCompatibilityProfile {
     quotas: { ...DEFAULT_PLUGIN_QUOTAS },
     protectedBoundaries: [...PROTECTED_SUBSYSTEMS],
     unsupportedFeatures: [
-      'Tier 3 host-surface projections & contributions (HOME_CARD, QUICK_ACTION, GROWTH_HUB, SYSTEMS_SPECIALIST_HUB, INSIGHTS_TOOL, TIME_BLOCK_COMPANION)',
-      'Tier 4 host-mediated theme/font/animation/audio packs & editors',
-      'Tier 4/5 OS ringtone assignment & wearable watch/dial sync',
+      'Tier 5 hardware wearable SDK telemetry sync & unmediated host OS ringtone receiver injection',
     ],
     profileContractVersion: 1,
   };
@@ -486,6 +768,12 @@ export interface PluginNodeDef {
   timerMinutes?: number;
   sourceNodeId?: string | null;
   linkTargetCollection?: string | null;
+  debounceMs?: number;
+  autoPause?: boolean;
+  soundHook?: string;
+  includeBacklinks?: boolean;
+  excludeArchived?: boolean;
+  allowDanglingCreation?: boolean;
 }
 
 export interface PluginConnectionDef {
@@ -504,6 +792,7 @@ export interface PluginDocument {
   variables: PluginVariableDef[];
   nodes: PluginNodeDef[];
   connections: PluginConnectionDef[];
+  appearancePack?: PluginAppearancePackBundle;
 }
 
 export interface PluginPackageBundle {

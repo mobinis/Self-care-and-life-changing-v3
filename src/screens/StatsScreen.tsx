@@ -16,6 +16,7 @@ import { DataSafeguardsHub } from '../components/settings/DataSafeguardsHub';
 import { ThemePersonalizationManager } from '../components/settings/ThemePersonalizationManager';
 import { soundManager } from '../utils/soundHaptics';
 import { WeeklySystemReviewCard } from '../components/systems/WeeklySystemReviewCard';
+import { IsolatedPluginSlotSection } from '../components/plugins/IsolatedPluginSlotSection';
 
 export const StatsScreen: React.FC = () => {
   const { state, level, currentXp, neededXp, rankTitle } = useApp();
@@ -130,6 +131,9 @@ export const StatsScreen: React.FC = () => {
 
       {/* 5. Safeguards, Privacy & Backups Hub */}
       {statsSubTab === 'backups' && <DataSafeguardsHub />}
+
+      {/* 6. Phase 6 Tier-3 Error-Isolated Insights Tool Slot */}
+      <IsolatedPluginSlotSection slotId="insights.tool" />
     </div>
   );
 };
