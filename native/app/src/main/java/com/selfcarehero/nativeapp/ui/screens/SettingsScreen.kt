@@ -27,8 +27,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -68,6 +66,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.selfcarehero.nativeapp.BuildConfig
+import com.selfcarehero.nativeapp.domain.AnalyticsAndReviewEngine
 import com.selfcarehero.nativeapp.domain.NativeBuildIdentity
 import com.selfcarehero.nativeapp.domain.PinAttemptLimiter
 import com.selfcarehero.nativeapp.domain.PinLockoutState
@@ -98,6 +97,33 @@ private data class SettingsTabDef(
     val id: String,
     val label: String,
     val icon: ImageVector
+)
+
+private val SETTINGS_IDENTITY_ROUTES = listOf(
+    "about" to "About",
+    "selftest" to "Device self-test & checklist"
+)
+
+private data class LifeSystemLessonItem(
+    val number: Int,
+    val title: String,
+    val body: String,
+    val rule: String
+)
+
+private val LIFE_SYSTEM_LESSONS = listOf(
+    LifeSystemLessonItem(1, "What Life Systems Are", "A Life System is a repeatable method that makes useful action easier on ordinary and imperfect days. It connects a clear purpose to concrete minimum and standard actions anchored to a real cue.", "Key distinction: A system designs the environment, trigger, and fallback—not just the wish."),
+    LifeSystemLessonItem(2, "Outcome vs. System", "An outcome describes a future milestone you want to reach. A system describes what you repeatedly do when a cue arrives, independent of distant scoreboards.", "Practical rule: Goals clarify direction; systems determine what happens on a Tuesday morning."),
+    LifeSystemLessonItem(3, "Minimum / Standard / Stretch Spectrum", "Separating actions into Minimum (hard days), Standard (normal capacity), and Stretch (optional bonus) prevents all-or-nothing collapse.", "Test your minimum: Could you still complete it on a headache day after poor sleep? If not, shrink it."),
+    LifeSystemLessonItem(4, "Anchors, Cues & Implementation Intentions", "Relying on memory fails under stress. An implementation intention anchors a behavior to an existing daily event, physical object, and location.", "Formula: After [existing cue], I will do [specific action] in [place/context]."),
+    LifeSystemLessonItem(5, "Missed-Cue Recovery Without Guilt", "Missing an anchor does not break a day or require double makeup work tomorrow. A recovery plan names a calm secondary window where the minimum can still happen cleanly.", "No punishment math: Do the smallest useful version later in the day, then return normally tomorrow."),
+    LifeSystemLessonItem(6, "Low Energy Planning", "Energy fluctuates naturally with sleep, workload, and stress. Designing a dedicated low-energy minimum keeps continuity alive without draining scarce reserves.", "On low energy: Choose the minimum action by default and ignore stretch ambitions."),
+    LifeSystemLessonItem(7, "Bad Mood & Low Cognitive Bandwidth", "Emotional heaviness shrinks decision capacity. High-choice systems stall when mood drops; a low-cognitive-load fallback removes decisions entirely.", "When overwhelmed: Pick a 1-step mechanical version or pause gently without moral scoring."),
+    LifeSystemLessonItem(8, "Time Pressure (60-Second Rule)", "Packed schedules compress routine windows. Instead of skipping completely or silently altering critical alarms, keep a one-minute version ready.", "Keep reminder alarms untouched; adjust only today's action size or recovery timing."),
+    LifeSystemLessonItem(9, "Travel, Context Shifts & Interruptions", "Home routines often depend on specific gear, privacy, or room layout. A travel fallback preserves the underlying purpose using only portable or zero-equipment steps.", "After interruptions: Acknowledge what disrupted you, then step back in with the minimum."),
+    LifeSystemLessonItem(10, "Emergencies, Illness & Pain (Compassionate Pause)", "Real emergencies, acute pain, and illness outrank tracking. Rest is active care, never failure. Pausing preserves the system architecture until recovery is safe.", "Never push unsafe physical effort to protect a chart. Pause explicitly and resume gradually."),
+    LifeSystemLessonItem(11, "Repeated Friction as Design Feedback", "If you miss an action three times in a row, willpower is rarely the bottleneck. Friction signals a poorly matched trigger, oversized minimum, or bad time slot.", "Adjust the design first: shrink the minimum, clarify the first 60 seconds, or move the anchor."),
+    LifeSystemLessonItem(12, "Weekly Review & Alarm Safety Boundary", "A weekly review asks honest structural questions—what worked, what hurt, and what counts as enough in a hard week. Meanwhile, phone wake-up and medicine alarms remain strictly separate.", "Boundary: Learning systems or viewing notes never changes, reschedules, or replaces device alarms.")
 )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -421,28 +447,51 @@ fun SettingsScreen(
 
                         habits.take(15).forEach { h ->
                             val isChecked = h.id in selectedIds
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
+                            Surface(
+                                shape = RoundedCornerShape(style.smallCorner),
+                                color = if (isChecked) style.emberSoft else style.surfaceSunken,
+                                border = BorderStroke(1.dp, if (isChecked) style.ember else style.line),
+                                tonalElevation = 0.dp,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .heightIn(min = 48.dp)
+                                    .clip(RoundedCornerShape(style.smallCorner))
                                     .clickable {
                                         val next = if (isChecked) selectedIds - h.id else selectedIds + h.id
                                         viewModel.setMvdEssentialIds(next.toList())
                                     }
+                                    .semantics {
+                                        role = Role.Checkbox
+                                        selected = isChecked
+                                    }
                             ) {
-                                Checkbox(
-                                    checked = isChecked,
-                                    onCheckedChange = {
-                                        val next = if (it) selectedIds + h.id else selectedIds - h.id
-                                        viewModel.setMvdEssentialIds(next.toList())
-                                    },
-                                    colors = CheckboxDefaults.colors(
-                                        checkedColor = style.primary,
-                                        checkmarkColor = style.onPrimary
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        "${h.e} ${h.n}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = if (isChecked) FontWeight.SemiBold else FontWeight.Normal,
+                                        color = if (isChecked) style.emberText else style.text,
+                                        modifier = Modifier.weight(1f).padding(end = 8.dp)
                                     )
-                                )
-                                Text("${h.e} ${h.n}", style = MaterialTheme.typography.bodySmall, color = style.text)
+                                    Surface(
+                                        shape = RoundedCornerShape(style.smallCorner),
+                                        color = if (isChecked) style.primary else style.surface,
+                                        border = BorderStroke(1.dp, if (isChecked) style.primary else style.lineStrong),
+                                        modifier = Modifier.size(22.dp)
+                                    ) {
+                                        if (isChecked) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(CairnIcons.Check, contentDescription = "Essential active", tint = style.onPrimary, modifier = Modifier.size(14.dp))
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -494,10 +543,18 @@ fun SettingsScreen(
                             HorizontalDivider(color = style.line)
                             Text("RECENT FRICTION LOGS", style = CairnSectionKicker, color = style.text2)
                             logs.take(5).forEach { log ->
+                                val noteText = log.customNote?.takeIf { it.isNotBlank() } ?: log.note?.takeIf { it.isNotBlank() }
                                 CairnSunkenBox(contentPadding = PaddingValues(10.dp)) {
-                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                        Text(log.taskTitle ?: log.taskId, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = style.text, modifier = Modifier.weight(1f))
-                                        CairnTagBadge(text = log.reason.replace('_', ' '))
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                        Text(log.taskTitle ?: log.taskId, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = style.text, modifier = Modifier.weight(1f).padding(end = 8.dp))
+                                        CairnTagBadge(text = log.reason.replace('_', ' '), isEmber = true)
+                                    }
+                                    if (!noteText.isNullOrBlank()) {
+                                        Text(
+                                            text = "\"$noteText\"",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = style.text2
+                                        )
                                     }
                                 }
                             }
@@ -585,13 +642,15 @@ fun SettingsScreen(
                             Spacer(Modifier.width(6.dp))
                             Text("Open Device Self-Test & Checklist")
                         }
+                        val placeholderCount = remember(appState) { AnalyticsAndReviewEngine.countPlaceholderItems(appState) }
                         CairnSecondaryButton(
                             onClick = { viewModel.clearDemoAndPlaceholders() },
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Icon(CairnIcons.Sparkles, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Clear Sample & Placeholder Tasks")
+                            Text("Clear Sample & Placeholder Tasks", modifier = Modifier.weight(1f))
+                            CairnTagBadge(text = "$placeholderCount found", isEmber = placeholderCount > 0)
                         }
                         CairnPrimaryButton(
                             onClick = { showFactoryResetConfirm = true },
@@ -680,17 +739,92 @@ fun SettingsScreen(
                             Text("Open Device self-test & checklist")
                         }
                         HorizontalDivider(color = style.line)
+                        CairnSunkenBox {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Android Alarm Architecture", style = MaterialTheme.typography.labelSmall, color = style.text2)
+                                Text("UX-01 ExactAlarm", style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily), fontWeight = FontWeight.SemiBold, color = style.text)
+                            }
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Time Block Storage", style = MaterialTheme.typography.labelSmall, color = style.text2)
+                                Text("UX-02 Schema v${appState.v}", style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily), fontWeight = FontWeight.SemiBold, color = style.text)
+                            }
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("Storage Privacy", style = MaterialTheme.typography.labelSmall, color = style.text2)
+                                Text("100% On-Device", style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily), fontWeight = FontWeight.SemiBold, color = style.ok)
+                            }
+                        }
                         Text(
                             text = "Privacy & Architecture: 100% offline-first native Kotlin + Jetpack Compose app. Zero WebView, zero web asset bundle, zero network trackers or ads.",
                             style = MaterialTheme.typography.bodySmall,
                             color = style.text2
                         )
+                        var showLifeGuideDialog by remember { mutableStateOf(false) }
                         var showOssDialog by remember { mutableStateOf(false) }
+                        CairnSecondaryButton(
+                            onClick = { showLifeGuideDialog = true },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(CairnIcons.BookOpen, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Open Life Systems Guide")
+                        }
                         CairnSecondaryButton(
                             onClick = { showOssDialog = true },
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text("Open-Source Licenses & Attribution")
+                        }
+                        if (showLifeGuideDialog) {
+                            Dialog(onDismissRequest = { showLifeGuideDialog = false }) {
+                                Surface(
+                                    shape = RoundedCornerShape(style.cardCorner),
+                                    color = style.surfaceRaised,
+                                    border = BorderStroke(1.dp, style.lineStrong),
+                                    tonalElevation = 0.dp
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .imePadding()
+                                            .padding(18.dp)
+                                            .verticalScroll(rememberScrollState()),
+                                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Text(
+                                            "Life Systems Field Guide",
+                                            style = MaterialTheme.typography.titleLarge,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = style.text,
+                                            modifier = Modifier.semantics { heading() }
+                                        )
+                                        Text(
+                                            "Practical 12-lesson reference for designing repeatable actions that survive imperfect days.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = style.text2
+                                        )
+                                        LIFE_SYSTEM_LESSONS.forEach { lesson ->
+                                            CairnSunkenBox(contentPadding = PaddingValues(10.dp)) {
+                                                Text(
+                                                    "Lesson ${lesson.number} · ${lesson.title}",
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = style.text
+                                                )
+                                                Text(lesson.body, style = MaterialTheme.typography.bodySmall, color = style.text2)
+                                                Text(
+                                                    lesson.rule,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = style.emberText
+                                                )
+                                            }
+                                        }
+                                        CairnPrimaryButton(
+                                            onClick = { showLifeGuideDialog = false },
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) { Text("Close Guide") }
+                                    }
+                                }
+                            }
                         }
                         if (showOssDialog) {
                             Dialog(onDismissRequest = { showOssDialog = false }) {
@@ -712,7 +846,8 @@ fun SettingsScreen(
                                             "Open-Source Licenses & Notices",
                                             style = MaterialTheme.typography.titleLarge,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = style.text
+                                            color = style.text,
+                                            modifier = Modifier.semantics { heading() }
                                         )
                                         Text(
                                             "Cairn uses open-source libraries under Apache License 2.0:",

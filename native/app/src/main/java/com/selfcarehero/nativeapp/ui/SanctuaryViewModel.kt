@@ -18,6 +18,7 @@ import com.selfcarehero.nativeapp.data.FrictionLogEntity
 import com.selfcarehero.nativeapp.data.SanctuaryRepository
 import com.selfcarehero.nativeapp.data.UserPreferencesSnapshot
 import com.selfcarehero.nativeapp.domain.ActivityRecord
+import com.selfcarehero.nativeapp.domain.AdaptiveReminderChannels
 import com.selfcarehero.nativeapp.domain.AdaptiveReminderEngine
 import com.selfcarehero.nativeapp.domain.AdaptiveReminderItem
 import com.selfcarehero.nativeapp.domain.AiChatMessage
@@ -370,6 +371,7 @@ class SanctuaryViewModel(
     private val _mindMapUndoStack = MutableStateFlow<List<MindMapUndoSnapshot>>(emptyList())
     val mindMapUndoStack: StateFlow<List<MindMapUndoSnapshot>> = _mindMapUndoStack.asStateFlow()
 
+    private val pluginIoDispatcher = Dispatchers.IO.limitedParallelism(1)
     val pluginStore = IsolatedPluginStore(application.filesDir)
     val hostCompatibilityProfile = HostCompatibilityProfile()
 
@@ -516,8 +518,10 @@ class SanctuaryViewModel(
                 if (changed) {
                     repository.persistFullState(updated)
                 }
-                restoreEditorSessionFromDiskIfNeeded()
-                refreshPluginsInternal()
+                withContext(pluginIoDispatcher) {
+                    restoreEditorSessionFromDiskIfNeeded()
+                    refreshPluginsInternal()
+                }
             }.onFailure { err ->
                 _stateLoadError.value = err.message ?: "Unable to restore local workspace state."
             }
@@ -4411,7 +4415,7 @@ class SanctuaryViewModel(
     }
 
     fun refreshPlugins() {
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(pluginIoDispatcher) {
             refreshPluginsInternal()
         }
     }
@@ -4419,7 +4423,7 @@ class SanctuaryViewModel(
     fun openPluginRunner(pluginId: String) {
         _selectedPluginId.value = pluginId
         savedStateHandle["selectedPluginId"] = pluginId
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(pluginIoDispatcher) {
             refreshPluginsInternal()
         }
     }
@@ -4749,7 +4753,7 @@ class SanctuaryViewModel(
         cancelled: Boolean = false,
         onNavigateRoute: (SanctuaryRoute) -> Unit = {}
     ) {
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(pluginIoDispatcher) {
             _lastPluginRuntimeError.value = null
             val rec = pluginStore.loadRegistrySafe().plugins.firstOrNull { it.pluginId == pluginId }
             if (rec == null || rec.lifecycleState != PluginLifecycleState.ENABLED.id) {
@@ -4821,7 +4825,7 @@ class SanctuaryViewModel(
     }
 
     fun navigatePluginRoute(pluginId: String, targetRouteId: String, args: Map<String, String> = emptyMap()) {
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(pluginIoDispatcher) {
             val rec = pluginStore.loadRegistrySafe().plugins.firstOrNull { it.pluginId == pluginId } ?: return@launch
             val bundle = pluginStore.loadActivePackage(pluginId, hostCompatibilityProfile).getOrNull() ?: return@launch
             val declaredIds = bundle.document.routes.map { it.routeId }.toSet()
@@ -4844,7 +4848,7 @@ class SanctuaryViewModel(
     }
 
     fun navigatePluginBack(pluginId: String) {
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(pluginIoDispatcher) {
             val rec = pluginStore.loadRegistrySafe().plugins.firstOrNull { it.pluginId == pluginId } ?: return@launch
             val bundle = pluginStore.loadActivePackage(pluginId, hostCompatibilityProfile).getOrNull() ?: return@launch
             val currentState = pluginStore.loadInstanceState(pluginId, rec.installationId)
@@ -4862,7 +4866,7 @@ class SanctuaryViewModel(
     ) {
         val cleanTitle = PluginTextSanitizer.sanitizeUserText(targetTitle, 120, preserveNewlines = false)
         if (cleanTitle.isBlank()) return
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(pluginIoDispatcher) {
             val rec = pluginStore.loadRegistrySafe().plugins.firstOrNull { it.pluginId == pluginId }
                 ?: return@launch
             if (rec.lifecycleState != PluginLifecycleState.ENABLED.id) {
@@ -4920,7 +4924,7 @@ class SanctuaryViewModel(
         archived: Boolean? = null,
         draft: Boolean? = null
     ) {
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(pluginIoDispatcher) {
             val rec = pluginStore.loadRegistrySafe().plugins.firstOrNull { it.pluginId == pluginId } ?: return@launch
             val bundle = pluginStore.loadActivePackage(pluginId, hostCompatibilityProfile).getOrNull() ?: return@launch
             val auth = PluginCapabilityBroker.authorize(

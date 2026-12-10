@@ -141,4 +141,24 @@ class WholeAppPolishContractTest {
         assertTrue(mindMap.contains("remember {") && mindMap.contains("Paint()"))
         assertTrue(mindMap.contains("contentDescription"))
     }
+
+    @Test
+    fun area3InsightsAndSettingsPreviewContractsArePresent() {
+        val insights = readSource("ui/screens/InsightsScreen.kt")
+        assertTrue(insights.contains("dashPathEffect"))
+        assertTrue(insights.contains("70% benchmark"))
+        assertTrue(insights.contains("Max: \$maxLabel"))
+        assertTrue(insights.contains("Unified14WeekHeatmapCard"))
+
+        val settings = readSource("ui/screens/SettingsScreen.kt")
+        assertTrue(settings.contains("Role.Checkbox"))
+        assertTrue(settings.contains("countPlaceholderItems"))
+        assertTrue(settings.contains("Open Life Systems Guide"))
+        assertTrue(settings.contains("UX-01 ExactAlarm"))
+        assertTrue(settings.contains("UX-02 Schema"))
+        assertTrue(settings.contains("100% On-Device"))
+
+        val panels = readSource("ui/components/ThemeAndSafeguardsPanels.kt")
+        assertTrue(panels.contains("countPlaceholderItems"))
+    }
 }

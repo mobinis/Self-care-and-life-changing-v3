@@ -202,12 +202,19 @@ object PluginWikiLinkEngine {
 
         activeNotes.forEach { note ->
             val sourceTitle = resolveNoteTitle(note)
+            val bodyText = note.fields["body"].orEmpty()
+            val noteText = note.fields["note"].orEmpty()
             val combinedText = buildString {
-                append(note.fields["body"].orEmpty())
-                append('\n')
-                append(note.fields["note"].orEmpty())
-                append('\n')
-                append(note.summary)
+                if (bodyText.isNotBlank()) {
+                    append(bodyText)
+                }
+                if (noteText.isNotBlank()) {
+                    if (isNotEmpty()) append('\n')
+                    append(noteText)
+                }
+                if (bodyText.isBlank() && noteText.isBlank() && note.summary.isNotBlank()) {
+                    append(note.summary)
+                }
             }
             val parsed = extractTokens(combinedText)
             val mergedTokens = (parsed + note.wikiLinks.mapNotNull { title ->

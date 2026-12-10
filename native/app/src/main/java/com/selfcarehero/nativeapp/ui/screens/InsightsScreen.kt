@@ -9,6 +9,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -44,7 +46,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -54,14 +58,24 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.selfcarehero.nativeapp.domain.AnalyticsAndReviewEngine
 import com.selfcarehero.nativeapp.domain.BuiltInSoundPreset
+import com.selfcarehero.nativeapp.domain.CategoryAllocationSlice
+import com.selfcarehero.nativeapp.domain.ComparativeAnalyticsSummary
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
+import com.selfcarehero.nativeapp.domain.EnergyAllocationBreakdown
+import com.selfcarehero.nativeapp.domain.HabitMoodTrendPoint
 import com.selfcarehero.nativeapp.domain.LifeSystemEngine
+import com.selfcarehero.nativeapp.domain.TargetProjection
+import com.selfcarehero.nativeapp.domain.UnifiedHeatmapDay
 import com.selfcarehero.nativeapp.domain.XpAndStreakEngine
 import com.selfcarehero.nativeapp.ui.GrowthHub
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
@@ -79,7 +93,7 @@ import com.selfcarehero.nativeapp.ui.components.ThemePersonalizationPanel
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
 import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
-import com.selfcarehero.nativeapp.ui.theme.parseHexColorOrNull
+import com.selfcarehero.nativeapp.ui.theme.SanctuaryStyleConfig
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.max
@@ -103,6 +117,22 @@ private data class PolarAxisDisplay(
     val dotColor: Color
 )
 
+private fun resolveSemanticChartColor(key: String, style: SanctuaryStyleConfig): Color {
+    return when (key.lowercase()) {
+        "ember" -> style.ember
+        "work" -> style.primary
+        "learn" -> style.catLearn
+        "body" -> style.ok
+        "mind" -> style.catMind
+        "people", "care" -> style.catPeople
+        "danger" -> style.danger
+        "warn" -> style.warn
+        "ok" -> style.ok
+        else -> style.primary
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun InsightsScreen(
     viewModel: SanctuaryViewModel,
@@ -119,8 +149,16 @@ fun InsightsScreen(
     var matrixDaysCount by rememberSaveable { mutableIntStateOf(28) }
     var chartPresentation by rememberSaveable { mutableStateOf("minimalist") } // minimalist | density
     var selectedMatrixDate by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedHeatmapDomain by rememberSaveable { mutableStateOf("all") }
+    var selectedHeatmapDate by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedCategoryIndex by rememberSaveable { mutableIntStateOf(0) }
+    var selectedPlannedDate by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedTrendDate by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedRadar5Index by rememberSaveable { mutableIntStateOf(-1) }
 
     val today = remember { DateTimeUtils.todayStr() }
+    val windowStart = remember(horizonDays) { DateTimeUtils.daysAgoStr(horizonDays) }
+
     val activeSystems = remember(appState.systems) {
         appState.systems.orEmpty().filter { it.status != "archived" }
     }
@@ -137,11 +175,38 @@ fun InsightsScreen(
     }
     val weeklyInsights = remember(appState) { AnalyticsAndReviewEngine.computeWeeklyInsights(appState) }
     val analytics = remember(appState) { AnalyticsAndReviewEngine.computeAnalytics(appState) }
-    val execution = remember(appState, horizonDays) {
+    val execution = remember(appState.connectedTimeBlocks, horizonDays) {
         AnalyticsAndReviewEngine.computePlannedVsActualExecution(
             timeBlocks = appState.connectedTimeBlocks.orEmpty(),
-            days = min(14, horizonDays)
+            days = if (horizonDays <= 7) 7 else 14
         )
+    }
+    val categorySlices = remember(appState.connectedTimeBlocks, horizonDays) {
+        AnalyticsAndReviewEngine.computeCategoryAllocation(
+            timeBlocks = appState.connectedTimeBlocks.orEmpty(),
+            days = horizonDays
+        )
+    }
+    val energyBreakdown = remember(appState.connectedTasks, appState.connectedTimeBlocks) {
+        AnalyticsAndReviewEngine.computeEnergyAllocation(
+            tasks = appState.connectedTasks.orEmpty(),
+            timeBlocks = appState.connectedTimeBlocks.orEmpty()
+        )
+    }
+    val habitMoodSeries = remember(appState.ev, appState.jr, horizonDays) {
+        AnalyticsAndReviewEngine.computeHabitMoodTrendSeries(
+            state = appState,
+            days = if (horizonDays <= 7) 7 else 14
+        )
+    }
+    val comparative = remember(appState) {
+        AnalyticsAndReviewEngine.computeComparativeMetrics(appState)
+    }
+    val targetProjections = remember(appState.measurableTargets, appState.activityRecords) {
+        AnalyticsAndReviewEngine.computeTargetProjections(appState)
+    }
+    val unifiedHeatmap = remember(appState, selectedHeatmapDomain) {
+        AnalyticsAndReviewEngine.computeUnifiedHeatmap98Days(appState, domain = selectedHeatmapDomain)
     }
     val gauges = remember(appState, horizonDays) {
         AnalyticsAndReviewEngine.computeRadialGaugeMetrics(appState, days = horizonDays)
@@ -155,7 +220,7 @@ fun InsightsScreen(
         val start7 = DateTimeUtils.daysAgoStr(7)
         val nodeById = appState.nodes.associateBy { it.id }
         val learnCount = appState.ev.count { it.d >= start7 && (nodeById[it.n]?.p == "learn" || nodeById[it.n]?.id == "learn") } +
-            (appState.recallAttempts.orEmpty().count { it.timestamp >= 0L })
+            appState.recallAttempts.orEmpty().count { it.createdAt.take(10) >= start7 }
         val learnScore = (learnCount * 14 + appState.readingSessions.count { it.date >= start7 } * 16).coerceIn(0, 100)
 
         val buildCount = appState.ev.count { it.d >= start7 && (nodeById[it.n]?.p == "build" || nodeById[it.n]?.id == "build") }
@@ -322,39 +387,59 @@ fun InsightsScreen(
         }
 
         when (subTab) {
-            // TAB 1: RADAR BALANCE (4-Axis Polar + Weekly Systems Summary)
+            // TAB 1: RADAR BALANCE (4-Axis Polar w/ 70% dashed benchmark + outer vertex labels)
             "radar" -> {
                 item(key = "insights_radar_balance") {
                     val (axes, eqIndex) = polar7Report
                     val weakest = axes.minByOrNull { it.score }
                     val guideColor = style.line
+                    val benchmarkColor = style.ember.copy(alpha = 0.72f)
                     val polyColor = style.ember
+                    val labelColor = style.text2
                     val diamondPath = remember { Path() }
+                    val benchmarkPath = remember { Path() }
                     val dataPath = remember { Path() }
+                    val textMeasurer = rememberTextMeasurer()
+                    val labelStyle = TextStyle(
+                        fontFamily = CairnMonoFamily,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = labelColor
+                    )
+                    val dashEffect = remember { PathEffect.dashPathEffect(floatArrayOf(8f, 6f), 0f) }
                     val radarSummary = remember(axes, eqIndex) {
-                        "7-day pillar balance radar. Equilibrium $eqIndex%. " +
+                        "7-day pillar balance radar with 70% benchmark ring. Equilibrium $eqIndex%. " +
                             axes.joinToString(", ") { "${it.label} ${it.score}%" }
                     }
 
                     SanctuarySectionCard(title = "PILLAR BALANCE RADAR · 7D EQUILIBRIUM $eqIndex%") {
-                        Text(
-                            text = "Rolling 7-day behavioral evidence across Learn, Build, Body, and Mind (zero synthetic floor)",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = style.text2
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Rolling 7-day behavioral evidence across Learn, Build, Body, and Mind",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = style.text2,
+                                modifier = Modifier.weight(1f).padding(end = 8.dp)
+                            )
+                            CairnTagBadge(text = "70% benchmark", isEmber = true)
+                        }
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(220.dp),
+                                .height(256.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Canvas(
                                 modifier = Modifier
-                                    .size(200.dp)
+                                    .fillMaxWidth()
+                                    .height(252.dp)
                                     .semantics { contentDescription = radarSummary }
                             ) {
                                 val c = Offset(size.width / 2f, size.height / 2f)
-                                val r = min(size.width, size.height) * 0.43f
+                                val r = min(size.width, size.height) * 0.30f
 
                                 listOf(0.25f, 0.5f, 0.75f, 1.0f).forEach { sc ->
                                     diamondPath.reset()
@@ -365,6 +450,21 @@ fun InsightsScreen(
                                     diamondPath.close()
                                     drawPath(diamondPath, color = guideColor, style = Stroke(width = 1.4f))
                                 }
+
+                                // 70% benchmark dashed reference diamond
+                                val bm = 0.70f
+                                benchmarkPath.reset()
+                                benchmarkPath.moveTo(c.x, c.y - r * bm)
+                                benchmarkPath.lineTo(c.x + r * bm, c.y)
+                                benchmarkPath.lineTo(c.x, c.y + r * bm)
+                                benchmarkPath.lineTo(c.x - r * bm, c.y)
+                                benchmarkPath.close()
+                                drawPath(
+                                    benchmarkPath,
+                                    color = benchmarkColor,
+                                    style = Stroke(width = 2.0f, pathEffect = dashEffect)
+                                )
+
                                 drawLine(guideColor, Offset(c.x, c.y - r), Offset(c.x, c.y + r), strokeWidth = 1.2f)
                                 drawLine(guideColor, Offset(c.x - r, c.y), Offset(c.x + r, c.y), strokeWidth = 1.2f)
 
@@ -383,6 +483,27 @@ fun InsightsScreen(
                                 drawPath(dataPath, color = polyColor, style = Stroke(width = 2.5f))
                                 pts.forEachIndexed { idx, p ->
                                     drawCircle(color = axes[idx].dotColor, radius = 5.5f, center = p)
+                                }
+
+                                // Outer vertex labels around the 4 spokes
+                                val labelMargin = 20.dp.toPx()
+                                val vertexAnchors = listOf(
+                                    Offset(c.x, c.y - r - labelMargin),
+                                    Offset(c.x + r + labelMargin * 1.4f, c.y),
+                                    Offset(c.x, c.y + r + labelMargin),
+                                    Offset(c.x - r - labelMargin * 1.4f, c.y)
+                                )
+                                vertexAnchors.forEachIndexed { idx, anchor ->
+                                    val ax = axes[idx]
+                                    val measured = textMeasurer.measure(
+                                        "${ax.label.uppercase()} ${ax.score}%",
+                                        style = labelStyle
+                                    )
+                                    val lx = (anchor.x - measured.size.width / 2f)
+                                        .coerceIn(2f, (size.width - measured.size.width - 2f).coerceAtLeast(2f))
+                                    val ly = (anchor.y - measured.size.height / 2f)
+                                        .coerceIn(2f, (size.height - measured.size.height - 2f).coerceAtLeast(2f))
+                                    drawText(measured, topLeft = Offset(lx, ly))
                                 }
                             }
                         }
@@ -466,7 +587,7 @@ fun InsightsScreen(
                 }
             }
 
-            // TAB 2: 28-DAY MATRIX (Matching Screenshot_20261209-061244_Chrome.png)
+            // TAB 2: 28-DAY MATRIX (With icon + uppercase kicker + top-right Max badge)
             "matrix" -> {
                 item(key = "insights_matrix_header") {
                     val matrixDates = remember(matrixDaysCount) {
@@ -524,6 +645,7 @@ fun InsightsScreen(
 
                         MatrixDomainGridCard(
                             title = "Focus Hours (Time-Blocking)",
+                            domainIcon = CairnIcons.Clock,
                             maxLabel = "6h+",
                             values = dailyRows.map { (vals, d) ->
                                 val h = (vals[0] * 10f).roundToInt() / 10f
@@ -541,6 +663,7 @@ fun InsightsScreen(
 
                         MatrixDomainGridCard(
                             title = "Calisthenics Volume (Reps)",
+                            domainIcon = CairnIcons.Dumbbell,
                             maxLabel = "120r+",
                             values = dailyRows.map { (vals, d) ->
                                 val r = vals[1].toInt()
@@ -558,6 +681,7 @@ fun InsightsScreen(
 
                         MatrixDomainGridCard(
                             title = "Daily Habit Marks",
+                            domainIcon = CairnIcons.CheckCircle2,
                             maxLabel = "10+",
                             values = dailyRows.map { (vals, d) ->
                                 val hb = vals[2].toInt()
@@ -575,6 +699,7 @@ fun InsightsScreen(
 
                         MatrixDomainGridCard(
                             title = "Franklin Virtues Upheld",
+                            domainIcon = CairnIcons.Heart,
                             maxLabel = "13",
                             values = dailyRows.map { (vals, d) ->
                                 val vr = vals[3].toInt()
@@ -607,9 +732,27 @@ fun InsightsScreen(
                 }
             }
 
-            // TAB 3: DEEP ANALYTICS (Visual Analytics & Equilibrium)
+            // TAB 3: DEEP ANALYTICS (Full parity with Web VisualAnalyticsView + AnalyticsCharts)
             "analytics" -> {
                 item(key = "insights_deep_header") {
+                    val windowWorkouts = remember(appState.workoutSessions, windowStart, today) {
+                        appState.workoutSessions.filter { it.date in windowStart..today }
+                    }
+                    val windowReading = remember(appState.readingSessions, windowStart, today) {
+                        appState.readingSessions.filter { it.date in windowStart..today }
+                    }
+                    val windowActivities = remember(appState.activityRecords, windowStart, today) {
+                        appState.activityRecords.filter { it.date in windowStart..today }
+                    }
+                    val windowImpact = remember(appState.impactDeeds, windowStart, today) {
+                        appState.impactDeeds.filter { it.date in windowStart..today }
+                    }
+                    val activeMins = windowWorkouts.sumOf { it.durationMinutes } +
+                        windowReading.sumOf { it.durationMinutes } +
+                        windowActivities.filter { it.domain != "workout" && it.domain != "reading" }.sumOf { it.durationMinutes ?: 0 }
+                    val onTrackTargets = targetProjections.count { it.isOnTrack && it.target.status == "active" }
+                    val totalActiveTargets = targetProjections.count { it.target.status == "active" }
+
                     CairnCard {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Column(modifier = Modifier.weight(1f)) {
@@ -637,15 +780,17 @@ fun InsightsScreen(
                                 )
                             }
                         }
-                        val activeMins = appState.workoutSessions.sumOf { it.durationMinutes } + appState.readingSessions.sumOf { it.durationMinutes }
-                        val onTrackTargets = appState.measurableTargets.count { it.status == "active" }
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             MetricMiniPill("Active Focus", "${activeMins}m", Modifier.weight(1f))
                             MetricMiniPill("Pillar Harmony", "${radar5.overallSymmetryScore}%", Modifier.weight(1f))
                         }
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            MetricMiniPill("Total Output", "${appState.activityRecords.size}", Modifier.weight(1f))
-                            MetricMiniPill("Targets", "$onTrackTargets active", Modifier.weight(1f))
+                            MetricMiniPill(
+                                "Total Output",
+                                "${windowActivities.size} (${windowWorkouts.size}w/${windowImpact.size}d)",
+                                Modifier.weight(1f)
+                            )
+                            MetricMiniPill("Target Pace", "$onTrackTargets/$totalActiveTargets", Modifier.weight(1f))
                         }
                     }
                 }
@@ -655,10 +800,9 @@ fun InsightsScreen(
                         Text("Analytical Visualization Suite", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = style.text)
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             listOf("minimalist" to "Minimalist Cards", "density" to "High-Density 7D/30D").forEach { (mode, lbl) ->
-                                val active = chartPresentation == mode
                                 CairnSelectChip(
                                     label = lbl,
-                                    selected = active,
+                                    selected = chartPresentation == mode,
                                     onClick = { chartPresentation = mode },
                                     isEmberHighlight = true,
                                     modifier = Modifier.weight(1f)
@@ -671,32 +815,59 @@ fun InsightsScreen(
                         }
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             RadialGaugePill("Deep Work", gauges.deepWorkPercent, "Focused ratio", style.primary, Modifier.weight(1f))
-                            RadialGaugePill("Vitality", gauges.energyBalancePercent, "Pacing", style.catLearn, Modifier.weight(1f))
+                            RadialGaugePill("Vitality Balance", gauges.energyBalancePercent, "Pacing", style.catLearn, Modifier.weight(1f))
                         }
+                    }
+                }
+
+                if (chartPresentation == "density") {
+                    item(key = "insights_comparative_7d_30d") {
+                        Comparative7d30dGridCard(summary = comparative)
                     }
                 }
 
                 item(key = "insights_5pillar_radar") {
                     val polyColor = style.primary
                     val guideColor = style.line
+                    val benchmarkColor = style.ember.copy(alpha = 0.72f)
+                    val labelColor = style.text2
                     val ringPath = remember { Path() }
+                    val benchmarkPath = remember { Path() }
                     val dataPath = remember { Path() }
+                    val textMeasurer = rememberTextMeasurer()
+                    val labelStyle = TextStyle(
+                        fontFamily = CairnMonoFamily,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = labelColor
+                    )
+                    val dashEffect = remember { PathEffect.dashPathEffect(floatArrayOf(8f, 6f), 0f) }
+                    val shortNames = remember { mapOf("learn" to "Learn", "build" to "Build", "body" to "Body", "mind" to "Mind", "care" to "Care") }
                     val summary = remember(radar5) {
-                        "5-pillar equilibrium radar. Dominant: ${radar5.dominantAxis}. Symmetry ${radar5.overallSymmetryScore}%."
+                        "5-pillar equilibrium radar with 70% benchmark ring. Dominant: ${radar5.dominantAxis}. Symmetry ${radar5.overallSymmetryScore}%."
                     }
+
                     SanctuarySectionCard(title = "FIVE-PILLAR EQUILIBRIUM RADAR") {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Text("Dominant: ${radar5.dominantAxis}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = style.text)
-                            Text("${radar5.overallSymmetryScore}% symmetry", style = MaterialTheme.typography.labelMedium.copy(fontFamily = CairnMonoFamily), fontWeight = FontWeight.Bold, color = style.emberText)
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                CairnTagBadge(text = "70% benchmark")
+                                Text("${radar5.overallSymmetryScore}% symmetry", style = MaterialTheme.typography.labelMedium.copy(fontFamily = CairnMonoFamily), fontWeight = FontWeight.Bold, color = style.emberText)
+                            }
                         }
-                        Box(modifier = Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) {
+                        Box(modifier = Modifier.fillMaxWidth().height(256.dp), contentAlignment = Alignment.Center) {
                             Canvas(
                                 modifier = Modifier
-                                    .size(188.dp)
+                                    .fillMaxWidth()
+                                    .height(252.dp)
                                     .semantics { contentDescription = summary }
                             ) {
                                 val c = Offset(size.width / 2f, size.height / 2f)
-                                val r = min(size.width, size.height) * 0.44f
+                                val r = min(size.width, size.height) * 0.30f
                                 val count = radar5.dimensions.size.coerceAtLeast(3)
                                 listOf(0.25f, 0.5f, 0.75f, 1f).forEach { sc ->
                                     ringPath.reset()
@@ -708,33 +879,101 @@ fun InsightsScreen(
                                     ringPath.close()
                                     drawPath(ringPath, color = guideColor, style = Stroke(1.4f))
                                 }
+
+                                // 70% target benchmark pentagon ring
+                                benchmarkPath.reset()
+                                for (i in 0 until count) {
+                                    val ang = (i * 2.0 * PI / count) - PI / 2.0
+                                    val pt = Offset(c.x + (r * 0.70f * cos(ang)).toFloat(), c.y + (r * 0.70f * sin(ang)).toFloat())
+                                    if (i == 0) benchmarkPath.moveTo(pt.x, pt.y) else benchmarkPath.lineTo(pt.x, pt.y)
+                                }
+                                benchmarkPath.close()
+                                drawPath(
+                                    benchmarkPath,
+                                    color = benchmarkColor,
+                                    style = Stroke(width = 2.0f, pathEffect = dashEffect)
+                                )
+
+                                // Spokes
+                                for (i in 0 until count) {
+                                    val ang = (i * 2.0 * PI / count) - PI / 2.0
+                                    val end = Offset(c.x + (r * cos(ang)).toFloat(), c.y + (r * sin(ang)).toFloat())
+                                    drawLine(guideColor, c, end, strokeWidth = 1.2f)
+                                }
+
                                 dataPath.reset()
                                 radar5.dimensions.forEachIndexed { idx, dim ->
                                     val frac = (dim.score / 100f).coerceIn(0.04f, 1f)
                                     val ang = (idx * 2.0 * PI / count) - PI / 2.0
                                     val pt = Offset(c.x + (r * frac * cos(ang)).toFloat(), c.y + (r * frac * sin(ang)).toFloat())
                                     if (idx == 0) dataPath.moveTo(pt.x, pt.y) else dataPath.lineTo(pt.x, pt.y)
-                                    val col = parseHexColorOrNull(dim.color) ?: polyColor
-                                    drawCircle(color = col, radius = 4.5f, center = pt)
+                                    val col = resolveSemanticChartColor(dim.key, style)
+                                    val dotR = if (selectedRadar5Index == idx) 6.5f else 4.5f
+                                    drawCircle(color = col, radius = dotR, center = pt)
                                 }
                                 dataPath.close()
                                 drawPath(dataPath, color = polyColor.copy(alpha = 0.2f), style = Fill)
                                 drawPath(dataPath, color = polyColor, style = Stroke(2.4f))
+
+                                // Outer vertex labels
+                                val labelDist = r + 24.dp.toPx()
+                                radar5.dimensions.forEachIndexed { idx, dim ->
+                                    val ang = (idx * 2.0 * PI / count) - PI / 2.0
+                                    val anchorX = c.x + (labelDist * cos(ang)).toFloat()
+                                    val anchorY = c.y + (labelDist * sin(ang)).toFloat()
+                                    val shortLbl = shortNames[dim.key] ?: dim.label
+                                    val measured = textMeasurer.measure("$shortLbl ${dim.score}%", style = labelStyle)
+                                    val lx = (anchorX - measured.size.width / 2f)
+                                        .coerceIn(2f, (size.width - measured.size.width - 2f).coerceAtLeast(2f))
+                                    val ly = (anchorY - measured.size.height / 2f)
+                                        .coerceIn(2f, (size.height - measured.size.height - 2f).coerceAtLeast(2f))
+                                    drawText(measured, topLeft = Offset(lx, ly))
+                                }
                             }
                         }
+
                         Text("PILLAR EQUILIBRIUM SPECTRUM", style = CairnSectionKicker, color = style.text2)
-                        radar5.dimensions.forEach { dim ->
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text("${dim.icon} ${dim.label}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = style.text)
-                                    Text("${dim.score}/100 · ${dim.details}", style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily), color = style.text2)
-                                }
-                                val frac = (dim.score / 100f).coerceIn(0f, 1f)
-                                Canvas(modifier = Modifier.fillMaxWidth().height(5.dp)) {
-                                    drawRoundRect(style.surfaceSunken, Offset.Zero, size, CornerRadius(3f, 3f))
-                                    if (frac > 0f) {
-                                        drawRoundRect(style.primary, Offset.Zero, Size(size.width * frac, size.height), CornerRadius(3f, 3f))
+                        radar5.dimensions.forEachIndexed { idx, dim ->
+                            val isSel = selectedRadar5Index == idx
+                            val barCol = resolveSemanticChartColor(dim.key, style)
+                            Surface(
+                                shape = RoundedCornerShape(style.smallCorner),
+                                color = if (isSel) style.surfaceRaised else style.surfaceSunken,
+                                border = BorderStroke(1.dp, if (isSel) style.ember else style.line),
+                                tonalElevation = 0.dp,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .clip(RoundedCornerShape(style.smallCorner))
+                                    .clickable { selectedRadar5Index = if (isSel) -1 else idx }
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(barCol))
+                                            Text(dim.label, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = style.text)
+                                        }
+                                        Text("${dim.score}/100 · ${dim.details}", style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily), color = style.text2)
                                     }
+                                    val frac = (dim.score / 100f).coerceIn(0f, 1f)
+                                    Canvas(modifier = Modifier.fillMaxWidth().height(5.dp)) {
+                                        drawRoundRect(style.surface, Offset.Zero, size, CornerRadius(3f, 3f))
+                                        if (frac > 0f) {
+                                            drawRoundRect(barCol, Offset.Zero, Size(size.width * frac, size.height), CornerRadius(3f, 3f))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        if (selectedRadar5Index in radar5.dimensions.indices) {
+                            val activeDim = radar5.dimensions[selectedRadar5Index]
+                            CairnSunkenBox(borderColor = style.ember.copy(alpha = 0.5f)) {
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Text(activeDim.label, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = style.emberText)
+                                    Text("${activeDim.details} (${activeDim.score}/100)", style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily), color = style.text)
                                 }
                             }
                         }
@@ -782,7 +1021,78 @@ fun InsightsScreen(
                                     drawRoundRect(actualColor, Offset(x + w + 2f, size.height - aH), Size(w, aH), CornerRadius(4f, 4f))
                                 }
                             }
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                execution.dailySeries.filter { it.plannedMinutes > 0 || it.actualMinutes > 0 }.takeLast(7).forEach { pt ->
+                                    CairnSelectChip(
+                                        label = pt.dayLabel,
+                                        selected = selectedPlannedDate == pt.date,
+                                        onClick = { selectedPlannedDate = if (selectedPlannedDate == pt.date) null else pt.date },
+                                        isEmberHighlight = true
+                                    )
+                                }
+                            }
+                            val selPt = execution.dailySeries.firstOrNull { it.date == selectedPlannedDate }
+                            if (selPt != null) {
+                                CairnSunkenBox(borderColor = style.ember.copy(alpha = 0.45f)) {
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text("${selPt.dayLabel} (${selPt.date})", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = style.text)
+                                        Text(
+                                            "Planned ${selPt.plannedMinutes}m · Actual ${selPt.actualMinutes}m (${selPt.efficiencyRatio}%)",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                                            color = style.emberText
+                                        )
+                                    }
+                                }
+                            }
                         }
+                    }
+                }
+
+                item(key = "insights_category_donut_and_energy") {
+                    Column(verticalArrangement = Arrangement.spacedBy(style.listSpacing)) {
+                        CategoryDonutChartCard(
+                            slices = categorySlices,
+                            selectedIndex = selectedCategoryIndex,
+                            onSelectSlice = { selectedCategoryIndex = it }
+                        )
+                        EnergyDistributionBarCard(breakdown = energyBreakdown)
+                    }
+                }
+
+                item(key = "insights_habit_mood_trend") {
+                    HabitMoodTrendChartCard(
+                        points = habitMoodSeries,
+                        selectedDate = selectedTrendDate,
+                        onSelectDate = { selectedTrendDate = if (selectedTrendDate == it) null else it }
+                    )
+                }
+
+                item(key = "insights_domain_evidence_and_heatmap") {
+                    val activeDayInfo = unifiedHeatmap.firstOrNull { it.date == selectedHeatmapDate }
+                    Column(verticalArrangement = Arrangement.spacedBy(style.listSpacing)) {
+                        DomainEvidenceBreakdownCard(
+                            appState = appState,
+                            windowStart = windowStart,
+                            today = today,
+                            radar5 = radar5
+                        )
+                        Unified14WeekHeatmapCard(
+                            days = unifiedHeatmap,
+                            today = today,
+                            selectedDomain = selectedHeatmapDomain,
+                            onSelectDomain = { selectedHeatmapDomain = it },
+                            selectedDate = selectedHeatmapDate,
+                            onSelectDate = { selectedHeatmapDate = if (selectedHeatmapDate == it) null else it },
+                            activeDayInfo = activeDayInfo,
+                            onClearSelectedDate = { selectedHeatmapDate = null }
+                        )
+                    }
+                }
+
+                item(key = "insights_targets_and_compounding") {
+                    Column(verticalArrangement = Arrangement.spacedBy(style.listSpacing)) {
+                        TargetVelocityProjectionsCard(projections = targetProjections)
+                        CompoundingCurvesCard(appState = appState)
                     }
                 }
 
@@ -812,6 +1122,12 @@ fun InsightsScreen(
                             style = MaterialTheme.typography.labelSmall,
                             color = style.text2
                         )
+                        if (friction.breakdown.isNotEmpty()) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                MetricMiniPill("Top Blocker", friction.topReason?.label ?: "—", Modifier.weight(1f))
+                                MetricMiniPill("Peak Window", friction.peakWindowLabel, Modifier.weight(1f))
+                            }
+                        }
                     }
                 }
             }
@@ -865,7 +1181,7 @@ fun InsightsScreen(
                 }
             }
 
-            // TAB 5: THEMES & UI (Shared ThemePersonalizationPanel with Fonts + Presets)
+            // TAB 5: THEMES & UI
             "themes" -> {
                 item(key = "insights_themes_tab") {
                     ThemePersonalizationPanel(
@@ -875,7 +1191,7 @@ fun InsightsScreen(
                 }
             }
 
-            // TAB 6: BACKUPS (Shared DataSafeguardsPanel)
+            // TAB 6: BACKUPS
             "backups" -> {
                 item(key = "insights_backups_tab") {
                     DataSafeguardsPanel(viewModel = viewModel)
@@ -888,12 +1204,35 @@ fun InsightsScreen(
 @Composable
 private fun MatrixDomainGridCard(
     title: String,
+    domainIcon: ImageVector,
     maxLabel: String,
     values: List<Triple<String, String, Int>>,
     onSelectDate: (String) -> Unit
 ) {
     val style = LocalSanctuaryStyle.current
-    SanctuarySectionCard(title = title) {
+    CairnCard {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                modifier = Modifier.weight(1f).padding(end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(domainIcon, contentDescription = null, tint = style.ember, modifier = Modifier.size(16.dp))
+                Text(
+                    text = title.uppercase(),
+                    style = CairnSectionKicker,
+                    color = style.text2,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.semantics { heading() }
+                )
+            }
+            CairnTagBadge(text = "Max: $maxLabel")
+        }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             listOf("M", "T", "W", "T", "F", "S", "S").forEach { d ->
                 Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
@@ -948,6 +1287,464 @@ private fun MatrixDomainGridCard(
                 }
             }
             Text("Max: $maxLabel", style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily), color = style.text3)
+        }
+    }
+}
+
+@Composable
+private fun Comparative7d30dGridCard(summary: ComparativeAnalyticsSummary) {
+    val style = LocalSanctuaryStyle.current
+    val items = listOf(
+        Triple("Focus Hours", String.format("%.1fh", summary.period7d.focusMinutes / 60.0), String.format("%.1fh", summary.period30d.focusMinutes / 4.28 / 60.0) to summary.deltas.focusTimePercent),
+        Triple("Habit Checks", "${summary.period7d.habitCompletions}", "${(summary.period30d.habitCompletions / 4.28).roundToInt()}" to summary.deltas.habitsPercent),
+        Triple("Tasks Cleared", "${summary.period7d.tasksCompleted}", "${(summary.period30d.tasksCompleted / 4.28).roundToInt()}" to summary.deltas.tasksPercent),
+        Triple("Avg Mood", String.format("%.1f/4", summary.period7d.avgMood), String.format("%.1f/4", summary.period30d.avgMood) to (summary.deltas.moodDelta * 25.0).roundToInt())
+    )
+    SanctuarySectionCard(title = "HIGH-DENSITY 7D VS 30D COMPARATIVE COCKPIT") {
+        items.chunked(2).forEach { pair ->
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                pair.forEach { (title, v7, avgAndDelta) ->
+                    val (avg30, delta) = avgAndDelta
+                    val sign = if (delta >= 0) "+" else ""
+                    CairnSunkenBox(modifier = Modifier.weight(1f), contentPadding = PaddingValues(10.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text(title, style = MaterialTheme.typography.labelSmall, color = style.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("$sign$delta%", style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily), fontWeight = FontWeight.SemiBold, color = if (delta >= 0) style.emberText else style.text2)
+                        }
+                        Text("7D: $v7 · 30D wk: $avg30", style = MaterialTheme.typography.labelMedium.copy(fontFamily = CairnMonoFamily), fontWeight = FontWeight.SemiBold, color = style.text)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CategoryDonutChartCard(
+    slices: List<CategoryAllocationSlice>,
+    selectedIndex: Int,
+    onSelectSlice: (Int) -> Unit
+) {
+    val style = LocalSanctuaryStyle.current
+    val totalMinutes = slices.sumOf { it.minutes }
+    val safeIdx = selectedIndex.coerceIn(0, (slices.size - 1).coerceAtLeast(0))
+    val active = slices.getOrNull(safeIdx)
+
+    SanctuarySectionCard(title = "CATEGORY ALLOCATION") {
+        if (slices.isEmpty()) {
+            CairnSunkenBox {
+                Text("Schedule time blocks to inspect your focus breakdown across Work, Learning, Body, and Recovery.", style = MaterialTheme.typography.bodySmall, color = style.text2)
+            }
+        } else {
+            Box(modifier = Modifier.fillMaxWidth().height(180.dp), contentAlignment = Alignment.Center) {
+                Canvas(
+                    modifier = Modifier
+                        .size(164.dp)
+                        .semantics { contentDescription = "Category allocation donut chart totaling $totalMinutes minutes" }
+                ) {
+                    val strokeW = 22.dp.toPx()
+                    drawCircle(color = style.surfaceSunken, style = Stroke(width = strokeW))
+                    var startAngle = -90f
+                    slices.forEachIndexed { idx, s ->
+                        val sweep = (s.minutes.toFloat() / totalMinutes.coerceAtLeast(1)) * 360f
+                        val col = resolveSemanticChartColor(s.color, style)
+                        drawArc(
+                            color = col,
+                            startAngle = startAngle,
+                            sweepAngle = sweep.coerceAtLeast(2f),
+                            useCenter = false,
+                            style = Stroke(width = if (idx == safeIdx) strokeW + 4f else strokeW)
+                        )
+                        startAngle += sweep
+                    }
+                }
+                if (active != null) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(active.label, style = MaterialTheme.typography.labelSmall, color = style.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("${active.percentage}%", style = MaterialTheme.typography.titleMedium.copy(fontFamily = CairnMonoFamily), fontWeight = FontWeight.SemiBold, color = style.text)
+                        Text("${active.minutes / 60}h ${active.minutes % 60}m", style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily), color = style.emberText)
+                    }
+                }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                slices.forEachIndexed { idx, s ->
+                    val dotCol = resolveSemanticChartColor(s.color, style)
+                    Surface(
+                        shape = RoundedCornerShape(style.smallCorner),
+                        color = if (idx == safeIdx) style.surfaceRaised else style.surfaceSunken,
+                        border = BorderStroke(1.dp, if (idx == safeIdx) style.ember else style.line),
+                        tonalElevation = 0.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(style.smallCorner))
+                            .clickable { onSelectSlice(idx) }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(dotCol))
+                                Text(s.label, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = style.text)
+                            }
+                            Text(
+                                "${s.minutes / 60}h ${s.minutes % 60}m · ${s.percentage}%",
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                                color = style.text2
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EnergyDistributionBarCard(breakdown: List<EnergyAllocationBreakdown>) {
+    val style = LocalSanctuaryStyle.current
+    val hasAny = breakdown.any { it.percentage > 0 }
+    SanctuarySectionCard(title = "ENERGY & COGNITIVE CAPACITY") {
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(14.dp)
+                .semantics { contentDescription = "Energy workload distribution across flow, steady, light, and recovery tiers." }
+        ) {
+            drawRoundRect(style.surfaceSunken, Offset.Zero, size, CornerRadius(4.dp.toPx(), 4.dp.toPx()))
+            if (hasAny) {
+                var offsetX = 0f
+                breakdown.filter { it.percentage > 0 }.forEach { tier ->
+                    val segW = (tier.percentage / 100f) * size.width
+                    val col = resolveSemanticChartColor(tier.color, style)
+                    drawRect(col, topLeft = Offset(offsetX, 0f), size = Size(segW, size.height))
+                    offsetX += segW
+                }
+            }
+        }
+        breakdown.chunked(2).forEach { pair ->
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                pair.forEach { tier ->
+                    val col = resolveSemanticChartColor(tier.color, style)
+                    CairnSunkenBox(modifier = Modifier.weight(1f), contentPadding = PaddingValues(10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(col))
+                            Text(tier.label.substringBefore("/").trim(), style = MaterialTheme.typography.labelSmall, color = style.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("${tier.percentage}%", style = MaterialTheme.typography.titleSmall.copy(fontFamily = CairnMonoFamily), fontWeight = FontWeight.SemiBold, color = style.text)
+                            Text("${tier.totalMinutes / 60}h", style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily), color = style.text2)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun HabitMoodTrendChartCard(
+    points: List<HabitMoodTrendPoint>,
+    selectedDate: String?,
+    onSelectDate: (String) -> Unit
+) {
+    val style = LocalSanctuaryStyle.current
+    val trendPath = remember { Path() }
+    val maxHabits = max(6, points.maxOfOrNull { it.habitsCompleted } ?: 6)
+
+    SanctuarySectionCard(title = "HABIT CONSISTENCY & MOOD CORRELATION") {
+        Text("Daily habit check-ins charted alongside evening reflection mood", style = MaterialTheme.typography.labelSmall, color = style.text2)
+        if (points.isNotEmpty()) {
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(110.dp)
+                    .semantics { contentDescription = "Habit consistency and mood correlation line chart across ${points.size} days" }
+            ) {
+                val padX = 12.dp.toPx()
+                val padY = 12.dp.toPx()
+                val innerW = (size.width - padX * 2f).coerceAtLeast(1f)
+                val innerH = (size.height - padY * 2f).coerceAtLeast(1f)
+                val dx = innerW / max(1, points.size - 1)
+
+                drawLine(style.line, Offset(padX, size.height - padY), Offset(size.width - padX, size.height - padY), strokeWidth = 1.5f)
+                trendPath.reset()
+                points.forEachIndexed { idx, p ->
+                    val x = padX + idx * dx
+                    val y = size.height - padY - (p.habitsCompleted.toFloat() / maxHabits) * innerH
+                    if (idx == 0) trendPath.moveTo(x, y) else trendPath.lineTo(x, y)
+                }
+                drawPath(
+                    trendPath,
+                    color = style.primary,
+                    style = Stroke(width = 2.4f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                )
+                points.forEachIndexed { idx, p ->
+                    val x = padX + idx * dx
+                    val y = size.height - padY - (p.habitsCompleted.toFloat() / maxHabits) * innerH
+                    drawCircle(color = style.surface, radius = 4f, center = Offset(x, y))
+                    drawCircle(color = style.primary, radius = 3.5f, center = Offset(x, y), style = Stroke(width = 2f))
+                    p.moodRating?.let { m ->
+                        val my = size.height - padY - (m.toFloat() / 4f) * innerH
+                        drawCircle(color = style.ember, radius = 4f, center = Offset(x, my))
+                    }
+                }
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                points.filter { it.habitsCompleted > 0 || it.moodRating != null }.takeLast(7).forEach { pt ->
+                    CairnSelectChip(
+                        label = pt.dayLabel,
+                        selected = selectedDate == pt.date,
+                        onClick = { onSelectDate(pt.date) }
+                    )
+                }
+            }
+            val match = points.firstOrNull { it.date == selectedDate }
+            if (match != null) {
+                CairnSunkenBox(borderColor = style.ember.copy(alpha = 0.45f)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("${match.dayLabel} (${match.date})", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = style.text)
+                        Text(
+                            "${match.habitsCompleted} habits · ${match.moodRating?.let { "Mood $it/4" } ?: "No mood log"}",
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                            color = style.emberText
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DomainEvidenceBreakdownCard(
+    appState: com.selfcarehero.nativeapp.domain.AppState,
+    windowStart: String,
+    today: String,
+    radar5: com.selfcarehero.nativeapp.domain.MultiAxisRadarData
+) {
+    val style = LocalSanctuaryStyle.current
+    val reading = appState.readingSessions.filter { it.date in windowStart..today }
+    val workouts = appState.workoutSessions.filter { it.date in windowStart..today }
+    val deeds = appState.impactDeeds.filter { it.date in windowStart..today }
+    val acts = appState.activityRecords.filter { it.date in windowStart..today }
+    val cards = listOf(
+        Triple("Learn & Wisdom", "${reading.sumOf { it.pagesRead }} pages · ${reading.size} sessions", radar5.dimensions.firstOrNull { it.key == "learn" }?.score ?: 0),
+        Triple("Build & Deep Flow", "${appState.measurableTargets.count { it.status == "active" }} targets · ${acts.size} logs", radar5.dimensions.firstOrNull { it.key == "build" }?.score ?: 0),
+        Triple("Body & Vitality", "${workouts.size} workouts · ${workouts.sumOf { it.durationMinutes }}m", radar5.dimensions.firstOrNull { it.key == "body" }?.score ?: 0),
+        Triple("Care & Virtues", "${deeds.size} deeds · ${appState.relationshipContacts.orEmpty().size} contacts", radar5.dimensions.firstOrNull { it.key == "care" }?.score ?: 0)
+    )
+    SanctuarySectionCard(title = "DOMAIN EVIDENCE BREAKDOWN") {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Session evidence feeding 5-pillar equilibrium", style = MaterialTheme.typography.labelSmall, color = style.text2)
+            Text("${radar5.overallSymmetryScore}% Symmetry", style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily), fontWeight = FontWeight.SemiBold, color = style.emberText)
+        }
+        cards.chunked(2).forEach { pair ->
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                pair.forEach { (label, meta, score) ->
+                    CairnSunkenBox(modifier = Modifier.weight(1f), contentPadding = PaddingValues(10.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                            Text("$score%", style = MaterialTheme.typography.labelMedium.copy(fontFamily = CairnMonoFamily), fontWeight = FontWeight.Bold, color = style.emberText)
+                        }
+                        Text(meta, style = MaterialTheme.typography.labelSmall, color = style.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Unified14WeekHeatmapCard(
+    days: List<UnifiedHeatmapDay>,
+    today: String,
+    selectedDomain: String,
+    onSelectDomain: (String) -> Unit,
+    selectedDate: String?,
+    onSelectDate: (String) -> Unit,
+    activeDayInfo: UnifiedHeatmapDay?,
+    onClearSelectedDate: () -> Unit
+) {
+    val style = LocalSanctuaryStyle.current
+    val weeks = remember(days) { days.chunked(7) }
+    val domains = remember {
+        listOf(
+            "all" to "All",
+            "workout" to "Workouts",
+            "reading" to "Reading",
+            "digital" to "Digital",
+            "impact" to "Impact",
+            "habit" to "Habits"
+        )
+    }
+
+    SanctuarySectionCard(title = "14-WEEK UNIFIED CONTRIBUTION HEATMAP") {
+        Text("Rolling 98-day cross-domain density. Tap any square to inspect day logs.", style = MaterialTheme.typography.labelSmall, color = style.text2)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            domains.forEach { (id, label) ->
+                CairnSelectChip(
+                    label = label,
+                    selected = selectedDomain == id,
+                    onClick = { onSelectDomain(id) }
+                )
+            }
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            weeks.forEach { week ->
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    week.forEach { day ->
+                        val isSel = selectedDate == day.date
+                        val isToday = day.date == today
+                        val bg = style.heatColor(day.intensity)
+                        Box(
+                            modifier = Modifier
+                                .size(18.dp)
+                                .clip(RoundedCornerShape(3.dp))
+                                .background(bg)
+                                .border(
+                                    width = if (isSel || isToday) 1.5.dp else 1.dp,
+                                    color = if (isSel) style.primary else if (isToday) style.ember else style.line,
+                                    shape = RoundedCornerShape(3.dp)
+                                )
+                                .clickable { onSelectDate(day.date) }
+                                .semantics {
+                                    contentDescription = "${day.date}: ${day.count} activities"
+                                }
+                        )
+                    }
+                }
+            }
+        }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("98 Days Rolling History", style = MaterialTheme.typography.labelSmall, color = style.text3)
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Less", style = MaterialTheme.typography.labelSmall, color = style.text3)
+                (0..4).forEach { s ->
+                    Box(
+                        modifier = Modifier
+                            .size(10.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(style.heatColor(s))
+                            .border(1.dp, style.line, RoundedCornerShape(2.dp))
+                    )
+                }
+                Text("More", style = MaterialTheme.typography.labelSmall, color = style.text3)
+            }
+        }
+        if (activeDayInfo != null) {
+            CairnSunkenBox(borderColor = style.ember.copy(alpha = 0.5f)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("${DateTimeUtils.getDayLabel(activeDayInfo.date)} (${activeDayInfo.date})", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = style.text)
+                    CairnSecondaryButton(onClick = onClearSelectedDate, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)) {
+                        Text("Close", style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+                Text(
+                    "${activeDayInfo.details.workouts} workouts · ${activeDayInfo.details.readingPages} pages · ${activeDayInfo.details.digitalMins}m digital · ${activeDayInfo.details.impactDeeds} deeds · ${activeDayInfo.details.habits} habits · Mood ${activeDayInfo.details.mood ?: "—"}",
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                    color = style.emberText
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TargetVelocityProjectionsCard(projections: List<TargetProjection>) {
+    val style = LocalSanctuaryStyle.current
+    SanctuarySectionCard(title = "TARGET VELOCITY & PROJECTIONS") {
+        if (projections.isEmpty()) {
+            Text("Create measurable targets in Growth to view velocity forecasts.", style = MaterialTheme.typography.bodySmall, color = style.text2)
+        } else {
+            projections.forEach { proj ->
+                CairnSunkenBox(contentPadding = PaddingValues(12.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text("${proj.target.icon} ${proj.target.title}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = style.text)
+                            Text(
+                                "${proj.target.currentProgress} / ${proj.target.targetValue} ${proj.target.unit} (${proj.percent}%)",
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                                color = style.text2
+                            )
+                        }
+                        CairnTagBadge(text = if (proj.isOnTrack) "On Track" else "Needs Focus", isEmber = !proj.isOnTrack)
+                    }
+                    val frac = (proj.percent / 100f).coerceIn(0f, 1f)
+                    Canvas(modifier = Modifier.fillMaxWidth().height(5.dp)) {
+                        drawRoundRect(style.surface, Offset.Zero, size, CornerRadius(3f, 3f))
+                        if (frac > 0f) {
+                            drawRoundRect(style.primary, Offset.Zero, Size(size.width * frac, size.height), CornerRadius(3f, 3f))
+                        }
+                    }
+                    Text(
+                        "+${proj.dailyVelocity} ${proj.target.unit}/d · Remaining: ${proj.remaining} · Forecast: ${proj.projectedDateStr}",
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                        color = style.text2
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompoundingCurvesCard(appState: com.selfcarehero.nativeapp.domain.AppState) {
+    val style = LocalSanctuaryStyle.current
+    val metrics = appState.compoundingMetrics.orEmpty()
+    val goalsById = remember(appState.connectedGoals) {
+        appState.connectedGoals.orEmpty().associateBy { it.id }
+    }
+    SanctuarySectionCard(title = "CUMULATIVE COMPOUNDING CURVES (${metrics.size})") {
+        if (metrics.isEmpty()) {
+            Text("Define compounding horizon metrics inside Life Systems to track long-term curves.", style = MaterialTheme.typography.bodySmall, color = style.text2)
+        } else {
+            metrics.forEach { m ->
+                val curvePath = remember(m.id) { Path() }
+                val goalTitle = goalsById[m.goalId]?.title ?: "Compounding Metric"
+                val totalDelta = (m.targetValue - m.baselineValue).takeIf { it > 0.0 } ?: 1.0
+                val pct = (((m.currentValue - m.baselineValue) / totalDelta) * 100.0).roundToInt().coerceIn(0, 100)
+                CairnSunkenBox(contentPadding = PaddingValues(12.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(goalTitle, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = style.text)
+                            Text("Base ${m.baselineValue} -> Current ${m.currentValue} / ${m.targetValue} ${m.unit}", style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily), color = style.text2)
+                        }
+                        Text("$pct%", style = MaterialTheme.typography.labelMedium.copy(fontFamily = CairnMonoFamily), fontWeight = FontWeight.Bold, color = style.emberText)
+                    }
+                    val pts = m.cumulativeHistory.map { it.value }.ifEmpty { listOf(m.baselineValue, m.currentValue) }
+                    val minVal = pts.minOrNull() ?: 0.0
+                    val maxVal = max(minVal + 1.0, pts.maxOrNull() ?: (minVal + 1.0))
+                    Canvas(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(42.dp)
+                            .semantics { contentDescription = "$goalTitle compounding curve at $pct percent" }
+                    ) {
+                        curvePath.reset()
+                        val dx = size.width / max(1, pts.size - 1)
+                        pts.forEachIndexed { idx, v ->
+                            val x = idx * dx
+                            val y = size.height - (((v - minVal) / (maxVal - minVal)).toFloat().coerceIn(0f, 1f) * (size.height - 8f)) - 4f
+                            if (idx == 0) curvePath.moveTo(x, y) else curvePath.lineTo(x, y)
+                        }
+                        drawPath(curvePath, color = style.ember, style = Stroke(width = 2.2f, cap = StrokeCap.Round))
+                    }
+                }
+            }
         }
     }
 }

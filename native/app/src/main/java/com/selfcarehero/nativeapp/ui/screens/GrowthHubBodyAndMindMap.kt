@@ -83,7 +83,7 @@ import com.selfcarehero.nativeapp.domain.WorkoutExerciseLog
 import com.selfcarehero.nativeapp.domain.WorkoutRoutineExercise
 import com.selfcarehero.nativeapp.domain.WorkoutRoutineTemplate
 import com.selfcarehero.nativeapp.domain.WorkoutScienceEngine
-import com.selfcarehero.nativeapp.domain.WorkoutSession
+import com.selfcarehero.nativeapp.domain.WorkoutSessionRecord
 import com.selfcarehero.nativeapp.domain.WorkoutSet
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
 import com.selfcarehero.nativeapp.ui.components.CairnIcons
@@ -974,7 +974,7 @@ private data class MuscleVolumeSummary(
 )
 
 private fun compute7DayMuscleVolume(
-    sessions: List<WorkoutSession>,
+    sessions: List<WorkoutSessionRecord>,
     nowMs: Long = System.currentTimeMillis()
 ): Map<MuscleGroupKey, MuscleVolumeSummary> {
     val oneWeekAgo = nowMs - 7L * 24L * 60L * 60L * 1000L
@@ -1031,7 +1031,7 @@ private fun compute7DayMuscleVolume(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun InteractiveCalisthenicsBodyMapSection(
-    sessions: List<WorkoutSession>,
+    sessions: List<WorkoutSessionRecord>,
     balanceReport: com.selfcarehero.nativeapp.domain.WeeklyMuscleBalanceReport,
     onFilterRoutineByPattern: (String) -> Unit
 ) {

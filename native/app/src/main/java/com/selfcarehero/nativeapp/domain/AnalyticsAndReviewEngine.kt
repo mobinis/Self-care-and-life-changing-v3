@@ -158,6 +158,33 @@ data class MultiAxisRadarData(
     val overallSymmetryScore: Int
 )
 
+data class TargetProjection(
+    val target: MeasurableTarget,
+    val progress7: Double,
+    val dailyVelocity: Double,
+    val remaining: Double,
+    val daysToComplete: Int,
+    val projectedDateStr: String,
+    val percent: Int,
+    val isOnTrack: Boolean
+)
+
+data class UnifiedHeatmapDetails(
+    val workouts: Int,
+    val readingPages: Int,
+    val digitalMins: Int,
+    val impactDeeds: Int,
+    val habits: Int,
+    val mood: Int?
+)
+
+data class UnifiedHeatmapDay(
+    val date: String,
+    val count: Int,
+    val intensity: Int,
+    val details: UnifiedHeatmapDetails
+)
+
 data class FrictionReasonStat(
     val reason: String,
     val label: String,
@@ -470,7 +497,7 @@ object AnalyticsAndReviewEngine {
         val deepWorkPercent = if (totalActualMinutes > 0) min(100, ((deepWorkMinutes.toDouble() / totalActualMinutes) * 100.0).roundToInt()) else 0
         val energyBalancePercent = if (totalActualMinutes > 0) {
             min(100, (((recoveryMinutes * 2.0 + deepWorkMinutes) / (totalActualMinutes * 1.5)) * 100.0).roundToInt())
-        } else 80
+        } else 0
 
         return RadialGaugeMetrics(
             focusGoalPercent = focusGoalPercent,
@@ -529,6 +556,301 @@ object AnalyticsAndReviewEngine {
         }
 
         return MultiAxisRadarData(dims, dominantAxis, symmetry)
+    }
+
+    private val PLACEHOLDER_REGEX = Regex("\\b(test|dummy|placeholder|sample|todo)\\b", RegexOption.IGNORE_CASE)
+
+    fun countPlaceholderItems(state: AppState): Int {
+        val tbCount = state.timeBlocks.orEmpty().count { PLACEHOLDER_REGEX.containsMatchIn(it.title) }
+        val ctbCount = state.connectedTimeBlocks.orEmpty().count { PLACEHOLDER_REGEX.containsMatchIn(it.title) }
+        val advCount = state.advancedReminders.orEmpty().count { PLACEHOLDER_REGEX.containsMatchIn(it.title) }
+        val mdaCount = state.multiDayAlarms.orEmpty().count { PLACEHOLDER_REGEX.containsMatchIn(it.label) }
+        val nodeCount = state.nodes.count { it.p != "0" && PLACEHOLDER_REGEX.containsMatchIn(it.n) }
+        return tbCount + ctbCount + advCount + mdaCount + nodeCount
+    }
+
+    fun computeCategoryAllocation(
+        timeBlocks: List<ConnectedTimeBlock> = emptyList(),
+        days: Int = 30,
+        clock: Clock = Clock.systemDefaultZone()
+    ): List<CategoryAllocationSlice> {
+        val startDate = DateTimeUtils.daysAgoStr(days, clock)
+        val relevantBlocks = timeBlocks.filter { it.date >= startDate }
+        val categoryMap = linkedMapOf<String, Pair<Int, Int>>() // minutes to count
+        var totalMinutes = 0
+
+        relevantBlocks.forEach { b ->
+            val rawCat = b.category.ifBlank { "deep-work" }.lowercase()
+            val duration = b.actualDurationMinutes
+                ?: b.estimatedDurationMinutes.takeIf { it > 0 }
+                ?: (b.durationMinutes ?: 30)
+            val prev = categoryMap[rawCat] ?: (0 to 0)
+            categoryMap[rawCat] = (prev.first + duration) to (prev.second + 1)
+            totalMinutes += duration
+        }
+
+        val categoryMeta = mapOf(
+            "deep-work" to ("Deep Focus" to "ember"),
+            "work" to ("Work & Craft" to "work"),
+            "code" to ("Work & Craft" to "work"),
+            "writing" to ("Writing" to "learn"),
+            "creative" to ("Creative" to "learn"),
+            "learning" to ("Learning" to "learn"),
+            "reading" to ("Reading" to "learn"),
+            "health" to ("Body & Fitness" to "body"),
+            "workout" to ("Body & Fitness" to "body"),
+            "body" to ("Body & Fitness" to "body"),
+            "recovery" to ("Recovery" to "mind"),
+            "mindset" to ("Mindfulness" to "mind"),
+            "care" to ("Care & Virtues" to "people"),
+            "people" to ("Relationships" to "people")
+        )
+
+        return categoryMap.entries.map { (catKey, pair) ->
+            val meta = categoryMeta[catKey]
+                ?: (catKey.replace('-', ' ').replaceFirstChar { it.uppercase() } to "learn")
+            val pct = if (totalMinutes > 0) ((pair.first.toDouble() / totalMinutes) * 100.0).roundToInt() else 0
+            CategoryAllocationSlice(
+                category = catKey,
+                label = meta.first,
+                color = meta.second,
+                minutes = pair.first,
+                percentage = pct,
+                taskCount = pair.second
+            )
+        }.sortedByDescending { it.minutes }
+    }
+
+    fun computeEnergyAllocation(
+        tasks: List<ConnectedTask> = emptyList(),
+        timeBlocks: List<ConnectedTimeBlock> = emptyList()
+    ): List<EnergyAllocationBreakdown> {
+        val counts = mutableMapOf("high" to 0, "medium" to 0, "low" to 0, "recovery" to 0)
+        val minutes = mutableMapOf("high" to 0, "medium" to 0, "low" to 0, "recovery" to 0)
+        var totalCount = 0
+
+        tasks.forEach { t ->
+            val tagEnergy = t.tags.firstOrNull { it.startsWith("energy:") }?.removePrefix("energy:")
+            val level = when {
+                tagEnergy in counts -> tagEnergy!!
+                t.priority == "critical" || t.priority == "high" -> "high"
+                t.priority == "low" -> "low"
+                else -> "medium"
+            }
+            counts[level] = (counts[level] ?: 0) + 1
+            minutes[level] = (minutes[level] ?: 0) + (t.actualDurationMinutes ?: t.estimatedDurationMinutes.takeIf { it > 0 } ?: 30)
+            totalCount++
+        }
+
+        timeBlocks.forEach { b ->
+            val tagEnergy = b.tags.firstOrNull { it.startsWith("energy:") }?.removePrefix("energy:")
+            val level = when {
+                tagEnergy in counts -> tagEnergy!!
+                b.priority == "critical" || b.priority == "high" -> "high"
+                b.priority == "low" -> "low"
+                b.category == "recovery" || b.category == "rest" -> "recovery"
+                else -> "medium"
+            }
+            counts[level] = (counts[level] ?: 0) + 1
+            minutes[level] = (minutes[level] ?: 0) + (b.actualDurationMinutes ?: b.estimatedDurationMinutes.takeIf { it > 0 } ?: (b.durationMinutes ?: 30))
+            totalCount++
+        }
+
+        val tiers = listOf(
+            Triple("high", "High Focus / Peak Flow", "danger"),
+            Triple("medium", "Moderate Output", "warn"),
+            Triple("low", "Low Energy / Light Tasks", "ok"),
+            Triple("recovery", "Restorative / Recovery", "mind")
+        )
+
+        return tiers.map { (tier, label, colorKey) ->
+            val cnt = counts[tier] ?: 0
+            val mins = minutes[tier] ?: 0
+            val pct = if (totalCount > 0) ((cnt.toDouble() / totalCount) * 100.0).roundToInt() else 0
+            EnergyAllocationBreakdown(
+                tier = tier,
+                label = label,
+                color = colorKey,
+                count = cnt,
+                percentage = pct,
+                totalMinutes = mins
+            )
+        }
+    }
+
+    fun computeHabitMoodTrendSeries(
+        state: AppState,
+        days: Int = 14,
+        clock: Clock = Clock.systemDefaultZone()
+    ): List<HabitMoodTrendPoint> {
+        val points = mutableListOf<HabitMoodTrendPoint>()
+        for (i in (days - 1) downTo 0) {
+            val dStr = DateTimeUtils.daysAgoStr(i, clock)
+            val label = DateTimeUtils.getDayLabel(dStr)
+            val habitsDone = state.ev.count { it.d == dStr }
+            val moodRating = state.jr.firstOrNull { it.d == dStr }?.m
+            points.add(
+                HabitMoodTrendPoint(
+                    date = dStr,
+                    dayLabel = label,
+                    habitsCompleted = habitsDone,
+                    moodRating = moodRating
+                )
+            )
+        }
+        return points
+    }
+
+    fun computeComparativeMetrics(
+        state: AppState,
+        clock: Clock = Clock.systemDefaultZone()
+    ): ComparativeAnalyticsSummary {
+        val nowMs = clock.millis()
+        val d7Str = DateTimeUtils.daysAgoStr(7, clock)
+        val d30Str = DateTimeUtils.daysAgoStr(30, clock)
+
+        val blocks7 = state.connectedTimeBlocks.orEmpty().filter { it.date >= d7Str }
+        val focus7 = blocks7
+            .filter { it.outcome == "completed" || it.isCompleted == true }
+            .sumOf { it.actualDurationMinutes ?: it.estimatedDurationMinutes.takeIf { m -> m > 0 } ?: 30 }
+        val planned7 = blocks7.sumOf { it.estimatedDurationMinutes.takeIf { m -> m > 0 } ?: 30 }
+        val habits7 = state.ev.count { it.d >= d7Str }
+        val cutoff7Ms = nowMs - 7L * 86_400_000L
+        val tasks7 = state.connectedTasks.orEmpty().count { it.status == "done" && (it.completedAt ?: it.updatedAt) >= cutoff7Ms }
+        val moods7 = state.jr.filter { it.d >= d7Str }.map { it.m }
+        val avgMood7 = if (moods7.isNotEmpty()) round1(moods7.average()) else 3.0
+
+        val blocks30 = state.connectedTimeBlocks.orEmpty().filter { it.date >= d30Str }
+        val focus30 = blocks30
+            .filter { it.outcome == "completed" || it.isCompleted == true }
+            .sumOf { it.actualDurationMinutes ?: it.estimatedDurationMinutes.takeIf { m -> m > 0 } ?: 30 }
+        val planned30 = blocks30.sumOf { it.estimatedDurationMinutes.takeIf { m -> m > 0 } ?: 30 }
+        val habits30 = state.ev.count { it.d >= d30Str }
+        val cutoff30Ms = nowMs - 30L * 86_400_000L
+        val tasks30 = state.connectedTasks.orEmpty().count { it.status == "done" && (it.completedAt ?: it.updatedAt) >= cutoff30Ms }
+        val moods30 = state.jr.filter { it.d >= d30Str }.map { it.m }
+        val avgMood30 = if (moods30.isNotEmpty()) round1(moods30.average()) else 3.0
+
+        val weeklyAvgFocus30 = (focus30 / 4.28).roundToInt()
+        val focusDelta = if (weeklyAvgFocus30 > 0) {
+            (((focus7 - weeklyAvgFocus30).toDouble() / weeklyAvgFocus30) * 100.0).roundToInt()
+        } else 0
+
+        val weeklyAvgHabits30 = (habits30 / 4.28).roundToInt()
+        val habitsDelta = if (weeklyAvgHabits30 > 0) {
+            (((habits7 - weeklyAvgHabits30).toDouble() / weeklyAvgHabits30) * 100.0).roundToInt()
+        } else 0
+
+        val tasksDelta = if (tasks30 > 0) {
+            (((tasks7 * 4.28 - tasks30) / tasks30) * 100.0).roundToInt()
+        } else 0
+
+        val moodDelta = round1(avgMood7 - avgMood30)
+
+        return ComparativeAnalyticsSummary(
+            period7d = PeriodMetricsSnapshot(focus7, habits7, tasks7, avgMood7, planned7),
+            period30d = PeriodMetricsSnapshot(focus30, habits30, tasks30, avgMood30, planned30),
+            deltas = ComparativeDeltas(focusDelta, habitsDelta, tasksDelta, moodDelta)
+        )
+    }
+
+    fun computeTargetProjections(
+        state: AppState,
+        clock: Clock = Clock.systemDefaultZone()
+    ): List<TargetProjection> {
+        val today = DateTimeUtils.todayStr(clock)
+        val sevenDaysAgo = DateTimeUtils.daysAgoStr(7, clock)
+        val thirtyDaysAgo = DateTimeUtils.daysAgoStr(30, clock)
+
+        return state.measurableTargets.map { target ->
+            val progress7 = state.activityRecords
+                .filter { it.targetId == target.id && it.date >= sevenDaysAgo }
+                .sumOf { it.value }
+            val progress30 = state.activityRecords
+                .filter { it.targetId == target.id && it.date >= thirtyDaysAgo }
+                .sumOf { it.value }
+
+            val dailyVel7 = progress7 / 7.0
+            val dailyVel30 = progress30 / 30.0
+            val chosenVelocity = when {
+                dailyVel7 > 0.0 -> dailyVel7
+                dailyVel30 > 0.0 -> dailyVel30
+                else -> 0.5
+            }
+
+            val remaining = max(0.0, target.targetValue - target.currentProgress)
+            val daysToComplete = if (chosenVelocity > 0.0) kotlin.math.ceil(remaining / chosenVelocity).toInt() else 999
+            val projectedDateStr = if (daysToComplete < 365) DateTimeUtils.daysFromNowStr(daysToComplete, clock) else "Over 1 year"
+            val denom = if (target.targetValue > 0.0) target.targetValue else 1.0
+            val percent = ((target.currentProgress / denom) * 100.0).roundToInt().coerceIn(0, 100)
+            val budgetDays = target.targetDate?.takeIf { it.isNotBlank() }?.let { DateTimeUtils.daysBetween(today, it) } ?: 60
+
+            TargetProjection(
+                target = target,
+                progress7 = round1(progress7),
+                dailyVelocity = round1(chosenVelocity),
+                remaining = round1(remaining),
+                daysToComplete = daysToComplete,
+                projectedDateStr = projectedDateStr,
+                percent = percent,
+                isOnTrack = daysToComplete <= budgetDays
+            )
+        }
+    }
+
+    fun computeUnifiedHeatmap98Days(
+        state: AppState,
+        domain: String = "all",
+        clock: Clock = Clock.systemDefaultZone()
+    ): List<UnifiedHeatmapDay> {
+        val totalDays = 98
+        val days = mutableListOf<UnifiedHeatmapDay>()
+        for (i in (totalDays - 1) downTo 0) {
+            val dStr = DateTimeUtils.daysAgoStr(i, clock)
+            val dayWorkouts = state.workoutSessions.filter { it.date == dStr }
+            val dayReading = state.readingSessions.filter { it.date == dStr }
+            val dayDigital = state.screenTimeSessions.filter { it.date == dStr }
+            val dayImpact = state.impactDeeds.filter { it.date == dStr }
+            val dayHabits = state.ev.filter { it.d == dStr }
+            val dayMood = state.jr.firstOrNull { it.d == dStr }?.m
+
+            val readingPages = dayReading.sumOf { max(0, it.pagesRead) }
+            val digitalMins = dayDigital.sumOf { max(0, it.durationMinutes) }
+
+            val count = when (domain) {
+                "workout" -> dayWorkouts.size
+                "reading" -> if (readingPages > 0) dayReading.size else 0
+                "digital" -> dayDigital.size
+                "impact" -> dayImpact.size
+                "habit" -> dayHabits.size
+                else -> dayWorkouts.size + dayReading.size + dayImpact.size + if (dayHabits.isNotEmpty()) 1 else 0
+            }
+
+            val intensity = when {
+                count <= 0 -> 0
+                count == 1 -> 1
+                count == 2 -> 2
+                count in 3..4 -> 3
+                else -> 4
+            }
+
+            days.add(
+                UnifiedHeatmapDay(
+                    date = dStr,
+                    count = count,
+                    intensity = intensity,
+                    details = UnifiedHeatmapDetails(
+                        workouts = dayWorkouts.size,
+                        readingPages = readingPages,
+                        digitalMins = digitalMins,
+                        impactDeeds = dayImpact.size,
+                        habits = dayHabits.size,
+                        mood = dayMood
+                    )
+                )
+            )
+        }
+        return days
     }
 
     private val FRICTION_LABELS = mapOf(

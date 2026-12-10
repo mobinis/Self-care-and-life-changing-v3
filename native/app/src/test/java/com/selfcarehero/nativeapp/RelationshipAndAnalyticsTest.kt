@@ -1,5 +1,7 @@
 package com.selfcarehero.nativeapp
 
+import com.selfcarehero.nativeapp.domain.ActivityRecord
+import com.selfcarehero.nativeapp.domain.AdvancedReminder
 import com.selfcarehero.nativeapp.domain.AnalyticsAndReviewEngine
 import com.selfcarehero.nativeapp.domain.AppState
 import com.selfcarehero.nativeapp.domain.ConnectedGoal
@@ -8,14 +10,19 @@ import com.selfcarehero.nativeapp.domain.ConnectedTimeBlock
 import com.selfcarehero.nativeapp.domain.EventRecord
 import com.selfcarehero.nativeapp.domain.FrictionLogEntry
 import com.selfcarehero.nativeapp.domain.GoalMilestone
+import com.selfcarehero.nativeapp.domain.ImpactDeedRecord
 import com.selfcarehero.nativeapp.domain.JournalEntry
+import com.selfcarehero.nativeapp.domain.MeasurableTarget
+import com.selfcarehero.nativeapp.domain.MultiDayAlarm
 import com.selfcarehero.nativeapp.domain.NodeItem
 import com.selfcarehero.nativeapp.domain.QuickAddGoalParams
 import com.selfcarehero.nativeapp.domain.QuickAddTaskParams
+import com.selfcarehero.nativeapp.domain.ReadingSessionRecord
 import com.selfcarehero.nativeapp.domain.RelationshipEngine
 import com.selfcarehero.nativeapp.domain.TimeBlockTask
 import com.selfcarehero.nativeapp.domain.UrgeItem
 import com.selfcarehero.nativeapp.domain.WeeklyReviewEntry
+import com.selfcarehero.nativeapp.domain.WorkoutSessionRecord
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -162,6 +169,96 @@ class RelationshipAndAnalyticsTest {
         val recap = AnalyticsAndReviewEngine.computeRollingStreakRecap(state, daysCount = 7, clock = fixedClock, zoneId = utcZone)
         assertEquals(7, recap.days.size)
         assertTrue(recap.activeDaysCount >= 3)
+    }
+
+    @Test
+    fun deepAnalyticsHelpersAndPlaceholderCountMatchZeroFloorAndWebSpecs() {
+        val emptyGauges = AnalyticsAndReviewEngine.computeRadialGaugeMetrics(AppState(), days = 7, clock = fixedClock)
+        assertEquals(0, emptyGauges.energyBalancePercent)
+        assertEquals(0, emptyGauges.focusGoalPercent)
+        assertEquals(0, emptyGauges.deepWorkPercent)
+
+        val placeholderState = AppState(
+            nodes = listOf(
+                NodeItem(id = "learn", p = "0", n = "Sample Pillar Ignored"),
+                NodeItem(id = "h1", p = "learn", n = "Sample habit item"),
+                NodeItem(id = "h2", p = "learn", n = "Morning reading")
+            ),
+            timeBlocks = listOf(
+                TimeBlockTask(id = "tb1", title = "Test Focus Block", date = "2026-05-15"),
+                TimeBlockTask(id = "tb2", title = "Deep Ship Sprint", date = "2026-05-15")
+            ),
+            connectedTimeBlocks = listOf(
+                ConnectedTimeBlock(id = "ctb1", title = "Dummy sync", date = "2026-05-15", startTime = "09:00", endTime = "10:00", durationMinutes = 60, estimatedDurationMinutes = 60, actualDurationMinutes = 60, category = "deep-work", outcome = "completed", isCompleted = true),
+                ConnectedTimeBlock(id = "ctb2", title = "Recovery walk", date = "2026-05-14", startTime = "16:00", endTime = "16:30", durationMinutes = 30, estimatedDurationMinutes = 30, actualDurationMinutes = 30, category = "recovery", outcome = "completed", isCompleted = true)
+            ),
+            advancedReminders = listOf(
+                AdvancedReminder(id = "ar1", title = "Placeholder reminder", scheduledTime = fixedClock.millis())
+            ),
+            multiDayAlarms = listOf(
+                MultiDayAlarm(id = "ma1", label = "Todo recurring check"),
+                MultiDayAlarm(id = "ma2", label = "Morning Bell")
+            ),
+            connectedTasks = listOf(
+                ConnectedTask(id = "tk1", title = "Design Review", priority = "high", status = "done", completedAt = fixedClock.millis(), tags = listOf("energy:high")),
+                ConnectedTask(id = "tk2", title = "Inbox sweep", priority = "low", status = "todo")
+            ),
+            ev = listOf(
+                EventRecord(t = fixedClock.millis(), d = "2026-05-15", n = "h2", c = 1, x = 15)
+            ),
+            jr = listOf(
+                JournalEntry(id = "j1", d = "2026-05-15", m = 5, t = "Focused")
+            ),
+            measurableTargets = listOf(
+                MeasurableTarget(id = "mt1", title = "Read Pages", targetValue = 100.0, currentProgress = 50.0, targetDate = "2026-06-15", status = "active")
+            ),
+            activityRecords = listOf(
+                ActivityRecord(id = "act1", date = "2026-05-14", targetId = "mt1", value = 35.0, domain = "reading", durationMinutes = 40)
+            ),
+            workoutSessions = listOf(
+                WorkoutSessionRecord(id = "ws1", date = "2026-05-15", routineName = "Push Day", durationMinutes = 35, totalVolumeReps = 80)
+            ),
+            readingSessions = listOf(
+                ReadingSessionRecord(id = "rs1", date = "2026-05-15", bookTitle = "Meditations", pagesRead = 20, durationMinutes = 25)
+            ),
+            impactDeeds = listOf(
+                ImpactDeedRecord(id = "id1", title = "Helped a friend", date = "2026-05-15")
+            )
+        )
+
+        // 1 node + 1 timeBlock + 1 connectedTimeBlock + 1 advancedReminder + 1 multiDayAlarm = 5
+        assertEquals(5, AnalyticsAndReviewEngine.countPlaceholderItems(placeholderState))
+
+        val slices = AnalyticsAndReviewEngine.computeCategoryAllocation(placeholderState.connectedTimeBlocks.orEmpty(), days = 30, clock = fixedClock)
+        assertEquals(2, slices.size)
+        assertEquals("deep-work", slices.first().category)
+        assertEquals(67, slices.first().percentage)
+
+        val energy = AnalyticsAndReviewEngine.computeEnergyAllocation(placeholderState.connectedTasks.orEmpty(), placeholderState.connectedTimeBlocks.orEmpty())
+        assertEquals(4, energy.size)
+        assertTrue(energy.first { it.tier == "high" }.count >= 1)
+        assertTrue(energy.first { it.tier == "recovery" }.count >= 1)
+
+        val trend = AnalyticsAndReviewEngine.computeHabitMoodTrendSeries(placeholderState, days = 7, clock = fixedClock)
+        assertEquals(7, trend.size)
+        assertEquals(5, trend.last().moodRating)
+        assertEquals(1, trend.last().habitsCompleted)
+
+        val comparative = AnalyticsAndReviewEngine.computeComparativeMetrics(placeholderState, clock = fixedClock)
+        assertEquals(90, comparative.period7d.focusMinutes)
+        assertEquals(1, comparative.period7d.tasksCompleted)
+
+        val projections = AnalyticsAndReviewEngine.computeTargetProjections(placeholderState, clock = fixedClock)
+        assertEquals(1, projections.size)
+        assertEquals(50, projections.first().percent)
+        assertTrue(projections.first().dailyVelocity >= 5.0)
+        assertTrue(projections.first().isOnTrack)
+
+        val heatmap = AnalyticsAndReviewEngine.computeUnifiedHeatmap98Days(placeholderState, domain = "all", clock = fixedClock)
+        assertEquals(98, heatmap.size)
+        assertEquals(4, heatmap.last().count)
+        assertEquals(3, heatmap.last().intensity)
+        assertEquals(20, heatmap.last().details.readingPages)
     }
 
     private fun epoch(isoDateTime: String): Long {

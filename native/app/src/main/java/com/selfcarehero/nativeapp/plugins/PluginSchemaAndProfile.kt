@@ -1485,21 +1485,8 @@ object PluginPackageValidator {
             if (node.type == PluginNodeType.DELETE_RECORD.id && !node.requiresConfirmation) {
                 issues += PluginValidationIssue("error", "DELETE_REQUIRES_CONFIRMATION", "Delete block '${node.nodeId}' must enforce requiresConfirmation = true.", node.nodeId)
             }
-            val interactiveNode = node.type in setOf(
-                PluginNodeType.FORM.id,
-                PluginNodeType.RECORD_LIST.id,
-                PluginNodeType.STATE_WRITE.id,
-                PluginNodeType.DELETE_RECORD.id,
-                PluginNodeType.VARIABLE_SET.id,
-                PluginNodeType.CONFIRMATION.id,
-                PluginNodeType.NAVIGATE_ROUTE.id,
-                PluginNodeType.SEARCH_BAR.id,
-                PluginNodeType.TIMER_COUNTDOWN.id,
-                PluginNodeType.DISTILL_NOTE.id,
-                PluginNodeType.WIKILINK_INDEX.id
-            ) || node.actionLabel.isNotBlank()
-            if (interactiveNode && node.minTouchTargetDp < 48) {
-                issues += PluginValidationIssue("error", "ACCESSIBILITY_VIOLATION", "Interactive block '${node.nodeId}' touch target ${node.minTouchTargetDp}dp < 48dp minimum.", node.nodeId)
+            if (node.minTouchTargetDp < 48) {
+                issues += PluginValidationIssue("error", "ACCESSIBILITY_VIOLATION", "Block '${node.nodeId}' touch target ${node.minTouchTargetDp}dp < 48dp minimum.", node.nodeId)
             }
             if (node.type == PluginNodeType.RECORD_LIST.id && node.emptyStateMessage.isBlank()) {
                 issues += PluginValidationIssue("warning", "MISSING_EMPTY_STATE", "Record list '${node.nodeId}' should provide emptyStateMessage.", node.nodeId)

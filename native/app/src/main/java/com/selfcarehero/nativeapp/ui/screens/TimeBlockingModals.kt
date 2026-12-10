@@ -735,11 +735,10 @@ fun CreateOrEditTimeBlockDialog(
 
                             if (initialBlock.estimatedDurationMinutes >= 10) {
                                 onSplitBlock?.let { splitCb ->
-                                    OutlinedButton(
+                                    CairnSecondaryButton(
                                         onClick = { splitCb(initialBlock); onDismiss() },
-                                        modifier = Modifier.heightIn(min = 48.dp),
                                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                                    ) { Text("Split 1/2", fontSize = 11.sp) }
+                                    ) { Text("Split 1/2", style = MaterialTheme.typography.labelSmall) }
                                 }
                             }
 

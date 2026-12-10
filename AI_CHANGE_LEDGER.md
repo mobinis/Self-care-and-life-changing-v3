@@ -824,7 +824,28 @@ Historical note preserved from deleted `build_apk_tmp/LEGACY_README.md` (`430` B
 - **Session Log:** `AI_SESSION_LOGS/2026-12-09_0258_phase4-area2-complete.md`.
 - **Next Action:** Execute **Phase 5** (final phase — Area 3 `InsightsScreen.kt` + `AnalyticsAndReviewEngine.kt`, `SettingsScreen.kt` + `ThemeAndSafeguardsPanels.kt`, and full native/Web verification + APK build).
 
+---
 
+## Session 2026-12-09 (Part 34) — Phase 5 Area 3 Parity, Plugin Race Fix & Full Native/Web Closeout (`COMPLETE`)
 
-
-
+- **Pre-Existing Compiler & Robolectric Fixes:**
+  - Deleted duplicate `/native/app/src/main/java/com/selfcarehero/nativeapp/ui/components/PluginDeclarativeRenderer.kt` (canonical renderer lives in `PluginsScreens.kt`).
+  - Fixed unresolved imports/symbols across `SanctuaryViewModel.kt` (`AdaptiveReminderChannels`), `GrowthHubBodyAndMindMap.kt` (`WorkoutSessionRecord`), `GrowthScreen.kt` (`CairnSectionKicker`), and `TimeBlockingModals.kt` (`CairnSecondaryButton` + `MaterialTheme.typography.labelSmall`).
+  - Removed the interactive exemption in `PluginSchemaAndProfile.kt` (`node.minTouchTargetDp < 48`) so all nodes enforce minimum 48dp touch targets (`PluginHostRobolectricTest` #64).
+  - Restricted `WikiLinkIndex.buildIndex` in `PluginTier2DomainEngine.kt` so `note.summary` only feeds wiki-link parsing when `fields["body"]` and `fields["note"]` are blank.
+  - Serialized all plugin disk state mutations & refreshes in `SanctuaryViewModel.kt` on `private val pluginIoDispatcher = Dispatchers.IO.limitedParallelism(1)` (eliminated concurrent lost-update race between `navigatePluginRoute` and `executePluginNodeAction` caught by `PluginHostRobolectricTest` #77).
+- **Area 3 Source Changes (`native/`):**
+  - `domain/AnalyticsAndReviewEngine.kt`: Fixed `computeRadialGaugeMetrics` empty-state `energyBalancePercent` (`80` -> `0`); added `TargetProjection`, `UnifiedHeatmapDetails`, `UnifiedHeatmapDay`, `countPlaceholderItems`, `computeCategoryAllocation`, `computeEnergyAllocation`, `computeHabitMoodTrendSeries`, `computeComparativeMetrics`, `computeTargetProjections`, and `computeUnifiedHeatmap98Days`.
+  - `ui/screens/InsightsScreen.kt`: Fixed `RecallAttempt` date filter + `SanctuaryStyleConfig` type; added `70% benchmark` dashed rings (`PathEffect.dashPathEffect`) + `"70% benchmark"` badges + outer vertex labels (`rememberTextMeasurer()` / `drawText`) on 4-axis `Pillar Balance Radar` and 5-axis `Five-Pillar Equilibrium Radar`; upgraded `MatrixDomainGridCard` with domain icons & `"Max: $maxLabel"` badges; rebuilt `Deep Analytics` tab with `Comparative7d30dGridCard`, interactive `PlannedVsActualCard` (`"Open Time Blocking"` CTA), `CategoryDonutChartCard`, `EnergyDistributionBarCard`, `HabitMoodTrendChartCard`, `DomainEvidenceBreakdownCard`, `Unified14WeekHeatmapCard` (98-day grid + domain filters + day detail), `TargetVelocityProjectionsCard`, and `CompoundingCurvesCard` using `LocalSanctuaryStyle.current` exclusively.
+  - `ui/screens/SettingsScreen.kt` & `ui/components/ThemeAndSafeguardsPanels.kt`: Removed unused `Checkbox` imports; replaced noisy MVD checkboxes with `48.dp` `Role.Checkbox` selectable rows (`style.emberSoft` + `CairnIcons.Check`); surfaced `log.customNote` / `log.note` on `RECENT FRICTION LOGS`; added live `"$placeholderCount found"` badge on Data Hygiene placeholder clearing; preserved `NativeIdentityContractTest` tokens (`SETTINGS_IDENTITY_ROUTES` + `"Small stones, steady days."` + `BuildConfig.*`); added structured `UX-01 ExactAlarm`, `UX-02 Schema v${appState.v}`, `100% On-Device` metadata block and scrollable `.imePadding()` **Life Systems Field Guide** dialog (`LIFE_SYSTEM_LESSONS`, 12 lessons).
+- **Tests Extended (`native/app/src/test/...`):**
+  - `RelationshipAndAnalyticsTest.kt`: Added `deepAnalyticsHelpersAndPlaceholderCountMatchZeroFloorAndWebSpecs()`.
+  - `WholeAppPolishContractTest.kt`: Added `area3InsightsAndSettingsPreviewContractsArePresent()`.
+- **Full Post-Edit Verification (`PASS`):**
+  - Native compile: `./gradlew -p native :app:compileDebugKotlin :app:compileDebugUnitTestKotlin` -> **`BUILD SUCCESSFUL`**.
+  - Native unit & Robolectric tests: `./gradlew -p native :app:testDebugUnitTest` -> **`247 / 247 PASS`** (`33` test suites, `0` failed, `0` errors, `0` skipped).
+  - Native Debug APK + Signing + Badging: `./gradlew -p native :app:assembleDebug` -> `native/app/build/outputs/apk/debug/app-debug.apk` (`26M`); `apksigner verify --print-certs --verbose` -> `Verifies` (v2 & v3 `true`, 1 signer); `aapt2 dump badging` -> `io.github.mobinis.cairn`, `versionCode='36'`, `versionName='3.5.0'`, `application-label:'Cairn'`.
+  - Native Android Lint (`app` main sources): `:app:lintDebug -Pandroid.lint.checkTestSources=false -x lintAnalyzeDebugUnitTest -x lintAnalyzeDebugAndroidTest` -> `native/app/build/reports/lint-results-debug.xml`: **`0` Errors / `0` Fatal** (`58` Warning, `1` Information).
+  - Web: `npm run verify:alarm-lock` (**PASS**), `npx tsc --noEmit` + `lint_applet` (**0** errors), `npm test` (**`354 / 354` PASS**, `47` suites), `compile_applet` (**PASS**), `restart_dev_server` + Playwright Chromium audit (`1440x900` & `390x844`) (**`0` console errors/warnings**).
+  - Cleanliness: `test ! -e native/local.properties` -> `OK`.
+- **Session Log:** `AI_SESSION_LOGS/2026-12-09_0650_phase5-area3-and-closeout.md`.

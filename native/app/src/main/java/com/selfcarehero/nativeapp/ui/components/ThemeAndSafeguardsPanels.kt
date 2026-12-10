@@ -22,8 +22,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -56,6 +54,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.selfcarehero.nativeapp.domain.AnalyticsAndReviewEngine
 import com.selfcarehero.nativeapp.domain.BackupEngine
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.ThemePersonalizationSettings
@@ -1312,8 +1311,16 @@ fun DataSafeguardsPanel(
             }
 
             "reset" -> {
+                val placeholderCount = remember(appState) { AnalyticsAndReviewEngine.countPlaceholderItems(appState) }
                 CairnCard {
-                    Text("DATA HYGIENE", style = CairnSectionKicker, color = style.text2)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("DATA HYGIENE", style = CairnSectionKicker, color = style.text2)
+                        CairnTagBadge(text = "$placeholderCount found", isEmber = placeholderCount > 0)
+                    }
                     Text("Remove any placeholder, sample, or test items without losing your personal records.", style = MaterialTheme.typography.bodySmall, color = style.text2)
                     CairnSecondaryButton(
                         onClick = { viewModel.clearDemoAndPlaceholders() },
