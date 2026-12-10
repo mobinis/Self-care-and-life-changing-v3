@@ -1,37 +1,34 @@
 # AI Test Evidence — BloomQuest / Cairn
 
-Last Audited: 2026-12-09 06:50 PST (Phase 5 Area 3 Parity & Full Native + Web Closeout)
+Last Audited: 2026-12-10 02:05 PST (Phase 4 Closeout — Hierarchical Drag & Drop, Accessible Outline Non-Drag Parity, Version History & Autosave Recovery)
 
 ---
 
-## 1. Environment Reality (Observed `2026-12-09`)
+## 1. Environment Reality (Observed `2026-12-10 02:05 PST`)
 
-- **Workspace:** `/app/applet` (`.git` absent; `native/local.properties` absent — `test ! -e native/local.properties` confirmed).
-- **Java / Android Toolchain:** OpenJDK `17.0.21.1` (`/usr/lib/jvm/java-17-openjdk-amd64`), Android SDK (`/opt/android-sdk`: `platform-tools`, `platforms;android-36`, `build-tools;36.0.0`, `build-tools;34.0.0`), Gradle `8.10.2`.
-- **Native Debug APK:** `native/app/build/outputs/apk/debug/app-debug.apk` (`26M`), freshly compiled, packaged, signature-verified with `apksigner`, and badged with `aapt2`.
+- **Workspace:** `/app/applet` (`.git` absent; `native/local.properties` absent).
+- **Java / Android Toolchain:** **ABSENT** on current container (`command -v java javac gradle adb apksigner` -> `NONE_FOUND`; `NO_LOCAL_APK`). Intentionally **NOT installed** per user instruction (`"don't install sdk and jdk now do it when i say"`). All native Gradle/JVM/APK checks (`PluginPlatformContractTest` `#1–#82`, `PluginHostRobolectricTest`) remain `BLOCKED` / `NOT_RUN`.
+- **Static Kotlin Integrity Verification:** Balanced braces (`{ == }`), Ink & Ember token compliance (`0` raw `Color.White`/`Color.Black`/`Color(0x`/`FontWeight.Black`), verified `CairnIcons.*` references, `storeLock`/`.tmp`/`renameTo`, `pluginIoDispatcher`, `savedStateHandle["selectedPluginId"]`, and plain-English helper parity all verified by automated Node assertions (`tests/pluginPhase2Phase3.test.ts` + `tests/pluginPhase4.test.ts`).
 
 ---
 
-## 2. Verified Checks (`2026-12-09`)
+## 2. Verified Checks (`2026-12-10 01:55–02:05 PST`)
 
 | Command / Check | Scope | Result | Notes |
 |---|---|---|---|
-| `./gradlew -p native :app:compileDebugKotlin :app:compileDebugUnitTestKotlin --no-daemon --max-workers=2 --console=plain` | All native main & test Kotlin sources | `BUILD SUCCESSFUL` | Zero compiler errors (`3m 16s`) |
-| `./gradlew -p native :app:testDebugUnitTest --no-daemon --max-workers=2 --console=plain` | Full native JUnit & Robolectric suite (`33` files) | `247 / 247 PASSED` | `0` failed, `0` errors, `0` skipped (`PluginPlatformContractTest 73/73`, `PluginHostRobolectricTest 4/4`, `NativeIdentityContractTest 10/10`, `WholeAppPolishContractTest 6/6`, `RelationshipAndAnalyticsTest 4/4`, `TimeBlockLifecycleParityTest 12/12`, plus all alarm/DirectBoot/Room/self-test suites) |
-| `./gradlew -p native :app:assembleDebug --no-daemon --max-workers=2 --console=plain` | Debug APK (`io.github.mobinis.cairn`) | `BUILD SUCCESSFUL` | Produces `native/app/build/outputs/apk/debug/app-debug.apk` (`26M`) |
-| `apksigner verify --print-certs --verbose native/app/build/outputs/apk/debug/app-debug.apk` | APK v2/v3 signing certificate | `Verifies` (exit `0`) | v2 `true`, v3 `true`, 1 signer (`CN=SelfCareHero Debug`), SHA-256 `1d7d2ecb97...` |
-| `aapt2 dump badging native/app/build/outputs/apk/debug/app-debug.apk \| head -n 20` | Package metadata & label | `EXIT 0` | `io.github.mobinis.cairn`, `versionCode='36'`, `versionName='3.5.0'`, `compileSdkVersion='36'`, `minSdkVersion='26'`, `targetSdkVersion='36'`, `application-label:'Cairn'` |
-| `./gradlew -p native :app:lintDebug -Pandroid.lint.checkTestSources=false -x lintAnalyzeDebugUnitTest -x lintAnalyzeDebugAndroidTest` | Android Lint on `native/app` main sources (`lint-results-debug.xml`) | `0` Errors / `0` Fatal | `58` Warnings, `1` Information (HTTP exec stream exceeded 6m during `:app:lintAnalyzeDebug`, then finished cleanly writing `lint-results-debug.xml` inspected via Python) |
-| `npm run verify:alarm-lock` | 7 protected Web alarm/bridge/media files | `EXIT 0` | Intact |
-| `npx tsc --noEmit` & `lint_applet` | Web TypeScript typecheck | `EXIT 0` | `0` errors |
-| `npm test` | Web Node test suite (`47` suites) | `354 / 354 PASSED` | `0` failed, `0` skipped |
-| `compile_applet` | Web Vite production bundle | `Build succeeded` | Clean |
-| `playwright-cli` (`--browser=chromium`, desktop `1440x900` & mobile `390x844`) | Today, Stats (`Radar Balance`, `Deep Analytics`), Settings Dark Mode + Mobile reflow | `PASS` | `0` console errors, `0` console warnings across `r1-today-desktop.png`, `r1-stats-radar-desktop.png`, `r1-settings-dark-desktop.png`, `r1-mobile.png` |
+| `npx --yes tsx --test tests/pluginPhase4.test.ts` | Relative drop validation, cycle rejection, child-promoting delete, 15-entry FIFO history, diff summaries, Undo-preserving restore, Kotlin static hygiene | `COMPLETE` (`4 / 4 PASS`) | Verified comment/string-aware balanced braces and Ink & Ember compliance across touched `.kt` files |
+| `npx --yes tsx --test tests/pluginPhase2Phase3.test.ts` | Starter `form`/`state_write` auto-sync, plain-English helpers, guided Compile -> ZIP -> Stage -> Activate -> Execute roundtrip, Web Ink & Ember markers, Native Kotlin static checks | `COMPLETE` (`5 / 5 PASS`) | Includes comment/string-aware balanced braces across all 5 touched `.kt` files |
+| `npx --yes tsx --test tests/pluginPlatformParity.test.ts` | Shared contract, 4 `.bloomplugin` ZIPs, S2 normalization, security corpus, Tier-2 interpreter, S5 lifecycle, Visual Builder, Ink & Ember rules | `COMPLETE` (`8 / 8 PASS`) | Zero regression against canonical `HOST_COMPATIBILITY_PROFILE.json` (`contractVersion: 2`) |
+| `npm run verify:alarm-lock` | 7 protected Web alarm/bridge/media files | `COMPLETE` (`7 / 7 PASS`, exit `0`) | Verified post-final-edit |
+| `npx tsc --noEmit` | Web TypeScript typecheck | `COMPLETE` (`0` errors) | 0 compilation errors |
+| `npm test` | Full Web Node test suite (`49` suites) | `COMPLETE` (`364 / 364 PASS`) | `0` failed, `0` skipped |
+| `compile_applet` & `lint_applet` | Vite production bundle & lint | `COMPLETE` (`PASS`) | Clean build & lint |
+| `playwright-cli` (`1440x900` & `390x844`) | Step 2 Drag & Drop / Outline List, Wrap in Group (`L1 ·` depth label, live preview nested render), Version History modal + snapshot save + diff, Confirm Delete impact dialog with child promotion warning, Mobile `390x844` responsiveness (`scrollWidth <= 390`) | `COMPLETE` (`0` console errors, `0` warnings) | Zero overflow, clean layout |
+| Native `:app:compileDebugKotlin` / `:app:testDebugUnitTest` / `:app:lintDebug` / `:app:assembleDebug` | Native Kotlin, unit/Robolectric suites (`#1–#82`), Debug APK | `BLOCKED` / `NOT_RUN` | Missing JDK 17 + Android SDK 36 (installation deferred per user directive) |
+| Physical Device / Emulator / TalkBack / `GD1–GD20` | Real Android hardware & accessibility | `NOT_RUN` | Requires emulator or physical phone |
 
 ---
 
-## 3. Protected Boundaries & Contract Cleanliness
+## 3. Protected Boundaries Verified Intact (`2026-12-10 02:05 PST`)
 
-- Confirmed `test ! -e native/local.properties` passes cleanly (`NO_LOCAL_PROPS_OK`).
-- Confirmed `WholeAppPolishContractTest` (`6/6` passed): zero `Color.White`, `Color.Black`, `Color(0x`, or `FontWeight.Black` outside `ui/theme/`, plus full Area 3 contracts (`dashPathEffect`, `"70% benchmark"`, `"Max: $maxLabel"`, `Unified14WeekHeatmapCard`, `Role.Checkbox`, `countPlaceholderItems`, `"Open Life Systems Guide"`, `"UX-01 ExactAlarm"`, `"UX-02 Schema"`, `"100% On-Device"`).
-- Confirmed protected modules (`alarms/*`, `DirectBootAlarmCodec.kt`, `data/*`, `schemas/*`, `AndroidManifest.xml`, `native/app/build.gradle.kts`, `native/gradle/libs.versions.toml`, `.local-signing/`, `src/types/index.ts`, and all 7 `verify:alarm-lock` Web files) remained untouched.
+- Confirmed `native/app/src/main/java/com/selfcarehero/nativeapp/alarms/*` (`12` files), `data/*`, `schemas/{2,3,4}.json`, `AndroidManifest.xml`, `native/app/build.gradle.kts` (`io.github.mobinis.cairn`, `versionCode = 36`, `3.5.0`), and all `7` `verify:alarm-lock` Web files are preserved untouched (`7/7` checksum match verified).

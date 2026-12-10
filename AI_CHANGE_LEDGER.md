@@ -849,3 +849,91 @@ Historical note preserved from deleted `build_apk_tmp/LEGACY_README.md` (`430` B
   - Web: `npm run verify:alarm-lock` (**PASS**), `npx tsc --noEmit` + `lint_applet` (**0** errors), `npm test` (**`354 / 354` PASS**, `47` suites), `compile_applet` (**PASS**), `restart_dev_server` + Playwright Chromium audit (`1440x900` & `390x844`) (**`0` console errors/warnings**).
   - Cleanliness: `test ! -e native/local.properties` -> `OK`.
 - **Session Log:** `AI_SESSION_LOGS/2026-12-09_0650_phase5-area3-and-closeout.md`.
+
+---
+
+## Session 2026-12-09 (Part 35) — Phase 0 (Chunk 0.1): Authoritative Audit, GitHub `973c142` Comparison & Plugin Contract Gap Inventory (`COMPLETE`)
+
+- **Context Anchor Recorded:** Master Phases 0–9 directive (shared safe plugin contract -> runtime -> beginner builder -> real drag-and-drop -> nested hubs -> safe host contributions -> declarative appearance/media -> Web/Native 1:1 parity -> full release/accessibility verification).
+- **Exact GitHub (`main` `973c142`, ahead of `f0245e0`) vs `/app/applet` Findings:**
+  - `src/`, `samples/`, `tests/`: byte-identical (`0` diffs).
+  - `native/`: local `/app/applet` still has `ui/components/PluginDeclarativeRenderer.kt` (`19,635` B, deleted in `973c142` because `PluginsScreens.kt` owns `PluginDeclarativeRenderer`) and lacks `res/drawable/ic_launcher_background.xml`; root bloat stays archived in `docs/archive/`.
+  - Container toolchain (`OpenJDK 17`, `Android SDK 36`) and local `app-debug.apk` are currently absent (`BLOCKED` / `UNVERIFIED` until provisioned).
+- **Critical Schema Contradiction Diagnosed (`PARTIAL`):** Web `src/plugins/*`, `samples/plugins/daily-calm-checkin*`, `public/assets/sample_plugins/daily-calm-checkin.bloomplugin` (`b83b11b4...`), and `tests/fixtures/plugin-contract-v1.json` still use legacy `org.cairn.sample.daily_calm_checkin`, `today_quick_action`/`plugin_detail`, `plugin.state.read_write`, `host.*`, 8 node types, 4 value types, and `listVariable` — rejecting Tier-2 samples (`journal-hub`, `psycho-cybernetics`, `second-brain`) and Native `daily-calm-checkin.bloomplugin` (`eb17c602...`), while Native rejects Web's sample and `daily-calm-checkin-1.0.0.bloomplugin` uses a third `formatVersion`/`slots`/`checksums.sha256` layout.
+- **Files Changed (Docs/Reports Only, Zero Source Edits):** `docs/PHASE_0_REPORT.md`, `AI_CURRENT_STATE.md`, `AI_TEST_EVIDENCE.md`, `AI_CHANGE_LEDGER.md`, `AI_SESSION_LOGS/2026-12-09_2145_phase0-audit-and-context-baseline.md`, `AI_SESSION_LOGS/2026-12-09_CONTINUATION_PROMPT.md`.
+- **Checks Executed:** `npm run verify:alarm-lock` (`7/7 OK`), `npx tsc --noEmit` (`0` errors), `npm test` (`354/354 PASS`, `47` suites).
+- **Next Chunk:** **Phase 1, Chunk 1.1** — Remove duplicate `ui/components/PluginDeclarativeRenderer.kt` and unify `src/plugins/pluginSchema.ts` & `src/plugins/pluginValidator.ts` with canonical Native `HOST_COMPATIBILITY_PROFILE.json`.
+
+---
+
+## Session 2026-12-09 (Part 36) — Phase 1 (Chunks 1.1–1.3): Shared Plugin Contract, Runtime, Visual Builder, Samples & Web Verification (`COMPLETE` on Web & Disk; Native Build `BLOCKED`)
+
+- **Duplicate Native File Deleted (Chunk 1.1):**
+  - Removed stale `native/app/src/main/java/com/selfcarehero/nativeapp/ui/components/PluginDeclarativeRenderer.kt` (canonical definition remains in `PluginsScreens.kt`).
+- **Unified Shared Plugin Contract & Web Runtime (Chunks 1.1–1.2):**
+  - Aligned `src/plugins/pluginSchema.ts`, `pluginValidator.ts`, `pluginZip.ts`, `pluginStorage.ts`, `pluginTier2Engine.ts`, `pluginHostBridge.ts`, `pluginInterpreter.ts`, and `pluginEditorEngine.ts` 1:1 to `docs/plugin-context/HOST_COMPATIBILITY_PROFILE.json` (`pluginApiVersion: 1`, `>=1.0.0 <2.0.0`, slot `approved.plugin.detail`, 4 safe `plugin.*` capabilities, 26 denied `host.*` patterns, 13 node types, 7 value types, Tier-1 & Tier-2 quotas, S2 & Native v1 normalization, isolated `cairn_plugins_v1::` lifecycle/quarantine/rollback/export-import, `__nav_route__` multi-screen routing, 9-step deterministic non-AI Rule Distiller, and Visual Builder fallback labels/bounded `note` field defaults/populated-form simulation).
+  - Updated `src/components/plugins/PluginDeclarativeRenderer.tsx` (`prevPluginIdRef` form state reset, sub-screen tab routing), `PluginsWorkspaceView.tsx` (`pb-28` nav clearance, `--ember` warning styling vs `--danger` error styling), and `src/screens/TodayScreen.tsx` (`approved.plugin.detail` slot rendering).
+- **Synced Sample Packages, Fixtures & Parity Suite (Chunk 1.3):**
+  - Synced `samples/plugins/daily-calm-checkin.bloomplugin`, `public/assets/sample_plugins/daily-calm-checkin.bloomplugin`, and unpacked `samples/plugins/daily-calm-checkin/*` with Native `eb17c602...`; confirmed byte-identical `sha256sum` across all 4 `.bloomplugin` ZIPs in `native/app/src/main/assets/sample_plugins/`, `public/assets/sample_plugins/`, and `samples/plugins/`.
+  - Rewrote `tests/fixtures/plugin-contract-v1.json` (`contractVersion: 2`) and `tests/pluginPlatformParity.test.ts` (`8` parity suites).
+- **Verification Executed (`PASS` on Web; Native `BLOCKED` / `NOT_RUN`):**
+  - `npx --yes tsx --test tests/pluginPlatformParity.test.ts`: **`8/8 PASS`**.
+  - `npm run verify:alarm-lock`: **`7/7 PASS`**.
+  - `npx tsc --noEmit`: **`0` errors**.
+  - `npm test`: **`355/355 PASS`** (`47` suites).
+  - `compile_applet` & `lint_applet`: **`PASS`**.
+  - `playwright-cli` Round 2 (`1440x900` & `390x844`): **`0` console errors/warnings**, Daily Calm persistence across `reload()` + 2-step delete, Second Brain multi-route & distiller, Visual Builder (`Psycho-Cybernetics`), and mobile Home verified.
+  - Native toolchain (`command -v java javac gradle adb apksigner`): **`NONE_FOUND`** (JDK/SDK intentionally NOT installed per user directive). Native compilation/unit tests/APK remain `BLOCKED` / `NOT_RUN`.
+- **Documentation & Tracking Updated:** `docs/PHASE_1_REPORT.md`, `AI_CURRENT_STATE.md`, `AI_TEST_EVIDENCE.md`, `AI_CHANGE_LEDGER.md`, `AI_SESSION_LOGS/2026-12-09_2225_phase1-shared-contract-complete.md` (and cleaned temporary `.playwright-cli/` artifacts).
+- **Next Chunk:** **Phase 2, Chunk 2.1** — Audit & harden `native/.../plugins/*.kt`, `PluginsScreens.kt`, `SanctuaryViewModel.kt`, `PluginPlatformContractTest.kt`, and `PluginHostRobolectricTest.kt`.
+
+---
+
+## Session 2026-12-10 (Part 37) — Phase 2 (Native Hardening & Contract Tests) + Phase 3 (Guided 3-Step Visual Builder Web & Native 1:1) (`COMPLETE` on Web / `COMPLETE_ON_DISK` on Native; Native Build `BLOCKED`)
+
+- **Phase 2 Changes (`COMPLETE_ON_DISK` / JVM `NOT_RUN`):**
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/plugins/PluginSchemaAndProfile.kt`: Added `storeLock` synchronization and atomic `.tmp` + `renameTo` writes to `IsolatedPluginStore`; filtered `WIKILINK_INDEX` duplicate target detection to `!it.isArchived` via `normalizeTargetKey(...)`.
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/ui/SanctuaryViewModel.kt`: Bound all plugin & builder launches (`fun refreshPlugins()` through EOF) to `pluginIoDispatcher` (`Dispatchers.IO.limitedParallelism(1)`) and synced `savedStateHandle["selectedPluginId"]`.
+  - `native/app/src/test/java/com/selfcarehero/nativeapp/PluginPlatformContractTest.kt`: Repaired Test #35 (`samples/plugins/daily-calm-checkin` + synthetic legacy underscore/`host.*` rejection) and added Tests `#77`, `#78`, `#79`.
+- **Phase 3 Changes (Web `COMPLETE` / Native `COMPLETE_ON_DISK`):**
+  - `src/plugins/pluginEditorEngine.ts` & `native/app/src/main/java/com/selfcarehero/nativeapp/plugins/PluginVisualBuilderContracts.kt`: Auto-synced starter `PluginFieldDef` and `note` (`text`, `maxLength: 280`) variable on `form` / `state_write` add; added `BuilderIssueExplanation`, `describeTemplateGoal`, `describeBlockInPlainEnglish`, `describePermissionInPlainEnglish`, and `explainIssueInPlainEnglish`; preserved `UNAVAILABLE IN PREVIEW` & `PluginExportContext.kt` `NOT SUPPORTED` guards.
+  - `src/components/plugins/PluginsWorkspaceView.tsx` & `native/app/src/main/java/com/selfcarehero/nativeapp/ui/screens/PluginsScreens.kt`: Overhauled `PluginVisualEditorScreen` into the 3-step guided builder (`1. Pick Template & Name`, `2. Design & Preview`, `3. Check & Install`) with collapsible `Show Advanced Controls` (default `false`), interactive Live Preview (`exec.nextState` / `PluginInterpreter`), plain-English card/permission/fix hints, `Install & Open Add-On` workflow, Ink & Ember token compliance (`0` raw colors/weights), and verified `CairnIcons.*` references.
+  - `tests/pluginPhase2Phase3.test.ts`: Added 5 end-to-end & static Kotlin verification tests.
+- **Verification Executed (`PASS` on Web; Native `BLOCKED` / `NOT_RUN`):**
+  - `npm run verify:alarm-lock`: **`7/7 PASS`**.
+  - `npx tsc --noEmit`: **`0` errors**.
+  - `npm test`: **`360/360 PASS`** (`48` suites; includes `pluginPlatformParity.test.ts` `8/8` + `pluginPhase2Phase3.test.ts` `5/5`).
+  - `compile_applet` & `lint_applet`: **`PASS`**.
+  - `playwright-cli` (`1440x900` & `390x844`): Step 1 -> Step 2 (interactive save + add block + Undo/Redo + Advanced toggle) -> Step 3 -> `Install & Open Add-On` -> `Approve & Enable` -> `Plugin Runner`: **`0` console errors, `0` warnings**, mobile `scrollWidth === 390`.
+  - Native Gradle/Kotlin/JUnit/APK: **`BLOCKED` / `NOT_RUN`** (JDK 17 & Android SDK deferred until user approval).
+- **Documentation & Tracking Updated:** `docs/PHASE_2_REPORT.md`, `docs/PHASE_3_REPORT.md`, `AI_CURRENT_STATE.md`, `AI_TEST_EVIDENCE.md`, `AI_CHANGE_LEDGER.md`, `AI_SESSION_LOGS/2026-12-10_0040_phase2-and-phase3-complete.md`.
+- **Next Chunk:** **Phase 4** — Full Drag & Drop + Accessible Outline Polish, Draft Autosave Recovery & Multi-Screen/Nested Hub Ergonomics.
+
+---
+
+## Session 2026-12-10 (Part 38) — Phase 4 (Hierarchical Drag-and-Drop, Accessible Outline Non-Drag Parity, Autosave Recovery & 15-Entry Version History) (`COMPLETE` on Web / `COMPLETE_ON_DISK` on Native; Native Build `BLOCKED`)
+
+- **Phase 4 Visual Builder & Storage Contracts (Web & Native Parity):**
+  - `src/plugins/pluginSchema.ts`: Added `BuilderDropPlacement`, `BuilderOutlineOp`, `BuilderComponentDef`, `BuilderOperationAvailability`, `DeleteImpactReport`, `EditorMutationResult`, `EditorRecoverySnapshot`, `DraftHistoryCheckpoint`, and optional `components?: BuilderComponentDef[]` on `EditorDraftDocument`.
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/plugins/PluginVisualBuilderContracts.kt`: Added matching `DraftHistoryCheckpoint`, `PluginVisualBuilderEngine.summarizeDraftDiff`, and universal cycle rejection in `validateDropPlacement`.
+  - `src/plugins/pluginEditorEngine.ts`: Implemented `computeHierarchyDepthOfNode`, `collectDescendantIds`, `computeSubtreeHeight`, `findEndIndexOfSubtree`, `validateDropPlacement` (rejects cycles across `BEFORE`, `INSIDE`, `AFTER`), `insertNodeFromPaletteRelative`, `moveNodeRelative`, `canPerformOutlineOp`, `indentNode`, `outdentNode`, `wrapInContainer`, `extractComponent`, `duplicateNodeWithUniqueIds`, `analyzeDeleteImpact`, `deleteNodeSafely` (promotes children 1 level), and `summarizeDraftDiff`.
+  - `src/plugins/pluginStorage.ts`: Added isolated recovery draft storage (`cairn_plugins_v1::recovery::active`) and 15-entry FIFO version history with repeat deduplication (`cairn_plugins_v1::history::<draftId>`).
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/plugins/PluginSchemaAndProfile.kt`: Added `clearRecoveryEditorSession`, `listDraftCheckpoints`, thread-safe `saveDraftCheckpoint` (15-entry FIFO cap under `storeLock` in `draftsDir/history/<safeId>.history.json`), and `deleteDraftCheckpoints`.
+- **Phase 4 UI & State Management (Web & Native Parity):**
+  - `src/components/plugins/PluginsWorkspaceView.tsx`: Integrated crash recovery banner with one-click restore / dismiss, 800ms debounced autosave (`Autosaved · HH:MM`), promoted `Drag & Drop` / `Outline List` mode tabs, relative insertion chips (`Before`, `Inside Group`, `After`), Outline toolbar (`Nest Inside`, `Move Out`, `Wrap in Group`, `Add Child`), HTML5 drag zones, hierarchy depth indentation (`DEPTH_INDENT_CLASSES`), `Add Child inside Container` modal, `Confirm Delete` impact report dialog, and `Version History` modal with live diffs and Undo-preserving snapshot restore.
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/ui/SanctuaryViewModel.kt`: Added `_draftHistory`, `_lastAutosaveEpochMs`, `_pendingRecoveryPrompt`, debounced 800ms autosave, startup recovery detection, `refreshDraftHistoryForCurrentDraft`, `saveManualDraftCheckpoint`, `restoreDraftCheckpoint` with Undo preservation, `dismissRecoveryPrompt`, `revertToLastSavedDraft`, and automatic checkpoint saving in `saveEditorDraft`.
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/ui/screens/PluginsScreens.kt`: Added recovery banner, header `Autosaved · HH:MM`, `History (${draftHistory.size})` button & `Version History` dialog, promoted `Drag & Drop`/`Outline List` & Outline toolbar & placement chips in Step 2, drag gesture highlights, depth indicators, and `Confirm Delete: <Title>` impact dialog.
+- **Verification Tests & Parity Suites:**
+  - `tests/pluginPhase4.test.ts`: Added comprehensive 4-part suite (hierarchical drop validation, cycle rejection, child-promoting delete, 15-entry FIFO history deduplication, diff summaries, Undo-preserving restore, and Native Kotlin static hygiene/balanced braces check across all touched `.kt` files).
+  - `native/app/src/test/java/com/selfcarehero/nativeapp/PluginPlatformContractTest.kt`: Added Tests `#80`, `#81`, `#82` covering relative drop placement, cycle rejection, 15-entry FIFO history, diff summaries, Undo-preserving restore, and recovery session isolation.
+- **Verification Executed (`PASS` on Web; Native `BLOCKED` / `NOT_RUN`):**
+  - `npm run verify:alarm-lock`: **`7/7 PASS`**.
+  - `npx tsc --noEmit`: **`0` errors**.
+  - `npm test`: **`364/364 PASS`** (`49` suites; 0 failed, 0 skipped).
+  - `compile_applet` & `lint_applet`: **`PASS`**.
+  - `playwright-cli` (`1440x900` & `390x844`): Tested Wrap in Group -> L1 depth label & live preview -> History modal -> Save Snapshot Now -> Diff display -> Confirm Delete dialog with child promotion warning -> mobile responsive check (`scrollWidth <= 390` is true) -> **`0` console errors, `0` warnings**.
+  - Native toolchain (`command -v java javac gradle adb apksigner`): **`NONE_FOUND`** (JDK/SDK deferred per user directive). Native compilation/tests remain `BLOCKED` / `NOT_RUN`.
+- **Documentation & Tracking Updated:** `docs/PHASE_4_REPORT.md`, `AI_CURRENT_STATE.md`, `AI_TEST_EVIDENCE.md`, `AI_CHANGE_LEDGER.md`, `AI_SESSION_LOGS/2026-12-10_phase4-drag-drop-outline-autosave.md`.
+- **Next Chunk:** **Phase 5** — Multi-Screen Nested Hubs, Route Manager, WikiLink Backlink Index, Bounded Timer, Deterministic Rule Distiller, and Full Test Parity.
+
+

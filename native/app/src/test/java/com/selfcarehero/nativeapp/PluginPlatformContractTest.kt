@@ -1230,16 +1230,44 @@ class PluginPlatformContractTest {
         assertTrue(PluginPackageValidator.validateEntries(urlDocEntries).issues.any { it.code == "FORBIDDEN_CONTENT" })
     }
 
-    // 35. Phase 2b conflict boundary check: web-prototype sample under samples/plugins/ is rejected strictly
+    // 35. Phase 1 & 2 conflict boundary check: canonical samples/plugins/ validates cleanly AND synthetic legacy underscore/host.* fixture is rejected
     @Test
-    fun `35 incompatible legacy web sample package under samples_plugins is rejected by native validator`() {
+    fun `35 canonical samples_plugins daily_calm validates cleanly and synthetic legacy sample fails validation`() {
         val sampleDir = File(resolveWorkspaceRoot(), "samples/plugins/daily-calm-checkin")
-        assertTrue("Legacy web sample folder must exist for conflict boundary verification", sampleDir.isDirectory)
+        assertTrue("Canonical web sample folder must exist", sampleDir.isDirectory)
         val (_, rep) = PluginPackageImporter.importFolderIntoStore(
-            IsolatedPluginStore(Files.createTempDirectory("cairn_legacy_sample_").toFile()),
+            IsolatedPluginStore(Files.createTempDirectory("cairn_canonical_sample_").toFile()),
             sampleDir
         )
-        assertFalse("Legacy web sample with underscore ID & host.* capabilities must fail", rep.valid)
+        assertTrue("Canonical daily-calm-checkin sample must pass validation: ${rep.issues}", rep.valid)
+
+        // Synthetic legacy pre-Phase-1 manifest (underscore ID + host.* capability + invalid slot) MUST still be rejected
+        val badManifestJson = """
+            {
+              "schemaVersion": 1,
+              "pluginApiVersion": 1,
+              "pluginId": "org.cairn.sample.daily_calm_checkin",
+              "version": "1.0.0",
+              "versionCode": 1,
+              "tier": 1,
+              "displayName": "Legacy Incompatible Sample",
+              "description": "Pre-Phase-1 underscore and host.* fixture.",
+              "targetSlots": ["today_quick_action"],
+              "requestedCapabilities": ["host.read.today_summary"],
+              "networkAllowed": false,
+              "alarmsAllowed": false,
+              "notificationsAllowed": false,
+              "backgroundWorkAllowed": false,
+              "storage": { "namespace": "org.cairn.sample.daily_calm_checkin", "schemaVersion": 1, "quotaBytes": 65536, "retention": "user-controlled" }
+            }
+        """.trimIndent().toByteArray(Charsets.UTF_8)
+        val badDocJson = """{"schemaVersion":1,"variables":[],"nodes":[{"nodeId":"c1","type":"card","title":"Legacy","body":"Test","orderIndex":0}],"connections":[]}""".toByteArray(Charsets.UTF_8)
+        val badSums = """{"document.json":"${PluginCryptoAndPath.sha256Hex(badDocJson)}","manifest.json":"${PluginCryptoAndPath.sha256Hex(badManifestJson)}"}""".toByteArray(Charsets.UTF_8)
+        val legacyRep = PluginPackageValidator.validateEntries(
+            mapOf("manifest.json" to badManifestJson, "document.json" to badDocJson, "SHA256SUMS.json" to badSums)
+        )
+        assertFalse("Synthetic legacy manifest with underscore ID & host.* capabilities must fail", legacyRep.valid)
+        assertTrue(legacyRep.issues.any { it.code == "INVALID_PLUGIN_ID" || it.code == "CAPABILITY_DENIED" })
     }
 
     // 36. Phase 2c S3 text sanitization, CSV formula neutralization, & S4 strict backup validation
@@ -3037,5 +3065,353 @@ class PluginPlatformContractTest {
         val t1Prev = PluginDraftImporter.validateDraftJson(t1DraftJson)
         assertFalse(t1Prev.valid)
         assertTrue(t1Prev.issues.any { it.code == "TOO_MANY_FILES" })
+    }
+
+    // 77. Phase 2 WikiLink Duplicate Prevention for Non-Archived Notes
+    @Test
+    fun `77 wikilink_index rejects duplicate non-archived note target and allows recreating if archived`() {
+        val manifest = Tier2ReferencePluginFactory.secondBrainManifest()
+        val doc = Tier2ReferencePluginFactory.secondBrainDocument()
+        val granted = manifest.requestedCapabilities.toSet()
+
+        val initialState = PluginInstanceState(
+            pluginId = manifest.pluginId,
+            installationId = "inst_sb_dup",
+            records = mapOf(
+                "notes" to listOf(
+                    PluginRecordItem(
+                        id = "note_existing_1",
+                        pluginId = manifest.pluginId,
+                        fields = mapOf("title" to "Deep Focus Habit", "body" to "Existing atomic note"),
+                        summary = "Deep Focus Habit",
+                        createdAt = "2026-12-08T00:00:00Z",
+                        updatedAt = "2026-12-08T00:00:00Z",
+                        idempotencyKey = "idem_note_1",
+                        isArchived = false
+                    )
+                )
+            )
+        )
+        val execDup = PluginInterpreter.executeAction(
+            manifest = manifest,
+            document = doc,
+            currentState = initialState,
+            approvedCapabilities = granted,
+            nodeId = "wiki_sb_graph",
+            formInputs = mapOf("targetTitle" to "deep focus habit"),
+            context = PluginActionExecutionContext(
+                pluginId = manifest.pluginId,
+                installationId = "inst_sb_dup",
+                schemaVersion = 1,
+                capabilityName = PluginCapability.PLUGIN_STORAGE.id,
+                correlationId = "corr_dup_1",
+                nowEpochMs = 1_765_000_000_000L
+            )
+        )
+        assertEquals("duplicate", execDup.status)
+        assertEquals(1, execDup.updatedState.records["notes"]?.size)
+
+        // Archived match should allow creating a fresh active note cleanly
+        val archivedState = initialState.copy(
+            records = mapOf(
+                "notes" to listOf(
+                    initialState.records["notes"]!!.first().copy(isArchived = true)
+                )
+            )
+        )
+        val execArchived = PluginInterpreter.executeAction(
+            manifest = manifest,
+            document = doc,
+            currentState = archivedState,
+            approvedCapabilities = granted,
+            nodeId = "wiki_sb_graph",
+            formInputs = mapOf("targetTitle" to "Deep Focus Habit"),
+            context = PluginActionExecutionContext(
+                pluginId = manifest.pluginId,
+                installationId = "inst_sb_dup",
+                schemaVersion = 1,
+                capabilityName = PluginCapability.PLUGIN_STORAGE.id,
+                correlationId = "corr_dup_2",
+                nowEpochMs = 1_765_000_000_500L
+            )
+        )
+        assertEquals("applied", execArchived.status)
+        assertEquals(2, execArchived.updatedState.records["notes"]?.size)
+    }
+
+    // 78. Phase 2 IsolatedPluginStore Thread-Safety Under Concurrent Access
+    @Test
+    fun `78 isolated plugin store handles concurrent draft saves and instance state writes without corruption`() {
+        val rootDir = Files.createTempDirectory("cairn_store_conc_").toFile()
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(4)
+        try {
+            val store = IsolatedPluginStore(rootDir)
+            val latch = java.util.concurrent.CountDownLatch(12)
+            val errors = java.util.Collections.synchronizedList(mutableListOf<Throwable>())
+            for (idx in 0 until 12) {
+                pool.submit {
+                    try {
+                        val draft = PluginVisualEditorEngine.createDefaultDraft(
+                            draftId = "conc_draft_$idx",
+                            pluginId = "org.cairn.concurrent.p$idx",
+                            displayName = "Concurrent Add-On $idx"
+                        )
+                        store.saveEditorDraft(draft)
+                        val st = PluginInstanceState(
+                            pluginId = draft.pluginId,
+                            installationId = "inst_$idx",
+                            values = mapOf("note" to "thread_$idx"),
+                            updatedAtEpochMs = 1_765_000_000_000L + idx
+                        )
+                        store.saveInstanceState(st)
+                        val loaded = store.loadInstanceState(draft.pluginId, "inst_$idx")
+                        assertEquals("thread_$idx", loaded.values["note"])
+                    } catch (t: Throwable) {
+                        errors += t
+                    } finally {
+                        latch.countDown()
+                    }
+                }
+            }
+            assertTrue("Concurrent store writes timed out", latch.await(15, java.util.concurrent.TimeUnit.SECONDS))
+            assertTrue("Concurrent store errors: $errors", errors.isEmpty())
+            assertEquals(12, store.listEditorDrafts().size)
+        } finally {
+            pool.shutdownNow()
+            rootDir.deleteRecursively()
+        }
+    }
+
+    // 79. Phase 3 Starter Form Field Auto-Sync & Plain-English Visual Builder Helpers
+    @Test
+    fun `79 visual builder auto-syncs starter form fields and provides plain-english descriptions for beginners`() {
+        val bareDraft = PluginVisualEditorEngine.createDefaultDraft(
+            draftId = "draft_bare",
+            pluginId = "org.cairn.bare-test",
+            displayName = "Bare Add-On"
+        ).let { d ->
+            d.copy(
+                document = d.document.copy(
+                    variables = emptyList(),
+                    nodes = listOf(
+                        PluginNodeDef(
+                            nodeId = "card_intro",
+                            type = PluginNodeType.CARD.id,
+                            title = "Intro",
+                            body = "Start here"
+                        )
+                    )
+                )
+            )
+        }
+        val session = PluginVisualEditorEngine.startSession(bareDraft)
+        val formPal = PluginVisualEditorEngine.paletteItems.first { it.nodeType == PluginNodeType.FORM }
+        val res = PluginVisualBuilderEngine.insertNodeFromPaletteRelative(session, formPal)
+        assertTrue("Inserting starter form should succeed cleanly", res.accepted)
+        val insertedForm = res.session.draft.document.nodes.first { it.type == PluginNodeType.FORM.id }
+        assertTrue("Starter form must include a ready-to-use field", insertedForm.fields.isNotEmpty())
+        assertTrue(
+            "Starter form field target variable must exist in draft variables",
+            res.session.draft.document.variables.any { it.key == insertedForm.fields.first().targetVariable }
+        )
+        val compat = PluginVisualBuilderEngine.evaluateCompatibility(res.session.draft)
+        assertTrue(
+            "Dropping starter form should not cause UNKNOWN_FIELD_VAR: ${compat.blockingErrors}",
+            compat.blockingErrors.none { it.code == "UNKNOWN_FIELD_VAR" }
+        )
+
+        assertTrue(PluginVisualBuilderEngine.describeTemplateGoal("tpl_daily_calm_checkin").isNotBlank())
+        assertTrue(PluginVisualBuilderEngine.describeBlockInPlainEnglish(PluginNodeType.FORM.id).isNotBlank())
+        assertTrue(PluginVisualBuilderEngine.describePermissionInPlainEnglish(PluginCapability.PLUGIN_STORAGE.id).contains("private", ignoreCase = true))
+        val explained = PluginVisualBuilderEngine.explainIssueInPlainEnglish(
+            com.selfcarehero.nativeapp.plugins.PluginValidationIssue(
+                severity = "error",
+                code = "MISSING_DISPLAY_NAME",
+                message = "Missing displayName"
+            )
+        )
+        assertTrue(explained.headline.isNotBlank())
+        assertTrue(explained.fixHint.isNotBlank())
+    }
+
+    // 80. Phase 4 Hierarchical Drag/Outline Placement, Cycle Rejection, Subtree Duplicate & Safe Child-Promoting Delete
+    @Test
+    fun `80 phase 4 visual builder drag placement hierarchy indent outdent wrap cycle reject duplicate and delete promotion`() {
+        val base = PluginVisualEditorEngine.createDefaultDraft(
+            draftId = "draft_phase4_hier",
+            pluginId = "org.cairn.phase4-hierarchy",
+            displayName = "Hierarchy Test"
+        )
+        var session = PluginVisualEditorEngine.startSession(base)
+        val containerPal = PluginVisualEditorEngine.paletteItems.first { it.nodeType == PluginNodeType.CONTAINER }
+        val cardPal = PluginVisualEditorEngine.paletteItems.first { it.nodeType == PluginNodeType.CARD }
+
+        // Insert Section Container then child Card inside it
+        val addContainer = PluginVisualBuilderEngine.insertNodeFromPaletteRelative(
+            session = session,
+            item = containerPal,
+            targetNodeId = null,
+            placement = BuilderDropPlacement.AFTER
+        )
+        assertTrue("Container insert must succeed", addContainer.accepted)
+        session = addContainer.session
+        val containerId = session.selectedNodeId!!
+
+        val addChild = PluginVisualBuilderEngine.insertNodeFromPaletteRelative(
+            session = session,
+            item = cardPal,
+            targetNodeId = containerId,
+            placement = BuilderDropPlacement.INSIDE
+        )
+        assertTrue("Child insert inside container must succeed", addChild.accepted)
+        session = addChild.session
+        val childId = session.selectedNodeId!!
+        val childNode = session.draft.document.nodes.first { it.nodeId == childId }
+        assertEquals(containerId, childNode.parentId)
+
+        // Reject dropping child INSIDE a non-container card
+        val nonContainerCardId = session.draft.document.nodes.first { it.type == PluginNodeType.CARD.id && it.nodeId != childId }.nodeId
+        val nonContainerDrop = PluginVisualBuilderEngine.validateDropPlacement(
+            draft = session.draft,
+            movingNodeId = childId,
+            targetNodeId = nonContainerCardId,
+            placement = BuilderDropPlacement.INSIDE
+        )
+        assertNotNull("Dropping inside non-container must be rejected", nonContainerDrop)
+
+        // Reject dropping container inside its own descendant (cycle)
+        val cycleErr = PluginVisualBuilderEngine.validateDropPlacement(
+            draft = session.draft,
+            movingNodeId = containerId,
+            targetNodeId = childId,
+            placement = BuilderDropPlacement.INSIDE
+        )
+        assertNotNull("Cycle drop must be rejected", cycleErr)
+        assertTrue(cycleErr!!.contains("Cycle", ignoreCase = true))
+
+        // Outdent child to root then re-indent inside preceding container
+        val outdentRes = PluginVisualBuilderEngine.outdentNode(session, childId)
+        assertTrue("Outdent should succeed", outdentRes.accepted)
+        session = outdentRes.session
+        assertNull(session.draft.document.nodes.first { it.nodeId == childId }.parentId)
+        assertTrue(PluginVisualBuilderEngine.canPerformOutlineOp(session.draft, childId, BuilderOutlineOp.INDENT).enabled)
+
+        val indentRes = PluginVisualBuilderEngine.indentNode(session, childId)
+        assertTrue("Re-indent into preceding container should succeed", indentRes.accepted)
+        session = indentRes.session
+        assertEquals(containerId, session.draft.document.nodes.first { it.nodeId == childId }.parentId)
+
+        // Wrap non-container card in Section Container + Extract Preset
+        val wrapRes = PluginVisualBuilderEngine.wrapInContainer(session, nonContainerCardId)
+        assertTrue("Wrap in container must succeed", wrapRes.accepted)
+        session = wrapRes.session
+        val wrapperId = session.selectedNodeId!!
+        assertEquals(wrapperId, session.draft.document.nodes.first { it.nodeId == nonContainerCardId }.parentId)
+
+        val extractRes = PluginVisualBuilderEngine.extractComponent(session, nonContainerCardId)
+        assertTrue("Extract reusable preset should succeed", extractRes.accepted)
+        session = extractRes.session
+        assertTrue(session.draft.components.isNotEmpty())
+
+        // Duplicate container subtree creates unique IDs cleanly
+        val dupRes = PluginVisualBuilderEngine.duplicateNodeWithUniqueIds(session, containerId)
+        assertTrue("Subtree duplication should succeed", dupRes.accepted)
+        session = dupRes.session
+        val allIds = session.draft.document.nodes.map { it.nodeId }
+        assertEquals("Duplicated node IDs must be unique", allIds.size, allIds.toSet().size)
+
+        // Delete impact + safe child promotion when deleting container
+        val impact = PluginVisualBuilderEngine.analyzeDeleteImpact(session.draft, containerId)
+        assertTrue("Delete impact should warn about promoted children", impact.childIds.contains(childId))
+        val delRes = PluginVisualBuilderEngine.deleteNodeSafely(session, containerId)
+        assertTrue("Deleting container safely should succeed", delRes.accepted)
+        session = delRes.session
+        assertNull("Promoted child should now sit cleanly at root", session.draft.document.nodes.first { it.nodeId == childId }.parentId)
+        assertFalse(session.draft.document.nodes.any { it.nodeId == containerId })
+    }
+
+    // 81. Phase 4 Version History (15-Cap FIFO, Repeat Dedupe, Diff Summary, Undo-Preserving Restore)
+    @Test
+    fun `81 phase 4 isolated draft version history enforces 15 snapshot cap deduplicates repeats computes diff and preserves undo on restore`() {
+        val rootDir = Files.createTempDirectory("cairn_phase4_hist_").toFile()
+        try {
+            val store = IsolatedPluginStore(rootDir)
+            val draft0 = PluginVisualEditorEngine.createDefaultDraft(
+                draftId = "draft_hist_test",
+                pluginId = "org.cairn.phase4-hist",
+                displayName = "History Base"
+            )
+            // Saving identical draft twice deduplicates
+            val firstSave = store.saveDraftCheckpoint(draft0, reason = "Initial", nowEpochMs = 1_000L, maxEntries = 15)
+            val dupSave = store.saveDraftCheckpoint(draft0, reason = "Duplicate", nowEpochMs = 2_000L, maxEntries = 15)
+            assertEquals("Identical content must deduplicate", 1, dupSave.size)
+            assertEquals("Initial", dupSave.first().reason)
+
+            // Generate 17 distinct snapshots -> capped at 15 latest
+            var latestDraft = draft0
+            for (idx in 1..17) {
+                latestDraft = latestDraft.copy(displayName = "History Step $idx")
+                store.saveDraftCheckpoint(latestDraft, reason = "Step $idx", nowEpochMs = 10_000L + idx * 1_000L, maxEntries = 15)
+            }
+            val history = store.listDraftCheckpoints(draft0.draftId)
+            assertEquals("History must enforce 15-entry FIFO cap", 15, history.size)
+            assertEquals("Step 17", history.first().reason)
+            assertEquals("Step 3", history.last().reason)
+            assertTrue("History directory must not pollute listEditorDrafts", store.listEditorDrafts().none { it.draftId.contains("history") })
+
+            val cardPal = PluginVisualEditorEngine.paletteItems.first { it.nodeType == PluginNodeType.CARD }
+            val modifiedSession = PluginVisualBuilderEngine.insertNodeFromPaletteRelative(
+                session = PluginVisualEditorEngine.startSession(latestDraft),
+                item = cardPal
+            ).session
+            val diffSummary = PluginVisualBuilderEngine.summarizeDraftDiff(history.first().draft, modifiedSession.draft)
+            assertTrue("Diff summary should report added block: $diffSummary", diffSummary.contains("+1 block"))
+
+            // Restoring snapshot through applyDraftChange keeps prior state on undoStack
+            val restoredSession = PluginVisualEditorEngine.applyDraftChange(modifiedSession, history.last().draft)
+            assertEquals("History Step 3", restoredSession.draft.displayName)
+            assertTrue("Restoring from Version History must preserve Undo", restoredSession.undoStack.isNotEmpty())
+            val undone = PluginVisualEditorEngine.undo(restoredSession)
+            assertEquals("History Step 17", undone.draft.displayName)
+
+            store.deleteDraftCheckpoints(draft0.draftId)
+            assertTrue(store.listDraftCheckpoints(draft0.draftId).isEmpty())
+        } finally {
+            rootDir.deleteRecursively()
+        }
+    }
+
+    // 82. Phase 4 Atomic Recovery Session Snapshot Roundtrip & Isolation
+    @Test
+    fun `82 phase 4 atomic editor recovery snapshot persists selection mode and clears cleanly under storeLock`() {
+        val rootDir = Files.createTempDirectory("cairn_phase4_rec_").toFile()
+        try {
+            val store = IsolatedPluginStore(rootDir)
+            val draft = PluginVisualEditorEngine.createDefaultDraft(
+                draftId = "draft_recovery_test",
+                pluginId = "org.cairn.phase4-recovery",
+                displayName = "Recovery Check"
+            )
+            val session = PluginVisualEditorEngine.startSession(draft).copy(
+                selectedNodeId = draft.document.nodes.last().nodeId,
+                mode = EditorCanvasMode.ACCESSIBLE_OUTLINE
+            )
+            store.saveRecoveryEditorSession(session, nowEpochMs = 1_765_500_000_000L)
+
+            // Recovery file must remain excluded from normal listEditorDrafts()
+            assertTrue("Recovery snapshot must not pollute saved drafts list", store.listEditorDrafts().isEmpty())
+
+            val loaded = store.loadRecoveryEditorSession()
+            assertNotNull("Recovery snapshot should load cleanly", loaded)
+            assertEquals("Recovery Check", loaded!!.draft.displayName)
+            assertEquals(draft.document.nodes.last().nodeId, loaded.selectedNodeId)
+            assertEquals(EditorCanvasMode.ACCESSIBLE_OUTLINE.name, loaded.mode)
+            assertEquals(1_765_500_000_000L, loaded.savedAtEpochMs)
+
+            store.clearRecoveryEditorSession()
+            assertNull("Cleared recovery snapshot should be absent", store.loadRecoveryEditorSession())
+        } finally {
+            rootDir.deleteRecursively()
+        }
     }
 }

@@ -118,8 +118,8 @@ export const TodayScreen: React.FC = () => {
 
   const pluginStore = useMemo(() => getSharedPluginStore(), []);
   const todayPlugins = useMemo(
-    () => getActiveSlotPluginRenders(pluginStore, 'today_quick_action', state),
-    [pluginStore, state, pluginRevision]
+    () => getActiveSlotPluginRenders(pluginStore, 'approved.plugin.detail'),
+    [pluginStore, pluginRevision]
   );
 
   const today = DateUtils.todayStr();
@@ -1128,17 +1128,15 @@ export const TodayScreen: React.FC = () => {
                           pluginId={record.pluginId}
                           renderResult={renderResult}
                           compact={true}
-                          onExecuteAction={(nodeId, inputs, cancelled) => {
+                          onExecuteAction={(nodeId, inputs, options) => {
                             const res = runAndCommitPluginAction({
                               store: pluginStore,
                               pluginId: record.pluginId,
                               nodeId,
                               formInputs: inputs,
-                              cancelled,
-                              onLogPracticeCheckin: (pid, title, note) => {
-                                saveJournalEntry(`[Plugin ${pid}] ${title}: ${note}`, 4, ['plugin-checkin']);
-                              },
-                              onNavigateRoute: (route) => setActiveTab(route),
+                              targetRecordId: options?.targetRecordId,
+                              confirmed: options?.confirmed,
+                              cancelled: options?.cancelled,
                             });
                             notifyPluginsChanged();
                             soundManager.playChime(res.ok ? 'success' : 'click');

@@ -87,6 +87,17 @@ data class EditorRecoverySnapshot(
     val savedAtEpochMs: Long = 0L
 )
 
+@Serializable
+data class DraftHistoryCheckpoint(
+    val checkpointId: String,
+    val draftId: String,
+    val pluginId: String,
+    val reason: String,
+    val summary: String,
+    val savedAtEpochMs: Long = 0L,
+    val draft: EditorDraftDocument
+)
+
 enum class BuilderDropPlacement(val label: String) {
     BEFORE("Insert Before"),
     AFTER("Insert After"),
@@ -203,6 +214,12 @@ data class DraftLoadIntoBuilderResult(
     val issues: List<PluginValidationIssue> = emptyList()
 )
 
+data class BuilderIssueExplanation(
+    val headline: String,
+    val fixHint: String,
+    val technicalDetail: String
+)
+
 /**
  * Pure Kotlin Visual Builder v1 engine extensions for Cairn Phase 3c:
  * - Live Compatibility Checker
@@ -211,6 +228,7 @@ data class DraftLoadIntoBuilderResult(
  * - Catalog/schema-driven Property Form specs
  * - .bloomdraft.json bidirectional load & export
  * - 10-Gate Pre-Export validation & checksum pipeline
+ * - Beginner-friendly plain-English descriptions & issue explanations
  */
 object PluginVisualBuilderEngine {
 
@@ -497,8 +515,8 @@ object PluginVisualBuilderEngine {
             if (movingNodeId !in nodeMap) {
                 return "Moving block '$movingNodeId' not found."
             }
-            if (placement == BuilderDropPlacement.INSIDE && isAncestorOf(nodeMap, movingNodeId, targetNodeId)) {
-                return "Cycle blocked: cannot move container inside its own descendant."
+            if (isAncestorOf(nodeMap, movingNodeId, targetNodeId)) {
+                return "Cycle blocked: cannot move container inside or relative to its own descendant."
             }
         }
 
@@ -533,8 +551,37 @@ object PluginVisualBuilderEngine {
         val curDraft = syncAuthoritativeDraftModel(session.draft)
         val ordered = curDraft.document.nodes.sortedBy { it.orderIndex }.toMutableList()
         val newId = generateUniqueNodeId("node_${item.nodeType.id}", ordered)
+        val needsStarterField = item.nodeType == PluginNodeType.FORM || item.nodeType == PluginNodeType.STATE_WRITE
+        val existingTextVar = curDraft.document.variables.firstOrNull { it.type == PluginValueType.TEXT.id }
+        val formVarKey = existingTextVar?.key ?: "note"
+        val nextVars = if (needsStarterField && curDraft.document.variables.none { it.key == formVarKey }) {
+            curDraft.document.variables + PluginVariableDef(
+                key = formVarKey,
+                label = "Note",
+                type = PluginValueType.TEXT.id,
+                maxLength = 280
+            )
+        } else {
+            curDraft.document.variables
+        }
+        val starterFields = if (needsStarterField) {
+            listOf(
+                PluginFieldDef(
+                    fieldId = "field_$newId",
+                    label = existingTextVar?.label ?: "Note",
+                    targetVariable = formVarKey,
+                    valueType = PluginValueType.TEXT.id,
+                    required = false,
+                    maxLength = existingTextVar?.maxLength ?: 280,
+                    placeholder = "Write an offline note (up to 280 chars)",
+                    accessibilityHint = "Optional short note up to 280 Unicode characters"
+                )
+            )
+        } else {
+            emptyList()
+        }
         val defaultVar = if (item.nodeType == PluginNodeType.VARIABLE_SET || item.nodeType == PluginNodeType.CONFIRMATION) {
-            curDraft.document.variables.firstOrNull()?.key
+            nextVars.firstOrNull()?.key
         } else {
             null
         }
@@ -548,6 +595,7 @@ object PluginVisualBuilderEngine {
             capabilityRequired = item.capabilityRequired,
             recordCollection = item.defaultCollection,
             targetVariable = defaultVar,
+            fields = starterFields,
             requiresConfirmation = item.nodeType in setOf(PluginNodeType.DELETE_RECORD, PluginNodeType.CONFIRMATION),
             confirmationPrompt = if (item.nodeType == PluginNodeType.DELETE_RECORD) {
                 "Delete this item from plugin storage? This cannot be undone."
@@ -591,7 +639,12 @@ object PluginVisualBuilderEngine {
         }
 
         val nextDraft = syncAuthoritativeDraftModel(
-            curDraft.copy(document = curDraft.document.copy(nodes = reindexNodes(ordered)))
+            curDraft.copy(
+                document = curDraft.document.copy(
+                    variables = nextVars,
+                    nodes = reindexNodes(ordered)
+                )
+            )
         )
         val nextSession = PluginVisualEditorEngine.applyDraftChange(
             session.copy(selectedNodeId = placedNode.nodeId),
@@ -1637,4 +1690,157 @@ object PluginVisualBuilderEngine {
 
     private fun reindexNodes(nodes: List<PluginNodeDef>): List<PluginNodeDef> =
         nodes.mapIndexed { idx, n -> n.copy(orderIndex = idx) }
+
+    fun describeTemplateGoal(templateId: String): String = when (templateId) {
+        "tpl_daily_calm_checkin" ->
+            "Pick how your day feels (calm, mixed, or strained) and save an optional short reflection locally."
+        "tpl_quiet_notes" ->
+            "A simple offline scratchpad to capture quick private thoughts and view them in a clean list."
+        "tpl_psycho_cybernetics" ->
+            "A structured multi-page workspace for belief notes, a distraction-free 5–15 minute focus timer, and a daily wins log."
+        "tpl_second_brain" ->
+            "Keep connected offline notes with [[WikiLink]] cross-links, clean search, and a rule-based key-point distiller."
+        "tpl_journal_hub" ->
+            "A calm private multi-screen journal with prompt templates, personal tags, favorites, and offline search."
+        else ->
+            "Start from a safe offline layout and tailor the blocks to fit your daily routine."
+    }
+
+    fun describeBlockInPlainEnglish(nodeTypeOrId: String): String = when (nodeTypeOrId) {
+        "card" -> "Shows a helpful title and short message or reminder."
+        "container" -> "Groups related blocks together neatly inside one card section."
+        "form" -> "Lets you type or choose an answer and save it privately on this device."
+        "state_write" -> "Saves a quick choice or value locally inside this add-on."
+        "record_list" -> "Displays entries you previously saved inside this add-on."
+        "delete_record" -> "Adds a safe button to remove a saved entry after asking you to confirm."
+        "variable_set" -> "Updates an on-screen setting or toggle with a single tap."
+        "confirmation" -> "Asks you to confirm or cancel before continuing a step."
+        "navigate_route" -> "Opens another screen inside this multi-screen add-on."
+        "search_bar" -> "Lets you search and filter your saved notes offline."
+        "timer_countdown" -> "Starts a quiet, screen-only countdown timer (between 1 and 30 minutes)."
+        "distill_note" -> "Pulls out key highlights from your note using fixed offline rules (no AI)."
+        "wikilink_index" -> "Connects notes using [[Topic]] links and finds related notes offline."
+        else -> "Interactive offline building block for your add-on."
+    }
+
+    fun describePermissionInPlainEnglish(capabilityId: String): String = when (capabilityId) {
+        PluginCapability.PLUGIN_METADATA.id ->
+            "Reads the add-on title and description you write here (stays on this device)."
+        PluginCapability.PLUGIN_STORAGE.id ->
+            "Saves entries only inside this add-on's private folder — never touches your alarms or main Cairn database."
+        PluginCapability.PLUGIN_THEME_TOKENS.id ->
+            "Matches Cairn's active calm theme colors and readable contrast automatically."
+        PluginCapability.PLUGIN_LOCAL_COMPUTATION.id ->
+            "Runs buttons, forms, timers, and rule checks offline right inside this screen."
+        else ->
+            "Permission $capabilityId runs strictly offline inside the add-on sandbox."
+    }
+
+    fun explainIssueInPlainEnglish(issue: PluginValidationIssue): BuilderIssueExplanation {
+        val technicalDetail = "[${issue.code}] ${issue.message}"
+        return when (issue.code) {
+            "MISSING_DISPLAY_NAME", "MISSING_NAME" -> BuilderIssueExplanation(
+                headline = "Give your add-on a name.",
+                fixHint = "Go to Step 1 and type a friendly name such as \"Evening Check-in\".",
+                technicalDetail = technicalDetail
+            )
+            "INVALID_PLUGIN_ID" -> BuilderIssueExplanation(
+                headline = "Add-on ID needs lowercase words separated by dots.",
+                fixHint = "Open Advanced Controls and use a format like org.cairn.evening-checkin.",
+                technicalDetail = technicalDetail
+            )
+            "INVALID_VERSION" -> BuilderIssueExplanation(
+                headline = "Version number should look like 1.0.0.",
+                fixHint = "Open Advanced Controls and enter three numbers separated by dots (e.g. 1.0.0).",
+                technicalDetail = technicalDetail
+            )
+            "EMPTY_GRAPH" -> BuilderIssueExplanation(
+                headline = "Your add-on needs at least one block.",
+                fixHint = "Go to Step 2 and add a Summary Card or Check-In Form.",
+                technicalDetail = technicalDetail
+            )
+            "MISSING_NODE_TITLE" -> BuilderIssueExplanation(
+                headline = "One of your blocks has an empty title.",
+                fixHint = "Select that block in Step 2 and type a clear short title.",
+                technicalDetail = technicalDetail
+            )
+            "UNKNOWN_FIELD_VAR", "FIELD_TYPE_MISMATCH", "UNKNOWN_CONDITION_VAR" -> BuilderIssueExplanation(
+                headline = "A form or rule points to a missing saved value.",
+                fixHint = "Check the block in Step 2 or open Advanced Controls to add or match its variable.",
+                technicalDetail = technicalDetail
+            )
+            "EMPTY_ENUM_OPTIONS" -> BuilderIssueExplanation(
+                headline = "A multiple-choice field needs at least one option.",
+                fixHint = "Add two or more choices (for example: calm, steady) or remove the empty choice field.",
+                technicalDetail = technicalDetail
+            )
+            "CAPABILITY_DENIED", "UNKNOWN_CAPABILITY", "UNDECLARED_CAPABILITY" -> BuilderIssueExplanation(
+                headline = "This add-on requests an unsafe or disallowed permission.",
+                fixHint = "Only offline display, theme, local calculation, and private storage permissions are allowed.",
+                technicalDetail = technicalDetail
+            )
+            "MIN_TOUCH_TARGET_TOO_SMALL", "ACCESSIBILITY_MISSING_LABEL", "MISSING_EMPTY_STATE" -> BuilderIssueExplanation(
+                headline = "Make sure every button and list is easy to tap and read.",
+                fixHint = "Add a short block title and helpful empty-list message in Step 2.",
+                technicalDetail = technicalDetail
+            )
+            "QUOTA_EXCEEDED", "PACKAGE_TOO_LARGE", "TOO_MANY_FILES", "TOO_MANY_NODES", "TOO_MANY_EDGES", "INVALID_STORAGE_QUOTA" -> BuilderIssueExplanation(
+                headline = "This add-on exceeds the safe size or timer limit.",
+                fixHint = "Keep countdown timers between 1 and 30 minutes, or remove unused blocks.",
+                technicalDetail = technicalDetail
+            )
+            "GRAPH_CYCLE_PROHIBITED", "GRAPH_DEPTH_EXCEEDED", "SELF_LOOP", "BROKEN_CONNECTION",
+            "PORT_TYPE_MISMATCH", "ORPHANED_NODE", "INVALID_PARENT_CHILD" -> BuilderIssueExplanation(
+                headline = "Two blocks are nested or linked in an invalid loop.",
+                fixHint = "Keep blocks in a simple top-to-bottom list or clear broken links in Advanced Controls.",
+                technicalDetail = technicalDetail
+            )
+            "NETWORK_FORBIDDEN", "ALARMS_FORBIDDEN", "NOTIFICATIONS_FORBIDDEN",
+            "BACKGROUND_FORBIDDEN", "FORBIDDEN_CONTENT", "HOST_BOUNDARY_VIOLATION" -> BuilderIssueExplanation(
+                headline = "Blocked for privacy: add-ons must stay 100% offline.",
+                fixHint = "Remove any web links, scripts, or host alarm/notification requests.",
+                technicalDetail = technicalDetail
+            )
+            "MISSING_CONFIRMATION_PROMPT" -> BuilderIssueExplanation(
+                headline = "Delete actions must ask before removing an entry.",
+                fixHint = "Select your Delete block in Step 2 and enter a confirmation message.",
+                technicalDetail = technicalDetail
+            )
+            else -> BuilderIssueExplanation(
+                headline = if (issue.severity == "error") "Something in this design needs a quick fix." else "Helpful tip before you install.",
+                fixHint = issue.message,
+                technicalDetail = technicalDetail
+            )
+        }
+    }
+
+    fun summarizeDraftDiff(previous: EditorDraftDocument, next: EditorDraftDocument): String {
+        val prevIds = previous.document.nodes.map { it.nodeId }.toSet()
+        val nextIds = next.document.nodes.map { it.nodeId }.toSet()
+        val added = nextIds.count { it !in prevIds }
+        val removed = prevIds.count { it !in nextIds }
+
+        val prevOrder = previous.document.nodes.sortedBy { it.orderIndex }.map { it.nodeId }
+        val nextOrder = next.document.nodes.sortedBy { it.orderIndex }.map { it.nodeId }
+        val commonReordered = prevOrder.filter { it in nextIds } != nextOrder.filter { it in prevIds }
+
+        val prevById = previous.document.nodes.associateBy { it.nodeId }
+        var editedCount = 0
+        next.document.nodes.forEach { n ->
+            val old = prevById[n.nodeId]
+            if (old != null && (old.title != n.title || old.body != n.body || old.parentId != n.parentId)) {
+                editedCount++
+            }
+        }
+
+        val parts = mutableListOf<String>()
+        if (added > 0) parts += "+$added block${if (added == 1) "" else "s"}"
+        if (removed > 0) parts += "-$removed block${if (removed == 1) "" else "s"}"
+        if (commonReordered) parts += "reordered"
+        if (editedCount > 0) parts += "$editedCount edited"
+        if (previous.displayName != next.displayName || previous.description != next.description) {
+            parts += "details updated"
+        }
+        return if (parts.isEmpty()) "No structural changes" else parts.joinToString(", ")
+    }
 }

@@ -1,4 +1,6 @@
 {
-  "document.json": "638b9065cf14d276f785ee32d6ccca32f7e13cd06896c9389335f2c6342b679e",
-  "manifest.json": "fb6de556c1218bd231ce123b7e35f854ced3c991a0a26bda7aaca69aaaeeea91"
+    "assets/icon.svg": "c9331f133b2cc51927bbd30227853db06ecce94e29185f366edbd0652bb766fb",
+    "docs/README.md": "075a5d9b3a253c5aaea9b7acea060a838e79ded5f2a0cfca5d7e2f6fad5e2b0c",
+    "document.json": "b9ce44aac9898b29d21f41b5368c4f7766c1dcc74b6aa0ddedb02a28eca0aa0f",
+    "manifest.json": "f8e8baa6b98a3d34d02147b7ebce03221f45d52817cbd7d8a8a5581549c08c77"
 }

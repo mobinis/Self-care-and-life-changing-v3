@@ -18,6 +18,7 @@ Start with the **Canonical Current Source-of-Truth (`docs/CURRENT_*`)** document
 | [`docs/CURRENT_NATIVE_PARITY_MAP.md`](CURRENT_NATIVE_PARITY_MAP.md) | Post-Batch-8 parity matrix across Time Blocking Complete Parity, Plugin Platform & Visual Builder, Mind Map, Life Systems, Polish |
 | [`docs/CURRENT_REPOSITORY_STRUCTURE.md`](CURRENT_REPOSITORY_STRUCTURE.md) | Maintained vs frozen/legacy roots (`app/`, `android/`), `samples/`, `package-lock.json` (`npm` canonical), archives, removed clutter |
 | [`docs/CURRENT_KNOWN_LIMITATIONS.md`](CURRENT_KNOWN_LIMITATIONS.md) | Verified blockers (JDK/SDK/device, `.git`, Room `1.json`, `.local-signing/`) and remaining `NEEDS DECISION` items |
+| [`docs/PROMPT_AND_ACTION_HISTORY.md`](PROMPT_AND_ACTION_HISTORY.md) | Chronological user prompts (`#1–#10`), metadata/boundary preservation check, and full Phases 0–4 action ledger |
 
 ---
 

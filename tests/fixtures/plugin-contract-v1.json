@@ -1,127 +1,143 @@
 {
-  "contractVersion": 1,
+  "contractVersion": 2,
   "hostCompatibilityProfile": {
     "productId": "io.github.mobinis.cairn",
+    "namespace": "com.selfcarehero.nativeapp",
     "hostVersionName": "3.5.0",
     "hostVersionCode": 36,
     "pluginApiVersion": 1,
+    "pluginApiSemverRange": ">=1.0.0 <2.0.0",
+    "packageFormatVersion": 1,
     "supportedPackageSchemaVersions": [1],
     "roomVersion": 4,
     "storageVersion": 25,
-    "availableSlots": ["today_quick_action", "plugin_detail"],
+    "availableSlots": ["approved.plugin.detail"],
     "availableCapabilities": [
-      "plugin.state.read_write",
+      "plugin.metadata",
+      "plugin.storage",
+      "plugin.themeTokens",
+      "plugin.localComputation"
+    ],
+    "deniedCapabilities": [
+      "host.read.*",
+      "host.write.*",
+      "host.navigate.*",
       "host.read.today_summary",
       "host.write.practice_checkin",
-      "host.navigate.approved_slot"
+      "host.navigate.approved_slot",
+      "host.alarm.*",
+      "host.reminder.*",
+      "host.notification.*",
+      "host.background.*",
+      "host.network.*",
+      "host.filesystem.*",
+      "host.contacts.*",
+      "host.location.*",
+      "host.microphone.*",
+      "host.camera.*",
+      "host.media.*",
+      "host.direct_boot.*",
+      "host.intent.*",
+      "host.room.*",
+      "host.datastore.*",
+      "host.security.*",
+      "host.identity.*",
+      "host.manifest.*",
+      "host.webview.*",
+      "host.reflection.*"
     ],
-    "approvedHostNavigationRoutes": [
-      "today",
-      "timeblocking",
-      "growth",
-      "reflect",
-      "insights",
-      "plugins",
-      "settings"
+    "supportedNodeTypes": [
+      "card",
+      "form",
+      "record_list",
+      "state_write",
+      "delete_record",
+      "variable_set",
+      "confirmation",
+      "container",
+      "navigate_route",
+      "search_bar",
+      "timer_countdown",
+      "distill_note",
+      "wikilink_index"
     ],
-    "forbiddenNavigationRoutes": [
-      "reminders",
-      "alarm_ring",
-      "direct_boot"
+    "supportedValueTypes": [
+      "text",
+      "enum",
+      "boolean",
+      "number",
+      "duration_minutes",
+      "utc_timestamp",
+      "record_list"
     ],
     "quotas": {
       "maxPackageBytes": 262144,
-      "maxFileCount": 24,
-      "maxNodeCount": 48,
-      "maxEdgeCount": 64,
+      "maxFileCount": 32,
+      "maxNodeCount": 100,
+      "maxEdgeCount": 128,
       "maxVariableCount": 24,
-      "maxGraphDepth": 12,
+      "maxGraphDepth": 10,
       "maxLoopIterations": 64,
       "maxExecutionMs": 200,
       "maxInstanceStateBytes": 65536,
-      "maxPayloadStringChars": 2000
+      "maxRecordsPerCollection": 500,
+      "maxPayloadStringChars": 2000,
+      "maxNoteUnicodeChars": 280,
+      "maxAssetBytes": 65536,
+      "maxZipCompressionRatio": 25,
+      "maxTier2PackageBytes": 1048576,
+      "maxTier2FileCount": 64,
+      "maxTier2NodeCount": 250,
+      "maxTier2EdgeCount": 320,
+      "maxTier2VariableCount": 64,
+      "maxTier2LoopIterations": 256,
+      "maxTier2InstanceStateBytes": 2097152,
+      "maxTier2RecordsPerCollection": 5000,
+      "maxTier2PayloadStringChars": 12000
     }
   },
   "sampleManifest": {
     "schemaVersion": 1,
     "pluginApiVersion": 1,
-    "pluginId": "org.cairn.sample.daily_calm_checkin",
+    "pluginId": "org.cairn.daily-calm-checkin",
     "version": "1.0.0",
     "versionCode": 1,
-    "displayName": "Daily Calm Check-In",
-    "description": "Offline declarative micro-reflection card: tracks energy (1-5), a brief calm note, and Today open/done counts cleanly.",
-    "author": "Cairn Sample Studio",
+    "displayName": "Daily Calm Check-in",
+    "description": "An optional short offline check-in stored in plugin-owned data.",
+    "author": "Cairn Contributors",
     "license": "MIT",
     "provenance": "local_unsigned_dev",
+    "signatureStatus": "UNSIGNED_DEVELOPMENT_HUMAN_REVIEW_REQUIRED",
     "iconName": "extension",
     "minHostVersionCode": 36,
     "maxHostVersionCode": 999,
-    "targetSlots": ["today_quick_action", "plugin_detail"],
+    "targetSlots": ["approved.plugin.detail"],
     "requestedCapabilities": [
-      "plugin.state.read_write",
-      "host.read.today_summary",
-      "host.write.practice_checkin",
-      "host.navigate.approved_slot"
+      "plugin.metadata",
+      "plugin.storage",
+      "plugin.themeTokens",
+      "plugin.localComputation"
     ],
+    "networkAllowed": false,
+    "alarmsAllowed": false,
+    "notificationsAllowed": false,
+    "backgroundWorkAllowed": false,
+    "storage": {
+      "namespace": "org.cairn.daily-calm-checkin",
+      "schemaVersion": 1,
+      "quotaBytes": 65536,
+      "retention": "user-controlled"
+    },
     "entryDocument": "document.json",
     "integrityFile": "SHA256SUMS.json",
+    "assets": ["assets/icon.svg"],
     "localizationKeys": {},
     "dataSchemaVersion": 1,
     "migrations": []
   },
-  "hostSnapshot": {
-    "todayDateStr": "2026-12-05",
-    "openBlocksCount": 3,
-    "completedBlocksCount": 2,
-    "plannedMinutes": 115,
-    "activeSystemsCount": 2,
-    "activeHabitsCount": 6,
-    "activePillarsCount": 4,
-    "isOffline": true
-  },
-  "negativeSecurityCases": [
-    {
-      "caseId": "path_traversal",
-      "expectedCode": "PATH_TRAVERSAL",
-      "badPath": "../../etc/passwd"
-    },
-    {
-      "caseId": "forbidden_dex",
-      "expectedCode": "FORBIDDEN_ARTIFACT",
-      "badPath": "payload/classes.dex"
-    },
-    {
-      "caseId": "forbidden_js",
-      "expectedCode": "FORBIDDEN_ARTIFACT",
-      "badPath": "scripts/hook.js"
-    },
-    {
-      "caseId": "forbidden_apk",
-      "expectedCode": "FORBIDDEN_ARTIFACT",
-      "badPath": "bin/mod.apk"
-    },
-    {
-      "caseId": "unknown_node_type",
-      "expectedCode": "UNKNOWN_NODE_TYPE",
-      "nodeType": "eval.script"
-    },
-    {
-      "caseId": "unknown_capability",
-      "expectedCode": "UNKNOWN_CAPABILITY",
-      "capability": "host.alarm.schedule_direct"
-    },
-    {
-      "caseId": "disallowed_route",
-      "expectedCode": "DISALLOWED_NAV_ROUTE",
-      "route": "reminders"
-    },
-    {
-      "caseId": "cycle_dag",
-      "expectedCode": "GRAPH_CYCLE_PROHIBITED"
-    },
-    {
-      "caseId": "port_type_mismatch",
-      "expectedCode": "PORT_TYPE_MISMATCH"
-    }
+  "tier2SampleSlugs": [
+    "psycho-cybernetics",
+    "second-brain",
+    "journal-hub"
   ]
 }

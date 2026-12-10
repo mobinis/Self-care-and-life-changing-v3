@@ -1727,6 +1727,7 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
     private val retainedDir: File = File(rootDir, "retained").apply { mkdirs() }
     private val draftsDir: File = File(rootDir, "drafts").apply { mkdirs() }
     private val registryFile: File = File(rootDir, "registry.json")
+    private val storeLock = Any()
 
     private fun pluginPackageSlotDir(pluginId: String, version: String, versionCode: Int): File {
         require(PluginCryptoAndPath.isValidPluginId(pluginId)) { "Invalid pluginId for isolated slot: $pluginId" }
@@ -1750,14 +1751,14 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
         return target
     }
 
-    fun loadRegistrySafe(): PluginRegistryEnvelope {
-        if (!registryFile.exists()) return PluginRegistryEnvelope()
-        return runCatching {
+    fun loadRegistrySafe(): PluginRegistryEnvelope = synchronized(storeLock) {
+        if (!registryFile.exists()) return@synchronized PluginRegistryEnvelope()
+        runCatching {
             PluginPlatformJson.tolerantJson.decodeFromString<PluginRegistryEnvelope>(registryFile.readText(Charsets.UTF_8))
         }.getOrElse { PluginRegistryEnvelope() }
     }
 
-    private fun saveRegistry(envelope: PluginRegistryEnvelope) {
+    private fun saveRegistry(envelope: PluginRegistryEnvelope) = synchronized(storeLock) {
         registryFile.parentFile?.mkdirs()
         val tmp = File(registryFile.parentFile, "registry.json.tmp")
         tmp.writeText(PluginPlatformJson.json.encodeToString(envelope), Charsets.UTF_8)
@@ -1771,10 +1772,10 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
         entries: Map<String, ByteArray>,
         hostProfile: HostCompatibilityProfile = HostCompatibilityProfile(),
         nowEpochMs: Long = System.currentTimeMillis()
-    ): Pair<InstalledPluginRecord?, PluginValidationReport> {
+    ): Pair<InstalledPluginRecord?, PluginValidationReport> = synchronized(storeLock) {
         val report = PluginPackageValidator.validateEntries(entries, hostProfile)
         if (!report.valid || report.manifest == null || report.document == null) {
-            return null to report
+            return@synchronized null to report
         }
         val manifest = report.manifest
         val slotDir = pluginPackageSlotDir(manifest.pluginId, manifest.version, manifest.versionCode)
@@ -1817,31 +1818,37 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
             updatedAtEpochMs = nowEpochMs,
             lastError = null
         )
-        return stagedRecord to report
+        stagedRecord to report
     }
 
     internal fun getPackageSlotDirForLifecycle(pluginId: String, version: String, versionCode: Int): File =
         pluginPackageSlotDir(pluginId, version, versionCode)
 
-    internal fun commitActivatedRecord(record: InstalledPluginRecord) {
+    internal fun commitActivatedRecord(record: InstalledPluginRecord) = synchronized(storeLock) {
         val reg = loadRegistrySafe()
         val nextList = reg.plugins.filterNot { it.pluginId == record.pluginId } + record
         saveRegistry(reg.copy(plugins = nextList))
     }
 
-    internal fun saveRollbackSnapshot(snapshot: PluginRollbackSnapshot) {
+    internal fun saveRollbackSnapshot(snapshot: PluginRollbackSnapshot) = synchronized(storeLock) {
         val safeId = PluginCryptoAndPath.safeStorageSegment(snapshot.pluginId)
         val file = File(snapshotsDir, "${safeId}__rollback.json")
         file.parentFile?.mkdirs()
-        file.writeText(PluginPlatformJson.json.encodeToString(snapshot), Charsets.UTF_8)
+        val encoded = PluginPlatformJson.json.encodeToString(snapshot)
+        val tmp = File(file.parentFile, "${file.name}.tmp")
+        tmp.writeText(encoded, Charsets.UTF_8)
+        if (!tmp.renameTo(file)) {
+            file.writeText(encoded, Charsets.UTF_8)
+            tmp.delete()
+        }
     }
 
-    fun loadRollbackSnapshot(pluginId: String): PluginRollbackSnapshot? {
-        if (!PluginCryptoAndPath.isValidPluginId(pluginId)) return null
+    fun loadRollbackSnapshot(pluginId: String): PluginRollbackSnapshot? = synchronized(storeLock) {
+        if (!PluginCryptoAndPath.isValidPluginId(pluginId)) return@synchronized null
         val safeId = PluginCryptoAndPath.safeStorageSegment(pluginId)
         val file = File(snapshotsDir, "${safeId}__rollback.json")
-        if (!file.exists()) return null
-        return runCatching {
+        if (!file.exists()) return@synchronized null
+        runCatching {
             PluginPlatformJson.tolerantJson.decodeFromString<PluginRollbackSnapshot>(file.readText(Charsets.UTF_8))
         }.getOrNull()
     }
@@ -1851,19 +1858,22 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
         installationId: String,
         state: PluginInstanceState,
         nowEpochMs: Long = System.currentTimeMillis()
-    ) {
+    ) = synchronized(storeLock) {
         val safeId = PluginCryptoAndPath.safeStorageSegment(pluginId)
         val safeInst = PluginCryptoAndPath.safeStorageSegment(installationId)
         val file = File(retainedDir, "${safeId}__${safeInst}__v${state.dataSchemaVersion}.json")
         file.parentFile?.mkdirs()
-        file.writeText(
-            PluginPlatformJson.json.encodeToString(state.copy(updatedAtEpochMs = nowEpochMs)),
-            Charsets.UTF_8
-        )
+        val encoded = PluginPlatformJson.json.encodeToString(state.copy(updatedAtEpochMs = nowEpochMs))
+        val tmp = File(file.parentFile, "${file.name}.tmp")
+        tmp.writeText(encoded, Charsets.UTF_8)
+        if (!tmp.renameTo(file)) {
+            file.writeText(encoded, Charsets.UTF_8)
+            tmp.delete()
+        }
     }
 
-    fun listRetainedNewerData(pluginId: String? = null): List<PluginInstanceState> {
-        return retainedDir.listFiles()
+    fun listRetainedNewerData(pluginId: String? = null): List<PluginInstanceState> = synchronized(storeLock) {
+        retainedDir.listFiles()
             ?.filter { it.isFile && it.extension == "json" }
             ?.mapNotNull { file ->
                 runCatching {
@@ -1881,7 +1891,7 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
         approvedCapabilities: List<String>,
         enableImmediately: Boolean = true,
         nowEpochMs: Long = System.currentTimeMillis()
-    ): Result<InstalledPluginRecord> {
+    ): Result<InstalledPluginRecord> = synchronized(storeLock) {
         val res = PluginLifecycleManager.activateTransactionally(
             store = this,
             pluginId = pluginId,
@@ -1892,7 +1902,7 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
             hostProfile = HostCompatibilityProfile(),
             nowEpochMs = nowEpochMs
         )
-        return if (res.record != null && (res.outcome == PluginActivationOutcome.ENABLED || res.outcome == PluginActivationOutcome.DISABLED)) {
+        if (res.record != null && (res.outcome == PluginActivationOutcome.ENABLED || res.outcome == PluginActivationOutcome.DISABLED)) {
             Result.success(res.record)
         } else {
             Result.failure(IllegalStateException(res.message))
@@ -1903,19 +1913,19 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
         pluginId: String,
         hostProfile: HostCompatibilityProfile = HostCompatibilityProfile(),
         nowEpochMs: Long = System.currentTimeMillis()
-    ): Result<PluginPackageBundle> {
+    ): Result<PluginPackageBundle> = synchronized(storeLock) {
         val reg = loadRegistrySafe()
         val rec = reg.plugins.firstOrNull { it.pluginId == pluginId }
-            ?: return Result.failure(IllegalStateException("Plugin not found: $pluginId"))
+            ?: return@synchronized Result.failure(IllegalStateException("Plugin not found: $pluginId"))
 
         val slotDir = pluginPackageSlotDir(rec.pluginId, rec.activeVersion, rec.activeVersionCode)
         if (!slotDir.exists()) {
             quarantinePlugin(pluginId, "Missing package directory on disk", nowEpochMs)
-            return Result.failure(SecurityException("Plugin quarantined: package files missing"))
+            return@synchronized Result.failure(SecurityException("Plugin quarantined: package files missing"))
         }
         val entries = PluginImporter.readFolderEntriesSafe(slotDir, hostProfile).getOrElse { err ->
             quarantinePlugin(pluginId, err.message ?: "Unsafe file detected on disk", nowEpochMs)
-            return Result.failure(SecurityException("Plugin quarantined: ${err.message}"))
+            return@synchronized Result.failure(SecurityException("Plugin quarantined: ${err.message}"))
         }
         val report = PluginPackageValidator.validateEntries(entries, hostProfile)
         if (!report.valid || report.manifest == null || report.document == null || report.manifestSha256 != rec.manifestSha256) {
@@ -1924,9 +1934,9 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
                 report.issues.firstOrNull { it.severity == "error" }?.message ?: "Manifest SHA-256 verification failed",
                 nowEpochMs
             )
-            return Result.failure(SecurityException("Plugin quarantined: integrity or validation check failed"))
+            return@synchronized Result.failure(SecurityException("Plugin quarantined: integrity or validation check failed"))
         }
-        return Result.success(
+        Result.success(
             PluginPackageBundle(
                 manifest = report.manifest,
                 document = report.document,
@@ -1936,9 +1946,9 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
         )
     }
 
-    fun quarantinePlugin(pluginId: String, reason: String, nowEpochMs: Long = System.currentTimeMillis()) {
+    fun quarantinePlugin(pluginId: String, reason: String, nowEpochMs: Long = System.currentTimeMillis()) = synchronized(storeLock) {
         val reg = loadRegistrySafe()
-        val target = reg.plugins.firstOrNull { it.pluginId == pluginId } ?: return
+        val target = reg.plugins.firstOrNull { it.pluginId == pluginId } ?: return@synchronized
         val next = target.copy(
             lifecycleState = PluginLifecycleState.QUARANTINED.id,
             lastError = reason,
@@ -1948,45 +1958,45 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
         saveRegistry(reg.copy(plugins = reg.plugins.filterNot { it.pluginId == pluginId } + next))
     }
 
-    fun setPluginEnabled(pluginId: String, enabled: Boolean, nowEpochMs: Long = System.currentTimeMillis()): Result<InstalledPluginRecord> {
+    fun setPluginEnabled(pluginId: String, enabled: Boolean, nowEpochMs: Long = System.currentTimeMillis()): Result<InstalledPluginRecord> = synchronized(storeLock) {
         val reg = loadRegistrySafe()
         val target = reg.plugins.firstOrNull { it.pluginId == pluginId }
-            ?: return Result.failure(IllegalStateException("Plugin not found"))
+            ?: return@synchronized Result.failure(IllegalStateException("Plugin not found"))
         val currentState = PluginLifecycleManager.parseLifecycleState(target.lifecycleState) ?: PluginLifecycleState.DISABLED
         val desiredState = if (enabled) PluginLifecycleState.ENABLED else PluginLifecycleState.DISABLED
         if (!PluginLifecycleManager.canTransition(currentState, desiredState)) {
-            return Result.failure(SecurityException("Quarantined or removed plugin cannot be transitioned directly to '${desiredState.id}'."))
+            return@synchronized Result.failure(SecurityException("Quarantined or removed plugin cannot be transitioned directly to '${desiredState.id}'."))
         }
         val next = target.copy(
             lifecycleState = desiredState.id,
             updatedAtEpochMs = nowEpochMs
         )
         saveRegistry(reg.copy(plugins = reg.plugins.filterNot { it.pluginId == pluginId } + next))
-        return Result.success(next)
+        Result.success(next)
     }
 
-    fun rollbackPlugin(pluginId: String, nowEpochMs: Long = System.currentTimeMillis()): Result<InstalledPluginRecord> {
+    fun rollbackPlugin(pluginId: String, nowEpochMs: Long = System.currentTimeMillis()): Result<InstalledPluginRecord> = synchronized(storeLock) {
         val reg = loadRegistrySafe()
         val target = reg.plugins.firstOrNull { it.pluginId == pluginId }
-            ?: return Result.failure(IllegalStateException("Plugin not found"))
+            ?: return@synchronized Result.failure(IllegalStateException("Plugin not found"))
         val snapshot = loadRollbackSnapshot(pluginId)
         val prevVer = target.previousVersion ?: snapshot?.previousVersion
         val prevCode = target.previousVersionCode ?: snapshot?.previousVersionCode
         if (prevVer.isNullOrBlank() || prevCode == null) {
-            return Result.failure(IllegalStateException("No previous version snapshot available to roll back."))
+            return@synchronized Result.failure(IllegalStateException("No previous version snapshot available to roll back."))
         }
         val prevDir = pluginPackageSlotDir(pluginId, prevVer, prevCode)
         if (!prevDir.exists()) {
-            return Result.failure(IllegalStateException("Previous version files missing on disk."))
+            return@synchronized Result.failure(IllegalStateException("Previous version files missing on disk."))
         }
-        val entries = PluginImporter.readFolderEntriesSafe(prevDir).getOrElse { return Result.failure(it) }
+        val entries = PluginImporter.readFolderEntriesSafe(prevDir).getOrElse { return@synchronized Result.failure(it) }
         val report = PluginPackageValidator.validateEntries(entries)
         if (!report.valid || report.manifest == null || report.document == null) {
-            return Result.failure(SecurityException("Previous snapshot failed validation."))
+            return@synchronized Result.failure(SecurityException("Previous snapshot failed validation."))
         }
         if (snapshot != null) {
             saveInstanceState(snapshot.previousInstanceState.copy(updatedAtEpochMs = nowEpochMs)).getOrElse {
-                return Result.failure(it)
+                return@synchronized Result.failure(it)
             }
         }
         val restored = target.copy(
@@ -2005,12 +2015,12 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
             updatedAtEpochMs = nowEpochMs
         )
         saveRegistry(reg.copy(plugins = reg.plugins.filterNot { it.pluginId == pluginId } + restored))
-        return Result.success(restored)
+        Result.success(restored)
     }
 
-    fun uninstallPlugin(pluginId: String, policy: UninstallDataPolicy, nowEpochMs: Long = System.currentTimeMillis()): Boolean {
+    fun uninstallPlugin(pluginId: String, policy: UninstallDataPolicy, nowEpochMs: Long = System.currentTimeMillis()): Boolean = synchronized(storeLock) {
         val reg = loadRegistrySafe()
-        val target = reg.plugins.firstOrNull { it.pluginId == pluginId } ?: return false
+        val target = reg.plugins.firstOrNull { it.pluginId == pluginId } ?: return@synchronized false
         val safeId = PluginCryptoAndPath.safeStorageSegment(pluginId)
         File(packagesDir, safeId).deleteRecursively()
         val stFile = instanceStateFile(pluginId, target.installationId)
@@ -2031,12 +2041,12 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
             )
         }
         saveRegistry(reg.copy(plugins = reg.plugins.filterNot { it.pluginId == pluginId }))
-        return true
+        true
     }
 
-    fun scanOrphanedData(): List<OrphanedPluginDataSummary> {
+    fun scanOrphanedData(): List<OrphanedPluginDataSummary> = synchronized(storeLock) {
         val activeKeys = loadRegistrySafe().plugins.map { "${it.pluginId}::${it.installationId}" }.toSet()
-        return stateDir.listFiles()
+        stateDir.listFiles()
             ?.filter { it.isFile && it.extension == "json" }
             ?.mapNotNull { file ->
                 val state = runCatching {
@@ -2061,19 +2071,19 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
             .orEmpty()
     }
 
-    fun deleteOrphanedData(pluginId: String, installationId: String, confirmed: Boolean): Result<Boolean> {
+    fun deleteOrphanedData(pluginId: String, installationId: String, confirmed: Boolean): Result<Boolean> = synchronized(storeLock) {
         if (!confirmed) {
-            return Result.failure(IllegalStateException("Explicit confirmation is required before deleting orphaned plugin data."))
+            return@synchronized Result.failure(IllegalStateException("Explicit confirmation is required before deleting orphaned plugin data."))
         }
         if (!PluginCryptoAndPath.isValidPluginId(pluginId)) {
-            return Result.failure(IllegalArgumentException("Invalid pluginId: $pluginId"))
+            return@synchronized Result.failure(IllegalArgumentException("Invalid pluginId: $pluginId"))
         }
         val active = loadRegistrySafe().plugins.any { it.pluginId == pluginId && it.installationId == installationId }
         if (active) {
-            return Result.failure(IllegalStateException("Data belongs to an active installed plugin; uninstall first."))
+            return@synchronized Result.failure(IllegalStateException("Data belongs to an active installed plugin; uninstall first."))
         }
         val deleted = instanceStateFile(pluginId, installationId).delete()
-        return Result.success(deleted)
+        Result.success(deleted)
     }
 
     fun previewRelinkOrphanedData(
@@ -2082,11 +2092,11 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
         candidateManifest: PluginManifest,
         candidateSha256: String,
         previousApprovedCapabilities: List<String> = emptyList()
-    ): Result<RelinkValidationReport> {
+    ): Result<RelinkValidationReport> = synchronized(storeLock) {
         val orphan = scanOrphanedData().firstOrNull {
             it.pluginId == pluginId && it.installationId == oldInstallationId
-        } ?: return Result.failure(IllegalStateException("Orphaned state not found for $pluginId ($oldInstallationId)."))
-        return Result.success(
+        } ?: return@synchronized Result.failure(IllegalStateException("Orphaned state not found for $pluginId ($oldInstallationId)."))
+        Result.success(
             PluginDataTransferManager.validateRelinkCandidate(
                 orphan = orphan,
                 candidateManifest = candidateManifest,
@@ -2105,9 +2115,9 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
         previousApprovedCapabilities: List<String> = emptyList(),
         userConfirmed: Boolean,
         nowEpochMs: Long = System.currentTimeMillis()
-    ): Result<RelinkValidationReport> {
+    ): Result<RelinkValidationReport> = synchronized(storeLock) {
         if (!userConfirmed) {
-            return Result.failure(IllegalStateException("Explicit user confirmation required to re-link orphaned data."))
+            return@synchronized Result.failure(IllegalStateException("Explicit user confirmation required to re-link orphaned data."))
         }
         val relink = previewRelinkOrphanedData(
             pluginId = pluginId,
@@ -2115,9 +2125,9 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
             candidateManifest = candidateManifest,
             candidateSha256 = candidateSha256,
             previousApprovedCapabilities = previousApprovedCapabilities
-        ).getOrElse { return Result.failure(it) }
+        ).getOrElse { return@synchronized Result.failure(it) }
         if (!relink.allowed) {
-            return Result.failure(SecurityException(relink.blockReason ?: "Re-link blocked by validation policy."))
+            return@synchronized Result.failure(SecurityException(relink.blockReason ?: "Re-link blocked by validation policy."))
         }
         val oldState = loadInstanceState(pluginId, oldInstallationId)
         val migratedRecords = if (candidateManifest.dataSchemaVersion > oldState.dataSchemaVersion) {
@@ -2136,19 +2146,19 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
             records = migratedRecords,
             updatedAtEpochMs = nowEpochMs
         )
-        saveInstanceState(migratedState).getOrElse { return Result.failure(it) }
+        saveInstanceState(migratedState).getOrElse { return@synchronized Result.failure(it) }
         if (oldInstallationId != targetInstallationId) {
             instanceStateFile(pluginId, oldInstallationId).delete()
         }
-        return Result.success(relink)
+        Result.success(relink)
     }
 
-    fun loadInstanceState(pluginId: String, installationId: String): PluginInstanceState {
+    fun loadInstanceState(pluginId: String, installationId: String): PluginInstanceState = synchronized(storeLock) {
         val file = instanceStateFile(pluginId, installationId)
         if (!file.exists()) {
-            return PluginInstanceState(pluginId = pluginId, installationId = installationId)
+            return@synchronized PluginInstanceState(pluginId = pluginId, installationId = installationId)
         }
-        return runCatching {
+        runCatching {
             PluginPlatformJson.tolerantJson.decodeFromString<PluginInstanceState>(file.readText(Charsets.UTF_8))
         }.getOrElse {
             PluginInstanceState(pluginId = pluginId, installationId = installationId)
@@ -2159,19 +2169,19 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
         state: PluginInstanceState,
         hostProfile: HostCompatibilityProfile = HostCompatibilityProfile(),
         tierOverride: Int? = null
-    ): Result<Unit> {
+    ): Result<Unit> = synchronized(storeLock) {
         val effectiveTier = tierOverride
             ?: loadRegistrySafe().plugins.firstOrNull { it.pluginId == state.pluginId }?.tier
             ?: 1
         val quotas = hostProfile.quotasForTier(effectiveTier)
         val totalRecords = state.records.values.sumOf { it.size }
         if (totalRecords > quotas.maxRecordsPerCollection) {
-            return Result.failure(SecurityException("Plugin record limit exceeded ($totalRecords > ${quotas.maxRecordsPerCollection})."))
+            return@synchronized Result.failure(SecurityException("Plugin record limit exceeded ($totalRecords > ${quotas.maxRecordsPerCollection})."))
         }
         val encoded = PluginPlatformJson.json.encodeToString(state)
         val bytes = encoded.toByteArray(Charsets.UTF_8)
         if (bytes.size > quotas.maxInstanceStateBytes) {
-            return Result.failure(SecurityException("Plugin isolated storage quota exceeded (${bytes.size} > ${quotas.maxInstanceStateBytes} bytes)."))
+            return@synchronized Result.failure(SecurityException("Plugin isolated storage quota exceeded (${bytes.size} > ${quotas.maxInstanceStateBytes} bytes)."))
         }
         val file = instanceStateFile(state.pluginId, state.installationId)
         file.parentFile?.mkdirs()
@@ -2181,14 +2191,14 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
             file.writeBytes(bytes)
             tmp.delete()
         }
-        return Result.success(Unit)
+        Result.success(Unit)
     }
 
     fun exportPluginDataOnly(
         pluginId: String,
         nowEpochMs: Long = System.currentTimeMillis(),
         installationIdOverride: String? = null
-    ): Result<String> {
+    ): Result<String> = synchronized(storeLock) {
         val reg = loadRegistrySafe()
         val rec = reg.plugins.firstOrNull { it.pluginId == pluginId }
         if (rec != null && (installationIdOverride == null || installationIdOverride == rec.installationId)) {
@@ -2205,11 +2215,11 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
                 exportedAtEpochMs = nowEpochMs,
                 instanceState = state
             )
-            return Result.success(PluginPlatformJson.json.encodeToString(PluginDataBackupEnvelope.serializer(), env))
+            return@synchronized Result.success(PluginPlatformJson.json.encodeToString(PluginDataBackupEnvelope.serializer(), env))
         }
         val orphan = scanOrphanedData().firstOrNull {
             it.pluginId == pluginId && (installationIdOverride == null || it.installationId == installationIdOverride)
-        } ?: return Result.failure(IllegalStateException("Plugin data not found for: $pluginId"))
+        } ?: return@synchronized Result.failure(IllegalStateException("Plugin data not found for: $pluginId"))
         val state = loadInstanceState(pluginId, orphan.installationId)
         val env = PluginDataBackupEnvelope(
             format = "cairn_plugin_data_v1",
@@ -2223,7 +2233,7 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
             exportedAtEpochMs = nowEpochMs,
             instanceState = state
         )
-        return Result.success(PluginPlatformJson.json.encodeToString(PluginDataBackupEnvelope.serializer(), env))
+        Result.success(PluginPlatformJson.json.encodeToString(PluginDataBackupEnvelope.serializer(), env))
     }
 
     fun stageDataImportPreview(
@@ -2238,18 +2248,18 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
         userConfirmed: Boolean,
         nowEpochMs: Long = System.currentTimeMillis(),
         hostProfile: HostCompatibilityProfile = HostCompatibilityProfile()
-    ): Result<Unit> {
+    ): Result<Unit> = synchronized(storeLock) {
         if (!userConfirmed) {
-            return Result.failure(IllegalStateException("User confirmation is required before committing staged data import."))
+            return@synchronized Result.failure(IllegalStateException("User confirmation is required before committing staged data import."))
         }
         val parsedState = preview.parsedState
         if (!preview.valid || parsedState == null) {
-            return Result.failure(IllegalArgumentException(preview.issues.firstOrNull { it.severity == "error" }?.message ?: "Invalid staged plugin import."))
+            return@synchronized Result.failure(IllegalArgumentException(preview.issues.firstOrNull { it.severity == "error" }?.message ?: "Invalid staged plugin import."))
         }
         val rec = loadRegistrySafe().plugins.firstOrNull { it.pluginId == preview.pluginId }
-            ?: return Result.failure(IllegalStateException("Install '${preview.pluginId}' first before restoring its plugin-only data."))
+            ?: return@synchronized Result.failure(IllegalStateException("Install '${preview.pluginId}' first before restoring its plugin-only data."))
         if (preview.schemaVersion > rec.dataSchemaVersion) {
-            return Result.failure(SecurityException("Backup schema v${preview.schemaVersion} is newer than installed plugin schema v${rec.dataSchemaVersion}."))
+            return@synchronized Result.failure(SecurityException("Backup schema v${preview.schemaVersion} is newer than installed plugin schema v${rec.dataSchemaVersion}."))
         }
         val priorState = loadInstanceState(rec.pluginId, rec.installationId)
         val boundState = parsedState.copy(
@@ -2262,19 +2272,19 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
         if (saveRes.isFailure) {
             saveInstanceState(priorState, hostProfile, tierOverride = rec.tier)
         }
-        return saveRes
+        saveRes
     }
 
     fun importPluginDataOnly(
         rawJson: String,
         targetPluginId: String? = null,
         nowEpochMs: Long = System.currentTimeMillis()
-    ): Result<Unit> {
+    ): Result<Unit> = synchronized(storeLock) {
         val staged = stageDataImportPreview(rawJson, targetPluginId)
-        return commitStagedDataImport(staged, userConfirmed = true, nowEpochMs = nowEpochMs)
+        commitStagedDataImport(staged, userConfirmed = true, nowEpochMs = nowEpochMs)
     }
 
-    fun saveEditorDraft(draft: EditorDraftDocument, nowEpochMs: Long = System.currentTimeMillis()) {
+    fun saveEditorDraft(draft: EditorDraftDocument, nowEpochMs: Long = System.currentTimeMillis()) = synchronized(storeLock) {
         val safeId = draft.draftId.replace(Regex("[^a-zA-Z0-9._-]"), "_")
         val file = File(draftsDir, "$safeId.json")
         file.parentFile?.mkdirs()
@@ -2288,8 +2298,8 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
         }
     }
 
-    fun listEditorDrafts(): List<EditorDraftDocument> {
-        return draftsDir.listFiles()
+    fun listEditorDrafts(): List<EditorDraftDocument> = synchronized(storeLock) {
+        draftsDir.listFiles()
             ?.filter { it.isFile && it.extension == "json" && it.name != "__active_recovery_draft.json" }
             ?.mapNotNull { file ->
                 runCatching {
@@ -2303,7 +2313,7 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
     fun saveRecoveryEditorSession(
         session: PluginEditorSession,
         nowEpochMs: Long = System.currentTimeMillis()
-    ) {
+    ) = synchronized(storeLock) {
         val file = File(draftsDir, "__active_recovery_draft.json")
         file.parentFile?.mkdirs()
         val snap = EditorRecoverySnapshot(
@@ -2325,12 +2335,93 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
         }
     }
 
-    fun loadRecoveryEditorSession(): EditorRecoverySnapshot? {
+    fun loadRecoveryEditorSession(): EditorRecoverySnapshot? = synchronized(storeLock) {
         val file = File(draftsDir, "__active_recovery_draft.json")
-        if (!file.exists()) return null
-        return runCatching {
+        if (!file.exists()) return@synchronized null
+        runCatching {
             PluginPlatformJson.tolerantJson.decodeFromString<EditorRecoverySnapshot>(file.readText(Charsets.UTF_8))
         }.getOrNull()
+    }
+
+    fun clearRecoveryEditorSession() = synchronized(storeLock) {
+        val file = File(draftsDir, "__active_recovery_draft.json")
+        if (file.exists()) {
+            file.delete()
+        }
+        val tmp = File(draftsDir, "__active_recovery_draft.json.tmp")
+        if (tmp.exists()) {
+            tmp.delete()
+        }
+    }
+
+    private fun draftHistoryFile(draftId: String): File {
+        val safeId = draftId.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+        val historyDir = File(draftsDir, "history")
+        historyDir.mkdirs()
+        return File(historyDir, "$safeId.history.json")
+    }
+
+    fun listDraftCheckpoints(draftId: String): List<DraftHistoryCheckpoint> = synchronized(storeLock) {
+        val file = draftHistoryFile(draftId)
+        if (!file.exists()) return@synchronized emptyList()
+        runCatching {
+            PluginPlatformJson.tolerantJson.decodeFromString<List<DraftHistoryCheckpoint>>(file.readText(Charsets.UTF_8))
+                .sortedByDescending { it.savedAtEpochMs }
+        }.getOrDefault(emptyList())
+    }
+
+    fun saveDraftCheckpoint(
+        draft: EditorDraftDocument,
+        reason: String = "Manual Snapshot",
+        nowEpochMs: Long = System.currentTimeMillis(),
+        maxEntries: Int = 15
+    ): List<DraftHistoryCheckpoint> = synchronized(storeLock) {
+        val existing = listDraftCheckpoints(draft.draftId)
+        val snapshotDraft = PluginVisualBuilderEngine.syncAuthoritativeDraftModel(draft)
+        val latest = existing.firstOrNull()
+        if (latest != null) {
+            val latestDoc = PluginPlatformJson.json.encodeToString(latest.draft.document)
+            val currentDoc = PluginPlatformJson.json.encodeToString(snapshotDraft.document)
+            if (
+                latest.draft.displayName == snapshotDraft.displayName &&
+                latest.draft.description == snapshotDraft.description &&
+                latest.draft.requestedCapabilities == snapshotDraft.requestedCapabilities &&
+                latestDoc == currentDoc
+            ) {
+                return@synchronized existing
+            }
+        }
+        val summary = "${snapshotDraft.document.nodes.size} block(s) · ${snapshotDraft.displayName.ifBlank { snapshotDraft.pluginId }}"
+        val checkpoint = DraftHistoryCheckpoint(
+            checkpointId = "cp_${nowEpochMs}_${(snapshotDraft.document.nodes.size + existing.size)}",
+            draftId = snapshotDraft.draftId,
+            pluginId = snapshotDraft.pluginId,
+            reason = reason,
+            summary = summary,
+            savedAtEpochMs = nowEpochMs,
+            draft = snapshotDraft
+        )
+        val nextList = (listOf(checkpoint) + existing).take(maxEntries.coerceAtLeast(1))
+        val file = draftHistoryFile(snapshotDraft.draftId)
+        val encoded = PluginPlatformJson.json.encodeToString(nextList)
+        val tmp = File(file.parentFile, "${file.name}.tmp")
+        tmp.writeText(encoded, Charsets.UTF_8)
+        if (!tmp.renameTo(file)) {
+            file.writeText(encoded, Charsets.UTF_8)
+            tmp.delete()
+        }
+        nextList
+    }
+
+    fun deleteDraftCheckpoints(draftId: String) = synchronized(storeLock) {
+        val file = draftHistoryFile(draftId)
+        if (file.exists()) {
+            file.delete()
+        }
+        val tmp = File(file.parentFile, "${file.name}.tmp")
+        if (tmp.exists()) {
+            tmp.delete()
+        }
     }
 }
 
@@ -2768,6 +2859,10 @@ object PluginInterpreter {
                     }
                     val targetCol = node.linkTargetCollection ?: node.recordCollection ?: "notes"
                     val existingList = nextRecords.getOrPut(targetCol) { mutableListOf() }
+                    val normalizedKey = PluginWikiLinkEngine.normalizeTargetKey(targetTitle)
+                    if (existingList.any { !it.isArchived && PluginWikiLinkEngine.normalizeTargetKey(PluginWikiLinkEngine.resolveNoteTitle(it)) == normalizedKey }) {
+                        return PluginExecutionResult("duplicate", "Note '$targetTitle' already exists.", currentState)
+                    }
                     val item = PluginWikiLinkEngine.createNoteRecordForDanglingTarget(
                         pluginId = manifest.pluginId,
                         schemaVersion = manifest.dataSchemaVersion,

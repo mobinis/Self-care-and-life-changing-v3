@@ -130,9 +130,11 @@ import com.selfcarehero.nativeapp.plugins.BuilderOutlineOp
 import com.selfcarehero.nativeapp.plugins.BuilderPropertySpec
 import com.selfcarehero.nativeapp.plugins.DeleteImpactReport
 import com.selfcarehero.nativeapp.plugins.DeterministicRuleDistiller
+import com.selfcarehero.nativeapp.plugins.DraftHistoryCheckpoint
 import com.selfcarehero.nativeapp.plugins.DraftLoadIntoBuilderResult
 import com.selfcarehero.nativeapp.plugins.EditorCanvasMode
 import com.selfcarehero.nativeapp.plugins.EditorDraftDocument
+import com.selfcarehero.nativeapp.plugins.EditorRecoverySnapshot
 import com.selfcarehero.nativeapp.plugins.ExportContextOptions
 import com.selfcarehero.nativeapp.plugins.ExportContextPreview
 import com.selfcarehero.nativeapp.plugins.HostCompatibilityProfile
@@ -443,6 +445,16 @@ class SanctuaryViewModel(
     private val _pendingAiDraftPreview = MutableStateFlow<AiDraftValidationPreview?>(null)
     val pendingAiDraftPreview: StateFlow<AiDraftValidationPreview?> = _pendingAiDraftPreview.asStateFlow()
 
+    private val _draftHistory = MutableStateFlow<List<DraftHistoryCheckpoint>>(emptyList())
+    val draftHistory: StateFlow<List<DraftHistoryCheckpoint>> = _draftHistory.asStateFlow()
+
+    private val _lastAutosaveEpochMs = MutableStateFlow<Long?>(null)
+    val lastAutosaveEpochMs: StateFlow<Long?> = _lastAutosaveEpochMs.asStateFlow()
+
+    private val _pendingRecoveryPrompt = MutableStateFlow<EditorRecoverySnapshot?>(null)
+    val pendingRecoveryPrompt: StateFlow<EditorRecoverySnapshot?> = _pendingRecoveryPrompt.asStateFlow()
+
+    private var autosaveRecoveryJob: Job? = null
     private var editorDiskRecoveryChecked = false
     private var guidedCountdownJob: Job? = null
     private var screenTourDeferred: CompletableDeferred<String>? = null
@@ -4432,7 +4444,7 @@ class SanctuaryViewModel(
         val safeName = assetFileName.substringAfterLast('/').substringAfterLast('\\')
             .takeIf { it.endsWith(".bloomplugin") } ?: "daily-calm-checkin.bloomplugin"
         val app = getApplication<Application>()
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(pluginIoDispatcher) {
             runCatching {
                 app.assets.open("sample_plugins/$safeName").use { input ->
                     val bytes = input.readBytes()
@@ -4446,7 +4458,7 @@ class SanctuaryViewModel(
 
     fun importPluginZipFromUri(uri: Uri) {
         val app = getApplication<Application>()
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(pluginIoDispatcher) {
             runCatching {
                 val maxRead = hostCompatibilityProfile.quotasForTier(2).maxPackageBytes * 2
                 app.contentResolver.openInputStream(uri)?.use { stream ->
@@ -4472,7 +4484,7 @@ class SanctuaryViewModel(
 
     fun importPluginFolderFromTreeUri(treeUri: Uri) {
         val app = getApplication<Application>()
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(pluginIoDispatcher) {
             runCatching {
                 val resolver = app.contentResolver
                 val rootDocId = DocumentsContract.getTreeDocumentId(treeUri)
@@ -4583,7 +4595,7 @@ class SanctuaryViewModel(
     fun approveAndActivateStagedPlugin(approvedCapabilities: List<String>, enableImmediately: Boolean = true) {
         val report = _pendingStagedPluginReport.value ?: return
         val manifest = report.manifest ?: return
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(pluginIoDispatcher) {
             val res = PluginLifecycleManager.activateTransactionally(
                 store = pluginStore,
                 pluginId = manifest.pluginId,
@@ -4598,6 +4610,7 @@ class SanctuaryViewModel(
                 _pendingStagedPluginReport.value = null
                 _pendingStagedPluginRecord.value = null
                 _selectedPluginId.value = activated.pluginId
+                savedStateHandle["selectedPluginId"] = activated.pluginId
                 _lastPluginRuntimeError.value = null
                 refreshPluginsInternal()
                 showToast(res.message)
@@ -4615,7 +4628,7 @@ class SanctuaryViewModel(
     ) {
         val report = _pendingStagedPluginReport.value ?: return
         val manifest = report.manifest ?: return
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(pluginIoDispatcher) {
             val res = PluginLifecycleManager.activateTransactionally(
                 store = pluginStore,
                 pluginId = manifest.pluginId,
@@ -4642,6 +4655,7 @@ class SanctuaryViewModel(
                 _pendingStagedPluginRecord.value = null
                 _pendingRelinkPreview.value = null
                 _selectedPluginId.value = activated.pluginId
+                savedStateHandle["selectedPluginId"] = activated.pluginId
                 refreshPluginsInternal()
                 showToast("Validated & re-linked ${orphan.recordCount} preserved record(s)")
             }.onFailure { err ->
@@ -4662,7 +4676,7 @@ class SanctuaryViewModel(
     }
 
     fun togglePluginEnabled(pluginId: String, enabled: Boolean) {
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(pluginIoDispatcher) {
             pluginStore.setPluginEnabled(pluginId, enabled).onSuccess {
                 _lastPluginRuntimeError.value = null
                 refreshPluginsInternal()
@@ -4674,7 +4688,7 @@ class SanctuaryViewModel(
     }
 
     fun recoverQuarantinedPlugin(pluginId: String) {
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(pluginIoDispatcher) {
             PluginLifecycleManager.recoverQuarantinedToDisabled(
                 store = pluginStore,
                 pluginId = pluginId,
@@ -4691,7 +4705,7 @@ class SanctuaryViewModel(
     }
 
     fun rollbackPluginVersion(pluginId: String) {
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(pluginIoDispatcher) {
             pluginStore.rollbackPlugin(pluginId).onSuccess {
                 _lastPluginRuntimeError.value = null
                 refreshPluginsInternal()
@@ -4703,13 +4717,14 @@ class SanctuaryViewModel(
     }
 
     fun uninstallPluginPackage(pluginId: String, wipeData: Boolean) {
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(pluginIoDispatcher) {
             val ok = pluginStore.uninstallPlugin(
                 pluginId = pluginId,
                 policy = if (wipeData) UninstallDataPolicy.DELETE_DATA else UninstallDataPolicy.PRESERVE_DATA
             )
             if (_selectedPluginId.value == pluginId) {
                 _selectedPluginId.value = null
+                savedStateHandle["selectedPluginId"] = null
                 _activePluginBundle.value = null
                 _activePluginState.value = null
                 _activePluginRender.value = null
@@ -4722,7 +4737,7 @@ class SanctuaryViewModel(
     }
 
     fun exportOrphanedPluginDataToPreview(pluginId: String, installationId: String) {
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(pluginIoDispatcher) {
             pluginStore.exportPluginDataOnly(pluginId, installationIdOverride = installationId).onSuccess { json ->
                 _pluginDataExportPreview.value = json
                 showToast("Orphaned plugin-only JSON exported")
@@ -4733,7 +4748,7 @@ class SanctuaryViewModel(
     }
 
     fun deleteOrphanedPluginDataConfirmed(pluginId: String, installationId: String) {
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(pluginIoDispatcher) {
             pluginStore.deleteOrphanedData(pluginId, installationId, confirmed = true).onSuccess {
                 refreshPluginsInternal()
                 showToast("Confirmed delete: orphaned data removed")
@@ -4983,7 +4998,7 @@ class SanctuaryViewModel(
     }
 
     fun exportPluginDataOnlyToPreview(pluginId: String) {
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(pluginIoDispatcher) {
             pluginStore.exportPluginDataOnly(pluginId).onSuccess { json ->
                 _pluginDataExportPreview.value = json
                 showToast("Plugin-only backup generated")
@@ -5009,7 +5024,7 @@ class SanctuaryViewModel(
 
     fun confirmStagedDataImport() {
         val staged = _pendingDataImportPreview.value ?: return
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(pluginIoDispatcher) {
             pluginStore.commitStagedDataImport(staged, userConfirmed = true, hostProfile = hostCompatibilityProfile)
                 .onSuccess {
                     _pendingDataImportPreview.value = null
@@ -5027,7 +5042,7 @@ class SanctuaryViewModel(
     }
 
     fun importPluginDataOnlyJson(rawJson: String, targetPluginId: String? = null) {
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(pluginIoDispatcher) {
             pluginStore.importPluginDataOnly(rawJson, targetPluginId).onSuccess {
                 _pendingDataImportPreview.value = null
                 refreshPluginsInternal()
@@ -5053,6 +5068,17 @@ class SanctuaryViewModel(
         )
         _pluginEditorSession.value = recovered
         _editorCompatibilityReport.value = PluginVisualBuilderEngine.evaluateCompatibility(recovered.draft, hostCompatibilityProfile)
+        _draftHistory.value = pluginStore.listDraftCheckpoints(recovered.draft.draftId)
+        _lastAutosaveEpochMs.value = snap.savedAtEpochMs.takeIf { it > 0L }
+        val matchingSaved = pluginStore.listEditorDrafts().firstOrNull { it.draftId == recovered.draft.draftId }
+        val hasDiffFromSaved = matchingSaved != null &&
+            snap.savedAtEpochMs > matchingSaved.updatedAtEpochMs &&
+            (matchingSaved.displayName != recovered.draft.displayName ||
+                matchingSaved.description != recovered.draft.description ||
+                matchingSaved.document != recovered.draft.document)
+        if (hasDiffFromSaved) {
+            _pendingRecoveryPrompt.value = snap
+        }
         savedStateHandle["editorDraftJson"] = PluginPlatformJson.json.encodeToString(EditorDraftDocument.serializer(), recovered.draft)
         savedStateHandle["editorSelectedNodeId"] = recovered.selectedNodeId
         savedStateHandle["editorMode"] = recovered.mode.name
@@ -5079,8 +5105,13 @@ class SanctuaryViewModel(
         savedStateHandle["editorDraftJson"] = PluginPlatformJson.json.encodeToString(EditorDraftDocument.serializer(), syncedDraft)
         savedStateHandle["editorSelectedNodeId"] = finalizedSession.selectedNodeId
         savedStateHandle["editorMode"] = finalizedSession.mode.name
-        viewModelScope.launch(Dispatchers.IO) {
-            pluginStore.saveRecoveryEditorSession(finalizedSession)
+        autosaveRecoveryJob?.cancel()
+        autosaveRecoveryJob = viewModelScope.launch(pluginIoDispatcher) {
+            delay(800L)
+            val now = System.currentTimeMillis()
+            pluginStore.saveRecoveryEditorSession(finalizedSession, nowEpochMs = now)
+            _lastAutosaveEpochMs.value = now
+            _draftHistory.value = pluginStore.listDraftCheckpoints(syncedDraft.draftId)
         }
     }
 
@@ -5363,16 +5394,66 @@ class SanctuaryViewModel(
     }
 
     fun saveEditorDraft() {
-        val draft = _pluginEditorSession.value.draft
-        viewModelScope.launch(Dispatchers.IO) {
-            pluginStore.saveEditorDraft(draft)
-            pluginStore.saveRecoveryEditorSession(_pluginEditorSession.value)
+        val sess = _pluginEditorSession.value
+        val now = System.currentTimeMillis()
+        viewModelScope.launch(pluginIoDispatcher) {
+            pluginStore.saveEditorDraft(sess.draft, nowEpochMs = now)
+            pluginStore.saveRecoveryEditorSession(sess, nowEpochMs = now)
+            _draftHistory.value = pluginStore.saveDraftCheckpoint(sess.draft, reason = "Saved Draft", nowEpochMs = now)
+            _lastAutosaveEpochMs.value = now
+            _pendingRecoveryPrompt.value = null
             _pluginDrafts.value = pluginStore.listEditorDrafts()
             val hasErrors = _editorCompatibilityReport.value.blockingErrors.isNotEmpty()
             showToast(
                 if (hasErrors) "Saved incomplete local draft (recoverable; export stays blocked until valid)"
                 else "Local draft saved offline"
             )
+        }
+    }
+
+    fun refreshDraftHistoryForCurrentDraft() {
+        val draftId = _pluginEditorSession.value.draft.draftId
+        viewModelScope.launch(pluginIoDispatcher) {
+            _draftHistory.value = pluginStore.listDraftCheckpoints(draftId)
+        }
+    }
+
+    fun saveManualDraftCheckpoint(reason: String = "Manual Snapshot") {
+        val draft = _pluginEditorSession.value.draft
+        val cleanReason = reason.trim().ifBlank { "Manual Snapshot" }
+        val now = System.currentTimeMillis()
+        viewModelScope.launch(pluginIoDispatcher) {
+            _draftHistory.value = pluginStore.saveDraftCheckpoint(draft, reason = cleanReason, nowEpochMs = now)
+            showToast("Saved snapshot '$cleanReason' in Version History")
+        }
+    }
+
+    fun restoreDraftCheckpoint(checkpoint: DraftHistoryCheckpoint) {
+        val restored = PluginVisualEditorEngine.applyDraftChange(_pluginEditorSession.value, checkpoint.draft)
+        commitEditorSession(
+            restored.copy(lastActionNotice = "Restored snapshot '${checkpoint.reason}' (Undo available)")
+        )
+        showToast("Restored snapshot '${checkpoint.reason}' (Undo available)")
+    }
+
+    fun dismissRecoveryPrompt() {
+        _pendingRecoveryPrompt.value = null
+    }
+
+    fun revertToLastSavedDraft() {
+        val currentDraftId = _pluginEditorSession.value.draft.draftId
+        viewModelScope.launch(pluginIoDispatcher) {
+            val saved = pluginStore.listEditorDrafts().firstOrNull { it.draftId == currentDraftId }
+            pluginStore.clearRecoveryEditorSession()
+            _pendingRecoveryPrompt.value = null
+            if (saved != null) {
+                val restored = PluginVisualEditorEngine.applyDraftChange(_pluginEditorSession.value, saved)
+                commitEditorSession(restored.copy(lastActionNotice = "Reverted to last saved draft"))
+                showToast("Reverted to last saved draft")
+            } else {
+                startNewEditorDraft()
+                showToast("Discarded uncommitted autosave")
+            }
         }
     }
 
@@ -5416,7 +5497,7 @@ class SanctuaryViewModel(
             draft = _pluginEditorSession.value.draft,
             hostProfile = hostCompatibilityProfile
         )
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(pluginIoDispatcher) {
             runCatching {
                 val bytes = content.toByteArray(Charsets.UTF_8)
                 app.contentResolver.openOutputStream(uri)?.use { out ->
@@ -5453,7 +5534,7 @@ class SanctuaryViewModel(
 
     fun loadBloomDraftIntoEditorFromUri(uri: Uri, onResult: (DraftLoadIntoBuilderResult) -> Unit = {}) {
         val app = getApplication<Application>()
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(pluginIoDispatcher) {
             val maxRead = hostCompatibilityProfile.quotasForTier(2).maxPackageBytes * 2
             val res = runCatching {
                 val rawBytes = app.contentResolver.openInputStream(uri)?.use { stream ->
@@ -5500,7 +5581,7 @@ class SanctuaryViewModel(
 
     fun stageCompiledEditorDraftForInstall() {
         val draft = _pluginEditorSession.value.draft
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(pluginIoDispatcher) {
             val gateReport = PluginVisualBuilderEngine.evaluatePreExportGates(draft, hostCompatibilityProfile)
             _editorGateReport.value = gateReport
             if (!gateReport.allPassed) {
@@ -5523,7 +5604,7 @@ class SanctuaryViewModel(
     fun exportEditorDraftZipToUri(uri: Uri) {
         val app = getApplication<Application>()
         val draft = _pluginEditorSession.value.draft
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(pluginIoDispatcher) {
             runCatching {
                 val gateReport = PluginVisualBuilderEngine.evaluatePreExportGates(draft, hostCompatibilityProfile)
                 _editorGateReport.value = gateReport
@@ -5550,7 +5631,7 @@ class SanctuaryViewModel(
         includeInstalledMetadata: Boolean = false,
         attachedPluginId: String? = null
     ) {
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(pluginIoDispatcher) {
             runCatching {
                 val installed = pluginStore.loadRegistrySafe().plugins
                 val attachedFiles: Map<String, ByteArray> = if (!attachedPluginId.isNullOrBlank()) {
@@ -5633,7 +5714,7 @@ class SanctuaryViewModel(
             return
         }
         val app = getApplication<Application>()
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(pluginIoDispatcher) {
             runCatching {
                 val bytes = preview.markdownContent.toByteArray(Charsets.UTF_8)
                 if (bytes.isEmpty()) throw IllegalStateException("Generated context file is empty")
@@ -5652,7 +5733,7 @@ class SanctuaryViewModel(
 
     fun importAiDraftFromUri(uri: Uri, onLoadedRawText: (String) -> Unit = {}) {
         val app = getApplication<Application>()
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(pluginIoDispatcher) {
             runCatching {
                 val maxRead = hostCompatibilityProfile.quotasForTier(2).maxPackageBytes * 2
                 val rawBytes = app.contentResolver.openInputStream(uri)?.use { stream ->
@@ -5689,7 +5770,7 @@ class SanctuaryViewModel(
     }
 
     fun validateAiDraftText(rawDraftJson: String) {
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(pluginIoDispatcher) {
             val preview = PluginDraftImporter.validateDraftJson(rawDraftJson, hostCompatibilityProfile)
             _pendingAiDraftPreview.value = preview
             if (preview.valid) {
@@ -5707,7 +5788,7 @@ class SanctuaryViewModel(
             showToast("Fix draft errors before staging")
             return
         }
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(pluginIoDispatcher) {
             val (record, report) = pluginStore.stageAndValidatePackage(
                 entries = preview.generatedPackageEntries,
                 hostProfile = hostCompatibilityProfile

@@ -2,7 +2,9 @@ import {
   createHostCompatibilityProfile,
   FORBIDDEN_ARTIFACT_EXTENSIONS,
   FORBIDDEN_ARTIFACT_PATHS,
+  FORBIDDEN_CONTENT_PATTERNS,
   type HostCompatibilityProfile,
+  type PluginQuotas,
 } from './pluginSchema';
 
 // Precomputed IEEE 802.3 CRC-32 table
@@ -23,7 +25,6 @@ export function crc32(bytes: Uint8Array): number {
   return (crc ^ 0xffffffff) >>> 0;
 }
 
-// Deterministic synchronous SHA-256 over bytes (works offline in browser + Node tests without async crypto issues)
 const SHA_K = new Uint32Array([
   0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
   0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
@@ -92,15 +93,52 @@ export function sha256Hex(data: Uint8Array): string {
     H[7] = (H[7] + h) >>> 0;
   }
 
-  return Array.from(H, n => n.toString(16).padStart(8, '0')).join('');
+  return Array.from(H, (n) => n.toString(16).padStart(8, '0')).join('');
+}
+
+const DISALLOWED_UNICODE_RE = /[\p{Cc}\p{Cf}\p{Mn}\p{Mc}\p{Me}]/u;
+const PLUGIN_ID_RE = /^[a-z][a-z0-9]*(\.[a-z0-9]+(-[a-z0-9]+)*)+$/;
+const SEMVER_RE = /^\d+\.\d+\.\d+$/;
+const VAR_KEY_RE = /^[a-z][a-z0-9_]{0,39}$/;
+const SVG_EVENT_ATTR_RE = /\bon[a-z]+\s*=/i;
+
+export function hasDisallowedUnicodeOrControl(value: string): boolean {
+  if (value.normalize('NFC') !== value) return true;
+  if (value.includes('\u0000')) return true;
+  return DISALLOWED_UNICODE_RE.test(value);
+}
+
+export function isValidPluginId(id: string): boolean {
+  if (!id || !id.trim() || id.length > 128) return false;
+  if (hasDisallowedUnicodeOrControl(id)) return false;
+  if (/\s/.test(id) || id.includes('/') || id.includes('\\') || id.includes('..')) return false;
+  return PLUGIN_ID_RE.test(id);
+}
+
+export function isValidVersion(version: string): boolean {
+  return SEMVER_RE.test(version);
+}
+
+export function isValidVarKey(key: string): boolean {
+  return VAR_KEY_RE.test(key);
 }
 
 export function normalizePluginPath(raw: string): string | null {
-  if (!raw || raw.includes('\\') || raw.includes('\u0000') || raw.startsWith('/')) {
+  if (!raw || !raw.trim() || raw.includes('\\') || raw.includes('\u0000') || raw.includes(':')) {
+    return null;
+  }
+  if (hasDisallowedUnicodeOrControl(raw)) {
+    return null;
+  }
+  if (raw.startsWith('/')) {
     return null;
   }
   const parts = raw.split('/');
-  if (parts.some(p => !p || p === '.' || p === '..')) {
+  if (
+    parts.some(
+      (seg) => seg.length === 0 || seg === '.' || seg === '..' || seg.startsWith('.') || seg !== seg.trim()
+    )
+  ) {
     return null;
   }
   return parts.join('/');
@@ -114,6 +152,174 @@ export function isForbiddenArtifactPath(relPath: string): boolean {
   return FORBIDDEN_ARTIFACT_EXTENSIONS.has(lower.slice(dot + 1));
 }
 
+export function hasBinaryMagicHeader(bytes: Uint8Array): boolean {
+  if (bytes.length < 4) return false;
+  // ELF
+  if (bytes[0] === 0x7f && bytes[1] === 0x45 && bytes[2] === 0x4c && bytes[3] === 0x46) return true;
+  // DEX
+  if (bytes[0] === 0x64 && bytes[1] === 0x65 && bytes[2] === 0x78 && bytes[3] === 0x0a) return true;
+  // Embedded ZIP / JAR / APK / AAB
+  if (bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04) return true;
+  return false;
+}
+
+export function hasForbiddenScriptOrNetworkContent(text: string): string | null {
+  for (const pattern of FORBIDDEN_CONTENT_PATTERNS) {
+    if (pattern.test(text)) {
+      return pattern.source;
+    }
+  }
+  return null;
+}
+
+export function isSafeSvgAsset(bytes: Uint8Array): boolean {
+  const text = decodeUtf8Strict(bytes);
+  if (!text) return false;
+  const trimmed = text.trim();
+  if (!/<svg/i.test(trimmed)) return false;
+  const lower = trimmed
+    .toLowerCase()
+    .replace(/xmlns="http:\/\/www\.w3\.org\/2000\/svg"/g, '')
+    .replace(/xmlns='http:\/\/www\.w3\.org\/2000\/svg'/g, '');
+  if (!lower.includes('</svg>') && !lower.includes('/>')) return false;
+  if (
+    lower.includes('<script') ||
+    lower.includes('<foreignobject') ||
+    lower.includes('<iframe') ||
+    lower.includes('<embed') ||
+    lower.includes('<object') ||
+    SVG_EVENT_ATTR_RE.test(lower) ||
+    lower.includes('javascript:') ||
+    lower.includes('vbscript:') ||
+    lower.includes('data:text/html') ||
+    lower.includes('data:image/svg') ||
+    lower.includes('http://') ||
+    lower.includes('https://') ||
+    lower.includes('wss://') ||
+    lower.includes('ws://') ||
+    lower.includes('ftp://') ||
+    lower.includes('file://')
+  ) {
+    return false;
+  }
+  return true;
+}
+
+export function findDuplicateJsonKey(jsonText: string): string | null {
+  let idx = 0;
+  const len = jsonText.length;
+
+  const skipWs = () => {
+    while (idx < len && /\s/.test(jsonText[idx])) idx++;
+  };
+
+  const readString = (): string | null => {
+    if (idx >= len || jsonText[idx] !== '"') return null;
+    idx++;
+    let out = '';
+    while (idx < len) {
+      const ch = jsonText[idx++];
+      if (ch === '"') return out;
+      if (ch === '\\') {
+        if (idx >= len) return null;
+        const esc = jsonText[idx++];
+        if (esc === '"' || esc === '\\' || esc === '/') out += esc;
+        else if (esc === 'b') out += '\b';
+        else if (esc === 'f') out += '\f';
+        else if (esc === 'n') out += '\n';
+        else if (esc === 'r') out += '\r';
+        else if (esc === 't') out += '\t';
+        else if (esc === 'u') {
+          if (idx + 4 > len) return null;
+          const hex = jsonText.slice(idx, idx + 4);
+          idx += 4;
+          const code = Number.parseInt(hex, 16);
+          if (Number.isNaN(code)) return null;
+          out += String.fromCharCode(code);
+        } else {
+          out += esc;
+        }
+      } else {
+        out += ch;
+      }
+    }
+    return null;
+  };
+
+  const scanValue = (): string | null => {
+    skipWs();
+    if (idx >= len) return null;
+    const ch = jsonText[idx];
+    if (ch === '{') {
+      idx++;
+      const keys = new Set<string>();
+      skipWs();
+      if (idx < len && jsonText[idx] === '}') {
+        idx++;
+        return null;
+      }
+      while (idx < len) {
+        skipWs();
+        const key = readString();
+        if (key === null) return null;
+        if (keys.has(key)) return key;
+        keys.add(key);
+        skipWs();
+        if (idx >= len || jsonText[idx] !== ':') return null;
+        idx++;
+        const dup = scanValue();
+        if (dup !== null) return dup;
+        skipWs();
+        if (idx >= len) return null;
+        if (jsonText[idx] === ',') {
+          idx++;
+        } else if (jsonText[idx] === '}') {
+          idx++;
+          return null;
+        } else {
+          return null;
+        }
+      }
+      return null;
+    }
+    if (ch === '[') {
+      idx++;
+      skipWs();
+      if (idx < len && jsonText[idx] === ']') {
+        idx++;
+        return null;
+      }
+      while (idx < len) {
+        const dup = scanValue();
+        if (dup !== null) return dup;
+        skipWs();
+        if (idx >= len) return null;
+        if (jsonText[idx] === ',') {
+          idx++;
+        } else if (jsonText[idx] === ']') {
+          idx++;
+          return null;
+        } else {
+          return null;
+        }
+      }
+      return null;
+    }
+    if (ch === '"') {
+      readString();
+      return null;
+    }
+    if (ch === '-' || (ch >= '0' && ch <= '9') || ch === 't' || ch === 'f' || ch === 'n') {
+      while (idx < len && !',}] \t\r\n'.includes(jsonText[idx])) idx++;
+    } else {
+      idx++;
+    }
+    return null;
+  };
+
+  return scanValue();
+}
+
 export function decodeUtf8Strict(bytes: Uint8Array): string | null {
   try {
     return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
@@ -124,6 +330,223 @@ export function decodeUtf8Strict(bytes: Uint8Array): string | null {
 
 export function encodeUtf8(str: string): Uint8Array {
   return new TextEncoder().encode(str);
+}
+
+// =========================================================================
+// Pure-TS RFC 1951 Synchronous Bounded Raw DEFLATE Inflator
+// Enables synchronous reading of both STORED and DEFLATE .bloomplugin ZIPs
+// in browsers AND Node tests with zero Node builtin bundling dependencies.
+// =========================================================================
+const LENGTH_BASE = [
+  3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31,
+  35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258,
+];
+const LENGTH_EXTRA = [
+  0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2,
+  3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0,
+];
+const DIST_BASE = [
+  1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193,
+  257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577,
+];
+const DIST_EXTRA = [
+  0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6,
+  7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13,
+];
+const CL_ORDER = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
+
+interface HuffmanTable {
+  counts: Int32Array;
+  symbols: Int32Array;
+  maxBits: number;
+}
+
+function buildHuffmanTable(lengths: number[]): HuffmanTable {
+  let maxBits = 0;
+  for (let i = 0; i < lengths.length; i++) {
+    if (lengths[i] > maxBits) maxBits = lengths[i];
+  }
+  const counts = new Int32Array(Math.max(maxBits + 1, 16));
+  for (let i = 0; i < lengths.length; i++) {
+    if (lengths[i] > 0) counts[lengths[i]]++;
+  }
+  const offsets = new Int32Array(Math.max(maxBits + 1, 16));
+  let total = 0;
+  for (let bits = 1; bits <= maxBits; bits++) {
+    offsets[bits] = total;
+    total += counts[bits];
+  }
+  const symbols = new Int32Array(total);
+  for (let sym = 0; sym < lengths.length; sym++) {
+    const len = lengths[sym];
+    if (len > 0) {
+      symbols[offsets[len]++] = sym;
+    }
+  }
+  return { counts, symbols, maxBits };
+}
+
+const FIXED_LIT_TABLE = (() => {
+  const lens = new Array<number>(288);
+  for (let i = 0; i <= 143; i++) lens[i] = 8;
+  for (let i = 144; i <= 255; i++) lens[i] = 9;
+  for (let i = 256; i <= 279; i++) lens[i] = 7;
+  for (let i = 280; i <= 287; i++) lens[i] = 8;
+  return buildHuffmanTable(lens);
+})();
+
+const FIXED_DIST_TABLE = (() => {
+  const lens = new Array<number>(32).fill(5);
+  return buildHuffmanTable(lens);
+})();
+
+export function inflateRawBounded(src: Uint8Array, maxOutputBytes: number): Uint8Array {
+  let bytePos = 0;
+  let bitBuf = 0;
+  let bitCount = 0;
+  const out: number[] = [];
+
+  const ensureBits = (n: number) => {
+    while (bitCount < n) {
+      if (bytePos >= src.length) {
+        throw new Error('MALFORMED_ZIP: Unexpected end of DEFLATE stream.');
+      }
+      bitBuf |= src[bytePos++] << bitCount;
+      bitCount += 8;
+    }
+  };
+
+  const readBits = (n: number): number => {
+    if (n === 0) return 0;
+    ensureBits(n);
+    const val = bitBuf & ((1 << n) - 1);
+    bitBuf >>>= n;
+    bitCount -= n;
+    return val;
+  };
+
+  const decodeSymbol = (table: HuffmanTable): number => {
+    let code = 0;
+    let first = 0;
+    let index = 0;
+    for (let len = 1; len <= table.maxBits; len++) {
+      code |= readBits(1);
+      const count = table.counts[len];
+      if (code - count < first) {
+        return table.symbols[index + (code - first)];
+      }
+      index += count;
+      first += count;
+      first <<= 1;
+      code <<= 1;
+    }
+    throw new Error('MALFORMED_ZIP: Invalid Huffman symbol in DEFLATE stream.');
+  };
+
+  let isFinal = 0;
+  do {
+    isFinal = readBits(1);
+    const btype = readBits(2);
+    if (btype === 0) {
+      // Align to byte boundary
+      bitBuf = 0;
+      bitCount = 0;
+      if (bytePos + 4 > src.length) {
+        throw new Error('MALFORMED_ZIP: Truncated stored DEFLATE block.');
+      }
+      const len = src[bytePos] | (src[bytePos + 1] << 8);
+      const nlen = src[bytePos + 2] | (src[bytePos + 3] << 8);
+      bytePos += 4;
+      if ((len ^ 0xffff) !== nlen) {
+        throw new Error('MALFORMED_ZIP: Stored block length check mismatch.');
+      }
+      if (bytePos + len > src.length) {
+        throw new Error('MALFORMED_ZIP: Stored block extends past end of input.');
+      }
+      if (out.length + len > maxOutputBytes) {
+        throw new Error(`ZIP_BOMB: Decompressed stream exceeds ${maxOutputBytes} bytes.`);
+      }
+      for (let i = 0; i < len; i++) {
+        out.push(src[bytePos++]);
+      }
+    } else if (btype === 1 || btype === 2) {
+      let litTable = FIXED_LIT_TABLE;
+      let distTable = FIXED_DIST_TABLE;
+      if (btype === 2) {
+        const hlit = readBits(5) + 257;
+        const hdist = readBits(5) + 1;
+        const hclen = readBits(4) + 4;
+        const clLens = new Array<number>(19).fill(0);
+        for (let i = 0; i < hclen; i++) {
+          clLens[CL_ORDER[i]] = readBits(3);
+        }
+        const clTable = buildHuffmanTable(clLens);
+        const totalCodes = hlit + hdist;
+        const allLens = new Array<number>(totalCodes).fill(0);
+        let idx = 0;
+        while (idx < totalCodes) {
+          const sym = decodeSymbol(clTable);
+          if (sym < 16) {
+            allLens[idx++] = sym;
+          } else {
+            let repeat = 0;
+            let fillVal = 0;
+            if (sym === 16) {
+              if (idx === 0) throw new Error('MALFORMED_ZIP: Invalid repeat code.');
+              fillVal = allLens[idx - 1];
+              repeat = 3 + readBits(2);
+            } else if (sym === 17) {
+              repeat = 3 + readBits(3);
+            } else {
+              repeat = 11 + readBits(7);
+            }
+            for (let r = 0; r < repeat; r++) {
+              if (idx >= totalCodes) throw new Error('MALFORMED_ZIP: Code length overflow.');
+              allLens[idx++] = fillVal;
+            }
+          }
+        }
+        litTable = buildHuffmanTable(allLens.slice(0, hlit));
+        distTable = buildHuffmanTable(allLens.slice(hlit));
+      }
+
+      while (true) {
+        const sym = decodeSymbol(litTable);
+        if (sym < 256) {
+          if (out.length + 1 > maxOutputBytes) {
+            throw new Error(`ZIP_BOMB: Decompressed stream exceeds ${maxOutputBytes} bytes.`);
+          }
+          out.push(sym);
+        } else if (sym === 256) {
+          break;
+        } else {
+          const lenIdx = sym - 257;
+          if (lenIdx < 0 || lenIdx >= LENGTH_BASE.length) {
+            throw new Error('MALFORMED_ZIP: Invalid length symbol.');
+          }
+          const length = LENGTH_BASE[lenIdx] + readBits(LENGTH_EXTRA[lenIdx]);
+          const distSym = decodeSymbol(distTable);
+          if (distSym < 0 || distSym >= DIST_BASE.length) {
+            throw new Error('MALFORMED_ZIP: Invalid distance symbol.');
+          }
+          const distance = DIST_BASE[distSym] + readBits(DIST_EXTRA[distSym]);
+          if (distance > out.length) {
+            throw new Error('MALFORMED_ZIP: Back-reference distance out of bounds.');
+          }
+          if (out.length + length > maxOutputBytes) {
+            throw new Error(`ZIP_BOMB: Decompressed stream exceeds ${maxOutputBytes} bytes.`);
+          }
+          for (let i = 0; i < length; i++) {
+            out.push(out[out.length - distance]);
+          }
+        }
+      }
+    } else {
+      throw new Error('MALFORMED_ZIP: Reserved DEFLATE block type.');
+    }
+  } while (isFinal === 0);
+
+  return new Uint8Array(out);
 }
 
 /**
@@ -144,10 +567,10 @@ export function writeDeterministicPluginZip(entries: Record<string, Uint8Array>)
     const lv = new DataView(localHeader.buffer);
     lv.setUint32(0, 0x04034b50, true);
     lv.setUint16(4, 20, true);
-    lv.setUint16(6, 0x0800, true); // UTF-8
-    lv.setUint16(8, 0, true); // STORED
+    lv.setUint16(6, 0x0800, true);
+    lv.setUint16(8, 0, true);
     lv.setUint16(10, 0, true);
-    lv.setUint16(12, 0x0021, true); // 1980-01-01
+    lv.setUint16(12, 0x0021, true);
     lv.setUint32(14, sum, true);
     lv.setUint32(18, data.length, true);
     lv.setUint32(22, data.length, true);
@@ -204,24 +627,39 @@ export function writeDeterministicPluginZip(entries: Record<string, Uint8Array>)
   return out;
 }
 
+const S_IFMT = 0xf000;
+const S_IFDIR = 0x4000;
+const S_IFREG = 0x8000;
+const S_IFLNK = 0xa000;
+
+function transportQuotas(profile: HostCompatibilityProfile): PluginQuotas {
+  const q = profile.quotas;
+  return {
+    ...q,
+    maxPackageBytes: Math.max(q.maxPackageBytes, q.maxTier2PackageBytes),
+    maxFileCount: Math.max(q.maxFileCount, q.maxTier2FileCount),
+  };
+}
+
 interface ParsedZipMeta {
   name: string;
   method: number;
   crc32Expected: number;
   compressedBytes: Uint8Array;
   uncompressedSize: number;
+  compressedSize: number;
 }
 
 function parseZipCentralDirectory(
   zipBytes: Uint8Array,
   profile: HostCompatibilityProfile
 ): ParsedZipMeta[] {
-  const { quotas } = profile;
+  const quotas = transportQuotas(profile);
   if (zipBytes.length < 22) {
-    throw new Error('Archive is truncated or not a valid .bloomplugin ZIP.');
+    throw new Error('MALFORMED_ZIP: Archive is truncated or not a valid .bloomplugin ZIP.');
   }
   if (zipBytes.length > quotas.maxPackageBytes * 2) {
-    throw new Error('ZIP archive exceeds maximum allowed byte budget.');
+    throw new Error('ZIP_BOMB: ZIP archive exceeds maximum allowed byte budget.');
   }
 
   const view = new DataView(zipBytes.buffer, zipBytes.byteOffset, zipBytes.byteLength);
@@ -234,28 +672,32 @@ function parseZipCentralDirectory(
     }
   }
   if (eocdOffset < 0) {
-    throw new Error('Missing ZIP End of Central Directory signature.');
+    throw new Error('MALFORMED_ZIP: Missing End-of-Central-Directory record.');
   }
 
   const totalEntries = view.getUint16(eocdOffset + 10, true);
   const cdSize = view.getUint32(eocdOffset + 12, true);
   const cdOffset = view.getUint32(eocdOffset + 16, true);
-  if (totalEntries > quotas.maxFileCount * 2) {
-    throw new Error(`ZIP entry count (${totalEntries}) exceeds limit.`);
+  if (totalEntries > quotas.maxFileCount * 3) {
+    throw new Error(`TOO_MANY_FILES: ZIP entry count (${totalEntries}) exceeds limit.`);
   }
-  if (cdOffset + cdSize > eocdOffset) {
-    throw new Error('Malformed ZIP central directory bounds.');
+  if (cdOffset + cdSize > eocdOffset || cdOffset > eocdOffset) {
+    throw new Error('MALFORMED_ZIP: Corrupt central directory offsets.');
   }
 
   const results: ParsedZipMeta[] = [];
-  const seenNames = new Set<string>();
-  let totalUncompressed = 0;
+  const seenRawNames = new Set<string>();
+  const seenNormalized = new Set<string>();
+  let declaredUncompressedSum = 0;
   let pos = cdOffset;
+  const cdEnd = cdOffset + cdSize;
 
-  for (let i = 0; i < totalEntries; i++) {
-    if (pos + 46 > eocdOffset || view.getUint32(pos, true) !== 0x02014b50) {
-      throw new Error('Malformed ZIP central directory header.');
+  while (pos <= cdEnd - 46) {
+    if (view.getUint32(pos, true) !== 0x02014b50) {
+      throw new Error('MALFORMED_ZIP: Corrupt central directory header.');
     }
+    const versionMadeBy = view.getUint16(pos + 4, true);
+    const hostOs = (versionMadeBy >>> 8) & 0xff;
     const method = view.getUint16(pos + 10, true);
     const expectedCrc = view.getUint32(pos + 16, true);
     const compSize = view.getUint32(pos + 20, true);
@@ -263,52 +705,74 @@ function parseZipCentralDirectory(
     const nameLen = view.getUint16(pos + 28, true);
     const extraLen = view.getUint16(pos + 30, true);
     const commentLen = view.getUint16(pos + 32, true);
+    const extAttr = view.getUint32(pos + 38, true);
     const localHeaderOffset = view.getUint32(pos + 42, true);
 
-    const rawName = decodeUtf8Strict(zipBytes.slice(pos + 46, pos + 46 + nameLen));
-    if (!rawName) {
-      throw new Error('ZIP entry filename is not valid UTF-8.');
+    const unixMode = (extAttr >>> 16) & 0xffff;
+    const fileTypeBits = unixMode & S_IFMT;
+    if (unixMode !== 0 && fileTypeBits === S_IFLNK && (hostOs === 3 || hostOs === 19)) {
+      throw new Error('SYMLINK_PROHIBITED: ZIP archive contains a symbolic link entry.');
     }
-    pos += 46 + nameLen + extraLen + commentLen;
+    if (fileTypeBits === S_IFLNK) {
+      throw new Error('SYMLINK_PROHIBITED: ZIP archive contains a symbolic link attribute.');
+    }
+    if (fileTypeBits !== 0 && fileTypeBits !== S_IFREG && fileTypeBits !== S_IFDIR) {
+      throw new Error(`SPECIAL_FILE_PROHIBITED: ZIP archive contains unsupported special file (mode 0x${fileTypeBits.toString(16)}).`);
+    }
 
-    if (rawName.endsWith('/')) continue; // skip directory markers
+    const nameStart = pos + 46;
+    const nameEnd = nameStart + nameLen;
+    if (nameEnd > cdEnd) {
+      throw new Error('MALFORMED_ZIP: Corrupt central directory header.');
+    }
+
+    const rawName = decodeUtf8Strict(zipBytes.slice(nameStart, nameEnd));
+    if (rawName === null) {
+      throw new Error('INVALID_UTF8: ZIP central directory entry name is not valid UTF-8.');
+    }
+    if (seenRawNames.has(rawName)) {
+      throw new Error(`DUPLICATE_PATH: Duplicate ZIP central directory entry '${rawName}'.`);
+    }
+    seenRawNames.add(rawName);
+    pos = nameEnd + extraLen + commentLen;
+
+    if (rawName.endsWith('/')) continue;
 
     const cleanName = normalizePluginPath(rawName);
     if (!cleanName) {
-      throw new Error(`Unsafe ZIP path rejected: ${rawName}`);
+      throw new Error(`PATH_TRAVERSAL: Unsafe or hidden ZIP path rejected: ${rawName}`);
     }
-    if (seenNames.has(cleanName)) {
-      throw new Error(`Duplicate ZIP entry rejected: ${cleanName}`);
+    if (seenNormalized.has(cleanName.toLowerCase())) {
+      throw new Error(`DUPLICATE_PATH: Duplicate ZIP entry rejected: ${cleanName}`);
     }
-    seenNames.add(cleanName);
+    seenNormalized.add(cleanName.toLowerCase());
 
     if (isForbiddenArtifactPath(cleanName)) {
-      throw new Error(`Forbidden executable/binary artifact rejected: ${cleanName}`);
+      throw new Error(`FORBIDDEN_ARTIFACT: Forbidden executable/binary artifact rejected: ${cleanName}`);
     }
     if (results.length >= quotas.maxFileCount) {
-      throw new Error(`ZIP file count exceeds ${quotas.maxFileCount}.`);
+      throw new Error(`TOO_MANY_FILES: ZIP file count exceeds ${quotas.maxFileCount}.`);
     }
-    if (uncompSize > quotas.maxPackageBytes) {
-      throw new Error('ZIP entry exceeds package size limit (zip bomb protection).');
+    declaredUncompressedSum += uncompSize;
+    if (uncompSize > quotas.maxPackageBytes || declaredUncompressedSum > quotas.maxPackageBytes) {
+      throw new Error(`ZIP_BOMB: Central directory uncompressed size exceeds ${quotas.maxPackageBytes} bytes.`);
     }
-    if (compSize > 0 && uncompSize / compSize > quotas.maxZipCompressionRatio) {
-      throw new Error('Suspicious compression ratio rejected (zip bomb protection).');
+    if (compSize === 0 && uncompSize > 0) {
+      throw new Error(`ZIP_BOMB: Spoofed zero compressedSize on non-empty entry ${cleanName}.`);
     }
-
-    totalUncompressed += uncompSize;
-    if (totalUncompressed > quotas.maxPackageBytes) {
-      throw new Error(`Decompressed package exceeds ${quotas.maxPackageBytes} bytes.`);
+    if (compSize > 0 && uncompSize > compSize * quotas.maxZipCompressionRatio) {
+      throw new Error(`ZIP_BOMB: Compression ratio exceeds ${quotas.maxZipCompressionRatio}x on '${cleanName}'.`);
     }
 
     if (localHeaderOffset + 30 > zipBytes.length || view.getUint32(localHeaderOffset, true) !== 0x04034b50) {
-      throw new Error(`Corrupt ZIP local file header for ${cleanName}.`);
+      throw new Error(`MALFORMED_ZIP: Corrupt ZIP local file header for ${cleanName}.`);
     }
     const localNameLen = view.getUint16(localHeaderOffset + 26, true);
     const localExtraLen = view.getUint16(localHeaderOffset + 28, true);
     const dataStart = localHeaderOffset + 30 + localNameLen + localExtraLen;
     const dataEnd = dataStart + compSize;
     if (dataEnd > zipBytes.length) {
-      throw new Error(`Truncated ZIP entry payload for ${cleanName}.`);
+      throw new Error(`MALFORMED_ZIP: Truncated ZIP entry payload for ${cleanName}.`);
     }
     const compressedBytes = zipBytes.slice(dataStart, dataEnd);
     results.push({
@@ -317,6 +781,7 @@ function parseZipCentralDirectory(
       crc32Expected: expectedCrc,
       compressedBytes,
       uncompressedSize: uncompSize,
+      compressedSize: compSize,
     });
   }
 
@@ -327,19 +792,37 @@ export function readPluginZipSync(
   zipBytes: Uint8Array,
   profile: HostCompatibilityProfile = createHostCompatibilityProfile()
 ): Record<string, Uint8Array> {
+  const quotas = transportQuotas(profile);
   const metas = parseZipCentralDirectory(zipBytes, profile);
   const out: Record<string, Uint8Array> = {};
+  let totalUncompressed = 0;
+
   for (const m of metas) {
-    if (m.method !== 0) {
-      throw new Error(`ZIP entry '${m.name}' uses compression method ${m.method}; use readPluginZipAsync.`);
+    let raw: Uint8Array;
+    if (m.method === 0) {
+      raw = m.compressedBytes;
+    } else if (m.method === 8) {
+      raw = inflateRawBounded(m.compressedBytes, quotas.maxPackageBytes - totalUncompressed);
+    } else {
+      throw new Error(`MALFORMED_ZIP: Unsupported ZIP compression method ${m.method} on '${m.name}'.`);
     }
-    if (m.compressedBytes.length !== m.uncompressedSize) {
-      throw new Error(`Declared size mismatch on '${m.name}'.`);
+    if (raw.length !== m.uncompressedSize) {
+      throw new Error(`ZIP_BOMB: Declared size mismatch on '${m.name}'.`);
     }
-    if (crc32(m.compressedBytes) !== m.crc32Expected) {
-      throw new Error(`CRC-32 check failed for '${m.name}'.`);
+    totalUncompressed += raw.length;
+    if (totalUncompressed > quotas.maxPackageBytes) {
+      throw new Error(`ZIP_BOMB: Decompressed package exceeds ${quotas.maxPackageBytes} bytes.`);
     }
-    out[m.name] = m.compressedBytes;
+    if (m.compressedSize > 0 && raw.length > m.compressedSize * quotas.maxZipCompressionRatio) {
+      throw new Error(`ZIP_BOMB: Suspicious compression ratio on '${m.name}'.`);
+    }
+    if (crc32(raw) !== m.crc32Expected) {
+      throw new Error(`MALFORMED_ZIP: CRC-32 check failed for '${m.name}'.`);
+    }
+    if (hasBinaryMagicHeader(raw)) {
+      throw new Error(`FORBIDDEN_BINARY_HEADER: Executable or nested archive signature rejected in ${m.name}`);
+    }
+    out[m.name] = raw;
   }
   return out;
 }
@@ -348,27 +831,40 @@ export async function readPluginZipAsync(
   zipBytes: Uint8Array,
   profile: HostCompatibilityProfile = createHostCompatibilityProfile()
 ): Promise<Record<string, Uint8Array>> {
+  const quotas = transportQuotas(profile);
   const metas = parseZipCentralDirectory(zipBytes, profile);
   const out: Record<string, Uint8Array> = {};
+  let totalUncompressed = 0;
+
   for (const m of metas) {
     let raw: Uint8Array;
     if (m.method === 0) {
       raw = m.compressedBytes;
     } else if (m.method === 8) {
-      if (typeof DecompressionStream === 'undefined') {
-        throw new Error('DEFLATE decompression stream unavailable in this runtime.');
+      if (typeof DecompressionStream !== 'undefined') {
+        const stream = new Blob([m.compressedBytes as unknown as BlobPart]).stream().pipeThrough(
+          new DecompressionStream('deflate-raw')
+        );
+        const buf = await new Response(stream).arrayBuffer();
+        raw = new Uint8Array(buf);
+      } else {
+        raw = inflateRawBounded(m.compressedBytes, quotas.maxPackageBytes - totalUncompressed);
       }
-      const stream = new Blob([m.compressedBytes as unknown as BlobPart]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-      const buf = await new Response(stream).arrayBuffer();
-      raw = new Uint8Array(buf);
     } else {
-      throw new Error(`Unsupported ZIP compression method ${m.method} on '${m.name}'.`);
+      throw new Error(`MALFORMED_ZIP: Unsupported ZIP compression method ${m.method} on '${m.name}'.`);
     }
-    if (raw.length > profile.quotas.maxPackageBytes || raw.length !== m.uncompressedSize) {
-      throw new Error(`Decompressed size mismatch or bomb guard triggered on '${m.name}'.`);
+    if (raw.length > quotas.maxPackageBytes || raw.length !== m.uncompressedSize) {
+      throw new Error(`ZIP_BOMB: Decompressed size mismatch or bomb guard triggered on '${m.name}'.`);
+    }
+    totalUncompressed += raw.length;
+    if (totalUncompressed > quotas.maxPackageBytes) {
+      throw new Error(`ZIP_BOMB: Decompressed package exceeds ${quotas.maxPackageBytes} bytes.`);
     }
     if (crc32(raw) !== m.crc32Expected) {
-      throw new Error(`CRC-32 check failed for '${m.name}'.`);
+      throw new Error(`MALFORMED_ZIP: CRC-32 check failed for '${m.name}'.`);
+    }
+    if (hasBinaryMagicHeader(raw)) {
+      throw new Error(`FORBIDDEN_BINARY_HEADER: Executable or nested archive signature rejected in ${m.name}`);
     }
     out[m.name] = raw;
   }
