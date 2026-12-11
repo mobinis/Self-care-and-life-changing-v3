@@ -1426,7 +1426,6 @@ fun PluginDeclarativeRenderer(
                         CairnPrimaryButton(
                             onClick = {
                                 if (destRoute.isNotBlank()) {
-                                    onNavigatePluginRoute(destRoute, node.targetRouteArgs)
                                     onExecuteAction(node.nodeId, mapOf("targetRouteId" to destRoute), false)
                                 }
                             },
@@ -1441,8 +1440,16 @@ fun PluginDeclarativeRenderer(
 
                     if (node.type == PluginNodeType.TIMER_COUNTDOWN.id) {
                         val initialSecs = node.timerMinutes.coerceIn(1, 30) * 60
-                        var remainingSecs by rememberSaveable(pluginId, node.nodeId) { mutableIntStateOf(initialSecs) }
-                        var isRunning by rememberSaveable(pluginId, node.nodeId) { mutableStateOf(false) }
+                        var remainingSecs by rememberSaveable(pluginId, node.nodeId, initialSecs) { mutableIntStateOf(initialSecs) }
+                        var isRunning by rememberSaveable(pluginId, node.nodeId, initialSecs) { mutableStateOf(false) }
+
+                        DisposableEffect(node.autoPause, renderResult.activeRouteId) {
+                            onDispose {
+                                if (node.autoPause) {
+                                    isRunning = false
+                                }
+                            }
+                        }
 
                         LaunchedEffect(isRunning, remainingSecs) {
                             if (isRunning && remainingSecs > 0) {
@@ -1496,7 +1503,14 @@ fun PluginDeclarativeRenderer(
                                 )
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                                     CairnPrimaryButton(
-                                        onClick = { isRunning = !isRunning },
+                                        onClick = {
+                                            if (isRunning) {
+                                                isRunning = false
+                                            } else {
+                                                if (remainingSecs <= 0) remainingSecs = initialSecs
+                                                isRunning = true
+                                            }
+                                        },
                                         modifier = Modifier.weight(1f)
                                     ) {
                                         Icon(
@@ -1505,7 +1519,7 @@ fun PluginDeclarativeRenderer(
                                             modifier = Modifier.size(16.dp)
                                         )
                                         Spacer(Modifier.width(4.dp))
-                                        Text(if (isRunning) "Pause" else "Start")
+                                        Text(if (isRunning) "Pause" else if (remainingSecs <= 0) "Restart" else "Start")
                                     }
                                     CairnSecondaryButton(
                                         onClick = {
@@ -1523,18 +1537,27 @@ fun PluginDeclarativeRenderer(
                     }
 
                     if (node.type == PluginNodeType.SEARCH_BAR.id) {
-                        var query by rememberSaveable(pluginId, node.nodeId) { mutableStateOf("") }
+                        val queryTargetVar = node.targetVariable?.takeIf { it.isNotBlank() } ?: "search_query"
+                        val clampedDebounceMs = node.debounceMs.coerceIn(100, 1000)
+                        var query by rememberSaveable(pluginId, node.nodeId) { mutableStateOf(formDraft[queryTargetVar].orEmpty()) }
+                        var debouncedQuery by rememberSaveable(pluginId, node.nodeId) { mutableStateOf(query) }
                         var paraFilter by rememberSaveable(pluginId, node.nodeId) { mutableStateOf("") }
                         var favOnly by rememberSaveable(pluginId, node.nodeId) { mutableStateOf(false) }
                         var draftOnly by rememberSaveable(pluginId, node.nodeId) { mutableStateOf(false) }
                         var includeArch by rememberSaveable(pluginId, node.nodeId) { mutableStateOf(false) }
 
+                        LaunchedEffect(query, clampedDebounceMs) {
+                            delay(clampedDebounceMs.toLong())
+                            debouncedQuery = query
+                            formDraft[queryTargetVar] = query
+                        }
+
                         val collectionKey = node.recordCollection?.takeIf { it.isNotBlank() }
-                        val matches = remember(renderResult.recordCollections, collectionKey, query, paraFilter, favOnly, draftOnly, includeArch) {
+                        val matches = remember(renderResult.recordCollections, collectionKey, debouncedQuery, paraFilter, favOnly, draftOnly, includeArch) {
                             PluginTier2SearchEngine.searchRecords(
                                 recordsByCollection = renderResult.recordCollections,
                                 options = SearchQueryOptions(
-                                    queryText = query,
+                                    queryText = debouncedQuery,
                                     collectionId = collectionKey,
                                     paraFilter = paraFilter.ifBlank { null },
                                     favoritesOnly = favOnly,

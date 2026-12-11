@@ -16,6 +16,7 @@ import {
   Copy,
   Download,
   Edit3,
+  FileText,
   FolderInput,
   GripVertical,
   Layers,
@@ -31,6 +32,7 @@ import {
   X,
 } from 'lucide-react';
 import { executePluginNodeAction, renderPluginDocument } from '../../plugins/pluginInterpreter';
+import { soundManager } from '../../utils/soundHaptics';
 import {
   addRouteToDraft,
   addVariable,
@@ -96,6 +98,7 @@ import {
 } from '../../plugins/pluginSchema';
 import { PluginDeclarativeRenderer, type PluginActionOptions } from './PluginDeclarativeRenderer';
 import { PluginBuilderAppearanceTab } from './PluginBuilderAppearanceTab';
+import { ExportContextModal } from './ExportContextModal';
 
 export interface PluginBuilderViewProps {
   store: IsolatedPluginStore;
@@ -226,6 +229,7 @@ export const PluginBuilderView: React.FC<PluginBuilderViewProps> = ({
     return rec;
   });
   const [actionFeedback, setActionFeedback] = useState<string | null>(null);
+  const [showExportContext, setShowExportContext] = useState<boolean>(false);
 
   const [activeRouteId, setActiveRouteId] = useState<string>(
     () => initialDraft.document.routes?.[0]?.routeId ?? 'main'
@@ -248,6 +252,7 @@ export const PluginBuilderView: React.FC<PluginBuilderViewProps> = ({
   const [previewState, setPreviewState] = useState<PluginInstanceState>(() =>
     createPreviewInstanceState(initialDraft)
   );
+  const [previewResetCounter, setPreviewResetCounter] = useState<number>(0);
   const [previewNotice, setPreviewNotice] = useState<string>(
     'Interactive offline preview — try tapping buttons or saving an entry.'
   );
@@ -407,6 +412,7 @@ export const PluginBuilderView: React.FC<PluginBuilderViewProps> = ({
     setPendingRecovery(null);
     setSession(startEditorSession(nextDraft));
     setPreviewState(createPreviewInstanceState(nextDraft));
+    setPreviewResetCounter((c) => c + 1);
     setPreviewNotice('Loaded template into interactive preview.');
     setActionFeedback(`Loaded starter template "${draftTemplate.displayName}".`);
   };
@@ -465,6 +471,9 @@ export const PluginBuilderView: React.FC<PluginBuilderViewProps> = ({
     );
     setPreviewState(exec.nextState);
     setPreviewNotice(exec.reason);
+    if (node?.type === 'timer_countdown' && exec.status === 'applied') {
+      soundManager.playPluginTimerCue(inputs.soundHook);
+    }
   };
 
   const handlePreviewStageHostCommand = (cmd: PluginHostCommandTrigger) => {
@@ -601,6 +610,14 @@ export const PluginBuilderView: React.FC<PluginBuilderViewProps> = ({
               ) : (
                 <ChevronDown className="w-3.5 h-3.5 stroke-[1.75]" />
               )}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowExportContext(true)}
+              className="min-h-[44px] px-3 py-2 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-medium text-[var(--text)] inline-flex items-center gap-1.5"
+            >
+              <FileText className="w-3.5 h-3.5 stroke-[1.75]" />
+              <span>Export Context</span>
             </button>
             <button
               type="button"
@@ -1658,7 +1675,7 @@ export const PluginBuilderView: React.FC<PluginBuilderViewProps> = ({
                             <label className="flex flex-col gap-1">
                               <span className="text-xs font-medium text-[var(--text)]">Completion Sound Hook</span>
                               <select
-                                value={selectedNode.soundHook || 'calm_bell'}
+                                value={selectedNode.soundHook || 'none'}
                                 onChange={(e) =>
                                   setSession((s) =>
                                     updateNode(s, {
@@ -1958,6 +1975,26 @@ export const PluginBuilderView: React.FC<PluginBuilderViewProps> = ({
                                 </select>
                               </label>
                             </div>
+
+                            <label className="flex flex-col gap-1">
+                              <span className="text-[11px] text-[var(--text-2)]">
+                                Accessibility Label
+                              </span>
+                              <input
+                                type="text"
+                                value={selectedNode.accessibilityLabel || ''}
+                                placeholder="Spoken label for screen readers"
+                                onChange={(e) =>
+                                  setSession((s) =>
+                                    updateNode(s, {
+                                      ...selectedNode,
+                                      accessibilityLabel: e.target.value,
+                                    })
+                                  )
+                                }
+                                className="min-h-[44px] px-3 py-2 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)]"
+                              />
+                            </label>
 
                             {isFormOrRecordNode(selectedNode) && (
                               <label className="flex flex-col gap-1">
@@ -2272,6 +2309,7 @@ export const PluginBuilderView: React.FC<PluginBuilderViewProps> = ({
                     type="button"
                     onClick={() => {
                       setPreviewState(createPreviewInstanceState(session.draft));
+                      setPreviewResetCounter((c) => c + 1);
                       setPreviewNotice('Preview reset cleanly.');
                     }}
                     className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-medium text-[var(--text)] inline-flex items-center gap-1"
@@ -2284,8 +2322,10 @@ export const PluginBuilderView: React.FC<PluginBuilderViewProps> = ({
                 <div className="text-xs text-[var(--ember-text)]">{previewNotice}</div>
 
                 <PluginDeclarativeRenderer
+                  key={`preview_${session.draft.pluginId}_${previewResetCounter}`}
                   pluginId={session.draft.pluginId}
                   renderResult={livePreviewRender}
+                  resetToken={previewResetCounter}
                   onExecuteAction={handlePreviewExecute}
                   onStageHostCommand={handlePreviewStageHostCommand}
                 />
@@ -2526,7 +2566,14 @@ export const PluginBuilderView: React.FC<PluginBuilderViewProps> = ({
                     const targetId = addChildForId;
                     setAddChildForId(null);
                     applyMutationResult((s) =>
-                      insertNodeFromPaletteRelative(s, item, targetId, 'inside', hostProfile)
+                      insertNodeFromPaletteRelative(
+                        s,
+                        item,
+                        targetId,
+                        'inside',
+                        hostProfile,
+                        currentRouteId
+                      )
                     );
                   }}
                   className="w-full min-h-[48px] p-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] hover:border-[var(--line-strong)] text-left flex items-center justify-between gap-2"
@@ -2928,6 +2975,13 @@ export const PluginBuilderView: React.FC<PluginBuilderViewProps> = ({
           </div>
         </div>
       )}
+
+      <ExportContextModal
+        isOpen={showExportContext}
+        store={store}
+        installedPlugins={store.loadRegistrySafe().plugins}
+        onClose={() => setShowExportContext(false)}
+      />
     </div>
   );
 };

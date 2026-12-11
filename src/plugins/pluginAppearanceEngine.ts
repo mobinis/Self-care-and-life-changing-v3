@@ -570,45 +570,89 @@ export function applyAppearancePackCssVariables(params: {
     return { appliedMotionMs: 0 };
   }
   const root = document.documentElement;
+  const body = document.body;
+  const themeKeys = [
+    '--bg',
+    '--surface',
+    '--surface-raised',
+    '--surface-sunken',
+    '--text',
+    '--text-2',
+    '--primary',
+    '--on-primary',
+    '--ember',
+    '--ember-text',
+    '--line',
+    '--bg-canvas',
+    '--surface-card',
+    '--surface-card-warm',
+    '--text-primary',
+    '--text-secondary',
+    '--accent-primary',
+    '--accent-amber',
+  ] as const;
+
   let themeAudit: ThemePackAuditReport | undefined;
   if (params.themePack) {
     themeAudit = auditAndApplyThemePack(params.themePack);
     const palette = params.isDarkTheme
       ? themeAudit.effectivePack.dark
       : themeAudit.effectivePack.light;
-    root.style.setProperty('--bg', palette.bg);
-    root.style.setProperty('--surface', palette.surface);
-    root.style.setProperty('--surface-sunken', palette.surfaceSunken);
-    root.style.setProperty('--text', palette.text);
-    root.style.setProperty('--text-2', palette.text2);
-    root.style.setProperty('--primary', palette.primary);
-    root.style.setProperty('--on-primary', palette.onPrimary);
-    root.style.setProperty('--ember', palette.ember);
-    root.style.setProperty('--ember-text', palette.emberText);
-    root.style.setProperty('--line', palette.line);
-  } else {
-    [
-      '--bg', '--surface', '--surface-sunken', '--text', '--text-2',
-      '--primary', '--on-primary', '--ember', '--ember-text', '--line',
-    ].forEach((k) => root.style.removeProperty(k));
+    const entries: Array<[string, string]> = [
+      ['--bg', palette.bg],
+      ['--surface', palette.surface],
+      ['--surface-raised', palette.surface],
+      ['--surface-sunken', palette.surfaceSunken],
+      ['--text', palette.text],
+      ['--text-2', palette.text2],
+      ['--primary', palette.primary],
+      ['--on-primary', palette.onPrimary],
+      ['--ember', palette.ember],
+      ['--ember-text', palette.emberText],
+      ['--line', palette.line],
+      ['--bg-canvas', palette.bg],
+      ['--surface-card', palette.surface],
+      ['--surface-card-warm', palette.surfaceSunken],
+      ['--text-primary', palette.text],
+      ['--text-secondary', palette.text2],
+      ['--accent-primary', palette.primary],
+      ['--accent-amber', palette.emberText],
+    ];
+    for (const [k, v] of entries) {
+      root.style.setProperty(k, v);
+      body.style.setProperty(k, v);
+    }
+  } else if (params.themePack === null) {
+    for (const k of themeKeys) {
+      root.style.removeProperty(k);
+      body.style.removeProperty(k);
+    }
   }
 
   if (params.fontPack) {
     const checked = validateFontPack(params.fontPack).normalizedPack;
     const bodyStack = ALLOWLISTED_FONT_STACKS[checked.bodyFont].cssFamily;
     root.style.setProperty('--plugin-body-font', bodyStack);
-    document.body.style.fontFamily = bodyStack;
+    body.style.fontFamily = bodyStack;
     root.style.fontSize = `${Math.round(checked.scaleFactor * 16)}px`;
   } else {
     root.style.removeProperty('--plugin-body-font');
-    document.body.style.fontFamily = '';
+    body.style.fontFamily = '';
     root.style.fontSize = '';
   }
 
   const resolvedMotion = params.motionPack
     ? resolveEffectiveMotion(params.motionPack, params.hostReducedMotion)
-    : { effectiveDurationMs: params.hostReducedMotion ? 0 : 150, easing: 'ease-out', motionMode: 'bounded_compositor' as const, validationIssues: [] };
+    : {
+        effectiveDurationMs: params.hostReducedMotion ? 0 : 150,
+        easing: 'ease-out',
+        motionMode: 'bounded_compositor' as const,
+        validationIssues: [],
+      };
   root.style.setProperty('--plugin-motion-ms', `${resolvedMotion.effectiveDurationMs}ms`);
+  body.dataset.reducedMotion = String(
+    params.hostReducedMotion || resolvedMotion.effectiveDurationMs === 0
+  );
   return { themeAudit, appliedMotionMs: resolvedMotion.effectiveDurationMs };
 }
 

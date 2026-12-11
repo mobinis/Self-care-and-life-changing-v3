@@ -107,7 +107,7 @@ fun resolveFontPresetMeta(raw: String?): FontPresetMeta {
 
 fun buildTypographyForPreset(fontPresetId: String?, fontScaleFactor: Float = 1.0f): Typography {
     val meta = resolveFontPresetMeta(fontPresetId)
-    val s = fontScaleFactor.coerceIn(0.85f, 1.3f)
+    val s = fontScaleFactor.coerceIn(0.85f, 2.0f)
     val body = meta.bodyFamily
     val display = meta.displayFamily
 

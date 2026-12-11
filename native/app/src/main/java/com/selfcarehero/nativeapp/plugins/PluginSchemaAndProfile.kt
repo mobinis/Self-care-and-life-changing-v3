@@ -2661,6 +2661,23 @@ object PluginInterpreter {
         document.variables.take(quotas.maxVariableCount).forEach { v ->
             resolvedVars[v.key] = instanceState.values[v.key] ?: v.defaultValue
         }
+        listOf(
+            "distill_output",
+            "distill_notice",
+            "last_timer_minutes",
+            "last_timer_completed_at",
+            "search_query"
+        ).forEach { runtimeKey ->
+            val v = instanceState.values[runtimeKey]
+            if (v != null && !resolvedVars.containsKey(runtimeKey)) {
+                resolvedVars[runtimeKey] = v
+            }
+        }
+        instanceState.values.forEach { (k, v) ->
+            if (resolvedVars.size < quotas.maxVariableCount && !resolvedVars.containsKey(k)) {
+                resolvedVars[k] = v
+            }
+        }
 
         val routeIds = document.routes.map { it.routeId }.toSet()
         val activeRouteId = if (routeIds.isNotEmpty()) {

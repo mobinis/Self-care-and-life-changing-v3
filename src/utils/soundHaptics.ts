@@ -202,6 +202,24 @@ class SoundHapticsManager {
     }
   }
 
+  // Strictly non-alarm procedural cue for plugin bounded timer completion
+  playPluginTimerCue(soundHook?: string) {
+    if (!soundHook || soundHook === 'none') return;
+    switch (soundHook) {
+      case 'calm_bell':
+        this.playChime('reminder');
+        break;
+      case 'soft_chime':
+        this.playPresetPreview('crystal_chime');
+        break;
+      case 'gentle_gong':
+        this.playChime('curfew');
+        break;
+      default:
+        break;
+    }
+  }
+
   // Procedural workout countdown rest beep (3, 2, 1 -> pitch-stepped pings, 0 -> dual-harmonic whistle)
   playRestBeep(isFinal: boolean = false) {
     if (isFinal) {

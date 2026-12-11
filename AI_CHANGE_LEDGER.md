@@ -992,4 +992,65 @@ Historical note preserved from deleted `build_apk_tmp/LEGACY_README.md` (`430` B
   - `compile_applet` & `lint_applet`: **`PASS`**.
   - Native toolchain (`java`, `javac`, `gradle`, `adb`, `apksigner`): **`NONE_FOUND`** — explicitly NOT installed per user mandate; native Gradle build, JUnit/Robolectric tests, lint, signed APK, and physical phone checks remain **`BLOCKED / NOT_RUN`**.
 
+---
+
+## Session 2026-12-11 (Part 42) — Phase 5 Audit, Bounded Repairs, Behavioral Tests & Status Ledger Reconciliation (`COMPLETE` on Web / `COMPLETE_ON_DISK` on Native; Reality Audit `22/23 FAIL`; Native Build `BLOCKED`)
+
+- **Recoverable Baseline Checkpoint Created:** `/tmp/cairn-checkpoints/cairn-baseline-2026-12-11.tar.gz`.
+- **Phase 5 Runtime, UI & Parity Repairs (Web + Native):**
+  - `src/plugins/pluginInterpreter.ts` & `native/app/src/main/java/com/selfcarehero/nativeapp/plugins/PluginSchemaAndProfile.kt`: Preserved stored runtime `instanceState.values` keys (`distill_output`, `distill_notice`, `last_timer_minutes`, `last_timer_completed_at`, `search_query`, plus bounded remaining values up to `quotas.maxVariableCount`) inside `renderPluginDocument` / `PluginInterpreter.render` even when omitted from `document.variables`, ensuring rule distiller outputs survive re-renders and reloads.
+  - `src/utils/soundHaptics.ts`: Added `soundManager.playPluginTimerCue(soundHook?: string)` supporting `'none'` (silent), `'calm_bell'`, `'soft_chime'`, and `'gentle_gong'`.
+  - `src/components/plugins/PluginDeclarativeRenderer.tsx`: Wired debounced `search_bar` (`debounceMs` 100–1000ms) with `queryTargetVar` sync across `resetToken`, moved `timer_countdown` completion out of state updater into a guarded `useEffect` (`timerCompletionFiredRef`), fixed Restart-at-`0` + `activeRouteId` `autoPause`, and rendered persisted `distillOutput` fallback on `distill_note`.
+  - `src/components/plugins/PluginRunnerView.tsx` & `src/components/plugins/PluginBuilderView.tsx`: Dispatched `soundManager.playPluginTimerCue` on timer completion; fixed `soundHook` select default to `'none'`; gated `Accessibility Label` input strictly behind `showAdvanced` for Progressive Disclosure parity.
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/ui/screens/PluginsScreens.kt`: Removed duplicate `onNavigatePluginRoute(...)` call before `onExecuteAction(...)`, added `DisposableEffect(node.autoPause, renderResult.activeRouteId)` and `0` -> Restart reset on `TIMER_COUNTDOWN`, and added `debouncedQuery` + `formDraft` sync on `SEARCH_BAR`.
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/ui/SanctuaryViewModel.kt`: Wired `TIMER_COUNTDOWN` completion inside `executePluginNodeAction` (`pluginIoDispatcher`) to preview `BUILTIN_AUDIO_PACK` chimes (`calm_bell`, `soft_chime`, `gentle_gong`) safely via `PluginAppearanceAndMediaEngine.previewAudioToneSafe`.
+- **Behavioral Test Expansion:**
+  - `tests/pluginPhase5.test.ts` (`4/4 PASS`): Expanded with Subtest `2b` exercising `DeterministicRuleDistiller` edge cases (empty input, >8000 code-point truncation, deduplication, `[[WikiLink|Alias]]`, `javascript:` rejection), `PluginTier2SearchEngine` filter/ranking, `PluginWikiLinkEngine` archive exclusion & dangling stub resolution, `renderPluginDocument` runtime persistence, and Progressive Disclosure / `soundHook` source guards.
+  - `native/app/src/test/java/com/selfcarehero/nativeapp/PluginPlatformContractTest.kt`: Expanded Contract Test `#85` with matching edge-case assertions (`NOT_RUN` due to absent JDK).
+- **Honest Corrections to Prior Parts 36 & 41:**
+  - `app/src/main/assets/web/bloomquest-release.zip` (5.8M) and `app/src/main/assets/web/downloads/` (12M) are **still present on disk**, causing `npx tsx --test tests/audit/expensive-device-reality-audit.test.ts` to report **`22/23 FAIL`** on Subtest `2.3` (kept untouched per no-silent-delete rule).
+  - Unused duplicate `native/app/src/main/java/com/selfcarehero/nativeapp/ui/components/PluginDeclarativeRenderer.kt` (`20K`, 0 imports) is **still present on disk** (kept untouched per no-silent-delete rule).
+- **Verification Executed (`2026-12-11`):**
+  - `npm run verify:alarm-lock`: **`7/7 PASS`**.
+  - `npx tsc --noEmit`: **`0` errors**.
+  - `npm test`: **`374/374 PASS`** (`51` suites, `0` failed, `0` skipped).
+  - `npx tsx --test tests/audit/expensive-device-reality-audit.test.ts`: **`22/23 FAIL`** (Subtest `2.3` `app/src/main/assets/web` ZIP bloat; `22` others `PASS`).
+  - `compile_applet` & `lint_applet`: **`PASS`**.
+  - `playwright-cli` (`1440x900` & `390x844`): **`PASS` (`0` console errors / `0` warnings)** covering Builder Progressive Disclosure, `Weekly Review` route, `Rule Distill` pre/post-reload persistence, debounced Search & WikiLink stub creation, `soundHook: 'none'` default, and `Psycho-Cybernetics` multi-screen navigation.
+  - Native toolchain (`java`, `javac`, `gradle`, `adb`, `apksigner`): **`NONE_FOUND`** — Native build, JUnit/Robolectric, and APK assembly remain **`BLOCKED / NOT_RUN`**.
+- **Session Log:** `AI_SESSION_LOGS/2026-12-11_phase5-audit-and-repair.md`.
+
+---
+
+## Session 2026-12-11 (Part 43) — Phase 8 (Full End-to-End Web & Native Parity, Accessibility, Reload Recovery & Fresh-AI Context Export) (`COMPLETE` on Web / `COMPLETE_ON_DISK` on Native; Reality Audit `22/23 FAIL`; Native Build `BLOCKED`)
+
+- **Recoverable Baseline Checkpoint Created:** `/tmp/cairn-checkpoints/cairn-phase8-baseline-2026-12-11.tar.gz` (123 MB).
+- **Fresh-AI 19-Section Specification Export Engine & UI Modals:**
+  - `src/plugins/pluginExportContext.ts`: Implemented `generatePluginExportContext`, `verifyExportRedaction`, and live 19-section Markdown generator referencing live host registries, schemas, quotas, samples, and privacy guards.
+  - `src/components/plugins/ExportContextModal.tsx`: Built accessible monochrome Ink & Ember dialog with `VERIFIED CLEAN · ZERO PRIVATE STATE` banner, optional user prompt textarea, opt-in metadata toggle, opt-in package attachment selector, Included/Excluded summaries, live preview, and Copy / Download `.md`.
+  - Added entry-point buttons in `PluginStudioView.tsx` and `PluginBuilderView.tsx`.
+- **Tier-4 Appearance Persistence, CSS Dominance & Dark Mode:**
+  - `src/plugins/pluginStorage.ts`: Added persistent `reducedMotionEnabled` flag.
+  - `src/plugins/pluginAppearanceEngine.ts`: Updated `applyAppearancePackCssVariables` to write Tier-4 variables to both `document.documentElement.style` and `document.body.style`, set `document.body.dataset.reducedMotion`, and strip overrides cleanly on `themePack === null`.
+  - `src/index.css`: Added global `body[data-reduced-motion="true"] *, *::before, *::after` transition/animation reset rule.
+  - `src/context/AppContext.tsx`: Wired theme `useEffect` to load persisted `appearance_selection` after host presets so Tier-4 theme overrides, `0.9x..2.0x` font scaling, and reduced motion apply from first paint and survive dark mode toggles and reloads.
+  - `src/components/plugins/AppearanceMediaStudioPanel.tsx`: Persisted `reducedMotionEnabled`, derived `isDarkMode` directly from `Boolean(state.isDarkMode)`.
+  - `src/components/plugins/PluginBuilderAppearanceTab.tsx`: Added Light vs Dark palette authoring tabs with live WCAG AA contrast verification.
+- **Slot-Scoped HostCommandBroker Synchronization:**
+  - `src/components/plugins/IsolatedPluginSlotSection.tsx` & `src/components/plugins/PluginRunnerView.tsx`: Scoped pending proposals strictly to slot plugin IDs and runner plugin ID, added `notifyPluginsChanged()` sync.
+- **Native Android Compose Theme Tier-4 Wiring & Token Hygiene:**
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/ui/theme/Type.kt`: Widened font scale clamp to `0.85f..2.0f`.
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/ui/theme/ThemePresets.kt`: Added `mapTier4FontPackToPresetId`, widened clamp to `0.85f..2.0f`, integrated Tier-4 overrides into `buildScreenStyleConfig`, `buildStyleConfig`, and `ResolveScreenSanctuaryStyle`, and replaced raw `Color.White` with `InkEmberLightOnPrimary`.
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/ui/theme/Theme.kt` & `MainActivity.kt`: Collected Tier-4 theme/font/scale/motion state from `SanctuaryViewModel` into `SelfCareHeroNativeTheme` and all screen wrappers.
+  - `native/app/src/test/java/com/selfcarehero/nativeapp/PluginPlatformContractTest.kt`: Fixed broken references in Test `#88` and added Contract Test `#90`.
+- **Automated Tests & Parity Verification:**
+  - `tests/pluginPhase8Parity.test.ts`: Added 5 comprehensive tests covering 19-section export, redaction guards, Tier-4 persistence, dark mode contrast rollback, 2.0x scale, slot-scoped command broker, UI contracts, and Native Kotlin syntax (`5/5 PASS`).
+  - `npm test`: **`379/379 PASS`** across 51 suites (`0` failed, `0` skipped).
+- **Browser Verification (`playwright-cli` on `1440x900` & `390x844`):**
+  - **`PASS` (`0` console errors / `0` warnings)** covering 19-section export modal preview & `VERIFIED CLEAN` badge, `Cedar & Stone Paper` CSS variable dominance, contrast auto-rollback & restore, `2.00x` text scale (`rootFontSize: 32px`), host reduced motion lock, dark mode post-reload persistence, and mobile `390x844` layout (`scrollWidth === 390, innerWidth === 390, overflowPx === 0`).
+- **Honest Environmental & Toolchain Reality:**
+  - `app/src/main/assets/web/bloomquest-release.zip` (5.8M) and `app/src/main/assets/web/downloads/` (12M) remain on disk (retained without silent deletion, causing `expensive-device-reality-audit.test.ts` to report `22/23 PASS`).
+  - Native toolchain (`java`, `javac`, `gradle`, `adb`, `apksigner`): `NONE_FOUND` — Native Gradle build, JUnit/Robolectric tests, and signed APK assembly remain **`BLOCKED / NOT_RUN`**.
+- **Documentation & Tracking Updated:** `docs/PHASE_8_REPORT.md`, `AI_CURRENT_STATE.md`, `AI_TEST_EVIDENCE.md`, `AI_CHANGE_LEDGER.md`, `docs/ROADMAP.md`, `docs/PROMPT_AND_ACTION_HISTORY.md`, `AI_SESSION_LOGS/2026-12-11_phase8-parity-verification.md`.
+
 

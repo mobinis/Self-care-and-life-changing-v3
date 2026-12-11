@@ -10,6 +10,8 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import com.selfcarehero.nativeapp.domain.ThemePersonalizationSettings
+import com.selfcarehero.nativeapp.plugins.PluginFontPack
+import com.selfcarehero.nativeapp.plugins.PluginThemePack
 
 private val SageSanctuaryLightColorScheme = lightColorScheme(
     primary = InkEmberLightPrimary,
@@ -66,9 +68,21 @@ fun SelfCareHeroNativeTheme(
     isDarkMode: Boolean = isSystemInDarkTheme(),
     themeSettings: ThemePersonalizationSettings? = null,
     presetOverride: String? = null,
+    tier4ThemePack: PluginThemePack? = null,
+    tier4FontPack: PluginFontPack? = null,
+    tier4FontScale: Float? = null,
+    tier4ReducedMotion: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    val style = buildStyleConfig(themeSettings, presetOverride, isDarkMode)
+    val style = buildStyleConfig(
+        settings = themeSettings,
+        presetOverride = presetOverride,
+        isDark = isDarkMode,
+        tier4ThemePack = tier4ThemePack,
+        tier4FontPack = tier4FontPack,
+        tier4FontScale = tier4FontScale,
+        tier4ReducedMotion = tier4ReducedMotion
+    )
     val colorScheme = buildColorSchemeForPreset(style, isDarkMode)
     val typography = buildTypographyForPreset(style.fontFamilyPreset, style.fontScaleFactor)
     val shapes = buildShapesForPreset(style.borderRadiusFactor)

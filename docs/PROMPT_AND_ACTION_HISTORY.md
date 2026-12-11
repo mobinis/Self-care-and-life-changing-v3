@@ -1,6 +1,6 @@
 # Cairn / BloomQuest — Complete Prompt & Action History Record
 
-**Last Updated:** 2026-12-10  
+**Last Updated:** 2026-12-11  
 **Authoritative Repository:** `https://github.com/mobinis/Self-care-and-life-changing-v3.git` (`main` @ `973c142`, ahead of `f0245e0`)  
 **Workspace:** `/app/applet` (`NO_GIT` in container, `native/local.properties` absent)  
 **Protected App Identity:**
@@ -63,8 +63,10 @@ This log records every user instruction driving the current project state, UI ov
    - User asked for all remaining phases (`Phases 2–9` listed clearly with honest blockers).
 7. **Execute Phase 2 & Phase 3 Together Without Skipping (`Prompt #9`):**
    - Completed Phase 2 native hardening & contract test alignment (`#35` fixed + `#77–#79` added) and Phase 3 3-step guided builder (`1. Pick Template & Name`, `2. Design & Preview`, `3. Check & Install`) across Web and Native without installing JDK/SDK.
-8. **Complete Historical Documentation, Preserve Metadata & Complete Phase 4 (`2026-12-10`, Prompt #10 — Current Turn):**
+8. **Complete Historical Documentation, Preserve Metadata & Complete Phase 4 (`2026-12-10`, Prompt #10):**
    - Document everything completed across all prompts and phases without omitting details, verify `metadata.json` & protected schemas/manifests stay intact, and implement **Phase 4** completely across Web and Native with full Web + browser verification (while keeping JDK/Android SDK uninstalled until requested).
+9. **Phases 5–7 Redo & Phase 5 Audit / Bounded Repair Continuation (`2026-12-10` – `2026-12-11`, Prompt #11 — Current Turn):**
+   - Execute Phases 5–7 across Web and Native disk, then run a strict audit-and-repair workflow with a recoverable checkpoint (`/tmp/cairn-checkpoints/cairn-baseline-2026-12-11.tar.gz`), repair Phase 5 & Progressive Disclosure parity gaps, expand behavioral tests, verify live Chromium flows, and reconcile status reports honestly (including exact `22/23 FAIL` on `expensive-device-reality-audit.test.ts` and `BLOCKED` Native toolchain).
 
 ---
 
@@ -109,16 +111,29 @@ This log records every user instruction driving the current project state, UI ov
   - UI & ViewModel: Added `draftHistory`, `lastAutosaveEpochMs`, `pendingRecoveryPrompt`, debounced 800ms autosave, startup recovery prompt detection, `refreshDraftHistoryForCurrentDraft`, `saveManualDraftCheckpoint`, `restoreDraftCheckpoint`, `dismissRecoveryPrompt`, `revertToLastSavedDraft`, recovery banner, `History (${draftHistory.size})` button, `VersionHistoryDialog`, outline toolbar (`Nest Inside Container`, `Move Out to Parent Level`, `Wrap in Container`, `Add Child`), drag gestures, depth indicators, and `Confirm Delete: <Title>` impact dialog.
   - Tests: Added Contract Tests `#80`, `#81`, `#82` in `PluginPlatformContractTest.kt`.
 
+### G. Phases 5–7 & `2026-12-11` Phase 5 Audit / Bounded Repairs (`docs/PHASE_5_REPORT.md`, `PHASE_6_REPORT.md`, `PHASE_7_REPORT.md`)
+- **Phases 5–7 (`COMPLETE` Web / `COMPLETE_ON_DISK` Native):** Multi-screen route manager & Tier-2 visual authoring controls (`navigate_route`, `timer_countdown`, `search_bar`, `distill_note`, `wikilink_index`), redacted read-only host projections (`{{host.*}}`), 8 error-isolated host slots, federated offline search, confirmed 3/60s host command broker, WCAG AA theme pack auditor, font/motion/non-alarm audio packs, and watch dial catalog.
+- **2026-12-11 Phase 5 Audit & Bounded Repairs (`AI_CHANGE_LEDGER.md` Part 42):**
+  - Preserved runtime `distill_output`/`distill_notice`/timer/search keys in `renderPluginDocument` (`pluginInterpreter.ts`) & `PluginInterpreter.render` (`PluginSchemaAndProfile.kt`) and wired `distillOutput` rendering fallback in `PluginDeclarativeRenderer.tsx`.
+  - Added `soundManager.playPluginTimerCue` (`soundHaptics.ts`) + Native `previewAudioToneSafe` (`SanctuaryViewModel.kt`) for `'none' | 'calm_bell' | 'soft_chime' | 'gentle_gong'`, fixed honest `'none'` UI default & `showAdvanced` gating for `Accessibility Label` (`PluginBuilderView.tsx`), refactored `timer_countdown` completion effect & `search_bar` debounce/reset sync (`PluginDeclarativeRenderer.tsx` & `PluginsScreens.kt`), removed duplicate `NAVIGATE_ROUTE` click call, and expanded `tests/pluginPhase5.test.ts` (`4/4`) + Native `#85`.
+  - Documented exact retained files (`app/src/main/assets/web/{bloomquest-release.zip, downloads}` and unused `ui/components/PluginDeclarativeRenderer.kt`) without silent deletion.
+- **2026-12-11 Phase 8 Full Parity, Accessibility, Recovery & Fresh-AI Context Export (`AI_CHANGE_LEDGER.md` Part 43, `docs/PHASE_8_REPORT.md`):**
+  - Built 19-section Fresh-AI export spec engine (`generatePluginExportContext`, `ExportContextModal.tsx`, redaction self-test banner, 0 private state keys, Studio & Builder entry points).
+  - Ensured Tier-4 appearance CSS variable dominance on both `documentElement.style` and `body.style` with persistent `reducedMotionEnabled`; wired `AppContext.tsx` theme bootloader to preserve theme pack, font scale (`0.9x..2.0x`), and reduced motion across dark mode toggles and reloads; added Light vs Dark palette authoring tabs in `PluginBuilderAppearanceTab.tsx`.
+  - Scoped `HostCommandBroker` proposals strictly by slot/plugin ID; wired Native `ThemePresets.kt`, `Theme.kt`, `Type.kt` (`0.85f..2.0f` scale, `mapTier4FontPackToPresetId`, zero raw `Color.White`), `MainActivity.kt`, and `PluginPlatformContractTest.kt` (Test `#90`).
+  - Added `tests/pluginPhase8Parity.test.ts` (`5/5 PASS`) bringing total tests to `379/379 PASS` across 51 suites. Verified E2E in Playwright browser on desktop and mobile (`390x844`, `overflowPx === 0`).
+
 ---
 
-## 4. Current Honest Verification Matrix
+## 4. Current Honest Verification Matrix (`2026-12-11`)
 
 | Check | Scope | Current Status |
 |---|---|---|
 | `npm run verify:alarm-lock` | 7 protected Web alarm files | `PASS` (7/7 files verified untouched) |
 | `npx tsc --noEmit` | Full Web TypeScript typecheck | `PASS` (0 errors) |
-| `npm test` (`tests/*.test.ts`) | All 49 test suites (Phase 1, 2, 3, 4 + Time Blocking, Alarms, Systems) | `PASS` (364/364 tests passing across 49 suites) |
+| `npm test` (`tests/*.test.ts`) | All 51 Web unit test suites (Phases 1–8, Time Blocking, Alarms, Systems) | `PASS` (379/379 tests passing across 51 suites) |
+| `npx tsx --test tests/audit/expensive-device-reality-audit.test.ts` | Claim vs Reality + Asset Bundle Hygiene (`4` suites) | **`FAIL` (`22/23`)** — Subtest `2.3` (`app/src/main/assets/web` ZIP bloat: `bloomquest-release.zip` 5.8M + `downloads/` 12M still on disk) |
 | `compile_applet` & `lint_applet` | Vite build & ESLint/tsc validation | `PASS` (Clean compilation & zero lint errors) |
-| `playwright-cli` (`1440x900` & `390x844`) | Live headless Chromium Desktop & Mobile UX | `PASS` (Step 2 layout, wrap in container, version history capture/restore, confirm delete child promotion dialog, mobile scrollWidth <= 390px, 0 console errors) |
-| Native `:app:compileDebugKotlin`, `:app:testDebugUnitTest` (`#1–#82`), `:app:assembleDebug` | Native Kotlin compilation, JUnit/Robolectric & APK | `BLOCKED` / `NOT_RUN` (JDK 17 & Android SDK deferred until user says `"install"`) |
+| `playwright-cli` (`1440x900` & `390x844`) | Live headless Chromium Desktop & Mobile UX | `PASS` (19-section export spec preview & redaction banner, Theme Pack CSS variable dominance on `documentElement` + `body`, contrast auto-rollback & AA restore, `2.00x` text scaling, reduced-motion lock, post-reload theme/font/motion persistence in Dark Mode, mobile `390x844` responsive layout with `overflowPx === 0`, `0` console errors/warnings) |
+| Native `:app:compileDebugKotlin`, `:app:testDebugUnitTest` (`#1–#90`), `:app:assembleDebug` | Native Kotlin compilation, JUnit/Robolectric & APK | `BLOCKED` / `NOT_RUN` (JDK 17 & Android SDK deferred until explicitly authorized) |
 

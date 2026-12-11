@@ -22,7 +22,8 @@ Milestone 19:     Plugin Platform Phase 3 ────────────�
 Milestone 20:     Plugin Platform Phase 4 ────────────────► [Tier-2 Multi-Screen Big Hubs] (VERIFIED)
 Milestone 21:     Plugin Platform Phase 5/6 ──────────────► [Host Extension Surfaces & S13 Parity] (VERIFIED WEB / COMPLETE ON DISK NATIVE)
 Milestone 22:     Plugin Platform Phase 7 ────────────────► [Themes, Fonts, Audio Packs & Dials] (VERIFIED WEB / COMPLETE ON DISK NATIVE)
-Milestone 23:     Release Verification & Physical QA ─────► [CI Native Build & Phone Tests] (BLOCKED / CI GATED)
+Milestone 23:     Plugin Platform Phase 8 ────────────────► [Full Parity, Accessibility, Recovery, Fresh AI] (VERIFIED WEB / COMPLETE ON DISK NATIVE)
+Milestone 24:     Release Verification & Physical QA ─────► [CI Native Build & Phone Tests] (BLOCKED / CI GATED)
 ```
 
 ---
@@ -97,13 +98,18 @@ Milestone 23:     Release Verification & Physical QA ─────► [CI Nati
 - [x] **Milestone 22 (Phase 7): Declarative Appearance & Media Extensions** (`VERIFIED ON WEB / COMPLETE ON DISK ON NATIVE` — `docs/PHASE_7_REPORT.md`):
   - Semantic theme pack overrides with real WCAG AA relative-luminance auditing (4.5:1 text / 3.0:1 UI) and automatic rollback to Ink & Ember Classic defaults.
   - Allowlisted local typography stacks (`0.9x..2.0x`), bounded `<=350ms` animation packs collapsing to `0ms` under reduced motion, procedural offline non-alarm audio synthesis (`AudioTrack` `USAGE_MEDIA` / Web Audio), confirmation-guarded ringtone cue catalog, and preview-only Watch/Dial catalog (`PREVIEW_ONLY_NO_WEARABLE_SDK`).
-  - Modular Web Studio & Builder (`AppearanceMediaStudioPanel.tsx`, `PluginBuilderAppearanceTab.tsx`, `PluginsWorkspaceView.tsx`) and Native 1:1 `AppearanceAndMediaStudioSection` + Step 2 Tier-4 authoring card. *(Note: external S13 PDF attachment `[D-003]` and 4th tab naming owner decision `[D-005]` remain open/deferred.)*
+  - Modular Web Studio & Builder (`AppearanceMediaStudioPanel.tsx`, `PluginBuilderAppearanceTab.tsx`, `PluginsWorkspaceView.tsx`) and Native 1:1 `AppearanceAndMediaStudioSection` + Step 2 Tier-4 authoring card.
+- [x] **Milestone 23 (Phase 8): Full Web & Native Parity, Accessibility, Recovery & Fresh-AI Context Export** (`VERIFIED ON WEB / COMPLETE ON DISK ON NATIVE` — `docs/PHASE_8_REPORT.md`):
+  - 19-Section Fresh-AI Export Specification Engine (`pluginExportContext.ts`, `ExportContextModal.tsx`, live sample reference, redaction self-test banner, 0 private state keys).
+  - Tier-4 CSS dominance on both `documentElement` and `body`, dynamic text scaling up to `2.0x` (`rootFontSize: 32px` on Web, `0.85f..2.0f` on Native), persistent `reducedMotionEnabled`, and Dark Mode post-reload bootloader in `AppContext.tsx`.
+  - Light vs Dark palette authoring in `PluginBuilderAppearanceTab.tsx`, slot-scoped `HostCommandBroker` proposals, Native `ThemePresets.kt`/`Theme.kt`/`MainActivity.kt` Tier-4 wiring, zero raw `Color.White`, and Contract Test `#90`.
+  - Automated tests (`tests/pluginPhase8Parity.test.ts` 5/5, full suite 379/379 passing) and Playwright browser verification (desktop + 390x844 mobile 0px overflow).
 
 ---
 
 ## 3. Verification Gates Left to Do (`BLOCKED` Outside Android Toolchain)
 
-### Milestone 23: Native Build Verification, External Benchmarking & Physical QA (`BLOCKED` / `CI GATED`)
+### Milestone 24: Native Build Verification, External Benchmarking & Physical QA (`BLOCKED` / `CI GATED`)
 *Goal: End-to-end native Android Gradle compilation, unit/Robolectric tests, signed release APK, and real-world device testing once toolchain and keystore exist.*
 - [ ] **External CI Build & Unit Tests (`[D-001]`):**
   - Execute `./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug` in GitHub Actions (`.github/workflows/native.yml`) or external workstation with OpenJDK 17 + Android SDK 36 (**`BLOCKED`** in offline container without user permission).

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -138,14 +138,29 @@ export const IsolatedPluginSlotSection: React.FC<IsolatedPluginSlotSectionProps>
     broker.listPendingProposals()
   );
 
+  useEffect(() => {
+    setPendingProposals(broker.listPendingProposals());
+  }, [broker, pluginRevision, contributions.length]);
+
+  const slotPluginIds = useMemo(
+    () => new Set(contributions.map((c) => c.record.pluginId)),
+    [contributions]
+  );
+
+  const scopedProposals = useMemo(
+    () => pendingProposals.filter((prop) => slotPluginIds.has(prop.pluginId)),
+    [pendingProposals, slotPluginIds]
+  );
+
   const budget = PLUGIN_SLOT_BUDGETS[slotId];
 
-  if (contributions.length === 0 && pendingProposals.length === 0) {
+  if (contributions.length === 0 && scopedProposals.length === 0) {
     return null;
   }
 
   const refreshProposals = () => {
     setPendingProposals(broker.listPendingProposals());
+    notifyPluginsChanged();
   };
 
   const handleAction = (
@@ -260,8 +275,8 @@ export const IsolatedPluginSlotSection: React.FC<IsolatedPluginSlotSectionProps>
         </span>
       </div>
 
-      {/* Host Command Broker Pending Confirmation Cards */}
-      {pendingProposals.map((prop) => (
+      {/* Host Command Broker Pending Confirmation Cards (Slot-Scoped) */}
+      {scopedProposals.map((prop) => (
         <div
           key={prop.proposalId}
           role="region"

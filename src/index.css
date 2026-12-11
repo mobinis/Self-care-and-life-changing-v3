@@ -251,6 +251,13 @@ body[data-reduced-motion="true"] .glass-card:active {
   transform: none !important;
 }
 
+body[data-reduced-motion="true"] *,
+body[data-reduced-motion="true"] *::before,
+body[data-reduced-motion="true"] *::after {
+  transition-duration: 0ms !important;
+  animation-duration: 0.01ms !important;
+}
+
 /* Layout Density Rules (4/8/12/16/24/32 Rhythm) */
 body[data-density="compact"] {
   font-size: 0.9375rem;

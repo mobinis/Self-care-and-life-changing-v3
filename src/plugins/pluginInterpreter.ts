@@ -168,6 +168,27 @@ export function renderPluginDocument(
   for (const v of document.variables.slice(0, quotas.maxVariableCount)) {
     resolvedVariables[v.key] = instanceState.values[v.key] ?? v.defaultValue ?? '';
   }
+  const runtimePreserveKeys = [
+    'distill_output',
+    'distill_notice',
+    'last_timer_minutes',
+    'last_timer_completed_at',
+    'search_query',
+  ];
+  for (const key of runtimePreserveKeys) {
+    if (
+      !Object.prototype.hasOwnProperty.call(resolvedVariables, key) &&
+      typeof instanceState.values[key] === 'string'
+    ) {
+      resolvedVariables[key] = instanceState.values[key];
+    }
+  }
+  for (const [key, val] of Object.entries(instanceState.values ?? {})) {
+    if (Object.keys(resolvedVariables).length >= quotas.maxVariableCount) break;
+    if (!Object.prototype.hasOwnProperty.call(resolvedVariables, key) && typeof val === 'string') {
+      resolvedVariables[key] = val;
+    }
+  }
 
   const routeIds = new Set(availableRoutes.map((r) => r.routeId));
   const activeRouteId =

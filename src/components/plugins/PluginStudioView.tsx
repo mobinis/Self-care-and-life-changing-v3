@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   Check,
   Download,
+  FileText,
   FolderOpen,
   Play,
   RotateCcw,
@@ -30,6 +31,7 @@ import {
 import { readPluginZipAsync } from '../../plugins/pluginZip';
 import { soundManager } from '../../utils/soundHaptics';
 import { AppearanceMediaStudioPanel } from './AppearanceMediaStudioPanel';
+import { ExportContextModal } from './ExportContextModal';
 
 const SAMPLE_SLUGS: Array<{ slug: SamplePluginSlug; label: string }> = [
   { slug: 'daily-calm-checkin', label: 'Sample: Daily Calm' },
@@ -74,6 +76,7 @@ export const PluginStudioView: React.FC<PluginStudioViewProps> = ({
   const [uninstallConfirmId, setUninstallConfirmId] = useState<string | null>(null);
   const [isLoadingSample, setIsLoadingSample] = useState<SamplePluginSlug | null>(null);
   const [studioTab, setStudioTab] = useState<'library' | 'appearance'>('library');
+  const [showExportContext, setShowExportContext] = useState<boolean>(false);
 
   const handleLoadSample = async (slug: SamplePluginSlug) => {
     soundManager.playChime('click');
@@ -232,6 +235,18 @@ export const PluginStudioView: React.FC<PluginStudioViewProps> = ({
                   className="hidden"
                 />
               </label>
+
+              <button
+                type="button"
+                onClick={() => {
+                  soundManager.playChime('click');
+                  setShowExportContext(true);
+                }}
+                className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] hover:border-[var(--line-strong)] text-xs font-medium text-[var(--text)] inline-flex items-center gap-1.5 transition-colors"
+              >
+                <FileText className="w-3.5 h-3.5 stroke-[1.75]" />
+                <span>Export Context (.md)</span>
+              </button>
             </div>
 
             <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-[var(--line)]">
@@ -650,6 +665,13 @@ export const PluginStudioView: React.FC<PluginStudioViewProps> = ({
           </section>
         </>
       )}
+
+      <ExportContextModal
+        isOpen={showExportContext}
+        store={store}
+        installedPlugins={registry.plugins}
+        onClose={() => setShowExportContext(false)}
+      />
     </div>
   );
 };

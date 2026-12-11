@@ -447,9 +447,15 @@ describe('Phase 4 Full Drag-and-Drop + Accessible Outline Parity + History/Autos
       'Autosaved',
       'Restore Autosaved',
       'Confirm Delete',
+      'resetToken={previewResetCounter}',
+      'currentRouteId',
     ]) {
       assert.ok(webTsx.includes(marker), `src/components/plugins/*.tsx missing Phase 4 marker "${marker}"`);
     }
+    assert.ok(
+      webTsx.includes('prevResetTokenRef.current !== resetToken'),
+      'PluginDeclarativeRenderer.tsx missing resetToken form reset guard'
+    );
     for (const banned of [
       'bg-gradient-',
       'backdrop-blur',

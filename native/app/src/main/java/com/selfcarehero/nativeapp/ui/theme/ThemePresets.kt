@@ -16,6 +16,9 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.selfcarehero.nativeapp.domain.ThemePersonalizationSettings
+import com.selfcarehero.nativeapp.plugins.PluginAppearanceAndMediaEngine
+import com.selfcarehero.nativeapp.plugins.PluginFontPack
+import com.selfcarehero.nativeapp.plugins.PluginThemePack
 
 data class SanctuaryStyleConfig(
     val presetId: String = "ink_ember_default",
@@ -131,11 +134,28 @@ fun parseHexColorOrNull(hex: String?): Color? {
     }
 }
 
+fun mapTier4FontPackToPresetId(fontPack: PluginFontPack?): String? {
+    if (fontPack == null) return null
+    val body = fontPack.bodyFont.trim().lowercase()
+    val display = fontPack.displayFont.trim().lowercase()
+    return when {
+        body == "serif-editorial" -> "display_serif"
+        display == "serif-editorial" -> "editorial_serif"
+        body == "rounded-humanist" || display == "rounded-humanist" -> "clean_sans"
+        body == "mono-tabular" || body == "system-mono" || display == "mono-tabular" -> "jetbrains_mono"
+        else -> "inter"
+    }
+}
+
 fun buildScreenStyleConfig(
     screenKey: String?,
     settings: ThemePersonalizationSettings?,
     presetOverride: String?,
-    isDark: Boolean
+    isDark: Boolean,
+    tier4ThemePack: PluginThemePack? = null,
+    tier4FontPack: PluginFontPack? = null,
+    tier4FontScale: Float? = null,
+    tier4ReducedMotion: Boolean = false
 ): SanctuaryStyleConfig {
     val screenOverride = screenKey?.let { settings?.screenOverrides?.get(it) }
     val rawPreset = screenOverride?.preset ?: settings?.activePreset ?: settings?.preset ?: presetOverride ?: "ink_ember_default"
@@ -162,8 +182,15 @@ fun buildScreenStyleConfig(
         "compact" -> 8.dp
         else -> 10.dp
     }
-    val resolvedFontPreset = normalizeFontPresetId(settings?.fontFamilyPreset)
-    val resolvedFontScale = (settings?.fontScaleFactor ?: 1.0).toFloat().coerceIn(0.85f, 1.3f)
+    val resolvedFontPreset = normalizeFontPresetId(mapTier4FontPackToPresetId(tier4FontPack) ?: settings?.fontFamilyPreset)
+    val resolvedFontScale = (tier4FontScale ?: (settings?.fontScaleFactor ?: 1.0).toFloat()).coerceIn(0.85f, 2.0f)
+    val effectiveReducedMotion = (settings?.reducedMotion == true) || tier4ReducedMotion
+
+    val auditedTier4 = tier4ThemePack
+        ?.takeIf { it.packId != "ink_ember_classic" }
+        ?.let { PluginAppearanceAndMediaEngine.auditAndApplyThemePack(it) }
+        ?.takeIf { it.effectivePack.packId != "ink_ember_classic" }
+    val tier4Palette = auditedTier4?.let { if (isDark) it.effectivePack.dark else it.effectivePack.light }
 
     if (isDark) {
         val bg = when (preset) {
@@ -217,19 +244,30 @@ fun buildScreenStyleConfig(
             else -> InkEmberDarkText3
         }
         val primary = if (preset == "editorial_paper") EditorialDarkPrimary else InkEmberDarkPrimary
-        val ember = customAccent ?: InkEmberDarkEmber
-        val onEmber = if (customAccent != null) {
-            if (customAccent.luminance() > 0.42f) InkEmberDarkOnPrimary else Color.White
+        val ember = parseHexColorOrNull(tier4Palette?.ember) ?: customAccent ?: InkEmberDarkEmber
+        val onEmber = if (tier4Palette != null || customAccent != null) {
+            if (ember.luminance() > 0.42f) InkEmberDarkOnPrimary else InkEmberLightOnPrimary
         } else {
             InkEmberDarkOnEmber
         }
-        val emberText = if (customAccent != null) {
+        val emberText = parseHexColorOrNull(tier4Palette?.emberText) ?: if (customAccent != null) {
             if (customAccent.luminance() < 0.32f) lerp(customAccent, InkEmberDarkText, 0.55f) else customAccent
         } else {
             InkEmberDarkEmberText
         }
-        val emberSoft = if (customAccent != null) {
-            lerp(surface, customAccent, 0.16f)
+        val resolvedBg = parseHexColorOrNull(tier4Palette?.bg) ?: bg
+        val resolvedSurface = parseHexColorOrNull(tier4Palette?.surface) ?: surface
+        val resolvedSurfaceRaised = parseHexColorOrNull(tier4Palette?.surface) ?: surfaceRaised
+        val resolvedSurfaceSunken = parseHexColorOrNull(tier4Palette?.surfaceSunken) ?: surfaceSunken
+        val resolvedLine = parseHexColorOrNull(tier4Palette?.line) ?: line
+        val resolvedText = parseHexColorOrNull(tier4Palette?.text) ?: text
+        val resolvedText2 = parseHexColorOrNull(tier4Palette?.text2) ?: text2
+        val resolvedPrimary = parseHexColorOrNull(tier4Palette?.primary) ?: primary
+        val resolvedOnPrimary = parseHexColorOrNull(tier4Palette?.onPrimary) ?: InkEmberDarkOnPrimary
+        val emberSoft = if (tier4Palette != null) {
+            lerp(resolvedSurface, ember, 0.16f)
+        } else if (customAccent != null) {
+            lerp(resolvedSurface, customAccent, 0.16f)
         } else if (preset == "editorial_paper") {
             EditorialDarkEmberSoft
         } else {
@@ -240,29 +278,29 @@ fun buildScreenStyleConfig(
             presetId = preset,
             density = density,
             borderRadiusFactor = radiusFactor,
-            reducedMotion = settings?.reducedMotion == true,
+            reducedMotion = effectiveReducedMotion,
             hapticsEnabled = settings?.enableHaptics ?: true,
             soundEnabled = settings?.soundTunePreference != "muted",
             fontFamilyPreset = resolvedFontPreset,
             fontScaleFactor = resolvedFontScale,
             isDark = true,
             accentColor = ember,
-            warmSurface = surface,
+            warmSurface = resolvedSurface,
             amberAccent = emberText,
             cardPadding = padding,
             listSpacing = spacing,
-            bg = bg,
-            surface = surface,
-            surfaceRaised = surfaceRaised,
-            surfaceSunken = surfaceSunken,
-            line = line,
+            bg = resolvedBg,
+            surface = resolvedSurface,
+            surfaceRaised = resolvedSurfaceRaised,
+            surfaceSunken = resolvedSurfaceSunken,
+            line = resolvedLine,
             lineStrong = lineStrong,
             outline = outline,
-            text = text,
-            text2 = text2,
+            text = resolvedText,
+            text2 = resolvedText2,
             text3 = text3,
-            primary = primary,
-            onPrimary = InkEmberDarkOnPrimary,
+            primary = resolvedPrimary,
+            onPrimary = resolvedOnPrimary,
             ember = ember,
             onEmber = onEmber,
             emberText = emberText,
@@ -336,19 +374,30 @@ fun buildScreenStyleConfig(
             "compact_grid" -> CompactLightText3
             else -> InkEmberLightText3
         }
-        val ember = customAccent ?: InkEmberLightEmber
-        val onEmber = if (customAccent != null) {
-            if (customAccent.luminance() > 0.42f) InkEmberDarkOnPrimary else Color.White
+        val ember = parseHexColorOrNull(tier4Palette?.ember) ?: customAccent ?: InkEmberLightEmber
+        val onEmber = if (tier4Palette != null || customAccent != null) {
+            if (ember.luminance() > 0.42f) InkEmberDarkOnPrimary else InkEmberLightOnPrimary
         } else {
             InkEmberLightOnEmber
         }
-        val emberText = if (customAccent != null) {
+        val emberText = parseHexColorOrNull(tier4Palette?.emberText) ?: if (customAccent != null) {
             if (customAccent.luminance() > 0.45f) lerp(customAccent, InkEmberLightText, 0.28f) else customAccent
         } else {
             InkEmberLightEmberText
         }
-        val emberSoft = if (customAccent != null) {
-            lerp(surface, customAccent, 0.12f)
+        val resolvedBg = parseHexColorOrNull(tier4Palette?.bg) ?: bg
+        val resolvedSurface = parseHexColorOrNull(tier4Palette?.surface) ?: surface
+        val resolvedSurfaceRaised = parseHexColorOrNull(tier4Palette?.surface) ?: surfaceRaised
+        val resolvedSurfaceSunken = parseHexColorOrNull(tier4Palette?.surfaceSunken) ?: surfaceSunken
+        val resolvedLine = parseHexColorOrNull(tier4Palette?.line) ?: line
+        val resolvedText = parseHexColorOrNull(tier4Palette?.text) ?: text
+        val resolvedText2 = parseHexColorOrNull(tier4Palette?.text2) ?: text2
+        val resolvedPrimary = parseHexColorOrNull(tier4Palette?.primary) ?: InkEmberLightPrimary
+        val resolvedOnPrimary = parseHexColorOrNull(tier4Palette?.onPrimary) ?: InkEmberLightOnPrimary
+        val emberSoft = if (tier4Palette != null) {
+            lerp(resolvedSurface, ember, 0.12f)
+        } else if (customAccent != null) {
+            lerp(resolvedSurface, customAccent, 0.12f)
         } else {
             InkEmberLightEmberSoft
         }
@@ -357,29 +406,29 @@ fun buildScreenStyleConfig(
             presetId = preset,
             density = density,
             borderRadiusFactor = radiusFactor,
-            reducedMotion = settings?.reducedMotion == true,
+            reducedMotion = effectiveReducedMotion,
             hapticsEnabled = settings?.enableHaptics ?: true,
             soundEnabled = settings?.soundTunePreference != "muted",
             fontFamilyPreset = resolvedFontPreset,
             fontScaleFactor = resolvedFontScale,
             isDark = false,
             accentColor = ember,
-            warmSurface = surface,
+            warmSurface = resolvedSurface,
             amberAccent = emberText,
             cardPadding = padding,
             listSpacing = spacing,
-            bg = bg,
-            surface = surface,
-            surfaceRaised = surfaceRaised,
-            surfaceSunken = surfaceSunken,
-            line = line,
+            bg = resolvedBg,
+            surface = resolvedSurface,
+            surfaceRaised = resolvedSurfaceRaised,
+            surfaceSunken = resolvedSurfaceSunken,
+            line = resolvedLine,
             lineStrong = lineStrong,
             outline = outline,
-            text = text,
-            text2 = text2,
+            text = resolvedText,
+            text2 = resolvedText2,
             text3 = text3,
-            primary = InkEmberLightPrimary,
-            onPrimary = InkEmberLightOnPrimary,
+            primary = resolvedPrimary,
+            onPrimary = resolvedOnPrimary,
             ember = ember,
             onEmber = onEmber,
             emberText = emberText,
@@ -408,12 +457,20 @@ fun buildScreenStyleConfig(
 fun buildStyleConfig(
     settings: ThemePersonalizationSettings?,
     presetOverride: String?,
-    isDark: Boolean
+    isDark: Boolean,
+    tier4ThemePack: PluginThemePack? = null,
+    tier4FontPack: PluginFontPack? = null,
+    tier4FontScale: Float? = null,
+    tier4ReducedMotion: Boolean = false
 ): SanctuaryStyleConfig = buildScreenStyleConfig(
     screenKey = null,
     settings = settings,
     presetOverride = presetOverride,
-    isDark = isDark
+    isDark = isDark,
+    tier4ThemePack = tier4ThemePack,
+    tier4FontPack = tier4FontPack,
+    tier4FontScale = tier4FontScale,
+    tier4ReducedMotion = tier4ReducedMotion
 )
 
 fun buildColorSchemeForPreset(style: SanctuaryStyleConfig, isDark: Boolean): ColorScheme {
@@ -443,7 +500,7 @@ fun buildColorSchemeForPreset(style: SanctuaryStyleConfig, isDark: Boolean): Col
             outline = style.lineStrong,
             outlineVariant = style.line,
             error = style.danger,
-            onError = Color.White,
+            onError = InkEmberLightOnPrimary,
             errorContainer = style.dangerSoft,
             onErrorContainer = style.danger
         )
@@ -473,7 +530,7 @@ fun buildColorSchemeForPreset(style: SanctuaryStyleConfig, isDark: Boolean): Col
             outline = style.lineStrong,
             outlineVariant = style.line,
             error = style.danger,
-            onError = Color.White,
+            onError = InkEmberLightOnPrimary,
             errorContainer = style.dangerSoft,
             onErrorContainer = style.danger
         )
@@ -507,6 +564,10 @@ fun ResolveScreenSanctuaryStyle(
     themeSettings: ThemePersonalizationSettings?,
     presetOverride: String?,
     isDarkMode: Boolean,
+    tier4ThemePack: PluginThemePack? = null,
+    tier4FontPack: PluginFontPack? = null,
+    tier4FontScale: Float? = null,
+    tier4ReducedMotion: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val hasOverride = screenKey != null && themeSettings?.screenOverrides?.containsKey(screenKey) == true
@@ -518,7 +579,11 @@ fun ResolveScreenSanctuaryStyle(
         screenKey = screenKey,
         settings = themeSettings,
         presetOverride = presetOverride,
-        isDark = isDarkMode
+        isDark = isDarkMode,
+        tier4ThemePack = tier4ThemePack,
+        tier4FontPack = tier4FontPack,
+        tier4FontScale = tier4FontScale,
+        tier4ReducedMotion = tier4ReducedMotion
     )
     CompositionLocalProvider(LocalSanctuaryStyle provides resolvedStyle) {
         androidx.compose.material3.MaterialTheme(

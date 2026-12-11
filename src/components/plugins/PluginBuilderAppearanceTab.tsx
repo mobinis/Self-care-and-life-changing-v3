@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   BellOff,
@@ -58,6 +58,7 @@ export const PluginBuilderAppearanceTab: React.FC<PluginBuilderAppearanceTabProp
   onShowFeedback,
 }) => {
   const pack = draft.document.appearancePack;
+  const [paletteMode, setPaletteMode] = useState<'light' | 'dark'>('light');
 
   const themeAudit = useMemo(
     () => (pack?.themePack ? auditAndApplyThemePack(pack.themePack) : null),
@@ -242,35 +243,68 @@ export const PluginBuilderAppearanceTab: React.FC<PluginBuilderAppearanceTabProp
               </label>
             </div>
 
+            <div className="flex items-center justify-between gap-2 flex-wrap pt-1">
+              <span className="text-[11px] font-medium text-[var(--text-2)]">
+                Edit Palette Tokens ({paletteMode === 'light' ? 'Light Paper' : 'Dark Charcoal'})
+              </span>
+              <div
+                role="tablist"
+                aria-label="Theme palette variant mode"
+                className="inline-flex p-0.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] gap-1"
+              >
+                {(['light', 'dark'] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    role="tab"
+                    aria-selected={paletteMode === m}
+                    onClick={() => setPaletteMode(m)}
+                    className={`min-h-[44px] px-3 py-1.5 rounded-md text-xs font-medium ${
+                      paletteMode === m
+                        ? 'bg-[var(--primary)] text-[var(--on-primary)]'
+                        : 'text-[var(--text-2)] hover:text-[var(--text)]'
+                    }`}
+                  >
+                    {m === 'light' ? 'Light Palette' : 'Dark Palette'}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               {(
                 [
-                  { key: 'surface', label: 'Light Surface' },
-                  { key: 'text', label: 'Light Text' },
-                  { key: 'primary', label: 'Light Primary' },
-                  { key: 'onPrimary', label: 'Light On-Primary' },
-                  { key: 'ember', label: 'Light Ember' },
-                  { key: 'emberText', label: 'Light Ember Text' },
+                  { key: 'bg', label: `${paletteMode === 'light' ? 'Light' : 'Dark'} Background` },
+                  { key: 'surface', label: `${paletteMode === 'light' ? 'Light' : 'Dark'} Surface` },
+                  { key: 'text', label: `${paletteMode === 'light' ? 'Light' : 'Dark'} Text` },
+                  { key: 'text2', label: `${paletteMode === 'light' ? 'Light' : 'Dark'} Secondary Text` },
+                  { key: 'primary', label: `${paletteMode === 'light' ? 'Light' : 'Dark'} Primary` },
+                  { key: 'onPrimary', label: `${paletteMode === 'light' ? 'Light' : 'Dark'} On-Primary` },
+                  { key: 'ember', label: `${paletteMode === 'light' ? 'Light' : 'Dark'} Ember` },
+                  { key: 'emberText', label: `${paletteMode === 'light' ? 'Light' : 'Dark'} Ember Text` },
                 ] as const
               ).map(({ key, label }) => (
-                <label key={key} className="flex flex-col gap-1">
+                <label key={`${paletteMode}_${key}`} className="flex flex-col gap-1">
                   <span className="text-[11px] text-[var(--text-2)]">{label}</span>
                   <div className="flex items-center gap-1.5">
                     <span
                       aria-hidden="true"
                       className="w-6 h-6 rounded border border-[var(--line)] shrink-0"
-                      style={{ backgroundColor: pack.themePack!.light[key] }}
+                      style={{ backgroundColor: pack.themePack![paletteMode][key] }}
                     />
                     <input
                       type="text"
-                      value={pack.themePack!.light[key]}
+                      value={pack.themePack![paletteMode][key]}
                       onChange={(e) =>
                         patchPack((cur) => ({
                           ...cur,
                           themePack: cur.themePack
                             ? {
                                 ...cur.themePack,
-                                light: { ...cur.themePack.light, [key]: e.target.value },
+                                [paletteMode]: {
+                                  ...cur.themePack[paletteMode],
+                                  [key]: e.target.value,
+                                },
                               }
                             : undefined,
                         }))

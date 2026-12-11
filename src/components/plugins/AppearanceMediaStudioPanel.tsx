@@ -42,7 +42,7 @@ import type {
 import { DateUtils } from '../../utils/dateUtils';
 
 export const AppearanceMediaStudioPanel: React.FC = () => {
-  const { showToast, state, pluginRevision } = useApp();
+  const { showToast, state, pluginRevision, notifyPluginsChanged } = useApp();
   const store = useMemo(() => getSharedPluginStore(), []);
   const initialSelection = useMemo(() => store.loadAppearanceSelection(), [store]);
 
@@ -84,7 +84,9 @@ export const AppearanceMediaStudioPanel: React.FC = () => {
   const [selectedMotionPack, setSelectedMotionPack] = useState<PluginMotionPack>(
     () => initialSelection.motionPack || BUILTIN_MOTION_PACKS[1]
   );
-  const [hostReducedMotion, setHostReducedMotion] = useState<boolean>(false);
+  const [hostReducedMotion, setHostReducedMotion] = useState<boolean>(
+    () => Boolean(initialSelection.reducedMotionEnabled)
+  );
   const [assignedRingtoneId, setAssignedRingtoneId] = useState<string | null>(
     () => initialSelection.assignedRingtoneToneId
   );
@@ -112,13 +114,7 @@ export const AppearanceMediaStudioPanel: React.FC = () => {
     [catalog.audioPacks]
   );
 
-  const isDarkMode = useMemo(() => {
-    if (typeof document === 'undefined') return false;
-    return (
-      document.documentElement.getAttribute('data-theme') === 'dark' ||
-      document.body.classList.contains('dark')
-    );
-  }, [state.themePersonalization]);
+  const isDarkMode = Boolean(state.isDarkMode);
 
   const effectiveFontPack = useMemo<PluginFontPack>(
     () => ({
@@ -167,6 +163,7 @@ export const AppearanceMediaStudioPanel: React.FC = () => {
       themePack: themeAudit.effectivePack,
       fontPack: fontValidation.normalizedPack,
       motionPack: selectedMotionPack,
+      reducedMotionEnabled: hostReducedMotion,
       assignedRingtoneToneId: assignedRingtoneId,
       selectedDialId: selectedDial.dialId,
     });
@@ -225,6 +222,7 @@ export const AppearanceMediaStudioPanel: React.FC = () => {
     setAssignedRingtoneId(null);
     setSelectedDial(BUILTIN_WATCH_DIAL_CATALOG[0]);
     setLastAuditNotice('Reset to verified Ink & Ember Classic defaults.');
+    notifyPluginsChanged();
     showToast('Appearance & media packs reset to defaults.');
   };
 

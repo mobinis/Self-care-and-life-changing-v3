@@ -6,6 +6,7 @@ import path from 'node:path';
 import {
   createHostCompatibilityProfile,
   type PluginInstanceState,
+  type PluginRecordItem,
 } from '../src/plugins/pluginSchema';
 import {
   addRouteToDraft,
@@ -25,7 +26,11 @@ import {
   navigatePluginRouteBack,
   renderPluginDocument,
 } from '../src/plugins/pluginInterpreter';
-import { DeterministicRuleDistiller } from '../src/plugins/pluginTier2Engine';
+import {
+  DeterministicRuleDistiller,
+  PluginTier2SearchEngine,
+  PluginWikiLinkEngine,
+} from '../src/plugins/pluginTier2Engine';
 import { validatePluginEntries } from '../src/plugins/pluginValidator';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
@@ -384,11 +389,143 @@ describe('Phase 5 Multi-Screen Nested Hubs & Tier-2 Visual Authoring UI', () => 
     assert.match(distillExec.nextState.values['distill_output'] || '', /Evening Calm/);
     assert.equal((distillExec.nextState.records['notes'] ?? []).length, 1);
 
+    // Runtime-computed distill_output & distill_notice MUST survive renderPluginDocument even when not declared in document.variables
+    const renderedAfterDistill = renderPluginDocument(
+      manifest,
+      document,
+      distillExec.nextState,
+      caps,
+      profile
+    );
+    assert.equal(renderedAfterDistill.ok, true);
+    assert.equal(
+      renderedAfterDistill.resolvedVariables['distill_notice'],
+      DeterministicRuleDistiller.NON_AI_NOTICE
+    );
+    assert.match(renderedAfterDistill.resolvedVariables['distill_output'] || '', /Evening Calm/);
+
     // Navigate back cleanly restores 'main'
     const backRes = navigatePluginRouteBack(distillExec.nextState, document, 1_765_600_003_000);
     assert.equal(backRes.status, 'applied');
     assert.equal(backRes.nextState.activeRouteId, 'main');
     assert.deepEqual(backRes.nextState.routeStack, []);
+  });
+
+  it('2b. Exercises DeterministicRuleDistiller edge cases, SearchEngine filters/ranking, and WikiLinkEngine archive exclusion', () => {
+    // 1) Distiller: empty input
+    const emptyRes = DeterministicRuleDistiller.distill('   \n  ');
+    assert.equal(emptyRes.normalizedInputLength, 0);
+    assert.match(emptyRes.structuredMarkdown, /No source text provided/);
+
+    // 2) Distiller: 8000+ code points cap + deduplication + alias normalization + javascript: rejection
+    const longBody = 'Calm\n'.repeat(2100);
+    const edgeInput = [
+      '# Evening Review',
+      '# Evening Review',
+      '- Practice slow exhales',
+      '- Practice slow exhales',
+      'Action: Prepare tomorrow block',
+      'What shifted my focus?',
+      'Links: [[Evening Calm|calm practice]] and [[javascript:alert(1)]]',
+      'Unstructured reflection sentence.',
+      longBody,
+    ].join('\n');
+    const edgeRes = DeterministicRuleDistiller.distill(edgeInput);
+    assert.equal(edgeRes.wasTruncated, true);
+    assert.deepEqual(edgeRes.headings, ['Evening Review']);
+    assert.deepEqual(edgeRes.bullets, ['Practice slow exhales']);
+    assert.deepEqual(edgeRes.nextActions, ['Action: Prepare tomorrow block']);
+    assert.deepEqual(edgeRes.openQuestions, ['What shifted my focus?']);
+    assert.deepEqual(edgeRes.wikiLinks, ['Evening Calm']);
+    assert.ok(edgeRes.preservedSourceLines.includes('Unstructured reflection sentence.'));
+
+    // 3) SearchEngine: PARA, favorites, drafts, archive exclusion, and title > tag > body scoring
+    const mkNote = (
+      id: string,
+      title: string,
+      para: string,
+      body: string,
+      opts: Partial<PluginRecordItem> = {}
+    ): PluginRecordItem => ({
+      id,
+      pluginId: 'org.cairn.p5-notes',
+      schemaVersion: 1,
+      fields: { title, para_category: para, body, tags: opts.tags?.join(',') ?? '' },
+      summary: `Title: ${title} • PARA: ${para}`,
+      createdAt: '2026-12-10T09:00:00Z',
+      updatedAt: opts.updatedAt ?? '2026-12-10T09:00:00Z',
+      idempotencyKey: `k_${id}`,
+      tags: opts.tags ?? [],
+      isDraft: opts.isDraft ?? false,
+      isFavorite: opts.isFavorite ?? false,
+      isArchived: opts.isArchived ?? false,
+      wikiLinks: opts.wikiLinks ?? [],
+      editHistoryCount: 1,
+    });
+
+    const collections: Record<string, PluginRecordItem[]> = {
+      notes: [
+        mkNote('n1', 'Focus Anchor', 'Project', 'Links to [[Evening Calm]] and [[Missing Bridge]]', {
+          tags: ['deep'],
+          isFavorite: true,
+        }),
+        mkNote('n2', 'Evening Calm', 'Area', 'Practice breath pacing before sleep', {
+          tags: ['focus'],
+          isDraft: true,
+          updatedAt: '2026-12-10T10:00:00Z',
+        }),
+        mkNote('n3', 'Old Focus Log', 'Archive', 'Archived focus note linking [[Evening Calm]]', {
+          tags: ['focus'],
+          isArchived: true,
+        }),
+      ],
+    };
+
+    // Archived excluded by default; title match n1 outranks tag-only match n2 when querying "anchor" or "focus"
+    const focusHits = PluginTier2SearchEngine.searchRecords(collections, {
+      queryText: 'focus',
+      collectionId: 'notes',
+      includeArchived: false,
+    });
+    assert.deepEqual(focusHits.map((h) => h.record.id), ['n1', 'n2']);
+
+    // Favorites + Project filter
+    const favHits = PluginTier2SearchEngine.searchRecords(collections, {
+      favoritesOnly: true,
+      paraFilter: 'Project',
+    });
+    assert.deepEqual(favHits.map((h) => h.record.id), ['n1']);
+
+    // Drafts + includeArchived=true
+    const draftHits = PluginTier2SearchEngine.searchRecords(collections, {
+      draftsOnly: true,
+    });
+    assert.deepEqual(draftHits.map((h) => h.record.id), ['n2']);
+    const archivedHits = PluginTier2SearchEngine.searchRecords(collections, {
+      queryText: 'focus',
+      includeArchived: true,
+    });
+    assert.equal(archivedHits.length, 3);
+
+    // 4) WikiLinkEngine: excludes archived note n3 from backlinks & resolves dangling 'Missing Bridge'
+    const wikiIdx = PluginWikiLinkEngine.buildIndex(collections.notes);
+    assert.equal(wikiIdx.totalNotes, 2);
+    assert.equal(wikiIdx.backlinksByRecordId['n2']?.length, 1);
+    assert.equal(wikiIdx.backlinksByRecordId['n2']?.[0].sourceRecordId, 'n1');
+    assert.deepEqual(
+      wikiIdx.danglingLinks.map((d) => d.targetTitle),
+      ['Missing Bridge']
+    );
+
+    const stub = PluginWikiLinkEngine.createNoteRecordForDanglingTarget({
+      pluginId: 'org.cairn.p5-notes',
+      schemaVersion: 1,
+      targetTitle: 'Missing Bridge',
+      nowEpochMs: 1_765_600_100_000,
+      correlationId: 'wiki_stub_1',
+    });
+    const resolvedIdx = PluginWikiLinkEngine.buildIndex([...collections.notes, stub]);
+    assert.equal(resolvedIdx.danglingLinks.length, 0);
   });
 
   it('3. Verifies Web & Native Phase 5 UI/Contract parity, Ink & Ember hygiene, and contract tests #83-#85', () => {
@@ -528,5 +665,31 @@ describe('Phase 5 Multi-Screen Nested Hubs & Tier-2 Visual Authoring UI', () => 
       const { open, close } = countBalancedBracesIgnoringCommentsAndStrings(src);
       assert.equal(open, close, `${label}: brace mismatch ({=${open}, }=${close})`);
     }
+
+    // Repaired Phase 5 behavioral contracts on Web & Native
+    assert.ok(
+      webRenderer.includes('debouncedQuery') && webRenderer.includes('clampedDebounceMs'),
+      'PluginDeclarativeRenderer must implement search_bar debounceMs'
+    );
+    assert.ok(
+      webRenderer.includes('renderedDistillOutput') && webRenderer.includes("renderResult.resolvedVariables['distill_output']"),
+      'PluginDeclarativeRenderer must render persisted distill_output'
+    );
+    assert.ok(
+      !webRenderer.match(/setSecondsLeft\(\(prev\)\s*=>\s*\{[\s\S]*?onExecute\(/),
+      'PluginDeclarativeRenderer must NOT call onExecute inside setSecondsLeft state updater'
+    );
+    assert.ok(
+      webTsx.includes('Accessibility Label') && webTsx.includes("selectedNode.soundHook || 'none'"),
+      'PluginBuilderView must expose Accessibility Label under advanced controls and default soundHook honestly to none'
+    );
+    assert.ok(
+      !screensKt.includes('onNavigatePluginRoute(destRoute, node.targetRouteArgs)\n                                    onExecuteAction'),
+      'PluginsScreens.kt NAVIGATE_ROUTE must not double-dispatch navigate + execute coroutines'
+    );
+    assert.ok(
+      screensKt.includes('debouncedQuery') && screensKt.includes('clampedDebounceMs') && vmKt.includes('previewAudioToneSafe'),
+      'Native PluginsScreens.kt and SanctuaryViewModel.kt must wire debounced search_bar and non-alarm timer audio cues'
+    );
   });
 });

@@ -1783,6 +1783,7 @@ export class IsolatedPluginStore {
     themePack: PluginThemePack | null;
     fontPack: PluginFontPack | null;
     motionPack: PluginMotionPack | null;
+    reducedMotionEnabled: boolean;
     assignedRingtoneToneId: string | null;
     selectedDialId: string | null;
   } {
@@ -1792,6 +1793,7 @@ export class IsolatedPluginStore {
         themePack: null,
         fontPack: null,
         motionPack: null,
+        reducedMotionEnabled: false,
         assignedRingtoneToneId: null,
         selectedDialId: null,
       };
@@ -1802,6 +1804,7 @@ export class IsolatedPluginStore {
         themePack: parsed.themePack ?? null,
         fontPack: parsed.fontPack ?? null,
         motionPack: parsed.motionPack ?? null,
+        reducedMotionEnabled: Boolean(parsed.reducedMotionEnabled),
         assignedRingtoneToneId: parsed.assignedRingtoneToneId ?? null,
         selectedDialId: parsed.selectedDialId ?? null,
       };
@@ -1810,6 +1813,7 @@ export class IsolatedPluginStore {
         themePack: null,
         fontPack: null,
         motionPack: null,
+        reducedMotionEnabled: false,
         assignedRingtoneToneId: null,
         selectedDialId: null,
       };
@@ -1820,12 +1824,16 @@ export class IsolatedPluginStore {
     themePack: PluginThemePack | null;
     fontPack: PluginFontPack | null;
     motionPack: PluginMotionPack | null;
+    reducedMotionEnabled?: boolean;
     assignedRingtoneToneId: string | null;
     selectedDialId: string | null;
   }): void {
     this.driver.setItem(
       `${PLUGIN_STORAGE_NAMESPACE}/appearance_selection`,
-      JSON.stringify(sel)
+      JSON.stringify({
+        ...sel,
+        reducedMotionEnabled: Boolean(sel.reducedMotionEnabled),
+      })
     );
   }
 }

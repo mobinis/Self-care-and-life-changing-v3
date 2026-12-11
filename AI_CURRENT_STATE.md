@@ -1,6 +1,6 @@
 # AI Current State — Cairn / BloomQuest (v3.5.0)
 
-Last Verified: 2026-12-10 (**PHASES 1–7 REDO & PARITY COMPLETE ON WEB / COMPLETE_ON_DISK ON NATIVE — `373/373` UNIT TESTS ACROSS `51` SUITES, `23/23` REALITY AUDIT, BROWSER E2E PASS (`0` ERRORS), ALARM LOCK `7/7`; NATIVE BUILD `BLOCKED` PENDING USER-APPROVED JDK 17 / ANDROID SDK PROVISIONING**)
+Last Verified: 2026-12-11 (**PHASE 8 END-TO-END PARITY, ACCESSIBILITY, PROCESS RECOVERY & FRESH-AI EXPORT COMPLETE ON WEB / COMPLETE_ON_DISK ON NATIVE — `379/379` WEB UNIT TESTS ACROSS `51` SUITES (`tests/pluginPhase8Parity.test.ts` `5/5`), `22/23 FAIL` ON `expensive-device-reality-audit.test.ts` (SUBTEST `2.3` RETAINED `assets/web/` ZIP BLOAT), BROWSER E2E PASS (`0` ERRORS) AT `2.0x` SCALE DARK MODE & MOBILE, ALARM LOCK `7/7`; NATIVE BUILD `BLOCKED` PENDING USER-APPROVED JDK 17 / ANDROID SDK PROVISIONING**)
 
 ---
 
@@ -10,9 +10,10 @@ Last Verified: 2026-12-10 (**PHASES 1–7 REDO & PARITY COMPLETE ON WEB / COMPLE
 |---|---|---|
 | **Workspace Path** | `/app/applet` | `CONFIRMED` |
 | **Upstream Repository** | `https://github.com/mobinis/Self-care-and-life-changing-v3.git` (`main`) | `CONFIRMED` |
-| **Local Workspace `.git` & `local.properties`** | Absent (`NO_GIT`). | `CONFIRMED` |
-| **Web Runtime, Build & Tests** | `npm run verify:alarm-lock` **PASS (`7/7`)**; `npx tsc --noEmit` **PASS (`0` errors)**; `npm test` **PASS (`373/373` across `51` suites)**; `expensive-device-reality-audit.test.ts` **PASS (`23/23`)**; `compile_applet` & `lint_applet` **PASS**. | `COMPLETE` |
-| **Phases 1–7 Plugin Platform & Appearance Redo** | All Phases 1–7 engines, modular Web UI (`PluginBuilderView.tsx`, `PluginBuilderAppearanceTab.tsx`, `PluginBuilderBlockInspector.tsx`, `AppearanceMediaStudioPanel.tsx`, `IsolatedPluginSlotSection.tsx`, `PluginRunnerModal.tsx`, `PluginsWorkspaceView.tsx`) and Native Kotlin 1:1 components (`PluginHostContributionsEngine.kt`, `PluginAppearanceAndMediaEngine.kt`, `PluginHostAndAppearanceComponents.kt`, `TodayScreen.kt`, `TimeBlockingScreen.kt`, `PluginsScreens.kt`, `SanctuaryViewModel.kt`) verified on disk (`{{host.*}}` interpolation fixed, `"Deterministic Non-AI Extraction"` restored, `assets/web/` ~33 MB bloat purged). | `COMPLETE` (Web) / `COMPLETE_ON_DISK` (Native) |
+| **Local Workspace `.git` & `local.properties`** | Absent (`NO_GIT`); recoverable tarball saved at `/tmp/cairn-checkpoints/cairn-phase8-baseline-2026-12-11.tar.gz`. | `CONFIRMED` |
+| **Web Runtime, Build & Tests** | `npm run verify:alarm-lock` **PASS (`7/7`)**; `npx tsc --noEmit` **PASS (`0` errors)**; `npm test` **PASS (`379/379` across `51` suites)**; `compile_applet` & `lint_applet` **PASS**. | `COMPLETE` |
+| **Expensive-Device Reality Audit** | `npx tsx --test tests/audit/expensive-device-reality-audit.test.ts` **`22/23 FAIL`** — Subtest `2.3` (`app/src/main/assets/web` ZIP bloat check) fails because `bloomquest-release.zip` (5.8M) and `downloads/` (12M) remain on disk (preserved intentionally without silent deletion). | `FAIL` (`22/23`) |
+| **Phase 8 Parity, Accessibility & Fresh-AI Context Export** | Built 19-section Fresh-AI export specification (`generatePluginExportContext`, `ExportContextModal.tsx`, redaction self-test banner, 0 private state keys); ensured Tier-4 appearance CSS variable dominance onto both `documentElement.style` and `body.style` with persistent `reducedMotionEnabled`; wired `AppContext.tsx` theme bootloader to preserve theme pack, font scale (`0.9x..2.0x`), and reduced motion across dark mode toggles and reloads; added Light vs Dark palette authoring tabs in `PluginBuilderAppearanceTab.tsx`; scoped `HostCommandBroker` proposals strictly by slot/plugin ID; wired Native `ThemePresets.kt`, `Theme.kt`, `Type.kt` (`0.85f..2.0f` scale, `mapTier4FontPackToPresetId`, zero raw `Color.White`), `MainActivity.kt`, and `PluginPlatformContractTest.kt` (Test `#90`); verified E2E via `tests/pluginPhase8Parity.test.ts` (`5/5`) and headless Playwright CLI browser captures on Desktop and Mobile (`overflow: 0px`). | `COMPLETE` (Web) / `COMPLETE_ON_DISK` (Native) |
 | **Container Android Toolchain** | `java`, `javac`, `gradle`, `adb`, `apksigner` absent. **Strict rule active: do NOT install JDK/SDK/deps without explicit permission.** | `BLOCKED` |
 
 ---
@@ -26,11 +27,12 @@ Last Verified: 2026-12-10 (**PHASES 1–7 REDO & PARITY COMPLETE ON WEB / COMPLE
 
 ---
 
-## 3. Master Phased Plan (`docs/PHASE_0_REPORT.md` – `docs/PHASE_7_REPORT.md`)
+## 3. Master Phased Plan (`docs/PHASE_0_REPORT.md` – `docs/PHASE_8_REPORT.md`)
 - **Phases 0–5 (`COMPLETE` on Web / `COMPLETE_ON_DISK` on Native):** Audit, shared contract, isolated store & engine, visual builder, drag-and-drop & 15-entry history, autosave recovery, multi-screen navigation & Tier-2 inline tools.
 - **Phase 6 (`COMPLETE` on Web / `COMPLETE_ON_DISK` on Native):** Safe Host Contributions (redacted projections with `{{host.*}}` preservation, 8 error-isolated host slots, federated local search, confirmed 3/60s rate-limited command broker). See `docs/PHASE_6_REPORT.md`.
 - **Phase 7 (`COMPLETE` on Web / `COMPLETE_ON_DISK` on Native):** Declarative Appearance & Media Extensions (WCAG AA theme pack auditor + auto-rollback, allowlisted local font packs + `0.9x..2.0x` scaling, <=350ms motion presets + reduced motion, offline non-alarm audio chimes, guarded ringtone API, watch dial catalog). See `docs/PHASE_7_REPORT.md`.
-- **Milestone 23 (`BLOCKED` / `CI GATED`):** Native Gradle compilation, JUnit/Robolectric verification (`#01–#85+`), lint, signed APK assembly (`.local-signing/`), and physical phone QA.
+- **Phase 8 (`COMPLETE` on Web / `COMPLETE_ON_DISK` on Native):** Full End-to-End Web & Native Parity, Accessibility (`0.85f..2.0f` scale, Dark Mode, Reduced Motion, `44px`/`48dp` targets), Process-Death / Reload Recovery, Fresh-AI 19-Section Context Export Parity, and Deep Audit. See `docs/PHASE_8_REPORT.md`.
+- **Milestone 23 (`BLOCKED` / `CI GATED`):** Native Gradle compilation, JUnit/Robolectric verification (`#01–#90+`), lint, signed APK assembly (`.local-signing/`), and physical phone QA.
 
 ---
 

@@ -4999,6 +4999,21 @@ class SanctuaryViewModel(
                 return@launch
             }
             refreshPluginsInternal()
+            if (node?.type == PluginNodeType.TIMER_COUNTDOWN.id) {
+                val toneId = when (formInputs["soundHook"]) {
+                    "calm_bell" -> "tone_tibetan_bowl"
+                    "soft_chime" -> "tone_ember_chime"
+                    "gentle_gong" -> "tone_breath_bell"
+                    else -> null
+                }
+                if (toneId != null) {
+                    val tone = PluginAppearanceAndMediaEngine.BUILTIN_AUDIO_PACK.tones
+                        .firstOrNull { it.toneId == toneId }
+                    if (tone != null) {
+                        PluginAppearanceAndMediaEngine.previewAudioToneSafe(tone)
+                    }
+                }
+            }
             val msg = when {
                 result.status == "duplicate" -> "Already saved"
                 node?.type == PluginNodeType.DELETE_RECORD.id -> "Deleted from plugin storage"

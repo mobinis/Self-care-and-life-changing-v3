@@ -41,6 +41,7 @@ interface PluginDeclarativeRendererProps {
   ) => void;
   onStageHostCommand?: (cmd: PluginHostCommandTrigger) => void;
   compact?: boolean;
+  resetToken?: number;
 }
 
 function themeCardClass(themeToken?: string): string {
@@ -64,6 +65,7 @@ export const PluginDeclarativeRenderer: React.FC<PluginDeclarativeRendererProps>
   onExecuteAction,
   onStageHostCommand,
   compact = false,
+  resetToken = 0,
 }) => {
   const [formValues, setFormValues] = useState<Record<string, string>>(() => ({
     ...renderResult.resolvedVariables,
@@ -71,10 +73,12 @@ export const PluginDeclarativeRenderer: React.FC<PluginDeclarativeRendererProps>
   const [selectedRecordId, setSelectedRecordId] = useState<string>('');
 
   const prevPluginIdRef = useRef(pluginId);
+  const prevResetTokenRef = useRef(resetToken);
 
   useEffect(() => {
-    if (prevPluginIdRef.current !== pluginId) {
+    if (prevPluginIdRef.current !== pluginId || prevResetTokenRef.current !== resetToken) {
       prevPluginIdRef.current = pluginId;
+      prevResetTokenRef.current = resetToken;
       setFormValues({ ...renderResult.resolvedVariables });
       return;
     }
@@ -82,7 +86,7 @@ export const PluginDeclarativeRenderer: React.FC<PluginDeclarativeRendererProps>
       ...renderResult.resolvedVariables,
       ...prev,
     }));
-  }, [pluginId, renderResult.resolvedVariables]);
+  }, [pluginId, resetToken, renderResult.resolvedVariables]);
 
   const allRecords = useMemo(
     () => Object.values(renderResult.recordCollections || {}).flat(),
@@ -138,6 +142,9 @@ export const PluginDeclarativeRenderer: React.FC<PluginDeclarativeRendererProps>
         selectedRecordId={selectedRecordId}
         onSelectRecord={setSelectedRecordId}
         wikiLinkIndex={renderResult.wikiLinkIndex ?? null}
+        activeRouteId={renderResult.activeRouteId}
+        resetToken={resetToken}
+        distillOutput={renderResult.resolvedVariables['distill_output'] ?? ''}
         onFieldChange={(key, val) => setFormValues((prev) => ({ ...prev, [key]: val }))}
         onExecute={(inputs, opts) => onExecuteAction(node.nodeId, inputs, opts)}
         onStageHostCommand={onStageHostCommand}
@@ -211,6 +218,9 @@ interface PluginNodeCardProps {
   selectedRecordId: string;
   onSelectRecord: (id: string) => void;
   wikiLinkIndex: PluginRenderResult['wikiLinkIndex'];
+  activeRouteId: string;
+  resetToken: number;
+  distillOutput: string;
   onFieldChange: (key: string, val: string) => void;
   onExecute: (inputs: Record<string, string>, options?: PluginActionOptions) => void;
   onStageHostCommand?: (cmd: PluginHostCommandTrigger) => void;
@@ -228,6 +238,9 @@ const PluginNodeCard: React.FC<PluginNodeCardProps> = ({
   selectedRecordId,
   onSelectRecord,
   wikiLinkIndex,
+  activeRouteId,
+  resetToken,
+  distillOutput,
   onFieldChange,
   onExecute,
   onStageHostCommand,
@@ -235,8 +248,14 @@ const PluginNodeCard: React.FC<PluginNodeCardProps> = ({
   children,
 }) => {
   const type = node.type;
+  const searchTargetVar = (node.targetVariable || 'search_query').trim() || 'search_query';
+  const clampedDebounceMs = Math.min(1000, Math.max(100, node.debounceMs ?? 300));
+
   const [confirmingDeleteId, setConfirmingDeleteId] = useState<string | null>(null);
-  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [searchQuery, setSearchQuery] = useState<string>(() => formValues[searchTargetVar] ?? '');
+  const [debouncedQuery, setDebouncedQuery] = useState<string>(
+    () => formValues[searchTargetVar] ?? ''
+  );
   const [searchPara, setSearchPara] = useState<string>('');
   const [favoritesOnly, setFavoritesOnly] = useState<boolean>(false);
   const [draftsOnly, setDraftsOnly] = useState<boolean>(false);
@@ -246,10 +265,57 @@ const PluginNodeCard: React.FC<PluginNodeCardProps> = ({
   const [secondsLeft, setSecondsLeft] = useState<number>(boundedMinutes * 60);
   const [timerRunning, setTimerRunning] = useState<boolean>(false);
 
+  const onFieldChangeRef = useRef(onFieldChange);
+  onFieldChangeRef.current = onFieldChange;
+  const onExecuteRef = useRef(onExecute);
+  onExecuteRef.current = onExecute;
+  const formValuesRef = useRef(formValues);
+  formValuesRef.current = formValues;
+  const prevSearchResetRef = useRef({ nodeId: node.nodeId, resetToken, targetVar: searchTargetVar });
+  const lastSyncedSearchRef = useRef<string>(debouncedQuery);
+  const timerCompletionFiredRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    if (
+      prevSearchResetRef.current.nodeId !== node.nodeId ||
+      prevSearchResetRef.current.resetToken !== resetToken ||
+      prevSearchResetRef.current.targetVar !== searchTargetVar
+    ) {
+      prevSearchResetRef.current = { nodeId: node.nodeId, resetToken, targetVar: searchTargetVar };
+      const initialQ = formValuesRef.current[searchTargetVar] ?? '';
+      setSearchQuery(initialQ);
+      setDebouncedQuery(initialQ);
+      lastSyncedSearchRef.current = initialQ;
+    }
+  }, [node.nodeId, resetToken, searchTargetVar]);
+
+  useEffect(() => {
+    if (type !== 'search_bar') return;
+    const handle = setTimeout(() => {
+      setDebouncedQuery(searchQuery);
+    }, clampedDebounceMs);
+    return () => clearTimeout(handle);
+  }, [type, searchQuery, clampedDebounceMs]);
+
+  useEffect(() => {
+    if (type !== 'search_bar') return;
+    if (debouncedQuery !== lastSyncedSearchRef.current) {
+      lastSyncedSearchRef.current = debouncedQuery;
+      onFieldChangeRef.current(searchTargetVar, debouncedQuery);
+    }
+  }, [type, debouncedQuery, searchTargetVar]);
+
   useEffect(() => {
     setSecondsLeft(boundedMinutes * 60);
     setTimerRunning(false);
-  }, [boundedMinutes, node.nodeId]);
+    timerCompletionFiredRef.current = false;
+  }, [boundedMinutes, node.nodeId, resetToken]);
+
+  useEffect(() => {
+    if (node.autoPause !== false) {
+      setTimerRunning(false);
+    }
+  }, [activeRouteId, node.autoPause]);
 
   useEffect(() => {
     if (!timerRunning || node.autoPause === false) return;
@@ -264,27 +330,31 @@ const PluginNodeCard: React.FC<PluginNodeCardProps> = ({
 
   useEffect(() => {
     if (!timerRunning) return;
+    timerCompletionFiredRef.current = false;
     const id = setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          setTimerRunning(false);
-          onExecute({
-            ...formValues,
-            ...(node.soundHook ? { soundHook: node.soundHook } : {}),
-          });
-          return 0;
-        }
-        return prev - 1;
-      });
+      setSecondsLeft((prev) => (prev <= 1 ? 0 : prev - 1));
     }, 1000);
     return () => clearInterval(id);
-  }, [timerRunning, node.soundHook]);
+  }, [timerRunning]);
+
+  useEffect(() => {
+    if (type !== 'timer_countdown') return;
+    if (timerRunning && secondsLeft === 0 && !timerCompletionFiredRef.current) {
+      timerCompletionFiredRef.current = true;
+      setTimerRunning(false);
+      onExecuteRef.current({
+        ...formValuesRef.current,
+        completed: 'true',
+        ...(node.soundHook ? { soundHook: node.soundHook } : {}),
+      });
+    }
+  }, [type, timerRunning, secondsLeft, node.soundHook]);
 
   const effectiveIncludeArchived = node.excludeArchived ? false : includeArchived;
   const searchResults = useMemo(() => {
     if (type !== 'search_bar') return [];
     return PluginTier2SearchEngine.searchRecords(allCollections, {
-      queryText: searchQuery,
+      queryText: debouncedQuery,
       collectionId: node.recordCollection || null,
       paraFilter: searchPara || null,
       favoritesOnly,
@@ -295,7 +365,7 @@ const PluginNodeCard: React.FC<PluginNodeCardProps> = ({
   }, [
     type,
     allCollections,
-    searchQuery,
+    debouncedQuery,
     node.recordCollection,
     searchPara,
     favoritesOnly,
@@ -310,6 +380,7 @@ const PluginNodeCard: React.FC<PluginNodeCardProps> = ({
     if (type !== 'distill_note' || !distillInputText.trim()) return null;
     return DeterministicRuleDistiller.distill(distillInputText);
   }, [type, distillInputText]);
+  const renderedDistillOutput = distillPreview?.structuredMarkdown || distillOutput;
 
   const deleteTargetRecord =
     records.find((r) => r.id === selectedRecordId) || records[0] || null;
@@ -638,6 +709,9 @@ const PluginNodeCard: React.FC<PluginNodeCardProps> = ({
             )}
           </div>
           <div className="flex flex-col gap-1.5">
+            <div className="text-[11px] font-mono text-[var(--ember-text)] tabular-nums">
+              {searchResults.length} matching entry(ies)
+            </div>
             {searchResults.length === 0 ? (
               <div className="text-[11px] text-[var(--text-2)] px-2.5 py-2 rounded-lg bg-[var(--surface)] border border-dashed border-[var(--line)]">
                 No matching local records.
@@ -669,7 +743,17 @@ const PluginNodeCard: React.FC<PluginNodeCardProps> = ({
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              onClick={() => setTimerRunning((r) => !r)}
+              onClick={() => {
+                if (timerRunning) {
+                  setTimerRunning(false);
+                } else {
+                  if (secondsLeft <= 0) {
+                    setSecondsLeft(boundedMinutes * 60);
+                  }
+                  timerCompletionFiredRef.current = false;
+                  setTimerRunning(true);
+                }
+              }}
               className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[var(--primary)] text-[var(--on-primary)] text-xs font-medium"
             >
               {timerRunning ? 'Pause' : secondsLeft === 0 ? 'Restart' : 'Start Timer'}
@@ -678,6 +762,7 @@ const PluginNodeCard: React.FC<PluginNodeCardProps> = ({
               type="button"
               onClick={() => {
                 setTimerRunning(false);
+                timerCompletionFiredRef.current = false;
                 setSecondsLeft(boundedMinutes * 60);
               }}
               className="min-h-[44px] px-3 py-2 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs font-medium text-[var(--text)]"
@@ -705,9 +790,9 @@ const PluginNodeCard: React.FC<PluginNodeCardProps> = ({
               className="px-3 py-2 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs text-[var(--text)]"
             />
           </label>
-          {distillPreview && (
+          {renderedDistillOutput && (
             <pre className="p-2.5 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-[11px] font-mono text-[var(--text)] whitespace-pre-wrap overflow-x-auto">
-              {distillPreview.structuredMarkdown}
+              {renderedDistillOutput}
             </pre>
           )}
           <button

@@ -159,6 +159,11 @@ private fun SanctuaryAppRoot(
     val showBackupHub by viewModel.showBackupHub.collectAsState()
     val screenTourTargetRoute by viewModel.screenTourTargetRoute.collectAsState()
     val crashReport by viewModel.crashReport.collectAsState()
+    val activeThemePack by viewModel.activeThemePack.collectAsState()
+    val activeFontPack by viewModel.activeFontPack.collectAsState()
+    val resolvedFontScale by viewModel.resolvedFontScale.collectAsState()
+    val resolvedMotionRuntime by viewModel.resolvedMotionRuntime.collectAsState()
+    val tier4ReducedMotion = resolvedMotionRuntime.effectiveDurationMs == 0
 
     val systemDark = isSystemInDarkTheme()
     val isDarkMode = prefs.isDarkMode ?: systemDark
@@ -204,7 +209,11 @@ private fun SanctuaryAppRoot(
     SelfCareHeroNativeTheme(
         isDarkMode = isDarkMode,
         themeSettings = appState.themePersonalization,
-        presetOverride = prefs.stylePreset
+        presetOverride = prefs.stylePreset,
+        tier4ThemePack = activeThemePack,
+        tier4FontPack = activeFontPack,
+        tier4FontScale = resolvedFontScale.toFloat(),
+        tier4ReducedMotion = tier4ReducedMotion
     ) {
         RecentsPrivacyEffect(hideInRecents = appState.pinLockEnabled && appState.pinHash.isNotBlank())
 
@@ -370,7 +379,11 @@ private fun SanctuaryAppRoot(
                             screenKey = "today",
                             themeSettings = appState.themePersonalization,
                             presetOverride = prefs.stylePreset,
-                            isDarkMode = isDarkMode
+                            isDarkMode = isDarkMode,
+                            tier4ThemePack = activeThemePack,
+                            tier4FontPack = activeFontPack,
+                            tier4FontScale = resolvedFontScale.toFloat(),
+                            tier4ReducedMotion = tier4ReducedMotion
                         ) {
                             TodayScreen(
                                 viewModel = viewModel,
@@ -384,7 +397,11 @@ private fun SanctuaryAppRoot(
                             screenKey = "reflect",
                             themeSettings = appState.themePersonalization,
                             presetOverride = prefs.stylePreset,
-                            isDarkMode = isDarkMode
+                            isDarkMode = isDarkMode,
+                            tier4ThemePack = activeThemePack,
+                            tier4FontPack = activeFontPack,
+                            tier4FontScale = resolvedFontScale.toFloat(),
+                            tier4ReducedMotion = tier4ReducedMotion
                         ) {
                             ReflectScreen(
                                 viewModel = viewModel,
@@ -406,7 +423,11 @@ private fun SanctuaryAppRoot(
                             screenKey = "timeblocking",
                             themeSettings = appState.themePersonalization,
                             presetOverride = prefs.stylePreset,
-                            isDarkMode = isDarkMode
+                            isDarkMode = isDarkMode,
+                            tier4ThemePack = activeThemePack,
+                            tier4FontPack = activeFontPack,
+                            tier4FontScale = resolvedFontScale.toFloat(),
+                            tier4ReducedMotion = tier4ReducedMotion
                         ) {
                             TimeBlockingScreen(
                                 viewModel = viewModel,
@@ -425,7 +446,11 @@ private fun SanctuaryAppRoot(
                             screenKey = growthOverrideKey,
                             themeSettings = appState.themePersonalization,
                             presetOverride = prefs.stylePreset,
-                            isDarkMode = isDarkMode
+                            isDarkMode = isDarkMode,
+                            tier4ThemePack = activeThemePack,
+                            tier4FontPack = activeFontPack,
+                            tier4FontScale = resolvedFontScale.toFloat(),
+                            tier4ReducedMotion = tier4ReducedMotion
                         ) {
                             GrowthScreen(
                                 viewModel = viewModel,
@@ -438,7 +463,11 @@ private fun SanctuaryAppRoot(
                             screenKey = "insights",
                             themeSettings = appState.themePersonalization,
                             presetOverride = prefs.stylePreset,
-                            isDarkMode = isDarkMode
+                            isDarkMode = isDarkMode,
+                            tier4ThemePack = activeThemePack,
+                            tier4FontPack = activeFontPack,
+                            tier4FontScale = resolvedFontScale.toFloat(),
+                            tier4ReducedMotion = tier4ReducedMotion
                         ) {
                             InsightsScreen(
                                 viewModel = viewModel,
@@ -454,7 +483,11 @@ private fun SanctuaryAppRoot(
                             screenKey = "settings",
                             themeSettings = appState.themePersonalization,
                             presetOverride = prefs.stylePreset,
-                            isDarkMode = isDarkMode
+                            isDarkMode = isDarkMode,
+                            tier4ThemePack = activeThemePack,
+                            tier4FontPack = activeFontPack,
+                            tier4FontScale = resolvedFontScale.toFloat(),
+                            tier4ReducedMotion = tier4ReducedMotion
                         ) {
                             SettingsScreen(
                                 viewModel = viewModel,

@@ -141,6 +141,8 @@ import {
   computeUpdatedLearnedItemFromRecall,
   computeUpdatedLearnStackFromRecall,
 } from '../utils/feynmanEngine';
+import { getSharedPluginStore } from '../plugins/pluginHostBridge';
+import { applyAppearancePackCssVariables } from '../plugins/pluginAppearanceEngine';
 
 export type NavigationTab = 'today' | 'timeblocking' | 'body' | 'workout' | 'growth' | 'systems' | 'mindmap' | 'reflect' | 'insights' | 'skills' | 'learn' | 'urge' | 'stats' | 'journal' | 'videos' | 'books' | 'studio' | 'settings' | 'things_learned' | 'plugins' | 'plugin_editor' | 'plugin_detail';
 
@@ -896,7 +898,25 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       root.style.setProperty('--ember', personalization.customAccentColor);
       body.style.setProperty('--ember', personalization.customAccentColor);
     }
-  }, [state.isDarkMode, state.themePersonalization]);
+
+    const appearanceSel = getSharedPluginStore().loadAppearanceSelection();
+    if (
+      appearanceSel.themePack ||
+      appearanceSel.fontPack ||
+      appearanceSel.motionPack ||
+      appearanceSel.reducedMotionEnabled
+    ) {
+      applyAppearancePackCssVariables({
+        themePack: appearanceSel.themePack ?? undefined,
+        fontPack: appearanceSel.fontPack ?? null,
+        motionPack: appearanceSel.motionPack ?? null,
+        isDarkTheme: isDark,
+        hostReducedMotion: Boolean(appearanceSel.reducedMotionEnabled),
+      });
+    } else {
+      body.dataset.reducedMotion = 'false';
+    }
+  }, [state.isDarkMode, state.themePersonalization, pluginRevision]);
 
   const showToast = useCallback((msg: string) => {
     if (toastTimerRef.current) {

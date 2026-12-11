@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Check, Sparkles, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { renderPluginDocument } from '../../plugins/pluginInterpreter';
@@ -42,8 +42,18 @@ export const PluginRunnerView: React.FC = () => {
       ? store.loadActivePackage(record.pluginId, hostProfile)
       : null;
 
+  useEffect(() => {
+    setPendingProposals(broker.listPendingProposals());
+  }, [broker, pluginRevision, record?.pluginId]);
+
+  const scopedProposals = useMemo(
+    () => (record ? pendingProposals.filter((p) => p.pluginId === record.pluginId) : []),
+    [pendingProposals, record]
+  );
+
   const refreshProposals = () => {
     setPendingProposals(broker.listPendingProposals());
+    notifyPluginsChanged();
   };
 
   const handleExecutePluginAction = (
@@ -62,8 +72,17 @@ export const PluginRunnerView: React.FC = () => {
       cancelled: options?.cancelled,
       hostProfile,
     });
+    const targetNode = loaded?.ok
+      ? loaded.bundle.document.nodes.find((n) => n.nodeId === nodeId)
+      : undefined;
     notifyPluginsChanged();
-    soundManager.playChime(res.ok ? 'success' : 'click');
+    if (targetNode?.type === 'timer_countdown') {
+      if (res.ok) {
+        soundManager.playPluginTimerCue(inputs.soundHook);
+      }
+    } else {
+      soundManager.playChime(res.ok ? 'success' : 'click');
+    }
     showToast(res.reason);
   };
 
@@ -153,7 +172,7 @@ export const PluginRunnerView: React.FC = () => {
           </button>
         </div>
 
-        {pendingProposals.map((prop) => (
+        {scopedProposals.map((prop) => (
           <div
             key={prop.proposalId}
             role="region"

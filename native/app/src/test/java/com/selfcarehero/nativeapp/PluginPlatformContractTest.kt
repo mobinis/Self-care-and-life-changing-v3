@@ -3596,6 +3596,28 @@ class PluginPlatformContractTest {
         assertTrue(renderedOnDistill.ok)
         assertTrue(renderedOnDistill.visibleNodes.any { it.node.type == PluginNodeType.DISTILL_NOTE.id })
         assertFalse(renderedOnDistill.visibleNodes.any { it.node.routeId == "main" })
+
+        val distillNodeId = doc.nodes.first { it.type == PluginNodeType.DISTILL_NOTE.id }.nodeId
+        val distillRes = PluginInterpreter.executeAction(
+            manifest = manifest,
+            document = doc,
+            currentState = navResult.nextState,
+            approvedCapabilities = caps,
+            nodeId = distillNodeId,
+            formInputs = mapOf("source_text" to "# Calm Check\n- Deep exhale\n[[Evening Calm]]"),
+            context = PluginActionExecutionContext(
+                pluginId = manifest.pluginId,
+                installationId = "inst_p5",
+                schemaVersion = 1,
+                capabilityName = PluginCapability.PLUGIN_LOCAL_COMPUTATION.id,
+                correlationId = "p5_distill_1",
+                nowEpochMs = 1_765_600_005_000L
+            )
+        )
+        assertEquals("applied", distillRes.status)
+        val reRendered = PluginInterpreter.render(manifest, doc, distillRes.nextState, caps)
+        assertTrue(reRendered.resolvedVariables["distill_output"].orEmpty().contains("Evening Calm"))
+        assertEquals(DeterministicRuleDistiller.NON_AI_NOTICE, reRendered.resolvedVariables["distill_notice"])
     }
 
     // 86. Phase 6 Redacted Projections & Declarative Token Substitution
@@ -3735,7 +3757,7 @@ class PluginPlatformContractTest {
                 targetSlots = listOf(PluginSlotId.SETTINGS_SECTION.id),
                 manifestExtraCapabilities = listOf(
                     PluginCapability.PLUGIN_APPEARANCE_THEME_PACK.id,
-                    PluginCapability.PLUGIN_WATCH_COMPANION_PREVIEW.id
+                    PluginCapability.PLUGIN_APPEARANCE_WATCH_CATALOG.id
                 )
             )
             draft = draft.copy(
@@ -3764,8 +3786,8 @@ class PluginPlatformContractTest {
             assertTrue("Phase 7 appearance package must validate: ${valRep.issues}", valRep.valid)
             store.activateStagedPlugin(
                 pluginId = draft.pluginId,
-                version = "1.0.0",
-                versionCode = 1,
+                stagedVersion = "1.0.0",
+                stagedVersionCode = 1,
                 approvedCapabilities = valRep.manifest!!.requestedCapabilities
             ).getOrThrow()
 
@@ -3811,7 +3833,9 @@ class PluginPlatformContractTest {
             "screens/TimeBlockingScreen.kt",
             "screens/GrowthScreen.kt",
             "screens/InsightsScreen.kt",
-            "screens/SettingsScreen.kt"
+            "screens/SettingsScreen.kt",
+            "theme/ThemePresets.kt",
+            "theme/Theme.kt"
         )
         for (rel in files) {
             val src = File(nativeUiRoot, rel).readText()
@@ -3825,5 +3849,44 @@ class PluginPlatformContractTest {
         assertTrue(File(nativeUiRoot, "screens/GrowthScreen.kt").readText().contains("PluginSlotId.SYSTEMS_SPECIALIST_HUB.id"))
         assertTrue(File(nativeUiRoot, "screens/InsightsScreen.kt").readText().contains("PluginSlotId.INSIGHTS_TOOL.id"))
         assertTrue(File(nativeUiRoot, "screens/SettingsScreen.kt").readText().contains("PluginSlotId.SETTINGS_SECTION.id"))
+    }
+
+    // 90. Phase 8 Native Tier-4 Runtime Wiring & 2.0x Accessibility Font Scaling
+    @Test
+    fun `90 phase 8 wires tier4 appearance runtime into compose theme at 2_0x scale and reduced motion`() {
+        val nativeSrcRoot = File(resolveNativeAppDir(), "src/main/java/com/selfcarehero/nativeapp")
+        val mainActivitySrc = File(nativeSrcRoot, "MainActivity.kt").readText()
+        assertTrue(mainActivitySrc.contains("tier4ThemePack = activeThemePack"))
+        assertTrue(mainActivitySrc.contains("tier4FontPack = activeFontPack"))
+        assertTrue(mainActivitySrc.contains("tier4FontScale = resolvedFontScale.toFloat()"))
+        assertTrue(mainActivitySrc.contains("tier4ReducedMotion = tier4ReducedMotion"))
+
+        val sagePack = PluginAppearanceAndMediaEngine.BUILTIN_THEME_PACKS[1]
+        val editorialFont = PluginAppearanceAndMediaEngine.BUILTIN_FONT_PACKS[1]
+        val styleConfig = com.selfcarehero.nativeapp.ui.theme.buildStyleConfig(
+            settings = null,
+            presetOverride = null,
+            isDark = false,
+            tier4ThemePack = sagePack,
+            tier4FontPack = editorialFont,
+            tier4FontScale = 2.0f,
+            tier4ReducedMotion = true
+        )
+        assertEquals(2.0f, styleConfig.fontScaleFactor, 0.01f)
+        assertTrue(styleConfig.reducedMotion)
+        assertEquals("editorial_serif", styleConfig.fontFamilyPreset)
+        assertEquals(com.selfcarehero.nativeapp.ui.theme.parseHexColorOrNull(sagePack.light.bg), styleConfig.bg)
+
+        val darkConfig = com.selfcarehero.nativeapp.ui.theme.buildStyleConfig(
+            settings = null,
+            presetOverride = null,
+            isDark = true,
+            tier4ThemePack = sagePack,
+            tier4FontPack = editorialFont,
+            tier4FontScale = 1.75f,
+            tier4ReducedMotion = false
+        )
+        assertTrue(darkConfig.isDark)
+        assertEquals(com.selfcarehero.nativeapp.ui.theme.parseHexColorOrNull(sagePack.dark.bg), darkConfig.bg)
     }
 }
