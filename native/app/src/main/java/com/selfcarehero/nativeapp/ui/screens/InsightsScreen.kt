@@ -77,9 +77,11 @@ import com.selfcarehero.nativeapp.domain.LifeSystemEngine
 import com.selfcarehero.nativeapp.domain.TargetProjection
 import com.selfcarehero.nativeapp.domain.UnifiedHeatmapDay
 import com.selfcarehero.nativeapp.domain.XpAndStreakEngine
+import com.selfcarehero.nativeapp.plugins.PluginSlotId
 import com.selfcarehero.nativeapp.ui.GrowthHub
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
+import com.selfcarehero.nativeapp.ui.components.BoundIsolatedHostSlotSection
 import com.selfcarehero.nativeapp.ui.components.CairnCard
 import com.selfcarehero.nativeapp.ui.components.CairnIcons
 import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
@@ -142,6 +144,7 @@ fun InsightsScreen(
     val style = LocalSanctuaryStyle.current
     val appState by viewModel.appState.collectAsState()
     val alarmsInRoom by viewModel.alarms.collectAsState()
+    val insightsSlotContributions by viewModel.insightsSlotContributions.collectAsState()
     val progression = remember(appState.ev) { XpAndStreakEngine.computeProgression(appState.ev) }
 
     var subTab by rememberSaveable { mutableStateOf("radar") } // radar | matrix | analytics | alarms | themes | backups
@@ -1197,6 +1200,16 @@ fun InsightsScreen(
                     DataSafeguardsPanel(viewModel = viewModel)
                 }
             }
+        }
+
+        // Phase 6 Tier-3 Error-Isolated Insights Tool Slot
+        item(key = "insights_plugin_slot") {
+            BoundIsolatedHostSlotSection(
+                slotId = PluginSlotId.INSIGHTS_TOOL.id,
+                contributions = insightsSlotContributions,
+                viewModel = viewModel,
+                onNavigate = onNavigate
+            )
         }
     }
 }

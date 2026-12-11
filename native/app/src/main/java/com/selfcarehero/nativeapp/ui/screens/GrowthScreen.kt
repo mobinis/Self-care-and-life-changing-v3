@@ -78,9 +78,11 @@ import com.selfcarehero.nativeapp.domain.RoadmapGoal
 import com.selfcarehero.nativeapp.domain.SpacedRepetitionEngine
 import com.selfcarehero.nativeapp.domain.TransformationDomain
 import com.selfcarehero.nativeapp.domain.XpAndStreakEngine
+import com.selfcarehero.nativeapp.plugins.PluginSlotId
 import com.selfcarehero.nativeapp.ui.GrowthHub
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
+import com.selfcarehero.nativeapp.ui.components.BoundIsolatedHostSlotSection
 import com.selfcarehero.nativeapp.ui.components.CairnCard
 import com.selfcarehero.nativeapp.ui.components.CairnIcons
 import com.selfcarehero.nativeapp.ui.components.CairnKickerHeader
@@ -106,6 +108,8 @@ fun GrowthScreen(
 ) {
     val style = LocalSanctuaryStyle.current
     val appState by viewModel.appState.collectAsState()
+    val systemsSlotContributions by viewModel.systemsSlotContributions.collectAsState()
+    val growthSlotContributions by viewModel.growthSlotContributions.collectAsState()
     val selectedHub by viewModel.selectedGrowthHub.collectAsState()
     val isStateLoading by viewModel.isStateLoading.collectAsState()
     val stateLoadError by viewModel.stateLoadError.collectAsState()
@@ -336,6 +340,25 @@ fun GrowthScreen(
                 GrowthHub.LIBRARY -> LibraryBooksAndVideosHubSection(appState = appState, viewModel = viewModel)
                 GrowthHub.EXPLORATION -> ExplorationsHubSection(appState = appState, viewModel = viewModel)
                 GrowthHub.COMPOUNDING -> CompoundingHubSection(appState = appState, viewModel = viewModel)
+            }
+        }
+
+        // 4. Phase 6 Tier-3 Error-Isolated Growth & Systems Contribution Slots
+        item(key = "growth_plugin_slot") {
+            if (selectedHub == GrowthHub.SYSTEMS) {
+                BoundIsolatedHostSlotSection(
+                    slotId = PluginSlotId.SYSTEMS_SPECIALIST_HUB.id,
+                    contributions = systemsSlotContributions,
+                    viewModel = viewModel,
+                    onNavigate = onNavigate
+                )
+            } else {
+                BoundIsolatedHostSlotSection(
+                    slotId = PluginSlotId.GROWTH_HUB.id,
+                    contributions = growthSlotContributions,
+                    viewModel = viewModel,
+                    onNavigate = onNavigate
+                )
             }
         }
     }

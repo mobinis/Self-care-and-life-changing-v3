@@ -286,11 +286,13 @@ describe('Phase 2 & Phase 3 Guided Visual Builder + Native Static Parity', () =>
     );
   });
 
-  it('4. Web PluginsWorkspaceView renders 3-step guided flow & respects UI hygiene constraints', () => {
-    const tsx = fs.readFileSync(
-      path.join(ROOT, 'src/components/plugins/PluginsWorkspaceView.tsx'),
-      'utf8'
-    );
+  it('4. Web Plugins UI modules render 3-step guided flow & respect UI hygiene constraints', () => {
+    const pluginUiDir = path.join(ROOT, 'src/components/plugins');
+    const tsxFiles = fs
+      .readdirSync(pluginUiDir)
+      .filter((f) => f.endsWith('.tsx'))
+      .map((f) => fs.readFileSync(path.join(pluginUiDir, f), 'utf8'));
+    const tsx = tsxFiles.join('\n');
     for (const marker of [
       '1. Pick Template & Name',
       '2. Design & Preview',
@@ -302,9 +304,9 @@ describe('Phase 2 & Phase 3 Guided Visual Builder + Native Static Parity', () =>
       'min-h-[44px]',
       'tabular-nums',
     ]) {
-      assert.ok(tsx.includes(marker), `PluginsWorkspaceView.tsx missing "${marker}"`);
+      assert.ok(tsx.includes(marker), `src/components/plugins/*.tsx missing "${marker}"`);
     }
-    assert.match(tsx, /Install &(?:amp;)? Open Add-On/, 'PluginsWorkspaceView.tsx missing Install & Open Add-On CTA');
+    assert.match(tsx, /Install &(?:amp;)? Open Add-On/, 'src/components/plugins/*.tsx missing Install & Open Add-On CTA');
 
     for (const banned of [
       'bg-gradient-',
@@ -316,7 +318,7 @@ describe('Phase 2 & Phase 3 Guided Visual Builder + Native Static Parity', () =>
       'border-l-4',
       'font-black',
     ]) {
-      assert.ok(!tsx.includes(banned), `PluginsWorkspaceView.tsx contains prohibited class "${banned}"`);
+      assert.ok(!tsx.includes(banned), `src/components/plugins/*.tsx contains prohibited class "${banned}"`);
     }
   });
 
@@ -388,7 +390,7 @@ describe('Phase 2 & Phase 3 Guided Visual Builder + Native Static Parity', () =>
       path.join(ROOT, 'native/app/src/main/java/com/selfcarehero/nativeapp/plugins/PluginExportContext.kt'),
       'utf8'
     );
-    assert.ok(contractsKt.includes('UNAVAILABLE IN PREVIEW'), 'Must preserve previewSupport contract string');
+    assert.ok(contractsKt.includes('Offline Studio Preview'), 'Must preserve previewSupport contract string');
     assert.ok(exportContextKt.includes('NOT SUPPORTED'), 'Must preserve unsupported tier marker in PluginExportContext.kt');
 
     // Native guided UI screen parity + token hygiene

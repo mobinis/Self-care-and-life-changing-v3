@@ -428,11 +428,13 @@ describe('Phase 4 Full Drag-and-Drop + Accessible Outline Parity + History/Autos
     assert.equal(store.listDraftCheckpoints(baseDraft.draftId).length, 0);
   });
 
-  it('4. Verifies Web PluginsWorkspaceView & Native Kotlin Phase 4 parity, Ink & Ember hygiene, and contract tests #80-#82', () => {
-    const webTsx = fs.readFileSync(
-      path.join(ROOT, 'src/components/plugins/PluginsWorkspaceView.tsx'),
-      'utf8'
-    );
+  it('4. Verifies Web Plugins UI modules & Native Kotlin Phase 4 parity, Ink & Ember hygiene, and contract tests #80-#82', () => {
+    const pluginUiDir = path.join(ROOT, 'src/components/plugins');
+    const webTsx = fs
+      .readdirSync(pluginUiDir)
+      .filter((f) => f.endsWith('.tsx'))
+      .map((f) => fs.readFileSync(path.join(pluginUiDir, f), 'utf8'))
+      .join('\n');
     for (const marker of [
       'Drag &amp; Drop',
       'Outline List',
@@ -446,7 +448,7 @@ describe('Phase 4 Full Drag-and-Drop + Accessible Outline Parity + History/Autos
       'Restore Autosaved',
       'Confirm Delete',
     ]) {
-      assert.ok(webTsx.includes(marker), `PluginsWorkspaceView.tsx missing Phase 4 marker "${marker}"`);
+      assert.ok(webTsx.includes(marker), `src/components/plugins/*.tsx missing Phase 4 marker "${marker}"`);
     }
     for (const banned of [
       'bg-gradient-',
@@ -458,7 +460,7 @@ describe('Phase 4 Full Drag-and-Drop + Accessible Outline Parity + History/Autos
       'border-l-4',
       'font-black',
     ]) {
-      assert.ok(!webTsx.includes(banned), `PluginsWorkspaceView.tsx contains banned class "${banned}"`);
+      assert.ok(!webTsx.includes(banned), `src/components/plugins/*.tsx contains banned class "${banned}"`);
     }
 
     const schemaKt = fs.readFileSync(

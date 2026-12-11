@@ -71,7 +71,10 @@ import com.selfcarehero.nativeapp.domain.NativeBuildIdentity
 import com.selfcarehero.nativeapp.domain.PinAttemptLimiter
 import com.selfcarehero.nativeapp.domain.PinLockoutState
 import com.selfcarehero.nativeapp.domain.XpAndStreakEngine
+import com.selfcarehero.nativeapp.plugins.PluginSlotId
+import com.selfcarehero.nativeapp.ui.SanctuaryRoute
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
+import com.selfcarehero.nativeapp.ui.components.BoundIsolatedHostSlotSection
 import com.selfcarehero.nativeapp.ui.components.CairnCard
 import com.selfcarehero.nativeapp.ui.components.CairnIcons
 import com.selfcarehero.nativeapp.ui.components.CairnMark
@@ -133,7 +136,8 @@ fun SettingsScreen(
     isDarkMode: Boolean,
     modifier: Modifier = Modifier,
     onOpenAlarmHealth: () -> Unit = {},
-    onOpenPlugins: () -> Unit = {}
+    onOpenPlugins: () -> Unit = {},
+    onNavigate: (SanctuaryRoute) -> Unit = {}
 ) {
     val style = LocalSanctuaryStyle.current
     val scope = rememberCoroutineScope()
@@ -150,6 +154,12 @@ fun SettingsScreen(
     val lastProbeOutput by viewModel.lastProbeOutput.collectAsState()
     val alarmEvents by viewModel.alarmEvents.collectAsState()
     val crashReport by viewModel.crashReport.collectAsState()
+    val activeThemePack by viewModel.activeThemePack.collectAsState()
+    val activeFontPack by viewModel.activeFontPack.collectAsState()
+    val resolvedFontScale by viewModel.resolvedFontScale.collectAsState()
+    val resolvedMotionRuntime by viewModel.resolvedMotionRuntime.collectAsState()
+    val lastThemeAuditReport by viewModel.lastThemeAuditReport.collectAsState()
+    val settingsSlotContributions by viewModel.settingsSlotContributions.collectAsState()
     val progression = remember(appState.ev) { XpAndStreakEngine.computeProgression(appState.ev) }
 
     var subTab by rememberSaveable { mutableStateOf("profile") } // profile | resilience | appearance | notifications | data | about | selftest
@@ -571,6 +581,72 @@ fun SettingsScreen(
                         isDarkMode = isDarkMode
                     )
                 }
+                item(key = "settings_appearance_tier4_bridge") {
+                    SanctuarySectionCard(
+                        title = "TIER-4 APPEARANCE & MEDIA STUDIO",
+                        actionLabel = "Open Studio",
+                        onAction = {
+                            viewModel.openAppearanceStudio()
+                            onOpenPlugins()
+                        }
+                    ) {
+                        Text(
+                            text = "Discover plugin-installed theme packs, WCAG AA contrast audits, typography scales, non-alarm meditation audio cues, and Watch dial previews.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = style.text2
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            CairnSunkenBox(modifier = Modifier.weight(1f), contentPadding = PaddingValues(10.dp)) {
+                                Text("Theme Pack", style = MaterialTheme.typography.labelSmall, color = style.text2)
+                                Text(
+                                    text = activeThemePack.name,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = style.text,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = if (lastThemeAuditReport?.passedWcagAa != false) "WCAG AA Verified" else "Rollback Active",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = style.ok
+                                )
+                            }
+                            CairnSunkenBox(modifier = Modifier.weight(1f), contentPadding = PaddingValues(10.dp)) {
+                                Text("Font & Scale", style = MaterialTheme.typography.labelSmall, color = style.text2)
+                                Text(
+                                    text = activeFontPack.name,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = style.text,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = String.format("%.2fx · %s", resolvedFontScale, resolvedMotionRuntime.packName),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                                    color = style.emberText,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                        CairnPrimaryButton(
+                            onClick = {
+                                viewModel.openAppearanceStudio()
+                                onOpenPlugins()
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(CairnIcons.Palette, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Open Appearance & Media Studio")
+                        }
+                    }
+                }
             }
 
             // SUB-TAB 4: ALARMS & NATIVE RELIABILITY
@@ -886,6 +962,16 @@ fun SettingsScreen(
                 recentEvents = alarmEvents,
                 crashReport = crashReport,
                 onDismissCrashReport = { viewModel.dismissCrashReport() }
+            )
+        }
+
+        // Phase 6 Tier-3 Error-Isolated Settings Slot
+        item(key = "settings_plugin_slot") {
+            BoundIsolatedHostSlotSection(
+                slotId = PluginSlotId.SETTINGS_SECTION.id,
+                contributions = settingsSlotContributions,
+                viewModel = viewModel,
+                onNavigate = onNavigate
             )
         }
     }

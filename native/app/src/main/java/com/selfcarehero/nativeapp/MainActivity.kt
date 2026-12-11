@@ -408,7 +408,10 @@ private fun SanctuaryAppRoot(
                             presetOverride = prefs.stylePreset,
                             isDarkMode = isDarkMode
                         ) {
-                            TimeBlockingScreen(viewModel = viewModel)
+                            TimeBlockingScreen(
+                                viewModel = viewModel,
+                                onNavigate = { route -> navigateTo(route) }
+                            )
                         }
                     }
                     composable(SanctuaryRoute.GROWTH.route) {
@@ -460,7 +463,8 @@ private fun SanctuaryAppRoot(
                                     viewModel.selectRemindersSubTab("health")
                                     navigateTo(SanctuaryRoute.REMINDERS)
                                 },
-                                onOpenPlugins = { navigateTo(SanctuaryRoute.PLUGINS) }
+                                onOpenPlugins = { navigateTo(SanctuaryRoute.PLUGINS) },
+                                onNavigate = { route -> navigateTo(route) }
                             )
                         }
                     }

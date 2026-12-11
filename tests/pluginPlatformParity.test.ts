@@ -119,12 +119,33 @@ describe('Phase 1 Native-Aligned Plugin Platform & Visual Builder Contract Parit
     assert.deepEqual(profile.quotas, nativeHostProfileDoc.quotas);
     assert.deepEqual(profile.lifecycleStates, nativeHostProfileDoc.lifecycleStates);
     assert.deepEqual(profile.allowedThemeTokens, nativeHostProfileDoc.allowedThemeTokens);
-    assert.deepEqual([...APPROVED_PLUGIN_SLOTS], ['approved.plugin.detail']);
+    assert.deepEqual([...APPROVED_PLUGIN_SLOTS], [
+      'approved.plugin.detail',
+      'home.card',
+      'quick.action',
+      'growth.hub',
+      'systems.specialist_hub',
+      'insights.tool',
+      'time_block.companion',
+      'settings.section',
+      'search.provider',
+    ]);
     assert.deepEqual([...ALLOWED_PLUGIN_CAPABILITIES], [
       'plugin.metadata',
       'plugin.storage',
       'plugin.themeTokens',
       'plugin.localComputation',
+      'plugin.slot.contribute',
+      'plugin.projection.todaySummary',
+      'plugin.projection.timeBlockSummary',
+      'plugin.command.queueSuggestion',
+      'plugin.command.openHostRoute',
+      'plugin.appearance.themePack',
+      'plugin.appearance.fontPack',
+      'plugin.appearance.motionPack',
+      'plugin.media.audioPack',
+      'plugin.media.ringtoneCatalog',
+      'plugin.appearance.watchCatalog',
     ]);
     assert.equal(Object.keys(PLUGIN_NODE_TYPE_LABELS).length, 13);
     assert.equal(ALLOWED_VALUE_TYPES.length, 7);
@@ -893,8 +914,8 @@ describe('Phase 1 Native-Aligned Plugin Platform & Visual Builder Contract Parit
     assert.equal(storeAfterRestart.scanOrphanedData().length, 0);
   });
 
-  it('7. Visual Builder supports all 5 starter templates, 12 palette blocks, reorder/duplicate/undo/redo, simulation presets, and ZIP roundtrip', () => {
-    assert.equal(STARTER_TEMPLATES.length, 5);
+  it('7. Visual Builder supports all 7 starter templates, 12 palette blocks, reorder/duplicate/undo/redo, simulation presets, and ZIP roundtrip', () => {
+    assert.equal(STARTER_TEMPLATES.length, 7);
     assert.equal(PALETTE_ITEMS.length, 12);
 
     let session = startEditorSession(
@@ -963,11 +984,16 @@ describe('Phase 1 Native-Aligned Plugin Platform & Visual Builder Contract Parit
       assert.ok(resolveScreenMeta(tab).title.length > 0);
     }
 
-    const uiFiles = [
+    const interactiveUiFiles = [
       'src/components/plugins/PluginDeclarativeRenderer.tsx',
-      'src/components/plugins/PluginsWorkspaceView.tsx',
+      'src/components/plugins/PluginStudioView.tsx',
+      'src/components/plugins/PluginBuilderView.tsx',
+      'src/components/plugins/PluginBuilderAppearanceTab.tsx',
+      'src/components/plugins/PluginRunnerView.tsx',
+      'src/components/plugins/AppearanceMediaStudioPanel.tsx',
+      'src/components/plugins/IsolatedPluginSlotSection.tsx',
     ];
-    for (const rel of uiFiles) {
+    for (const rel of ['src/components/plugins/PluginsWorkspaceView.tsx', ...interactiveUiFiles]) {
       const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
       assert.equal(/bg-gradient-/.test(src), false, `${rel} must not use bg-gradient-`);
       assert.equal(/backdrop-blur/.test(src), false, `${rel} must not use backdrop-blur`);
@@ -978,6 +1004,10 @@ describe('Phase 1 Native-Aligned Plugin Platform & Visual Builder Contract Parit
       );
       assert.equal(/\bborder-l-[24]\b/.test(src), false, `${rel} must not use border-l-2/border-l-4`);
       assert.equal(/\bfont-black\b/.test(src), false, `${rel} must not use font-black`);
+      assert.equal(/\btext-white\b/.test(src), false, `${rel} must not use raw text-white`);
+    }
+    for (const rel of interactiveUiFiles) {
+      const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
       assert.ok(/min-h-\[44px\]/.test(src), `${rel} must have >=44px touch targets`);
       assert.ok(src.includes('tabular-nums'), `${rel} must use tabular-nums`);
     }

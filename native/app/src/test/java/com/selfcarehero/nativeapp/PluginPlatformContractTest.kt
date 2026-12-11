@@ -3597,4 +3597,233 @@ class PluginPlatformContractTest {
         assertTrue(renderedOnDistill.visibleNodes.any { it.node.type == PluginNodeType.DISTILL_NOTE.id })
         assertFalse(renderedOnDistill.visibleNodes.any { it.node.routeId == "main" })
     }
+
+    // 86. Phase 6 Redacted Projections & Declarative Token Substitution
+    @Test
+    fun `86 phase 6 applyRedactedProjectionsToRenderResult enforces capability gating and substitutes host summary tokens`() {
+        var draft = PluginVisualEditorEngine.createDefaultDraft(
+            draftId = "draft_phase6_proj",
+            pluginId = "org.cairn.phase6-proj",
+            displayName = "Today Projection Card"
+        )
+        draft = draft.copy(
+            targetSlots = listOf(PluginSlotId.HOME_CARD.id),
+            document = draft.document.copy(
+                nodes = listOf(
+                    PluginNodeDef(
+                        nodeId = "n_summary",
+                        type = PluginNodeType.CARD.id,
+                        title = "Habits {{host.today.completedCount}}/{{host.today.totalCount}}",
+                        body = "Next focus: {{host.timeblock.nextWindow}} ({{host.today.energyMode}})",
+                        capabilityRequired = PluginCapability.PLUGIN_METADATA.id,
+                        hostCommand = PluginHostCommandTrigger(
+                            label = "Recover {{host.today.overdueCount}} overdue",
+                            commandType = "queue_suggestion",
+                            title = "Recover {{host.today.overdueCount}} blocks",
+                            summary = "Optional Quick-Add draft from redacted summary",
+                            suggestionKind = "timeblock",
+                            suggestionDurationMin = 20
+                        )
+                    )
+                )
+            )
+        )
+        val (manifest, doc) = PluginVisualEditorEngine.compileDraftToManifestAndDoc(draft)
+        val rawRender = PluginInterpreter.render(
+            manifest = manifest,
+            document = doc,
+            instanceState = PluginInstanceState(manifest.pluginId, "inst_p6"),
+            approvedCapabilities = setOf(PluginCapability.PLUGIN_METADATA.id)
+        )
+        val redacted = PluginHostContributionsEngine.applyRedactedProjectionsToRenderResult(
+            renderResult = rawRender,
+            approvedCapabilities = setOf(PluginCapability.PLUGIN_METADATA.id),
+            todayProj = PluginHostContributionsEngine.PREVIEW_TODAY_PROJECTION,
+            timeBlockProj = PluginHostContributionsEngine.PREVIEW_TIME_BLOCK_PROJECTION
+        )
+        assertTrue(redacted.visibleNodes[0].resolvedTitle.contains("[Projection redacted: permission not granted]"))
+        assertTrue(redacted.visibleNodes[0].node.hostCommand!!.label.contains("[Projection redacted: permission not granted]"))
+
+        val granted = PluginHostContributionsEngine.applyRedactedProjectionsToRenderResult(
+            renderResult = rawRender,
+            approvedCapabilities = setOf(
+                PluginCapability.PLUGIN_METADATA.id,
+                PluginCapability.PLUGIN_PROJECTION_TODAY_SUMMARY.id,
+                PluginCapability.PLUGIN_PROJECTION_TIME_BLOCK_SUMMARY.id
+            ),
+            todayProj = PluginHostContributionsEngine.PREVIEW_TODAY_PROJECTION,
+            timeBlockProj = PluginHostContributionsEngine.PREVIEW_TIME_BLOCK_PROJECTION
+        )
+        assertEquals("Habits 3/5", granted.visibleNodes[0].resolvedTitle)
+        assertTrue(granted.visibleNodes[0].resolvedBody.contains("Standard"))
+        assertEquals("Recover 0 overdue", granted.visibleNodes[0].node.hostCommand!!.label)
+    }
+
+    // 87. Phase 6 HostCommandBroker & Slot Contribution Budgets
+    @Test
+    fun `87 phase 6 host command broker enforces protected blocks rate limit and confirmation plus slot node caps`() {
+        val broker = HostCommandBroker()
+        val caps = listOf(
+            PluginCapability.PLUGIN_COMMAND_QUEUE_SUGGESTION.id,
+            PluginCapability.PLUGIN_COMMAND_OPEN_HOST_ROUTE.id
+        )
+
+        val blocked = broker.stageCommandProposal(
+            pluginId = "org.cairn.broker",
+            approvedCapabilities = caps,
+            commandType = "queue_suggestion",
+            title = "Edit AlarmManager",
+            summary = "Unsafe alarm override",
+            nowEpochMs = 1_000L
+        )
+        assertFalse(blocked.ok)
+        assertEquals("rejected", blocked.status)
+
+        val badRoute = broker.stageCommandProposal(
+            pluginId = "org.cairn.broker",
+            approvedCapabilities = caps,
+            commandType = "open_host_route",
+            title = "Jump to reminders",
+            summary = "Disallowed route",
+            targetRoute = "reminders",
+            nowEpochMs = 1_500L
+        )
+        assertFalse(badRoute.ok)
+
+        for (i in 1..3) {
+            val okStage = broker.stageCommandProposal(
+                pluginId = "org.cairn.broker",
+                approvedCapabilities = caps,
+                commandType = "queue_suggestion",
+                title = "Focus step $i",
+                summary = "Optional Quick-Add draft",
+                suggestionKind = "timeblock",
+                suggestionDurationMin = 25,
+                nowEpochMs = 2_000L + i * 100L
+            )
+            assertTrue(okStage.ok)
+        }
+        val limited = broker.stageCommandProposal(
+            pluginId = "org.cairn.broker",
+            approvedCapabilities = caps,
+            commandType = "queue_suggestion",
+            title = "Overflow",
+            summary = "Should rate limit",
+            nowEpochMs = 3_000L
+        )
+        assertEquals("rate_limited", limited.status)
+
+        val first = broker.listPendingProposals().first()
+        val applied = broker.confirmProposal(first.proposalId, confirmed = true)
+        assertTrue(applied.ok)
+        assertEquals("timeblock", applied.proposal?.suggestionKind)
+        assertEquals(25, applied.proposal?.suggestionDurationMin)
+    }
+
+    // 88. Phase 7 Dynamic Appearance Discovery, 10-Pair WCAG AA Audit & Watch Projection
+    @Test
+    fun `88 phase 7 discovers plugin appearance packs audits all 10 contrast pairs and formats watch projections`() {
+        val rootDir = Files.createTempDirectory("cairn_phase7_appearance_").toFile()
+        try {
+            val store = IsolatedPluginStore(rootDir)
+            var draft = PluginVisualEditorEngine.createDefaultDraft(
+                draftId = "draft_phase7_pack",
+                pluginId = "org.cairn.phase7-pack",
+                displayName = "Pine Mist Appearance"
+            ).copy(
+                tier = 4,
+                targetSlots = listOf(PluginSlotId.SETTINGS_SECTION.id),
+                manifestExtraCapabilities = listOf(
+                    PluginCapability.PLUGIN_APPEARANCE_THEME_PACK.id,
+                    PluginCapability.PLUGIN_WATCH_COMPANION_PREVIEW.id
+                )
+            )
+            draft = draft.copy(
+                document = draft.document.copy(
+                    appearancePack = PluginAppearancePackBundle(
+                        themePack = PluginAppearanceAndMediaEngine.BUILTIN_THEME_PACKS[1].copy(
+                            packId = "plugin_pine_mist",
+                            name = "Pine Mist Plugin Theme"
+                        ),
+                        watchCatalog = listOf(
+                            WatchDialPreset(
+                                dialId = "dial_plugin_calm",
+                                name = "Plugin Calm Ring",
+                                layout = "ring_focus",
+                                showsHabitRatio = true,
+                                showsNextBlockWindow = true,
+                                accentToken = "secondary",
+                                syncStatus = "PREVIEW_ONLY_NO_WEARABLE_SDK"
+                            )
+                        )
+                    )
+                )
+            )
+            val entries = PluginVisualEditorEngine.compileDraftToEntries(draft)
+            val valRep = store.stageAndValidatePackage(entries)
+            assertTrue("Phase 7 appearance package must validate: ${valRep.issues}", valRep.valid)
+            store.activateStagedPlugin(
+                pluginId = draft.pluginId,
+                version = "1.0.0",
+                versionCode = 1,
+                approvedCapabilities = valRep.manifest!!.requestedCapabilities
+            ).getOrThrow()
+
+            val catalog = PluginAppearanceAndMediaEngine.discoverInstalledAppearanceCatalog(store)
+            assertTrue(catalog.themePacks.any { it.pack.packId == "plugin_pine_mist" && it.sourcePluginId == draft.pluginId })
+            val pluginDial = catalog.watchDials.first { it.dial.dialId == "dial_plugin_calm" }
+            val watchSummary = PluginAppearanceAndMediaEngine.formatWatchDialProjectionSummary(
+                dial = pluginDial.dial,
+                todayProj = PluginHostContributionsEngine.PREVIEW_TODAY_PROJECTION,
+                timeBlockProj = PluginHostContributionsEngine.PREVIEW_TIME_BLOCK_PROJECTION
+            )
+            assertEquals("3/5 habits", watchSummary.primaryMetric)
+            assertEquals(60, watchSummary.progressPercent)
+
+            val goodAudit = PluginAppearanceAndMediaEngine.auditAndApplyThemePack(PluginAppearanceAndMediaEngine.BUILTIN_THEME_PACKS[1])
+            assertTrue(goodAudit.passedWcagAa)
+            assertEquals(10, goodAudit.checks.size)
+
+            val badTheme = PluginAppearanceAndMediaEngine.BUILTIN_THEME_PACKS[0].copy(
+                packId = "bad_contrast_test",
+                light = PluginAppearanceAndMediaEngine.BUILTIN_THEME_PACKS[0].light.copy(
+                    text = "#D8D8D8",
+                    bg = "#E2E2E2"
+                )
+            )
+            val badAudit = PluginAppearanceAndMediaEngine.auditAndApplyThemePack(badTheme)
+            assertFalse(badAudit.passedWcagAa)
+            assertTrue(badAudit.rolledBackToDefault)
+            assertEquals(PluginAppearanceAndMediaEngine.BUILTIN_THEME_PACKS[0].packId, badAudit.effectivePack.packId)
+        } finally {
+            rootDir.deleteRecursively()
+        }
+    }
+
+    // 89. Phase 6 & 7 Native Compose Host Slot Mounts & Raw Color Hygiene
+    @Test
+    fun `89 phase 6 and 7 native screens wire bound host slots and maintain zero raw colors`() {
+        val nativeUiRoot = File(resolveNativeAppDir(), "src/main/java/com/selfcarehero/nativeapp/ui")
+        val files = listOf(
+            "components/PluginHostAndAppearanceComponents.kt",
+            "screens/PluginsScreens.kt",
+            "screens/TodayScreen.kt",
+            "screens/TimeBlockingScreen.kt",
+            "screens/GrowthScreen.kt",
+            "screens/InsightsScreen.kt",
+            "screens/SettingsScreen.kt"
+        )
+        for (rel in files) {
+            val src = File(nativeUiRoot, rel).readText()
+            assertFalse("$rel contains raw Color.White", src.contains("Color.White"))
+            assertFalse("$rel contains raw Color.Black", src.contains("Color.Black"))
+            assertFalse("$rel contains raw Color(0x", src.contains("Color(0x"))
+            assertFalse("$rel contains FontWeight.Black", src.contains("FontWeight.Black"))
+        }
+        assertTrue(File(nativeUiRoot, "screens/TodayScreen.kt").readText().contains("BoundFederatedPluginSearchSection"))
+        assertTrue(File(nativeUiRoot, "screens/TimeBlockingScreen.kt").readText().contains("PluginSlotId.TIME_BLOCK_COMPANION.id"))
+        assertTrue(File(nativeUiRoot, "screens/GrowthScreen.kt").readText().contains("PluginSlotId.SYSTEMS_SPECIALIST_HUB.id"))
+        assertTrue(File(nativeUiRoot, "screens/InsightsScreen.kt").readText().contains("PluginSlotId.INSIGHTS_TOOL.id"))
+        assertTrue(File(nativeUiRoot, "screens/SettingsScreen.kt").readText().contains("PluginSlotId.SETTINGS_SECTION.id"))
+    }
 }

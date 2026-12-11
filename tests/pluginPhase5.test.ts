@@ -392,10 +392,12 @@ describe('Phase 5 Multi-Screen Nested Hubs & Tier-2 Visual Authoring UI', () => 
   });
 
   it('3. Verifies Web & Native Phase 5 UI/Contract parity, Ink & Ember hygiene, and contract tests #83-#85', () => {
-    const webTsx = fs.readFileSync(
-      path.join(ROOT, 'src/components/plugins/PluginsWorkspaceView.tsx'),
-      'utf8'
-    );
+    const pluginUiDir = path.join(ROOT, 'src/components/plugins');
+    const webTsx = fs
+      .readdirSync(pluginUiDir)
+      .filter((f) => f.endsWith('.tsx'))
+      .map((f) => fs.readFileSync(path.join(pluginUiDir, f), 'utf8'))
+      .join('\n');
     const webRenderer = fs.readFileSync(
       path.join(ROOT, 'src/components/plugins/PluginDeclarativeRenderer.tsx'),
       'utf8'
@@ -418,7 +420,7 @@ describe('Phase 5 Multi-Screen Nested Hubs & Tier-2 Visual Authoring UI', () => 
       'Exclude Archived Notes',
       'Allow Creating Stub Notes',
     ]) {
-      assert.ok(webTsx.includes(marker), `PluginsWorkspaceView.tsx missing Phase 5 marker "${marker}"`);
+      assert.ok(webTsx.includes(marker), `src/components/plugins/*.tsx missing Phase 5 marker "${marker}"`);
     }
 
     for (const src of [webTsx, webRenderer]) {
