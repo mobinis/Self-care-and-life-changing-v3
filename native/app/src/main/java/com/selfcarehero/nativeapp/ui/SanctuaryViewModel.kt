@@ -137,6 +137,7 @@ import com.selfcarehero.nativeapp.plugins.EditorDraftDocument
 import com.selfcarehero.nativeapp.plugins.EditorRecoverySnapshot
 import com.selfcarehero.nativeapp.plugins.ExportContextOptions
 import com.selfcarehero.nativeapp.plugins.ExportContextPreview
+import com.selfcarehero.nativeapp.plugins.DiscoveredAppearanceCatalog
 import com.selfcarehero.nativeapp.plugins.FederatedPluginSearchHit
 import com.selfcarehero.nativeapp.plugins.HostAppearanceSelection
 import com.selfcarehero.nativeapp.plugins.HostCommandBroker
@@ -150,6 +151,7 @@ import com.selfcarehero.nativeapp.plugins.OrphanedPluginDataSummary
 import com.selfcarehero.nativeapp.plugins.PluginActionExecutionContext
 import com.selfcarehero.nativeapp.plugins.PluginActivationOutcome
 import com.selfcarehero.nativeapp.plugins.PluginAppearanceAndMediaEngine
+import com.selfcarehero.nativeapp.plugins.PluginAppearancePackBundle
 import com.selfcarehero.nativeapp.plugins.PluginCapability
 import com.selfcarehero.nativeapp.plugins.PluginCapabilityBroker
 import com.selfcarehero.nativeapp.plugins.PluginCryptoAndPath
@@ -447,6 +449,20 @@ class SanctuaryViewModel(
     val federatedSearchHits: StateFlow<List<FederatedPluginSearchHit>> = _federatedSearchHits.asStateFlow()
 
     // Phase 7: Declarative Appearance & Media Extensions
+    private val _pluginsStudioTab = MutableStateFlow("library")
+    val pluginsStudioTab: StateFlow<String> = _pluginsStudioTab.asStateFlow()
+
+    private val _latestTodayProjection = MutableStateFlow(PluginHostContributionsEngine.PREVIEW_TODAY_PROJECTION)
+    val latestTodayProjection: StateFlow<TodaySummaryProjection> = _latestTodayProjection.asStateFlow()
+
+    private val _latestTimeBlockProjection = MutableStateFlow(PluginHostContributionsEngine.PREVIEW_TIME_BLOCK_PROJECTION)
+    val latestTimeBlockProjection: StateFlow<TimeBlockSummaryProjection> = _latestTimeBlockProjection.asStateFlow()
+
+    private val _discoveredAppearanceCatalog = MutableStateFlow(
+        PluginAppearanceAndMediaEngine.discoverInstalledAppearanceCatalog(pluginStore, hostCompatibilityProfile)
+    )
+    val discoveredAppearanceCatalog: StateFlow<DiscoveredAppearanceCatalog> = _discoveredAppearanceCatalog.asStateFlow()
+
     private val _activeAppearanceSelection = MutableStateFlow(HostAppearanceSelection())
     val activeAppearanceSelection: StateFlow<HostAppearanceSelection> = _activeAppearanceSelection.asStateFlow()
 
@@ -457,6 +473,9 @@ class SanctuaryViewModel(
 
     private val _activeThemePack = MutableStateFlow(PluginAppearanceAndMediaEngine.BUILTIN_THEME_PACKS.first())
     val activeThemePack: StateFlow<PluginThemePack> = _activeThemePack.asStateFlow()
+
+    private val _activeFontPack = MutableStateFlow(PluginAppearanceAndMediaEngine.BUILTIN_FONT_PACKS.first())
+    val activeFontPack: StateFlow<PluginFontPack> = _activeFontPack.asStateFlow()
 
     private val _resolvedFontScale = MutableStateFlow(1.0)
     val resolvedFontScale: StateFlow<Double> = _resolvedFontScale.asStateFlow()
@@ -4448,6 +4467,8 @@ class SanctuaryViewModel(
         val nowMins = nowCalendar.get(java.util.Calendar.HOUR_OF_DAY) * 60 + nowCalendar.get(java.util.Calendar.MINUTE)
         val todayProj = PluginHostContributionsEngine.buildRedactedTodaySummaryProjection(currentAppState, todayIso, nowMins)
         val timeBlockProj = PluginHostContributionsEngine.buildRedactedTimeBlockSummaryProjection(currentAppState.timeBlocks, todayIso, nowMins)
+        _latestTodayProjection.value = todayProj
+        _latestTimeBlockProjection.value = timeBlockProj
 
         val homeContributions = PluginHostContributionsEngine.getSlotContributions(
             store = pluginStore,
@@ -4516,7 +4537,11 @@ class SanctuaryViewModel(
             emptyList()
         }
 
-        // Phase 7: Restore & audit persisted appearance selection
+        // Phase 7: Discover installed Tier-4 packs + restore & audit persisted appearance selection
+        _discoveredAppearanceCatalog.value = PluginAppearanceAndMediaEngine.discoverInstalledAppearanceCatalog(
+            pluginStore,
+            hostCompatibilityProfile
+        )
         syncAppearanceStateFromSelection(pluginStore.loadAppearanceSelection(), persistToDisk = false)
 
         val selId = _selectedPluginId.value
@@ -5331,6 +5356,19 @@ class SanctuaryViewModel(
         updateEditorDraftMetadata(tier = tier)
     }
 
+    fun updateEditorDraftAppearancePack(appearancePack: PluginAppearancePackBundle?) {
+        val sess = _pluginEditorSession.value
+        val cur = sess.draft
+        val next = PluginVisualEditorEngine.applyDraftChange(
+            session = sess,
+            nextDraft = cur.copy(
+                tier = if (appearancePack != null && cur.tier < 4) 4 else cur.tier,
+                document = cur.document.copy(appearancePack = appearancePack)
+            )
+        )
+        commitEditorSession(next)
+    }
+
     fun toggleEditorTargetSlot(slotId: String) {
         val next = PluginVisualEditorEngine.toggleDraftTargetSlot(_pluginEditorSession.value, slotId)
         commitEditorSession(next)
@@ -6057,22 +6095,31 @@ class SanctuaryViewModel(
 
     // === PHASE 7: APPEARANCE & MEDIA EXTENSIONS ===
 
+    fun setPluginsStudioTab(tab: String) {
+        _pluginsStudioTab.value = if (tab == "appearance") "appearance" else "library"
+    }
+
+    fun openAppearanceStudio() {
+        _pluginsStudioTab.value = "appearance"
+    }
+
     private fun syncAppearanceStateFromSelection(
         selection: HostAppearanceSelection,
         persistToDisk: Boolean
     ) {
-        val themePack = PluginAppearanceAndMediaEngine.BUILTIN_THEME_PACKS
-            .firstOrNull { it.packId == selection.themePackId }
+        val catalog = _discoveredAppearanceCatalog.value
+        val themePack = catalog.themePacks
+            .firstOrNull { it.pack.packId == selection.themePackId }?.pack
             ?: PluginAppearanceAndMediaEngine.BUILTIN_THEME_PACKS.first()
         val audit = PluginAppearanceAndMediaEngine.auditAndApplyThemePack(themePack)
-        val fontPack = PluginAppearanceAndMediaEngine.BUILTIN_FONT_PACKS
-            .firstOrNull { it.packId == selection.fontPackId }
+        val fontPack = catalog.fontPacks
+            .firstOrNull { it.pack.packId == selection.fontPackId }?.pack
             ?: PluginAppearanceAndMediaEngine.BUILTIN_FONT_PACKS.first()
         val fontCheck = PluginAppearanceAndMediaEngine.validateFontPack(
             fontPack.copy(scaleFactor = selection.fontScaleOverride)
         )
-        val motionPack = PluginAppearanceAndMediaEngine.BUILTIN_MOTION_PACKS
-            .firstOrNull { it.packId == selection.motionPackId }
+        val motionPack = catalog.motionPacks
+            .firstOrNull { it.pack.packId == selection.motionPackId }?.pack
             ?: PluginAppearanceAndMediaEngine.BUILTIN_MOTION_PACKS[1]
         val motionRuntime = PluginAppearanceAndMediaEngine.resolveEffectiveMotion(
             pack = motionPack,
@@ -6087,6 +6134,7 @@ class SanctuaryViewModel(
         _activeAppearanceSelection.value = resolvedSelection
         _lastThemeAuditReport.value = audit
         _activeThemePack.value = audit.effectivePack
+        _activeFontPack.value = fontCheck.normalizedPack
         _resolvedFontScale.value = fontCheck.normalizedPack.scaleFactor
         _resolvedMotionRuntime.value = motionRuntime
         if (persistToDisk) {
@@ -6128,7 +6176,10 @@ class SanctuaryViewModel(
     }
 
     fun selectFontPack(packId: String) {
-        val fp = PluginAppearanceAndMediaEngine.BUILTIN_FONT_PACKS.firstOrNull { it.packId == packId } ?: return
+        val fp = _discoveredAppearanceCatalog.value.fontPacks
+            .firstOrNull { it.pack.packId == packId }?.pack
+            ?: PluginAppearanceAndMediaEngine.BUILTIN_FONT_PACKS.firstOrNull { it.packId == packId }
+            ?: return
         val next = _activeAppearanceSelection.value.copy(
             fontPackId = fp.packId,
             fontScaleOverride = fp.scaleFactor
@@ -6154,8 +6205,11 @@ class SanctuaryViewModel(
     }
 
     fun previewMindfulnessTone(toneId: String) {
-        val tone = PluginAppearanceAndMediaEngine.BUILTIN_AUDIO_PACK.tones
-            .firstOrNull { it.toneId == toneId } ?: return
+        val tone = _discoveredAppearanceCatalog.value.audioPacks
+            .flatMap { it.pack.tones }
+            .firstOrNull { it.toneId == toneId }
+            ?: PluginAppearanceAndMediaEngine.BUILTIN_AUDIO_PACK.tones.firstOrNull { it.toneId == toneId }
+            ?: return
         viewModelScope.launch(Dispatchers.Default) {
             val played = PluginAppearanceAndMediaEngine.previewAudioToneSafe(tone)
             _lastRingtoneStatusMessage.value = if (played) {
@@ -6168,8 +6222,11 @@ class SanctuaryViewModel(
     }
 
     fun assignMindfulnessCue(toneId: String, isAlarmChannelTarget: Boolean = false) {
-        val tone = PluginAppearanceAndMediaEngine.BUILTIN_AUDIO_PACK.tones
-            .firstOrNull { it.toneId == toneId } ?: return
+        val tone = _discoveredAppearanceCatalog.value.audioPacks
+            .flatMap { it.pack.tones }
+            .firstOrNull { it.toneId == toneId }
+            ?: PluginAppearanceAndMediaEngine.BUILTIN_AUDIO_PACK.tones.firstOrNull { it.toneId == toneId }
+            ?: return
         val outcome = PluginAppearanceAndMediaEngine.requestGuardedRingtoneAssignment(
             tone = tone,
             userConfirmed = true,
@@ -6186,7 +6243,9 @@ class SanctuaryViewModel(
     fun selectWatchDialPreview(dialId: String) {
         val next = _activeAppearanceSelection.value.copy(selectedWatchDialId = dialId)
         syncAppearanceStateFromSelection(next, persistToDisk = true)
-        val dial = PluginAppearanceAndMediaEngine.BUILTIN_WATCH_DIAL_CATALOG.firstOrNull { it.dialId == dialId }
+        val dial = _discoveredAppearanceCatalog.value.watchDials
+            .firstOrNull { it.dial.dialId == dialId }?.dial
+            ?: PluginAppearanceAndMediaEngine.BUILTIN_WATCH_DIAL_CATALOG.firstOrNull { it.dialId == dialId }
         if (dial != null) {
             showToast("Selected preview dial: ${dial.name}")
         }

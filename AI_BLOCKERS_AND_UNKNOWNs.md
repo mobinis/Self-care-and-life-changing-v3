@@ -1,6 +1,6 @@
 # AI Blockers and Unknowns — BloomQuest / Cairn
 
-Status: **Verified Blockers & Unknowns Ledger** (Updated 2026-12-07 — Phases 2a–3c implemented & statically verified on disk; `npm run verify:alarm-lock` **`7/7` OK**, `21/21` protected native files byte-identical, `tsc --noEmit` `0` errors, Vite build PASS; **JDK 17 / Android SDK 36 / Gradle / ADB / apksigner / `.git` / `.local-signing/` are ABSENT in current container -> Native unit tests (`#01–#64`), `:app:lintDebug`, `:app:assembleDebug`, Release signing (`DEC-006`), Device/TalkBack QA, and S9.8 Fresh-AI testing remain `NOT_RUN` / `BLOCKED`**)  
+Status: **Verified Blockers & Unknowns Ledger** (Updated 2026-12-10 — Phases 1–7 redo implemented & verified on Web (`373/373` tests + `23/23` audit) and statically verified on Native Kotlin disk (`COMPLETE_ON_DISK`); `npm run verify:alarm-lock` **`7/7` OK**, `21/21` protected native files untouched, `tsc --noEmit` `0` errors, Vite build PASS; **JDK 17 / Android SDK 36 / Gradle / ADB / apksigner / `.git` / `.local-signing/` are ABSENT in current container -> Native compilation, unit tests (`#01–#85+`), `:app:lintDebug`, `:app:assembleDebug`, Release signing (`DEC-006`), Device/TalkBack QA, and S9.8 Fresh-AI testing remain `NOT_RUN` / `BLOCKED`**)  
 Rule: Never convert `BLOCKED`, `UNKNOWN`, `REPORTED`, or `NEEDS DECISION` into `CONFIRMED` or `PASS`.
 
 ---
@@ -8,8 +8,8 @@ Rule: Never convert `BLOCKED`, `UNKNOWN`, `REPORTED`, or `NEEDS DECISION` into `
 ## 1. Environment & Signing Blockers
 
 1. **Missing Native Toolchain in Current Container (`BLOCKED` Compile/Test/Lint/APK):**
-   - Verified on `2026-12-07`: `java`, `javac`, `keytool`, `gradle`, `adb`, `apksigner`, `/opt/jdk*`, `/opt/android-sdk*`, and `native/app/build/outputs/apk/debug/app-debug.apk` are ALL **missing** (`BLOCKED`).
-   - **Impact:** `:app:testDebugUnitTest` (contract tests `#01–#63` & `PluginHostRobolectricTest` `#18/#25/#64`), `:app:lintDebug`, `:app:assembleDebug`, and APK verification are strictly **`NOT_RUN`** here.
+   - Verified on `2026-12-10`: `java`, `javac`, `keytool`, `gradle`, `adb`, `apksigner`, `/opt/jdk*`, `/opt/android-sdk*`, and `public/downloads/*.apk` are ALL **missing** (`BLOCKED`). **Strictly do NOT install JDK/SDK/dependencies without explicit user permission.**
+   - **Impact:** `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, `:app:assembleRelease`, and APK verification are strictly **`NOT_RUN`** here.
 2. **Permanent `.local-signing/` Keystore Absent in `/app/applet` (`BLOCKED` Release Signing):**
    - `.local-signing/cairn-release.keystore` (`OPEN-001` Option B / `DEC-006`) and `native/.local-signing/` are **not present** in `/app/applet`. Never regenerate a replacement keystore automatically (`AI_CORE_OPERATING_RULES.md` Rules 5 & 9).
 3. **Zero Physical Devices, Emulators, KVM, or Android Instrumentation Tests (`BLOCKED` `needs phone test`):**
@@ -26,8 +26,8 @@ Rule: Never convert `BLOCKED`, `UNKNOWN`, `REPORTED`, or `NEEDS DECISION` into `
 
 ## 2. Architectural & Test Coverage Notes (`COMPLETE` / `NEEDS_DECISION`)
 
-7. **Plugin Platform & Visual Builder v1 (`COMPLETE_ON_DISK` / `NOT_RUN_NO_JDK`):**
-   - Native Kotlin Phases 2a–3c (`PluginSchemaAndProfile.kt`, `PluginVisualBuilderContracts.kt`, `PluginDraftImporter.kt`, `PluginExportContext.kt`, `PluginArchiveAndS2Validator.kt`, `PluginLifecycleAndRuntime.kt`, `SanctuaryViewModel.kt`, `PluginsScreens.kt`, synced 15-file `docs/plugin-context/*`, `daily-calm-checkin.bloomplugin`, 34-row `docs/UI_PARITY_LEDGER.md`, and tests `#01–#64`) are written cleanly on disk. Web preview intentionally marks Phase 3c builder contracts `UNAVAILABLE IN PREVIEW`.
+7. **Plugin Platform & Visual Builder Phases 1–7 (`COMPLETE` on Web / `COMPLETE_ON_DISK` on Native / `NOT_RUN_NO_JDK`):**
+   - Web runtime & modular studio UI (`src/plugins/*`, `src/components/plugins/*`) and Native Kotlin Phases 1–7 (`PluginSchemaAndProfile.kt`, `PluginVisualBuilderContracts.kt`, `PluginHostContributionsEngine.kt`, `PluginAppearanceAndMediaEngine.kt`, `PluginHostAndAppearanceComponents.kt`, `PluginDraftImporter.kt`, `PluginExportContext.kt`, `PluginArchiveAndS2Validator.kt`, `PluginLifecycleAndRuntime.kt`, `SanctuaryViewModel.kt`, `TodayScreen.kt`, `TimeBlockingScreen.kt`, `PluginsScreens.kt`, synced `docs/plugin-context/*`, sample `.bloomplugin` packages, and tests `#01–#85+`) are written cleanly on disk. Native runtime verification remains `BLOCKED` on `[D-001]`.
 8. **Missing `native/app/schemas/.../1.json` (`BLOCKED` Partial Schema Test):** Room `2.json`, `3.json`, `4.json` exist (`2->3->4` pass in `RoomMigrationContractTest`); `1.json` is absent (`v1 -> v2` migration test verification blocked).
 
 ---

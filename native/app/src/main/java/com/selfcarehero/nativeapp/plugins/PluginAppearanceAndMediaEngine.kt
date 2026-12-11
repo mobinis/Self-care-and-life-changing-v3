@@ -127,6 +127,7 @@ data class ContrastPairCheck(
 
 data class ThemePackAuditReport(
     val valid: Boolean,
+    val passedWcagAa: Boolean = valid,
     val rolledBackToDefault: Boolean,
     val effectivePack: PluginThemePack,
     val checks: List<ContrastPairCheck>,
@@ -143,7 +144,8 @@ data class ResolvedMotionRuntime(
     val effectiveDurationMs: Int,
     val easing: String,
     val motionMode: String, // "reduced_static" | "bounded_compositor"
-    val validationIssues: List<String>
+    val validationIssues: List<String>,
+    val packName: String = ""
 )
 
 data class AudioPackValidationResult(
@@ -156,6 +158,57 @@ data class RingtoneCatalogAssignmentResult(
     val status: String, // "assigned_preview_cue" | "rejected" | "cancelled"
     val message: String,
     val assignedToneId: String? = null
+)
+
+data class DiscoveredThemePackEntry(
+    val pack: PluginThemePack,
+    val sourcePluginId: String,
+    val sourceDisplayName: String,
+    val passedWcagAa: Boolean = true
+)
+
+data class DiscoveredFontPackEntry(
+    val pack: PluginFontPack,
+    val sourcePluginId: String,
+    val sourceDisplayName: String
+)
+
+data class DiscoveredMotionPackEntry(
+    val pack: PluginMotionPack,
+    val sourcePluginId: String,
+    val sourceDisplayName: String
+)
+
+data class DiscoveredAudioPackEntry(
+    val pack: PluginAudioPack,
+    val sourcePluginId: String,
+    val sourceDisplayName: String
+)
+
+data class DiscoveredWatchDialEntry(
+    val dial: WatchDialPreset,
+    val sourcePluginId: String,
+    val sourceDisplayName: String
+)
+
+data class DiscoveredAppearanceCatalog(
+    val themePacks: List<DiscoveredThemePackEntry>,
+    val fontPacks: List<DiscoveredFontPackEntry>,
+    val motionPacks: List<DiscoveredMotionPackEntry>,
+    val audioPacks: List<DiscoveredAudioPackEntry>,
+    val watchDials: List<DiscoveredWatchDialEntry>
+)
+
+data class WatchDialProjectionSummary(
+    val dialId: String,
+    val dialName: String,
+    val primaryMetric: String,
+    val progressPercent: Int,
+    val nextWindowText: String,
+    val energyModeLabel: String,
+    val showsHabitRatio: Boolean,
+    val showsNextBlockWindow: Boolean,
+    val syncStatus: String
 )
 
 object PluginAppearanceAndMediaEngine {
@@ -458,6 +511,7 @@ object PluginAppearanceAndMediaEngine {
         val valid = failingReasons.isEmpty()
         return ThemePackAuditReport(
             valid = valid,
+            passedWcagAa = valid,
             rolledBackToDefault = !valid,
             effectivePack = if (valid) candidate else BUILTIN_THEME_PACKS.first(),
             checks = checks,
@@ -500,14 +554,16 @@ object PluginAppearanceAndMediaEngine {
                 effectiveDurationMs = 0,
                 easing = "linear",
                 motionMode = "reduced_static",
-                validationIssues = issues
+                validationIssues = issues,
+                packName = "Reduced Static (0ms)"
             )
         }
         return ResolvedMotionRuntime(
             effectiveDurationMs = pack.durationMs,
             easing = pack.easing,
             motionMode = "bounded_compositor",
-            validationIssues = emptyList()
+            validationIssues = emptyList(),
+            packName = pack.name
         )
     }
 
@@ -653,5 +709,116 @@ object PluginAppearanceAndMediaEngine {
             }
         }
         return AudioPackValidationResult(valid = issues.isEmpty(), issues = issues)
+    }
+
+    fun discoverInstalledAppearanceCatalog(
+        store: IsolatedPluginStore,
+        hostProfile: HostCompatibilityProfile = HostCompatibilityProfile()
+    ): DiscoveredAppearanceCatalog {
+        val themePacks = BUILTIN_THEME_PACKS.map {
+            DiscoveredThemePackEntry(it, "host.builtin", "Cairn Built-In", passedWcagAa = true)
+        }.toMutableList()
+        val fontPacks = BUILTIN_FONT_PACKS.map {
+            DiscoveredFontPackEntry(it, "host.builtin", "Cairn Built-In")
+        }.toMutableList()
+        val motionPacks = BUILTIN_MOTION_PACKS.map {
+            DiscoveredMotionPackEntry(it, "host.builtin", "Cairn Built-In")
+        }.toMutableList()
+        val audioPacks = mutableListOf(
+            DiscoveredAudioPackEntry(BUILTIN_AUDIO_PACK, "host.builtin", "Cairn Built-In")
+        )
+        val watchDials = BUILTIN_WATCH_DIAL_CATALOG.map {
+            DiscoveredWatchDialEntry(it, "host.builtin", "Cairn Built-In")
+        }.toMutableList()
+
+        val registry = store.loadRegistrySafe()
+        for (rec in registry.plugins) {
+            if (rec.lifecycleState != PluginLifecycleState.ENABLED.id) continue
+            val bundle = store.loadActivePackage(rec.pluginId, hostProfile).getOrNull() ?: continue
+            val pack = bundle.document.appearancePack ?: continue
+            val caps = rec.approvedCapabilities.toSet()
+
+            if (pack.themePack != null && PluginCapability.PLUGIN_APPEARANCE_THEME_PACK.id in caps) {
+                val audit = auditAndApplyThemePack(pack.themePack)
+                if (audit.valid) {
+                    val entry = DiscoveredThemePackEntry(pack.themePack, rec.pluginId, rec.displayName, passedWcagAa = true)
+                    val idx = themePacks.indexOfFirst { it.pack.packId == pack.themePack.packId }
+                    if (idx >= 0) themePacks[idx] = entry else themePacks += entry
+                }
+            }
+
+            if (pack.fontPack != null && PluginCapability.PLUGIN_APPEARANCE_FONT_PACK.id in caps) {
+                val fc = validateFontPack(pack.fontPack)
+                if (fc.valid) {
+                    val entry = DiscoveredFontPackEntry(fc.normalizedPack, rec.pluginId, rec.displayName)
+                    val idx = fontPacks.indexOfFirst { it.pack.packId == fc.normalizedPack.packId }
+                    if (idx >= 0) fontPacks[idx] = entry else fontPacks += entry
+                }
+            }
+
+            if (pack.motionPack != null && PluginCapability.PLUGIN_APPEARANCE_MOTION_PACK.id in caps) {
+                val mr = resolveEffectiveMotion(pack.motionPack, hostReducedMotion = false)
+                if (mr.validationIssues.isEmpty()) {
+                    val entry = DiscoveredMotionPackEntry(pack.motionPack, rec.pluginId, rec.displayName)
+                    val idx = motionPacks.indexOfFirst { it.pack.packId == pack.motionPack.packId }
+                    if (idx >= 0) motionPacks[idx] = entry else motionPacks += entry
+                }
+            }
+
+            if (pack.audioPack != null && (PluginCapability.PLUGIN_MEDIA_AUDIO_PACK.id in caps || PluginCapability.PLUGIN_MEDIA_RINGTONE_CATALOG.id in caps)) {
+                val ac = validateAudioPack(pack.audioPack)
+                if (ac.valid) {
+                    val entry = DiscoveredAudioPackEntry(pack.audioPack, rec.pluginId, rec.displayName)
+                    val idx = audioPacks.indexOfFirst { it.pack.packId == pack.audioPack.packId }
+                    if (idx >= 0) audioPacks[idx] = entry else audioPacks += entry
+                }
+            }
+
+            if (!pack.watchCatalog.isNullOrEmpty() &&
+                PluginCapability.PLUGIN_APPEARANCE_WATCH_CATALOG.id in caps
+            ) {
+                pack.watchCatalog.forEach { dial ->
+                    if (dial.syncStatus == "PREVIEW_ONLY_NO_WEARABLE_SDK") {
+                        val entry = DiscoveredWatchDialEntry(dial, rec.pluginId, rec.displayName)
+                        val idx = watchDials.indexOfFirst { it.dial.dialId == dial.dialId }
+                        if (idx >= 0) watchDials[idx] = entry else watchDials += entry
+                    }
+                }
+            }
+        }
+
+        return DiscoveredAppearanceCatalog(
+            themePacks = themePacks,
+            fontPacks = fontPacks,
+            motionPacks = motionPacks,
+            audioPacks = audioPacks,
+            watchDials = watchDials
+        )
+    }
+
+    fun formatWatchDialProjectionSummary(
+        dial: WatchDialPreset,
+        todayProj: TodaySummaryProjection,
+        timeBlockProj: TimeBlockSummaryProjection
+    ): WatchDialProjectionSummary {
+        val total = max(0, todayProj.totalHabitsCount)
+        val completed = todayProj.completedHabitsCount.coerceIn(0, total)
+        val progressPercent = if (total > 0) ((completed.toDouble() / total.toDouble()) * 100.0).roundToInt() else 0
+        val primaryMetric = if (dial.showsHabitRatio) {
+            "$completed/$total habits"
+        } else {
+            "${timeBlockProj.completedMinutesTotal}/${timeBlockProj.plannedMinutesTotal} min"
+        }
+        return WatchDialProjectionSummary(
+            dialId = dial.dialId,
+            dialName = dial.name,
+            primaryMetric = primaryMetric,
+            progressPercent = progressPercent,
+            nextWindowText = if (dial.showsNextBlockWindow) timeBlockProj.nextWindowLabel else "Preview dial focus only",
+            energyModeLabel = if (todayProj.energyMode == "low_energy") "Low-Energy" else "Standard",
+            showsHabitRatio = dial.showsHabitRatio,
+            showsNextBlockWindow = dial.showsNextBlockWindow,
+            syncStatus = dial.syncStatus
+        )
     }
 }

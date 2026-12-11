@@ -23,6 +23,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,16 +41,29 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.selfcarehero.nativeapp.plugins.DiscoveredAppearanceCatalog
+import com.selfcarehero.nativeapp.plugins.DiscoveredAudioPackEntry
+import com.selfcarehero.nativeapp.plugins.DiscoveredFontPackEntry
+import com.selfcarehero.nativeapp.plugins.DiscoveredMotionPackEntry
+import com.selfcarehero.nativeapp.plugins.DiscoveredThemePackEntry
+import com.selfcarehero.nativeapp.plugins.DiscoveredWatchDialEntry
 import com.selfcarehero.nativeapp.plugins.FederatedPluginSearchHit
 import com.selfcarehero.nativeapp.plugins.HostAppearanceSelection
 import com.selfcarehero.nativeapp.plugins.HostCommandProposal
 import com.selfcarehero.nativeapp.plugins.HostSlotContributionItem
 import com.selfcarehero.nativeapp.plugins.PluginAppearanceAndMediaEngine
 import com.selfcarehero.nativeapp.plugins.PluginCapability
+import com.selfcarehero.nativeapp.plugins.PluginHostCommandTrigger
+import com.selfcarehero.nativeapp.plugins.PluginHostContributionsEngine
 import com.selfcarehero.nativeapp.plugins.PluginSlotBudgets
 import com.selfcarehero.nativeapp.plugins.PluginThemePack
 import com.selfcarehero.nativeapp.plugins.ResolvedMotionRuntime
 import com.selfcarehero.nativeapp.plugins.ThemePackAuditReport
+import com.selfcarehero.nativeapp.plugins.TimeBlockSummaryProjection
+import com.selfcarehero.nativeapp.plugins.TodaySummaryProjection
+import com.selfcarehero.nativeapp.ui.SanctuaryRoute
+import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
+import com.selfcarehero.nativeapp.ui.screens.PluginDeclarativeRenderer
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
 import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
@@ -62,6 +78,7 @@ fun IsolatedHostPluginSlotSection(
     onResolveProposal: (proposalId: String, confirmed: Boolean) -> Unit = { _, _ -> },
     onStageSuggestion: (pluginId: String, displayName: String, caps: List<String>) -> Unit = { _, _, _ -> },
     onStageNavigate: (pluginId: String, displayName: String, caps: List<String>, targetRoute: String) -> Unit = { _, _, _, _ -> },
+    onStageHostCommand: (pluginId: String, caps: List<String>, trigger: PluginHostCommandTrigger) -> Unit = { _, _, _ -> },
     onOpenPlugin: (pluginId: String) -> Unit,
     onDisablePlugin: (pluginId: String) -> Unit,
     onExecuteAction: (pluginId: String, nodeId: String, inputs: Map<String, String>, cancelled: Boolean) -> Unit,
@@ -269,15 +286,117 @@ fun IsolatedHostPluginSlotSection(
                     PluginDeclarativeRenderer(
                         pluginId = rec.pluginId,
                         renderResult = item.renderResult,
+                        initialValues = item.renderResult.resolvedVariables,
                         compact = true,
                         onExecuteAction = { nodeId, inputs, cancelled ->
                             onExecuteAction(rec.pluginId, nodeId, inputs, cancelled)
+                        },
+                        onStageHostCommand = { trigger ->
+                            onStageHostCommand(rec.pluginId, rec.approvedCapabilities, trigger)
                         }
                     )
                 }
             }
         }
     }
+}
+
+@Composable
+fun BoundIsolatedHostSlotSection(
+    slotId: String,
+    contributions: List<HostSlotContributionItem>,
+    viewModel: SanctuaryViewModel,
+    onNavigate: (SanctuaryRoute) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val pendingProposals by viewModel.pendingHostCommandProposals.collectAsState()
+    val slotPluginIds = remember(contributions) {
+        contributions.map { it.record.pluginId }.toSet()
+    }
+    val relevantProposals = remember(pendingProposals, slotPluginIds) {
+        pendingProposals.filter { it.pluginId in slotPluginIds }
+    }
+    IsolatedHostPluginSlotSection(
+        slotId = slotId,
+        items = contributions,
+        pendingProposals = relevantProposals,
+        onResolveProposal = { proposalId, confirmed ->
+            viewModel.confirmHostCommandProposal(proposalId, confirmed, onNavigate)
+        },
+        onStageSuggestion = { pluginId, displayName, caps ->
+            viewModel.stageHostCommandProposal(
+                pluginId = pluginId,
+                approvedCapabilities = caps,
+                commandType = "queue_suggestion",
+                title = "$displayName Focus Draft",
+                summary = "Optional user-confirmed step from add-on slot '$slotId'.",
+                suggestionKind = if (slotId == "time_block.companion") "timeblock" else "focus_block_draft",
+                suggestionDurationMin = 25
+            )
+        },
+        onStageNavigate = { pluginId, displayName, caps, targetRoute ->
+            viewModel.stageHostCommandProposal(
+                pluginId = pluginId,
+                approvedCapabilities = caps,
+                commandType = "open_host_route",
+                title = "Open $targetRoute",
+                summary = "Confirmed navigation requested by $displayName.",
+                targetRoute = targetRoute
+            )
+        },
+        onStageHostCommand = { pluginId, caps, trigger ->
+            viewModel.stageHostCommandProposal(
+                pluginId = pluginId,
+                approvedCapabilities = caps,
+                commandType = trigger.commandType,
+                title = trigger.title,
+                summary = trigger.summary,
+                targetRoute = trigger.targetRoute,
+                suggestionKind = trigger.suggestionKind,
+                suggestionDurationMin = trigger.suggestionDurationMin
+            )
+        },
+        onOpenPlugin = { pluginId ->
+            viewModel.openPluginRunner(pluginId)
+            onNavigate(SanctuaryRoute.PLUGIN_DETAIL)
+        },
+        onDisablePlugin = { pluginId ->
+            viewModel.togglePluginEnabled(pluginId, enabled = false)
+        },
+        onExecuteAction = { pluginId, nodeId, inputs, cancelled ->
+            viewModel.executePluginNodeAction(
+                pluginId = pluginId,
+                nodeId = nodeId,
+                formInputs = inputs,
+                confirmed = !cancelled,
+                cancelled = cancelled,
+                onNavigateRoute = onNavigate
+            )
+        },
+        modifier = modifier
+    )
+}
+
+@Composable
+fun BoundFederatedPluginSearchSection(
+    viewModel: SanctuaryViewModel,
+    onNavigate: (SanctuaryRoute) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val searchProviderCount by viewModel.searchProviderCount.collectAsState()
+    val query by viewModel.federatedSearchQuery.collectAsState()
+    val hits by viewModel.federatedSearchHits.collectAsState()
+    FederatedPluginSearchSection(
+        searchProviderCount = searchProviderCount,
+        query = query,
+        hits = hits,
+        onQueryChange = { viewModel.runFederatedPluginSearch(it) },
+        onOpenPlugin = { pluginId ->
+            viewModel.openPluginRunner(pluginId)
+            onNavigate(SanctuaryRoute.PLUGIN_DETAIL)
+        },
+        modifier = modifier
+    )
 }
 
 @Composable
@@ -398,10 +517,41 @@ fun AppearanceAndMediaStudioSection(
     onAssignMindfulnessCue: (String) -> Unit,
     onSelectWatchDial: (String) -> Unit,
     onResetDefaults: () -> Unit,
+    catalog: DiscoveredAppearanceCatalog? = null,
+    todayProjection: TodaySummaryProjection = PluginHostContributionsEngine.PREVIEW_TODAY_PROJECTION,
+    timeBlockProjection: TimeBlockSummaryProjection = PluginHostContributionsEngine.PREVIEW_TIME_BLOCK_PROJECTION,
     modifier: Modifier = Modifier
 ) {
     val style = LocalSanctuaryStyle.current
     val rolledBack = themeAudit?.rolledBackToDefault == true
+    val themeEntries = remember(catalog) {
+        catalog?.themePacks ?: PluginAppearanceAndMediaEngine.BUILTIN_THEME_PACKS.map {
+            DiscoveredThemePackEntry(it, "host.builtin", "Cairn Built-In", passedWcagAa = true)
+        }
+    }
+    val fontEntries = remember(catalog) {
+        catalog?.fontPacks ?: PluginAppearanceAndMediaEngine.BUILTIN_FONT_PACKS.map {
+            DiscoveredFontPackEntry(it, "host.builtin", "Cairn Built-In")
+        }
+    }
+    val motionEntries = remember(catalog) {
+        catalog?.motionPacks ?: PluginAppearanceAndMediaEngine.BUILTIN_MOTION_PACKS.map {
+            DiscoveredMotionPackEntry(it, "host.builtin", "Cairn Built-In")
+        }
+    }
+    val audioTones = remember(catalog) {
+        val sources = catalog?.audioPacks ?: listOf(
+            DiscoveredAudioPackEntry(PluginAppearanceAndMediaEngine.BUILTIN_AUDIO_PACK, "host.builtin", "Cairn Built-In")
+        )
+        sources.flatMap { packEntry ->
+            packEntry.pack.tones.map { tone -> Triple(tone, packEntry.sourcePluginId, packEntry.sourceDisplayName) }
+        }
+    }
+    val watchEntries = remember(catalog) {
+        catalog?.watchDials ?: PluginAppearanceAndMediaEngine.BUILTIN_WATCH_DIAL_CATALOG.map {
+            DiscoveredWatchDialEntry(it, "host.builtin", "Cairn Built-In")
+        }
+    }
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -462,7 +612,8 @@ fun AppearanceAndMediaStudioSection(
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                PluginAppearanceAndMediaEngine.BUILTIN_THEME_PACKS.forEach { pack ->
+                themeEntries.forEach { entry ->
+                    val pack = entry.pack
                     val active = activeThemePack.packId == pack.packId && !rolledBack
                     Surface(
                         modifier = Modifier
@@ -483,12 +634,22 @@ fun AppearanceAndMediaStudioSection(
                             modifier = Modifier.fillMaxWidth().padding(12.dp),
                             verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
-                            Text(
-                                text = pack.name,
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (active) style.onPrimary else style.text
-                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = pack.name,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (active) style.onPrimary else style.text,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                if (entry.sourcePluginId != "host.builtin") {
+                                    CairnTagBadge(text = "by ${entry.sourceDisplayName}", isEmber = true)
+                                }
+                            }
                             Text(
                                 text = pack.description,
                                 style = MaterialTheme.typography.labelSmall,
@@ -573,9 +734,11 @@ fun AppearanceAndMediaStudioSection(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                PluginAppearanceAndMediaEngine.BUILTIN_FONT_PACKS.forEach { fp ->
+                fontEntries.forEach { entry ->
+                    val fp = entry.pack
+                    val chipLabel = if (entry.sourcePluginId != "host.builtin") "${fp.name} (${entry.sourceDisplayName})" else fp.name
                     CairnSelectChip(
-                        label = fp.name,
+                        label = chipLabel,
                         selected = selection.fontPackId == fp.packId,
                         onClick = { onSelectFontPack(fp.packId) }
                     )
@@ -616,20 +779,38 @@ fun AppearanceAndMediaStudioSection(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                PluginAppearanceAndMediaEngine.BUILTIN_MOTION_PACKS.forEach { mp ->
+                motionEntries.forEach { entry ->
+                    val mp = entry.pack
+                    val chipLabel = if (entry.sourcePluginId != "host.builtin") "${mp.name} (${entry.sourceDisplayName})" else mp.name
                     CairnSelectChip(
-                        label = mp.name,
+                        label = chipLabel,
                         selected = selection.motionPackId == mp.packId,
                         onClick = { onSelectMotionPack(mp.packId) }
                     )
                 }
             }
 
-            CairnSwitch(
-                label = "Simulate Host Reduced Motion Lock (forces 0ms)",
-                checked = selection.reducedMotionEnabled,
-                onCheckedChange = onToggleReducedMotion
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(style.smallCorner))
+                    .clickable(role = Role.Switch) { onToggleReducedMotion(!selection.reducedMotionEnabled) },
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Simulate Host Reduced Motion Lock (forces 0ms)",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = style.text,
+                    modifier = Modifier.weight(1f).padding(end = 8.dp)
+                )
+                CairnSwitch(
+                    checked = selection.reducedMotionEnabled,
+                    onCheckedChange = onToggleReducedMotion,
+                    contentDescriptionLabel = "Simulate Host Reduced Motion Lock"
+                )
+            }
         }
 
         // 4. Offline Non-Alarm Mindfulness Bells & Guarded Ringtone API
@@ -643,15 +824,25 @@ fun AppearanceAndMediaStudioSection(
                 CairnTagBadge(text = "AlarmManager Untouched")
             }
 
-            PluginAppearanceAndMediaEngine.BUILTIN_AUDIO_PACK.tones.forEach { tone ->
+            audioTones.forEach { (tone, sourceId, sourceName) ->
                 val isAssigned = selection.mindfulnessCueToneId == tone.toneId
                 CairnSunkenBox(contentPadding = PaddingValues(10.dp)) {
-                    Text(
-                        text = tone.label + if (isAssigned) " (Active Mindfulness Cue)" else "",
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = style.text
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = tone.label + if (isAssigned) " (Active Mindfulness Cue)" else "",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = style.text,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (sourceId != "host.builtin") {
+                            CairnTagBadge(text = "by $sourceName", isEmber = true)
+                        }
+                    }
                     Text(
                         text = "${tone.frequenciesHz.joinToString("/")} Hz · ${tone.durationMs}ms · ${tone.channelIsolation}",
                         style = MaterialTheme.typography.labelSmall,
@@ -701,7 +892,15 @@ fun AppearanceAndMediaStudioSection(
                 CairnTagBadge(text = "PREVIEW ONLY · NO SDK", isEmber = true)
             }
 
-            PluginAppearanceAndMediaEngine.BUILTIN_WATCH_DIAL_CATALOG.forEach { dial ->
+            watchEntries.forEach { entry ->
+                val dial = entry.dial
+                val dialSummary = remember(dial, todayProjection, timeBlockProjection) {
+                    PluginAppearanceAndMediaEngine.formatWatchDialProjectionSummary(
+                        dial = dial,
+                        todayProj = todayProjection,
+                        timeBlockProj = timeBlockProjection
+                    )
+                }
                 val active = selection.selectedWatchDialId == dial.dialId
                 Surface(
                     modifier = Modifier
@@ -725,8 +924,9 @@ fun AppearanceAndMediaStudioSection(
                     ) {
                         val arcColor = if (dial.accentToken == "secondary") style.ember else style.primary
                         val trackColor = style.lineStrong
-                        Canvas(modifier = Modifier.size(40.dp)) {
-                            val stroke = 3.dp.toPx()
+                        val sweep = (dialSummary.progressPercent.coerceIn(10, 100) / 100f) * 360f
+                        Canvas(modifier = Modifier.size(44.dp)) {
+                            val stroke = 3.5.dp.toPx()
                             drawArc(
                                 color = trackColor,
                                 startAngle = 0f,
@@ -737,22 +937,37 @@ fun AppearanceAndMediaStudioSection(
                             drawArc(
                                 color = arcColor,
                                 startAngle = -90f,
-                                sweepAngle = if (dial.showsNextBlockWindow) 240f else 290f,
+                                sweepAngle = sweep,
                                 useCenter = false,
                                 style = Stroke(width = stroke, cap = StrokeCap.Round)
                             )
                         }
-                        Column(modifier = Modifier.weight(1f)) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = dial.name,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = style.text,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                if (entry.sourcePluginId != "host.builtin") {
+                                    CairnTagBadge(text = "by ${entry.sourceDisplayName}", isEmber = true)
+                                }
+                            }
                             Text(
-                                text = dial.name,
-                                style = MaterialTheme.typography.bodySmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = style.text
-                            )
-                            Text(
-                                text = "${dial.layout} · ${if (dial.showsNextBlockWindow) "Next Block" else "Calm Ring"}",
+                                text = "${dialSummary.primaryMetric} (${dialSummary.progressPercent}%) · ${dialSummary.nextWindowText}",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontFamily = CairnMonoFamily,
+                                color = style.emberText
+                            )
+                            Text(
+                                text = "${dial.layout} · Energy: ${dialSummary.energyModeLabel}",
+                                style = MaterialTheme.typography.labelSmall,
                                 color = style.text2
                             )
                         }

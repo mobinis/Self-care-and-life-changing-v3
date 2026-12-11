@@ -1114,12 +1114,19 @@ function syncRequestedCapabilities(draft: EditorDraftDocument): EditorDraftDocum
   }
 
   for (const n of draft.document.nodes) {
-    const joinedText = `${n.title || ''} ${n.body || ''}`;
+    const joinedText = `${n.title || ''} ${n.body || ''} ${n.hostCommand?.label || ''} ${n.hostCommand?.title || ''} ${n.hostCommand?.summary || ''}`;
     if (joinedText.includes('{{host.today.')) {
       derived.add('plugin.projection.todaySummary');
     }
     if (joinedText.includes('{{host.timeblock.')) {
       derived.add('plugin.projection.timeBlockSummary');
+    }
+    if (n.hostCommand) {
+      if (n.hostCommand.commandType === 'queue_suggestion') {
+        derived.add('plugin.command.queueSuggestion');
+      } else if (n.hostCommand.commandType === 'open_host_route') {
+        derived.add('plugin.command.openHostRoute');
+      }
     }
     if (n.capabilityRequired && ALLOWED_CAP_SET.has(n.capabilityRequired.trim())) {
       derived.add(n.capabilityRequired.trim());
@@ -1159,7 +1166,11 @@ function syncRequestedCapabilities(draft: EditorDraftDocument): EditorDraftDocum
   }
 
   const filtered = Array.from(
-    new Set([...(draft.requestedCapabilities || []), ...derived].filter((c) => ALLOWED_CAP_SET.has(c)))
+    new Set([
+      ...(draft.requestedCapabilities || []),
+      ...(draft.manifestExtraCapabilities || []),
+      ...derived,
+    ].filter((c) => ALLOWED_CAP_SET.has(c)))
   );
   return {
     ...draft,

@@ -64,9 +64,12 @@ import com.selfcarehero.nativeapp.domain.TodayScheduleStatus
 import com.selfcarehero.nativeapp.domain.UnscheduledAgendaItem
 import com.selfcarehero.nativeapp.domain.XpAndStreakEngine
 import com.selfcarehero.nativeapp.plugins.PluginLifecycleState
+import com.selfcarehero.nativeapp.plugins.PluginSlotId
 import com.selfcarehero.nativeapp.ui.GrowthHub
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
+import com.selfcarehero.nativeapp.ui.components.BoundFederatedPluginSearchSection
+import com.selfcarehero.nativeapp.ui.components.BoundIsolatedHostSlotSection
 import com.selfcarehero.nativeapp.ui.components.CairnCard
 import com.selfcarehero.nativeapp.ui.components.CairnIcons
 import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
@@ -98,6 +101,8 @@ fun TodayScreen(
     val appState by viewModel.appState.collectAsState()
     val alarmHealth by viewModel.alarmHealth.collectAsState()
     val pluginRegistry by viewModel.pluginRegistry.collectAsState()
+    val todaySlotContributions by viewModel.todaySlotContributions.collectAsState()
+    val quickActionSlotContributions by viewModel.quickActionSlotContributions.collectAsState()
 
     val today = remember { DateTimeUtils.todayStr() }
     val dateFmt = remember(today) {
@@ -1320,6 +1325,28 @@ fun TodayScreen(
                         }
                     }
                 }
+            }
+        }
+
+        // 6b. Phase 6 Tier-3 Isolated Host Plugin Slots & Federated Offline Search
+        item(key = "today-host-plugin-slots") {
+            Column(verticalArrangement = Arrangement.spacedBy(style.listSpacing)) {
+                BoundIsolatedHostSlotSection(
+                    slotId = PluginSlotId.HOME_CARD.id,
+                    contributions = todaySlotContributions,
+                    viewModel = viewModel,
+                    onNavigate = onNavigate
+                )
+                BoundIsolatedHostSlotSection(
+                    slotId = PluginSlotId.QUICK_ACTION.id,
+                    contributions = quickActionSlotContributions,
+                    viewModel = viewModel,
+                    onNavigate = onNavigate
+                )
+                BoundFederatedPluginSearchSection(
+                    viewModel = viewModel,
+                    onNavigate = onNavigate
+                )
             }
         }
 

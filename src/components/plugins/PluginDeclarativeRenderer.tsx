@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import type {
+  PluginHostCommandTrigger,
   PluginNodeDef,
   PluginRecordItem,
   PluginRenderResult,
@@ -38,6 +39,7 @@ interface PluginDeclarativeRendererProps {
     inputs: Record<string, string>,
     options?: PluginActionOptions
   ) => void;
+  onStageHostCommand?: (cmd: PluginHostCommandTrigger) => void;
   compact?: boolean;
 }
 
@@ -60,6 +62,7 @@ export const PluginDeclarativeRenderer: React.FC<PluginDeclarativeRendererProps>
   pluginId,
   renderResult,
   onExecuteAction,
+  onStageHostCommand,
   compact = false,
 }) => {
   const [formValues, setFormValues] = useState<Record<string, string>>(() => ({
@@ -137,6 +140,7 @@ export const PluginDeclarativeRenderer: React.FC<PluginDeclarativeRendererProps>
         wikiLinkIndex={renderResult.wikiLinkIndex ?? null}
         onFieldChange={(key, val) => setFormValues((prev) => ({ ...prev, [key]: val }))}
         onExecute={(inputs, opts) => onExecuteAction(node.nodeId, inputs, opts)}
+        onStageHostCommand={onStageHostCommand}
         compact={compact}
       >
         {childNodes.length > 0 && (
@@ -209,6 +213,7 @@ interface PluginNodeCardProps {
   wikiLinkIndex: PluginRenderResult['wikiLinkIndex'];
   onFieldChange: (key: string, val: string) => void;
   onExecute: (inputs: Record<string, string>, options?: PluginActionOptions) => void;
+  onStageHostCommand?: (cmd: PluginHostCommandTrigger) => void;
   compact: boolean;
   children?: React.ReactNode;
 }
@@ -225,6 +230,7 @@ const PluginNodeCard: React.FC<PluginNodeCardProps> = ({
   wikiLinkIndex,
   onFieldChange,
   onExecute,
+  onStageHostCommand,
   compact,
   children,
 }) => {
@@ -790,6 +796,19 @@ const PluginNodeCard: React.FC<PluginNodeCardProps> = ({
               <span>Cancel</span>
             </button>
           )}
+        </div>
+      )}
+
+      {node.hostCommand && onStageHostCommand && (
+        <div className="pt-1">
+          <button
+            type="button"
+            onClick={() => onStageHostCommand(node.hostCommand!)}
+            className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[var(--surface)] border border-[var(--ember)]/45 text-xs font-medium text-[var(--ember-text)] inline-flex items-center gap-1.5 hover:border-[var(--ember)] transition-colors"
+          >
+            <Sparkles className="w-3.5 h-3.5 stroke-[1.75]" />
+            <span>{node.hostCommand.label || node.hostCommand.title}</span>
+          </button>
         </div>
       )}
 

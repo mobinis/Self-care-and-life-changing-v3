@@ -44,6 +44,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -82,7 +83,10 @@ import com.selfcarehero.nativeapp.plugins.ExportContextPreview
 import com.selfcarehero.nativeapp.plugins.InstalledPluginRecord
 import com.selfcarehero.nativeapp.plugins.OrphanedPluginDataSummary
 import com.selfcarehero.nativeapp.plugins.PluginActionExecutionContext
+import com.selfcarehero.nativeapp.plugins.PluginAppearanceAndMediaEngine
+import com.selfcarehero.nativeapp.plugins.PluginAppearancePackBundle
 import com.selfcarehero.nativeapp.plugins.PluginCapability
+import com.selfcarehero.nativeapp.plugins.PluginHostCommandTrigger
 import com.selfcarehero.nativeapp.plugins.PluginInstanceState
 import com.selfcarehero.nativeapp.plugins.PluginInterpreter
 import com.selfcarehero.nativeapp.plugins.PluginLifecycleState
@@ -92,7 +96,9 @@ import com.selfcarehero.nativeapp.plugins.PluginRecordItem
 import com.selfcarehero.nativeapp.plugins.PluginRenderResult
 import com.selfcarehero.nativeapp.plugins.PluginRenderedNode
 import com.selfcarehero.nativeapp.plugins.PluginScreenPhase
+import com.selfcarehero.nativeapp.plugins.PluginScreenRouteDef
 import com.selfcarehero.nativeapp.plugins.PluginSimulationPreset
+import com.selfcarehero.nativeapp.plugins.PluginSlotId
 import com.selfcarehero.nativeapp.plugins.PluginThemeTokenRegistry
 import com.selfcarehero.nativeapp.plugins.PluginTier2SearchEngine
 import com.selfcarehero.nativeapp.plugins.PluginValidationIssue
@@ -102,8 +108,10 @@ import com.selfcarehero.nativeapp.plugins.PluginVisualBuilderEngine
 import com.selfcarehero.nativeapp.plugins.PluginVisualEditorEngine
 import com.selfcarehero.nativeapp.plugins.PreExportGateReport
 import com.selfcarehero.nativeapp.plugins.SearchQueryOptions
+import com.selfcarehero.nativeapp.plugins.WatchDialPreset
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
+import com.selfcarehero.nativeapp.ui.components.AppearanceAndMediaStudioSection
 import com.selfcarehero.nativeapp.ui.components.CairnCard
 import com.selfcarehero.nativeapp.ui.components.CairnIcons
 import com.selfcarehero.nativeapp.ui.components.CairnKickerHeader
@@ -115,7 +123,9 @@ import com.selfcarehero.nativeapp.ui.components.CairnSwitch
 import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -138,6 +148,16 @@ fun PluginsManagerScreen(
     val exportPreview by viewModel.pluginDataExportPreview.collectAsState()
     val exportContextPreview by viewModel.exportContextPreview.collectAsState()
     val pendingAiDraftPreview by viewModel.pendingAiDraftPreview.collectAsState()
+    val pluginsStudioTab by viewModel.pluginsStudioTab.collectAsState()
+    val discoveredAppearanceCatalog by viewModel.discoveredAppearanceCatalog.collectAsState()
+    val latestTodayProjection by viewModel.latestTodayProjection.collectAsState()
+    val latestTimeBlockProjection by viewModel.latestTimeBlockProjection.collectAsState()
+    val activeAppearanceSelection by viewModel.activeAppearanceSelection.collectAsState()
+    val activeThemePack by viewModel.activeThemePack.collectAsState()
+    val lastThemeAuditReport by viewModel.lastThemeAuditReport.collectAsState()
+    val resolvedFontScale by viewModel.resolvedFontScale.collectAsState()
+    val resolvedMotionRuntime by viewModel.resolvedMotionRuntime.collectAsState()
+    val lastRingtoneStatusMessage by viewModel.lastRingtoneStatusMessage.collectAsState()
     val hostProfile = viewModel.hostCompatibilityProfile
     val clipboard = LocalClipboardManager.current
 
@@ -168,6 +188,77 @@ fun PluginsManagerScreen(
         verticalArrangement = Arrangement.spacedBy(style.listSpacing)
     ) {
         item {
+            CairnSunkenBox(contentPadding = PaddingValues(4.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    listOf(
+                        "library" to "Add-On Library & Slots",
+                        "appearance" to "Appearance & Media Packs"
+                    ).forEach { (tabId, tabLabel) ->
+                        val isTabActive = pluginsStudioTab == tabId
+                        Surface(
+                            shape = RoundedCornerShape(style.smallCorner),
+                            color = if (isTabActive) style.primary else style.surfaceSunken,
+                            tonalElevation = 0.dp,
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .clip(RoundedCornerShape(style.smallCorner))
+                                .clickable(role = Role.Tab) { viewModel.setPluginsStudioTab(tabId) }
+                                .semantics {
+                                    role = Role.Tab
+                                    selected = isTabActive
+                                    contentDescription = tabLabel
+                                }
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp)
+                            ) {
+                                Text(
+                                    text = tabLabel,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = if (isTabActive) FontWeight.SemiBold else FontWeight.Medium,
+                                    color = if (isTabActive) style.onPrimary else style.text2
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (pluginsStudioTab == "appearance") {
+            item(key = "appearance-media-studio") {
+                AppearanceAndMediaStudioSection(
+                    selection = activeAppearanceSelection,
+                    activeThemePack = activeThemePack,
+                    themeAudit = lastThemeAuditReport,
+                    resolvedFontScale = resolvedFontScale,
+                    resolvedMotion = resolvedMotionRuntime,
+                    ringtoneStatusMessage = lastRingtoneStatusMessage,
+                    onSelectThemePack = { viewModel.selectThemePack(it) },
+                    onTestLowContrast = { viewModel.runContrastRollbackSelfTest(testLowContrast = true) },
+                    onRestoreCrispInk = { viewModel.selectThemePack("ink_ember_classic") },
+                    onSelectFontPack = { viewModel.selectFontPack(it) },
+                    onUpdateFontScale = { viewModel.updateFontScale(it) },
+                    onSelectMotionPack = { viewModel.selectMotionPack(it) },
+                    onToggleReducedMotion = { viewModel.toggleReducedMotion(it) },
+                    onPreviewTone = { viewModel.previewMindfulnessTone(it) },
+                    onAssignMindfulnessCue = { viewModel.assignMindfulnessCue(it, isAlarmChannelTarget = false) },
+                    onSelectWatchDial = { viewModel.selectWatchDialPreview(it) },
+                    onResetDefaults = { viewModel.resetAppearanceDefaults() },
+                    catalog = discoveredAppearanceCatalog,
+                    todayProjection = latestTodayProjection,
+                    timeBlockProjection = latestTimeBlockProjection
+                )
+            }
+        }
+
+        if (pluginsStudioTab != "appearance") {
+            item {
             CairnCard {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -794,6 +885,7 @@ fun PluginsManagerScreen(
                 }
             }
         }
+        }
     }
 
     exportContextPreview?.let { preview ->
@@ -845,6 +937,7 @@ fun PluginDetailScreen(
 ) {
     val style = LocalSanctuaryStyle.current
     val slotUiState by viewModel.activePluginSlotUiState.collectAsState()
+    val pendingProposals by viewModel.pendingHostCommandProposals.collectAsState()
     val bundle = slotUiState.bundle
     val renderResult = slotUiState.renderResult
     val instanceState = slotUiState.instanceState
@@ -902,6 +995,39 @@ fun PluginDetailScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = style.text2
                     )
+                    val matchingProposals = pendingProposals.filter { it.pluginId == bundle.manifest.pluginId }
+                    matchingProposals.forEach { prop ->
+                        CairnSunkenBox(
+                            borderColor = style.ember.copy(alpha = 0.45f),
+                            contentPadding = PaddingValues(12.dp),
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                        ) {
+                            Text(
+                                text = "Confirm Add-On Suggestion: ${prop.title}",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = style.text
+                            )
+                            Text(
+                                text = prop.summary,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = style.text2
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                CairnPrimaryButton(
+                                    onClick = { viewModel.confirmHostCommandProposal(prop.proposalId, true, onNavigateRoute) },
+                                    modifier = Modifier.weight(1f)
+                                ) { Text("Approve & Continue") }
+                                CairnSecondaryButton(
+                                    onClick = { viewModel.confirmHostCommandProposal(prop.proposalId, false, onNavigateRoute) },
+                                    modifier = Modifier.weight(1f)
+                                ) { Text("Decline") }
+                            }
+                        }
+                    }
                     if (slotUiState.phase == PluginScreenPhase.STORAGE_QUOTA_REACHED) {
                         Text(
                             text = slotUiState.statusMessage,
@@ -954,6 +1080,18 @@ fun PluginDetailScreen(
                         },
                         onRunDistill = { nodeId, sourceText ->
                             viewModel.runRuleBasedDistillation(bundle.manifest.pluginId, nodeId, sourceText)
+                        },
+                        onStageHostCommand = { trigger ->
+                            viewModel.stageHostCommandProposal(
+                                pluginId = bundle.manifest.pluginId,
+                                approvedCapabilities = bundle.manifest.requestedCapabilities,
+                                commandType = trigger.commandType,
+                                title = trigger.title,
+                                summary = trigger.summary,
+                                targetRoute = trigger.targetRoute,
+                                suggestionKind = trigger.suggestionKind,
+                                suggestionDurationMin = trigger.suggestionDurationMin
+                            )
                         }
                     )
                 }
@@ -967,7 +1105,7 @@ fun PluginDetailScreen(
 fun PluginDeclarativeRenderer(
     pluginId: String,
     renderResult: PluginRenderResult,
-    initialValues: Map<String, String>,
+    initialValues: Map<String, String> = renderResult.resolvedVariables,
     onExecuteAction: (nodeId: String, inputs: Map<String, String>, cancelled: Boolean) -> Unit,
     onDeleteRecord: (nodeId: String, recordId: String, confirmed: Boolean, cancelled: Boolean) -> Unit = { _, _, _, _ -> },
     onNavigatePluginRoute: (targetRouteId: String, args: Map<String, String>) -> Unit = { _, _ -> },
@@ -975,6 +1113,8 @@ fun PluginDeclarativeRenderer(
     onCreateWikiNote: (targetTitle: String) -> Unit = {},
     onToggleRecordFlag: (collection: String, recordId: String, favorite: Boolean?, archived: Boolean?, draft: Boolean?) -> Unit = { _, _, _, _, _ -> },
     onRunDistill: (nodeId: String, sourceText: String) -> Unit = { _, _ -> },
+    compact: Boolean = false,
+    onStageHostCommand: (PluginHostCommandTrigger) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val style = LocalSanctuaryStyle.current
@@ -1605,7 +1745,7 @@ fun PluginDeclarativeRenderer(
                                 color = style.text2
                             )
                         } else {
-                            records.take(15).forEach { entry ->
+                            records.take(if (compact) 4 else 15).forEach { entry ->
                                 PluginRecordCardRow(
                                     entry = entry,
                                     hasDelete = deleteNode != null,
@@ -1684,6 +1824,19 @@ fun PluginDeclarativeRenderer(
                             color = style.danger,
                             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                         )
+                    }
+                    node.hostCommand?.let { hostCmd ->
+                        CairnSecondaryButton(
+                            onClick = { onStageHostCommand(hostCmd) },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(CairnIcons.Sparkles, contentDescription = null, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = hostCmd.label.ifBlank { hostCmd.title },
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                        }
                     }
                 }
             }
@@ -1804,6 +1957,7 @@ fun PluginVisualEditorScreen(
     val lastAutosaveEpochMs by viewModel.lastAutosaveEpochMs.collectAsState()
     val pendingRecoveryPrompt by viewModel.pendingRecoveryPrompt.collectAsState()
     val clipboard = LocalClipboardManager.current
+    val editorScope = rememberCoroutineScope()
 
     val exportZipLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/zip")
@@ -2396,16 +2550,45 @@ fun PluginVisualEditorScreen(
                             fontWeight = FontWeight.SemiBold,
                             color = style.text
                         )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
                             listOf(
                                 1 to "Tier 1 (Single Screen, 64 KB)",
-                                2 to "Tier 2 (Multi-Screen Hub, 2 MB)"
+                                2 to "Tier 2 (Multi-Screen Hub, 2 MB)",
+                                3 to "Tier 3 (Host Slot Contribution, 2 MB)",
+                                4 to "Tier 4 (Appearance & Media Pack, 4 MB)"
                             ).forEach { (tierNum, label) ->
-                                CairnSecondaryButton(
+                                CairnSelectChip(
+                                    label = label,
+                                    selected = draft.tier == tierNum,
                                     onClick = { viewModel.setEditorDraftTier(tierNum) },
-                                    isActive = draft.tier == tierNum,
-                                    modifier = Modifier.weight(1f)
-                                ) { Text(label, style = MaterialTheme.typography.labelSmall) }
+                                    isEmberHighlight = true
+                                )
+                            }
+                        }
+                        if (draft.tier >= 3) {
+                            Text(
+                                text = "Target Host Contribution Slots:",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = style.text
+                            )
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                PluginSlotId.entries.filter { it.isTier3Contribution }.forEach { slot ->
+                                    CairnSelectChip(
+                                        label = "${slot.label} (${slot.id})",
+                                        selected = slot.id in draft.targetSlots,
+                                        onClick = { viewModel.toggleEditorTargetSlot(slot.id) },
+                                        isEmberHighlight = true
+                                    )
+                                }
                             }
                         }
                         if (draft.document.routes.isNotEmpty()) {
@@ -2512,6 +2695,9 @@ fun PluginVisualEditorScreen(
                                 nodeId = nodeId,
                                 inputs = mapOf("source_text" to sourceText)
                             )
+                        },
+                        onStageHostCommand = { trigger ->
+                            previewNotice = "Preview staged '${trigger.title}' (${trigger.commandType}) — confirmation required on host."
                         }
                     )
                 }
@@ -3322,6 +3508,305 @@ fun PluginVisualEditorScreen(
                                 specs = propertySpecs,
                                 onApplyValues = { editedMap -> viewModel.applyEditorPropertyValues(selectedNode.nodeId, editedMap) }
                             )
+                        }
+
+                        HorizontalDivider(color = style.line)
+                        val curCmd = selectedNode.hostCommand
+                        CairnSunkenBox(contentPadding = PaddingValues(12.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Host Command Suggestion (Phase 6)",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = style.text
+                                )
+                                if (curCmd == null) {
+                                    CairnSecondaryButton(
+                                        onClick = {
+                                            viewModel.updateEditorNode(
+                                                selectedNode.copy(
+                                                    hostCommand = PluginHostCommandTrigger(
+                                                        label = "Queue Focus Step",
+                                                        commandType = "queue_suggestion",
+                                                        title = "Optional Focus Draft",
+                                                        summary = "User-confirmed suggestion from ${draft.displayName.ifBlank { "Add-On" }}",
+                                                        suggestionKind = "timeblock",
+                                                        suggestionDurationMin = 25
+                                                    )
+                                                )
+                                            )
+                                        }
+                                    ) { Text("Attach Suggestion") }
+                                } else {
+                                    CairnSecondaryButton(
+                                        onClick = { viewModel.updateEditorNode(selectedNode.copy(hostCommand = null)) }
+                                    ) { Text("Remove", color = style.danger) }
+                                }
+                            }
+                            if (curCmd != null) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    listOf(
+                                        "queue_suggestion" to "Queue Draft",
+                                        "open_host_route" to "Open Host Screen"
+                                    ).forEach { (cmdTypeId, cmdLabel) ->
+                                        CairnSelectChip(
+                                            label = cmdLabel,
+                                            selected = curCmd.commandType == cmdTypeId,
+                                            onClick = {
+                                                viewModel.updateEditorNode(
+                                                    selectedNode.copy(
+                                                        hostCommand = curCmd.copy(
+                                                            commandType = cmdTypeId,
+                                                            targetRoute = if (cmdTypeId == "open_host_route") (curCmd.targetRoute ?: "today") else null
+                                                        )
+                                                    )
+                                                )
+                                            },
+                                            isEmberHighlight = true
+                                        )
+                                    }
+                                }
+                                OutlinedTextField(
+                                    value = curCmd.label,
+                                    onValueChange = {
+                                        viewModel.updateEditorNode(selectedNode.copy(hostCommand = curCmd.copy(label = it)))
+                                    },
+                                    label = { Text("Trigger Button Label") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                OutlinedTextField(
+                                    value = curCmd.title,
+                                    onValueChange = {
+                                        viewModel.updateEditorNode(selectedNode.copy(hostCommand = curCmd.copy(title = it)))
+                                    },
+                                    label = { Text("Confirmation Headline") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                if (curCmd.commandType == "open_host_route") {
+                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        listOf("today", "timeblocking", "growth", "insights", "settings").forEach { routeKey ->
+                                            CairnSelectChip(
+                                                label = routeKey,
+                                                selected = curCmd.targetRoute == routeKey,
+                                                onClick = {
+                                                    viewModel.updateEditorNode(
+                                                        selectedNode.copy(hostCommand = curCmd.copy(targetRoute = routeKey))
+                                                    )
+                                                },
+                                                isEmberHighlight = true
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Tier-4 Appearance & Media Pack Authoring Card
+            item(key = "tier4-appearance-authoring") {
+                val appPack = draft.document.appearancePack
+                val cleanIdPrefix = draft.pluginId.replace(Regex("[^a-zA-Z0-9_]"), "_").ifBlank { "custom_pack" }
+                SanctuarySectionCard(title = "TIER-4 APPEARANCE & MEDIA PACKS") {
+                    if (appPack == null) {
+                        Text(
+                            text = "Attach offline WCAG-audited themes, allowlisted typography scales, <=350ms reduced-motion presets, non-alarm meditation audio cues, and preview-only Watch dials.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = style.text2
+                        )
+                        CairnPrimaryButton(
+                            onClick = {
+                                viewModel.updateEditorDraftAppearancePack(
+                                    PluginAppearancePackBundle(
+                                        themePack = PluginAppearanceAndMediaEngine.BUILTIN_THEME_PACKS.first().copy(
+                                            packId = "${cleanIdPrefix}_theme",
+                                            name = "${draft.displayName.ifBlank { "Custom" }} Theme"
+                                        ),
+                                        fontPack = PluginAppearanceAndMediaEngine.BUILTIN_FONT_PACKS.first().copy(
+                                            packId = "${cleanIdPrefix}_font",
+                                            name = "Builder Typography Pack"
+                                        ),
+                                        motionPack = PluginAppearanceAndMediaEngine.BUILTIN_MOTION_PACKS[1].copy(
+                                            packId = "${cleanIdPrefix}_motion",
+                                            name = "Gentle Motion (180ms)"
+                                        ),
+                                        watchCatalog = listOf(
+                                            PluginAppearanceAndMediaEngine.BUILTIN_WATCH_DIAL_CATALOG.first().copy(
+                                                dialId = "${cleanIdPrefix}_dial_1",
+                                                name = "${draft.displayName.ifBlank { "Calm" }} Focus Dial",
+                                                syncStatus = "PREVIEW_ONLY_NO_WEARABLE_SDK"
+                                            )
+                                        )
+                                    )
+                                )
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(CairnIcons.Plus, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Enable Tier-4 Appearance & Media Bundle")
+                        }
+                    } else {
+                        val themeAudit = remember(appPack.themePack) {
+                            appPack.themePack?.let { PluginAppearanceAndMediaEngine.auditAndApplyThemePack(it) }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            CairnTagBadge(
+                                text = if (themeAudit?.passedWcagAa != false) "WCAG AA PASS" else "CONTRAST FIX NEEDED",
+                                isEmber = themeAudit?.passedWcagAa == false,
+                                tint = if (themeAudit?.passedWcagAa != false) style.ok else style.danger
+                            )
+                            CairnSecondaryButton(
+                                onClick = { viewModel.updateEditorDraftAppearancePack(null) }
+                            ) { Text("Remove Bundle", color = style.danger) }
+                        }
+
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            PluginAppearanceAndMediaEngine.BUILTIN_THEME_PACKS.forEach { preset ->
+                                CairnSelectChip(
+                                    label = "Theme: ${preset.name}",
+                                    selected = appPack.themePack?.description == preset.description,
+                                    onClick = {
+                                        viewModel.updateEditorDraftAppearancePack(
+                                            appPack.copy(
+                                                themePack = preset.copy(
+                                                    packId = appPack.themePack?.packId ?: "${cleanIdPrefix}_theme",
+                                                    name = appPack.themePack?.name?.ifBlank { preset.name } ?: preset.name
+                                                )
+                                            )
+                                        )
+                                    },
+                                    isEmberHighlight = true
+                                )
+                            }
+                        }
+
+                        appPack.themePack?.let { tp ->
+                            OutlinedTextField(
+                                value = tp.name,
+                                onValueChange = {
+                                    viewModel.updateEditorDraftAppearancePack(appPack.copy(themePack = tp.copy(name = it)))
+                                },
+                                label = { Text("Theme Pack Name") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+
+                        appPack.fontPack?.let { fp ->
+                            Text("Allowlisted Font Scale (${String.format(Locale.US, "%.2f", fp.scaleFactor)}x):", style = MaterialTheme.typography.labelSmall, color = style.text2)
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                PluginAppearanceAndMediaEngine.ALLOWLISTED_FONT_STACKS.forEach { stack ->
+                                    CairnSelectChip(
+                                        label = stack,
+                                        selected = fp.displayFont == stack,
+                                        onClick = {
+                                            viewModel.updateEditorDraftAppearancePack(
+                                                appPack.copy(fontPack = fp.copy(displayFont = stack))
+                                            )
+                                        },
+                                        isEmberHighlight = true
+                                    )
+                                }
+                            }
+                        }
+
+                        appPack.motionPack?.let { mp ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("Motion: ${mp.durationMs}ms", fontFamily = CairnMonoFamily, style = MaterialTheme.typography.labelSmall, color = style.text)
+                                listOf(0 to "0ms Static", 120 to "120ms Crisp", 240 to "240ms Smooth").forEach { (ms, label) ->
+                                    CairnSelectChip(
+                                        label = label,
+                                        selected = mp.durationMs == ms,
+                                        onClick = {
+                                            viewModel.updateEditorDraftAppearancePack(
+                                                appPack.copy(motionPack = mp.copy(durationMs = ms, obeysReducedMotion = true))
+                                            )
+                                        },
+                                        isEmberHighlight = true
+                                    )
+                                }
+                            }
+                        }
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            if (appPack.audioPack == null) {
+                                CairnSecondaryButton(
+                                    onClick = {
+                                        viewModel.updateEditorDraftAppearancePack(
+                                            appPack.copy(
+                                                audioPack = PluginAppearanceAndMediaEngine.BUILTIN_AUDIO_PACK.copy(
+                                                    packId = "${cleanIdPrefix}_audio",
+                                                    name = "${draft.displayName.ifBlank { "Calm" }} Audio Cues",
+                                                    alarmChannelTouched = false
+                                                )
+                                            )
+                                        )
+                                    }
+                                ) { Text("Add Audio Cue Pack") }
+                            } else {
+                                CairnSecondaryButton(
+                                    onClick = {
+                                        val tone = appPack.audioPack.tones.firstOrNull()
+                                        if (tone != null) {
+                                            editorScope.launch(Dispatchers.Default) {
+                                                PluginAppearanceAndMediaEngine.previewAudioToneSafe(tone)
+                                            }
+                                            previewNotice = "Previewed non-alarm cue '${tone.label}'."
+                                        }
+                                    }
+                                ) {
+                                    Icon(CairnIcons.Play, contentDescription = null, modifier = Modifier.size(14.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Preview Tone")
+                                }
+                                CairnSecondaryButton(
+                                    onClick = { viewModel.updateEditorDraftAppearancePack(appPack.copy(audioPack = null)) }
+                                ) { Text("Remove Audio", color = style.danger) }
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Watch Dial Presets (${appPack.watchCatalog.orEmpty().size}) · PREVIEW_ONLY",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontFamily = CairnMonoFamily,
+                                color = style.text2
+                            )
+                            CairnSecondaryButton(
+                                onClick = {
+                                    val existing = appPack.watchCatalog.orEmpty()
+                                    val nextIdx = existing.size + 1
+                                    viewModel.updateEditorDraftAppearancePack(
+                                        appPack.copy(
+                                            watchCatalog = existing + WatchDialPreset(
+                                                dialId = "${cleanIdPrefix}_dial_$nextIdx",
+                                                name = "Dial Preset $nextIdx",
+                                                layout = "ring_focus",
+                                                accentToken = "secondary",
+                                                showsHabitRatio = true,
+                                                showsNextBlockWindow = true,
+                                                syncStatus = "PREVIEW_ONLY_NO_WEARABLE_SDK"
+                                            )
+                                        )
+                                    )
+                                }
+                            ) { Text("Add Watch Dial") }
                         }
                     }
                 }

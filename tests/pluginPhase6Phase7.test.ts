@@ -310,9 +310,10 @@ describe('Phase 6 & Phase 7: Safe Host Contributions & Appearance/Media Extensio
       draft.targetSlots = ['quick.action'];
       // Exceed quick.action maxNodesPerPlugin (4) on plugin #1
       if (i === 1) {
+        draft.document.connections = [];
         draft.document.nodes = Array.from({ length: 6 }, (_, idx) => ({
           nodeId: `node_${idx}`,
-          type: 'text',
+          type: 'card',
           title: `Line ${idx}`,
           body: 'Safe body',
           capabilityRequired: 'plugin.metadata',
@@ -321,7 +322,7 @@ describe('Phase 6 & Phase 7: Safe Host Contributions & Appearance/Media Extensio
           'plugin.metadata',
           'plugin.slot.contribute',
           'plugin.appearance.themePack',
-          'plugin.watch.companionPreview',
+          'plugin.appearance.watchCatalog',
         ];
         draft.document.appearancePack = {
           themePack: {
@@ -345,12 +346,13 @@ describe('Phase 6 & Phase 7: Safe Host Contributions & Appearance/Media Extensio
       const zip = compileDraftToZipBytes(draft);
       const imported = store.importZipIntoStore(zip);
       assert.equal(imported.report.valid, true, JSON.stringify(imported.report.issues));
-      store.activateStagedPlugin(
+      const act = store.activateStagedPlugin(
         draft.pluginId,
-        '1.0.0',
-        1,
-        imported.report.manifest!.requestedCapabilities
+        imported.report.manifestSha256,
+        imported.report.manifest!.requestedCapabilities,
+        true
       );
+      assert.equal(act.ok, true, act.ok ? undefined : act.error);
     }
 
     // quick.action budget caps active plugins at 3 and nodes per plugin at 4

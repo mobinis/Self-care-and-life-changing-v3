@@ -3,21 +3,14 @@ Package ID: io.github.mobinis.cairn (versionCode 36)
 Target Android SDK: 36 / Min SDK: 26 (Pure Native Kotlin/Compose in native/)
 Web Architecture: React 19 / TypeScript / Vite / Tailwind CSS v4 (Ink & Ember)
 
-Verified Local Deliverables on Disk:
-- BloomQuest-v3.5.0-Source-and-AndroidCI.zip (5,310,940 bytes / 5.06 MB)
-  Complete React/TS source (src/), official native/ Kotlin Compose project (build.gradle.kts),
+Fresh Verified Deliverables:
+- No local APK binary found yet. Compile via ./native/gradlew -p native assembleRelease or .github/workflows/native.yml.
+
+- BloomQuest-v3.5.0-Source-and-AndroidCI.zip (15.77 MB)
+  Complete fresh React/TS source (src/), official native/ Kotlin Compose project (build.gradle.kts),
   GitHub Actions CI (.github/workflows/native.yml), docs, and test suite.
-  SHA-256: 2a39cc7eb989eff7f3b910d52ffdbd2b0e0dbe60203c37db8ce439c9d5f05a68
-  Alias archive (identical SHA-256): Cairn-v3.5.0-Complete-Release.zip
+  SHA-256: 8150ed4fa7a14de4a2508a25b4fb35355132cd75779c376567efd0913aee37d2
 
-- BloomQuest-v3.5.0-Web-and-Docs.zip (3,647,906 bytes / 3.48 MB)
+- BloomQuest-v3.5.0-Web-and-Docs.zip (3.66 MB)
   Production offline-first Web/PWA bundle (dist/) and documentation ready for deployment.
-  SHA-256: f765274d3bf995c926fa933089953426c0529cb1a3605086cf80c4d863a9a978
-  Alias archive (identical SHA-256): Cairn-v3.5.0-Offline-Web.zip
-
-Android APK Status:
-- No compiled .apk binaries (Cairn-v3.5.0-debug.apk or Cairn-v3.5.0-release.apk) are
-  currently present on local disk; JDK 17 and Android SDK are unavailable in this container.
-- Build a Debug APK locally or via GitHub Actions CI (.github/workflows/native.yml);
-  release APK signing remains BLOCKED until .local-signing/cairn-release.keystore is
-  provided (DEC-006 / Rule 5).
+  SHA-256: 8685a047a6b7760a751eeb5b110e9576f4c016ecfe51e54f39e80df2ab31c15d

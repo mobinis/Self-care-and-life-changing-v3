@@ -680,7 +680,19 @@ data class PluginNodeDef(
     val soundHook: String? = null,
     val includeBacklinks: Boolean = true,
     val excludeArchived: Boolean = true,
-    val allowDanglingCreation: Boolean = true
+    val allowDanglingCreation: Boolean = true,
+    val hostCommand: PluginHostCommandTrigger? = null
+)
+
+@Serializable
+data class PluginHostCommandTrigger(
+    val label: String,
+    val commandType: String,
+    val title: String,
+    val summary: String,
+    val targetRoute: String? = null,
+    val suggestionKind: String? = null,
+    val suggestionDurationMin: Int? = null
 )
 
 @Serializable
@@ -852,6 +864,7 @@ data class EditorDraftDocument(
         PluginCapability.PLUGIN_THEME_TOKENS.id,
         PluginCapability.PLUGIN_LOCAL_COMPUTATION.id
     ),
+    val manifestExtraCapabilities: List<String> = emptyList(),
     val document: PluginDocument = PluginDocument(),
     val updatedAtEpochMs: Long = 0L,
     val contextVersion: String = "3.5.0/api-1",
@@ -1635,6 +1648,34 @@ object PluginPackageValidator {
             }
             if (node.accessibilityLabel.isBlank()) {
                 issues += PluginValidationIssue("warning", "ACCESSIBILITY_MISSING_LABEL", "Block '${node.nodeId}' has no custom accessibilityLabel; falling back to title.", node.nodeId)
+            }
+
+            node.hostCommand?.let { cmd ->
+                val combinedCmdText = "${cmd.label} ${cmd.title} ${cmd.summary} ${cmd.targetRoute.orEmpty()}".lowercase()
+                val forbidden = Regex("\\b(alarm|directboot|room|keystore|pin_lock|backup|sql)\\b")
+                if (forbidden.containsMatchIn(combinedCmdText)) {
+                    issues += PluginValidationIssue("error", "FORBIDDEN_HOST_COMMAND", "Host command on '${node.nodeId}' references a protected host subsystem.", node.nodeId)
+                }
+                if (cmd.commandType !in setOf("queue_suggestion", "open_host_route")) {
+                    issues += PluginValidationIssue("error", "INVALID_HOST_COMMAND_TYPE", "Unsupported hostCommand.commandType '${cmd.commandType}' on '${node.nodeId}'.", node.nodeId)
+                } else if (cmd.commandType == "queue_suggestion") {
+                    if (PluginCapability.PLUGIN_COMMAND_QUEUE_SUGGESTION.id !in manifest.requestedCapabilities) {
+                        issues += PluginValidationIssue("error", "CAPABILITY_MISMATCH", "Node '${node.nodeId}' hostCommand uses queue_suggestion without '${PluginCapability.PLUGIN_COMMAND_QUEUE_SUGGESTION.id}'.", node.nodeId)
+                    }
+                } else if (cmd.commandType == "open_host_route") {
+                    if (cmd.targetRoute !in setOf("today", "timeblocking", "growth", "insights", "settings")) {
+                        issues += PluginValidationIssue("error", "INVALID_HOST_ROUTE", "Node '${node.nodeId}' hostCommand route '${cmd.targetRoute}' is not allowlisted.", node.nodeId)
+                    }
+                    if (PluginCapability.PLUGIN_COMMAND_OPEN_HOST_ROUTE.id !in manifest.requestedCapabilities) {
+                        issues += PluginValidationIssue("error", "CAPABILITY_MISMATCH", "Node '${node.nodeId}' hostCommand uses open_host_route without '${PluginCapability.PLUGIN_COMMAND_OPEN_HOST_ROUTE.id}'.", node.nodeId)
+                    }
+                }
+                if (combinedCmdText.contains("{{host.today.") && PluginCapability.PLUGIN_PROJECTION_TODAY_SUMMARY.id !in manifest.requestedCapabilities) {
+                    issues += PluginValidationIssue("error", "CAPABILITY_MISMATCH", "Node '${node.nodeId}' hostCommand uses today summary tokens without declaring '${PluginCapability.PLUGIN_PROJECTION_TODAY_SUMMARY.id}'.", node.nodeId)
+                }
+                if (combinedCmdText.contains("{{host.timeblock.") && PluginCapability.PLUGIN_PROJECTION_TIME_BLOCK_SUMMARY.id !in manifest.requestedCapabilities) {
+                    issues += PluginValidationIssue("error", "CAPABILITY_MISMATCH", "Node '${node.nodeId}' hostCommand uses timeblock summary tokens without declaring '${PluginCapability.PLUGIN_PROJECTION_TIME_BLOCK_SUMMARY.id}'.", node.nodeId)
+                }
             }
 
             node.visibilityCondition?.let { vc ->
@@ -3079,7 +3120,7 @@ object PluginInterpreter {
         if (!raw.contains("{{")) return raw
         return templatePlaceholderRegex.replace(raw) { match ->
             val key = match.groupValues[1]
-            vars[key] ?: ""
+            if (key.startsWith("host.")) match.value else vars[key] ?: ""
         }
     }
 }
@@ -3788,12 +3829,19 @@ object PluginVisualEditorEngine {
             derived += PluginCapability.PLUGIN_SLOT_CONTRIBUTE.id
         }
         draft.document.nodes.forEach { n ->
-            val joined = "${n.title} ${n.body}"
+            val joined = "${n.title} ${n.body} ${n.hostCommand?.label.orEmpty()} ${n.hostCommand?.title.orEmpty()} ${n.hostCommand?.summary.orEmpty()}"
             if (joined.contains("{{host.today.")) {
                 derived += PluginCapability.PLUGIN_PROJECTION_TODAY_SUMMARY.id
             }
             if (joined.contains("{{host.timeblock.")) {
                 derived += PluginCapability.PLUGIN_PROJECTION_TIME_BLOCK_SUMMARY.id
+            }
+            n.hostCommand?.let { cmd ->
+                if (cmd.commandType == "queue_suggestion") {
+                    derived += PluginCapability.PLUGIN_COMMAND_QUEUE_SUGGESTION.id
+                } else if (cmd.commandType == "open_host_route") {
+                    derived += PluginCapability.PLUGIN_COMMAND_OPEN_HOST_ROUTE.id
+                }
             }
             n.capabilityRequired?.takeIf { it.isNotBlank() && it in CapabilityRegistry.allowedIds }?.let { derived += it }
             if (n.themeToken != "surface") derived += PluginCapability.PLUGIN_THEME_TOKENS.id
@@ -3827,7 +3875,7 @@ object PluginVisualEditorEngine {
             if (pack.audioPack != null) derived += PluginCapability.PLUGIN_MEDIA_AUDIO_PACK.id
             if (!pack.watchCatalog.isNullOrEmpty()) derived += PluginCapability.PLUGIN_APPEARANCE_WATCH_CATALOG.id
         }
-        val filtered = (draft.requestedCapabilities + derived)
+        val filtered = (draft.requestedCapabilities + draft.manifestExtraCapabilities + derived)
             .filter { it in CapabilityRegistry.allowedIds }
             .distinct()
         return draft.copy(

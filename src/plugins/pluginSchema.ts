@@ -529,9 +529,19 @@ export interface HostCommandProposal {
   title: string;
   summary: string;
   targetRoute?: 'today' | 'timeblocking' | 'growth' | 'insights' | 'settings';
-  suggestionKind?: 'reflection_prompt' | 'focus_block_draft' | 'habit_nudge';
+  suggestionKind?: 'reflection_prompt' | 'focus_block_draft' | 'habit_nudge' | 'timeblock';
   suggestionDurationMin?: number;
   createdAtEpochMs: number;
+}
+
+export interface PluginHostCommandTrigger {
+  label: string;
+  commandType: HostBrokerCommandType;
+  title: string;
+  summary: string;
+  targetRoute?: 'today' | 'timeblocking' | 'growth' | 'insights' | 'settings';
+  suggestionKind?: 'reflection_prompt' | 'focus_block_draft' | 'habit_nudge' | 'timeblock';
+  suggestionDurationMin?: number;
 }
 
 export interface ThemeVariantPalette {
@@ -594,7 +604,7 @@ export interface PluginAudioPack {
 export interface WatchDialPreset {
   dialId: string;
   name: string;
-  layout: 'minimal_ring' | 'focus_arc' | 'circadian_quadrant' | 'breath_cadence';
+  layout: 'minimal_ring' | 'focus_arc' | 'circadian_quadrant' | 'breath_cadence' | 'ring_focus';
   accentToken: PluginThemeToken;
   showsNextBlockWindow: boolean;
   showsHabitRatio: boolean;
@@ -774,6 +784,7 @@ export interface PluginNodeDef {
   includeBacklinks?: boolean;
   excludeArchived?: boolean;
   allowDanglingCreation?: boolean;
+  hostCommand?: PluginHostCommandTrigger | null;
 }
 
 export interface PluginConnectionDef {
@@ -1088,6 +1099,7 @@ export interface EditorDraftDocument {
   tier?: number;
   targetSlots: string[];
   requestedCapabilities: string[];
+  manifestExtraCapabilities?: string[];
   document: PluginDocument;
   components?: BuilderComponentDef[];
   updatedAtEpochMs: number;

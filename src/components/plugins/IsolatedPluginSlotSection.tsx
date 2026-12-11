@@ -13,6 +13,7 @@ import { useApp } from '../../context/AppContext';
 import {
   PLUGIN_SLOT_BUDGETS,
   type HostCommandProposal,
+  type PluginHostCommandTrigger,
   type PluginSlotId,
 } from '../../plugins/pluginSchema';
 import {
@@ -204,6 +205,25 @@ export const IsolatedPluginSlotSection: React.FC<IsolatedPluginSlotSectionProps>
     showToast(res.message);
   };
 
+  const handleStageNodeHostCommand = (
+    pluginId: string,
+    caps: string[],
+    cmd: PluginHostCommandTrigger
+  ) => {
+    const res = broker.stageCommandProposal({
+      pluginId,
+      approvedCapabilities: caps,
+      commandType: cmd.commandType,
+      title: cmd.title,
+      summary: cmd.summary,
+      targetRoute: cmd.targetRoute,
+      suggestionKind: cmd.suggestionKind,
+      suggestionDurationMin: cmd.suggestionDurationMin,
+    });
+    refreshProposals();
+    showToast(res.message);
+  };
+
   const handleResolveProposal = (proposal: HostCommandProposal, confirmed: boolean) => {
     const outcome = broker.confirmProposal(proposal.proposalId, confirmed);
     refreshProposals();
@@ -375,6 +395,13 @@ export const IsolatedPluginSlotSection: React.FC<IsolatedPluginSlotSectionProps>
                     renderResult={item.renderResult}
                     onExecuteAction={(nodeId, inputs, opts) =>
                       handleAction(item.record.pluginId, nodeId, inputs, opts)
+                    }
+                    onStageHostCommand={(cmd) =>
+                      handleStageNodeHostCommand(
+                        item.record.pluginId,
+                        item.record.approvedCapabilities,
+                        cmd
+                      )
                     }
                   />
                 )}

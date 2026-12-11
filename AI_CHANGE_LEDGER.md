@@ -964,3 +964,32 @@ Historical note preserved from deleted `build_apk_tmp/LEGACY_README.md` (`430` B
 - **Documentation & Tracking Updated:** `docs/PHASE_5_REPORT.md`, `AI_CURRENT_STATE.md`, `AI_TEST_EVIDENCE.md`, `AI_CHANGE_LEDGER.md`, `docs/BLOOMPLUGIN_PROGRESS.md`, `PROJECT_STATUS.md`, `AI_SESSION_LOGS/2026-12-10_phase5-multiscreen-and-tier2-ui.md`.
 - **Next Chunk:** **Phase 6** — Safe Host Contributions (read-only redacted summary projections, explicitly confirmed host command broker, and error-isolated host slots).
 
+---
+
+## Session 2026-12-10 (Part 41) — Phases 1–7 Comprehensive Redo, Native Parity Audit, `assets/web` Bloat Purge & Deliverable Packaging (`COMPLETE` on Web / `COMPLETE_ON_DISK` on Native; Native Build `BLOCKED`)
+
+- **Core Runtime & Parity Fixes (Phases 5–7):**
+  - `src/plugins/pluginInterpreter.ts` & `native/.../PluginSchemaAndProfile.kt`: Preserved safe `{{host.*}}` projection interpolation tokens cleanly while continuing to redact raw/forbidden host keys.
+  - `src/components/plugins/PluginBuilderView.tsx`: Restored explicit `"Deterministic Non-AI Extraction"` disclosure banner in `distill_note` block inspector (lost during modular plugin studio split), achieving 1:1 parity with Native `PluginsScreens.kt` and resolving `tests/pluginPhase5.test.ts` (`3/3 PASS`).
+  - `tests/pluginPhase6Phase7.test.ts`: Corrected Subtest 5 node type (`'card'`), capability (`plugin.appearance.watchCatalog`), and `activateStagedPlugin` argument signature (`6/6 PASS`).
+- **Native Kotlin Phase 6 & 7 UI Parity (`COMPLETE_ON_DISK` / Gradle `BLOCKED`):**
+  - `native/.../plugins/PluginAppearanceAndMediaEngine.kt`: Fixed `PluginCapability.PLUGIN_APPEARANCE_WATCH_CATALOG.id` reference and exposed `packName` on `ResolvedMotionRuntime`.
+  - Deleted dead duplicate `native/.../ui/components/PluginDeclarativeRenderer.kt` so `PluginsScreens.kt` owns the single canonical declarative renderer.
+  - `native/.../ui/SanctuaryViewModel.kt`: Added `pluginsStudioTab`, `latestTodayProjection`, `latestTimeBlockProjection`, `discoveredAppearanceCatalog`, `activeFontPack`, `setPluginsStudioTab`, `openAppearanceStudio`, `updateEditorDraftAppearancePack`, and Tier-4 catalog resolution across font, non-alarm audio, and watch dial handlers.
+  - `native/.../ui/components/PluginHostAndAppearanceComponents.kt`: Added `BoundIsolatedHostSlotSection` & `BoundFederatedPluginSearchSection`, wired `onStageHostCommand`, upgraded `AppearanceAndMediaStudioSection` with plugin attribution and Watch Dial radial progress rings, and fixed `CairnSwitch` parameter usage.
+  - `native/.../ui/screens/TodayScreen.kt`: Mounted `BoundIsolatedHostSlotSection(HOME_CARD)`, `BoundIsolatedHostSlotSection(QUICK_ACTION)`, and `BoundFederatedPluginSearchSection`.
+  - `native/.../ui/screens/TimeBlockingScreen.kt`: Added missing `onNavigate: (SanctuaryRoute) -> Unit = {}` parameter matching `MainActivity.kt` and mounted `BoundIsolatedHostSlotSection(TIME_BLOCK_COMPANION)`.
+  - `native/.../ui/screens/PluginsScreens.kt`: Added segmented studio switcher (`"Add-On Library & Slots"` / `"Appearance & Media Packs"`), pending `HostCommandProposal` Approve/Decline controls in `PluginDetailScreen`, compact slot cap (4 records) + host command staging button in `PluginDeclarativeRenderer`, Step 1 Tiers 1–4 + `PluginSlotId` toggles, and Step 2 Host Command Suggestion editor + `"TIER-4 APPEARANCE & MEDIA PACKS"` authoring card in `PluginVisualEditorScreen`.
+- **Legacy Asset Bloat Cleanup (`app/src/main/assets/web/`):**
+  - Verified zero references across `src/`, `native/`, and `app/src/main/java/`. Removed `bloomquest-release.zip` (5.8M), `downloads/` (12M), and `assets/aistudio/` (15M, 52 stale archive/screenshot/markdown bloat files) while keeping protected Java/Gradle files untouched (`OPEN-002`).
+- **Documentation Reconciliation & Bundles:**
+  - Updated `docs/PHASE_6_REPORT.md`, `docs/PHASE_7_REPORT.md`, `docs/COHESION_PROGRESS.md`, `docs/ROADMAP.md`, `docs/BLOOMPLUGIN_PROGRESS.md`, `docs/CURRENT_TESTING.md`, `docs/CURRENT_ANDROID_RELEASE.md`, `PROJECT_STATUS.md`, `REDO_AUDIT_PROMPT_NEXT_SESSION.md`, `SUBMISSION_REPORT.md`, `AI_CURRENT_STATE.md`, `AI_TEST_EVIDENCE.md`, `AI_BLOCKERS_AND_UNKNOWNs.md`, `AI_SESSION_LOGS/2026-12-10_phase1-to-7-redo-and-parity-audit.md`, and `public/downloads/mirrors.json` + regenerated release ZIP bundles.
+- **Verification Executed (`PASS` on Web; Native `BLOCKED` / `NOT_RUN`):**
+  - `npm run verify:alarm-lock`: **`7/7 PASS`**.
+  - `npx tsc --noEmit`: **`0` errors**.
+  - `npm test`: **`373/373 PASS`** (`51` suites, `0` failed, `0` skipped).
+  - `npx tsx --test tests/audit/expensive-device-reality-audit.test.ts`: **`23/23 PASS`** (`4` suites, `0` failed).
+  - `compile_applet` & `lint_applet`: **`PASS`**.
+  - Native toolchain (`java`, `javac`, `gradle`, `adb`, `apksigner`): **`NONE_FOUND`** — explicitly NOT installed per user mandate; native Gradle build, JUnit/Robolectric tests, lint, signed APK, and physical phone checks remain **`BLOCKED / NOT_RUN`**.
+
+

@@ -19,10 +19,10 @@ Milestone 16:     Ink & Ember Design Cohesion ───────────�
 Milestone 17:     Plugin Platform Phase 1 ────────────────► [Security & Protected Boundaries] (VERIFIED)
 Milestone 18:     Plugin Platform Phase 2 ────────────────► [Core Engine, Dual Validator & Store] (VERIFIED)
 Milestone 19:     Plugin Platform Phase 3 ────────────────► [Context Export, Draft Import, Builder v1] (VERIFIED)
-Milestone 20:     Plugin Platform Phase 4 ────────────────► [Tier-2 Multi-Screen Big Hubs] (VERIFIED ON DISK)
-Milestone 21:     Plugin Platform Phase 5 ────────────────► [Host Extension Surfaces & S13 Parity] (LEFT TO DO)
-Milestone 22:     Plugin Platform Phase 6 ────────────────► [Themes, Fonts, Audio Packs & Dials] (LEFT TO DO)
-Milestone 23:     Release Verification & Physical QA ─────► [CI Native Build & Phone Tests] (LEFT TO DO / CI)
+Milestone 20:     Plugin Platform Phase 4 ────────────────► [Tier-2 Multi-Screen Big Hubs] (VERIFIED)
+Milestone 21:     Plugin Platform Phase 5/6 ──────────────► [Host Extension Surfaces & S13 Parity] (VERIFIED WEB / COMPLETE ON DISK NATIVE)
+Milestone 22:     Plugin Platform Phase 7 ────────────────► [Themes, Fonts, Audio Packs & Dials] (VERIFIED WEB / COMPLETE ON DISK NATIVE)
+Milestone 23:     Release Verification & Physical QA ─────► [CI Native Build & Phone Tests] (BLOCKED / CI GATED)
 ```
 
 ---
@@ -71,7 +71,7 @@ Milestone 23:     Release Verification & Physical QA ─────► [CI Nati
 - [x] **Semantic Icons**: Replaced decorative sparkle icons with semantic Lucide glyphs.
 - [x] **Accessibility Touch Targets**: Enforced >= 48dp minimum touch targets across all interactive controls.
 
-### Milestones 17–20: Declarative Offline Plugin Platform (VERIFIED ON DISK)
+### Milestones 17–22: Declarative Offline Plugin Platform (`VERIFIED` ON WEB / `COMPLETE ON DISK` ON NATIVE)
 - [x] **Milestone 17 (Phase 1): Security Audit & Protected Boundary Inventory** (`VERIFIED`):
   - Deny-by-default capability catalog (`plugin.metadata`, `plugin.storage`, `plugin.themeTokens`, `plugin.localComputation`).
   - Protected boundary registry safeguarding 21 native files, Room `v4`, Direct Boot, `AlarmManager`, Keystore, and PIN security.
@@ -87,59 +87,31 @@ Milestone 23:     Release Verification & Physical QA ─────► [CI Nati
   - *Phase 3a*: Offline `Export Context` generator creating `cairn-ai-context_v3.5.0_<date>.md` with redaction self-test.
   - *Phase 3b*: `Import AI Draft` parsing `.bloomdraft.json` or text, pre-checksum validation, local/unsigned stamping.
   - *Phase 3c*: Visual Drag-and-Drop + Accessible Outline Builder v1 with section container nesting (`container`), 12-metric compatibility checker, catalog property form inspector, SavedStateHandle + disk recovery, and 10-gate pre-export verification.
-- [x] **Milestone 20 (Phase 4): Tier 2 Multi-Screen Local-Domain Big Hubs** (`VERIFIED ON DISK`):
-  - *Phase 4a Runtime*: Multi-screen routing (`routeId`, `routeStack`, `routeArgs`, back navigation), Tier-2 quotas (2 MiB state / 5,000 records / 64 package files / 12,000 char payload), offline local search (`SEARCH_BAR`), `[[WikiLink]]` backlink indexer and dangling note creator (`WIKILINK_INDEX`), bounded 1–30 min in-memory UI countdown (`TIMER_COUNTDOWN`) with zero system alarms, 9-step deterministic non-AI note distiller (`DISTILL_NOTE`) with explicit non-AI notice; `localAiAssist = UNAVAILABLE_NEEDS_DECISION`.
-  - *Phase 4b Psycho-Cybernetics*: Non-clinical Belief Audit (fact vs opinion split, optional reframe), Theater of the Mind (4-step rehearsal + 5m countdown), Success Log & Course-Correction loop, full S10 fixtures, compiled `.bloomplugin` binary.
-  - *Phase 4c Second Brain Notes*: Daily Scratchpad, Atomic Notes (PARA tags + `[[WikiLinks]]`), dangling note creation, 9-step rule distiller, offline local search, compiled `.bloomplugin` binary.
-  - *Phase 4d Journal Hub*: Chronological entry feed, structured templates, user-authored mood labels, drafts/tags/favorites, search, prompts, privacy disclosure, compiled `.bloomplugin` binary.
-  - *Builder Tier-2 Upgrades*: Tier 1 vs Tier 2 draft selector, 5 new palette blocks ("Tier-2 Hubs"), 3 starter templates, 10-gate export verification honoring Tier-2 quotas.
-  - *Published Assets*: Deterministic `.bloomplugin` ZIP files in native assets, public assets, and samples, plus all 15 files updated in `docs/plugin-context/`.
+- [x] **Milestone 20 (Phases 4–5): Tier 2 Multi-Screen Local-Domain Big Hubs & Route Manager** (`VERIFIED ON WEB / COMPLETE ON DISK ON NATIVE`):
+  - *Phase 4a–4d Runtime & Hubs*: Multi-screen routing (`routeId`, `routeStack`, `routeArgs`, back navigation), Tier-2 quotas (2 MiB state / 5,000 records / 64 package files / 12,000 char payload), offline local search (`SEARCH_BAR`), `[[WikiLink]]` backlink indexer and dangling note creator (`WIKILINK_INDEX`), bounded 1–30 min in-memory UI countdown (`TIMER_COUNTDOWN`) with zero system alarms, 9-step deterministic non-AI note distiller (`DISTILL_NOTE`) with explicit **Deterministic Non-AI Extraction** notice, and reference `.bloomplugin` hubs (`psycho-cybernetics`, `second-brain`, `journal-hub`).
+  - *Multi-Screen Route Manager (Phase 5 Track)*: Interactive `Manage Screens & Sub-Routes`, route-scoped block filtering, inline Tier-2 authoring panels (`src/components/plugins/`, `native/.../PluginsScreens.kt`).
+- [x] **Milestone 21 (Phase 6): Safe Host Contributions, Projections & Command Broker** (`VERIFIED ON WEB / COMPLETE ON DISK ON NATIVE` — `docs/PHASE_6_REPORT.md`):
+  - Read-only redacted projections (`TodaySummaryProjection`, `TimeBlockSummaryProjection`) with `{{host.*}}` interpolation preservation and zero raw Room/Vault/PIN/Keystore/alarm access.
+  - Error-isolated slot containers & contribution budgets across all 8 Tier-3 host extension slots (`home.card`, `quick.action`, `growth.hub`, `systems.specialist_hub`, `insights.tool`, `time_block.companion`, `settings.section`, `search.provider`), plus local Federated Search.
+  - Rate-limited (`3 / 60s`), confirmation-gated `HostCommandBroker` blocking protected subsystem targets (`alarm`, `directboot`, `room`, `keystore`, `pin_lock`, `backup`, `sql`).
+- [x] **Milestone 22 (Phase 7): Declarative Appearance & Media Extensions** (`VERIFIED ON WEB / COMPLETE ON DISK ON NATIVE` — `docs/PHASE_7_REPORT.md`):
+  - Semantic theme pack overrides with real WCAG AA relative-luminance auditing (4.5:1 text / 3.0:1 UI) and automatic rollback to Ink & Ember Classic defaults.
+  - Allowlisted local typography stacks (`0.9x..2.0x`), bounded `<=350ms` animation packs collapsing to `0ms` under reduced motion, procedural offline non-alarm audio synthesis (`AudioTrack` `USAGE_MEDIA` / Web Audio), confirmation-guarded ringtone cue catalog, and preview-only Watch/Dial catalog (`PREVIEW_ONLY_NO_WEARABLE_SDK`).
+  - Modular Web Studio & Builder (`AppearanceMediaStudioPanel.tsx`, `PluginBuilderAppearanceTab.tsx`, `PluginsWorkspaceView.tsx`) and Native 1:1 `AppearanceAndMediaStudioSection` + Step 2 Tier-4 authoring card. *(Note: external S13 PDF attachment `[D-003]` and 4th tab naming owner decision `[D-005]` remain open/deferred.)*
 
 ---
 
-## 3. Detailed Milestone Register: Every Phase Left to Do
+## 3. Verification Gates Left to Do (`BLOCKED` Outside Android Toolchain)
 
-### Milestone 21: Phase 5 — Host Extension Surfaces & S13 UI Parity (LEFT TO DO)
-*Goal: Provide controlled, safe host surfaces for plugin projections and reconcile host layout parity.*
-- [ ] **Phase 5a: Redacted Projections & Typed Host Command Broker**:
-  - Implement read-only non-sensitive summary projections: `TodaySummaryProjection` (open/done block counts, active habit count, current energy tier), `TimeBlockSummaryProjection` (next block title, start/end time, category).
-  - Implement typed host command broker for plugin actions (e.g., requesting to queue an uncommitted check-in suggestion) requiring explicit user confirmation and rate limiting.
-  - Strictly deny raw access to Room, Vault, PIN, Keystore, alarms, or personal note contents.
-- [ ] **Phase 5b: Contribution Registry & Error-Isolated Slots**:
-  - Implement host integration slots: `HOME_CARD`, `QUICK_ACTION`, `SYSTEMS_SPECIALIST_HUB`, `GROWTH_HUB`, `INSIGHTS_TOOL`, `TIME_BLOCK_COMPANION`, `SETTINGS_SECTION`, `SEARCH_PROVIDER`.
-  - Enforce per-slot memory and execution time budget caps.
-  - Implement isolated error fallback cards preventing plugin crashes from affecting host screen rendering.
-- [ ] **Phase 5c: Host Surface Parity (S13)**:
-  - Reconcile 4th bottom navigation tab title (`Growth` vs `Systems`) based on user decision `[D-005]`.
-  - Reconcile Home card section ordering and quick action grid layout.
-  - Align Insights radar axes (4 vs 5 axes).
-  - Review and align against S13 visual references if provided.
-
-### Milestone 22: Phase 6 — Visual/Audio Packs, Dials & Final Release Hardening (LEFT TO DO)
-*Goal: Complete visual/audio asset packs, wearable chooser, and all 10 builder workspaces.*
-- [ ] **6a: Theme Packs & Theme Editor**:
-  - Material 3 semantic token override bundles.
-  - WCAG contrast verification engine with automatic dark/light rollback on unreadable color combinations.
-- [ ] **6b: Font Packs & Font Editor**:
-  - Font bundle validator enforcing system scaling support and fallback font safety.
-- [ ] **6c: Animation Style Packs & Editor**:
-  - Motion presets enforcing `AccessibilityManager` reduced-motion overrides.
-- [ ] **6d: Offline Non-Alarm Audio Packs**:
-  - Bounded local audio playback broker for ambient focus sounds.
-  - Optional OS ringtone assignment (separate isolated native module requiring explicit user confirmation; alarm audio channels stay protected).
-- [ ] **6e: Watch / Dial Catalog Chooser**:
-  - Preview-only watch faces and radial app-dial layouts first; physical hardware sync gated on concrete wearable SDK.
-- [ ] **6f: Final Builder Workspaces & Release Hardening**:
-  - Complete all 10 visual builder workspaces: `Overview`, `Screen Layout`, `Flow Logic`, `Data Schema`, `Appearance`, `Permissions`, `Tests & Simulator`, `Export Context`, `Package Review`, `Conflicts & Rollback`.
-  - Execute full host regression test suite across all subsystems.
-
-### Milestone 23: Release Verification & Physical QA (LEFT TO DO / CI GATED)
-*Goal: Final end-to-end native build verification and real-world device testing.*
-- [ ] **External CI Build & Unit Tests (`[D-001]`)**:
-  - Execute `./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug` in GitHub Actions (`.github/workflows/native.yml`) or external workstation with OpenJDK 17 + Android SDK 36.
-- [ ] **S9.8 Fresh-AI External Benchmark**:
-  - Feed exported `cairn-ai-context_v3.5.0_*.md` to external AI models and verify correct adherence to schemas and zero capability hallucinations.
-- [ ] **Physical Phone Testing (`needs phone test`)**:
+### Milestone 23: Native Build Verification, External Benchmarking & Physical QA (`BLOCKED` / `CI GATED`)
+*Goal: End-to-end native Android Gradle compilation, unit/Robolectric tests, signed release APK, and real-world device testing once toolchain and keystore exist.*
+- [ ] **External CI Build & Unit Tests (`[D-001]`):**
+  - Execute `./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug` in GitHub Actions (`.github/workflows/native.yml`) or external workstation with OpenJDK 17 + Android SDK 36 (**`BLOCKED`** in offline container without user permission).
+- [ ] **Permanent Release Keystore Signing (`[D-002]`):**
+  - Sign `Cairn-v3.5.0-release.apk` with `.local-signing/cairn-release.keystore` (`DEC-006`).
+- [ ] **S9.8 Fresh-AI External Benchmark:**
+  - Feed exported `cairn-ai-context_v3.5.0_*.md` to external AI models and verify adherence to schemas and zero capability hallucinations.
+- [ ] **Physical Phone Testing (`needs phone test`):**
   - Execute checklists `C1–C18`, `GD1–GD20`, `AD1–AD20`, and `PHONE_TEST_LIST.md` on physical hardware (Direct Boot alarms after cold reboot, Doze/DND behavior, lockscreen interactions, TalkBack navigation, 2.0x font scaling).
 
 ---

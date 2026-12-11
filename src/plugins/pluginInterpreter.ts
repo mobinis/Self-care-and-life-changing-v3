@@ -115,7 +115,10 @@ function evaluateVisibilityCondition(
 
 function resolveTemplate(raw: string, vars: Record<string, string>): string {
   if (!raw || !raw.includes('{{')) return raw || '';
-  return raw.replace(TEMPLATE_PLACEHOLDER_RE, (_match, key: string) => vars[key] ?? '');
+  return raw.replace(TEMPLATE_PLACEHOLDER_RE, (match, key: string) => {
+    if (key.startsWith('host.')) return match;
+    return vars[key] ?? '';
+  });
 }
 
 /**

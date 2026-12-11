@@ -1515,6 +1515,99 @@ export function validateDocumentGraph(
       });
     }
 
+    const nodeText = `${node.title || ''} ${node.body || ''}`;
+    if (
+      nodeText.includes('{{host.today.') &&
+      !(manifest.requestedCapabilities || []).includes('plugin.projection.todaySummary')
+    ) {
+      issues.push({
+        severity: 'error',
+        code: 'CAPABILITY_MISMATCH',
+        message: `Node '${node.nodeId}' uses today summary tokens without declaring 'plugin.projection.todaySummary'.`,
+        nodeId: node.nodeId,
+      });
+    }
+    if (
+      nodeText.includes('{{host.timeblock.') &&
+      !(manifest.requestedCapabilities || []).includes('plugin.projection.timeBlockSummary')
+    ) {
+      issues.push({
+        severity: 'error',
+        code: 'CAPABILITY_MISMATCH',
+        message: `Node '${node.nodeId}' uses timeblock summary tokens without declaring 'plugin.projection.timeBlockSummary'.`,
+        nodeId: node.nodeId,
+      });
+    }
+
+    if (node.hostCommand) {
+      const cmd = node.hostCommand;
+      const combinedCmdText = `${cmd.label || ''} ${cmd.title || ''} ${cmd.summary || ''} ${cmd.targetRoute || ''}`;
+      if (/\b(alarm|directboot|room|keystore|pin_lock|backup|sql)\b/i.test(combinedCmdText)) {
+        issues.push({
+          severity: 'error',
+          code: 'FORBIDDEN_HOST_COMMAND',
+          message: `Host command on '${node.nodeId}' references a protected host subsystem.`,
+          nodeId: node.nodeId,
+        });
+      }
+      if (cmd.commandType !== 'queue_suggestion' && cmd.commandType !== 'open_host_route') {
+        issues.push({
+          severity: 'error',
+          code: 'INVALID_HOST_COMMAND_TYPE',
+          message: `Unsupported hostCommand.commandType '${cmd.commandType}' on '${node.nodeId}'.`,
+          nodeId: node.nodeId,
+        });
+      } else if (cmd.commandType === 'queue_suggestion') {
+        if (!(manifest.requestedCapabilities || []).includes('plugin.command.queueSuggestion')) {
+          issues.push({
+            severity: 'error',
+            code: 'CAPABILITY_MISMATCH',
+            message: `Node '${node.nodeId}' hostCommand uses queue_suggestion without 'plugin.command.queueSuggestion'.`,
+            nodeId: node.nodeId,
+          });
+        }
+      } else if (cmd.commandType === 'open_host_route') {
+        if (!cmd.targetRoute || !['today', 'timeblocking', 'growth', 'insights', 'settings'].includes(cmd.targetRoute)) {
+          issues.push({
+            severity: 'error',
+            code: 'INVALID_HOST_ROUTE',
+            message: `Node '${node.nodeId}' hostCommand route '${cmd.targetRoute}' is not allowlisted.`,
+            nodeId: node.nodeId,
+          });
+        }
+        if (!(manifest.requestedCapabilities || []).includes('plugin.command.openHostRoute')) {
+          issues.push({
+            severity: 'error',
+            code: 'CAPABILITY_MISMATCH',
+            message: `Node '${node.nodeId}' hostCommand uses open_host_route without 'plugin.command.openHostRoute'.`,
+            nodeId: node.nodeId,
+          });
+        }
+      }
+      if (
+        combinedCmdText.includes('{{host.today.') &&
+        !(manifest.requestedCapabilities || []).includes('plugin.projection.todaySummary')
+      ) {
+        issues.push({
+          severity: 'error',
+          code: 'CAPABILITY_MISMATCH',
+          message: `Node '${node.nodeId}' hostCommand uses today summary tokens without declaring 'plugin.projection.todaySummary'.`,
+          nodeId: node.nodeId,
+        });
+      }
+      if (
+        combinedCmdText.includes('{{host.timeblock.') &&
+        !(manifest.requestedCapabilities || []).includes('plugin.projection.timeBlockSummary')
+      ) {
+        issues.push({
+          severity: 'error',
+          code: 'CAPABILITY_MISMATCH',
+          message: `Node '${node.nodeId}' hostCommand uses timeblock summary tokens without declaring 'plugin.projection.timeBlockSummary'.`,
+          nodeId: node.nodeId,
+        });
+      }
+    }
+
     if (node.visibilityCondition) {
       const vc = node.visibilityCondition;
       if (!varMap.has(vc.variableKey)) {

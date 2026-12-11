@@ -1,8 +1,8 @@
 # Submission Report — Daily Calm Check-in Plugin Package
 
 - **Package Status:** `DEVELOPMENT / UNSIGNED / HUMAN REVIEW REQUIRED`
-- **Host Runtime Status:** `HOST RUNTIME STATUS: NOT VERIFIED`
-- **Host Code Modified:** `NO` (`src/`, `native/`, `app/`, `android/`, `server.js`, `vite.config.ts`, `package.json`, and `samples/` are untouched)
+- **Host Runtime Status:** `HISTORICAL INTAKE SNAPSHOT (Reconciled 2026-12-10: Cairn's Dual Package Normalizer now verifies both S2 graph/* and Native v1 document.json contracts in Web tests/pluginPlatformParity.test.ts; physical Android runtime execution remains NOT_RUN / BLOCKED on missing JDK/SDK)`
+- **Host Code Modified:** `NO` (during original standalone sample intake; later host platform work lives in `src/plugins/`, `native/.../plugins/`, and `docs/PHASE_6_REPORT.md` / `docs/PHASE_7_REPORT.md`)
 
 ---
 

@@ -1,6 +1,6 @@
 # Current Android Release & Build Identity — Cairn (v3.5.0)
 
-Status: **Canonical Current Source of Truth** (`CONFIRMED` from source & filesystem on 2026-12-07)
+Status: **Canonical Current Source of Truth** (`CONFIRMED` from source & filesystem on 2026-12-10)
 
 ---
 
@@ -27,19 +27,19 @@ Status: **Canonical Current Source of Truth** (`CONFIRMED` from source & filesys
 - **Release Signing:** `native/app/build.gradle.kts:52-80` activates `signingConfigs.release` when `RELEASE_KEYSTORE_PATH` (or Gradle `RELEASE_STORE_FILE`) points to an existing keystore file.
 - **Permanent Release Keystore Policy (`OPEN-001` Option B):**
   - **Recorded Offline Keystore Fingerprint (`DEC-006`):** `PKCS12`, RSA-2048, `keyAlias = cairn_release`, cert SHA-256 `D9:15:9D:33:C6:C0:A6:3B:00:22:5B:5B:1C:78:40:CE:C4:41:C6:08:FA:DA:EA:B1:37:23:2F:9C:98:4C:E9:72` (never committed to Git).
-  - **Current Container Disk State (`2026-12-07`):** `.local-signing/` and `native/.local-signing/` are **NOT present** in `/app/applet`, and OpenJDK/Android SDK are absent in this container. Per `AI_CORE_OPERATING_RULES.md` Rules 5 & 9, no script or AI session may silently regenerate a replacement keystore.
+  - **Current Container Disk State (`2026-12-10`):** `.local-signing/` and `native/.local-signing/` are **NOT present** in `/app/applet`, and OpenJDK/Android SDK are absent in this container (must NOT be installed without explicit permission). Per `AI_CORE_OPERATING_RULES.md` Rules 5 & 9, no script or AI session may silently regenerate a replacement keystore.
   - **No Auto-Regeneration:** `scripts/build_native_signed_apk.sh` enforces `.local-signing/cairn-release.keystore` / `RELEASE_KEYSTORE_PATH` and exits with an error rather than generating an ephemeral `/tmp` keystore.
 
 ---
 
-## 3. Binary & Deliverable Reality Check (`2026-12-07`)
+## 3. Binary & Deliverable Reality Check (`2026-12-10`)
 
 | Deliverable | Expected Source / Target | Actual Local Disk State (`/app/applet`) | Status |
 |---|---|---|---|
 | `Cairn-v3.5.0-debug.apk` | `:app:assembleDebug` (`native/debug-only.keystore`) | **NOT PRESENT** (`public/downloads/Cairn-v3.5.0-debug.apk` and `native/app/build/` absent; OpenJDK/Android SDK absent in container); `mirrors.json` sets `"localDebugApkAvailable": false`, `"mirrors": []` | **`BLOCKED` / `NOT_RUN`** |
 | `Cairn-v3.5.0-release.apk` (Signed Release APK) | `:app:assembleRelease` + `.local-signing/cairn-release.keystore` | **NOT PRESENT** (`"localApkAvailable": false`; missing both Android toolchain here and `.local-signing/cairn-release.keystore` per `DEC-006`) | **`BLOCKED`** |
-| `BloomQuest-v3.5.0-Source-and-AndroidCI.zip` & `Cairn-v3.5.0-Complete-Release.zip` | Complete source & native CI bundle in `public/downloads/` | **`5,310,940` bytes**, SHA-256 `2a39cc7eb989eff7f3b910d52ffdbd2b0e0dbe60203c37db8ce439c9d5f05a68` (`.zip.sha256` & `mirrors.json` reconciled) | **`CONFIRMED`** |
-| `BloomQuest-v3.5.0-Web-and-Docs.zip` & `Cairn-v3.5.0-Offline-Web.zip` | Production offline-first Web/PWA bundle + docs in `public/downloads/` | **`3,647,906` bytes**, SHA-256 `f765274d3bf995c926fa933089953426c0529cb1a3605086cf80c4d863a9a978` | **`CONFIRMED`** |
+| `BloomQuest-v3.5.0-Source-and-AndroidCI.zip` & `Cairn-v3.5.0-Complete-Release.zip` | Complete source & native CI bundle in `public/downloads/` | **`16,537,395` bytes**, SHA-256 `8150ed4fa7a14de4a2508a25b4fb35355132cd75779c376567efd0913aee37d2` (`.zip.sha256` & `mirrors.json` reconciled) | **`CONFIRMED`** |
+| `BloomQuest-v3.5.0-Web-and-Docs.zip` & `Cairn-v3.5.0-Offline-Web.zip` | Production offline-first Web/PWA bundle + docs in `public/downloads/` | **`3,832,562` bytes**, SHA-256 `8685a047a6b7760a751eeb5b110e9576f4c016ecfe51e54f39e80df2ab31c15d` | **`CONFIRMED`** |
 | Physical Device & R8 Runtime Verification | `SESSION_HANDOFF.md` phone checklists | Never run on physical phone (`needs phone test`); R8 release runtime unverified | **`BLOCKED` (`needs phone test`)** |
 
 ---

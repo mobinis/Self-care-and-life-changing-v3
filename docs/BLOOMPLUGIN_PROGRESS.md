@@ -5,36 +5,27 @@
 **App identity:** Cairn (`io.github.mobinis.cairn`, namespace `com.selfcarehero.nativeapp`, `v3.5.0`, `versionCode = 36`, Room `v4`, Vault `STORAGE_VERSION = 25`).
 
 ```text
-Current phase and step: Transformation Track Phase 5 (Multi-Screen Route Manager & Tier-2 Visual Authoring UI) — COMPLETE ON WEB / COMPLETE ON DISK ON NATIVE (`367/367` Web tests across `50` suites, Playwright Chromium `1440x900` & `390x844` PASS, Contract Tests `#83–#85` written; native Gradle compile/unit-test/lint/APK/device checks remain NOT_RUN / BLOCKED because JDK 17 & Android SDK 36 are absent in container)
+Current phase and step: Phases 1–7 Redo & Parity Audit (Phase 6 Host Contributions + Phase 7 Appearance & Media Packs) — COMPLETE ON WEB / COMPLETE ON DISK ON NATIVE (`373/373` Web tests across `51` suites, `23/23` reality audit, `7/7` alarm lock, `0` tsc errors; native Gradle compile/unit-test/lint/APK/device checks remain NOT_RUN / BLOCKED because JDK 17 & Android SDK 36 are absent in container and must not be installed without explicit permission)
 Done and proven (command and result):
-  - Transformation Phase 5 Web + Native-on-disk (2026-12-10): Multi-Screen Route Manager, route-scoped block filtering & insertion, and inline Tier-2 visual authoring UI (`navigate_route`, `timer_countdown` with `autoPause`/`soundHook`, `search_bar` debounce, `distill_note` non-AI rule banner, `wikilink_index` toggles), plus `tests/pluginPhase5.test.ts` (`3/3`) and Contract Tests `#83–#85` (`docs/PHASE_5_REPORT.md`).
-  - Phase 1 read-only audit completed cleanly.
-  - Phase 2a–2f (S1–S5, S10, S12, S14 Tier-1 core engine, archive/S2/v1 dual validator, isolated storage, orphan/re-link/staged-import, slot state machine, lifecycle/smoke-test/rollback/quarantine, S10 runner, tests #01–#46) completed on disk.
-  - Phase 3a (`PluginExportContext.kt`, `SanctuaryViewModel.kt`, `PluginsScreens.kt`, `PluginSchemaAndProfile.kt`, synced `docs/plugin-context/*`, tests #47–#50) completed on disk.
-  - Phase 3b (`PluginDraftImporter.kt`, `PluginArchiveAndS2Validator.kt`, `PluginSchemaAndProfile.kt`, `PluginExportContext.kt`, `SanctuaryViewModel.kt`, `PluginsScreens.kt`, synced `docs/plugin-context/*`, tests #51–#55) completed on disk.
-  - Phase 3c (`PluginVisualBuilderContracts.kt`, `PluginSchemaAndProfile.kt`, `PluginExportContext.kt`, `SanctuaryViewModel.kt`, `PluginsScreens.kt`, synced `docs/plugin-context/*` + updated `DAILY_CALM_CHECKIN_PACKAGE` & `daily-calm-checkin.bloomplugin`, expanded 34-surface `docs/UI_PARITY_LEDGER.md`, tests #46/#56–#64) completed on disk.
-  - Phase 4a–4d (`PluginTier2DomainEngine.kt`, `PluginSchemaAndProfile.kt`, `SanctuaryViewModel.kt`, `PluginsScreens.kt`, deterministic ZIPs for `psycho-cybernetics`, `second-brain`, `journal-hub`, 15-file context pack regenerated, contract tests #65–#76 & Robolectric test #77) completed on disk.
-  - `npm run verify:alarm-lock` -> PASS (7/7 protected web/bridge files match baseline SHA-256).
-  - `sha256sum` across all 21 protected native files -> PASS (21/21 byte-identical to Phase 1 baseline).
-  - Python check of all 3 .bloomplugin ZIP packages -> PASS (all 8 checksum entries match in each package; deterministic timestamp 1980-01-01).
-  - Static alarm-safety grep across all plugin source -> PASS (0 AlarmManager/DirectBoot/BroadcastReceiver/Ringtone imports).
+  - Phases 1–7 Redo & Parity Closeout (2026-12-10): Fixed `{{host.*}}` token redaction, restored `Deterministic Non-AI Extraction` builder banner parity, modularized Web plugin studio + builder + appearance workspaces, brought Native `PluginAppearanceAndMediaEngine.kt`, `SanctuaryViewModel.kt`, `PluginHostAndAppearanceComponents.kt`, `TodayScreen.kt`, `TimeBlockingScreen.kt`, and `PluginsScreens.kt` to 1:1 parity, removed ~33 MB stale ZIP/asset bloat under `app/src/main/assets/web/`, and verified `pluginPhase5.test.ts` (`3/3`), `pluginPhase6Phase7.test.ts` (`6/6`), `pluginPlatformParity.test.ts` (`8/8`), `npm test` (`373/373` across `51` suites), `expensive-device-reality-audit.test.ts` (`23/23`), and `npm run verify:alarm-lock` (`7/7`).
+  - Phase 1–5 historical milestones (`#01–#85` contract tests on disk, dual archive validator, isolated store, orphan lifecycle, 3-step visual builder, drag-and-drop & outline parity, 15-entry history, autosave recovery, multi-screen route manager, Tier-2 hubs & `.bloomplugin` ZIPs) remain verified and intact.
+  - Native static Kotlin checks: balanced braces, `0` Ink & Ember raw color/weight violations, verified `CairnIcons.*`, `storeLock`/`.tmp`/`renameTo`, `AlarmManager`/`DirectBoot`/`Ringtone` absence verified.
 Written but untested at JVM/Android runtime (`NOT_RUN` / `UNVERIFIED` here):
-  - `native/app/src/main/java/com/selfcarehero/nativeapp/plugins/PluginTier2DomainEngine.kt` (new: `PluginTier2SearchEngine`, `PluginWikiLinkEngine`, `DeterministicRuleDistiller` with 9 non-AI steps, and `Tier2ReferencePluginFactory`).
-  - `native/app/src/main/java/com/selfcarehero/nativeapp/plugins/PluginSchemaAndProfile.kt` (Tier-2 quota caps: 2MB state, 5,000 records, 64 files; 5 new node types: `NAVIGATE_ROUTE`, `SEARCH_BAR`, `TIMER_COUNTDOWN`, `DISTILL_NOTE`, `WIKILINK_INDEX`; visual builder palette & starter templates; context pack generator).
-  - `native/app/src/main/java/com/selfcarehero/nativeapp/ui/SanctuaryViewModel.kt` (`navigatePluginRoute`, `navigatePluginBack`, `createNoteFromDanglingWikiLink`, `togglePluginRecordFlag`, `runRuleBasedDistillation`, Tier 2 builder metadata and draft import caps).
-  - `native/app/src/main/java/com/selfcarehero/nativeapp/ui/screens/PluginsScreens.kt` (Tier-2 multi-screen sub-routing, back navigation bar, in-memory timer UI with pause/start, keyword + PARA + tag search, wiki backlink index with dangling note creation, 9-step rule distiller with non-AI notice, builder Tier 1 vs Tier 2 draft selector).
-  - `native/app/src/test/java/com/selfcarehero/nativeapp/PluginPlatformContractTest.kt` (tests #65–#76) and `PluginHostRobolectricTest.kt` (test #77).
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/plugins/PluginHostContributionsEngine.kt` & `PluginAppearanceAndMediaEngine.kt`
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/ui/components/PluginHostAndAppearanceComponents.kt`
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/ui/screens/PluginsScreens.kt`, `TodayScreen.kt`, `TimeBlockingScreen.kt`, and `SanctuaryViewModel.kt`
+  - `native/app/src/test/java/com/selfcarehero/nativeapp/PluginPlatformContractTest.kt` and `PluginHostRobolectricTest.kt`
 Blocked (`BLOCKED` — missing container toolchain):
   - Container has NO `.git`, NO `java`/`javac`/`keytool`, NO Android SDK (`/opt/android-sdk` absent), NO `adb`/`apksigner`, NO compiled APKs, and NO `.local-signing/` release keystore.
-  - `./gradlew :app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, live device/TalkBack checks, and external AI validation remain `NOT_RUN` / `UNVERIFIED` here.
+  - `./gradlew :app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, `:app:assembleRelease`, live device/TalkBack checks, and external AI validation remain `NOT_RUN` / `BLOCKED` here.
 Owner decisions (NEEDS_DECISION / Doubts & Open Questions):
-  - [D-001 BUILD ROUTE] Run native tests (#01–#77) & APK build via `.github/workflows/native.yml` (CI) OR provision OpenJDK 17 + Android SDK 36 locally via `scripts/build_native_signed_apk.sh`.
-  - [D-003 MISSING S13 PDF] Zero `.pdf` files exist on disk (`NO_PDF_FOUND`), and `BLOOMPLUGIN_WHOLE_APP_PLATFORM_HANDOFF_FINAL.md` / `FULL_VISUAL_BUILDER_ARCHITECTURAL_BLUEPRINT.md` are absent (`MISSING`). Attach if needed for Phase 5c parity.
-  - [D-004 PHASE 4 QUOTA & AI] Confirmed 2 MiB / 5,000 records quota for Tier 2 in isolated storage; `plugin.localAiAssist` set to `UNAVAILABLE_NEEDS_DECISION`.
-  - [D-005 PHASE 5 FOURTH TAB & LAYOUT] Confirm canonical 4th bottom-nav tab (`Growth` vs `Systems`), Home section hierarchy, Time Blocking layout, and Insights radar axes (4 vs 5).
-  - [D-006 PHASE 6 MEDIA/WATCH] Confirm whether OS ringtone assignment and a specific wearable/watch target are wanted later.
+  - [D-001 BUILD ROUTE] Run native tests & APK build via `.github/workflows/native.yml` (CI) OR explicitly authorize provisioning OpenJDK 17 + Android SDK 36 locally via `scripts/build_native_signed_apk.sh`.
+  - [D-003 MISSING S13 PDF] Zero `.pdf` files exist on disk (`NO_PDF_FOUND`). Attach if exact visual reference review is needed.
+  - [D-004 PHASE 4 QUOTA & AI] Confirmed 2 MiB / 5,000 records quota for Tier 2 in isolated storage; `plugin.localAiAssist` remains `UNAVAILABLE_NEEDS_DECISION`.
+  - [D-005 FOURTH TAB & LAYOUT] Confirm canonical 4th bottom-nav tab (`Growth` vs `Systems`) if change from current layout is wanted.
+  - [D-006 PHASE 6/7 MEDIA/WATCH] Watch Dial presets remain `PREVIEW_ONLY_NO_WEARABLE_SDK`; non-alarm chimes stay `USAGE_MEDIA` only.
 Next action:
-  - Run web build & lint check, alarm-lock security verify, and prepare for Phase 5 (Host Extension Surfaces & S13 UI Parity).
+  - Await explicit user permission or CI execution for Native Android Gradle compilation, unit tests, lint, and signed APK assembly.
 ```
 
 ---

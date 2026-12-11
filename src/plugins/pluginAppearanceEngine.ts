@@ -6,8 +6,11 @@ import type {
   PluginMotionPack,
   PluginThemePack,
   ThemeVariantPalette,
+  TimeBlockSummaryProjection,
+  TodaySummaryProjection,
   WatchDialPreset,
 } from './pluginSchema';
+import type { IsolatedPluginStore } from './pluginStorage';
 
 /**
  * Phase 7 — Declarative Appearance, Audio Packs, Guarded Ringtone API & Watch/Dial Catalog Engine.
@@ -314,6 +317,7 @@ export interface ContrastPairCheck {
 
 export interface ThemePackAuditReport {
   valid: boolean;
+  passedWcagAa: boolean;
   rolledBackToDefault: boolean;
   effectivePack: PluginThemePack;
   checks: ContrastPairCheck[];
@@ -358,6 +362,7 @@ export function auditAndApplyThemePack(candidate: PluginThemePack): ThemePackAud
   const valid = failingReasons.length === 0;
   return {
     valid,
+    passedWcagAa: valid,
     rolledBackToDefault: !valid,
     effectivePack: valid ? candidate : BUILTIN_THEME_PACKS[0],
     checks,
@@ -605,4 +610,182 @@ export function applyAppearancePackCssVariables(params: {
     : { effectiveDurationMs: params.hostReducedMotion ? 0 : 150, easing: 'ease-out', motionMode: 'bounded_compositor' as const, validationIssues: [] };
   root.style.setProperty('--plugin-motion-ms', `${resolvedMotion.effectiveDurationMs}ms`);
   return { themeAudit, appliedMotionMs: resolvedMotion.effectiveDurationMs };
+}
+
+export interface DiscoveredAppearanceEntry<T> {
+  item: T;
+  sourcePluginId: string;
+  sourceDisplayName: string;
+  passedWcagAa?: boolean;
+}
+
+export interface DiscoveredAppearanceCatalog {
+  themePacks: DiscoveredAppearanceEntry<PluginThemePack>[];
+  fontPacks: DiscoveredAppearanceEntry<PluginFontPack>[];
+  motionPacks: DiscoveredAppearanceEntry<PluginMotionPack>[];
+  audioPacks: DiscoveredAppearanceEntry<PluginAudioPack>[];
+  watchDials: DiscoveredAppearanceEntry<WatchDialPreset>[];
+}
+
+export function discoverInstalledAppearanceCatalog(
+  store: IsolatedPluginStore
+): DiscoveredAppearanceCatalog {
+  const themePacks: DiscoveredAppearanceEntry<PluginThemePack>[] = BUILTIN_THEME_PACKS.map((p) => ({
+    item: p,
+    sourcePluginId: 'host.builtin',
+    sourceDisplayName: 'Cairn Built-In',
+    passedWcagAa: true,
+  }));
+  const fontPacks: DiscoveredAppearanceEntry<PluginFontPack>[] = BUILTIN_FONT_PACKS.map((p) => ({
+    item: p,
+    sourcePluginId: 'host.builtin',
+    sourceDisplayName: 'Cairn Built-In',
+  }));
+  const motionPacks: DiscoveredAppearanceEntry<PluginMotionPack>[] = BUILTIN_MOTION_PACKS.map((p) => ({
+    item: p,
+    sourcePluginId: 'host.builtin',
+    sourceDisplayName: 'Cairn Built-In',
+  }));
+  const audioPacks: DiscoveredAppearanceEntry<PluginAudioPack>[] = [
+    {
+      item: BUILTIN_AUDIO_PACK,
+      sourcePluginId: 'host.builtin',
+      sourceDisplayName: 'Cairn Built-In',
+    },
+  ];
+  const watchDials: DiscoveredAppearanceEntry<WatchDialPreset>[] = BUILTIN_WATCH_DIAL_CATALOG.map((d) => ({
+    item: d,
+    sourcePluginId: 'host.builtin',
+    sourceDisplayName: 'Cairn Built-In',
+  }));
+
+  const registry = store.loadRegistrySafe();
+  for (const rec of registry.plugins) {
+    if (rec.lifecycleState !== 'enabled') continue;
+    const loaded = store.loadActivePackage(rec.pluginId);
+    if (!loaded.ok) continue;
+    const pack = loaded.bundle.document.appearancePack;
+    if (!pack) continue;
+    const caps = new Set(rec.approvedCapabilities);
+
+    if (pack.themePack && caps.has('plugin.appearance.themePack')) {
+      const audit = auditAndApplyThemePack(pack.themePack);
+      if (audit.valid) {
+        const idx = themePacks.findIndex((e) => e.item.packId === pack.themePack!.packId);
+        const entry: DiscoveredAppearanceEntry<PluginThemePack> = {
+          item: pack.themePack,
+          sourcePluginId: rec.pluginId,
+          sourceDisplayName: rec.displayName,
+          passedWcagAa: true,
+        };
+        if (idx >= 0) themePacks[idx] = entry;
+        else themePacks.push(entry);
+      }
+    }
+
+    if (pack.fontPack && caps.has('plugin.appearance.fontPack')) {
+      const fontCheck = validateFontPack(pack.fontPack);
+      if (fontCheck.valid) {
+        const idx = fontPacks.findIndex((e) => e.item.packId === fontCheck.normalizedPack.packId);
+        const entry: DiscoveredAppearanceEntry<PluginFontPack> = {
+          item: fontCheck.normalizedPack,
+          sourcePluginId: rec.pluginId,
+          sourceDisplayName: rec.displayName,
+        };
+        if (idx >= 0) fontPacks[idx] = entry;
+        else fontPacks.push(entry);
+      }
+    }
+
+    if (pack.motionPack && caps.has('plugin.appearance.motionPack')) {
+      const motionCheck = resolveEffectiveMotion(pack.motionPack, false);
+      if (motionCheck.validationIssues.length === 0) {
+        const idx = motionPacks.findIndex((e) => e.item.packId === pack.motionPack!.packId);
+        const entry: DiscoveredAppearanceEntry<PluginMotionPack> = {
+          item: pack.motionPack,
+          sourcePluginId: rec.pluginId,
+          sourceDisplayName: rec.displayName,
+        };
+        if (idx >= 0) motionPacks[idx] = entry;
+        else motionPacks.push(entry);
+      }
+    }
+
+    if (pack.audioPack && (caps.has('plugin.media.audioPack') || caps.has('plugin.media.ringtoneCatalog'))) {
+      const audioCheck = validateAudioPack(pack.audioPack);
+      if (audioCheck.valid) {
+        const idx = audioPacks.findIndex((e) => e.item.packId === pack.audioPack!.packId);
+        const entry: DiscoveredAppearanceEntry<PluginAudioPack> = {
+          item: pack.audioPack,
+          sourcePluginId: rec.pluginId,
+          sourceDisplayName: rec.displayName,
+        };
+        if (idx >= 0) audioPacks[idx] = entry;
+        else audioPacks.push(entry);
+      }
+    }
+
+    if (
+      Array.isArray(pack.watchCatalog) &&
+      (caps.has('plugin.appearance.watchCatalog') || caps.has('plugin.watch.companionPreview'))
+    ) {
+      for (const dial of pack.watchCatalog) {
+        if (dial.syncStatus !== 'PREVIEW_ONLY_NO_WEARABLE_SDK') continue;
+        const idx = watchDials.findIndex((e) => e.item.dialId === dial.dialId);
+        const entry: DiscoveredAppearanceEntry<WatchDialPreset> = {
+          item: dial,
+          sourcePluginId: rec.pluginId,
+          sourceDisplayName: rec.displayName,
+        };
+        if (idx >= 0) watchDials[idx] = entry;
+        else watchDials.push(entry);
+      }
+    }
+  }
+
+  return {
+    themePacks,
+    fontPacks,
+    motionPacks,
+    audioPacks,
+    watchDials,
+  };
+}
+
+export interface WatchDialProjectionSummary {
+  dialId: string;
+  dialName: string;
+  primaryMetric: string;
+  progressPercent: number;
+  nextWindowText: string;
+  energyModeLabel: string;
+  showsHabitRatio: boolean;
+  showsNextBlockWindow: boolean;
+  syncStatus: WatchDialPreset['syncStatus'];
+}
+
+export function formatWatchDialProjectionSummary(
+  dial: WatchDialPreset,
+  todayProj: TodaySummaryProjection,
+  timeBlockProj: TimeBlockSummaryProjection
+): WatchDialProjectionSummary {
+  const total = Math.max(0, todayProj.totalHabitsCount);
+  const completed = Math.max(0, Math.min(total, todayProj.completedHabitsCount));
+  const progressPercent = total > 0 ? Math.round((completed / total) * 100) : 0;
+  const primaryMetric = dial.showsHabitRatio
+    ? `${completed}/${total} habits`
+    : `${timeBlockProj.completedMinutesTotal}/${timeBlockProj.plannedMinutesTotal} min`;
+  return {
+    dialId: dial.dialId,
+    dialName: dial.name,
+    primaryMetric,
+    progressPercent,
+    nextWindowText: dial.showsNextBlockWindow
+      ? timeBlockProj.nextWindowLabel
+      : 'Preview dial focus only',
+    energyModeLabel: todayProj.energyMode === 'low_energy' ? 'Low-Energy' : 'Standard',
+    showsHabitRatio: dial.showsHabitRatio,
+    showsNextBlockWindow: dial.showsNextBlockWindow,
+    syncStatus: dial.syncStatus,
+  };
 }

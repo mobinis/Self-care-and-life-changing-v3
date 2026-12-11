@@ -94,7 +94,7 @@ data class HostCommandProposal(
     val title: String,
     val summary: String,
     val targetRoute: String? = null,
-    val suggestionKind: String? = null, // "reflection_prompt" | "focus_block_draft" | "habit_nudge"
+    val suggestionKind: String? = null, // "reflection_prompt" | "focus_block_draft" | "habit_nudge" | "timeblock"
     val suggestionDurationMin: Int? = null,
     val createdAtEpochMs: Long = 0L
 )
@@ -127,6 +127,25 @@ data class FederatedPluginSearchHit(
 )
 
 object PluginHostContributionsEngine {
+    val PREVIEW_TODAY_PROJECTION = TodaySummaryProjection(
+        dateIso = "2026-12-10",
+        totalHabitsCount = 5,
+        completedHabitsCount = 3,
+        activeSystemsCount = 2,
+        energyMode = "standard",
+        overdueBlocksCount = 0,
+        scheduledBlocksCount = 4
+    )
+
+    val PREVIEW_TIME_BLOCK_PROJECTION = TimeBlockSummaryProjection(
+        dateIso = "2026-12-10",
+        plannedMinutesTotal = 90,
+        completedMinutesTotal = 45,
+        activeCategoryLabel = "Deep Focus",
+        nextWindowLabel = "14:00–14:45 · Deep Focus",
+        blocksRemainingCount = 2
+    )
+
     private val hmRegex = Regex("^\\d{1,2}:\\d{2}$")
     private val todayTokenRegex = Regex("\\{\\{host\\.today\\.[a-zA-Z0-9_]+\\}\\}")
     private val timeBlockTokenRegex = Regex("\\{\\{host\\.timeblock\\.[a-zA-Z0-9_]+\\}\\}")
@@ -223,7 +242,7 @@ object PluginHostContributionsEngine {
             val startMin = parseHmMinutes(nextUpcoming.scheduledTime)
             val endMin = startMin + max(5, nextUpcoming.estimatedDurationMinutes)
             val cat = SAFE_CATEGORY_LABELS[nextUpcoming.category.lowercase()] ?: "Focus"
-            nextWindowLabel = "${formatHm(startMin)}-${formatHm(endMin)} · $cat"
+            nextWindowLabel = "${formatHm(startMin)}–${formatHm(endMin)} · $cat"
             if (activeCategoryLabel == "None") {
                 activeCategoryLabel = cat
             }
@@ -282,7 +301,15 @@ object PluginHostContributionsEngine {
 
         return renderResult.copy(
             visibleNodes = renderResult.visibleNodes.map { vn ->
+                val updatedHostCmd = vn.node.hostCommand?.let { cmd ->
+                    cmd.copy(
+                        label = substitute(cmd.label),
+                        title = substitute(cmd.title),
+                        summary = substitute(cmd.summary)
+                    )
+                }
                 vn.copy(
+                    node = if (updatedHostCmd != null) vn.node.copy(hostCommand = updatedHostCmd) else vn.node,
                     resolvedTitle = substitute(vn.resolvedTitle),
                     resolvedBody = substitute(vn.resolvedBody)
                 )

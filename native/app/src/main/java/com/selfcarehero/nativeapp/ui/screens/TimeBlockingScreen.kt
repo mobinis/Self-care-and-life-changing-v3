@@ -70,7 +70,10 @@ import com.selfcarehero.nativeapp.domain.TimeBlockTask
 import com.selfcarehero.nativeapp.domain.TimeBlockingAnalytics
 import com.selfcarehero.nativeapp.domain.TimeBlockingEngine
 import com.selfcarehero.nativeapp.domain.TimeBlockingMode
+import com.selfcarehero.nativeapp.plugins.PluginSlotId
+import com.selfcarehero.nativeapp.ui.SanctuaryRoute
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
+import com.selfcarehero.nativeapp.ui.components.BoundIsolatedHostSlotSection
 import com.selfcarehero.nativeapp.ui.components.CairnCard
 import com.selfcarehero.nativeapp.ui.components.CairnIcons
 import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
@@ -95,12 +98,14 @@ import kotlinx.coroutines.delay
 @Composable
 fun TimeBlockingScreen(
     viewModel: SanctuaryViewModel,
+    onNavigate: (SanctuaryRoute) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val style = LocalSanctuaryStyle.current
     val appState by viewModel.appState.collectAsState()
     val isStateLoading by viewModel.isStateLoading.collectAsState()
     val stateLoadError by viewModel.stateLoadError.collectAsState()
+    val timeBlockSlotContributions by viewModel.timeBlockSlotContributions.collectAsState()
     val today = remember { DateTimeUtils.todayStr() }
     var selectedDate by rememberSaveable { mutableStateOf(today) }
     var mainTab by rememberSaveable { mutableStateOf("now") }
@@ -985,6 +990,15 @@ fun TimeBlockingScreen(
                     )
                 }
             }
+        }
+
+        item(key = "timeblock_plugin_slot") {
+            BoundIsolatedHostSlotSection(
+                slotId = PluginSlotId.TIME_BLOCK_COMPANION.id,
+                contributions = timeBlockSlotContributions,
+                viewModel = viewModel,
+                onNavigate = onNavigate
+            )
         }
     }
 

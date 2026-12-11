@@ -17,16 +17,21 @@ import {
   ALLOWLISTED_FONT_STACKS,
   applyAppearancePackCssVariables,
   auditAndApplyThemePack,
-  BUILTIN_AUDIO_PACK,
   BUILTIN_FONT_PACKS,
   BUILTIN_MOTION_PACKS,
   BUILTIN_THEME_PACKS,
   BUILTIN_WATCH_DIAL_CATALOG,
+  discoverInstalledAppearanceCatalog,
+  formatWatchDialProjectionSummary,
   previewAudioToneSafe,
   requestGuardedRingtoneAssignment,
   resolveEffectiveMotion,
   validateFontPack,
 } from '../../plugins/pluginAppearanceEngine';
+import {
+  buildRedactedTimeBlockSummaryProjection,
+  buildRedactedTodaySummaryProjection,
+} from '../../plugins/pluginHostContributions';
 import { getSharedPluginStore } from '../../plugins/pluginHostBridge';
 import type {
   PluginFontPack,
@@ -34,11 +39,32 @@ import type {
   PluginThemePack,
   WatchDialPreset,
 } from '../../plugins/pluginSchema';
+import { DateUtils } from '../../utils/dateUtils';
 
 export const AppearanceMediaStudioPanel: React.FC = () => {
-  const { showToast, state } = useApp();
+  const { showToast, state, pluginRevision } = useApp();
   const store = useMemo(() => getSharedPluginStore(), []);
   const initialSelection = useMemo(() => store.loadAppearanceSelection(), [store]);
+
+  const catalog = useMemo(
+    () => discoverInstalledAppearanceCatalog(store),
+    [store, pluginRevision]
+  );
+
+  const todayStr = DateUtils.todayStr();
+  const nowMins = useMemo(() => {
+    const d = new Date();
+    return d.getHours() * 60 + d.getMinutes();
+  }, [pluginRevision]);
+
+  const todayProjection = useMemo(
+    () => buildRedactedTodaySummaryProjection(state, todayStr, nowMins),
+    [state, todayStr, nowMins]
+  );
+  const timeBlockProjection = useMemo(
+    () => buildRedactedTimeBlockSummaryProjection(state.timeBlocks, todayStr, nowMins),
+    [state.timeBlocks, todayStr, nowMins]
+  );
 
   const [selectedThemePack, setSelectedThemePack] = useState<PluginThemePack>(
     () => initialSelection.themePack || BUILTIN_THEME_PACKS[0]
@@ -64,7 +90,7 @@ export const AppearanceMediaStudioPanel: React.FC = () => {
   );
   const [selectedDial, setSelectedDial] = useState<WatchDialPreset>(
     () =>
-      BUILTIN_WATCH_DIAL_CATALOG.find((d) => d.dialId === initialSelection.selectedDialId) ||
+      catalog.watchDials.find((d) => d.item.dialId === initialSelection.selectedDialId)?.item ||
       BUILTIN_WATCH_DIAL_CATALOG[0]
   );
   const [lastAuditNotice, setLastAuditNotice] = useState<string>(
@@ -72,6 +98,18 @@ export const AppearanceMediaStudioPanel: React.FC = () => {
   );
   const [ringtoneStatus, setRingtoneStatus] = useState<string>(
     'Non-alarm cue media isolated from phone alarms.'
+  );
+
+  const discoveredAudioTones = useMemo(
+    () =>
+      catalog.audioPacks.flatMap((packEntry) =>
+        packEntry.item.tones.map((tone) => ({
+          tone,
+          sourcePluginId: packEntry.sourcePluginId,
+          sourceDisplayName: packEntry.sourceDisplayName,
+        }))
+      ),
+    [catalog.audioPacks]
   );
 
   const isDarkMode = useMemo(() => {
@@ -111,6 +149,11 @@ export const AppearanceMediaStudioPanel: React.FC = () => {
     };
     return auditAndApplyThemePack(candidate);
   }, [selectedThemePack, customLightSurface, customLightText]);
+
+  const activeDialSummary = useMemo(
+    () => formatWatchDialProjectionSummary(selectedDial, todayProjection, timeBlockProjection),
+    [selectedDial, todayProjection, timeBlockProjection]
+  );
 
   useEffect(() => {
     applyAppearancePackCssVariables({
@@ -185,6 +228,13 @@ export const AppearanceMediaStudioPanel: React.FC = () => {
     showToast('Appearance & media packs reset to defaults.');
   };
 
+  const pluginPackCount =
+    catalog.themePacks.filter((e) => e.sourcePluginId !== 'host.builtin').length +
+    catalog.fontPacks.filter((e) => e.sourcePluginId !== 'host.builtin').length +
+    catalog.motionPacks.filter((e) => e.sourcePluginId !== 'host.builtin').length +
+    catalog.audioPacks.filter((e) => e.sourcePluginId !== 'host.builtin').length +
+    catalog.watchDials.filter((e) => e.sourcePluginId !== 'host.builtin').length;
+
   return (
     <div className="space-y-4">
       {/* Header card */}
@@ -194,9 +244,8 @@ export const AppearanceMediaStudioPanel: React.FC = () => {
             <h2 className="text-base font-semibold text-[var(--text)]">
               Appearance &amp; Media Packs Studio (Tier 4)
             </h2>
-            <p className="text-xs text-[var(--text-2)] mt-0.5">
-              Customize WCAG-audited palettes, local typography, reduced-motion presets, non-alarm
-              bells, and watch-dial previews offline.
+            <p className="text-xs text-[var(--text-2)] mt-0.5 tabular-nums">
+              Discovers built-in presets plus {pluginPackCount} active plugin Tier-4 pack(s). WCAG-audited offline.
             </p>
           </div>
           <button
@@ -234,11 +283,13 @@ export const AppearanceMediaStudioPanel: React.FC = () => {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-          {BUILTIN_THEME_PACKS.map((pack) => {
-            const active = selectedThemePack.packId === pack.packId && !themeAudit.rolledBackToDefault;
+          {catalog.themePacks.map((entry) => {
+            const pack = entry.item;
+            const active =
+              selectedThemePack.packId === pack.packId && !themeAudit.rolledBackToDefault;
             return (
               <button
-                key={pack.packId}
+                key={`${entry.sourcePluginId}_${pack.packId}`}
                 type="button"
                 aria-pressed={active}
                 onClick={() => handleSelectThemePreset(pack)}
@@ -252,6 +303,11 @@ export const AppearanceMediaStudioPanel: React.FC = () => {
                 <div className={`text-[11px] mt-0.5 ${active ? 'opacity-85' : 'text-[var(--text-2)]'}`}>
                   {pack.description}
                 </div>
+                {entry.sourcePluginId !== 'host.builtin' && (
+                  <div className={`text-[10px] font-mono mt-1 ${active ? 'opacity-80' : 'text-[var(--ember-text)]'}`}>
+                    by {entry.sourceDisplayName}
+                  </div>
+                )}
               </button>
             );
           })}
@@ -320,11 +376,12 @@ export const AppearanceMediaStudioPanel: React.FC = () => {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-          {BUILTIN_FONT_PACKS.map((fp) => {
+          {catalog.fontPacks.map((entry) => {
+            const fp = entry.item;
             const active = selectedFontPack.packId === fp.packId;
             return (
               <button
-                key={fp.packId}
+                key={`${entry.sourcePluginId}_${fp.packId}`}
                 type="button"
                 aria-pressed={active}
                 onClick={() => {
@@ -342,13 +399,20 @@ export const AppearanceMediaStudioPanel: React.FC = () => {
                 <div className={`text-[11px] mt-0.5 ${active ? 'opacity-85' : 'text-[var(--text-2)]'}`}>
                   {ALLOWLISTED_FONT_STACKS[fp.bodyFont].label}
                 </div>
+                {entry.sourcePluginId !== 'host.builtin' && (
+                  <div className={`text-[10px] font-mono mt-1 ${active ? 'opacity-80' : 'text-[var(--ember-text)]'}`}>
+                    by {entry.sourceDisplayName}
+                  </div>
+                )}
               </button>
             );
           })}
         </div>
 
         <label className="flex flex-col gap-1.5 text-xs text-[var(--text)]">
-          <span>Dynamic Text Scale (0.9x – 2.0x): {fontScale.toFixed(2)}x</span>
+          <span className="tabular-nums">
+            Dynamic Text Scale (0.9x – 2.0x): {fontScale.toFixed(2)}x
+          </span>
           <input
             type="range"
             min="0.9"
@@ -380,11 +444,12 @@ export const AppearanceMediaStudioPanel: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          {BUILTIN_MOTION_PACKS.map((mp) => {
+          {catalog.motionPacks.map((entry) => {
+            const mp = entry.item;
             const active = selectedMotionPack.packId === mp.packId;
             return (
               <button
-                key={mp.packId}
+                key={`${entry.sourcePluginId}_${mp.packId}`}
                 type="button"
                 aria-pressed={active}
                 onClick={() => setSelectedMotionPack(mp)}
@@ -395,6 +460,7 @@ export const AppearanceMediaStudioPanel: React.FC = () => {
                 }`}
               >
                 {mp.name}
+                {entry.sourcePluginId !== 'host.builtin' ? ` (${entry.sourceDisplayName})` : ''}
               </button>
             );
           })}
@@ -432,17 +498,18 @@ export const AppearanceMediaStudioPanel: React.FC = () => {
         </div>
 
         <div className="space-y-2">
-          {BUILTIN_AUDIO_PACK.tones.map((tone) => {
+          {discoveredAudioTones.map(({ tone, sourcePluginId, sourceDisplayName }) => {
             const isAssigned = assignedRingtoneId === tone.toneId;
             return (
               <div
-                key={tone.toneId}
+                key={`${sourcePluginId}_${tone.toneId}`}
                 className="p-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] flex flex-wrap items-center justify-between gap-2"
               >
                 <div className="min-w-0">
                   <div className="text-xs font-semibold text-[var(--text)]">
                     {tone.label}
                     {isAssigned ? ' (Active Mindfulness Cue)' : ''}
+                    {sourcePluginId !== 'host.builtin' ? ` · ${sourceDisplayName}` : ''}
                   </div>
                   <div className="text-[11px] font-mono text-[var(--text-2)] tabular-nums">
                     {tone.frequenciesHz.join('/')} Hz · {tone.durationMs}ms · {tone.channelIsolation}
@@ -508,11 +575,17 @@ export const AppearanceMediaStudioPanel: React.FC = () => {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          {BUILTIN_WATCH_DIAL_CATALOG.map((dial) => {
+          {catalog.watchDials.map((entry) => {
+            const dial = entry.item;
             const active = selectedDial.dialId === dial.dialId;
+            const summary = formatWatchDialProjectionSummary(
+              dial,
+              todayProjection,
+              timeBlockProjection
+            );
             return (
               <button
-                key={dial.dialId}
+                key={`${entry.sourcePluginId}_${dial.dialId}`}
                 type="button"
                 aria-pressed={active}
                 onClick={() => {
@@ -548,14 +621,20 @@ export const AppearanceMediaStudioPanel: React.FC = () => {
                     fill="none"
                     stroke={dial.accentToken === 'secondary' ? 'var(--ember)' : 'var(--primary)'}
                     strokeWidth="3"
-                    strokeDasharray="74 113"
+                    strokeDasharray={`${Math.round((summary.progressPercent / 100) * 113)} 113`}
                     strokeLinecap="round"
                   />
                 </svg>
-                <div className="min-w-0">
-                  <div className="text-xs font-semibold truncate">{dial.name}</div>
-                  <div className="text-[11px] font-mono text-[var(--text-2)]">
-                    {dial.layout} · {dial.showsNextBlockWindow ? 'Next Block' : 'Calm Ring'}
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs font-semibold truncate">
+                    {dial.name}
+                    {entry.sourcePluginId !== 'host.builtin' ? ` · ${entry.sourceDisplayName}` : ''}
+                  </div>
+                  <div className="text-[11px] font-mono text-[var(--text-2)] tabular-nums">
+                    {summary.primaryMetric} ({summary.progressPercent}%) · {summary.energyModeLabel}
+                  </div>
+                  <div className="text-[11px] font-mono text-[var(--ember-text)] truncate tabular-nums">
+                    {summary.nextWindowText}
                   </div>
                 </div>
               </button>
@@ -563,10 +642,10 @@ export const AppearanceMediaStudioPanel: React.FC = () => {
           })}
         </div>
 
-        <div className="p-2.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-[11px] text-[var(--text-2)] flex items-center gap-2">
+        <div className="p-2.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-[11px] text-[var(--text-2)] flex items-center gap-2 tabular-nums">
           <AlertTriangle className="w-4 h-4 stroke-[1.75] text-[var(--warn)] shrink-0" />
           <span>
-            Active dial preview: <strong className="text-[var(--text)]">{selectedDial.name}</strong>.
+            Active dial preview: <strong className="text-[var(--text)]">{selectedDial.name}</strong> ({activeDialSummary.primaryMetric} · {activeDialSummary.nextWindowText}).
             Hardware smartwatch pairing stays disabled until an offline wearable companion SDK is chosen.
           </span>
         </div>

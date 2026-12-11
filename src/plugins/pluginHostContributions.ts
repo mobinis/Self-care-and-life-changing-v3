@@ -35,6 +35,25 @@ export const ALLOWED_HOST_ROUTES_FOR_BROKER = new Set<
   'today' | 'timeblocking' | 'growth' | 'insights' | 'settings'
 >(['today', 'timeblocking', 'growth', 'insights', 'settings']);
 
+export const PREVIEW_TODAY_PROJECTION: TodaySummaryProjection = {
+  dateIso: '2026-12-10',
+  totalHabitsCount: 5,
+  completedHabitsCount: 3,
+  activeSystemsCount: 2,
+  energyMode: 'standard',
+  overdueBlocksCount: 0,
+  scheduledBlocksCount: 4,
+};
+
+export const PREVIEW_TIME_BLOCK_PROJECTION: TimeBlockSummaryProjection = {
+  dateIso: '2026-12-10',
+  plannedMinutesTotal: 90,
+  completedMinutesTotal: 45,
+  activeCategoryLabel: 'Deep Focus',
+  nextWindowLabel: '14:00–14:45 · Deep Focus',
+  blocksRemainingCount: 2,
+};
+
 const SAFE_CATEGORY_LABELS: Record<string, string> = {
   deep: 'Deep Focus',
   focus: 'Focus',
@@ -204,6 +223,17 @@ export function applyRedactedProjectionsToRenderResult(
       ...vn,
       resolvedTitle: substitute(vn.resolvedTitle),
       resolvedBody: substitute(vn.resolvedBody),
+      node: vn.node.hostCommand
+        ? {
+            ...vn.node,
+            hostCommand: {
+              ...vn.node.hostCommand,
+              label: substitute(vn.node.hostCommand.label),
+              title: substitute(vn.node.hostCommand.title),
+              summary: substitute(vn.node.hostCommand.summary),
+            },
+          }
+        : vn.node,
     })),
   };
 }

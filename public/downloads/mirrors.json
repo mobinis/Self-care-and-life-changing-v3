@@ -7,15 +7,15 @@
   "apkBuildStatus": "No compiled .apk binaries are currently present on local disk; JDK 17 and Android SDK are unavailable in this container. Build Cairn-v3.5.0-debug.apk or unsigned release locally via Gradle/GitHub Actions CI (signed release APK also requires .local-signing/cairn-release.keystore per DEC-006).",
   "webAndDocs": {
     "fileName": "BloomQuest-v3.5.0-Web-and-Docs.zip",
-    "fileSizeBytes": 3647906,
-    "sha256": "f765274d3bf995c926fa933089953426c0529cb1a3605086cf80c4d863a9a978",
+    "fileSizeBytes": 3832562,
+    "sha256": "8685a047a6b7760a751eeb5b110e9576f4c016ecfe51e54f39e80df2ab31c15d",
     "localUrl": "/downloads/BloomQuest-v3.5.0-Web-and-Docs.zip",
     "verified": true
   },
   "sourceAndAndroidCI": {
     "fileName": "BloomQuest-v3.5.0-Source-and-AndroidCI.zip",
-    "fileSizeBytes": 5310940,
-    "sha256": "2a39cc7eb989eff7f3b910d52ffdbd2b0e0dbe60203c37db8ce439c9d5f05a68",
+    "fileSizeBytes": 16537395,
+    "sha256": "8150ed4fa7a14de4a2508a25b4fb35355132cd75779c376567efd0913aee37d2",
     "localUrl": "/downloads/BloomQuest-v3.5.0-Source-and-AndroidCI.zip",
     "verified": true
   },
