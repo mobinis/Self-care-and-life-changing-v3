@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useApp } from '../context/AppContext';
 import {
   Play,
@@ -17,13 +17,26 @@ import {
   Pause,
   RotateCcw,
   Mic,
-  Calendar
+  Calendar,
+  WifiOff,
+  AlertTriangle,
+  PenLine
 } from 'lucide-react';
 import { VideoResourceItem } from '../types';
 import { soundManager } from '../utils/soundHaptics';
 import { AddMasterclassModal } from '../components/video/AddMasterclassModal';
 import { createSchedulePrefillFromVideo } from '../utils/recordInterconnectionHelpers';
 import { EntityIcon } from '../components/common/EntityIcon';
+import {
+  getVideoAvailabilityStatus,
+  loadAllVideoProgress,
+  parseDurationLabelToSeconds,
+  resetVideoProgress,
+  saveVideoProgress,
+  toggleVideoCompleted,
+  type VideoProgressRecord
+} from '../utils/videoProgressStore';
+import { isSeededSampleVideo } from '../utils/libraryResourceEngine';
 
 export const VideoLibraryScreen: React.FC = () => {
   const {
@@ -33,6 +46,8 @@ export const VideoLibraryScreen: React.FC = () => {
     toggleVideoFavorite,
     logVideoStudySession,
     updateVideoResource,
+    removeSampleLibraryItems,
+    openJournalWithLink,
     showToast,
     openQuickAdd
   } = useApp();
@@ -43,16 +58,79 @@ export const VideoLibraryScreen: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>('all');
   const [confirmDeleteVideoId, setConfirmDeleteVideoId] = useState<string | null>(null);
+  const [confirmRemoveSampleVideos, setConfirmRemoveSampleVideos] = useState(false);
+  const hasSampleVideos = state.videoResources.some(isSeededSampleVideo);
 
-  // Study Session Timer
+  // Study Session Timer & Persistent Per-Video Progress
+  const [progressByVideo, setProgressByVideo] = useState<Record<string, VideoProgressRecord>>(() =>
+    loadAllVideoProgress()
+  );
   const [timerSeconds, setTimerSeconds] = useState(0);
   const [isTimerRunning, setIsTimerRunning] = useState(false);
+  const [isOnline, setIsOnline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine : true
+  );
+  const [hasMediaError, setHasMediaError] = useState(false);
+  const videoElRef = useRef<HTMLVideoElement | null>(null);
+  const activeVideoRef = useRef<VideoResourceItem | null>(null);
+  const timerSecondsRef = useRef<number>(0);
+
+  useEffect(() => {
+    activeVideoRef.current = activeVideo;
+  }, [activeVideo]);
+
+  useEffect(() => {
+    timerSecondsRef.current = timerSeconds;
+  }, [timerSeconds]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleOnline = () => {
+      setIsOnline(true);
+      setHasMediaError(false);
+    };
+    const handleOffline = () => setIsOnline(false);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
+
+  const persistActiveProgress = (
+    video: VideoResourceItem | null,
+    seconds: number,
+    completedOverride?: boolean
+  ) => {
+    if (!video) return;
+    const totalSeconds = parseDurationLabelToSeconds(video.durationLabel);
+    const updated = saveVideoProgress(video.id, {
+      watchedSeconds: seconds,
+      totalSeconds,
+      completed: completedOverride
+    });
+    setProgressByVideo(updated);
+  };
 
   useEffect(() => {
     let interval: ReturnType<typeof setInterval> | null = null;
     if (isTimerRunning) {
       interval = setInterval(() => {
-        setTimerSeconds(s => s + 1);
+        setTimerSeconds(prev => {
+          const next = prev + 1;
+          timerSecondsRef.current = next;
+          if (activeVideoRef.current && next % 2 === 0) {
+            const total = parseDurationLabelToSeconds(activeVideoRef.current.durationLabel);
+            setProgressByVideo(
+              saveVideoProgress(activeVideoRef.current.id, {
+                watchedSeconds: next,
+                totalSeconds: total
+              })
+            );
+          }
+          return next;
+        });
       }, 1000);
     }
     return () => {
@@ -67,14 +145,20 @@ export const VideoLibraryScreen: React.FC = () => {
   };
 
   const handleOpenVideo = (video: VideoResourceItem) => {
+    const existing = progressByVideo[video.id];
+    const resumeSec = existing?.watchedSeconds ?? 0;
     setActiveVideo(video);
     setVideoNote(video.userNotes || '');
-    setTimerSeconds(0);
+    setTimerSeconds(resumeSec);
+    timerSecondsRef.current = resumeSec;
+    setHasMediaError(false);
+    setIsOnline(typeof navigator !== 'undefined' ? navigator.onLine : true);
     setIsTimerRunning(true);
     soundManager.playChime('click');
   };
 
   const handleCloseVideo = () => {
+    persistActiveProgress(activeVideo, timerSecondsRef.current);
     setActiveVideo(null);
     setIsTimerRunning(false);
   };
@@ -88,13 +172,50 @@ export const VideoLibraryScreen: React.FC = () => {
   const handleSaveVideoNote = () => {
     if (!activeVideo) return;
     saveVideoNote(activeVideo.id, videoNote);
-    showToast('Video notes saved.');
+    persistActiveProgress(activeVideo, timerSecondsRef.current);
+    showToast('Video notes & progress saved locally.');
     soundManager.playChime('click');
+  };
+
+  const handleToggleCompleted = (video: VideoResourceItem, completed: boolean) => {
+    const totalSeconds = parseDurationLabelToSeconds(video.durationLabel);
+    const next = toggleVideoCompleted(video.id, completed, totalSeconds);
+    setProgressByVideo(next);
+    if (activeVideo?.id === video.id) {
+      const rec = next[video.id];
+      if (rec) {
+        setTimerSeconds(rec.watchedSeconds);
+        timerSecondsRef.current = rec.watchedSeconds;
+      }
+    }
+    soundManager.playChime(completed ? 'success' : 'click');
+    showToast(completed ? 'Marked lesson complete.' : 'Lesson marked incomplete.');
+  };
+
+  const handleResetProgress = (video: VideoResourceItem) => {
+    const next = resetVideoProgress(video.id);
+    setProgressByVideo(next);
+    if (activeVideo?.id === video.id) {
+      setIsTimerRunning(false);
+      setTimerSeconds(0);
+      timerSecondsRef.current = 0;
+      if (videoElRef.current) {
+        try {
+          videoElRef.current.currentTime = 0;
+        } catch {
+          // Ignore seek errors on unloaded streams
+        }
+      }
+    }
+    soundManager.playChime('click');
+    showToast('Video progress reset.');
   };
 
   const handleCompleteSession = () => {
     if (!activeVideo) return;
-    const studyMinutes = Math.max(1, Math.round(timerSeconds / 60)) || 15;
+    const currentSec = timerSecondsRef.current;
+    const studyMinutes = Math.max(1, Math.round(currentSec / 60));
+    persistActiveProgress(activeVideo, currentSec, true);
     logVideoStudySession(activeVideo.id, studyMinutes, videoNote);
     setIsTimerRunning(false);
     setActiveVideo(null);
@@ -166,7 +287,9 @@ export const VideoLibraryScreen: React.FC = () => {
             <Video className="w-5 h-5 stroke-[1.75] text-[var(--ember-text)]" />
             <span>Masterclasses & Video Guides</span>
             <span className="text-xs px-2 py-0.5 rounded-md bg-[var(--surface-sunken)] text-[var(--ember-text)] border border-[var(--line)] font-medium tabular-nums">
-              {state.videoResources.length} lectures
+              {filteredVideos.length === state.videoResources.length
+                ? `${state.videoResources.length} lectures`
+                : `${filteredVideos.length} / ${state.videoResources.length} lectures`}
             </span>
           </h2>
           <p className="text-xs text-[var(--text-2)] mt-1 leading-relaxed">
@@ -174,15 +297,52 @@ export const VideoLibraryScreen: React.FC = () => {
           </p>
         </div>
 
-        {/* Action Button: Add from Link */}
-        <button
-          type="button"
-          onClick={() => setIsAddModalOpen(true)}
-          className="min-h-[44px] self-start sm:self-auto px-4 py-2.5 rounded-lg bg-[var(--ember)] text-white hover:opacity-90 text-xs font-semibold flex items-center gap-1.5 transition-opacity whitespace-nowrap"
-        >
-          <Plus className="w-4 h-4 stroke-[2]" />
-          <span>Add Masterclass from Link</span>
-        </button>
+        <div className="flex items-center gap-2 flex-wrap">
+          {hasSampleVideos && (
+            confirmRemoveSampleVideos ? (
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    removeSampleLibraryItems('videos');
+                    setConfirmRemoveSampleVideos(false);
+                    if (activeVideo && isSeededSampleVideo(activeVideo)) {
+                      setActiveVideo(null);
+                      setIsTimerRunning(false);
+                    }
+                  }}
+                  className="min-h-[44px] px-3 py-2 rounded-lg bg-[var(--surface-sunken)] border border-[var(--danger)] text-xs font-semibold text-[var(--danger)]"
+                >
+                  Confirm Remove Samples
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmRemoveSampleVideos(false)}
+                  className="min-h-[44px] px-2.5 py-2 text-xs text-[var(--text-2)]"
+                >
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmRemoveSampleVideos(true)}
+                className="min-h-[44px] px-3 py-2 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-medium text-[var(--text-2)] hover:text-[var(--danger)] flex items-center gap-1.5"
+              >
+                <Trash2 className="w-3.5 h-3.5 stroke-[1.75]" />
+                <span>Remove Sample Videos</span>
+              </button>
+            )
+          )}
+          <button
+            type="button"
+            onClick={() => setIsAddModalOpen(true)}
+            className="min-h-[44px] self-start sm:self-auto px-4 py-2.5 rounded-lg bg-[var(--ember)] text-white hover:opacity-90 text-xs font-semibold flex items-center gap-1.5 transition-opacity whitespace-nowrap"
+          >
+            <Plus className="w-4 h-4 stroke-[2]" />
+            <span>Add Masterclass from Link</span>
+          </button>
+        </div>
       </div>
 
       {/* Filter and Search Shelf */}
@@ -334,6 +494,11 @@ export const VideoLibraryScreen: React.FC = () => {
                               Custom
                             </span>
                           )}
+                          {isSeededSampleVideo(vid) && (
+                            <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-[var(--surface-sunken)] text-[var(--text-2)] border border-[var(--line)]">
+                              Sample Lecture
+                            </span>
+                          )}
                         </div>
 
                         <h3 className="text-sm font-semibold text-[var(--text)] mt-1 group-hover:text-[var(--ember-text)] transition-colors line-clamp-1">
@@ -403,6 +568,46 @@ export const VideoLibraryScreen: React.FC = () => {
                   <p className="text-xs text-[var(--text-2)] line-clamp-2 leading-relaxed">
                     {vid.description}
                   </p>
+
+                  {(() => {
+                    const prog = progressByVideo[vid.id];
+                    const totalSec = parseDurationLabelToSeconds(vid.durationLabel);
+                    const pct = prog?.progressPercent ?? 0;
+                    const isDone = Boolean(prog?.completed);
+                    const watched = prog?.watchedSeconds ?? 0;
+
+                    return (
+                      <div className="space-y-1.5 pt-1">
+                        <div className="flex items-center justify-between text-[11px] tabular-nums">
+                          <span className={isDone ? 'text-[var(--ok)] font-semibold' : 'text-[var(--text-2)]'}>
+                            {isDone
+                              ? 'Completed'
+                              : watched > 0
+                                ? `Watched ${formatTimer(watched)}${totalSec > 0 ? ` / ${formatTimer(totalSec)}` : ''}`
+                                : 'Not started'}
+                          </span>
+                          <span className="font-mono font-medium text-[var(--text)]">
+                            {pct}% progress
+                          </span>
+                        </div>
+                        <div
+                          role="progressbar"
+                          aria-label={`${vid.title} progress`}
+                          aria-valuenow={pct}
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                          className="w-full h-1.5 rounded-full bg-[var(--surface-sunken)] border border-[var(--line)] overflow-hidden"
+                        >
+                          <div
+                            className={`h-full transition-all duration-300 ${
+                              isDone ? 'bg-[var(--ok)]' : 'bg-[var(--ember)]'
+                            }`}
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-[var(--line)] mt-1">
@@ -424,7 +629,25 @@ export const VideoLibraryScreen: React.FC = () => {
                     )}
                   </div>
 
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleCompleted(vid, !progressByVideo[vid.id]?.completed)}
+                      className={`min-h-[44px] px-3 py-2 rounded-lg border text-xs font-medium transition-colors flex items-center gap-1.5 ${
+                        progressByVideo[vid.id]?.completed
+                          ? 'bg-[var(--surface-sunken)] border-[var(--ok)]/40 text-[var(--ok)]'
+                          : 'bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)]'
+                      }`}
+                      aria-label={
+                        progressByVideo[vid.id]?.completed
+                          ? `Unmark complete for ${vid.title}`
+                          : `Mark complete for ${vid.title}`
+                      }
+                    >
+                      <CheckCircle className="w-3.5 h-3.5 stroke-[1.75]" />
+                      <span>{progressByVideo[vid.id]?.completed ? 'Completed' : 'Mark Complete'}</span>
+                    </button>
+
                     <button
                       type="button"
                       onClick={() => {
@@ -450,7 +673,11 @@ export const VideoLibraryScreen: React.FC = () => {
                       className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold hover:opacity-90 flex items-center gap-1.5 transition-opacity"
                     >
                       <Play className="w-3.5 h-3.5 fill-current stroke-[1.75]" />
-                      <span>Watch & Study</span>
+                      <span>
+                        {(progressByVideo[vid.id]?.watchedSeconds || 0) > 0 && !progressByVideo[vid.id]?.completed
+                          ? 'Resume Study'
+                          : 'Watch & Study'}
+                      </span>
                     </button>
                   </div>
                 </div>
@@ -535,12 +762,61 @@ export const VideoLibraryScreen: React.FC = () => {
               </select>
             </div>
 
-            {/* Video Canvas / Responsive Embed */}
+            {/* Video Canvas / Responsive Embed + Offline / Stream Error Fallbacks */}
             <div className="w-full aspect-video rounded-lg overflow-hidden bg-black border border-[var(--line)] flex items-center justify-center relative">
               {(() => {
                 const embed = getEmbedUrl(activeVideo);
                 const isIframe = embed.includes('youtube') || embed.includes('vimeo');
                 const isHtml5 = /\.(mp4|webm|ogg)($|\?)/i.test(embed);
+                const availability = getVideoAvailabilityStatus({
+                  url: embed,
+                  platform: activeVideo.platform,
+                  isOnline,
+                  hasMediaError
+                });
+
+                if (availability.status === 'offline' || availability.status === 'error') {
+                  return (
+                    <div className="flex flex-col items-center justify-center p-6 text-center gap-3 bg-[var(--surface-sunken)] w-full h-full">
+                      <div className="w-12 h-12 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex items-center justify-center text-[var(--ember-text)]">
+                        {availability.status === 'offline' ? (
+                          <WifiOff className="w-5 h-5 stroke-[1.75]" />
+                        ) : (
+                          <AlertTriangle className="w-5 h-5 stroke-[1.75]" />
+                        )}
+                      </div>
+                      <h4 className="text-xs font-semibold text-[var(--text)]">
+                        {availability.title}
+                      </h4>
+                      <p className="text-[11px] text-[var(--text-2)] max-w-md leading-relaxed">
+                        {availability.message}
+                      </p>
+                      <div className="flex items-center gap-2 flex-wrap justify-center">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsOnline(typeof navigator !== 'undefined' ? navigator.onLine : true);
+                            setHasMediaError(false);
+                          }}
+                          className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs font-medium text-[var(--text)] hover:border-[var(--line-strong)]"
+                        >
+                          Retry Stream
+                        </button>
+                        {isOnline && (
+                          <a
+                            href={activeVideo.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="min-h-[44px] px-4 py-2 rounded-lg bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold hover:opacity-90 flex items-center gap-1.5"
+                          >
+                            <ExternalLink className="w-3.5 h-3.5 stroke-[1.75]" />
+                            <span>Open External Link</span>
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  );
+                }
 
                 if (isIframe) {
                   return (
@@ -550,15 +826,47 @@ export const VideoLibraryScreen: React.FC = () => {
                       className="w-full h-full border-0"
                       allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                       allowFullScreen
+                      onError={() => setHasMediaError(true)}
                     />
                   );
                 } else if (isHtml5) {
                   return (
                     <video
+                      ref={videoElRef}
                       controls
                       autoPlay
                       src={embed}
                       className="w-full h-full object-contain"
+                      onLoadedMetadata={e => {
+                        const saved = progressByVideo[activeVideo.id]?.watchedSeconds ?? 0;
+                        if (saved > 0 && Number.isFinite(e.currentTarget.duration)) {
+                          try {
+                            e.currentTarget.currentTime = Math.min(saved, Math.max(0, e.currentTarget.duration - 1));
+                          } catch {
+                            // Ignore seek failure
+                          }
+                        }
+                      }}
+                      onTimeUpdate={e => {
+                        const current = Math.floor(e.currentTarget.currentTime || 0);
+                        if (current > 0 && Math.abs(current - timerSecondsRef.current) >= 2) {
+                          setTimerSeconds(current);
+                          timerSecondsRef.current = current;
+                          const mediaDur = Number.isFinite(e.currentTarget.duration) && e.currentTarget.duration > 0
+                            ? Math.floor(e.currentTarget.duration)
+                            : parseDurationLabelToSeconds(activeVideo.durationLabel);
+                          setProgressByVideo(
+                            saveVideoProgress(activeVideo.id, {
+                              watchedSeconds: current,
+                              totalSeconds: mediaDur
+                            })
+                          );
+                        }
+                      }}
+                      onEnded={() => {
+                        persistActiveProgress(activeVideo, timerSecondsRef.current, true);
+                      }}
+                      onError={() => setHasMediaError(true)}
                     >
                       Your browser does not support HTML5 video playback.
                     </video>
@@ -587,6 +895,54 @@ export const VideoLibraryScreen: React.FC = () => {
               })()}
             </div>
 
+            {/* Progress Bar & Explicit Completion/Reset Bar */}
+            {(() => {
+              const totalSec = parseDurationLabelToSeconds(activeVideo.durationLabel);
+              const rec = progressByVideo[activeVideo.id];
+              const isCompleted = Boolean(rec?.completed);
+              const pct = rec?.progressPercent ?? (totalSec > 0 ? Math.min(100, Math.round((timerSeconds / totalSec) * 100)) : 0);
+              return (
+                <div className="p-2.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] space-y-2">
+                  <div className="flex items-center justify-between gap-2 text-xs tabular-nums flex-wrap">
+                    <span className="font-medium text-[var(--text)]">
+                      Progress: <strong className="font-mono">{pct}%</strong>
+                      {isCompleted ? ' · Completed' : ''}
+                    </span>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <button
+                        type="button"
+                        onClick={() => handleToggleCompleted(activeVideo, !isCompleted)}
+                        className={`min-h-[44px] px-3 py-1.5 rounded-lg border text-xs font-medium flex items-center gap-1.5 ${
+                          isCompleted
+                            ? 'bg-[var(--surface)] border-[var(--ok)]/50 text-[var(--ok)]'
+                            : 'bg-[var(--surface)] border-[var(--line)] text-[var(--text)] hover:border-[var(--line-strong)]'
+                        }`}
+                      >
+                        <CheckCircle className="w-3.5 h-3.5 stroke-[1.75]" />
+                        <span>{isCompleted ? 'Unmark Complete' : 'Mark Complete'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleResetProgress(activeVideo)}
+                        className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs font-medium text-[var(--text-2)] hover:text-[var(--danger)]"
+                      >
+                        Reset Progress
+                      </button>
+                    </div>
+                  </div>
+                  <div className="w-full h-1.5 rounded-full bg-[var(--surface)] border border-[var(--line)] overflow-hidden">
+                    <div
+                      className={`h-full transition-all duration-300 ${isCompleted ? 'bg-[var(--ok)]' : 'bg-[var(--ember)]'}`}
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                  <p className="text-[11px] text-[var(--text-2)]">
+                    External videos open third-party links when online; study timer, notes, and completion state remain local to your device.
+                  </p>
+                </div>
+              );
+            })()}
+
             {/* Active Study Session Bar (Timer & Timestamp helper) */}
             <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)]">
               <div className="flex items-center gap-1.5">
@@ -596,7 +952,13 @@ export const VideoLibraryScreen: React.FC = () => {
                 </div>
                 <button
                   type="button"
-                  onClick={() => setIsTimerRunning(!isTimerRunning)}
+                  onClick={() => {
+                    const nextRunning = !isTimerRunning;
+                    setIsTimerRunning(nextRunning);
+                    if (!nextRunning) {
+                      persistActiveProgress(activeVideo, timerSecondsRef.current);
+                    }
+                  }}
                   aria-label={isTimerRunning ? 'Pause timer' : 'Resume timer'}
                   className="min-w-[44px] min-h-[44px] rounded-lg text-[var(--text-2)] hover:text-[var(--text)] flex items-center justify-center"
                   title={isTimerRunning ? 'Pause timer' : 'Resume timer'}
@@ -605,10 +967,7 @@ export const VideoLibraryScreen: React.FC = () => {
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    setIsTimerRunning(false);
-                    setTimerSeconds(0);
-                  }}
+                  onClick={() => handleResetProgress(activeVideo)}
                   aria-label="Reset timer"
                   className="min-w-[44px] min-h-[44px] rounded-lg text-[var(--text-2)] hover:text-[var(--text)] flex items-center justify-center"
                   title="Reset timer"
@@ -646,14 +1005,35 @@ export const VideoLibraryScreen: React.FC = () => {
                 className="w-full p-2.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] focus:outline-none focus:border-[var(--primary)]"
               />
               <div className="flex flex-wrap justify-between items-center gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={handleSaveVideoNote}
-                  className="min-h-[44px] py-2 px-3 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text)] text-xs font-medium flex items-center gap-1.5 hover:border-[var(--line-strong)]"
-                >
-                  <Save className="w-3.5 h-3.5 stroke-[1.75] text-[var(--text-2)]" />
-                  <span>Save Notes Only</span>
-                </button>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={handleSaveVideoNote}
+                    className="min-h-[44px] py-2 px-3 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text)] text-xs font-medium flex items-center gap-1.5 hover:border-[var(--line-strong)]"
+                  >
+                    <Save className="w-3.5 h-3.5 stroke-[1.75] text-[var(--text-2)]" />
+                    <span>Save Notes Only</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const targetVideo = activeVideo;
+                      handleCloseVideo();
+                      openJournalWithLink(
+                        {
+                          targetType: 'video',
+                          targetId: targetVideo.id,
+                          labelSnapshot: targetVideo.title,
+                        },
+                        'study_note'
+                      );
+                    }}
+                    className="min-h-[44px] py-2 px-3 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--ember-text)] text-xs font-medium flex items-center gap-1.5 hover:border-[var(--line-strong)]"
+                  >
+                    <PenLine className="w-3.5 h-3.5 stroke-[1.75]" />
+                    <span>Write Private Note</span>
+                  </button>
+                </div>
 
                 <button
                   type="button"
@@ -661,7 +1041,7 @@ export const VideoLibraryScreen: React.FC = () => {
                   className="min-h-[44px] py-2 px-4 rounded-lg bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold flex items-center gap-1.5 hover:opacity-90 transition-opacity"
                 >
                   <CheckCircle className="w-4 h-4 stroke-[1.75]" />
-                  <span>Complete & Log Study (+20 XP, +2 coins)</span>
+                  <span>Complete &amp; Log Study (+20 XP, +2 coins)</span>
                 </button>
               </div>
             </div>

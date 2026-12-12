@@ -117,10 +117,10 @@ export const ActionSheet: React.FC<ActionSheetProps> = ({ onOpenBreathPacer, onO
             onClick={() => handleAction(() => setActiveTab('reflect'))}
             className="min-h-[76px] flex flex-col justify-between p-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] hover:border-[var(--line-strong)] transition-colors text-left"
           >
-            <BookOpen className="w-5 h-5 stroke-[1.75] text-[var(--text)] mb-2" />
+            <BookOpen className="w-5 h-5 stroke-[1.75] text-[var(--ember-text)] mb-2" />
             <div>
-              <div className="text-xs font-medium text-[var(--text)]">Reflect &amp; Journal</div>
-              <div className="text-[11px] text-[var(--text-2)] truncate mt-0.5">Mood &amp; day review</div>
+              <div className="text-xs font-medium text-[var(--text)]">Journal Hub</div>
+              <div className="text-[11px] text-[var(--text-2)] truncate mt-0.5">Private entries &amp; mood</div>
             </div>
           </button>
 

@@ -1,12 +1,17 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
-import { BookOpen, Check, Save, Plus, Clock, Calendar, Target, X } from 'lucide-react';
+import { BookOpen, Check, Save, Plus, Clock, Calendar, Target, X, PenLine, ExternalLink, Trash2 } from 'lucide-react';
 import { BookResourceItem } from '../types';
 import { soundManager } from '../utils/soundHaptics';
 import { ReadingSessionModal } from '../components/reading/ReadingSessionModal';
 import { CustomBookModal } from '../components/reading/CustomBookModal';
 import { createSchedulePrefillFromBook } from '../utils/recordInterconnectionHelpers';
 import { EntityIcon } from '../components/common/EntityIcon';
+import {
+  calcReadingPercent,
+  isSeededSampleBook,
+  validateHttpUrl,
+} from '../utils/libraryResourceEngine';
 
 export const BookLibraryScreen: React.FC = () => {
   const {
@@ -14,21 +19,30 @@ export const BookLibraryScreen: React.FC = () => {
     updateBookChapter,
     saveBookNote,
     updateBookResource,
+    removeSampleLibraryItems,
+    openJournalWithLink,
     showToast,
     openQuickAdd
   } = useApp();
 
-  const [selectedBook, setSelectedBook] = useState<BookResourceItem | null>(null);
+  const [selectedBookId, setSelectedBookId] = useState<string | null>(null);
+  const selectedBook = useMemo(
+    () => state.bookResources.find(b => b.id === selectedBookId) || null,
+    [state.bookResources, selectedBookId]
+  );
   const [activeTab, setActiveTab] = useState<'chapters' | 'guide' | 'notes'>('chapters');
   const [userNote, setUserNote] = useState<string>('');
+  const [confirmRemoveSamples, setConfirmRemoveSamples] = useState(false);
 
   // Modals
   const [isReadingSessionOpen, setIsReadingSessionOpen] = useState(false);
   const [bookForSession, setBookForSession] = useState<BookResourceItem | null>(null);
   const [isCustomBookOpen, setIsCustomBookOpen] = useState(false);
 
+  const hasSampleBooks = state.bookResources.some(isSeededSampleBook);
+
   const handleOpenBook = (book: BookResourceItem) => {
-    setSelectedBook(book);
+    setSelectedBookId(book.id);
     setUserNote(book.userNotes || '');
     setActiveTab('chapters');
   };
@@ -60,7 +74,42 @@ export const BookLibraryScreen: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-2 w-full sm:w-auto">
+        <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
+          {hasSampleBooks && (
+            confirmRemoveSamples ? (
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    removeSampleLibraryItems('books');
+                    setConfirmRemoveSamples(false);
+                    if (selectedBook && isSeededSampleBook(selectedBook)) {
+                      setSelectedBookId(null);
+                    }
+                  }}
+                  className="min-h-[44px] px-3 py-2 rounded-xl bg-[var(--surface)] border border-[var(--danger)] text-xs font-semibold text-[var(--danger)]"
+                >
+                  Confirm Remove Samples
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmRemoveSamples(false)}
+                  className="min-h-[44px] px-2.5 py-2 rounded-xl text-xs text-[var(--text-2)]"
+                >
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmRemoveSamples(true)}
+                className="min-h-[44px] py-2 px-3 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-xs font-medium text-[var(--text-2)] hover:text-[var(--danger)] flex items-center gap-1.5 transition-colors"
+              >
+                <Trash2 className="w-3.5 h-3.5 stroke-[1.75]" />
+                <span>Remove Sample Guides</span>
+              </button>
+            )
+          )}
           <button
             type="button"
             onClick={() => {
@@ -85,12 +134,26 @@ export const BookLibraryScreen: React.FC = () => {
 
       {/* Book Grid */}
       <div className="grid grid-cols-1 gap-3">
-        {state.bookResources.map(book => {
-          const completedCount = book.chapters.filter(c => c.read).length;
-          const totalChapters = book.chapters.length || 1;
-          const progressPercent = book.totalPages > 0 && book.pagesRead > 0
-            ? Math.min(100, Math.round((book.pagesRead / book.totalPages) * 100))
-            : Math.round((completedCount / totalChapters) * 100);
+        {state.bookResources.length === 0 ? (
+          <div className="p-6 rounded-xl bg-[var(--surface)] border border-dashed border-[var(--line)] text-center flex flex-col items-center gap-2.5">
+            <BookOpen className="w-6 h-6 text-[var(--text-2)]" />
+            <p className="text-xs text-[var(--text-2)]">
+              No books in your shelf yet. Add a custom book to start tracking pages and field notes.
+            </p>
+            <button
+              type="button"
+              onClick={() => setIsCustomBookOpen(true)}
+              className="min-h-[44px] px-4 py-2 rounded-lg bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold"
+            >
+              Add First Book
+            </button>
+          </div>
+        ) : state.bookResources.map(book => {
+          const progressPercent = calcReadingPercent(
+            book.pagesRead || 0,
+            book.totalPages || 0,
+            book.chapters
+          );
 
           return (
             <div
@@ -116,6 +179,11 @@ export const BookLibraryScreen: React.FC = () => {
                       <h3 className="text-sm font-semibold text-[var(--text)] truncate">
                         {book.title}
                       </h3>
+                      {isSeededSampleBook(book) && (
+                        <span className="text-[11px] px-2 py-0.5 rounded-md bg-[var(--surface-sunken)] text-[var(--text-2)] border border-[var(--line)] font-medium">
+                          Sample Guide
+                        </span>
+                      )}
                       {book.status === 'completed' && (
                         <span className="text-[11px] px-2 py-0.5 rounded-md bg-[var(--surface-sunken)] text-[var(--ok)] border border-[var(--line)] font-medium">
                           Completed
@@ -234,7 +302,7 @@ export const BookLibraryScreen: React.FC = () => {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setSelectedBook(null)}
+                  onClick={() => setSelectedBookId(null)}
                   aria-label="Close book study modal"
                   className="min-w-[44px] min-h-[44px] rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)] flex items-center justify-center"
                 >
@@ -243,29 +311,65 @@ export const BookLibraryScreen: React.FC = () => {
               </div>
             </div>
 
-            {/* Domain Linker */}
+            {/* Domain Linker + Private Note + External Link */}
             <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs">
-              <span className="text-[11px] font-medium text-[var(--text-2)] flex items-center gap-1.5">
-                <Target className="w-3.5 h-3.5 stroke-[1.75] text-[var(--ok)]" />
-                <span>Linked Domain:</span>
-              </span>
-              <select
-                value={selectedBook.linkedDomainId || ''}
-                onChange={e => {
-                  const newDomId = e.target.value || undefined;
-                  updateBookResource(selectedBook.id, { linkedDomainId: newDomId });
-                  setSelectedBook(prev => prev ? { ...prev, linkedDomainId: newDomId } : null);
-                  showToast(newDomId ? 'Linked book to domain' : 'Unlinked book');
-                }}
-                className="min-h-[44px] py-1.5 px-2.5 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs font-medium text-[var(--text)] outline-none focus:border-[var(--primary)]"
-              >
-                <option value="">None (General Library)</option>
-                {(state.connectedDomains || []).map(dom => (
-                  <option key={dom.id} value={dom.id}>
-                    {dom.name}
-                  </option>
-                ))}
-              </select>
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-[11px] font-medium text-[var(--text-2)] flex items-center gap-1.5">
+                  <Target className="w-3.5 h-3.5 stroke-[1.75] text-[var(--ok)]" />
+                  <span>Domain:</span>
+                </span>
+                <select
+                  value={selectedBook.linkedDomainId || ''}
+                  onChange={e => {
+                    const newDomId = e.target.value || undefined;
+                    updateBookResource(selectedBook.id, { linkedDomainId: newDomId });
+                    showToast(newDomId ? 'Linked book to domain' : 'Unlinked book');
+                  }}
+                  className="min-h-[44px] py-1.5 px-2.5 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs font-medium text-[var(--text)] outline-none focus:border-[var(--primary)]"
+                >
+                  <option value="">None (General Library)</option>
+                  {(state.connectedDomains || []).map(dom => (
+                    <option key={dom.id} value={dom.id}>
+                      {dom.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const targetBook = selectedBook;
+                    setSelectedBookId(null);
+                    openJournalWithLink(
+                      {
+                        targetType: 'book',
+                        targetId: targetBook.id,
+                        labelSnapshot: targetBook.title,
+                      },
+                      'study_note'
+                    );
+                  }}
+                  className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs font-medium text-[var(--ember-text)] hover:border-[var(--line-strong)] flex items-center gap-1.5"
+                >
+                  <PenLine className="w-3.5 h-3.5 stroke-[1.75]" />
+                  <span>Write Private Note</span>
+                </button>
+                {validateHttpUrl(selectedBook.externalUrl || '', { allowEmpty: false }).ok ? (
+                  <a
+                    href={selectedBook.externalUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs font-medium text-[var(--text)] hover:border-[var(--line-strong)] flex items-center gap-1.5"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5 stroke-[1.75]" />
+                    <span>Reference</span>
+                  </a>
+                ) : (
+                  <span className="text-[11px] text-[var(--text-2)] px-2">No link saved</span>
+                )}
+              </div>
             </div>
 
             {/* Sub-tabs */}
@@ -383,7 +487,7 @@ export const BookLibraryScreen: React.FC = () => {
 
             <button
               type="button"
-              onClick={() => setSelectedBook(null)}
+              onClick={() => setSelectedBookId(null)}
               className="w-full min-h-[44px] py-2.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-medium text-[var(--text-2)] hover:text-[var(--text)]"
             >
               Close

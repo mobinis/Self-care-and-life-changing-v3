@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { X, Video, Link, Clipboard, Clock, Check } from 'lucide-react';
 import { soundManager } from '../../utils/soundHaptics';
+import { validateMasterclassInput } from '../../utils/libraryResourceEngine';
 
 interface AddMasterclassModalProps {
   isOpen: boolean;
@@ -48,12 +49,31 @@ export const AddMasterclassModal: React.FC<AddMasterclassModalProps> = ({ isOpen
   const [selectedTags, setSelectedTags] = useState<string[]>(['focus']);
   const [platform, setPlatform] = useState<string>('Web');
   const [embedUrl, setEmbedUrl] = useState<string>('');
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      setUrl('');
+      setTitle('');
+      setInstructor('');
+      setCategory(CATEGORY_OPTIONS[0]);
+      setDurationLabel('25 min');
+      setDescription('');
+      setThumbnailEmoji('🎥');
+      setTagInput('');
+      setSelectedTags(['focus']);
+      setPlatform('Web');
+      setEmbedUrl('');
+      setErrorMsg(null);
+    }
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
   const processUrl = (inputUrl: string) => {
     const trimmed = inputUrl.trim();
     setUrl(trimmed);
+    setErrorMsg(null);
     if (!trimmed) {
       setPlatform('Web');
       setEmbedUrl('');
@@ -124,8 +144,10 @@ export const AddMasterclassModal: React.FC<AddMasterclassModalProps> = ({ isOpen
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || !url.trim()) {
-      showToast('Please provide a title and lecture link');
+    const check = validateMasterclassInput({ title, url });
+    if (!check.ok) {
+      setErrorMsg(check.errors.join(' '));
+      soundManager.playChime('click');
       return;
     }
 
@@ -184,11 +206,11 @@ export const AddMasterclassModal: React.FC<AddMasterclassModalProps> = ({ isOpen
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4 text-xs">
+        <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4 text-xs">
           {/* Link Input & Platform Detector */}
           <div className="flex flex-col gap-1.5">
             <div className="flex items-center justify-between gap-2">
-              <label className="font-semibold text-[var(--warn)] flex items-center gap-1">
+              <label htmlFor="masterclass-video-url" className="font-semibold text-[var(--warn)] flex items-center gap-1">
                 <Link className="w-3.5 h-3.5" />
                 <span>Video URL *</span>
               </label>
@@ -203,6 +225,7 @@ export const AddMasterclassModal: React.FC<AddMasterclassModalProps> = ({ isOpen
             </div>
             <div className="relative">
               <input
+                id="masterclass-video-url"
                 type="url"
                 required
                 placeholder="https://www.youtube.com/watch?v=... or Vimeo, TED, MP4"
@@ -224,10 +247,11 @@ export const AddMasterclassModal: React.FC<AddMasterclassModalProps> = ({ isOpen
           {/* Title & Instructor */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="flex flex-col gap-1.5">
-              <label className="font-semibold text-[var(--text)]">
+              <label htmlFor="masterclass-lecture-title" className="font-semibold text-[var(--text)]">
                 Lecture Title *
               </label>
               <input
+                id="masterclass-lecture-title"
                 type="text"
                 required
                 placeholder="e.g. Deep Focus & Drive"
@@ -408,6 +432,15 @@ export const AddMasterclassModal: React.FC<AddMasterclassModalProps> = ({ isOpen
                   </p>
                 </div>
               </div>
+            </div>
+          )}
+
+          {errorMsg && (
+            <div
+              role="alert"
+              className="p-2.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--danger)] text-xs text-[var(--danger)] font-medium"
+            >
+              {errorMsg}
             </div>
           )}
 

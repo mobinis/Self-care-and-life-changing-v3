@@ -29,6 +29,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -56,9 +57,16 @@ import com.selfcarehero.nativeapp.domain.AffectLabelOption
 import com.selfcarehero.nativeapp.domain.AnalyticsAndReviewEngine
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.HabitAutomaticityAndCbtEngine
+import com.selfcarehero.nativeapp.domain.JournalEntityLink
+import com.selfcarehero.nativeapp.domain.JournalEntryType
+import com.selfcarehero.nativeapp.domain.JournalFilterQuery
+import com.selfcarehero.nativeapp.domain.JournalFolder
+import com.selfcarehero.nativeapp.domain.JournalHubEngine
+import com.selfcarehero.nativeapp.domain.JournalHubRecord
 import com.selfcarehero.nativeapp.domain.LifeSystemEngine
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
+import kotlinx.coroutines.delay
 import com.selfcarehero.nativeapp.ui.components.CairnIcons
 import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
 import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
@@ -125,16 +133,63 @@ fun ReflectScreen(
         return
     }
 
+    val journalRecords by viewModel.journalRecords.collectAsState()
+    val savedDraft by viewModel.journalDraft.collectAsState()
+    val linkPrefill by viewModel.journalLinkPrefill.collectAsState()
+
     var subTab by rememberSaveable { mutableStateOf("journal") }
+    var editingEntryId by rememberSaveable { mutableStateOf<String?>(null) }
+    var titleInput by rememberSaveable { mutableStateOf("") }
+    var entryTypeId by rememberSaveable { mutableStateOf(JournalEntryType.DAILY_REFLECTION.id) }
     var mood by rememberSaveable { mutableIntStateOf(3) }
     var entryText by rememberSaveable { mutableStateOf("") }
     var tagInput by rememberSaveable { mutableStateOf("#focus, #peace") }
+    var selectedLinks by remember { mutableStateOf<List<JournalEntityLink>>(emptyList()) }
+    var entryError by remember { mutableStateOf<String?>(null) }
+    var draftRestoredBanner by remember { mutableStateOf(false) }
+
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var selectedFolder by rememberSaveable { mutableStateOf(JournalFolder.RECENT) }
+    var moodFilter by rememberSaveable { mutableStateOf<Int?>(null) }
+    var readerRecord by remember { mutableStateOf<JournalHubRecord?>(null) }
+    var confirmPurgeId by remember { mutableStateOf<String?>(null) }
+
     var reviewWizardType by remember { mutableStateOf<String?>(null) }
     var reviewPinGateFor by remember { mutableStateOf<String?>(null) }
 
     var deedTarget by rememberSaveable { mutableStateOf("others") }
     var deedText by rememberSaveable { mutableStateOf("") }
     var recallIdx by rememberSaveable { mutableIntStateOf(0) }
+
+    LaunchedEffect(Unit) {
+        val draft = savedDraft
+        if (draft != null && entryText.isBlank() && (draft.text.isNotBlank() || draft.title.isNotBlank())) {
+            titleInput = draft.title
+            entryText = draft.text
+            mood = draft.mood
+            entryTypeId = draft.entryType
+            if (draft.tagsText.isNotBlank()) tagInput = draft.tagsText
+            selectedLinks = draft.links
+            draftRestoredBanner = true
+        }
+    }
+
+    LaunchedEffect(linkPrefill) {
+        val prefill = linkPrefill ?: return@LaunchedEffect
+        subTab = "journal"
+        entryTypeId = prefill.second
+        if (selectedLinks.none { it.targetType == prefill.first.targetType && it.targetId == prefill.first.targetId }) {
+            selectedLinks = selectedLinks + prefill.first
+        }
+        viewModel.clearJournalLinkPrefill()
+    }
+
+    LaunchedEffect(titleInput, entryText, mood, entryTypeId, tagInput, selectedLinks, editingEntryId) {
+        if (editingEntryId != null) return@LaunchedEffect
+        if (entryText.isBlank() && titleInput.isBlank()) return@LaunchedEffect
+        delay(450)
+        viewModel.saveJournalDraft(titleInput, entryText, mood, entryTypeId, tagInput, selectedLinks)
+    }
 
     val moods = listOf(
         Triple(0, "😞", "Difficult"),
@@ -185,6 +240,44 @@ fun ReflectScreen(
         when (subTab) {
             "journal" -> {
                 item {
+                    SanctuarySectionCard(title = "JOURNAL HUB • LOCAL & PRIVATE") {
+                        Text(
+                            text = "Entries stay on this device. Mood check-ins and notes never leak to Home cards.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = style.text2
+                        )
+                        if (draftRestoredBanner) {
+                            CairnSunkenBox(borderColor = style.ember.copy(alpha = 0.5f)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Recovered unsaved draft from local storage.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = style.emberText,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    CairnSecondaryButton(
+                                        onClick = {
+                                            viewModel.clearJournalDraft()
+                                            titleInput = ""
+                                            entryText = ""
+                                            selectedLinks = emptyList()
+                                            draftRestoredBanner = false
+                                        },
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                    ) {
+                                        Text("Discard", style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                item {
                     SanctuarySectionCard(title = "DAILY MOOD CHECK-IN") {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             moods.forEach { (lvl, em, lbl) ->
@@ -196,7 +289,13 @@ fun ReflectScreen(
                                         .clip(RoundedCornerShape(style.controlCorner))
                                         .clickable(role = Role.RadioButton) {
                                             mood = lvl
-                                            viewModel.saveJournalEntry("Mood check-in: $lbl", lvl, listOf("#mood_checkin"))
+                                            viewModel.saveJournalEntry(
+                                                text = "Mood check-in: $lbl",
+                                                mood = lvl,
+                                                tags = listOf("#mood_checkin"),
+                                                entryType = JournalEntryType.QUICK_MOOD.id,
+                                                awardReward = false
+                                            )
                                         }
                                         .semantics(mergeDescendants = true) {
                                             role = Role.RadioButton
@@ -237,8 +336,28 @@ fun ReflectScreen(
                     val thoughtMatches = remember(entryText) {
                         HabitAutomaticityAndCbtEngine.analyzeJournalThoughtPatterns(entryText)
                     }
+                    val linkCandidates = remember(appState) {
+                        buildList {
+                            appState.bookResources.forEach {
+                                add(JournalEntityLink("book", it.id, "Book: ${it.title}"))
+                            }
+                            appState.videoResources.forEach {
+                                add(JournalEntityLink("video", it.id, "Video: ${it.title}"))
+                            }
+                            appState.connectedGoals.orEmpty().forEach {
+                                add(JournalEntityLink("goal", it.id, "Goal: ${it.title}"))
+                            }
+                            appState.connectedDomains.orEmpty().forEach {
+                                add(JournalEntityLink("domain", it.id, "Domain: ${it.name}"))
+                            }
+                            appState.nodes.take(8).forEach {
+                                add(JournalEntityLink("habit", it.id, "Habit: ${it.n}"))
+                            }
+                        }
+                    }
+
                     SanctuarySectionCard(
-                        title = "JOURNAL EDITOR",
+                        title = if (editingEntryId != null) "EDIT JOURNAL ENTRY" else "JOURNAL EDITOR",
                         actionLabel = "Insert Accomplishments",
                         onAction = {
                             val habitsToday = appState.ev.filter { it.d == today }.mapNotNull { ev ->
@@ -251,8 +370,30 @@ fun ReflectScreen(
                                 if (blocksDone.isNotEmpty()) append("\n• Focus Blocks: ${blocksDone.joinToString(", ")}")
                             }
                             entryText = if (entryText.isBlank()) snippet else "$entryText\n\n$snippet"
+                            entryError = null
                         }
                     ) {
+                        Text("ENTRY TYPE", style = CairnSectionKicker, color = style.text2)
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            JournalEntryType.entries.forEach { t ->
+                                CairnSelectChip(
+                                    label = t.label,
+                                    selected = entryTypeId == t.id,
+                                    onClick = { entryTypeId = t.id },
+                                    isEmberHighlight = true
+                                )
+                            }
+                        }
+                        OutlinedTextField(
+                            value = titleInput,
+                            onValueChange = { titleInput = it },
+                            label = { Text("Title (optional)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
                         Text(
                             text = "NAME THE FEELING (LIEBERMAN, 2007)",
                             style = CairnSectionKicker,
@@ -269,6 +410,7 @@ fun ReflectScreen(
                                     onClick = {
                                         selectedAffect = opt
                                         entryText = HabitAutomaticityAndCbtEngine.appendAffectLabelPrefix(entryText, opt)
+                                        entryError = null
                                     },
                                     isEmberHighlight = true
                                 )
@@ -285,11 +427,22 @@ fun ReflectScreen(
                         }
                         OutlinedTextField(
                             value = entryText,
-                            onValueChange = { entryText = it },
+                            onValueChange = {
+                                entryText = it
+                                if (entryError != null) entryError = null
+                            },
                             label = { Text("What stood out today?") },
+                            isError = entryError != null,
                             minLines = 3,
                             modifier = Modifier.fillMaxWidth()
                         )
+                        if (entryError != null) {
+                            Text(
+                                text = entryError!!,
+                                color = style.danger,
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
                         if (thoughtMatches.isNotEmpty()) {
                             CairnSunkenBox(borderColor = style.ember.copy(alpha = 0.45f)) {
                                 Text(
@@ -340,6 +493,31 @@ fun ReflectScreen(
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
+
+                        if (linkCandidates.isNotEmpty()) {
+                            Text("LINK TO SYSTEM / BOOK / GOAL", style = CairnSectionKicker, color = style.text2)
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                linkCandidates.take(8).forEach { cand ->
+                                    val isLinked = selectedLinks.any { it.targetType == cand.targetType && it.targetId == cand.targetId }
+                                    CairnSelectChip(
+                                        label = cand.labelSnapshot,
+                                        selected = isLinked,
+                                        onClick = {
+                                            selectedLinks = if (isLinked) {
+                                                selectedLinks.filterNot { it.targetType == cand.targetType && it.targetId == cand.targetId }
+                                            } else {
+                                                selectedLinks + cand
+                                            }
+                                        },
+                                        isEmberHighlight = true
+                                    )
+                                }
+                            }
+                        }
+
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             CairnSecondaryButton(
                                 onClick = onOpenBreathPacer,
@@ -358,33 +536,137 @@ fun ReflectScreen(
                                 Text("Urge Surfing", maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
-                        CairnPrimaryButton(
-                            onClick = {
-                                if (entryText.isNotBlank()) {
-                                    val tags = tagInput.split(",").map { it.trim() }.filter { it.isNotBlank() }.map { if (it.startsWith("#")) it else "#$it" }
-                                    viewModel.saveJournalEntry(entryText, mood, tags)
-                                    entryText = ""
-                                    selectedAffect = null
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (editingEntryId != null) {
+                                CairnSecondaryButton(
+                                    onClick = {
+                                        editingEntryId = null
+                                        titleInput = ""
+                                        entryText = ""
+                                        selectedLinks = emptyList()
+                                        entryError = null
+                                    },
+                                    modifier = Modifier.weight(0.9f)
+                                ) {
+                                    Text("Cancel Edit")
                                 }
-                            },
-                            enabled = entryText.isNotBlank(),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("Save Reflection (+20 XP, +2 coins)")
+                            }
+                            CairnPrimaryButton(
+                                onClick = {
+                                    val check = JournalHubEngine.validateJournalEntry(entryText, mood, titleInput)
+                                    if (!check.ok) {
+                                        entryError = check.error
+                                    } else {
+                                        val tags = tagInput.split(",").map { it.trim() }.filter { it.isNotBlank() }
+                                        val currentEditId = editingEntryId
+                                        if (currentEditId != null) {
+                                            viewModel.updateJournalEntryContent(
+                                                entryId = currentEditId,
+                                                title = titleInput,
+                                                text = entryText,
+                                                mood = mood,
+                                                entryType = entryTypeId,
+                                                tags = tags,
+                                                links = selectedLinks
+                                            )
+                                            editingEntryId = null
+                                        } else {
+                                            viewModel.saveJournalEntry(
+                                                text = entryText,
+                                                mood = mood,
+                                                tags = tags,
+                                                title = titleInput,
+                                                entryType = entryTypeId,
+                                                links = selectedLinks,
+                                                awardReward = true
+                                            )
+                                        }
+                                        titleInput = ""
+                                        entryText = ""
+                                        selectedLinks = emptyList()
+                                        selectedAffect = null
+                                        draftRestoredBanner = false
+                                        entryError = null
+                                    }
+                                },
+                                modifier = Modifier.weight(1.4f)
+                            ) {
+                                Text(if (editingEntryId != null) "Save Changes" else "Save Reflection (+20 XP, +2 coins)")
+                            }
                         }
                     }
                 }
 
                 item {
-                    SanctuarySectionCard(title = "PAST REFLECTIONS (${appState.jr.size})") {
-                        if (appState.jr.isEmpty()) {
+                    val filteredRecords = remember(journalRecords, searchQuery, selectedFolder, moodFilter) {
+                        JournalHubEngine.filterJournalRecords(
+                            journalRecords,
+                            JournalFilterQuery(
+                                query = searchQuery,
+                                folder = selectedFolder,
+                                moodFilter = moodFilter
+                            )
+                        )
+                    }
+
+                    SanctuarySectionCard(title = "JOURNAL ENTRIES (${filteredRecords.size}/${journalRecords.size})") {
+                        OutlinedTextField(
+                            value = searchQuery,
+                            onValueChange = { searchQuery = it },
+                            label = { Text("Search reflections, tags, or links") },
+                            leadingIcon = { Icon(CairnIcons.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            JournalFolder.entries.forEach { folder ->
+                                CairnSelectChip(
+                                    label = folder.label,
+                                    selected = selectedFolder == folder,
+                                    onClick = { selectedFolder = folder },
+                                    isEmberHighlight = true
+                                )
+                            }
+                        }
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            moods.forEach { (lvl, em, lbl) ->
+                                CairnSelectChip(
+                                    label = "$em $lbl",
+                                    selected = moodFilter == lvl,
+                                    onClick = { moodFilter = if (moodFilter == lvl) null else lvl },
+                                    isEmberHighlight = false
+                                )
+                            }
+                            if (searchQuery.isNotBlank() || moodFilter != null || selectedFolder != JournalFolder.RECENT) {
+                                CairnSecondaryButton(
+                                    onClick = {
+                                        searchQuery = ""
+                                        moodFilter = null
+                                        selectedFolder = JournalFolder.RECENT
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                ) {
+                                    Text("Clear Filters", style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                        }
+
+                        if (filteredRecords.isEmpty()) {
                             Text(
-                                "No journal entries saved yet.",
+                                text = "No reflections match the current folder or filters.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = style.text2
                             )
                         } else {
-                            appState.jr.take(10).forEach { j ->
+                            filteredRecords.forEach { rec ->
+                                val j = rec.entry
+                                val meta = rec.metadata
                                 CairnSunkenBox {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
@@ -392,10 +674,16 @@ fun ReflectScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
-                                            text = "${moods.getOrNull(j.m)?.second ?: "🙂"} ${moods.getOrNull(j.m)?.third ?: "Good"}",
+                                            text = buildString {
+                                                append("${moods.getOrNull(j.m)?.second ?: "🙂"} ")
+                                                append(meta.title.ifBlank { moods.getOrNull(j.m)?.third ?: "Reflection" })
+                                            },
                                             style = MaterialTheme.typography.bodyMedium,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = style.text
+                                            color = style.text,
+                                            modifier = Modifier.weight(1f),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
                                             text = j.d,
@@ -404,11 +692,39 @@ fun ReflectScreen(
                                             color = style.text3
                                         )
                                     }
+                                    CairnTagBadge(text = JournalEntryType.fromId(meta.entryType).label)
                                     Text(
                                         text = j.t,
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = style.text2
+                                        color = style.text2,
+                                        maxLines = 4,
+                                        overflow = TextOverflow.Ellipsis
                                     )
+                                    if (j.g.isNotEmpty()) {
+                                        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            j.g.forEach { tag -> CairnTagBadge(text = tag) }
+                                        }
+                                    }
+                                    if (meta.links.isNotEmpty()) {
+                                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            meta.links.forEach { lnk ->
+                                                val resolved = JournalHubEngine.resolveLinkLabel(lnk, appState)
+                                                CairnSecondaryButton(
+                                                    onClick = {
+                                                        if (resolved.exists) {
+                                                            when (lnk.targetType) {
+                                                                "book", "video", "goal", "domain", "habit" -> onNavigate(SanctuaryRoute.GROWTH)
+                                                                "timeblock" -> onNavigate(SanctuaryRoute.TIME_BLOCK)
+                                                            }
+                                                        }
+                                                    },
+                                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                                                ) {
+                                                    Text(resolved.resolvedLabel, style = MaterialTheme.typography.labelSmall)
+                                                }
+                                            }
+                                        }
+                                    }
                                     if (!j.timeBlockingSessionDate.isNullOrBlank()) {
                                         CairnSecondaryButton(
                                             onClick = { onNavigate(SanctuaryRoute.TIME_BLOCK) }
@@ -417,6 +733,47 @@ fun ReflectScreen(
                                                 "Open Time Block (${j.timeBlockingSessionDate})",
                                                 style = MaterialTheme.typography.labelMedium
                                             )
+                                        }
+                                    }
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        CairnSecondaryButton(
+                                            onClick = { readerRecord = rec },
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                        ) { Text("Read", style = MaterialTheme.typography.labelSmall) }
+                                        if (meta.deletedAtMs == null) {
+                                            CairnSecondaryButton(
+                                                onClick = {
+                                                    editingEntryId = j.id
+                                                    titleInput = meta.title
+                                                    entryText = j.t
+                                                    mood = j.m
+                                                    entryTypeId = meta.entryType
+                                                    tagInput = j.g.joinToString(", ")
+                                                    selectedLinks = meta.links
+                                                    entryError = null
+                                                },
+                                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                            ) { Text("Edit", style = MaterialTheme.typography.labelSmall) }
+                                            CairnSecondaryButton(
+                                                onClick = { viewModel.setJournalArchived(j.id, !meta.archived) },
+                                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                            ) { Text(if (meta.archived) "Unarchive" else "Archive", style = MaterialTheme.typography.labelSmall) }
+                                            CairnSecondaryButton(
+                                                onClick = { viewModel.moveJournalToTrash(j.id) },
+                                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                            ) { Text("Trash", style = MaterialTheme.typography.labelSmall) }
+                                        } else {
+                                            CairnSecondaryButton(
+                                                onClick = { viewModel.restoreJournalFromTrash(j.id) },
+                                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                            ) { Text("Restore", style = MaterialTheme.typography.labelSmall) }
+                                            CairnSecondaryButton(
+                                                onClick = { confirmPurgeId = j.id },
+                                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                            ) { Text("Delete Forever", color = style.danger, style = MaterialTheme.typography.labelSmall) }
                                         }
                                     }
                                 }
@@ -692,6 +1049,98 @@ fun ReflectScreen(
                 },
                 onDismiss = { reviewPinGateFor = null }
             )
+        }
+    }
+
+    if (readerRecord != null) {
+        val rec = readerRecord!!
+        Dialog(onDismissRequest = { readerRecord = null }) {
+            Surface(
+                shape = RoundedCornerShape(style.cardCorner),
+                color = style.surfaceRaised,
+                border = BorderStroke(1.dp, style.lineStrong),
+                tonalElevation = 0.dp
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .imePadding()
+                        .padding(18.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = rec.metadata.title.ifBlank { "Journal Entry" },
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text,
+                        modifier = Modifier.semantics { heading() }
+                    )
+                    Text(
+                        text = "${rec.entry.d} • ${JournalEntryType.fromId(rec.metadata.entryType).label}",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontFamily = CairnMonoFamily,
+                        color = style.text2
+                    )
+                    Text(
+                        text = rec.entry.t,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = style.text
+                    )
+                    if (rec.entry.g.isNotEmpty()) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            rec.entry.g.forEach { t -> CairnTagBadge(text = t) }
+                        }
+                    }
+                    CairnPrimaryButton(
+                        onClick = { readerRecord = null },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Close Reader") }
+                }
+            }
+        }
+    }
+
+    if (confirmPurgeId != null) {
+        val targetId = confirmPurgeId!!
+        Dialog(onDismissRequest = { confirmPurgeId = null }) {
+            Surface(
+                shape = RoundedCornerShape(style.cardCorner),
+                color = style.surfaceRaised,
+                border = BorderStroke(1.dp, style.lineStrong),
+                tonalElevation = 0.dp
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "Delete Entry Permanently?",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text,
+                        modifier = Modifier.semantics { heading() }
+                    )
+                    Text(
+                        text = "This permanently removes the reflection from this device.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = style.text2
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        CairnSecondaryButton(
+                            onClick = { confirmPurgeId = null },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Cancel") }
+                        CairnPrimaryButton(
+                            onClick = {
+                                viewModel.purgeJournalEntry(targetId)
+                                confirmPurgeId = null
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Delete") }
+                    }
+                }
+            }
         }
     }
 }

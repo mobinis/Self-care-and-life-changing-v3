@@ -16,6 +16,11 @@ import {
 } from 'lucide-react';
 import { soundManager } from '../../utils/soundHaptics';
 import { DateUtils } from '../../utils/dateUtils';
+import {
+  calcReadingPercent,
+  createSubmissionGuard,
+  validateReadingSessionInput,
+} from '../../utils/libraryResourceEngine';
 
 interface ReadingSessionModalProps {
   isOpen: boolean;
@@ -52,13 +57,39 @@ export const ReadingSessionModal: React.FC<ReadingSessionModalProps> = ({
 
   const [isTimerRunning, setIsTimerRunning] = useState<boolean>(false);
   const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const submitGuardRef = useRef(createSubmissionGuard(900));
 
   useEffect(() => {
-    if (currentBook) {
-      const cur = currentBook.pagesRead || 0;
+    if (!isOpen) return;
+    const nextId = preselectedBook ? preselectedBook.id : state.bookResources[0]?.id || 'custom';
+    setSelectedBookId(nextId);
+    const book = state.bookResources.find(b => b.id === nextId);
+    if (book) {
+      const cur = book.pagesRead || 0;
       setStartPage(cur);
-      setEndPage(cur + 15);
+      setEndPage(book.totalPages > 0 ? Math.min(book.totalPages, cur + 15) : cur + 15);
+    } else {
+      setStartPage(0);
+      setEndPage(15);
+    }
+    setCustomTitle('');
+    setCustomAuthor('');
+    setNotes('');
+    setFavoriteQuote('');
+    setErrorMsg(null);
+    submitGuardRef.current.release();
+  }, [isOpen, preselectedBook]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const book = state.bookResources.find(b => b.id === selectedBookId);
+    if (book) {
+      const cur = book.pagesRead || 0;
+      setStartPage(cur);
+      setEndPage(book.totalPages > 0 ? Math.min(book.totalPages, cur + 15) : cur + 15);
+      setErrorMsg(null);
     }
   }, [selectedBookId]);
 
@@ -102,12 +133,27 @@ export const ReadingSessionModal: React.FC<ReadingSessionModalProps> = ({
   };
 
   const handleSaveSession = () => {
-    if (pagesRead <= 0 && effectiveDuration <= 0) {
-      showToast('Please enter pages read or session duration');
+    if (!submitGuardRef.current.tryAcquire()) {
       return;
     }
 
-    const title = currentBook ? currentBook.title : customTitle.trim() || 'Untitled Book';
+    const check = validateReadingSessionInput({
+      startPage,
+      endPage,
+      totalPages: currentBook && selectedBookId !== 'custom' ? currentBook.totalPages : undefined,
+      durationMinutes: effectiveDuration,
+      isCustomBook: selectedBookId === 'custom',
+      customTitle,
+    });
+
+    if (!check.ok) {
+      submitGuardRef.current.release();
+      setErrorMsg(check.errors.join(' '));
+      soundManager.playChime('click');
+      return;
+    }
+
+    const title = currentBook ? currentBook.title : customTitle.trim();
     const author = currentBook ? currentBook.author : customAuthor.trim() || undefined;
 
     logReadingSession({
@@ -268,7 +314,7 @@ export const ReadingSessionModal: React.FC<ReadingSessionModalProps> = ({
 
               <div className="text-right shrink-0 tabular-nums">
                 <div className="text-xs font-semibold text-[var(--ok)]">
-                  {Math.round(((currentBook.pagesRead || 0) / (currentBook.totalPages || 1)) * 100)}%
+                  {calcReadingPercent(currentBook.pagesRead || 0, currentBook.totalPages || 0, currentBook.chapters)}%
                 </div>
                 <div className="text-[11px] text-[var(--text-2)]">
                   {currentBook.pagesRead || 0} / {currentBook.totalPages} pp
@@ -326,31 +372,50 @@ export const ReadingSessionModal: React.FC<ReadingSessionModalProps> = ({
           {/* Page Range Input */}
           <div className="grid grid-cols-2 gap-3">
             <div className="flex flex-col gap-1.5 p-3 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--line)]">
-              <label className="text-[10px] font-semibold text-[var(--text-2)]">
+              <label htmlFor="reading-start-page" className="text-[10px] font-semibold text-[var(--text-2)]">
                 Start Page
               </label>
               <input
+                id="reading-start-page"
                 type="number"
                 min={0}
                 value={startPage}
-                onChange={e => setStartPage(Math.max(0, parseInt(e.target.value) || 0))}
+                onChange={e => {
+                  const val = parseInt(e.target.value, 10);
+                  setStartPage(Number.isFinite(val) ? val : 0);
+                  setErrorMsg(null);
+                }}
                 className="min-h-[44px] px-2 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-sm font-semibold tabular-nums text-[var(--text)] text-center focus:outline-none focus:border-[var(--primary)]"
               />
             </div>
 
             <div className="flex flex-col gap-1.5 p-3 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--line)]">
-              <label className="text-[10px] font-semibold text-[var(--text-2)]">
-                End Page
+              <label htmlFor="reading-end-page" className="text-[10px] font-semibold text-[var(--text-2)]">
+                End Page {currentBook && selectedBookId !== 'custom' ? `(max ${currentBook.totalPages})` : ''}
               </label>
               <input
+                id="reading-end-page"
                 type="number"
-                min={startPage}
+                min={0}
                 value={endPage}
-                onChange={e => setEndPage(Math.max(startPage, parseInt(e.target.value) || startPage))}
+                onChange={e => {
+                  const val = parseInt(e.target.value, 10);
+                  setEndPage(Number.isFinite(val) ? val : 0);
+                  setErrorMsg(null);
+                }}
                 className="min-h-[44px] px-2 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-sm font-semibold tabular-nums text-[var(--warn)] text-center focus:outline-none focus:border-[var(--warn)]"
               />
             </div>
           </div>
+
+          {errorMsg && (
+            <div
+              role="alert"
+              className="p-2.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--danger)] text-xs text-[var(--danger)] font-medium"
+            >
+              {errorMsg}
+            </div>
+          )}
 
           {/* Direct Duration Controls */}
           {activeMode === 'direct' && (

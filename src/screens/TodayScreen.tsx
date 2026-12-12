@@ -58,6 +58,11 @@ import {
   FederatedPluginSearchBar,
   IsolatedPluginSlotSection,
 } from '../components/plugins/IsolatedPluginSlotSection';
+import {
+  buildHydratedJournalEntries,
+  createPrivacyRedactedHomeSummary,
+  loadJournalHubStore,
+} from '../utils/journalHubEngine';
 
 
 export const TodayScreen: React.FC = () => {
@@ -1034,9 +1039,13 @@ export const TodayScreen: React.FC = () => {
               >
                 <BookOpen className="w-4 h-4 stroke-[1.75] text-[var(--text)] shrink-0" />
                 <div className="min-w-0 flex-1">
-                  <div className="text-xs font-medium text-[var(--text)] truncate">Reflect</div>
+                  <div className="text-xs font-medium text-[var(--text)] truncate">Journal Hub</div>
                   <div className="text-[10px] text-[var(--text-2)] tabular-nums truncate">
-                    {quickStats.journalTodayCount} today
+                    {createPrivacyRedactedHomeSummary(
+                      buildHydratedJournalEntries(state?.jr || [], loadJournalHubStore()),
+                      today
+                    ).todayCount}{' '}
+                    today
                   </div>
                 </div>
               </button>

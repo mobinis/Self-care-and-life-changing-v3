@@ -71,6 +71,9 @@ import com.selfcarehero.nativeapp.domain.AnalyticsAndReviewEngine
 import com.selfcarehero.nativeapp.domain.AppState
 import com.selfcarehero.nativeapp.domain.BookResourceItem
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
+import com.selfcarehero.nativeapp.domain.JournalEntityLink
+import com.selfcarehero.nativeapp.domain.JournalEntryType
+import com.selfcarehero.nativeapp.domain.LibraryResourceEngine
 import com.selfcarehero.nativeapp.domain.MeasurableTarget
 import com.selfcarehero.nativeapp.domain.NodeItem
 import com.selfcarehero.nativeapp.domain.RelationshipEngine
@@ -337,7 +340,11 @@ fun GrowthScreen(
                     stateLoadError = stateLoadError,
                     onOpenBackups = { viewModel.setBackupHubOpen(true) }
                 )
-                GrowthHub.LIBRARY -> LibraryBooksAndVideosHubSection(appState = appState, viewModel = viewModel)
+                GrowthHub.LIBRARY -> LibraryBooksAndVideosHubSection(
+                    appState = appState,
+                    viewModel = viewModel,
+                    onNavigate = onNavigate
+                )
                 GrowthHub.EXPLORATION -> ExplorationsHubSection(appState = appState, viewModel = viewModel)
                 GrowthHub.COMPOUNDING -> CompoundingHubSection(appState = appState, viewModel = viewModel)
             }
@@ -1707,33 +1714,116 @@ private fun ProgressionLabHubSection(
 @Composable
 private fun LibraryBooksAndVideosHubSection(
     appState: AppState,
-    viewModel: SanctuaryViewModel
+    viewModel: SanctuaryViewModel,
+    onNavigate: (SanctuaryRoute) -> Unit
 ) {
     val style = LocalSanctuaryStyle.current
     val context = LocalContext.current
+    val videoProgressMap by viewModel.videoProgressMap.collectAsState()
     var filter by rememberSaveable { mutableStateOf("all") } // all | books | videos
+    var query by rememberSaveable { mutableStateOf("") }
+    var expandedBookId by rememberSaveable { mutableStateOf<String?>(null) }
+    var confirmRemoveSamples by remember { mutableStateOf(false) }
     var logReadingBook by remember { mutableStateOf<BookResourceItem?>(null) }
     var showAddBook by remember { mutableStateOf(false) }
     var showAddVideo by remember { mutableStateOf(false) }
+
+    val filteredBooks = remember(appState.bookResources, query) {
+        val q = query.trim().lowercase()
+        if (q.isEmpty()) appState.bookResources
+        else appState.bookResources.filter {
+            it.title.lowercase().contains(q) || it.author.lowercase().contains(q) || it.category.lowercase().contains(q)
+        }
+    }
+    val filteredVideos = remember(appState.videoResources, query) {
+        val q = query.trim().lowercase()
+        if (q.isEmpty()) appState.videoResources
+        else appState.videoResources.filter {
+            it.title.lowercase().contains(q) ||
+                (it.instructor ?: "").lowercase().contains(q) ||
+                it.category.lowercase().contains(q)
+        }
+    }
+    val hasSampleBooks = remember(appState.bookResources) {
+        appState.bookResources.any { LibraryResourceEngine.isSeededSampleBook(it) }
+    }
+    val hasSampleVideos = remember(appState.videoResources) {
+        appState.videoResources.any { LibraryResourceEngine.isSeededSampleVideo(it) }
+    }
 
     SanctuarySectionCard(
         title = "BOOKS & MASTERCLASS LIBRARY",
         actionLabel = "+ Book",
         onAction = { showAddBook = true }
     ) {
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            label = { Text("Search books or masterclasses") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             CairnSelectChip(label = "All", selected = filter == "all", onClick = { filter = "all" }, isEmberHighlight = true)
-            CairnSelectChip(label = "Books (${appState.bookResources.size})", selected = filter == "books", onClick = { filter = "books" }, isEmberHighlight = true)
-            CairnSelectChip(label = "Videos (${appState.videoResources.size})", selected = filter == "videos", onClick = { filter = "videos" }, isEmberHighlight = true)
+            CairnSelectChip(
+                label = "Books (${filteredBooks.size}/${appState.bookResources.size})",
+                selected = filter == "books",
+                onClick = { filter = "books" },
+                isEmberHighlight = true
+            )
+            CairnSelectChip(
+                label = "Videos (${filteredVideos.size}/${appState.videoResources.size})",
+                selected = filter == "videos",
+                onClick = { filter = "videos" },
+                isEmberHighlight = true
+            )
             CairnSecondaryButton(
                 onClick = { showAddVideo = true },
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
             ) {
                 Text("+ Video", fontSize = 11.sp)
+            }
+            if (hasSampleBooks || hasSampleVideos) {
+                CairnSecondaryButton(
+                    onClick = { confirmRemoveSamples = !confirmRemoveSamples },
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    Text(if (confirmRemoveSamples) "Hide Sample Cleanup" else "Remove Samples", fontSize = 11.sp)
+                }
+            }
+        }
+
+        if (confirmRemoveSamples && (hasSampleBooks || hasSampleVideos)) {
+            CairnSunkenBox(borderColor = style.ember.copy(alpha = 0.45f)) {
+                Text(
+                    text = "Remove built-in starter sample books or videos while keeping all custom resources.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = style.text2
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    if (hasSampleBooks) {
+                        CairnSecondaryButton(
+                            onClick = {
+                                viewModel.removeSampleBooks()
+                                confirmRemoveSamples = false
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Clear Sample Books") }
+                    }
+                    if (hasSampleVideos) {
+                        CairnSecondaryButton(
+                            onClick = {
+                                viewModel.removeSampleVideos()
+                                confirmRemoveSamples = false
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Clear Sample Videos") }
+                    }
+                }
             }
         }
 
@@ -1760,7 +1850,10 @@ private fun LibraryBooksAndVideosHubSection(
         }
 
         if (showBooks) {
-            appState.bookResources.forEach { book ->
+            filteredBooks.forEach { book ->
+                val computedPct = LibraryResourceEngine.calcReadingPercent(book.pagesRead, book.totalPages, book.chapters)
+                val isSample = LibraryResourceEngine.isSeededSampleBook(book)
+                val isExpanded = expandedBookId == book.id
                 CairnSunkenBox {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -1770,7 +1863,7 @@ private fun LibraryBooksAndVideosHubSection(
                         Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                             Text("${book.coverEmoji} ${book.title}", fontWeight = FontWeight.SemiBold, color = style.text)
                             Text(
-                                "${book.author} • ${book.pagesRead}/${book.totalPages}p (${book.readingProgressPercent}%)",
+                                "${book.author} • ${book.pagesRead}/${book.totalPages}p ($computedPct%)",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontFamily = CairnMonoFamily,
                                 color = style.text2
@@ -1783,8 +1876,11 @@ private fun LibraryBooksAndVideosHubSection(
                             Text("Log Pages", fontSize = 11.sp)
                         }
                     }
+                    if (isSample) {
+                        CairnTagBadge(text = "Sample Guide")
+                    }
                     LinearProgressIndicator(
-                        progress = { (book.readingProgressPercent / 100f).coerceIn(0f, 1f) },
+                        progress = { (computedPct / 100f).coerceIn(0f, 1f) },
                         color = style.ember,
                         trackColor = style.lineStrong,
                         modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp))
@@ -1798,13 +1894,69 @@ private fun LibraryBooksAndVideosHubSection(
                                 isEmberHighlight = true
                             )
                         }
+                        if (book.chapters.isNotEmpty()) {
+                            CairnSecondaryButton(
+                                onClick = { expandedBookId = if (isExpanded) null else book.id },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                            ) {
+                                Text(
+                                    if (isExpanded) "Hide Chapters" else "Chapters (${book.chapters.count { it.read }}/${book.chapters.size})",
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                            }
+                        }
+                        CairnSecondaryButton(
+                            onClick = {
+                                viewModel.openJournalWithLink(
+                                    JournalEntityLink("book", book.id, book.title),
+                                    JournalEntryType.STUDY_NOTE.id
+                                )
+                                onNavigate(SanctuaryRoute.REFLECT)
+                            },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Text("Write Private Note", style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                    if (isExpanded && book.chapters.isNotEmpty()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            book.chapters.forEach { ch ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
+                                        .clip(RoundedCornerShape(style.smallCorner))
+                                        .clickable { viewModel.toggleBookChapter(book.id, ch.id) }
+                                        .padding(horizontal = 4.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Checkbox(
+                                        checked = ch.read,
+                                        onCheckedChange = { viewModel.toggleBookChapter(book.id, ch.id) },
+                                        colors = CheckboxDefaults.colors(checkedColor = style.ember)
+                                    )
+                                    Text(
+                                        text = ch.title,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (ch.read) style.text2 else style.text,
+                                        textDecoration = if (ch.read) TextDecoration.LineThrough else null
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
         }
 
         if (showVideos) {
-            appState.videoResources.forEach { vid ->
+            filteredVideos.forEach { vid ->
+                val vProgress = videoProgressMap[vid.id]
+                val watchPct = LibraryResourceEngine.computeVideoProgressPercent(vid, vProgress)
+                val isCompleted = vProgress?.completed == true
+                val isSampleVideo = LibraryResourceEngine.isSeededSampleVideo(vid)
+                val urlValid = LibraryResourceEngine.validateHttpUrl(vid.url, allowEmpty = false).ok
                 CairnSunkenBox {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -1814,7 +1966,7 @@ private fun LibraryBooksAndVideosHubSection(
                         Column(modifier = Modifier.weight(1f)) {
                             Text("${vid.thumbnailEmoji} ${vid.title}", fontWeight = FontWeight.SemiBold, color = style.text)
                             Text(
-                                "${vid.instructor ?: vid.category} ${vid.durationLabel}",
+                                "${vid.instructor ?: vid.category} • ${vid.durationLabel} • ${if (isCompleted) "Completed" else "$watchPct% watched"}",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontFamily = CairnMonoFamily,
                                 color = style.text2
@@ -1826,7 +1978,7 @@ private fun LibraryBooksAndVideosHubSection(
                         ) {
                             Icon(
                                 CairnIcons.Heart,
-                                contentDescription = "Favorite",
+                                contentDescription = "Favorite ${vid.title}",
                                 tint = if (vid.isFavorite) style.ember else style.text3,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -1834,14 +1986,62 @@ private fun LibraryBooksAndVideosHubSection(
                         if (vid.url.isNotBlank()) {
                             IconButton(
                                 onClick = {
-                                    runCatching {
-                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(vid.url)))
+                                    if (!urlValid) {
+                                        viewModel.showToast("Unsafe or invalid external video URL.")
+                                    } else {
+                                        runCatching {
+                                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(vid.url)))
+                                            viewModel.updateVideoPlaybackProgress(
+                                                vid.id,
+                                                max(vProgress?.watchedSeconds ?: 0, 60),
+                                                LibraryResourceEngine.parseDurationLabelToSeconds(vid.durationLabel)
+                                            )
+                                        }.onFailure {
+                                            viewModel.showToast("Could not open video link on this device.")
+                                        }
                                     }
                                 },
                                 modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                             ) {
-                                Icon(CairnIcons.ArrowRight, contentDescription = "Open Video", tint = style.text, modifier = Modifier.size(18.dp))
+                                Icon(CairnIcons.ArrowRight, contentDescription = "Open ${vid.title}", tint = style.text, modifier = Modifier.size(18.dp))
                             }
+                        }
+                    }
+                    if (isSampleVideo) {
+                        CairnTagBadge(text = "Sample Lecture")
+                    }
+                    LinearProgressIndicator(
+                        progress = { (watchPct / 100f).coerceIn(0f, 1f) },
+                        color = if (isCompleted) style.ok else style.ember,
+                        trackColor = style.lineStrong,
+                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp))
+                    )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        CairnSecondaryButton(
+                            onClick = { viewModel.toggleVideoCompleted(vid.id) },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Text(if (isCompleted) "Completed ✓" else "Mark Complete", style = MaterialTheme.typography.labelSmall)
+                        }
+                        if (watchPct > 0 || isCompleted) {
+                            CairnSecondaryButton(
+                                onClick = { viewModel.resetVideoProgress(vid.id) },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                            ) {
+                                Text("Reset Progress", style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                        CairnSecondaryButton(
+                            onClick = {
+                                viewModel.openJournalWithLink(
+                                    JournalEntityLink("video", vid.id, vid.title),
+                                    JournalEntryType.STUDY_NOTE.id
+                                )
+                                onNavigate(SanctuaryRoute.REFLECT)
+                            },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Text("Write Private Note", style = MaterialTheme.typography.labelSmall)
                         }
                     }
                 }
@@ -1851,9 +2051,10 @@ private fun LibraryBooksAndVideosHubSection(
 
     if (logReadingBook != null) {
         val bk = logReadingBook!!
-        var pagesStr by remember { mutableStateOf("20") }
+        var endPageStr by remember { mutableStateOf((bk.pagesRead + 20).coerceAtMost(max(bk.totalPages, bk.pagesRead + 20)).toString()) }
         var minsStr by remember { mutableStateOf("25") }
         var quote by remember { mutableStateOf("") }
+        var sessionError by remember { mutableStateOf<String?>(null) }
         Dialog(onDismissRequest = { logReadingBook = null }) {
             Surface(
                 shape = RoundedCornerShape(style.cardCorner),
@@ -1872,22 +2073,61 @@ private fun LibraryBooksAndVideosHubSection(
                         color = style.text,
                         modifier = Modifier.semantics { heading() }
                     )
+                    Text(
+                        "Current progress: ${bk.pagesRead} / ${bk.totalPages} pages",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontFamily = CairnMonoFamily,
+                        color = style.text2
+                    )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(value = pagesStr, onValueChange = { pagesStr = it.filter(Char::isDigit) }, label = { Text("Pages Read") }, singleLine = true, modifier = Modifier.weight(1f))
-                        OutlinedTextField(value = minsStr, onValueChange = { minsStr = it.filter(Char::isDigit) }, label = { Text("Minutes") }, singleLine = true, modifier = Modifier.weight(1f))
+                        OutlinedTextField(
+                            value = endPageStr,
+                            onValueChange = {
+                                endPageStr = it.filter(Char::isDigit)
+                                if (sessionError != null) sessionError = null
+                            },
+                            label = { Text("Ended On Page") },
+                            isError = sessionError != null,
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = minsStr,
+                            onValueChange = {
+                                minsStr = it.filter(Char::isDigit)
+                                if (sessionError != null) sessionError = null
+                            },
+                            label = { Text("Minutes") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    if (sessionError != null) {
+                        Text(sessionError!!, color = style.danger, style = MaterialTheme.typography.labelSmall)
                     }
                     OutlinedTextField(value = quote, onValueChange = { quote = it }, label = { Text("Favorite Quote / Insight") }, modifier = Modifier.fillMaxWidth())
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         CairnSecondaryButton(onClick = { logReadingBook = null }, modifier = Modifier.weight(1f)) { Text("Cancel") }
                         CairnPrimaryButton(
                             onClick = {
-                                viewModel.logBookReadingSession(
-                                    bookId = bk.id,
-                                    pagesRead = pagesStr.toIntOrNull() ?: 10,
-                                    durationMinutes = minsStr.toIntOrNull() ?: 15,
-                                    quote = quote.takeIf { it.isNotBlank() }
-                                )
-                                logReadingBook = null
+                                val endPage = endPageStr.toIntOrNull()
+                                val mins = minsStr.toIntOrNull() ?: 0
+                                if (endPage == null) {
+                                    sessionError = "Enter a valid ending page number."
+                                } else {
+                                    val check = LibraryResourceEngine.validateReadingSessionInput(bk.pagesRead, endPage, bk.totalPages, mins)
+                                    if (!check.ok) {
+                                        sessionError = check.error
+                                    } else {
+                                        viewModel.logBookReadingSession(
+                                            bookId = bk.id,
+                                            pagesRead = (endPage - bk.pagesRead).coerceAtLeast(0),
+                                            durationMinutes = mins,
+                                            quote = quote.takeIf { it.isNotBlank() }
+                                        )
+                                        logReadingBook = null
+                                    }
+                                }
                             },
                             modifier = Modifier.weight(1f)
                         ) { Text("Save") }
@@ -1901,6 +2141,8 @@ private fun LibraryBooksAndVideosHubSection(
         var title by remember { mutableStateOf("") }
         var author by remember { mutableStateOf("") }
         var pages by remember { mutableStateOf("250") }
+        var initialRead by remember { mutableStateOf("0") }
+        var externalUrl by remember { mutableStateOf("") }
         var titleError by remember { mutableStateOf<String?>(null) }
         Dialog(onDismissRequest = { showAddBook = false }) {
             Surface(
@@ -1935,15 +2177,50 @@ private fun LibraryBooksAndVideosHubSection(
                         Text(titleError!!, color = style.danger, style = MaterialTheme.typography.labelSmall)
                     }
                     OutlinedTextField(value = author, onValueChange = { author = it }, label = { Text("Author") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = pages, onValueChange = { pages = it.filter(Char::isDigit) }, label = { Text("Total Pages") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = pages,
+                            onValueChange = { pages = it.filter(Char::isDigit) },
+                            label = { Text("Total Pages") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = initialRead,
+                            onValueChange = { initialRead = it.filter(Char::isDigit) },
+                            label = { Text("Pages Read") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    OutlinedTextField(
+                        value = externalUrl,
+                        onValueChange = {
+                            externalUrl = it
+                            if (titleError != null) titleError = null
+                        },
+                        label = { Text("Reference URL (optional https://...)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         CairnSecondaryButton(onClick = { showAddBook = false }, modifier = Modifier.weight(1f)) { Text("Cancel") }
                         CairnPrimaryButton(
                             onClick = {
-                                if (title.isBlank()) {
-                                    titleError = "Enter a book title."
+                                val total = pages.toIntOrNull()
+                                val readStart = initialRead.toIntOrNull() ?: 0
+                                val check = LibraryResourceEngine.validateCustomBookInput(title, total, readStart, externalUrl)
+                                if (!check.ok) {
+                                    titleError = check.error
                                 } else {
-                                    viewModel.addCustomBook(title.trim(), author.trim(), pages.toIntOrNull() ?: 250, "Self-Growth")
+                                    viewModel.addCustomBook(
+                                        title = title.trim(),
+                                        author = author.trim(),
+                                        totalPages = total ?: 250,
+                                        category = "Self-Growth",
+                                        initialPagesRead = readStart,
+                                        externalUrl = check.normalizedUrl
+                                    )
                                     showAddBook = false
                                 }
                             },
@@ -1993,15 +2270,25 @@ private fun LibraryBooksAndVideosHubSection(
                         Text(titleError!!, color = style.danger, style = MaterialTheme.typography.labelSmall)
                     }
                     OutlinedTextField(value = instructor, onValueChange = { instructor = it }, label = { Text("Instructor") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = url, onValueChange = { url = it }, label = { Text("Video URL") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(
+                        value = url,
+                        onValueChange = {
+                            url = it
+                            if (titleError != null) titleError = null
+                        },
+                        label = { Text("Video URL (https://...)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         CairnSecondaryButton(onClick = { showAddVideo = false }, modifier = Modifier.weight(1f)) { Text("Cancel") }
                         CairnPrimaryButton(
                             onClick = {
-                                if (title.isBlank()) {
-                                    titleError = "Enter a video title."
+                                val check = LibraryResourceEngine.validateMasterclassInput(title, url)
+                                if (!check.ok) {
+                                    titleError = check.error
                                 } else {
-                                    viewModel.addMasterclassVideo(title.trim(), instructor.trim(), url.trim(), "Masterclass")
+                                    viewModel.addMasterclassVideo(title.trim(), instructor.trim(), check.normalizedUrl, "Masterclass")
                                     showAddVideo = false
                                 }
                             },

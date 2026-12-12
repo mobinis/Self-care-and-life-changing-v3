@@ -134,7 +134,7 @@ All core operational systems, Time Blocking Slices 1 & 2, Native Ink & Ember UI 
 
 | Verification Gate | Result | Command | Evidence |
 |---|---|---|---|
-| **Web Unit & Parity Tests** | **375 / 375 PASS** (`50` suites / `52` files) | `npm test` | All contract, Time Blocking, science, and Phase 1–8 plugin tests pass with 0 failures |
+| **Web Unit & Parity Tests** | **400 / 400 PASS** (`50` suites / `52` files) | `npm test` | All contract, Time Blocking, science, and Phase 1–8 plugin tests pass with 0 failures |
 | **Native Pure-Kotlin JVM 17 Suites** | **208 / 208 PASS** (`23` / `33` suites) | `kotlinc 2.0.21` + `JUnitCore` (`-Xmx512m`) | `87/87` `PluginPlatformContractTest` (`#01–#90`) + `121/121` domain/parity/alarm-policy/self-test suites |
 | **Expensive-Device Reality Audit** | **23 / 23 PASS** (`4` suites) | `npx tsx --test tests/audit/expensive-device-reality-audit.test.ts` | Asset bundle hygiene, bridge checks & reality audit pass with 0 failures |
 | **Alarm Lock Integrity** | **7 / 7 PASS** | `npm run verify:alarm-lock` | All 7 protected web/alarm files match baseline SHA-256 |

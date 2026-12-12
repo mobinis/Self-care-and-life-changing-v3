@@ -259,9 +259,10 @@ class PluginHostRobolectricTest {
             confirmed = true
         )
 
-        val saveDeadline = System.currentTimeMillis() + 5_000L
+        val saveDeadline = System.currentTimeMillis() + 15_000L
         var targetRecordId: String? = null
         while (System.currentTimeMillis() < saveDeadline) {
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
             val st = store.loadInstanceState(activated.pluginId, activated.installationId)
             val note = st.records["notes"]?.firstOrNull { it.fields["title"] == "Evergreen Note" }
             if (note != null && st.activeRouteId == "notes") {
@@ -273,8 +274,9 @@ class PluginHostRobolectricTest {
         assertNotNull("Expected Tier-2 note to persist on disk", targetRecordId)
         vm1.togglePluginRecordFlag(activated.pluginId, "notes", targetRecordId!!, favorite = true)
 
-        val flagDeadline = System.currentTimeMillis() + 5_000L
+        val flagDeadline = System.currentTimeMillis() + 15_000L
         while (System.currentTimeMillis() < flagDeadline) {
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
             val note = store.loadInstanceState(activated.pluginId, activated.installationId)
                 .records["notes"]?.firstOrNull { it.id == targetRecordId }
             if (note?.isFavorite == true) break
@@ -284,12 +286,14 @@ class PluginHostRobolectricTest {
         // Simulate process death by restoring only SavedStateHandle keys into fresh SanctuaryViewModel
         val restoredHandle = SavedStateHandle(mapOf("selectedPluginId" to handle1.get<String>("selectedPluginId")))
         val vm2 = SanctuaryViewModel(app, restoredHandle)
-        val reloadDeadline = System.currentTimeMillis() + 5_000L
+        val reloadDeadline = System.currentTimeMillis() + 15_000L
         while (System.currentTimeMillis() < reloadDeadline) {
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
             val r = vm2.activePluginRender.value
             if (r != null && r.activeRouteId == "notes" && !r.recordCollections["notes"].isNullOrEmpty()) break
             Thread.sleep(50)
         }
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
 
         val rendered = vm2.activePluginRender.value
         assertNotNull(rendered)

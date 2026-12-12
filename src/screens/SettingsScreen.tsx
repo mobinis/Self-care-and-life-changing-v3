@@ -28,7 +28,9 @@ import {
 } from 'lucide-react';
 import { soundManager } from '../utils/soundHaptics';
 import { nativeReminderBridge } from '../services/nativeReminderBridge';
-import { verifyPin, hashPin } from '../utils/pinSecurity';
+import { hashPin } from '../utils/pinSecurity';
+import { validateFactoryResetAuth } from '../utils/factoryResetAuth';
+import { clearAllVideoProgress } from '../utils/videoProgressStore';
 import { createExportPayloadWithMedia, validateBackupPayload } from '../utils/backupRestore';
 import { restoreBundledMediaAssets } from '../utils/backupMediaPortability';
 import { FrictionReason, FrictionLogEntry } from '../types';
@@ -148,21 +150,23 @@ export const SettingsScreen: React.FC = () => {
   };
 
   const handleFactoryReset = async () => {
-    if (resetConfirmText.trim().toUpperCase() !== 'RESET') {
-      showToast('Type "RESET" in uppercase to confirm.');
-      return;
-    }
+    const authResult = await validateFactoryResetAuth({
+      confirmText: resetConfirmText,
+      pinLockEnabled: Boolean(state.pinLockEnabled),
+      inputPin: resetPinInput,
+      storedHash: state.pinHash || ''
+    });
 
-    if (state.pinLockEnabled) {
-      const isPinValid = verifyPin(resetPinInput, state.pinHash || '');
-      if (!isPinValid) {
-        showToast('Incorrect PIN. Factory reset cancelled.');
-        return;
-      }
+    if (!authResult.ok) {
+      showToast(authResult.error || 'Factory reset cancelled.');
+      return;
     }
 
     soundManager.playChime('urgent');
     setShowResetConfirmModal(false);
+    setResetConfirmText('');
+    setResetPinInput('');
+    clearAllVideoProgress();
     await factoryResetData();
     showToast('App data reset to default state.');
     setActiveTab('today');
@@ -754,6 +758,8 @@ export const SettingsScreen: React.FC = () => {
               type="button"
               onClick={() => {
                 soundManager.playChime('click');
+                setResetConfirmText('');
+                setResetPinInput('');
                 setShowResetConfirmModal(true);
               }}
               className="w-full min-h-[44px] py-2.5 rounded-lg bg-[var(--danger)] hover:opacity-90 text-[var(--on-primary)] text-xs font-semibold transition-colors flex items-center justify-center gap-2"
@@ -852,7 +858,11 @@ export const SettingsScreen: React.FC = () => {
             <div className="flex items-center gap-2 pt-2">
               <button
                 type="button"
-                onClick={() => setShowResetConfirmModal(false)}
+                onClick={() => {
+                  setResetConfirmText('');
+                  setResetPinInput('');
+                  setShowResetConfirmModal(false);
+                }}
                 className="flex-1 min-h-[44px] py-2.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-medium text-[var(--text-2)] hover:text-[var(--text)]"
               >
                 Cancel

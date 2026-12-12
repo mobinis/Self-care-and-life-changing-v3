@@ -143,6 +143,18 @@ import {
 } from '../utils/feynmanEngine';
 import { getSharedPluginStore } from '../plugins/pluginHostBridge';
 import { applyAppearancePackCssVariables } from '../plugins/pluginAppearanceEngine';
+import {
+  clearAllJournalHubStore,
+  purgeJournalEntryMeta,
+  type JournalEntityLink,
+  type JournalEntryType,
+} from '../utils/journalHubEngine';
+import { clearAllVideoProgress } from '../utils/videoProgressStore';
+import {
+  calcReadingPercent,
+  removeSeededSampleBooks,
+  removeSeededSampleVideos,
+} from '../utils/libraryResourceEngine';
 
 export type NavigationTab = 'today' | 'timeblocking' | 'body' | 'workout' | 'growth' | 'systems' | 'mindmap' | 'reflect' | 'insights' | 'skills' | 'learn' | 'urge' | 'stats' | 'journal' | 'videos' | 'books' | 'studio' | 'settings' | 'things_learned' | 'plugins' | 'plugin_editor' | 'plugin_detail';
 
@@ -188,8 +200,25 @@ interface AppContextType {
     entryText: string,
     mood: number,
     tags: string[],
-    options?: { date?: string; entryId?: string; timeBlockingSessionDate?: string }
+    options?: {
+      date?: string;
+      entryId?: string;
+      timeBlockingSessionDate?: string;
+      awardReward?: boolean;
+    }
+  ) => string;
+  updateJournalEntryContent: (
+    entryId: string,
+    updates: { text?: string; mood?: number; tags?: string[] }
   ) => void;
+  deleteJournalEntry: (entryId: string) => void;
+  journalLinkPrefill: {
+    link: JournalEntityLink;
+    entryType: JournalEntryType;
+    requestId: number;
+  } | null;
+  openJournalWithLink: (link: JournalEntityLink, entryType?: JournalEntryType) => void;
+  clearJournalLinkPrefill: () => void;
   addGoodDeed: (target: 'self' | 'others', text: string) => void;
   logUrgeWave: (waveData: {
     trigger: string;
@@ -277,6 +306,7 @@ interface AppContextType {
   deleteVideoResource: (videoId: string) => void;
   toggleVideoFavorite: (videoId: string) => void;
   logVideoStudySession: (videoId: string, minutes: number, notes?: string) => void;
+  removeSampleLibraryItems: (target: 'books' | 'videos' | 'all') => void;
   createBackupSnapshot: (label: string) => void;
   restoreBackupSnapshot: (snapshotId: string) => boolean;
   exportStateJson: () => string;
@@ -549,6 +579,28 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     setQuickAddInitialTab(tab);
     setQuickAddPrefill(prefill);
     setIsQuickAddOpen(true);
+  };
+
+  const [journalLinkPrefill, setJournalLinkPrefill] = useState<{
+    link: JournalEntityLink;
+    entryType: JournalEntryType;
+    requestId: number;
+  } | null>(null);
+
+  const openJournalWithLink = (
+    link: JournalEntityLink,
+    entryType: JournalEntryType = 'study_note'
+  ) => {
+    setJournalLinkPrefill({
+      link,
+      entryType,
+      requestId: Date.now(),
+    });
+    setActiveTab('reflect');
+  };
+
+  const clearJournalLinkPrefill = () => {
+    setJournalLinkPrefill(null);
   };
 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -1181,14 +1233,22 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     entryText: string,
     mood: number,
     tags: string[],
-    options?: { date?: string; entryId?: string; timeBlockingSessionDate?: string }
-  ) => {
+    options?: {
+      date?: string;
+      entryId?: string;
+      timeBlockingSessionDate?: string;
+      awardReward?: boolean;
+    }
+  ): string => {
     const targetDate = options?.date || options?.timeBlockingSessionDate || DateUtils.todayStr();
     const tbDate = options?.timeBlockingSessionDate;
     const targetId = options?.entryId;
+    const generatedId =
+      targetId ||
+      `jr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
 
     setState(prev => {
-      // Find existing entry: by entryId, or by timeBlockingSessionDate, or by date
+      // Find existing entry: by entryId, or by timeBlockingSessionDate, or by explicit date
       const existingIdx = prev.jr.findIndex(j =>
         (targetId && j.id === targetId) ||
         (tbDate && j.timeBlockingSessionDate === tbDate) ||
@@ -1209,7 +1269,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         updatedJr[existingIdx] = updatedEntry;
       } else {
         const newEntry: JournalEntry = {
-          id: targetId || 'jr_' + Date.now(),
+          id: generatedId,
           d: targetDate,
           m: mood,
           t: entryText,
@@ -1222,18 +1282,51 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       return {
         ...prev,
         jr: updatedJr,
-        weeklyQuests: prev.weeklyQuests.map(q => {
-          if (q.questType === 'wisdom') {
-            const nextP = q.currentProgress + 1;
-            return { ...q, currentProgress: nextP, isCompleted: nextP >= q.targetCount };
-          }
-          return q;
-        })
+        weeklyQuests:
+          options?.awardReward === false
+            ? prev.weeklyQuests
+            : prev.weeklyQuests.map(q => {
+                if (q.questType === 'wisdom') {
+                  const nextP = q.currentProgress + 1;
+                  return { ...q, currentProgress: nextP, isCompleted: nextP >= q.targetCount };
+                }
+                return q;
+              })
       };
     });
 
-    awardXp(20, 'Reflection journal deposited');
-    awardCoins(2);
+    if (options?.awardReward !== false) {
+      awardXp(20, 'Reflection journal deposited');
+      awardCoins(2);
+    }
+    return generatedId;
+  };
+
+  const updateJournalEntryContent = (
+    entryId: string,
+    updates: { text?: string; mood?: number; tags?: string[] }
+  ) => {
+    setState(prev => ({
+      ...prev,
+      jr: prev.jr.map(j =>
+        j.id === entryId
+          ? {
+              ...j,
+              t: updates.text !== undefined ? updates.text : j.t,
+              m: updates.mood !== undefined ? updates.mood : j.m,
+              g: updates.tags !== undefined ? updates.tags : j.g,
+            }
+          : j
+      ),
+    }));
+  };
+
+  const deleteJournalEntry = (entryId: string) => {
+    setState(prev => ({
+      ...prev,
+      jr: prev.jr.filter(j => j.id !== entryId),
+    }));
+    purgeJournalEntryMeta(entryId);
   };
 
   const addGoodDeed = (target: 'self' | 'others', text: string) => {
@@ -1827,13 +1920,18 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       bookResources: prev.bookResources.map(b => {
         if (b.id !== bookId) return b;
         const nextChapters = b.chapters.map(c => c.id === chapterId ? { ...c, read } : c);
-        const readCount = nextChapters.filter(c => c.read).length;
-        const pct = Math.round((readCount / nextChapters.length) * 100);
+        const pct = calcReadingPercent(b.pagesRead || 0, b.totalPages || 0, nextChapters);
+        const allChaptersRead = nextChapters.length > 0 && nextChapters.every(c => c.read);
         return {
           ...b,
           chapters: nextChapters,
           readingProgressPercent: pct,
-          status: pct >= 100 ? 'completed' : pct > 0 ? 'reading' : b.status
+          status:
+            pct >= 100 || (b.totalPages <= 0 && allChaptersRead)
+              ? 'completed'
+              : pct > 0 || nextChapters.some(c => c.read)
+                ? 'reading'
+                : b.status
         };
       })
     }));
@@ -1921,6 +2019,28 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     awardCoins(2);
     showToast('Masterclass logged (+20 XP, +2 coins)');
     soundManager.playChime('levelUp');
+  };
+
+  const removeSampleLibraryItems = (target: 'books' | 'videos' | 'all') => {
+    setState(prev => ({
+      ...prev,
+      bookResources:
+        target === 'books' || target === 'all'
+          ? removeSeededSampleBooks(prev.bookResources)
+          : prev.bookResources,
+      videoResources:
+        target === 'videos' || target === 'all'
+          ? removeSeededSampleVideos(prev.videoResources)
+          : prev.videoResources,
+    }));
+    soundManager.playChime('click');
+    showToast(
+      target === 'books'
+        ? 'Sample guides removed. Your added books are preserved.'
+        : target === 'videos'
+          ? 'Sample videos removed. Your added lectures are preserved.'
+          : 'Sample library items removed.'
+    );
   };
 
   const createBackupSnapshot = (label: string) => {
@@ -2053,6 +2173,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     }
     if (typeof window !== 'undefined') {
       try {
+        clearAllJournalHubStore();
+        clearAllVideoProgress();
         localStorage.clear();
         localStorage.setItem('bloomquest_pre_factory_reset_backup', preResetSnapshot);
       } catch {
@@ -3233,76 +3355,81 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       coinsEarned
     };
 
-    // 3. Update Book in Library if bookId matches
     let bookFinished = false;
-    const updatedBooks = state.bookResources.map(b => {
-      if (session.bookId && b.id === session.bookId) {
-        const nextPages = Math.max(b.pagesRead || 0, session.endPage);
-        const nextPercent = b.totalPages > 0 ? Math.min(100, Math.round((nextPages / b.totalPages) * 100)) : 100;
-        const isNowFinished = nextPages >= b.totalPages;
-        if (isNowFinished && b.status !== 'completed') {
-          bookFinished = true;
-        }
+    setState(prev => {
+      const updatedBooks = prev.bookResources.map(b => {
+        if (session.bookId && b.id === session.bookId) {
+          const cappedEnd = b.totalPages > 0 ? Math.min(b.totalPages, session.endPage) : session.endPage;
+          const nextPages = Math.max(b.pagesRead || 0, cappedEnd);
+          const nextPercent = calcReadingPercent(nextPages, b.totalPages, b.chapters);
+          const isNowFinished = b.totalPages > 0 ? nextPages >= b.totalPages : nextPercent >= 100;
+          if (isNowFinished && b.status !== 'completed') {
+            bookFinished = true;
+          }
 
-        const quotes = b.favoriteQuotes || [];
-        if (session.favoriteQuote && !quotes.includes(session.favoriteQuote)) {
-          quotes.push(session.favoriteQuote);
-        }
+          const quotes = [...(b.favoriteQuotes || [])];
+          if (session.favoriteQuote && !quotes.includes(session.favoriteQuote)) {
+            quotes.push(session.favoriteQuote);
+          }
 
-        return {
-          ...b,
-          pagesRead: nextPages,
-          readingProgressPercent: nextPercent,
-          status: isNowFinished ? ('completed' as const) : ('reading' as const),
-          completedDate: isNowFinished ? sessionDate : b.completedDate,
-          lastReadTimestamp: Date.now(),
-          favoriteQuotes: quotes
-        };
-      }
-      return b;
+          return {
+            ...b,
+            pagesRead: nextPages,
+            readingProgressPercent: nextPercent,
+            status: isNowFinished ? ('completed' as const) : ('reading' as const),
+            completedDate: isNowFinished ? sessionDate : b.completedDate,
+            lastReadTimestamp: Date.now(),
+            favoriteQuotes: quotes
+          };
+        }
+        return b;
+      });
+
+      const updatedTargets = prev.measurableTargets.map(t => {
+        if (t.category === 'reading' || t.id === 'target_reading') {
+          const nextProg = t.currentProgress + (t.unit === 'pages' ? pagesRead : session.durationMinutes);
+          return {
+            ...t,
+            currentProgress: nextProg,
+            lastLoggedAt: Date.now(),
+            updatedAt: Date.now()
+          };
+        }
+        return t;
+      });
+
+      return {
+        ...prev,
+        coins: prev.coins + coinsEarned,
+        bookResources: updatedBooks,
+        readingSessions: [newReadingSession, ...prev.readingSessions],
+        activityRecords: [newActivityRecord, ...prev.activityRecords],
+        measurableTargets: updatedTargets,
+        ev: [
+          ...prev.ev,
+          {
+            t: Date.now(),
+            d: sessionDate,
+            n: 'l2',
+            c: 1,
+            x: baseXp
+          }
+        ]
+      };
     });
 
-    // 4. Update linked reading measurable targets (e.g. target_reading)
-    const updatedTargets = state.measurableTargets.map(t => {
-      if (t.category === 'reading' || t.id === 'target_reading') {
-        const nextProg = t.currentProgress + (t.unit === 'pages' ? pagesRead : session.durationMinutes);
-        return {
-          ...t,
-          currentProgress: nextProg,
-          lastLoggedAt: Date.now(),
-          updatedAt: Date.now()
-        };
-      }
-      return t;
-    });
+    const selectedSnapshot = stateRef.current.bookResources.find(b => b.id === session.bookId);
+    const finishedCheck =
+      bookFinished ||
+      (selectedSnapshot ? selectedSnapshot.totalPages > 0 && session.endPage >= selectedSnapshot.totalPages && selectedSnapshot.status !== 'completed' : false);
 
-    // 5. Update AppState
-    setState(prev => ({
-      ...prev,
-      coins: prev.coins + coinsEarned,
-      bookResources: updatedBooks,
-      readingSessions: [newReadingSession, ...prev.readingSessions],
-      activityRecords: [newActivityRecord, ...prev.activityRecords],
-      measurableTargets: updatedTargets,
-      ev: [
-        ...prev.ev,
-        {
-          t: Date.now(),
-          d: sessionDate,
-          n: 'l2', // awards to Learn pillar!
-          c: 1,
-          x: baseXp
-        }
-      ]
-    }));
-
-    if (bookFinished) {
+    if (finishedCheck) {
       soundManager.playChime('levelUp');
       confetti({ particleCount: 80, spread: 90, origin: { y: 0.6 } });
-      showToast(`🎉 Book Finished: ${session.bookTitle}! (+${baseXp + 50} XP, +${coinsEarned + 10} 🪙)`);
+      showToast(`Book Finished: ${session.bookTitle} (+${baseXp + 50} XP, +${coinsEarned + 10} coins)`);
     } else {
       soundManager.playChime('success');
-      showToast(`📖 Reading Logged: ${pagesRead} pages in ${session.durationMinutes}m (+${baseXp} XP, +${coinsEarned} 🪙)`);
+      showToast(`Reading Logged: ${pagesRead} pages in ${session.durationMinutes}m (+${baseXp} XP, +${coinsEarned} coins)`);
     }
   };
 
@@ -5544,6 +5671,11 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         togglePillar,
         claimWeeklyQuest,
         saveJournalEntry,
+        updateJournalEntryContent,
+        deleteJournalEntry,
+        journalLinkPrefill,
+        openJournalWithLink,
+        clearJournalLinkPrefill,
         addGoodDeed,
         logUrgeWave,
         recordAntiGoalSlip,
@@ -5607,6 +5739,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         toggleVideoFavorite,
         recordRecallAttempt,
         logVideoStudySession,
+        removeSampleLibraryItems,
         createBackupSnapshot,
         restoreBackupSnapshot,
         exportStateJson,

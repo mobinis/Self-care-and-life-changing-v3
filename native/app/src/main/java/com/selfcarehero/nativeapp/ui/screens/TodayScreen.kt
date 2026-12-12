@@ -1241,7 +1241,7 @@ fun TodayScreen(
                         modifier = Modifier.weight(1f)
                     )
                     QuickAccessTile(
-                        title = "Reflect",
+                        title = "Journal Hub",
                         subtitle = "${cmd.quickStats.journalTodayCount} today",
                         icon = CairnIcons.BookOpen,
                         onClick = { onNavigate(SanctuaryRoute.REFLECT) },
@@ -1520,7 +1520,9 @@ fun TodayScreen(
                                             viewModel.saveJournalEntry(
                                                 text = "Quick mood check-in ($label/5)",
                                                 mood = score,
-                                                tags = listOf("checkin")
+                                                tags = listOf("checkin"),
+                                                entryType = com.selfcarehero.nativeapp.domain.JournalEntryType.QUICK_MOOD.id,
+                                                awardReward = false
                                             )
                                         },
                                         modifier = Modifier.weight(1f)

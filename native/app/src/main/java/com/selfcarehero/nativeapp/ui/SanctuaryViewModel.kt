@@ -1,6 +1,7 @@
 package com.selfcarehero.nativeapp.ui
 
 import android.app.Application
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
@@ -53,9 +54,20 @@ import com.selfcarehero.nativeapp.domain.GrowthLabHelpers
 import com.selfcarehero.nativeapp.domain.HabitContract
 import com.selfcarehero.nativeapp.domain.HierarchicalMilestone
 import com.selfcarehero.nativeapp.domain.ImpactDeedRecord
+import com.selfcarehero.nativeapp.domain.JournalCompanionStoreSnapshot
+import com.selfcarehero.nativeapp.domain.JournalDraftSnapshot
+import com.selfcarehero.nativeapp.domain.JournalEntityLink
 import com.selfcarehero.nativeapp.domain.JournalEntry
+import com.selfcarehero.nativeapp.domain.JournalEntryType
+import com.selfcarehero.nativeapp.domain.JournalHubEngine
+import com.selfcarehero.nativeapp.domain.JournalHubMetadata
+import com.selfcarehero.nativeapp.domain.JournalHubRecord
 import com.selfcarehero.nativeapp.domain.LearnItem
 import com.selfcarehero.nativeapp.domain.LearnedItem
+import com.selfcarehero.nativeapp.domain.LibraryResourceEngine
+import com.selfcarehero.nativeapp.domain.PrivacyRedactedHomeSummary
+import com.selfcarehero.nativeapp.domain.VideoPlaybackProgress
+import com.selfcarehero.nativeapp.domain.VideoProgressStoreSnapshot
 import com.selfcarehero.nativeapp.domain.LifeSystem
 import com.selfcarehero.nativeapp.domain.LifeSystemEngine
 import com.selfcarehero.nativeapp.domain.MeasurableTarget
@@ -260,6 +272,32 @@ class SanctuaryViewModel(
 
     val prefs: StateFlow<UserPreferencesSnapshot> = repository.settingsStore.preferencesFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, UserPreferencesSnapshot())
+
+    private val companionPrefs = application.getSharedPreferences("cairn_companion_hub_v1", Context.MODE_PRIVATE)
+
+    private val _journalCompanionStore = MutableStateFlow(
+        JournalHubEngine.deserializeStoreSnapshot(companionPrefs.getString("journal_hub_json", null))
+    )
+
+    val journalRecords: StateFlow<List<JournalHubRecord>> = combine(appState, _journalCompanionStore) { st, store ->
+        JournalHubEngine.hydrateJournalHubRecords(st.jr, store.metadataById)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val journalDraft: StateFlow<JournalDraftSnapshot?> = combine(_journalCompanionStore) { arr ->
+        arr[0].activeDraft
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, _journalCompanionStore.value.activeDraft)
+
+    val journalHomeSummary: StateFlow<PrivacyRedactedHomeSummary> = combine(journalRecords) { arr ->
+        JournalHubEngine.createPrivacyRedactedHomeSummary(arr[0], DateTimeUtils.todayStr())
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, PrivacyRedactedHomeSummary(0, 0, 0, false))
+
+    private val _journalLinkPrefill = MutableStateFlow<Pair<JournalEntityLink, String>?>(null)
+    val journalLinkPrefill: StateFlow<Pair<JournalEntityLink, String>?> = _journalLinkPrefill.asStateFlow()
+
+    private val _videoProgressMap = MutableStateFlow(
+        LibraryResourceEngine.deserializeVideoProgressStore(companionPrefs.getString("video_progress_json", null)).items
+    )
+    val videoProgressMap: StateFlow<Map<String, VideoPlaybackProgress>> = _videoProgressMap.asStateFlow()
 
     val alarms: StateFlow<List<AlarmReminderEntity>> = repository.alarmsFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
@@ -1830,22 +1868,187 @@ class SanctuaryViewModel(
         }
     }
 
-    fun saveJournalEntry(text: String, mood: Int, tags: List<String>) {
+    private fun persistJournalStore(nextStore: JournalCompanionStoreSnapshot) {
+        _journalCompanionStore.value = nextStore
+        companionPrefs.edit().putString("journal_hub_json", JournalHubEngine.serializeStoreSnapshot(nextStore)).apply()
+    }
+
+    private fun persistVideoProgressMap(nextMap: Map<String, VideoPlaybackProgress>) {
+        _videoProgressMap.value = nextMap
+        companionPrefs.edit()
+            .putString(
+                "video_progress_json",
+                LibraryResourceEngine.serializeVideoProgressStore(VideoProgressStoreSnapshot(items = nextMap))
+            )
+            .apply()
+    }
+
+    fun saveJournalDraft(
+        title: String,
+        text: String,
+        mood: Int,
+        entryType: String,
+        tagsText: String,
+        links: List<JournalEntityLink>
+    ) {
+        val current = _journalCompanionStore.value
+        val draft = JournalDraftSnapshot(
+            title = title,
+            text = text,
+            mood = mood.coerceIn(0, 4),
+            entryType = entryType,
+            tagsText = tagsText,
+            links = links,
+            savedAtMs = System.currentTimeMillis()
+        )
+        persistJournalStore(current.copy(activeDraft = draft))
+    }
+
+    fun clearJournalDraft() {
+        val current = _journalCompanionStore.value
+        if (current.activeDraft != null) {
+            persistJournalStore(current.copy(activeDraft = null))
+        }
+    }
+
+    fun openJournalWithLink(
+        link: JournalEntityLink,
+        entryType: String = JournalEntryType.STUDY_NOTE.id
+    ) {
+        _journalLinkPrefill.value = link to entryType
+    }
+
+    fun clearJournalLinkPrefill() {
+        _journalLinkPrefill.value = null
+    }
+
+    fun saveJournalEntry(
+        text: String,
+        mood: Int,
+        tags: List<String>,
+        title: String = "",
+        entryType: String = JournalEntryType.DAILY_REFLECTION.id,
+        links: List<JournalEntityLink> = emptyList(),
+        awardReward: Boolean = true
+    ) {
+        val validation = JournalHubEngine.validateJournalEntry(text, mood, title)
+        if (!validation.ok) {
+            showToast(validation.error ?: "Invalid reflection entry.")
+            return
+        }
         val today = DateTimeUtils.todayStr()
         val now = System.currentTimeMillis()
+        val cleanTags = JournalHubEngine.normalizeTags(tags)
+        val entryId = "jr_$now"
         val entry = JournalEntry(
-            id = "jr_$now",
+            id = entryId,
             d = today,
-            m = mood.coerceIn(0, 4),
-            t = text.trim(),
-            g = tags
+            m = validation.clampedMood,
+            t = validation.cleanText,
+            g = cleanTags
         )
-        updateState(toast = "Reflection saved (+20 XP, +2 🪙)") { s ->
+        val currentStore = _journalCompanionStore.value
+        val meta = JournalHubMetadata(
+            entryId = entryId,
+            title = validation.cleanTitle,
+            entryType = entryType,
+            archived = false,
+            deletedAtMs = null,
+            createdAtMs = now,
+            updatedAtMs = now,
+            links = links
+        )
+        persistJournalStore(
+            currentStore.copy(
+                metadataById = currentStore.metadataById + (entryId to meta),
+                activeDraft = null
+            )
+        )
+        val toastText = if (awardReward) "Reflection saved (+20 XP, +2 🪙)" else "Saved to Journal Hub"
+        updateState(toast = toastText) { s ->
             s.copy(
                 jr = listOf(entry) + s.jr,
-                ev = s.ev + EventRecord(t = now, d = today, n = "journal", c = 1, x = 20),
-                coins = s.coins + 2
+                ev = if (awardReward) s.ev + EventRecord(t = now, d = today, n = "journal", c = 1, x = 20) else s.ev,
+                coins = if (awardReward) s.coins + 2 else s.coins
             )
+        }
+    }
+
+    fun updateJournalEntryContent(
+        entryId: String,
+        title: String,
+        text: String,
+        mood: Int,
+        entryType: String,
+        tags: List<String>,
+        links: List<JournalEntityLink>
+    ) {
+        val validation = JournalHubEngine.validateJournalEntry(text, mood, title)
+        if (!validation.ok) {
+            showToast(validation.error ?: "Invalid reflection entry.")
+            return
+        }
+        val now = System.currentTimeMillis()
+        val cleanTags = JournalHubEngine.normalizeTags(tags)
+        val currentStore = _journalCompanionStore.value
+        val prevMeta = currentStore.metadataById[entryId] ?: JournalHubMetadata(entryId = entryId, createdAtMs = now)
+        val nextMeta = prevMeta.copy(
+            title = validation.cleanTitle,
+            entryType = entryType,
+            updatedAtMs = now,
+            links = links
+        )
+        persistJournalStore(currentStore.copy(metadataById = currentStore.metadataById + (entryId to nextMeta)))
+        updateState(toast = "Updated journal entry") { s ->
+            s.copy(
+                jr = s.jr.map { j ->
+                    if (j.id == entryId) j.copy(m = validation.clampedMood, t = validation.cleanText, g = cleanTags) else j
+                }
+            )
+        }
+    }
+
+    fun setJournalArchived(entryId: String, archived: Boolean) {
+        val now = System.currentTimeMillis()
+        val currentStore = _journalCompanionStore.value
+        val prev = currentStore.metadataById[entryId] ?: JournalHubMetadata(entryId = entryId, createdAtMs = now)
+        persistJournalStore(
+            currentStore.copy(
+                metadataById = currentStore.metadataById + (entryId to prev.copy(archived = archived, deletedAtMs = null, updatedAtMs = now))
+            )
+        )
+        showToast(if (archived) "Archived entry" else "Restored from Archive")
+    }
+
+    fun moveJournalToTrash(entryId: String) {
+        val now = System.currentTimeMillis()
+        val currentStore = _journalCompanionStore.value
+        val prev = currentStore.metadataById[entryId] ?: JournalHubMetadata(entryId = entryId, createdAtMs = now)
+        persistJournalStore(
+            currentStore.copy(
+                metadataById = currentStore.metadataById + (entryId to prev.copy(deletedAtMs = now, updatedAtMs = now))
+            )
+        )
+        showToast("Moved entry to Trash")
+    }
+
+    fun restoreJournalFromTrash(entryId: String) {
+        val now = System.currentTimeMillis()
+        val currentStore = _journalCompanionStore.value
+        val prev = currentStore.metadataById[entryId] ?: JournalHubMetadata(entryId = entryId, createdAtMs = now)
+        persistJournalStore(
+            currentStore.copy(
+                metadataById = currentStore.metadataById + (entryId to prev.copy(deletedAtMs = null, updatedAtMs = now))
+            )
+        )
+        showToast("Restored entry from Trash")
+    }
+
+    fun purgeJournalEntry(entryId: String) {
+        val currentStore = _journalCompanionStore.value
+        persistJournalStore(currentStore.copy(metadataById = currentStore.metadataById - entryId))
+        updateState(toast = "Permanently deleted entry") { s ->
+            s.copy(jr = s.jr.filterNot { it.id == entryId })
         }
     }
 
@@ -2736,16 +2939,26 @@ class SanctuaryViewModel(
     }
 
     fun logBookReadingSession(bookId: String, pagesRead: Int, durationMinutes: Int, quote: String? = null) {
+        val target = appState.value.bookResources.firstOrNull { it.id == bookId } ?: return
+        val startPage = target.pagesRead
+        val clampedEnd = if (target.totalPages > 0) (startPage + max(0, pagesRead)).coerceAtMost(target.totalPages) else startPage + max(0, pagesRead)
+        val validation = LibraryResourceEngine.validateReadingSessionInput(startPage, clampedEnd, target.totalPages, max(1, durationMinutes))
+        if (!validation.ok) {
+            showToast(validation.error ?: "Invalid reading session.")
+            return
+        }
+        val actualPagesDelta = max(0, clampedEnd - startPage)
         val today = DateTimeUtils.todayStr()
         val now = System.currentTimeMillis()
-        updateState(toast = "📖 Logged $pagesRead pages (+20 XP)") { s ->
+        updateState(toast = "📖 Logged $actualPagesDelta pages (+20 XP)") { s ->
             var addedSession: com.selfcarehero.nativeapp.domain.ReadingSessionRecord? = null
             val nextBooks = s.bookResources.map { b ->
                 if (b.id == bookId) {
-                    val (ub, rs) = GrowthLabHelpers.applyReadingSession(b, pagesRead, durationMinutes, today, now)
+                    val (ub, rs) = GrowthLabHelpers.applyReadingSession(b, actualPagesDelta, max(1, durationMinutes), today, now)
+                    val pct = LibraryResourceEngine.calcReadingPercent(ub.pagesRead, ub.totalPages, ub.chapters)
                     addedSession = rs.copy(favoriteQuote = quote?.takeIf { it.isNotBlank() })
                     val quotes = if (!quote.isNullOrBlank()) (ub.favoriteQuotes.orEmpty() + quote.trim()) else ub.favoriteQuotes
-                    ub.copy(favoriteQuotes = quotes)
+                    ub.copy(readingProgressPercent = pct, favoriteQuotes = quotes)
                 } else b
             }
             s.copy(
@@ -2757,6 +2970,20 @@ class SanctuaryViewModel(
         }
     }
 
+    fun toggleBookChapter(bookId: String, chapterId: String) {
+        updateState { s ->
+            s.copy(bookResources = s.bookResources.map { b ->
+                if (b.id == bookId) {
+                    val nextChapters = b.chapters.map { ch ->
+                        if (ch.id == chapterId) ch.copy(read = !ch.read) else ch
+                    }
+                    val nextPct = LibraryResourceEngine.calcReadingPercent(b.pagesRead, b.totalPages, nextChapters)
+                    b.copy(chapters = nextChapters, readingProgressPercent = nextPct)
+                } else b
+            })
+        }
+    }
+
     fun updateBookStatusAndRating(bookId: String, status: String, rating: Int?) {
         updateState(toast = "Updated book status") { s ->
             s.copy(bookResources = s.bookResources.map { b ->
@@ -2765,13 +2992,30 @@ class SanctuaryViewModel(
         }
     }
 
-    fun addCustomBook(title: String, author: String, totalPages: Int, category: String) {
-        updateState(toast = "Added '$title' to Library") { s ->
+    fun addCustomBook(
+        title: String,
+        author: String,
+        totalPages: Int,
+        category: String,
+        initialPagesRead: Int = 0,
+        externalUrl: String = ""
+    ) {
+        val validation = LibraryResourceEngine.validateCustomBookInput(title, totalPages, initialPagesRead, externalUrl)
+        if (!validation.ok) {
+            showToast(validation.error ?: "Invalid book entry.")
+            return
+        }
+        val pct = LibraryResourceEngine.calcReadingPercent(initialPagesRead, totalPages)
+        updateState(toast = "Added '${title.trim()}' to Library") { s ->
             val book = BookResourceItem(
                 id = "bk_${System.currentTimeMillis()}",
                 title = title.trim(),
                 author = author.trim().ifBlank { "Self-Study" },
-                totalPages = totalPages.coerceAtLeast(10),
+                totalPages = totalPages,
+                pagesRead = initialPagesRead,
+                readingProgressPercent = pct,
+                status = if (initialPagesRead >= totalPages && totalPages > 0) "completed" else if (initialPagesRead > 0) "reading" else "want_to_read",
+                externalUrl = validation.normalizedUrl,
                 category = category,
                 isCustom = true
             )
@@ -2780,12 +3024,17 @@ class SanctuaryViewModel(
     }
 
     fun addMasterclassVideo(title: String, instructor: String, url: String, category: String) {
-        updateState(toast = "Added masterclass '$title'") { s ->
+        val validation = LibraryResourceEngine.validateMasterclassInput(title, url)
+        if (!validation.ok) {
+            showToast(validation.error ?: "Invalid video URL.")
+            return
+        }
+        updateState(toast = "Added masterclass '${title.trim()}'") { s ->
             val vid = VideoResourceItem(
                 id = "vid_${System.currentTimeMillis()}",
                 title = title.trim(),
                 instructor = instructor.trim(),
-                url = url.trim(),
+                url = validation.normalizedUrl,
                 category = category,
                 isCustom = true
             )
@@ -2798,6 +3047,59 @@ class SanctuaryViewModel(
             s.copy(videoResources = s.videoResources.map {
                 if (it.id == videoId) it.copy(isFavorite = !it.isFavorite) else it
             })
+        }
+    }
+
+    fun updateVideoPlaybackProgress(videoId: String, watchedSeconds: Int, durationSeconds: Int, completed: Boolean? = null) {
+        val currentMap = _videoProgressMap.value
+        val prev = currentMap[videoId]
+        val safeDur = max(durationSeconds, prev?.durationSeconds ?: 0)
+        val safeWatched = max(0, watchedSeconds)
+        val nextDone = completed ?: (prev?.completed == true || (safeDur > 0 && safeWatched >= safeDur))
+        val nextItem = VideoPlaybackProgress(
+            videoId = videoId,
+            watchedSeconds = safeWatched,
+            durationSeconds = safeDur,
+            completed = nextDone,
+            updatedAtMs = System.currentTimeMillis()
+        )
+        persistVideoProgressMap(currentMap + (videoId to nextItem))
+    }
+
+    fun toggleVideoCompleted(videoId: String) {
+        val video = appState.value.videoResources.firstOrNull { it.id == videoId } ?: return
+        val currentMap = _videoProgressMap.value
+        val prev = currentMap[videoId]
+        val nextDone = !(prev?.completed ?: false)
+        val dur = max(prev?.durationSeconds ?: 0, LibraryResourceEngine.parseDurationLabelToSeconds(video.durationLabel))
+        val nextItem = VideoPlaybackProgress(
+            videoId = videoId,
+            watchedSeconds = if (nextDone && dur > 0) dur else (prev?.watchedSeconds ?: 0),
+            durationSeconds = dur,
+            completed = nextDone,
+            updatedAtMs = System.currentTimeMillis()
+        )
+        persistVideoProgressMap(currentMap + (videoId to nextItem))
+        showToast(if (nextDone) "Marked lecture completed" else "Marked lecture unwatched")
+    }
+
+    fun resetVideoProgress(videoId: String) {
+        val currentMap = _videoProgressMap.value
+        if (currentMap.containsKey(videoId)) {
+            persistVideoProgressMap(currentMap - videoId)
+        }
+        showToast("Reset video watch progress")
+    }
+
+    fun removeSampleBooks() {
+        updateState(toast = "Removed starter sample books") { s ->
+            s.copy(bookResources = LibraryResourceEngine.removeSeededSampleBooks(s.bookResources))
+        }
+    }
+
+    fun removeSampleVideos() {
+        updateState(toast = "Removed starter sample videos") { s ->
+            s.copy(videoResources = LibraryResourceEngine.removeSeededSampleVideos(s.videoResources))
         }
     }
 
@@ -3598,6 +3900,8 @@ class SanctuaryViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             val fresh = SeedDataFactory.createInitialState()
             scheduler.clearAllPendingSnoozes()
+            persistJournalStore(JournalCompanionStoreSnapshot())
+            persistVideoProgressMap(emptyMap())
             repository.persistFullState(fresh)
             scheduler.scheduleAllFromRoom()
             refreshAlarmHealthInternal()
@@ -6091,7 +6395,7 @@ class SanctuaryViewModel(
                     onNavigateRoute(target)
                 }
             } else if (prop.commandType == "queue_suggestion") {
-                openQuickAdd()
+                setQuickAddOpen(true)
             }
         }
         showToast(outcome.message)

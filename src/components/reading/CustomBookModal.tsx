@@ -1,9 +1,13 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { BookResourceItem } from '../../types';
-import { BookOpen, X, Check } from 'lucide-react';
+import { X, Check } from 'lucide-react';
 import { soundManager } from '../../utils/soundHaptics';
 import { DateUtils } from '../../utils/dateUtils';
+import {
+  calcReadingPercent,
+  validateCustomBookInput,
+} from '../../utils/libraryResourceEngine';
 
 interface CustomBookModalProps {
   isOpen: boolean;
@@ -31,22 +35,53 @@ export const CustomBookModal: React.FC<CustomBookModalProps> = ({ isOpen, onClos
   const [title, setTitle] = useState('');
   const [author, setAuthor] = useState('');
   const [category, setCategory] = useState('Personal Growth');
-  const [totalPages, setTotalPages] = useState<number>(250);
+  const [totalPages, setTotalPages] = useState<string>('250');
+  const [initialPagesRead, setInitialPagesRead] = useState<string>('0');
   const [coverEmoji, setCoverEmoji] = useState('📖');
   const [subtitle, setSubtitle] = useState('');
-  const [description, setDescription] = useState('');
+  const [description] = useState('');
   const [format, setFormat] = useState<'physical' | 'ebook' | 'audiobook'>('physical');
   const [status, setStatus] = useState<BookResourceItem['status']>('reading');
   const [externalUrl, setExternalUrl] = useState('');
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      setTitle('');
+      setAuthor('');
+      setCategory('Personal Growth');
+      setTotalPages('250');
+      setInitialPagesRead('0');
+      setCoverEmoji('📖');
+      setSubtitle('');
+      setFormat('physical');
+      setStatus('reading');
+      setExternalUrl('');
+      setErrorMsg(null);
+    }
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim()) {
-      showToast('Please provide a book title');
+    const parsedTotal = Number(totalPages);
+    const parsedInitial = initialPagesRead.trim() === '' ? 0 : Number(initialPagesRead);
+    const check = validateCustomBookInput({
+      title,
+      author,
+      totalPages: parsedTotal,
+      initialPagesRead: parsedInitial,
+      externalUrl,
+    });
+    if (!check.ok) {
+      setErrorMsg(check.errors.join(' '));
+      soundManager.playChime('click');
       return;
     }
+
+    const cleanInitial = Math.max(0, parsedInitial);
+    const pct = calcReadingPercent(cleanInitial, parsedTotal);
 
     addCustomBook({
       title: title.trim(),
@@ -65,17 +100,17 @@ export const CustomBookModal: React.FC<CustomBookModalProps> = ({ isOpen, onClos
           summary: 'Introduction to main concepts and mental models.',
           keyTakeaways: ['Foundational insight', 'Initial awareness'],
           practicalExercise: 'Daily reflection upon reading.',
-          read: false
+          read: pct >= 100
         }
       ],
-      readingProgressPercent: 0,
-      status,
+      readingProgressPercent: pct,
+      status: pct >= 100 ? 'completed' : status,
       format,
       userNotes: '',
       externalUrl: externalUrl.trim() || '',
       isFavorite: false,
-      pagesRead: 0,
-      totalPages: Math.max(1, totalPages),
+      pagesRead: cleanInitial,
+      totalPages: parsedTotal,
       startDate: DateUtils.todayStr()
     });
 
@@ -119,7 +154,7 @@ export const CustomBookModal: React.FC<CustomBookModalProps> = ({ isOpen, onClos
         </div>
 
         {/* Scrollable Form Body */}
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-4 flex flex-col gap-3.5">
+        <form onSubmit={handleSubmit} noValidate className="flex-1 overflow-y-auto p-4 flex flex-col gap-3.5">
           {/* Cover Emoji Selector */}
           <div className="flex flex-col gap-1.5">
             <label className="text-[10px] font-semibold text-[var(--text-2)] uppercase tracking-wider">
@@ -150,10 +185,11 @@ export const CustomBookModal: React.FC<CustomBookModalProps> = ({ isOpen, onClos
 
           {/* Title */}
           <div className="flex flex-col gap-1">
-            <label className="text-[10px] font-semibold text-[var(--text-2)] uppercase tracking-wider">
+            <label htmlFor="custom-book-title" className="text-[10px] font-semibold text-[var(--text-2)] uppercase tracking-wider">
               Book Title *
             </label>
             <input
+              id="custom-book-title"
               type="text"
               required
               value={title}
@@ -165,10 +201,11 @@ export const CustomBookModal: React.FC<CustomBookModalProps> = ({ isOpen, onClos
 
           {/* Author */}
           <div className="flex flex-col gap-1">
-            <label className="text-[10px] font-semibold text-[var(--text-2)] uppercase tracking-wider">
+            <label htmlFor="custom-book-author" className="text-[10px] font-semibold text-[var(--text-2)] uppercase tracking-wider">
               Author
             </label>
             <input
+              id="custom-book-author"
               type="text"
               value={author}
               onChange={e => setAuthor(e.target.value)}
@@ -177,17 +214,38 @@ export const CustomBookModal: React.FC<CustomBookModalProps> = ({ isOpen, onClos
             />
           </div>
 
-          {/* Total Pages & Format */}
-          <div className="grid grid-cols-2 gap-3">
+          {/* Total Pages, Initial Pages & Format */}
+          <div className="grid grid-cols-3 gap-2.5">
             <div className="flex flex-col gap-1">
-              <label className="text-[10px] font-semibold text-[var(--text-2)] uppercase tracking-wider">
-                Total Pages
+              <label htmlFor="custom-book-total-pages" className="text-[10px] font-semibold text-[var(--text-2)] uppercase tracking-wider">
+                Total Pages *
               </label>
               <input
+                id="custom-book-total-pages"
                 type="number"
                 min={1}
                 value={totalPages}
-                onChange={e => setTotalPages(Math.max(1, parseInt(e.target.value, 10) || 1))}
+                onChange={e => {
+                  setTotalPages(e.target.value);
+                  setErrorMsg(null);
+                }}
+                className="min-h-[44px] p-2.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] focus:outline-none focus:border-[var(--accent)] tabular-nums"
+              />
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <label htmlFor="custom-book-pages-read" className="text-[10px] font-semibold text-[var(--text-2)] uppercase tracking-wider">
+                Pages Read
+              </label>
+              <input
+                id="custom-book-pages-read"
+                type="number"
+                min={0}
+                value={initialPagesRead}
+                onChange={e => {
+                  setInitialPagesRead(e.target.value);
+                  setErrorMsg(null);
+                }}
                 className="min-h-[44px] p-2.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] focus:outline-none focus:border-[var(--accent)] tabular-nums"
               />
             </div>
@@ -255,6 +313,33 @@ export const CustomBookModal: React.FC<CustomBookModalProps> = ({ isOpen, onClos
               className="min-h-[44px] p-2.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] focus:outline-none focus:border-[var(--accent)]"
             />
           </div>
+
+          {/* Reference Link */}
+          <div className="flex flex-col gap-1">
+            <label htmlFor="custom-book-external-url" className="text-[10px] font-semibold text-[var(--text-2)] uppercase tracking-wider">
+              External Reference URL (Optional)
+            </label>
+            <input
+              id="custom-book-external-url"
+              type="url"
+              value={externalUrl}
+              onChange={e => {
+                setExternalUrl(e.target.value);
+                setErrorMsg(null);
+              }}
+              placeholder="https://example.com/book-guide"
+              className="min-h-[44px] p-2.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] focus:outline-none focus:border-[var(--accent)]"
+            />
+          </div>
+
+          {errorMsg && (
+            <div
+              role="alert"
+              className="p-2.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--danger)] text-xs text-[var(--danger)] font-medium"
+            >
+              {errorMsg}
+            </div>
+          )}
 
           {/* Footer Submit */}
           <div className="pt-2 flex items-center justify-end gap-2">

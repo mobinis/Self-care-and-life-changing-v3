@@ -36,6 +36,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -3730,9 +3731,9 @@ fun PluginVisualEditorScreen(
                         appPack.fontPack?.let { fp ->
                             Text("Allowlisted Font Scale (${String.format(Locale.US, "%.2f", fp.scaleFactor)}x):", style = MaterialTheme.typography.labelSmall, color = style.text2)
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                PluginAppearanceAndMediaEngine.ALLOWLISTED_FONT_STACKS.forEach { stack ->
+                                PluginAppearanceAndMediaEngine.ALLOWLISTED_FONT_STACK_LABELS.forEach { (stack, label) ->
                                     CairnSelectChip(
-                                        label = stack,
+                                        label = label,
                                         selected = fp.displayFont == stack,
                                         onClick = {
                                             viewModel.updateEditorDraftAppearancePack(

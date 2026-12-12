@@ -5,23 +5,13 @@ import {
   Lock,
   Wind,
   Waves,
-  Send,
-  Check,
-  Smile,
-  Meh,
-  Frown,
-  Sun,
-  CloudRain,
-  Tag,
-  Clock,
   PenLine,
   FileText,
   Scale,
   Brain,
   HeartHandshake,
   Palette,
-  ShieldCheck,
-  ListChecks
+  ShieldCheck
 } from 'lucide-react';
 import { soundManager } from '../utils/soundHaptics';
 import { PinVerificationModal } from '../components/modals/PinVerificationModal';
@@ -30,29 +20,22 @@ import { ImpactDeedModal } from '../components/impact/ImpactDeedModal';
 import { VirtueLedgerCard } from '../components/habits/VirtueLedgerCard';
 import { ActiveRecallDeck } from '../components/reading/ActiveRecallDeck';
 import { DateUtils } from '../utils/dateUtils';
-import { compileDailyAccomplishments } from '../utils/crossScreenSyncEngine';
 import { ReviewWizardModal } from '../components/reviews/ReviewWizardModal';
 import { ReviewHistoryList } from '../components/reviews/ReviewHistoryList';
 import { ReviewPeriodType } from '../types';
 import { ThemePersonalizationManager } from '../components/settings/ThemePersonalizationManager';
 import { DataSafeguardsHub } from '../components/settings/DataSafeguardsHub';
 import { WeeklySystemReviewCard } from '../components/systems/WeeklySystemReviewCard';
-import { EntityIcon } from '../components/common/EntityIcon';
-import {
-  AFFECT_LABELS,
-  analyzeJournalThoughtPatterns,
-  appendAffectLabelPrefix
-} from '../utils/cbtReframeEngine';
+import { JournalHubView } from '../components/journal/JournalHubView';
 
 export const ReflectScreen: React.FC = () => {
   const {
     state,
     isUnlocked,
-    saveJournalEntry,
     addGoodDeed,
     logImpactDeed,
     setActiveTab,
-    showToast
+    journalLinkPrefill
   } = useApp();
 
   const [reflectSubTab, setReflectSubTab] = useState<'journal' | 'reviews' | 'virtues' | 'recall' | 'kindness' | 'personalize' | 'safeguards'>('journal');
@@ -62,59 +45,19 @@ export const ReflectScreen: React.FC = () => {
   const [isReviewWizardOpen, setIsReviewWizardOpen] = useState(false);
   const [reviewWizardType, setReviewWizardType] = useState<ReviewPeriodType>('weekly');
 
-  // Daily Mood check-in (0: Difficult, 1: Low, 2: Neutral, 3: Good, 4: Great)
   const today = DateUtils.todayStr();
-  const existingTodayEntry = state.jr.find(j => j.d === today);
-  const [selectedMood, setSelectedMood] = useState<number>(existingTodayEntry ? existingTodayEntry.m : 3);
-  const [moodSaved, setMoodSaved] = useState<boolean>(!!existingTodayEntry);
-
-  // Optional Journal Entry + Local CBT / Affect Labeling
-  const [entryText, setEntryText] = useState<string>('');
-  const [tagInput, setTagInput] = useState<string>('#focus, #peace');
-  const [selectedAffectId, setSelectedAffectId] = useState<string | null>(null);
-  const thoughtPatterns = analyzeJournalThoughtPatterns(entryText);
-
-  // BQ-013: 1-Tap Daily Accomplishments Insertion
-  const handleInsertAccomplishments = () => {
-    soundManager.playChime('click');
-    const acc = compileDailyAccomplishments(state, today);
-    if (!acc.formattedJournalSnippet) {
-      showToast('No logged activity for today yet.');
-      return;
-    }
-    setEntryText(prev => prev ? `${prev}\n\n${acc.formattedJournalSnippet}` : acc.formattedJournalSnippet);
-    showToast('Accomplishments inserted into reflection.');
-  };
-
-  // ACT Cognitive Defusion Starter (Hayes et al., 2012)
-  const handleInsertActDefusion = () => {
-    soundManager.playChime('click');
-    const snippet = [
-      'Thought Defusion Check:',
-      '• Notice: I notice my mind having the thought that ',
-      '• Fact vs. story: What is directly true right now? ',
-      '• Small step: One values-aligned action I can take today: ',
-    ].join('\n');
-    setEntryText(prev => prev ? `${prev}\n\n${snippet}` : snippet);
-    if (!tagInput.includes('#defusion')) {
-      setTagInput(prev => prev ? `${prev}, #defusion` : '#defusion');
-    }
-    showToast('ACT Thought Defusion prompt inserted.');
-  };
 
   // Secondary Kindness / Self-Compassion section
   const [deedText, setDeedText] = useState<string>('');
   const [deedTarget, setDeedTarget] = useState<'self' | 'others'>('others');
 
-  const isLocked = state.pinLockEnabled && state.lockJournal && !isUnlocked;
+  React.useEffect(() => {
+    if (journalLinkPrefill) {
+      setReflectSubTab('journal');
+    }
+  }, [journalLinkPrefill]);
 
-  const moodLevels = [
-    { level: 0, label: 'Difficult', Icon: CloudRain },
-    { level: 1, label: 'Low', Icon: Frown },
-    { level: 2, label: 'Neutral', Icon: Meh },
-    { level: 3, label: 'Good', Icon: Smile },
-    { level: 4, label: 'Great', Icon: Sun }
-  ];
+  const isLocked = state.pinLockEnabled && state.lockJournal && !isUnlocked;
 
   if (isLocked) {
     return (
@@ -150,34 +93,6 @@ export const ReflectScreen: React.FC = () => {
     );
   }
 
-  const handleMoodSelect = (level: number) => {
-    soundManager.playChime('click');
-    setSelectedMood(level);
-    setMoodSaved(true);
-    saveJournalEntry(
-      entryText || `Daily mood check-in: ${moodLevels[level].label}`,
-      level,
-      ['#mood_checkin']
-    );
-    showToast(`Mood recorded: ${moodLevels[level].label} (+10 XP)`);
-  };
-
-  const handleSaveJournal = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!entryText.trim()) return;
-
-    soundManager.playChime('success');
-    const tags = tagInput
-      .split(',')
-      .map(t => t.trim())
-      .filter(Boolean)
-      .map(t => (t.startsWith('#') ? t : `#${t}`));
-
-    saveJournalEntry(entryText.trim(), selectedMood, tags);
-    setEntryText('');
-    showToast('Reflection saved to your journal (+20 XP, +2 coins).');
-  };
-
   const handleSaveDeed = (e: React.FormEvent) => {
     e.preventDefault();
     if (!deedText.trim()) return;
@@ -196,7 +111,7 @@ export const ReflectScreen: React.FC = () => {
   };
 
   const subTabs = [
-    { id: 'journal' as const, label: 'Journal & Mood', Icon: PenLine },
+    { id: 'journal' as const, label: 'Journal Hub', Icon: PenLine },
     { id: 'reviews' as const, label: 'Reviews & Synthesis', Icon: FileText },
     { id: 'virtues' as const, label: 'Franklin Virtues', Icon: Scale },
     { id: 'recall' as const, label: 'Active Recall', Icon: Brain },
@@ -346,228 +261,16 @@ export const ReflectScreen: React.FC = () => {
         </div>
       )}
 
-      {/* SUB-TAB: JOURNAL & MOOD */}
+      {/* SUB-TAB: JOURNAL HUB */}
       {reflectSubTab === 'journal' && (
         <div className="flex flex-col gap-4">
-          {/* Daily Mood Check-In */}
-          <div className="p-4 rounded-xl bg-[var(--surface)] border border-[var(--line)]">
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-semibold text-[var(--text-2)] uppercase tracking-wider">
-                Daily Mood Check-In
-              </span>
-              {moodSaved && (
-                <span className="text-[11px] text-[var(--ok)] font-medium flex items-center gap-1">
-                  <Check className="w-3.5 h-3.5 stroke-[1.75]" /> Recorded
-                </span>
-              )}
-            </div>
-
-            <div className="grid grid-cols-5 gap-2">
-              {moodLevels.map(m => {
-                const isSelected = selectedMood === m.level;
-                const MoodIcon = m.Icon;
-                return (
-                  <button
-                    key={m.level}
-                    type="button"
-                    onClick={() => handleMoodSelect(m.level)}
-                    className={`min-h-[44px] flex flex-col items-center justify-center gap-1 py-2.5 px-1 rounded-lg border transition-colors ${
-                      isSelected
-                        ? 'bg-[var(--primary)] border-[var(--primary)] text-[var(--on-primary)] font-semibold'
-                        : 'bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)] hover:border-[var(--line-strong)]'
-                    }`}
-                  >
-                    <MoodIcon className="w-4 h-4 stroke-[1.75]" />
-                    <span className="text-[11px] tracking-tight">{m.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Journal Entry Editor */}
-          <form
-            onSubmit={handleSaveJournal}
-            className="p-4 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex flex-col gap-3"
-          >
-            <div className="flex items-center justify-between flex-wrap gap-2">
-              <div>
-                <span className="text-xs font-semibold text-[var(--text)] uppercase tracking-wider">
-                  Journal Entry
-                </span>
-                <span className="text-[11px] text-[var(--text-2)] ml-2">· Local & Private</span>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleInsertActDefusion}
-                  className={`min-h-[44px] py-2 px-3 rounded-lg border text-xs font-medium flex items-center gap-1.5 transition-colors ${
-                    selectedMood <= 1
-                      ? 'bg-[var(--ember-soft)] border-[var(--ember)]/30 text-[var(--ember-text)]'
-                      : 'bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text)] hover:border-[var(--line-strong)]'
-                  }`}
-                  title="Observe self-critical thoughts using ACT cognitive defusion framing"
-                >
-                  <Brain className="w-3.5 h-3.5 stroke-[1.75]" />
-                  <span>ACT Defusion</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleInsertAccomplishments}
-                  className="min-h-[44px] py-2 px-3 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-medium text-[var(--text)] hover:border-[var(--line-strong)] flex items-center gap-1.5 transition-colors"
-                  title="Insert today's completed blocks, practices, and milestones"
-                >
-                  <ListChecks className="w-3.5 h-3.5 stroke-[1.75] text-[var(--ember-text)]" />
-                  <span>Insert Accomplishments</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Lieberman (2007) Affect Labeling — putting feelings into precise words dampens amygdala reactivity */}
-            <div className="flex flex-col gap-1.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-medium text-[var(--text-2)]">
-                  Affect Label (Lieberman 2007 · tap to name feeling)
-                </span>
-                {selectedAffectId && (
-                  <span className="text-[10px] text-[var(--ember-text)] font-medium">
-                    {AFFECT_LABELS.find(a => a.id === selectedAffectId)?.regulationNote}
-                  </span>
-                )}
-              </div>
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none" role="group" aria-label="Affect labels">
-                {AFFECT_LABELS.map(item => {
-                  const isActive = selectedAffectId === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      aria-pressed={isActive}
-                      onClick={() => {
-                        soundManager.playChime('click');
-                        setSelectedAffectId(item.id);
-                        setEntryText(prev => appendAffectLabelPrefix(prev, item));
-                      }}
-                      className={`min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-medium border shrink-0 transition-colors ${
-                        isActive
-                          ? 'bg-[var(--primary)] border-[var(--primary)] text-[var(--on-primary)]'
-                          : 'bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)]'
-                      }`}
-                    >
-                      {item.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <textarea
-              value={entryText}
-              onChange={e => setEntryText(e.target.value)}
-              rows={4}
-              placeholder="What felt challenging today? Where was there a small win or moment of calm? Write freely..."
-              className="w-full p-3.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] placeholder-[var(--text-2)] outline-hidden focus:border-[var(--primary)] transition-colors leading-[1.6] resize-none"
-            />
-
-            {/* Local 8-Pattern CBT Cognitive Distortion & Socratic Reframe Detector */}
-            {thoughtPatterns.length > 0 && (
-              <div className="p-3.5 rounded-xl bg-[var(--ember-soft)] border border-[var(--ember)]/30 flex flex-col gap-2">
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <span className="text-xs font-semibold text-[var(--ember-text)] flex items-center gap-1.5">
-                    <Brain className="w-3.5 h-3.5 stroke-[1.75]" />
-                    <span>CBT Pattern Check ({thoughtPatterns.length} detected locally)</span>
-                  </span>
-                  <span className="text-[10px] text-[var(--text-2)]">
-                    Beck (1976) · 100% On-Device
-                  </span>
-                </div>
-                {thoughtPatterns.slice(0, 2).map(pattern => (
-                  <div
-                    key={pattern.id}
-                    className="p-2.5 rounded-lg bg-[var(--surface)] border border-[var(--line)] flex flex-col gap-1.5"
-                  >
-                    <div className="flex items-center justify-between gap-2 flex-wrap">
-                      <span className="text-xs font-semibold text-[var(--text)]">
-                        {pattern.name}
-                      </span>
-                      <span className="text-[10px] font-mono text-[var(--text-2)]">
-                        &ldquo;{pattern.matchedPhrase}&rdquo;
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-[var(--text-2)] leading-relaxed">
-                      {pattern.socraticQuestion}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        soundManager.playChime('click');
-                        setEntryText(prev =>
-                          prev.includes(pattern.suggestedReframeSnippet)
-                            ? prev
-                            : `${prev.trimEnd()}\n\n${pattern.suggestedReframeSnippet}`
-                        );
-                        showToast(`Inserted balanced ${pattern.name} reframe.`);
-                      }}
-                      className="min-h-[44px] self-start px-3 py-1.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] hover:border-[var(--line-strong)] text-xs font-medium text-[var(--ember-text)]"
-                    >
-                      Insert Balanced Reframe
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {/* Quick Domain Tag Suggestions */}
-            {(state.connectedDomains || []).length > 0 && (
-              <div className="flex items-center gap-1.5 flex-wrap text-xs">
-                <span className="text-[var(--text-2)] font-medium">Tag Domain:</span>
-                {(state.connectedDomains || []).slice(0, 5).map(d => (
-                  <button
-                    key={d.id}
-                    type="button"
-                    onClick={() => {
-                      const tag = `#${d.key}`;
-                      if (!tagInput.includes(tag)) {
-                        setTagInput(prev => prev ? `${prev}, ${tag}` : tag);
-                      }
-                    }}
-                    className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text)] hover:border-[var(--line-strong)] flex items-center gap-1.5 transition-colors"
-                  >
-                    <EntityIcon icon={d.icon} sizeClass="w-4 h-4 rounded object-cover" textClass="text-sm leading-none" />
-                    <span>{d.name}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 flex-1 min-w-[160px] max-w-xs">
-                <Tag className="w-4 h-4 stroke-[1.75] text-[var(--text-2)] shrink-0" />
-                <input
-                  type="text"
-                  value={tagInput}
-                  onChange={e => setTagInput(e.target.value)}
-                  placeholder="#tags..."
-                  className="w-full min-h-[44px] py-2 px-2.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] outline-hidden focus:border-[var(--primary)]"
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={!entryText.trim()}
-                className="py-2.5 px-4 min-h-[44px] rounded-lg bg-[var(--primary)] hover:opacity-90 text-[var(--on-primary)] text-xs font-semibold disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-1.5"
-              >
-                <Send className="w-3.5 h-3.5 stroke-[1.75]" />
-                <span>Save Reflection (+20 XP)</span>
-              </button>
-            </div>
-          </form>
+          <JournalHubView />
 
           {/* Somatic & Distress Tolerance Exercises */}
           <div>
             <div className="px-1 mb-2">
               <span className="text-xs font-semibold text-[var(--text-2)] uppercase tracking-wider">
-                Calm & Regulation Tools
+                Calm &amp; Regulation Tools
               </span>
             </div>
 
@@ -608,62 +311,6 @@ export const ReflectScreen: React.FC = () => {
                 </p>
               </button>
             </div>
-          </div>
-        </div>
-      )}
-
-      {/* Recent Past Reflections */}
-      {state.jr.length > 0 && (
-        <div className="p-4 rounded-xl bg-[var(--surface)] border border-[var(--line)]">
-          <span className="text-xs font-semibold text-[var(--text-2)] uppercase tracking-wider block mb-3">
-            Recent Past Reflections
-          </span>
-
-          <div className="flex flex-col gap-2">
-            {state.jr.slice(-4).reverse().map(entry => {
-              const moodInfo = moodLevels[entry.m] || moodLevels[3];
-              const MoodIcon = moodInfo.Icon;
-              return (
-                <div
-                  key={entry.id}
-                  className="p-3 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)]"
-                >
-                  <div className="flex items-center justify-between mb-1">
-                    <div className="flex items-center gap-1.5">
-                      <MoodIcon className="w-3.5 h-3.5 stroke-[1.75] text-[var(--ember-text)]" />
-                      <span className="text-[11px] font-medium text-[var(--text-2)]">
-                        {moodInfo.label}
-                      </span>
-                    </div>
-                    <span className="text-[11px] font-mono tabular-nums text-[var(--text-2)]">{entry.d}</span>
-                  </div>
-                  <p className="text-xs text-[var(--text)] whitespace-pre-line">{entry.t}</p>
-                  {entry.timeBlockingSessionDate && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        soundManager.playChime('click');
-                        setActiveTab('timeblocking');
-                      }}
-                      className="mt-2 min-h-[44px] text-xs font-medium px-3 py-2 rounded-lg bg-[var(--ember-soft)] text-[var(--ember-text)] border border-[var(--ember)]/30 hover:opacity-90 flex items-center gap-1.5 transition-colors"
-                      title="Open Time Blocking session for this date"
-                    >
-                      <Clock className="w-3.5 h-3.5 stroke-[1.75]" />
-                      <span>View Time Blocking Schedule ({entry.timeBlockingSessionDate})</span>
-                    </button>
-                  )}
-                  {entry.g.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5 mt-2">
-                      {entry.g.map((tag, i) => (
-                        <span key={i} className="text-[10px] px-2 py-0.5 rounded-md bg-[var(--surface)] text-[var(--text-2)] border border-[var(--line)] font-medium">
-                          {tag}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
           </div>
         </div>
       )}

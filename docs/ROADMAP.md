@@ -24,6 +24,7 @@ Milestone 21:     Plugin Platform Phase 5/6 ────────────
 Milestone 22:     Plugin Platform Phase 7 ────────────────► [Themes, Fonts, Audio Packs & Dials] (VERIFIED WEB / COMPLETE ON DISK NATIVE)
 Milestone 23:     Plugin Platform Phase 8 ────────────────► [Full Parity, Accessibility, Recovery, Fresh AI] (VERIFIED WEB / COMPLETE ON DISK NATIVE)
 Milestone 24:     Release Verification & Physical QA ─────► [CI Native Build & Phone Tests] (BLOCKED / CI GATED)
+Milestone 25:     Journal Hub & Systems Library Overhaul ─► [Privacy Guard, Library Search, Progress Bar] (VERIFIED WEB / COMPLETE ON DISK NATIVE)
 ```
 
 ---
@@ -144,23 +145,26 @@ Milestone 24:     Release Verification & Physical QA ─────► [CI Nati
 6. **`[D-006]` Wearable Watch Sync & OS Ringtone Integration (DEFERRED)**:
    - Wearable hardware sync and OS ringtone selection are deferred to Phase 6d/6e.
    - Both require concrete wearable SDK decisions and explicit user confirmations.
-7. **Tier 3 Host Projections & Contributions (DEFERRED to Phase 5)**:
-   - Projections into Home cards, Quick Actions, Growth Hub, and Systems Specialist Hub are marked `NOT SUPPORTED` in Tier 1/2 and deferred to Phase 5.
-8. **Tier 4 Theme/Font/Audio Packs (DEFERRED to Phase 6)**:
-   - Host-mediated theme packs, font packs, and audio styling packs are deferred to Phase 6a–6d.
-9. **Tier 5 Native-Only Extensions (DEFERRED to Phase 6)**:
-   - OS ringtone assignment and wearable dial synchronization are deferred to Phase 6e/6f.
-10. **`OPEN-008` Schema Migration Proposal (DEFERRED / UNAPPROVED)**:
+7. **Tier 3 Host Projections & Contributions (`IMPLEMENTED IN MILESTONE 21 / PHASE 6` — Web Verified / Native Complete on Disk & Blocked for Full AGP)**:
+   - Originally deferred in Phase 1–4; implemented in Milestone 21 (`docs/PHASE_6_REPORT.md`) across 8 host extension slots with redacted projections and confirmation-gated `HostCommandBroker`.
+8. **Tier 4 Theme/Font/Audio Packs (`IMPLEMENTED IN MILESTONE 22 / PHASE 7` — Web Verified / Native Complete on Disk & Blocked for Full AGP)**:
+   - Originally deferred in Phase 1–4; implemented in Milestone 22 (`docs/PHASE_7_REPORT.md`) with WCAG AA auditing, allowlisted typography, reduced-motion collapse, and offline audio packs.
+9. **Tier 5 Native-Only Extensions (OS Ringtone & Wearable Dial Hardware Sync — `DEFERRED / PREVIEW-ONLY`)**:
+   - Confirmation-guarded ringtone cue catalog and `PREVIEW_ONLY_NO_WEARABLE_SDK` watch-dial previews exist; actual OS ringtone writer and physical wearable SDK sync remain deferred (`[D-006]`).
+10. **Planned Product Scope — Section 14 Cloud AI Hub (`UNIMPLEMENTED / PLANNED SCOPE`)**:
+    - Section 14 Cloud AI Hub, real provider/account/model switching, mid-chat state transfer, cloud prompt redaction diff viewer, and Cairn agent gateway remain unimplemented planned product scope (while `DeterministicRuleDistiller` remains 100% offline/deterministic).
+    - `N-BUG-001` (RESOLVED in Milestone 25): Native `GrowthScreen.kt` video progress bar, resume, mark-complete, topic search, and sample badges fully implemented with parity to Web (`VideoLibraryScreen.tsx`).
+11. **`OPEN-008` Schema Migration Proposal (DEFERRED / UNAPPROVED)**:
     - Batch 8 Slice A schema migration proposal (`v25 -> v26`, Room `v4 -> v5`) for `PracticeRecord` and `TransformationExperiment` remains unapproved; Room `v4` and Vault v25 are strictly preserved.
-11. **`OPEN-006` Third-Party Signature Pinning (DEFERRED)**:
+12. **`OPEN-006` Third-Party Signature Pinning (DEFERRED)**:
     - Cryptographic public-key infrastructure for third-party plugin publishers is deferred; all packages and AI drafts are stamped `local_unsigned_dev` / `UNSIGNED_DEVELOPMENT_HUMAN_REVIEW_REQUIRED`.
-12. **`OPEN-002b` / `OPEN-003` Legacy Directories (DEFERRED)**:
+13. **`OPEN-002b` / `OPEN-003` Legacy Directories (DEFERRED)**:
     - Full deletion of legacy `app/` and `android/` folders is deferred; folders remain frozen and excluded from compilation.
 
 ### C. Permanently Prohibited & Protected Boundaries (Non-Negotiable)
-13. **Arbitrary Code Execution (PROHIBITED & BLOCKED)**:
+14. **Arbitrary Code Execution (PROHIBITED & BLOCKED)**:
     - Loading arbitrary APK/DEX binaries, Kotlin/Java reflection, ClassLoader, native `.so` libraries, shell commands, Node/Python runtime, unrestricted JavaScript, or WebViews is permanently blocked by security policy.
-14. **Direct Boot & Alarm Subsystem Protection (PROHIBITED & PROTECTED)**:
+15. **Direct Boot & Alarm Subsystem Protection (PROHIBITED & PROTECTED)**:
     - Direct Boot storage, AlarmManager, ringing services, full-screen alarm activities, and watchdog workers remain strictly protected; zero plugin access is allowed.
-15. **Host Persistence Protection (PROHIBITED & PROTECTED)**:
+16. **Host Persistence Protection (PROHIBITED & PROTECTED)**:
     - Plugins are permanently forbidden from reading or writing host Room `AppDatabase`, DataStore, or portable JSON Vault. Plugin data resides exclusively in `cairn_plugins_v1/state/`.

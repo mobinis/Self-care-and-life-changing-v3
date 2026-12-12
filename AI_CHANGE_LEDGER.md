@@ -1096,3 +1096,81 @@ Historical note preserved from deleted `build_apk_tmp/LEGACY_README.md` (`430` B
   - Web & Integrity Checks: `test ! -e native/local.properties` **OK**, `npm run verify:alarm-lock` **`7/7 PASS`**, `npx tsc --noEmit` **`0` errors**, `npm test` **`375/375 PASS`** (`50` suites / `52` files), `tests/audit/expensive-device-reality-audit.test.ts` **`23/23 PASS`**, `compile_applet` & `lint_applet` **`PASS`**.
 - **Session Log Added:** `AI_SESSION_LOGS/2026-12-11_2047_native-jvm-test-verification-and-resource-audit.md`.
 
+
+
+---
+
+## Session 2026-12-12 UTC — Exhaustive Feature & Behavior Test Checklist Audit + TDD Repairs
+
+### 1. Pre-Audit Checkpoint & Scope
+- Verified durable pre-audit snapshot in `/app/.cairn-checkpoints/pre-audit-2026-12-11/` (`1,021` files, `ALL_1021_FILES_VERIFIED_OK`, `ARCHIVE.sha256` = `OK`).
+- Zero files under `AI_PROTECTED_BOUNDARIES.md` (`src/types/index.ts`, `src/services/storagePersistence.ts` `STORAGE_VERSION = 25`, 7 alarm-locked files, `native/.../alarms/*`, `native/.../data/*`, `schemas/*`, `AndroidManifest.xml`, `build.gradle.kts`, `metadata.json`, `.local-signing/*`) were modified.
+
+### 2. Defects Discovered, Tested, Repaired & Re-Verified
+- **`BUG-001` (Section 10 Video Progress Tracking):** Created isolated `src/utils/videoProgressStore.ts` (`cairn_video_progress_v1`) + `tests/video-progress-tracking.test.ts` (`5/5 PASS`) and updated `src/screens/VideoLibraryScreen.tsx` for persistent resume position, per-video isolation, card/modal progress bars, explicit `Mark Complete` / `Unmark Complete` / `Reset Progress`, and offline/error playback fallbacks.
+- **`BUG-002` (Section 11/12/15 CRITICAL Settings Factory Reset PIN Bypass):** Created `src/utils/factoryResetAuth.ts` + `tests/settings-pin-factory-reset.test.ts` (`2/2 PASS`) and fixed missing `await verifyPin(...)` in `src/screens/SettingsScreen.tsx` (`handleFactoryReset`) plus modal input cleanup and `clearAllVideoProgress()`.
+- **`BUG-003` (Section 4/6 Mood Check-in Deduplication):** Created `src/utils/moodCheckinHelper.ts` + `tests/reflect-mood-dedupe.test.ts` (`1/1 PASS`) and updated `src/screens/ReflectScreen.tsx` (`handleMoodSelect`) to update today's single `#mood_checkin` entry and align toast XP copy (`+20 XP`).
+
+### 3. Post-Fix Verification & Remaining Status
+- **Web Final Verification (`2026-12-12 UTC`):** `verify:alarm-lock` `7/7`; `npm test` `387/387`; `expensive-device-reality-audit.test.ts` `23/23`; `tsc --noEmit` & `lint_applet` `0` errors; `npm run build` & `compile_applet` `26` PWA precache entries; live Chromium `playwright-cli` post-fix verification `PASS` (`0` console errors, `0px` horizontal overflow at `390x844` & `360x800`).
+- **Open & Blocked:** Upstream git sync `UNCONFIRMED`; Native AGP/SDK/APK/Galaxy M31s tests `BLOCKED` (no `java`/`gradle`/`adb`/`.local-signing/` in container); Native `GrowthScreen.kt` video progress UI parity (`N-BUG-001`) logged; Section 14 Cloud AI Hub / agent gateway explicitly documented as planned unimplemented scope (`docs/EXHAUSTIVE_AUDIT_REPORT_2026-12-11.md`); `DeterministicRuleDistiller` confirmed deterministic and offline.
+
+---
+
+## Session 2026-12-12 UTC (Part 2) — Authorized Native Android SDK Setup, Compile/Test Bug Fixes, APK Build & Gofile Upload
+
+### 1. Authorized Toolchain Setup
+- Installed OpenJDK `17.0.21.1`, `apksigner 0.9`, `zipalign`, and Android SDK (`platforms;android-36`, `build-tools;36.0.0`, `platform-tools`) under `/opt/android-sdk` without creating `native/local.properties`.
+
+### 2. Native Last-Minute Bugs Discovered & Fixed
+- **Deleted stale duplicate `native/app/src/main/java/com/selfcarehero/nativeapp/ui/components/PluginDeclarativeRenderer.kt`:** Removed orphaned file colliding with canonical `PluginDeclarativeRenderer` in `PluginsScreens.kt` and failing `:app:compileDebugKotlin` on legacy enum references (`0` callers remaining; backed up in `/app/.cairn-checkpoints/pre-audit-2026-12-11/`).
+- **Fixed `native/app/src/main/java/com/selfcarehero/nativeapp/ui/SanctuaryViewModel.kt:6094`:** Replaced nonexistent `openQuickAdd()` call in `confirmHostCommandProposal` with `setQuickAddOpen(true)`.
+- **Fixed `native/app/src/main/java/com/selfcarehero/nativeapp/ui/screens/PluginsScreens.kt`:** Added missing `import androidx.compose.runtime.DisposableEffect` (L39) and replaced unresolved `PluginAppearanceAndMediaEngine.ALLOWLISTED_FONT_STACKS` with `PluginAppearanceAndMediaEngine.ALLOWLISTED_FONT_STACK_LABELS` (L3732).
+- **Restored 4 missing verified files into `daily-calm-checkin-1.0.0/`:** Restored `docs/CAPABILITIES.md`, `docs/CHANGELOG.md`, `docs/DATA_MODEL.md`, and `migrations/README.md` from `daily-calm-checkin-1.0.0.bloomplugin` (verified `sha256sum -c checksums.sha256` 100% OK), fixing `PluginPlatformContractTest #32` & `#45`.
+- **Fixed `native/app/src/test/java/com/selfcarehero/nativeapp/PluginHostRobolectricTest.kt` (`#77`):** Added `Shadows.shadowOf(Looper.getMainLooper()).idle()` pumping inside background polling loops and increased deadline to 15s, fixing `UnExecutedRunnablesException` and async process-death recovery race.
+
+### 3. Build, Verification & Gofile Delivery
+- **Native Gradle (`./native/gradlew -p native`):** `compileDebugKotlin` PASS; `testDebugUnitTest` **`261 / 261 PASSED`** across `33` suites (`0` failed, `0` skipped); `assembleDebug` PASS.
+- **Verified APK Deliverable (`public/downloads/Cairn-v3.5.0-debug.apk`):**
+  - Size: `27,256,307` bytes (`26M`), SHA-256: `d4ce1a7ceedce8eddbb54676219f832dab703cfd4f4e912c117a83ff9a3bb6e0`
+  - Identity (`aapt2`): `io.github.mobinis.cairn`, `versionCode = 36`, `versionName = "3.5.0"`, `targetSdkVersion = 36`, `application-label = 'Cairn'`, `0` bundled WebView/JS assets (`WEB_ASSETS_FOUND=NONE`).
+  - Signing (`apksigner`): `CN=SelfCareHero Debug, O=SelfCareHero, C=US` (`SHA-256: 1d7d2ecb97ab4b799cac1259369c9e98368cb41d273d252423350983bd99fe48`, `native/debug-only.keystore`). Permanent release keystore (`.local-signing/cairn-release.keystore`, `DEC-006`) absent, so release signing remains blocked/not auto-generated.
+- **Gofile Public Download Link:** `https://gofile.io/d/9H1JDwv2` (`Cairn-v3.5.0-debug.apk` + `Cairn-v3.5.0-debug.apk.sha256`).
+- **Web Checks Re-Verified:** `verify:alarm-lock` `7/7`, `npm test` `387/387`, `expensive-device-reality-audit.test.ts` `23/23`, `compile_applet` & `lint_applet` run post-edit.
+
+---
+
+## Session 2026-12-12 UTC (Part 3) — Journal Hub & Systems Library Overhaul & Exhaustive Verification
+
+### 1. Pre-Overhaul Durable Checkpoint
+- Created durable, non-temporary backup in `/app/applet/checkpoints/pre-overhaul-2026-12-12/` containing 1,572 files with verified SHA-256 manifest (`1572 / 1572 OK`).
+- Recorded visible sync state as `UNCONFIRMED / NO_GIT` (workspace operates in local-first isolation).
+
+### 2. Pure Logic & Domain Engine Parity
+- **Web Pure Engines:** Created `src/utils/journalHubEngine.ts` and `src/utils/libraryResourceEngine.ts`, backed by `tests/journal-hub.test.ts` (6/6 pass) and `tests/library-books-videos.test.ts` (7/7 pass).
+- **Native Android Pure Engines:** Ported domain logic to `native/app/src/main/java/com/selfcarehero/nativeapp/domain/JournalHubEngine.kt` and `LibraryResourceEngine.kt`, with JUnit suite `JournalAndLibraryEngineTest.kt`.
+- **Search & Diacritics:** Upgraded search normalization to Unicode `NFD` diacritic folding and token-based `.every()` matching, handling queries like `cafe momentum` against `Café walk helped resolve momentum`.
+- **Boundaries & Validation:** Enforced reading session `endPage <= totalPages`, strict `http:`/`https:` URL scheme validation on video imports, and submission debouncing.
+
+### 3. UI Overhaul & Integration
+- **Journal Hub UI (`src/components/journal/JournalHubView.tsx`):** Implemented private reflection editor with mood check-in (5 levels), Lieberman (2007) affect labeling, on-device Beck (1976) CBT pattern check, entity links (Goals, Time Blocks, Books, Videos), folder filters (Recent, Calendar, Linked, Archived, Trash), full Reader modal, and checksummed JSON export/restore.
+- **Home Privacy Protection (`src/screens/TodayScreen.tsx`):** Converted Today quick access tile to count-only (`0 today`), keeping private reflection snippets completely off the Home screen.
+- **Systems Library Books (`src/screens/BookLibraryScreen.tsx`):** Fixed duplicate `<select>` fragment, added custom book creation with emoji covers, reading progress calculation, chapter checkbox toggles, and direct "Write Private Note" link to Journal.
+- **Systems Library Videos (`src/screens/VideoLibraryScreen.tsx`):** Added URL scheme protection, dynamic lecture counter (`X lectures`), linear progress bars with Mark Complete / Reset, offline message, and confirmed sample lecture removal preserving custom videos.
+- **Native Screen Parity:** Updated `SanctuaryViewModel.kt`, `ReflectScreen.kt`, `GrowthScreen.kt` (closing `N-BUG-001`), and `TodayScreen.kt`.
+
+### 4. Defects Repaired
+- `N-BUG-001`: Native `GrowthScreen.kt` missing search bar, sample guide/video badges, chapter toggles, and study action links. Fixed and verified.
+- `WEB-BUG-001`: `BookLibraryScreen.tsx` orphaned duplicate `<select>` tag fragment. Fixed.
+- `WEB-BUG-002`: Modal accessibility labeling (`htmlFor`/`id`) and form `noValidate`. Fixed.
+- `WEB-BUG-003`: Journal diacritic and non-contiguous token search normalization. Fixed.
+- `WEB-BUG-004`: `ReadingSessionModal.tsx` endPage boundary check. Fixed.
+- `WEB-BUG-005`: `AddMasterclassModal.tsx` URL protocol validation. Fixed.
+
+### 5. Exhaustive Verification
+- `verify:alarm-lock`: 7/7 PASSED (zero protected alarm boundaries touched).
+- `npm test`: 51 suites, 400/400 PASSED (0 failures).
+- `expensive-device-reality-audit.test.ts`: 23/23 PASSED.
+- Kotlin lexical scanner: 7/7 files syntactically balanced.
+- Playwright Chromium headless: 11 journeys verified end to end, 0 console errors, 0px overflow on 360x800 viewport. 4 unique screenshots captured in `.playwright-cli/`.
+- Full Report: Documented in `/docs/JOURNAL_HUB_OVERHAUL_REPORT_2026-12-12.md`.
