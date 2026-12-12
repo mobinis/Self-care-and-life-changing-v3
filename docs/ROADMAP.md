@@ -103,7 +103,7 @@ Milestone 24:     Release Verification & Physical QA ─────► [CI Nati
   - 19-Section Fresh-AI Export Specification Engine (`pluginExportContext.ts`, `ExportContextModal.tsx`, live sample reference, redaction self-test banner, 0 private state keys).
   - Tier-4 CSS dominance on both `documentElement` and `body`, dynamic text scaling up to `2.0x` (`rootFontSize: 32px` on Web, `0.85f..2.0f` on Native), persistent `reducedMotionEnabled`, and Dark Mode post-reload bootloader in `AppContext.tsx`.
   - Light vs Dark palette authoring in `PluginBuilderAppearanceTab.tsx`, slot-scoped `HostCommandBroker` proposals, Native `ThemePresets.kt`/`Theme.kt`/`MainActivity.kt` Tier-4 wiring, zero raw `Color.White`, and Contract Test `#90`.
-  - Automated tests (`tests/pluginPhase8Parity.test.ts` 5/5, full suite 379/379 passing) and Playwright browser verification (desktop + 390x844 mobile 0px overflow).
+  - Automated tests (`tests/pluginPhase8Parity.test.ts` 5/5, full suite `375/375` passing across `50` suites / `52` files, reality audit `23/23`) and Playwright browser verification (desktop + 390x844 mobile 0px overflow).
 
 ---
 

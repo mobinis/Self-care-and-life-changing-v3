@@ -23,6 +23,72 @@
             "title": "Bounded Local Computation",
             "description": "Run deterministic form validation, enum checks, idempotency deduplication, and local variable updates offline.",
             "tier": 0
+        },
+        {
+            "id": "plugin.slot.contribute",
+            "title": "Host Contribution Slots",
+            "description": "Render bounded, error-isolated declarative cards inside opt-in Today, Growth, Systems, Time Blocking, Insights, Settings, or Search slots.",
+            "tier": 3
+        },
+        {
+            "id": "plugin.projection.todaySummary",
+            "title": "Redacted Today Summary Projection",
+            "description": "Read strictly redacted daily counts (done/open tasks, energy tier, active systems) with zero personal notes or PINs.",
+            "tier": 3
+        },
+        {
+            "id": "plugin.projection.timeBlockSummary",
+            "title": "Redacted Time-Block Summary Projection",
+            "description": "Read strictly redacted daily planned/completed minutes and next block window with zero private task notes.",
+            "tier": 3
+        },
+        {
+            "id": "plugin.command.queueSuggestion",
+            "title": "User-Confirmed Suggestion Queue",
+            "description": "Propose an uncommitted habit or time-block draft suggestion; applies ONLY after explicit user confirmation inside the rate-limited broker.",
+            "tier": 3
+        },
+        {
+            "id": "plugin.command.openHostRoute",
+            "title": "User-Confirmed Safe Navigation",
+            "description": "Navigate to an approved non-sensitive host tab on explicit user tap (never triggers alarms or lock settings).",
+            "tier": 3
+        },
+        {
+            "id": "plugin.appearance.themePack",
+            "title": "WCAG-Audited Theme Pack",
+            "description": "Declare light/dark palette tokens validated offline for >= 4.5:1 text / >= 3.0:1 UI contrast with automatic rollback.",
+            "tier": 4
+        },
+        {
+            "id": "plugin.appearance.fontPack",
+            "title": "Local Font Pack & Scale",
+            "description": "Select allowlisted local typography pairings and dynamic scale multipliers without remote font URLs.",
+            "tier": 4
+        },
+        {
+            "id": "plugin.appearance.motionPack",
+            "title": "Bounded Motion & Animation Pack",
+            "description": "Declare <= 350ms easing presets that automatically collapse to 0ms when host reduced-motion is enabled.",
+            "tier": 4
+        },
+        {
+            "id": "plugin.media.audioPack",
+            "title": "Offline Non-Alarm Audio Pack",
+            "description": "Play bounded procedural mindfulness chimes and focus bells strictly outside protected phone alarm channels.",
+            "tier": 4
+        },
+        {
+            "id": "plugin.media.ringtoneCatalog",
+            "title": "Guarded Ringtone Catalog Preview",
+            "description": "Browse and preview user-confirmed mindfulness cue tones isolated from Direct Boot and phone alarm channels.",
+            "tier": 4
+        },
+        {
+            "id": "plugin.appearance.watchCatalog",
+            "title": "Preview-Only Watch & Dial Catalog",
+            "description": "Preview radial dials and watch faces offline inside Cairn Studio (hardware wearable sync remains preview-only).",
+            "tier": 4
         }
     ],
     "explicitlyDenied": [

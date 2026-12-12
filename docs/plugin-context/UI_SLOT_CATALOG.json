@@ -4,6 +4,46 @@
             "id": "approved.plugin.detail",
             "label": "Plugin Detail Slot",
             "description": "Host-owned full detail container inside PluginDetailScreen; host owns Scaffold, top bar, back navigation, lock gate, and error boundaries."
+        },
+        {
+            "id": "home.card",
+            "label": "Today Home Card",
+            "description": "Bounded, error-isolated summary card slot inside TodayScreen; host enforces node budgets and redacts all private records."
+        },
+        {
+            "id": "quick.action",
+            "label": "Today Quick Action",
+            "description": "Bounded quick action chip/card strip on TodayScreen triggering isolated plugin actions or confirmed broker proposals."
+        },
+        {
+            "id": "growth.hub",
+            "label": "Growth Hub Contribution",
+            "description": "Opt-in companion section inside GrowthScreen alongside host domains and systems."
+        },
+        {
+            "id": "systems.specialist_hub",
+            "label": "Systems Specialist Hub",
+            "description": "Specialist system rhythm card inside Growth -> Life Systems."
+        },
+        {
+            "id": "insights.tool",
+            "label": "Insights Companion Tool",
+            "description": "Offline interpretive reflection tool slot on InsightsScreen."
+        },
+        {
+            "id": "time_block.companion",
+            "label": "Time-Block Companion",
+            "description": "Bounded companion card on TimeBlockingScreen with redacted minute/next-window projections only."
+        },
+        {
+            "id": "settings.section",
+            "label": "Settings Add-On Section",
+            "description": "Sandboxed customization/status card inside SettingsScreen (zero PIN/Keystore/alarm mutation)."
+        },
+        {
+            "id": "search.provider",
+            "label": "Local Federated Search Provider",
+            "description": "Opt-in local keyword search contributor queried strictly within this plugin's isolated namespace."
         }
     ]
 }

@@ -1,5 +1,11 @@
 # Plugin Platform Changelog
 
+## v1.9.0-phase7-tier4-appearance-media (Phase 7 — Host v3.5.0 / versionCode 36)
+- Added Tier-4 Declarative Appearance & Media Extensions (`PluginAppearanceAndMediaEngine`): WCAG AA contrast auditor with automatic Ink & Ember rollback (`APPEARANCE_PACK_INVALID`), allowlisted local Font Packs + `0.9x..2.0x` scale, bounded `<=350ms` & reduced-motion animation engine, offline non-alarm procedural chimes, guarded Ringtone Catalog API, and preview-only Watch/Dial catalog.
+
+## v1.8.0-phase6-tier3-host-contributions (Phase 6 — Host v3.5.0 / versionCode 36)
+- Added Tier-3 Safe Host Contributions (`PluginHostContributionsEngine`): 8 opt-in host UI slots (`home.card`, `quick.action`, `growth.hub`, `systems.specialist_hub`, `insights.tool`, `time_block.companion`, `settings.section`, `search.provider`), redacted `TodaySummaryProjection` & `TimeBlockSummaryProjection`, local Federated Search, and user-confirmed 3/60s rate-limited `HostCommandBroker`.
+
 ## v1.7.0-phase4-tier2-big-hubs (Phase 4a-4d — Host v3.5.0 / versionCode 36)
 - Added Tier-2 Multi-Screen Local-Domain runtime (`PluginTier2DomainEngine`): isolated `routeId`/`routeStack` navigation inside `approved.plugin.detail`, Tier-2 isolated storage quotas (2 MiB state / 5,000 records per collection), offline filtered search (`SEARCH_BAR`), deterministic `[[WikiLink]]` backlink indexing & dangling note creation (`WIKILINK_INDEX`), bounded 1-30 min in-memory countdown (`TIMER_COUNTDOWN`), and 9-step deterministic non-AI `DISTILL_NOTE`.
 - Added 3 bundled Tier-2 reference hubs (`org.cairn.psycho-cybernetics`, `org.cairn.second-brain`, `org.cairn.journal-hub`), Tier-2 Visual Builder templates & palette blocks, while keeping `plugin.localAiAssist = UNAVAILABLE_NEEDS_DECISION` and Phases 5-6 deferred.

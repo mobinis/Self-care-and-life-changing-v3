@@ -12,11 +12,14 @@ import com.selfcarehero.nativeapp.plugins.DeterministicRuleDistiller
 import com.selfcarehero.nativeapp.plugins.DraftLoadIntoBuilderResult
 import com.selfcarehero.nativeapp.plugins.EditorCanvasMode
 import com.selfcarehero.nativeapp.plugins.ExportContextOptions
+import com.selfcarehero.nativeapp.plugins.HostCommandBroker
 import com.selfcarehero.nativeapp.plugins.HostCompatibilityProfile
 import com.selfcarehero.nativeapp.plugins.IsolatedPluginStore
 import com.selfcarehero.nativeapp.plugins.PluginActionExecutionContext
 import com.selfcarehero.nativeapp.plugins.PluginArchiveValidator
 import com.selfcarehero.nativeapp.plugins.PluginActivationOutcome
+import com.selfcarehero.nativeapp.plugins.PluginAppearanceAndMediaEngine
+import com.selfcarehero.nativeapp.plugins.PluginAppearancePackBundle
 import com.selfcarehero.nativeapp.plugins.PluginAvailabilityRegistry
 import com.selfcarehero.nativeapp.plugins.PluginCapability
 import com.selfcarehero.nativeapp.plugins.PluginCapabilityBroker
@@ -26,6 +29,8 @@ import com.selfcarehero.nativeapp.plugins.PluginDataTransferManager
 import com.selfcarehero.nativeapp.plugins.PluginDocument
 import com.selfcarehero.nativeapp.plugins.PluginDraftImporter
 import com.selfcarehero.nativeapp.plugins.PluginExportContextGenerator
+import com.selfcarehero.nativeapp.plugins.PluginHostCommandTrigger
+import com.selfcarehero.nativeapp.plugins.PluginHostContributionsEngine
 import com.selfcarehero.nativeapp.plugins.PluginImporter
 import com.selfcarehero.nativeapp.plugins.PluginInstanceState
 import com.selfcarehero.nativeapp.plugins.PluginInterpreter
@@ -60,6 +65,7 @@ import com.selfcarehero.nativeapp.plugins.ProtectedBoundaryRegistry
 import com.selfcarehero.nativeapp.plugins.SearchQueryOptions
 import com.selfcarehero.nativeapp.plugins.Tier2ReferencePluginFactory
 import com.selfcarehero.nativeapp.plugins.UninstallDataPolicy
+import com.selfcarehero.nativeapp.plugins.WatchDialPreset
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertArrayEquals
@@ -193,11 +199,14 @@ class PluginPlatformContractTest {
     @Test
     fun `01 valid package and bundled Daily Calm Check-in archive validate cleanly`() {
         val profile = HostCompatibilityProfile()
-        assertEquals(listOf(PluginSlotId.APPROVED_PLUGIN_DETAIL.id), profile.availableSlots)
-        assertEquals(
-            setOf("plugin.metadata", "plugin.storage", "plugin.themeTokens", "plugin.localComputation"),
-            profile.availableCapabilities.toSet()
+        assertTrue(profile.availableSlots.contains(PluginSlotId.APPROVED_PLUGIN_DETAIL.id))
+        assertEquals(PluginSlotId.entries.map { it.id }, profile.availableSlots)
+        assertTrue(
+            profile.availableCapabilities.toSet().containsAll(
+                setOf("plugin.metadata", "plugin.storage", "plugin.themeTokens", "plugin.localComputation")
+            )
         )
+        assertEquals(PluginCapability.entries.map { it.id }.toSet(), profile.availableCapabilities.toSet())
 
         val validReport = PluginPackageValidator.validateEntries(buildValidEntries(), profile)
         assertTrue("Expected synthetic package valid: ${validReport.issues}", validReport.valid)
@@ -1262,7 +1271,7 @@ class PluginPlatformContractTest {
             }
         """.trimIndent().toByteArray(Charsets.UTF_8)
         val badDocJson = """{"schemaVersion":1,"variables":[],"nodes":[{"nodeId":"c1","type":"card","title":"Legacy","body":"Test","orderIndex":0}],"connections":[]}""".toByteArray(Charsets.UTF_8)
-        val badSums = """{"document.json":"${PluginCryptoAndPath.sha256Hex(badDocJson)}","manifest.json":"${PluginCryptoAndPath.sha256Hex(badManifestJson)}"}""".toByteArray(Charsets.UTF_8)
+        val badSums = """{"document.json":"${sha256(badDocJson)}","manifest.json":"${sha256(badManifestJson)}"}""".toByteArray(Charsets.UTF_8)
         val legacyRep = PluginPackageValidator.validateEntries(
             mapOf("manifest.json" to badManifestJson, "document.json" to badDocJson, "SHA256SUMS.json" to badSums)
         )
@@ -1857,7 +1866,7 @@ class PluginPlatformContractTest {
         }
     }
 
-    // 46. Phase 4 S1 HostCompatibilityProfile reflects discovered/removed lifecycle, Tier-2 hubs, & verificationState
+    // 46. Phase 4-7 S1 HostCompatibilityProfile reflects discovered/removed lifecycle, Tier-2 hubs, & verificationState
     @Test
     fun `46 context pack HOST_COMPATIBILITY_PROFILE reflects discovered removed and Phase 4 verificationState`() {
         val contextDir = File(resolveWorkspaceRoot(), "docs/plugin-context")
@@ -1866,10 +1875,10 @@ class PluginPlatformContractTest {
         assertTrue(json.contains("\"removed\""))
         assertTrue(json.contains("\"container\""))
         assertTrue(json.contains("\"navigate_route\""))
-        assertTrue(json.contains("PHASE_4_TIER2_BIG_HUBS_ON_DISK_BUILD_UNVERIFIED_IN_CONTAINER"))
+        assertTrue(json.contains("PHASE_7_TIER4_APPEARANCE_MEDIA_ON_DISK_BUILD_UNVERIFIED_IN_CONTAINER"))
     }
 
-    // 47. Phase 3a/4 S9.8 Completeness: Export Context includes all live registries, 19 sections, & availability honesty
+    // 47. Phase 3a/4-7 S9.8 Completeness: Export Context includes all live registries, 19 sections, & availability honesty
     @Test
     fun `47 export context includes all 19 sections live registries routes validation error codes and honest availability table`() {
         val profile = HostCompatibilityProfile()
@@ -1904,12 +1913,13 @@ class PluginPlatformContractTest {
         PluginAvailabilityRegistry.wantedFeatures.forEach { wf ->
             assertTrue("Missing wanted feature ${wf.feature}", md.contains(wf.feature))
         }
-        // Must mark Phases 4a-4d AVAILABLE (ON DISK) while keeping Phases 5-6 and localAiAssist NOT SUPPORTED / UNAVAILABLE
+        // Must mark Phases 4a-7 AVAILABLE (ON DISK) while keeping Tier 5 host-only and localAiAssist UNAVAILABLE_NEEDS_DECISION
         assertTrue(md.contains("HOST API REQUIRED / NOT CURRENTLY SUPPORTED"))
         assertTrue(md.contains("Phase 4a (Implemented On Disk)"))
+        assertTrue(md.contains("Phase 6 (Implemented On Disk)"))
+        assertTrue(md.contains("Phase 7a (Implemented On Disk)"))
+        assertTrue(md.contains("Tier 5 Native Only"))
         assertTrue(md.contains("UNAVAILABLE_NEEDS_DECISION"))
-        assertTrue(md.contains("NOT SUPPORTED (PLANNED Phase 5)"))
-        assertTrue(md.contains("NOT SUPPORTED (PLANNED Phase 6"))
     }
 
     // 48. Phase 3a S9.8 Examples: bundled Tier-1 example matches validatable runnable package
@@ -1925,15 +1935,16 @@ class PluginPlatformContractTest {
         entries.keys.forEach { rel ->
             assertTrue("Export Context Section 15 missing example file $rel", preview.markdownContent.contains("### File: `$rel`"))
         }
+        val validatedManifest = requireNotNull(valRep.manifest)
         val exec = PluginInterpreter.executeAction(
-            manifest = valRep.manifest!!,
-            document = valRep.document!!,
-            currentState = PluginInstanceState(valRep.manifest.pluginId, "inst_ex"),
-            approvedCapabilities = valRep.manifest.requestedCapabilities.toSet(),
+            manifest = validatedManifest,
+            document = requireNotNull(valRep.document),
+            currentState = PluginInstanceState(validatedManifest.pluginId, "inst_ex"),
+            approvedCapabilities = validatedManifest.requestedCapabilities.toSet(),
             nodeId = "form_checkin",
             formInputs = mapOf("state" to "calm", "note" to "Verified S9.8 example run"),
             context = PluginActionExecutionContext(
-                pluginId = valRep.manifest.pluginId,
+                pluginId = validatedManifest.pluginId,
                 installationId = "inst_ex",
                 schemaVersion = 1,
                 capabilityName = PluginCapability.PLUGIN_STORAGE.id,
@@ -2494,18 +2505,18 @@ class PluginPlatformContractTest {
         assertTrue(validCompat.accessibilityPassed)
         assertTrue(validCompat.nodeCount == 4 && validCompat.maxNodeCount == 100)
         assertTrue(validCompat.storageQuotaBytes == 65_536 && validCompat.packageQuotaBytes == 262_144)
-        assertTrue(validCompat.previewSupport.contains("UNAVAILABLE IN PREVIEW"))
+        assertTrue(validCompat.previewSupport.contains("Offline Studio Preview"))
         assertTrue(validCompat.nativeSupport.contains("approved.plugin.detail"))
 
         val unsafeDraft = baseDraft.copy(
             requestedCapabilities = baseDraft.requestedCapabilities + "host.read.today_summary",
-            routes = listOf(BuilderRouteDef("bad_r", "plugin://other.ns/x", "s", "home.card")),
+            routes = listOf(BuilderRouteDef("bad_r", "plugin://other.ns/x", "s", "unknown.host.overlay")),
             hostContributions = listOf(
                 BuilderHostContributionDecl(
-                    slotId = "home.card",
+                    slotId = "unknown.host.overlay",
                     label = "Home Projection",
                     requestedProjection = "TodaySummaryProjection",
-                    requestedCommand = "host.navigate.approved_slot"
+                    requestedCommand = "open_host_route"
                 )
             ),
             assets = listOf(BuilderAssetRef("assets/chime.mp3", "audio/mpeg", 1024)),
@@ -2520,7 +2531,7 @@ class PluginPlatformContractTest {
         assertFalse(unsafeCompat.accessibilityPassed)
         assertTrue(unsafeCompat.deniedCapabilities.contains("host.read.today_summary"))
         assertTrue(unsafeCompat.hostProjectionsRequested.contains("TodaySummaryProjection"))
-        assertTrue(unsafeCompat.hostCommandsRequested.contains("host.navigate.approved_slot"))
+        assertTrue(unsafeCompat.hostCommandsRequested.contains("open_host_route"))
         assertEquals(1024, unsafeCompat.assetBytes)
         assertTrue(unsafeCompat.blockingErrors.any { it.code == "UNSUPPORTED_SLOT" })
         assertTrue(unsafeCompat.blockingErrors.any { it.code == "UNSUPPORTED_HOST_CONTRIBUTION" })
@@ -2660,9 +2671,9 @@ class PluginPlatformContractTest {
         )
         assertTrue(md.contains("`container`"))
         assertTrue(md.contains("`navigate_route`"))
-        assertTrue(md.contains("## 18. Known Limitations and Changelog") && md.contains("Phase 3c") && md.contains("Phase 4"))
-        assertTrue(md.contains("NOT SUPPORTED (PLANNED Phase 5)"))
-        assertTrue(md.contains("NOT SUPPORTED (PLANNED Phase 6"))
+        assertTrue(md.contains("## 18. Known Limitations and Changelog") && md.contains("Phase 3c") && md.contains("Phase 4") && md.contains("Phase 6") && md.contains("Phase 7"))
+        assertTrue(md.contains("Tier 5 Native Only"))
+        assertTrue(md.contains("UNAVAILABLE_NEEDS_DECISION"))
     }
 
     // 65. Phase 4a Tier-2 Quotas vs Tier-1 Regression Rejection
@@ -3008,7 +3019,7 @@ class PluginPlatformContractTest {
             val synced = PluginVisualBuilderEngine.syncAuthoritativeDraftModel(tpl.draft)
             val compat = PluginVisualBuilderEngine.evaluateCompatibility(synced)
             assertTrue("Template ${tpl.title} compat failed: ${compat.blockingErrors}", compat.valid)
-            assertTrue("Template ${tpl.title} preview disclaimer missing", compat.previewSupport.contains("UNAVAILABLE IN PREVIEW"))
+            assertTrue("Template ${tpl.title} preview support missing", compat.previewSupport.contains("Offline Studio Preview"))
 
             val gates = PluginVisualBuilderEngine.evaluatePreExportGates(synced)
             assertTrue("Template ${tpl.title} gates failed: ${gates.gates.filter { !it.passed }}", gates.allPassed)
@@ -3016,11 +3027,11 @@ class PluginPlatformContractTest {
         }
     }
 
-    // 75. Phase 4 Context Pack Regeneration & Digest Consistency
+    // 75. Phase 4-7 Context Pack Regeneration & Digest Consistency
     @Test
     fun `75 context pack docs match live PluginContextPackGenerator and Phase 4 catalog`() {
         val generated = PluginContextPackGenerator.generateFilesMap()
-        assertTrue(generated["HOST_COMPATIBILITY_PROFILE.json"]!!.contains("PHASE_4_TIER2_BIG_HUBS_ON_DISK_BUILD_UNVERIFIED_IN_CONTAINER"))
+        assertTrue(generated["HOST_COMPATIBILITY_PROFILE.json"]!!.contains("PHASE_7_TIER4_APPEARANCE_MEDIA_ON_DISK_BUILD_UNVERIFIED_IN_CONTAINER"))
         assertTrue(generated["GRAPH_NODE_CATALOG.json"]!!.contains("distill_note"))
         assertTrue(generated["GRAPH_NODE_CATALOG.json"]!!.contains("wikilink_index"))
         assertTrue(generated["STORAGE_CONTRACT.md"]!!.contains("2097152"))
@@ -3097,8 +3108,8 @@ class PluginPlatformContractTest {
             document = doc,
             currentState = initialState,
             approvedCapabilities = granted,
-            nodeId = "wiki_sb_graph",
-            formInputs = mapOf("targetTitle" to "deep focus habit"),
+            nodeId = "wikilinks_notes",
+            formInputs = mapOf("create_title" to "deep focus habit"),
             context = PluginActionExecutionContext(
                 pluginId = manifest.pluginId,
                 installationId = "inst_sb_dup",
@@ -3109,7 +3120,7 @@ class PluginPlatformContractTest {
             )
         )
         assertEquals("duplicate", execDup.status)
-        assertEquals(1, execDup.updatedState.records["notes"]?.size)
+        assertEquals(1, execDup.nextState.records["notes"]?.size)
 
         // Archived match should allow creating a fresh active note cleanly
         val archivedState = initialState.copy(
@@ -3124,8 +3135,8 @@ class PluginPlatformContractTest {
             document = doc,
             currentState = archivedState,
             approvedCapabilities = granted,
-            nodeId = "wiki_sb_graph",
-            formInputs = mapOf("targetTitle" to "Deep Focus Habit"),
+            nodeId = "wikilinks_notes",
+            formInputs = mapOf("create_title" to "Deep Focus Habit"),
             context = PluginActionExecutionContext(
                 pluginId = manifest.pluginId,
                 installationId = "inst_sb_dup",
@@ -3136,7 +3147,7 @@ class PluginPlatformContractTest {
             )
         )
         assertEquals("applied", execArchived.status)
-        assertEquals(2, execArchived.updatedState.records["notes"]?.size)
+        assertEquals(2, execArchived.nextState.records["notes"]?.size)
     }
 
     // 78. Phase 2 IsolatedPluginStore Thread-Safety Under Concurrent Access
@@ -3782,13 +3793,14 @@ class PluginPlatformContractTest {
                 )
             )
             val entries = PluginVisualEditorEngine.compileDraftToEntries(draft)
-            val valRep = store.stageAndValidatePackage(entries)
+            val (_, valRep) = store.stageAndValidatePackage(entries)
             assertTrue("Phase 7 appearance package must validate: ${valRep.issues}", valRep.valid)
+            val validatedManifest = requireNotNull(valRep.manifest)
             store.activateStagedPlugin(
                 pluginId = draft.pluginId,
                 stagedVersion = "1.0.0",
                 stagedVersionCode = 1,
-                approvedCapabilities = valRep.manifest!!.requestedCapabilities
+                approvedCapabilities = validatedManifest.requestedCapabilities
             ).getOrThrow()
 
             val catalog = PluginAppearanceAndMediaEngine.discoverInstalledAppearanceCatalog(store)

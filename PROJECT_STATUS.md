@@ -6,9 +6,9 @@
 **Web & PWA Architecture:** React 19 / TypeScript / Vite / Tailwind CSS v4 (`Ink & Ember` palette)  
 **Native Android Architecture:** Pure Kotlin & Jetpack Compose in `native/` (Zero WebView, Zero Cordova/Capacitor in native builds)  
 **Database & Vault Versions:** Room `AppDatabase` v4, Portable JSON Vault `STORAGE_VERSION = 25`, Plugin Storage `cairn_plugins_v1`  
-**Active Milestone:** Plugin Platform Phases 1–7 Redo Complete on Web & Disk (`Host Contributions + Declarative Appearance & Media Packs`)  
-**Current Active Task:** Milestone 23 Verification Gates — Awaiting User Permission / CI for Native Gradle Build & Signed APK (`BLOCKED`)  
-**Date of Record:** 2026-12-10  
+**Active Milestone:** Plugin Platform Phases 0–8 Complete on Web & Disk (`Host Contributions + Declarative Appearance & Media Packs + Full Parity & 19-Section Fresh-AI Export`)  
+**Current Active Task:** Milestone 24 Partial Verification Complete in Sandbox (`208/208` Pure-Kotlin JVM Tests PASS) — Full AGP/Android SDK 36 Gradle, Robolectric (`10` suites), Signed APK & Physical Phone QA Gated on External `>= 8 GiB` CI  
+**Date of Record:** 2026-12-11  
 **Design Authority:** Ink & Ember (`#F6F5F2` paper, `#151515` ink, `#E4572E` ember; zero-pill discipline, 48dp minimum touch targets)  
 
 ---
@@ -17,7 +17,7 @@
 
 Cairn is a privacy-first, offline behavioral companion uniting habit automaticity, structured time-blocking, calisthenics progression, emotional resilience, spaced repetition, reflective journaling, and an isolated declarative plugin platform into a single cohesive architecture.
 
-All core operational systems, Time Blocking Slices 1 & 2, and Plugin Transformation Phases 1 through 7 (including Drag & Drop + Outline parity, 15-entry version history, crash recovery, Multi-Screen Route Manager, Tier-2 hubs, Tier-3 Safe Host Contributions & Command Broker, and Tier-4 Declarative Appearance & Media Extensions) are **COMPLETE on Web & `COMPLETE_ON_DISK` on Native**. Web unit/parity suites pass **`373/373` across `51` suites**, the asset reality audit passes **`23/23`**, and the alarm safety lock is **`7/7`**. Native APK compilation and physical device testing remain **`BLOCKED` / `NOT_RUN`** pending user-approved JDK 17 + Android SDK provisioning (`[D-001]`).
+All core operational systems, Time Blocking Slices 1 & 2, Native Ink & Ember UI Overhaul (Areas 1–3), and Plugin Transformation Phases 0 through 8 (including Drag & Drop + Outline parity, 15-entry version history, crash recovery, Multi-Screen Route Manager, Tier-2 hubs, Tier-3 Safe Host Contributions & Command Broker, Tier-4 Declarative Appearance & Media Extensions, Dark Mode WCAG AA + `2.0x` Scaling + Reduced Motion persistence, and 19-Section Fresh-AI Context Export) are **COMPLETE on Web & `JVM_VERIFIED` (`208/208` pure-Kotlin tests across `23` suites via OpenJDK 17 + `kotlinc 2.0.21`) / `COMPLETE_ON_DISK` (Compose UI) on Native**. Web unit/parity suites pass **`375/375` across `50` suites (`52` test files)**, the asset reality audit passes **`23/23`**, and the alarm safety lock is **`7/7`**. Full AGP/KSP/Android SDK 36 Gradle builds (`10` Android/Room/Robolectric/`BuildConfig` suites, Compose UI compilation, lint, APK signing) and physical phone QA remain **`BLOCKED` / `CI GATED`** because this `4,096 MiB / 0 swap` RAM-overlay container cannot provision external `>= 8 GiB` VMs or survive full AGP/KSP without OOM (`[D-001]`).
 
 ---
 
@@ -88,37 +88,16 @@ All core operational systems, Time Blocking Slices 1 & 2, and Plugin Transformat
 
 ## 3. Comprehensive Inventory: Steps & Phases Left to Do
 
-### A. Phase 5: Host Extension Surfaces & S13 UI Parity
-- [ ] **Phase 5a: Redacted Projections & Typed Host Command Broker**:
-  - Implement read-only non-sensitive summary projections: `TodaySummaryProjection` (open/done block counts, active habit count, current energy tier), `TimeBlockSummaryProjection` (next block title, start/end time, category).
-  - Implement typed host command broker for plugin actions (e.g., requesting to queue an uncommitted check-in suggestion) requiring explicit user confirmation and rate limiting.
-  - Strictly deny raw access to Room, Vault, PIN, Keystore, alarms, or personal note contents.
-- [ ] **Phase 5b: Contribution Registry & Error-Isolated Slots**:
-  - Implement host integration slots: `HOME_CARD`, `QUICK_ACTION`, `SYSTEMS_SPECIALIST_HUB`, `GROWTH_HUB`, `INSIGHTS_TOOL`, `TIME_BLOCK_COMPANION`, `SETTINGS_SECTION`, `SEARCH_PROVIDER`.
-  - Enforce per-slot memory and execution time budget caps.
-  - Implement isolated error fallback cards preventing plugin crashes from affecting host screen rendering.
-- [ ] **Phase 5c: Host Surface Parity (S13)**:
-  - Reconcile 4th bottom navigation tab title (`Growth` vs `Systems`) based on user decision `[D-005]`.
-  - Reconcile Home card section ordering and quick action grid layout.
-  - Align Insights radar axes (4 vs 5 axes).
-  - Review and align against S13 visual references if provided.
-
-### B. Phase 6: Visual/Audio Packs, Dials & Final Release Hardening
-- [ ] **6a: Theme Packs & Theme Editor**:
-  - Material 3 semantic token override bundles.
-  - WCAG contrast verification engine with automatic dark/light rollback on unreadable color combinations.
-- [ ] **6b: Font Packs & Font Editor**:
-  - Font bundle validator enforcing system scaling support and fallback font safety.
-- [ ] **6c: Animation Style Packs & Editor**:
-  - Motion presets enforcing `AccessibilityManager` reduced-motion overrides.
-- [ ] **6d: Offline Non-Alarm Audio Packs**:
-  - Bounded local audio playback broker for ambient focus sounds.
-  - Optional OS ringtone assignment (separate isolated native module requiring explicit user confirmation; alarm audio channels stay protected).
-- [ ] **6e: Watch / Dial Catalog Chooser**:
-  - Preview-only watch faces and radial app-dial layouts first; physical hardware sync gated on concrete wearable SDK.
-- [ ] **6f: Final Builder Workspaces & Release Hardening**:
-  - Complete all 10 visual builder workspaces: `Overview`, `Screen Layout`, `Flow Logic`, `Data Schema`, `Appearance`, `Permissions`, `Tests & Simulator`, `Export Context`, `Package Review`, `Conflicts & Rollback`.
-  - Execute full host regression test suite across all subsystems.
+### E. Phases 5–8: Host Extension Surfaces, Appearance Packs & Full Parity (`COMPLETE` Web / `COMPLETE_ON_DISK` Native)
+- [x] **Phase 5: Multi-Screen Route Manager & Tier-2 Visual Builder Tools** (`docs/PHASE_5_REPORT.md`):
+  - Route manager inside editor (`routes` array, screen switcher, safe route removal), `navigate_route` configurator, bounded `timer_countdown` (`1–30m` + non-alarm chime hook), `search_bar` debounce/reset, 9-step deterministic `distill_note` with explicit `"Deterministic Non-AI Extraction"` notice, and `wikilink_index`.
+- [x] **Phase 6: Safe Host Contributions, Redacted Projections & Confirmed Command Broker** (`docs/PHASE_6_REPORT.md`):
+  - `TodaySummaryProjection` and `TimeBlockSummaryProjection` with safe `{{host.*}}` interpolation and strict zero-leak guarantees for Room, Vault, PIN, Keystore, alarms, or personal notes.
+  - All 8 error-isolated host integration slots (`home.card`, `quick.action`, `growth.hub`, `systems.specialist_hub`, `insights.tool`, `time_block.companion`, `settings.section`, `search.provider`), federated local search, and slot-scoped `HostCommandBroker` (`3/60s` rate limit, explicit Approve/Decline UI).
+- [x] **Phase 7: Declarative Appearance, Motion, Non-Alarm Audio & Watch Dial Catalog** (`docs/PHASE_7_REPORT.md`):
+  - WCAG AA theme pack contrast auditor with auto-rollback to Ink & Ember Classic, allowlisted local fonts (`0.9x..2.0x`), `<=350ms` reduced-motion-safe animation presets, procedural `USAGE_MEDIA` mindfulness chimes + guarded ringtone catalog (alarms isolated), and preview-only watch dials (`PREVIEW_ONLY_NO_WEARABLE_SDK`).
+- [x] **Phase 8: Full Web & Native Parity, Accessibility, Process Recovery & Fresh-AI Export** (`docs/PHASE_8_REPORT.md`):
+  - 19-section Fresh-AI Markdown specification export (`cairn-ai-context_v3.5.0_<date>.md`, `ExportContextModal.tsx`, live redaction verification), Tier-4 CSS variable dominance across reloads & dark mode, `0.85f..2.0f` Native Compose font scale + `ThemePresets.kt` / `Theme.kt` / `MainActivity.kt` wiring, and `PluginPlatformContractTest.kt` `#90`.
 
 ### C. External Verification & CI Gates (Outside AI Studio Sandbox)
 - [ ] **External CI Build & Unit Tests (`[D-001]`)**:
@@ -134,7 +113,7 @@ All core operational systems, Time Blocking Slices 1 & 2, and Plugin Transformat
 
 | Item / Decision ID | Scope | Current Status | Description & Rationale |
 |---|---|---|---|
-| **`[D-001]` Native Gradle Toolchain** | Environment | `DEFERRED (CI / EXTERNAL)` | The AI Studio web container lacks OpenJDK 17, Android SDK 36, and Gradle. Running `:app:testDebugUnitTest`, `:app:lintDebug`, and `:app:assembleDebug` is deferred to CI or external workstation. |
+| **`[D-001]` Native Full Gradle Toolchain (`>= 8 GiB` RAM Required)** | Environment | `PARTIAL_JVM_DONE / CI GATED` | Chunked OpenJDK `17.0.21.1` + `kotlinc 2.0.21` compiled `33/34` `domain/*.kt` + `9/9` `plugins/*.kt` + `ui/theme/{Color,Type,ThemePresets}.kt` and passed `208/208` JUnit tests across `23` pure-Kotlin suites here. Full AGP/KSP + Android SDK 36 (`:app:testDebugUnitTest` incl. `10` Android/Room/Robolectric/`BuildConfig` suites, Compose screens, `:app:lintDebug`, `:app:assembleDebug`) exceeds `4,096 MiB / 0 swap` RAM-overlay limits and must run on `.github/workflows/native.yml` or an external `>= 8 GiB` host (container lacks `gh`/`gcloud`/`aws`/`ssh`/`docker`). |
 | **`[D-002]` Release APK Signing Keystore** | Security / Release | `BLOCKED / DEFERRED` | Permanent release keystore (`.local-signing/cairn-release.keystore`) is not mounted in the sandbox. Generating a fake key is strictly prohibited (`DEC-006`). Official release signing is deferred until the key is mounted. |
 | **`[D-003]` Missing S13 PDF Blueprint** | Design / Specs | `DEFERRED / UNKNOWN` | Zero `.pdf` files exist on disk, and `BLOOMPLUGIN_WHOLE_APP_PLATFORM_HANDOFF_FINAL.md` is absent. S13 UI alignment relies on in-tree specs until attachments are provided. |
 | **`[D-004]` Local AI Inference (`plugin.localAiAssist`)** | AI / Runtime | `DEFERRED / UNAVAILABLE` | Explicitly set to `UNAVAILABLE_NEEDS_DECISION`. Note distillation runs via 9 deterministic rule-based local steps with an explicit banner stating zero AI was used. Local LLM/GGUF/ONNX integration is deferred. |
@@ -155,12 +134,11 @@ All core operational systems, Time Blocking Slices 1 & 2, and Plugin Transformat
 
 | Verification Gate | Result | Command | Evidence |
 |---|---|---|---|
-| **Web Unit & Parity Tests** | **348 / 348 PASS** (47 suites) | `npm test` | All contract, Time Blocking, science, and plugin tests pass with 0 failures |
+| **Web Unit & Parity Tests** | **375 / 375 PASS** (`50` suites / `52` files) | `npm test` | All contract, Time Blocking, science, and Phase 1–8 plugin tests pass with 0 failures |
+| **Native Pure-Kotlin JVM 17 Suites** | **208 / 208 PASS** (`23` / `33` suites) | `kotlinc 2.0.21` + `JUnitCore` (`-Xmx512m`) | `87/87` `PluginPlatformContractTest` (`#01–#90`) + `121/121` domain/parity/alarm-policy/self-test suites |
+| **Expensive-Device Reality Audit** | **23 / 23 PASS** (`4` suites) | `npx tsx --test tests/audit/expensive-device-reality-audit.test.ts` | Asset bundle hygiene, bridge checks & reality audit pass with 0 failures |
 | **Alarm Lock Integrity** | **7 / 7 PASS** | `npm run verify:alarm-lock` | All 7 protected web/alarm files match baseline SHA-256 |
-| **Protected Native Files** | **21 / 21 PASS** | `sha256sum` audit | All 21 protected native Kotlin/Gradle files byte-identical to baseline |
-| **Plugin Alarm Grep Audit** | **0 Violations** | `grep -rnE 'AlarmManager...' native/.../plugins` | Zero AlarmManager, DirectBoot, or Service calls in plugin runtime |
+| **Native Static Kotlin Audit** | **135 / 135 PASS** | Python lexer + token grep | Zero unbalanced braces/strings, zero raw Color.White/Black/0x/FontWeight.Black outside theme/tests |
 | **TypeScript Compilation** | **0 Errors** | `npx tsc --noEmit` | Clean type-check across entire frontend codebase |
-| **Applet Compilation** | **Success** | `compile_applet` | Build succeeded - applet compiled cleanly |
-| **Applet Linting** | **Success** | `lint_applet` | Linting completed successfully with zero warnings/errors |
-| **Deterministic Sample Packages** | **100% Match** | `python3 scripts/generate_tier2_assets.py` | All 3 `.bloomplugin` packages verify with valid SHA256SUMS and 1980-01-01 timestamps |
-| **Context Pack Synchronization** | **15 / 15 Synced** | `PluginContextPackGenerator` audit | All 15 files in `docs/plugin-context/` match Phase 4 schemas and quotas |
+| **Production Build & Applet Checks** | **Success** | `npm run build`, `compile_applet`, `lint_applet` | Clean Vite + Workbox PWA build (`26` precache entries) & lint pass |
+| **Headless Browser Verification** | **PASS (`0` errors)** | `playwright-cli` (`1440x900` & `390x844`) | Zero console errors/warnings, `hOverflow: 0`, Ink & Ember surface & persistence verified |

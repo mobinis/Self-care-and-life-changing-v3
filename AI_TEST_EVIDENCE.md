@@ -1,14 +1,14 @@
 # AI Test Evidence — BloomQuest / Cairn
 
-Last Audited: 2026-12-11 (Phase 8 End-to-End Parity, Accessibility, Recovery & Fresh-AI Context Export Verification Pass)
+Last Audited: 2026-12-11 (Chunked OpenJDK 17 + `kotlinc 2.0.21` Native JVM Verification + Full Web/Parity Audit)
 
 ---
 
 ## 1. Environment Reality (Observed `2026-12-11`)
 
-- **Workspace:** `/app/applet` (`.git` absent; `native/local.properties` absent; recoverable baseline saved at `/tmp/cairn-checkpoints/cairn-phase8-baseline-2026-12-11.tar.gz`).
-- **Java / Android Toolchain:** **ABSENT** on current container (`command -v java javac gradle adb apksigner` -> `NONE_FOUND`; `NO_LOCAL_APK`). Intentionally **NOT installed** per user instruction (*"do not install JDK, Android SDK, Gradle, or adb unless I explicitly authorize it"*). All native Gradle/JVM/APK checks remain `BLOCKED` / `NOT_RUN`.
-- **Static Kotlin Integrity Verification:** Balanced braces (`{ == }`), Ink & Ember token compliance (`0` raw `Color.White`/`Color.Black`/`Color(0x`/`FontWeight.Black`), verified `CairnIcons.*` references, `storeLock`/`.tmp`/`renameTo`, `pluginIoDispatcher`, `savedStateHandle["selectedPluginId"]`, and Phase 5/6/7/8 UI + contract parity markers verified across `.kt` files. Note unused `native/app/src/main/java/com/selfcarehero/nativeapp/ui/components/PluginDeclarativeRenderer.kt` (`20K`, 0 imports) still sits on disk untouched.
+- **Workspace & Container Hardware:** `/app/applet` (`.git` absent; `native/local.properties` absent). Cloud Run sandbox has `4,096 MiB` RAM / `0` swap on an in-RAM `overlay` `/` filesystem (`~2,623 MiB` free) and NO external cloud/Git CLI tools (`gh`, `gcloud`, `aws`, `az`, `ssh`, `docker`, `podman` absent).
+- **Toolchain Installed (Per User Authorization):** Installed lightweight **OpenJDK `17.0.21.1`** (`openjdk-17-jdk-headless`) + **`kotlinc 2.0.21`** (`/opt/kotlin-cli`, `90 MiB`) + Maven Central JARs (`/tmp/kotlinc_deps`, `2.5 MiB`: `junit-4.13.2`, `hamcrest-core-1.3`, `kotlinx-serialization-{core,json}-jvm-1.7.3`, `kotlinx-coroutines-core-jvm-1.9.0`) inside safe `< 100 MiB` RAM-overlay bounds. Full Android SDK 36 + AGP + KSP Gradle daemon (`1.5 GiB+` disk cache + heap) still cannot run inside `4,096 MiB / 0 swap` without container OOM, and must execute on GitHub Actions (`.github/workflows/native.yml`) or an external `>= 8 GiB` host.
+- **Static Kotlin Integrity Verification:** Python lexical brace checker passed across all **`135/135` `.kt` files** (`0` unbalanced braces or unclosed strings), `0` raw `Color.White`/`Color.Black`/`Color(0x`/`FontWeight.Black` violations outside `ui/theme/` and test sources. Note unused `native/app/src/main/java/com/selfcarehero/nativeapp/ui/components/PluginDeclarativeRenderer.kt` (`19,635` B, 0 imports) sits untouched on disk.
 
 ---
 
@@ -16,14 +16,16 @@ Last Audited: 2026-12-11 (Phase 8 End-to-End Parity, Accessibility, Recovery & F
 
 | Command / Check | Scope | Result | Notes |
 |---|---|---|---|
+| `kotlinc 2.0.21` (`-Xplugin=kotlinx-serialization-compiler-plugin.jar`, stubbed `android.media.*` & theme UI types) | `33/34` `domain/*.kt` (excl. Android-Context `LocalCrashReporter.kt`), `9/9` `plugins/*.kt`, `ui/theme/{Color,Type,ThemePresets}.kt` | **`COMPILE PASS` (`0` errors)** | Verified zero Kotlin/serialization compile errors across Phases 1–8 domain, plugin & theme config modules |
+| `org.junit.runner.JUnitCore` (`PluginPlatformContractTest`, JVM 17, `CWD = native/app`) | Tests `#01–#90` (`87` `@Test` methods) | **`PASS` (`87 / 87`)** | Caught & fixed 4 compiler errors (`#35`, `#48`, `#77`, `#88`), 6 stale `docs/plugin-context/` files, and stale Phase 1–4 assertions (`#01`, `#46`, `#47`, `#59`, `#63`, `#74`, `#75`, `#77`) |
+| `org.junit.runner.JUnitCore` (`22` Domain, Time Blocking, Alarm Policy, Self-Test & Parity suites, JVM 17) | `WholeAppPolishContractTest`, `EncryptedBackupAndGrowthLabTest`, `DirectBootAlarmStoreTest`, `TodayAndNavigationParityTest`, `TimeBlockLifecycleParityTest`, `TimeBlocking*` (`4` suites), `DateTimeAndHorizonTest`, `LifeSystems*`, `Feynman*`, `MindMap*`, `ScienceEngines*`, `RelationshipAndAnalyticsTest`, `XpStreakAndSm2Test`, `CalendarGridAndShutdownSyncTest`, `Alarm*PolicyTest` (`3`), `MediaAndSoundPolicyTest`, `SelfTestEngineAndReportTest` | **`PASS` (`121 / 121`)** | `0` failures (`3.294s`) — **Total live JVM 17 verified: `208 / 208` across `23` suites** |
 | `npm run verify:alarm-lock` | 7 protected Web alarm/bridge/media files | **`PASS` (`7 / 7`)** | Exact baseline SHA-256 match |
 | `npx tsc --noEmit` | Web TypeScript typecheck | **`PASS` (`0` errors)** | Zero compilation errors across `src/` & `tests/` |
-| `npm test` | Full Web Node test suite (`51` suites) | **`PASS` (`379 / 379`)** | Includes `pluginPlatformParity.test.ts` (`8/8`), `pluginPhase2Phase3.test.ts` (`5/5`), `pluginPhase4.test.ts` (`4/4`), `pluginPhase5.test.ts` (`4/4`), `pluginPhase6Phase7.test.ts` (`6/6`), `pluginPhase8Parity.test.ts` (`5/5`), `0` failed, `0` skipped |
-| `npx tsx --test tests/audit/expensive-device-reality-audit.test.ts` | Claim vs Reality + Asset Bundle Hygiene (`4` suites) | **`FAIL` (`22 / 23`)** | Subtest `2.3` (`app/src/main/assets/web` ZIP bloat check) fails: `bloomquest-release.zip` (5.8M) and `downloads/` (12M) are still present on disk (retained without silent deletion; `22` other subtests pass) |
-| `compile_applet` & `lint_applet` | Production Vite build & lint | **`PASS`** | Clean Vite build & ESLint validation |
-| `playwright-cli` (`1440x900` & `390x844`) | Live Chromium behavioral audit on `http://localhost:3000`: 19-section Fresh-AI export spec preview & redaction banner, Theme Pack CSS variable dominance on `documentElement` + `body`, contrast auto-rollback, `2.00x` text scaling (`rootFontSize: 32px`), reduced-motion lock, post-reload theme/font/motion persistence in Dark Mode, and mobile `390x844` responsive layout | **`PASS` (`0` console errors / `0` warnings)** | Desktop `1440x900` + Mobile `390x844` (`scrollWidth === 390, innerWidth === 390, overflowPx === 0`) visually inspected via attached screenshots |
-| Native `:app:compileDebugKotlin` / `:app:testDebugUnitTest` (`#01–#90`) / `:app:lintDebug` / `:app:assembleDebug` / `:app:assembleRelease` | Native Kotlin, unit/Robolectric suites, lint, Debug & Signed Release APKs | **`BLOCKED` / `NOT_RUN`** | Missing JDK 17, Android SDK 36, Gradle, and `.local-signing/` keystore; prohibited from installing without permission |
-| Physical Device / Emulator / TalkBack / `GD1–GD20` | Real Android hardware & accessibility | **`NOT_RUN`** | Requires emulator or physical Android phone |
+| `npm test` | Full Web Node test suite (`52` files / `50` suites) | **`PASS` (`375 / 375`)** | Includes `pluginPlatformParity.test.ts` through `pluginPhase8Parity.test.ts` (`5/5`), `0` failed, `0` skipped |
+| `npx tsx --test tests/audit/expensive-device-reality-audit.test.ts` | Claim vs Reality + Asset Bundle Hygiene (`4` suites) | **`PASS` (`23 / 23`)** | Clean pass across all 4 audit suites; `app/src/main/assets/web/` contains no retained ZIP bloat |
+| `npm run build`, `compile_applet` & `lint_applet` | Production Vite + Workbox PWA build (`26` precache entries) & lint | **`PASS`** | Re-run cleanly after all Phase 8 & test/context updates |
+| `playwright-cli` (`1440x900` & `390x844`) | Live headless Chromium runtime audit on `http://localhost:3000` | **`PASS` (`0` errors / `0` warnings)** | `hOverflow: 0`, `bodyBg: rgb(246, 245, 242)` Ink & Ember paper |
+| Full AGP / Android SDK 36 (`10` Android/Room/Robolectric/`BuildConfig` suites, Compose UI screens, `:app:lintDebug`, `:app:assembleDebug` / `Release`) | `AdaptiveReminderAndAlarmMathTest`, `AlarmEventAndDiagnosticTest`, `AlarmInstanceStateMachineTest`, `DeviceProtectedAlarmStoreTest`, `PinSecurityBackupMigrationTest`, `Chunk3UiAndWidgetContractTest`, `PluginHostRobolectricTest`, `RoomMigrationContractTest`, `NativeIdentityContractTest`, `SkeletonSanityTest`, APK packaging & signing | **`BLOCKED` (CI / External `>= 8 GiB` Host)** | Sandbox `4 GiB / 0 swap` RAM-overlay OOMs at `:app:kspDebugKotlin`; zero remote cloud/Git CLI tools; `.local-signing/` keystore absent |
 | Physical Device / Emulator / TalkBack / `GD1–GD20` | Real Android hardware & accessibility | **`NOT_RUN`** | Requires emulator or physical Android phone |
 
 ---

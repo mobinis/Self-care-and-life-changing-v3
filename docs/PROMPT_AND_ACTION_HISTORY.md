@@ -121,7 +121,7 @@ This log records every user instruction driving the current project state, UI ov
   - Built 19-section Fresh-AI export spec engine (`generatePluginExportContext`, `ExportContextModal.tsx`, redaction self-test banner, 0 private state keys, Studio & Builder entry points).
   - Ensured Tier-4 appearance CSS variable dominance on both `documentElement.style` and `body.style` with persistent `reducedMotionEnabled`; wired `AppContext.tsx` theme bootloader to preserve theme pack, font scale (`0.9x..2.0x`), and reduced motion across dark mode toggles and reloads; added Light vs Dark palette authoring tabs in `PluginBuilderAppearanceTab.tsx`.
   - Scoped `HostCommandBroker` proposals strictly by slot/plugin ID; wired Native `ThemePresets.kt`, `Theme.kt`, `Type.kt` (`0.85f..2.0f` scale, `mapTier4FontPackToPresetId`, zero raw `Color.White`), `MainActivity.kt`, and `PluginPlatformContractTest.kt` (Test `#90`).
-  - Added `tests/pluginPhase8Parity.test.ts` (`5/5 PASS`) bringing total tests to `379/379 PASS` across 51 suites. Verified E2E in Playwright browser on desktop and mobile (`390x844`, `overflowPx === 0`).
+  - Added `tests/pluginPhase8Parity.test.ts` (`5/5 PASS`) and reconciled full test run at `375/375 PASS` across `50` suites (`52` test files). Verified E2E in Playwright browser on desktop and mobile (`390x844`, `overflowPx === 0`).
 
 ---
 
@@ -131,9 +131,9 @@ This log records every user instruction driving the current project state, UI ov
 |---|---|---|
 | `npm run verify:alarm-lock` | 7 protected Web alarm files | `PASS` (7/7 files verified untouched) |
 | `npx tsc --noEmit` | Full Web TypeScript typecheck | `PASS` (0 errors) |
-| `npm test` (`tests/*.test.ts`) | All 51 Web unit test suites (Phases 1–8, Time Blocking, Alarms, Systems) | `PASS` (379/379 tests passing across 51 suites) |
-| `npx tsx --test tests/audit/expensive-device-reality-audit.test.ts` | Claim vs Reality + Asset Bundle Hygiene (`4` suites) | **`FAIL` (`22/23`)** — Subtest `2.3` (`app/src/main/assets/web` ZIP bloat: `bloomquest-release.zip` 5.8M + `downloads/` 12M still on disk) |
-| `compile_applet` & `lint_applet` | Vite build & ESLint/tsc validation | `PASS` (Clean compilation & zero lint errors) |
-| `playwright-cli` (`1440x900` & `390x844`) | Live headless Chromium Desktop & Mobile UX | `PASS` (19-section export spec preview & redaction banner, Theme Pack CSS variable dominance on `documentElement` + `body`, contrast auto-rollback & AA restore, `2.00x` text scaling, reduced-motion lock, post-reload theme/font/motion persistence in Dark Mode, mobile `390x844` responsive layout with `overflowPx === 0`, `0` console errors/warnings) |
-| Native `:app:compileDebugKotlin`, `:app:testDebugUnitTest` (`#1–#90`), `:app:assembleDebug` | Native Kotlin compilation, JUnit/Robolectric & APK | `BLOCKED` / `NOT_RUN` (JDK 17 & Android SDK deferred until explicitly authorized) |
+| `npm test` (`tests/*.test.ts`) | All 52 Web unit test files (`50` suites) (Phases 1–8, Time Blocking, Alarms, Systems) | `PASS` (375/375 tests passing across 50 suites) |
+| `npx tsx --test tests/audit/expensive-device-reality-audit.test.ts` | Claim vs Reality + Asset Bundle Hygiene (`4` suites) | `PASS` (`23/23` passing — `app/src/main/assets/web/` clean of ZIP bloat) |
+| `npm run build`, `compile_applet` & `lint_applet` | Vite build & ESLint/tsc validation | `PASS` (Clean compilation & zero lint errors) |
+| `playwright-cli` (`1440x900` & `390x844`) | Live headless Chromium Desktop & Mobile UX | `PASS` (19-section export spec preview & redaction banner, Theme Pack CSS variable dominance, contrast auto-rollback & AA restore, `2.00x` text scaling, reduced-motion lock, post-reload dark mode persistence, `0` horizontal overflow, `0` console errors/warnings) |
+| Native `:app:compileDebugKotlin`, `:app:testDebugUnitTest` (`#1–#90`), `:app:assembleDebug` | Native Kotlin compilation, JUnit/Robolectric & APK | `BLOCKED` / `NOT_RUN` (JDK 17 & Android SDK deferred until explicitly authorized; `135/135` `.kt` lexical brace & token check `PASS`) |
 

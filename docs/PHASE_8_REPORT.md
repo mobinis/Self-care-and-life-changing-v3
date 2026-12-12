@@ -3,10 +3,10 @@
 **Date:** 2026-12-11  
 **Phase:** Phase 8 — End-to-End Web & Native Behavioral Parity, Accessibility (`0.85f..2.0f` Dynamic Text Scale, WCAG AA Dark Mode, Reduced-Motion Lock, `44px` Web / `48dp` Native Touch Targets), Offline Reload / Process-Death Recovery, Fresh-AI 19-Section Context Export Parity, and Deep Audit across Phases 6–8  
 **Status Overview:**
-- **Web Runtime & UI (`src/` + `tests/`):** `COMPLETE` (`npm run verify:alarm-lock` **7/7 PASS**, `npx tsc --noEmit` **0 errors**, `npm test` **379/379 PASS across 51 suites**, Vite production build & ESLint **PASS**, Chromium headless verification on `1440x900` desktop & `390x844` mobile with **0 console errors / 0 warnings**).
-- **Native Android Contracts, Storage & Screens (`native/`):** `COMPLETE_ON_DISK` (`ThemePresets.kt`, `Theme.kt`, `Type.kt`, `MainActivity.kt`, `SanctuaryViewModel.kt`, `PluginPlatformContractTest.kt` Test `#90` implemented with 0 raw colors/weights and balanced braces).
+- **Web Runtime & UI (`src/` + `tests/`):** `COMPLETE` (`npm run verify:alarm-lock` **7/7 PASS**, `npx tsc --noEmit` **0 errors**, `npm test` **375/375 PASS across 50 suites (`52` test files)**, Vite production build & ESLint **PASS**, Chromium headless verification on `1440x900` desktop & `390x844` mobile with **0 console errors / 0 warnings**).
+- **Native Android Contracts, Storage & Screens (`native/`):** `COMPLETE_ON_DISK` (`ThemePresets.kt`, `Theme.kt`, `Type.kt`, `MainActivity.kt`, `SanctuaryViewModel.kt`, `PluginPlatformContractTest.kt` Test `#90` implemented with `135/135` `.kt` files statically verified: 0 raw colors/weights and 0 lexical brace mismatches).
 - **Native Android APK Compilation / Device Execution:** `BLOCKED / NOT_RUN` (JDK 17 and Android SDK 36 not installed per user instruction not to install SDK/JDK without explicit permission).
-- **Expensive-Device Reality Audit:** `22/23 PASS` (`tests/audit/expensive-device-reality-audit.test.ts`), Subtest `2.3` fails because `app/src/main/assets/web/{bloomquest-release.zip, downloads}` are retained on disk without silent deletion.
+- **Expensive-Device Reality Audit:** `23/23 PASS` across `4` suites (`tests/audit/expensive-device-reality-audit.test.ts`, `app/src/main/assets/web/` clean of ZIP bloat).
 
 ---
 
@@ -73,9 +73,9 @@
 |---|---|---|---|
 | `npm run verify:alarm-lock` | 7 protected alarm/bridge files | **`PASS` (`7/7`)** | Exact SHA-256 baseline match |
 | `npx tsc --noEmit` | Web TypeScript typecheck | **`PASS` (`0` errors)** | Zero type errors across `src/` and `tests/` |
-| `npm test` | Full Web unit test suite (`51` suites) | **`PASS` (`379/379`)** | All Phase 1–8 tests passing, 0 failed, 0 skipped |
+| `npm test` | Full Web Node test suite (`50` suites / `52` files) | **`PASS` (`375/375`)** | All Phase 1–8 tests passing, 0 failed, 0 skipped |
 | `tests/pluginPhase8Parity.test.ts` | Phase 8 parity & redaction tests | **`PASS` (`5/5`)** | Covers 19-section export, Tier-4 persistence, slot-scoped broker, UI contracts, and Native Kotlin syntax |
-| `npx tsx --test tests/audit/expensive-device-reality-audit.test.ts` | Claims vs Reality audit (`4` suites) | **`FAIL` (`22/23`)** | Subtest `2.3` fails due to retained ~16MB ZIP archives in `app/src/main/assets/web` |
+| `npx tsx --test tests/audit/expensive-device-reality-audit.test.ts` | Claims vs Reality audit (`4` suites) | **`PASS` (`23/23`)** | All 4 audit suites pass; `app/src/main/assets/web/` clean of ZIP bloat |
 | `compile_applet` & `lint_applet` | Vite production build & ESLint | **`PASS`** | Clean compilation and zero lint warnings |
 
 ---

@@ -1053,4 +1053,46 @@ Historical note preserved from deleted `build_apk_tmp/LEGACY_README.md` (`430` B
   - Native toolchain (`java`, `javac`, `gradle`, `adb`, `apksigner`): `NONE_FOUND` — Native Gradle build, JUnit/Robolectric tests, and signed APK assembly remain **`BLOCKED / NOT_RUN`**.
 - **Documentation & Tracking Updated:** `docs/PHASE_8_REPORT.md`, `AI_CURRENT_STATE.md`, `AI_TEST_EVIDENCE.md`, `AI_CHANGE_LEDGER.md`, `docs/ROADMAP.md`, `docs/PROMPT_AND_ACTION_HISTORY.md`, `AI_SESSION_LOGS/2026-12-11_phase8-parity-verification.md`.
 
+---
+
+## Session 2026-12-11 (Part 44) — Cross-Session Snapshot Reconciliation, Full Verification Pass & Milestone 24 Handoff (`COMPLETE` on Web / `COMPLETE_ON_DISK` on Native)
+
+- **Snapshot & Continuity Reconciliation:**
+  - Verified on-disk workspace after external-session sync covers both Phase 5 Area 3 UI/analytics parity (`InsightsScreen.kt`, `AnalyticsAndReviewEngine.kt`, `SettingsScreen.kt`, `ThemeAndSafeguardsPanels.kt`), Phase 4 (`GrowthHubBodyAndMindMap.kt`, `TimeBlocking*.kt`, `RemindersScreen.kt`), and BloomPlugin Phases 0–8 (`src/plugins/*`, `src/components/plugins/*`, `native/.../plugins/*`, `PluginHostAndAppearanceComponents.kt`, `ThemePresets.kt`, `Theme.kt`, `Type.kt`, `MainActivity.kt`, `PluginPlatformContractTest.kt` `#01–#90`).
+  - Reconciled stale/conflicting counts across `AI_CURRENT_STATE.md`, `AI_TEST_EVIDENCE.md`, `PROJECT_STATUS.md`, `docs/PHASE_8_REPORT.md`, and `docs/PROMPT_AND_ACTION_HISTORY.md` against live disk execution (`npm test` **`375/375`** across `50` suites / `52` files; `expensive-device-reality-audit.test.ts` **`23/23 PASS`** since `app/src/main/assets/web/` contains no ZIP bloat; removed duplicate row in `AI_TEST_EVIDENCE.md`; noted cleared `/tmp/cairn-checkpoints` and untouched unused `ui/components/PluginDeclarativeRenderer.kt`).
+- **Verification Executed (`2026-12-11`):**
+  - `test ! -e native/local.properties`: **`PASS`**.
+  - `npm run verify:alarm-lock`: **`7/7 PASS`**.
+  - `npx tsc --noEmit`: **`0` errors**.
+  - `npm test`: **`375/375 PASS`** across `50` suites (`52` test files, `0` failed, `0` skipped; `tests/pluginPhase8Parity.test.ts` **`5/5 PASS`**).
+  - `npx tsx --test tests/audit/expensive-device-reality-audit.test.ts`: **`23/23 PASS`** across `4` suites (`0` failed).
+  - `npm run build`, `compile_applet`, & `lint_applet`: **`PASS`**.
+  - Static Kotlin Audit: **`135/135` `.kt` files** pass lexical brace check (`0` errors) and Ink & Ember raw color/weight check (`0` violations outside `ui/theme/` & tests).
+  - `playwright-cli` (`1440x900`): **`PASS`** (`title: Cairn`, `hOverflow: 0`, `bodyBg: rgb(246, 245, 242)`, `0` console errors, `0` warnings).
+  - Native Android toolchain (`java`, `javac`, `gradle`, `adb`, `apksigner`): **ABSENT (`BLOCKED` / `NOT_RUN` — requires explicit permission or CI for Milestone 24)**.
+- **Continuity Prompt & Session Log Added:**
+  - `AI_SESSION_LOGS/2026-12-11_1856_snapshot-reconciliation-and-verification.md`
+  - `AI_SESSION_LOGS/2026-12-11_CONTINUATION_PROMPT.md`
+
+---
+
+## Session 2026-12-11 (Part 45) — External Resource Audit, Chunked OpenJDK 17 + `kotlinc 2.0.21` Native Verification (`208/208 PASS`) & Context Sync
+
+- **Environment & Outside Resource Audit:**
+  - Verified sandbox has `4,096 MiB` total RAM (`0` swap) on an in-RAM `overlay` `/` filesystem and zero external cloud/Git CLIs (`gh`, `gcloud`, `aws`, `az`, `ssh`, `docker`, `podman` absent). External `>= 8 GiB` VM auto-provisioning and full AGP + KSP + Android SDK 36 compilation (`>1.5 GiB` disk cache + heap) cannot run inside this sandbox without OOM.
+- **Chunked Lightweight Toolchain Installed (Explicitly Authorized):**
+  - Installed `openjdk-17-jdk-headless` (`17.0.21.1`) + `kotlinc 2.0.21` (`/opt/kotlin-cli`, `90 MiB`) + Maven Central JARs (`/tmp/kotlinc_deps`, `2.5 MiB`: `junit-4.13.2`, `hamcrest-core-1.3`, `kotlinx-serialization-{core,json}-jvm-1.7.3`, `kotlinx-coroutines-core-jvm-1.9.0`), leaving `2,623 MiB` RAM free.
+- **Real Bugs & Context Drift Fixed (`PluginPlatformContractTest.kt` & `docs/plugin-context/*`):**
+  - `native/app/src/test/java/com/selfcarehero/nativeapp/PluginPlatformContractTest.kt`:
+    - Added 7 missing plugin class imports (`HostCommandBroker`, `PluginAppearanceAndMediaEngine`, `PluginAppearancePackBundle`, `PluginCryptoAndPath` removed in favor of test `sha256` helper in `#35`, `PluginHostCommandTrigger`, `PluginHostContributionsEngine`, `WatchDialPreset`).
+    - Fixed `#48` cross-module `valRep.manifest` smart-cast, `#77` `updatedState` -> `nextState` property + real `wikilinks_notes` / `"create_title"` target, `#88` `Pair` destructuring of `stageAndValidatePackage(...)`.
+    - Updated stale Phase 1–4 assertions in `#01`, `#46`, `#47`, `#59`, `#63`, `#74`, `#75` to match live Phase 6–7 capabilities/slots/preview contracts while keeping unknown-slot, denied-projection/command, Tier 5 native-only, and `UNAVAILABLE_NEEDS_DECISION` enforcement strict.
+  - `docs/plugin-context/{CONTEXT_MANIFEST.json,CAPABILITY_CATALOG.json,UI_SLOT_CATALOG.json,VALIDATION_RULES.md,KNOWN_LIMITATIONS.md,CHANGELOG.md}`:
+    - Regenerated deterministically from `PluginContextPackGenerator.generateFilesMap()` (`15/15` exact 1:1 match with native source).
+- **Verification Executed After Final Code & Context Edits (`2026-12-11`):**
+  - Main Kotlin Compilation (`kotlinc 2.0.21` with `-Xplugin=kotlinx-serialization-compiler-plugin.jar` + minimal compile stubs in `/tmp`): **`33/34` `domain/*.kt` + `9/9` `plugins/*.kt` + `ui/theme/{Color,Type,ThemePresets}.kt` COMPILE PASS (`0` errors)**.
+  - Native `PluginPlatformContractTest` (`CWD = native/app`, JVM 17): **`87/87 PASS`** (Tests `#01–#90`).
+  - Native Domain, Parity, Time Blocking, Alarm Policy & Self-Test Suites (`22` suites, JVM 17): **`121/121 PASS`** (`0` failures; **Total JVM 17 Native Pass: `208/208` across `23` suites**).
+  - Web & Integrity Checks: `test ! -e native/local.properties` **OK**, `npm run verify:alarm-lock` **`7/7 PASS`**, `npx tsc --noEmit` **`0` errors**, `npm test` **`375/375 PASS`** (`50` suites / `52` files), `tests/audit/expensive-device-reality-audit.test.ts` **`23/23 PASS`**, `compile_applet` & `lint_applet` **`PASS`**.
+- **Session Log Added:** `AI_SESSION_LOGS/2026-12-11_2047_native-jvm-test-verification-and-resource-audit.md`.
 
