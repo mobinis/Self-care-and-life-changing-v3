@@ -39,3 +39,21 @@ Rule: Never convert `BLOCKED`, `UNKNOWN`, `REPORTED`, or `NEEDS DECISION` into `
 - Vault JSON `STORAGE_VERSION = 25`.
 - All 7 Web alarm-lock files (`npm run verify:alarm-lock` -> `7/7` PASS).
 - All 21 protected native files (`native/.../alarms/*`, `data/*`, `schemas/*`, `AndroidManifest.xml`).
+
+---
+
+## 4. Whole-App Native Overhaul Ledger (`2026-12-13 UTC`)
+
+### Resolved (Statically Verified; Native Build `BLOCKED`)
+- **`DEF-NAT-005`:** Offline Copilot briefing routing ignored `suggestedActionType` (`urge_surf`, `log_habit`, `review_sm2`, `create_time_block`) in `MainActivity.kt` -> extracted unit-testable `CopilotRoutingEngine` in `CopilotRoutingAndBreathEngine.kt`.
+- **`DEF-NAT-006`:** Breath Pacer awarded fake `+10 XP` toast without persisting `EventRecord` + duplicate dialog on `TodayScreen.kt` -> unified via `SanctuaryViewModel.completeBreathPacerSession()` and `BreathSessionEngine`.
+- **`DEF-NAT-007`:** `InsightsScreen.kt` did not enforce `lockReviews` PIN lock, and `ThemeAndSafeguardsPanels.kt` defaulted toggle to `true` -> gated `InsightsScreen` behind `PinLockGateScreen` and aligned default to `false`.
+- **`DEF-NAT-008`:** `RemindersScreen.kt` Quick Alerts lacked a dedicated Active/Pause toggle -> added `toggleQuickAlertActive()` + separated Hard Alarm mode chip.
+- **`DEF-NAT-009`:** `SanctuaryViewModel.performFactoryReset()` left `cloud_ai_hub_json` stale -> cleared all 3 companion keys and reset in-memory Cloud AI state.
+- **`DEF-NAT-010`:** Deleted dead 420-line duplicate `ui/components/PluginDeclarativeRenderer.kt`.
+- **`DEF-NAT-011`:** Grouped Growth Hub navigation cleanly, stripped academic author citations/developer jargon across 7 screens, and added `verticalScroll`+`imePadding` to remaining modal dialogs.
+
+### Approval-Gated Decisions Remaining (`NEEDS DECISION`)
+1. `AndroidManifest.xml` (`android.permission.INTERNET`) for optional external Cloud AI Hub connectivity.
+2. Room/`BackupEngine` schema v5 unification to export `journal_hub_json`, `video_progress_json`, and `cloud_ai_hub_json` inside `.scb`/`.json` backups.
+3. Removal of stray duplicate files under `app/applet/`.

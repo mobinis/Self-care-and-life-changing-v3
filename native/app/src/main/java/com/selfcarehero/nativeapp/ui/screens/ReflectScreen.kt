@@ -896,7 +896,7 @@ fun ReflectScreen(
             "reviews" -> {
                 item {
                     val weeklyDue = remember(appState) { AnalyticsAndReviewEngine.isReviewDue(appState, "weekly") }
-                    SanctuarySectionCard(title = "WEEKLY & MONTHLY SYNTHESIS WIZARD") {
+                    SanctuarySectionCard(title = "WEEKLY & MONTHLY REVIEW") {
                         Text(
                             weeklyDue.title,
                             style = MaterialTheme.typography.bodyMedium,
@@ -1248,7 +1248,11 @@ fun ReflectScreen(
                 tonalElevation = 0.dp
             ) {
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(18.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .imePadding()
+                        .verticalScroll(rememberScrollState())
+                        .padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(

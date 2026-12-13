@@ -1551,7 +1551,11 @@ data class AppState(
     val timeBlockingAutoBufferEnabled: Boolean? = null,
     val activeTimeBlockTimer: ActiveTimeBlockTimerSession? = null,
     // Feynman Active Retrieval Studio attempts (backward-compatible optional field)
-    val recallAttempts: List<RecallAttempt>? = null
+    val recallAttempts: List<RecallAttempt>? = null,
+    // Unified companion stores (backward-compatible optional fields; Room stays v4)
+    val journalCompanionStore: JournalCompanionStoreSnapshot? = null,
+    val videoProgressStore: VideoProgressStoreSnapshot? = null,
+    val cloudAiSessionBackup: CloudAiHubSessionState? = null
 )
 
 @Serializable

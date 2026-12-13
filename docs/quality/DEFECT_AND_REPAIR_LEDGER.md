@@ -36,3 +36,17 @@
 - **Issue:** Users configuring custom AI platform endpoints could supply internal IP addresses (e.g., `http://169.254.169.254/latest/meta-data/` or `http://10.0.0.1`), exposing local services to Server-Side Request Forgery.
 - **Fix:** Introduced `isPrivateOrReservedHostname` across Node server, Web client, and Kotlin domain engines. Disallows loopback (127.0.0.0/8, ::1, localhost), private networks (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16), link-local (169.254.0.0/16), CGNAT (100.64.0.0/10), IPv6 ULA (fc00::/7), and cloud metadata endpoints (`metadata.google.internal`).
 - **Verification:** Unit tested in `tests/audit/quality-fixes-regression.test.ts` and `CloudAiHubEngineTest.kt`.
+
+---
+
+## 3. Whole-App Native Android Overhaul Repairs (`2026-12-13 UTC`)
+
+| Defect ID | Severity | Scope | Title / Symptom | Status | Resolution / Evidence |
+|---|---|---|---|---|---|
+| **DEF-NAT-005** | HIGH | Native Android | Offline Copilot briefing misrouted urge/habit/recall actions to `REFLECT` | **FIXED (Static)** | Extracted `CopilotRoutingEngine.resolveBriefingDestination()` in `CopilotRoutingAndBreathEngine.kt` and wired `MainActivity.kt`. Covered by `WholeAppOverhaulAndRoutingTest.kt`. |
+| **DEF-NAT-006** | HIGH | Native Android | Breath Pacer showed fake `+10 XP` toast and duplicated `TodayModals.BreathPacerDialog` | **FIXED (Static)** | Added `BreathSessionEngine` + `SanctuaryViewModel.completeBreathPacerSession()`, removed `TodayScreen.kt` duplicate dialog. |
+| **DEF-NAT-007** | HIGH | Native Android | `InsightsScreen.kt` ignored `lockReviews` PIN gate; toggle defaulted `true` | **FIXED (Static)** | Added `PinLockGateScreen` guard on `InsightsScreen.kt` when `lockReviews == true`; aligned `ThemeAndSafeguardsPanels.kt` default to `false`. |
+| **DEF-NAT-008** | MEDIUM | Native Android | Quick Alert card had `"Alarm"` toggle on delivery mode and no Pause switch | **FIXED (Static)** | Added `toggleQuickAlertActive()` in `SanctuaryViewModel.kt` + explicit Active/Paused switch and Hard Alarm chip in `RemindersScreen.kt`. |
+| **DEF-NAT-009** | MEDIUM | Native Android | `performFactoryReset()` left `cloud_ai_hub_json` unreset | **FIXED (Static)** | Cleared `CompanionStorageContract.KEY_CLOUD_AI_HUB` + reset `_cloudAiSession`/`_cloudCatalog` in `SanctuaryViewModel.kt`. Full `.scb` companion export remains approval-gated (`AppDatabase.kt` / `BackupEngine`). |
+| **DEF-NAT-010** | LOW | Native Android | Dead 420-line duplicate `ui/components/PluginDeclarativeRenderer.kt` | **FIXED (Static)** | Deleted dead file; canonical `ui/screens/PluginsScreens.kt:1106` preserved. |
+| **DEF-NAT-011** | MEDIUM | Native UX / IA | Growth Hub buried behind `"Specialist Hubs (12)"`, academic citations, and unscrollable small dialogs | **FIXED (Static)** | Grouped Growth Hub navigation into 4 plain-language sections, replaced academic/jargon strings across 7 files, added `.verticalScroll`+`.imePadding()` to compact dialogs, clarified offline boundary in `CloudAiHubDialogContent.kt`. |

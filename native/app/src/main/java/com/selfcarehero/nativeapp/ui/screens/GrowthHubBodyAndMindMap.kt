@@ -147,7 +147,7 @@ fun CalisthenicsWorkoutHubSection(
     }
 
     SanctuarySectionCard(
-        title = "CALISTHENICS & PHYSICAL STUDIO",
+        title = "BODYWEIGHT WORKOUTS & STRENGTH",
         actionLabel = "Quick Start",
         onAction = { activeTemplateForPlayer = null; showPlayer = true }
     ) {
@@ -220,7 +220,7 @@ fun CalisthenicsWorkoutHubSection(
                         workoutTab = "exercises"
                     }
                 )
-                Text("MUSCLE STIMULUS ZONES (SCHOENFELD 2017)", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = style.text2)
+                Text("WEEKLY MUSCLE TRAINING BALANCE", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = style.text2)
                 val primaryColor = style.ember
                 val passColor = style.ok
                 val warnColor = if (style.isDark) InkEmberDarkWarn else CairnStatusWarn
@@ -1094,7 +1094,7 @@ private fun InteractiveCalisthenicsBodyMapSection(
                         CairnTagBadge(text = "7-Day Volume")
                     }
                     Text(
-                        text = "Tracks 7-day working sets per muscle group (Schoenfeld 2017; WHO 2020)",
+                        text = "Tracks how many hard sets each muscle group got over the last 7 days",
                         style = MaterialTheme.typography.labelSmall,
                         color = style.text2
                     )

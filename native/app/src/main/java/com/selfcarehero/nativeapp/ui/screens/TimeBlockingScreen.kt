@@ -1126,7 +1126,7 @@ private fun GoogleCalendarGridCompose(
 
     CairnCard(contentPadding = PaddingValues(12.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("24H TIME GRID (SECONDARY)", style = CairnSectionKicker, color = style.text2)
+            Text("FULL-DAY SCHEDULE", style = CairnSectionKicker, color = style.text2)
             Text("${layoutBlocks.size} blocks · Tap slot to add", style = MaterialTheme.typography.labelSmall, color = style.text2)
         }
 

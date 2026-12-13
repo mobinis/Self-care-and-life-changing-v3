@@ -805,7 +805,7 @@ fun DataSafeguardsPanel(
     var lockApp by remember(appState.lockAppLaunch) { mutableStateOf(appState.lockAppLaunch) }
     var lockJournal by remember(appState.lockJournal) { mutableStateOf(appState.lockJournal) }
     var lockUrges by remember(appState.lockUrges) { mutableStateOf(appState.lockUrges) }
-    var lockReviews by remember(appState.lockReviews) { mutableStateOf(appState.lockReviews ?: true) }
+    var lockReviews by remember(appState.lockReviews) { mutableStateOf(appState.lockReviews ?: false) }
     val biometricHardwareAvailable = remember(context) { BiometricAuthHelper.canAuthenticate(context) }
     val prefs by viewModel.prefs.collectAsState()
     var biometricEnabled by remember(appState.biometricUnlockEnabled, prefs.biometricUnlockEnabled) {

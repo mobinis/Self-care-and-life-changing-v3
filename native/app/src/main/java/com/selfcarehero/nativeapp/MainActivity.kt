@@ -55,6 +55,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.selfcarehero.nativeapp.domain.CopilotBriefingTarget
+import com.selfcarehero.nativeapp.domain.CopilotRoutingEngine
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.LocalCrashReporter
 import com.selfcarehero.nativeapp.domain.PinLockoutState
@@ -471,7 +473,8 @@ private fun SanctuaryAppRoot(
                         ) {
                             InsightsScreen(
                                 viewModel = viewModel,
-                                onNavigate = { route -> navigateTo(route) }
+                                onNavigate = { route -> navigateTo(route) },
+                                onBack = { handleBack() }
                             )
                         }
                     }
@@ -563,7 +566,7 @@ private fun SanctuaryAppRoot(
         if (showBreathPacer) {
             BreathPacerModal(
                 onDismiss = { viewModel.setBreathPacerOpen(false) },
-                onCompletedCycle = { viewModel.showToast("Calm restored (+10 XP)") }
+                onCompletedCycle = { viewModel.completeBreathPacerSession() }
             )
         }
 
@@ -629,10 +632,12 @@ private fun SanctuaryAppRoot(
                 onDismiss = { viewModel.setCopilotOpen(false) },
                 onSendPrompt = { prompt -> viewModel.appendCopilotChat(prompt) },
                 onTriggerBriefingAction = { rec ->
-                    when {
-                        rec.suggestedActionLabel.contains("MVD", ignoreCase = true) -> viewModel.toggleMvdMode()
-                        rec.suggestedActionLabel.contains("Time", ignoreCase = true) -> navigateTo(SanctuaryRoute.TIME_BLOCK)
-                        else -> navigateTo(SanctuaryRoute.REFLECT)
+                    when (CopilotRoutingEngine.resolveBriefingDestination(rec).target) {
+                        CopilotBriefingTarget.BREATH_PACER -> viewModel.setBreathPacerOpen(true)
+                        CopilotBriefingTarget.TODAY -> navigateTo(SanctuaryRoute.TODAY)
+                        CopilotBriefingTarget.GROWTH_RECALL -> navigateTo(SanctuaryRoute.GROWTH, GrowthHub.RECALL)
+                        CopilotBriefingTarget.TIME_BLOCK -> navigateTo(SanctuaryRoute.TIME_BLOCK)
+                        CopilotBriefingTarget.REFLECT -> navigateTo(SanctuaryRoute.REFLECT)
                     }
                 }
             )

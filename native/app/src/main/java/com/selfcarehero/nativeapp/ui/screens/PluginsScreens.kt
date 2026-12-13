@@ -4297,7 +4297,14 @@ fun PluginVisualEditorScreen(
                 border = BorderStroke(1.dp, style.danger.copy(alpha = 0.65f)),
                 tonalElevation = 0.dp
             ) {
-                Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .imePadding()
+                        .verticalScroll(rememberScrollState())
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     Text(
                         text = "Confirm Delete: ${impact.nodeTitle}",
                         style = MaterialTheme.typography.titleSmall,

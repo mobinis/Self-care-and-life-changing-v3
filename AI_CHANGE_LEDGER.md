@@ -1238,3 +1238,19 @@ Historical note preserved from deleted `build_apk_tmp/LEGACY_README.md` (`430` B
 - `npm test`: 461/461 PASSED across 57 suites.
 - `scripts/validate-quality-catalog.mjs`: 1,450 checks validated.
 - Quality Deliverables: 11 comprehensive reports written in `docs/quality/`.
+
+---
+
+## Session 2026-12-13 UTC — Whole-App Native Android Diagnosis & Overhaul
+
+- **Diagnosis & Plan:** `/docs/quality/WHOLE_APP_NATIVE_DIAGNOSIS_AND_OVERHAUL_PLAN_2026-12-13.md`
+- **New Domain Engine:** `native/app/src/main/java/com/selfcarehero/nativeapp/domain/CopilotRoutingAndBreathEngine.kt`
+- **New JUnit Suite:** `native/app/src/test/java/com/selfcarehero/nativeapp/WholeAppOverhaulAndRoutingTest.kt`
+- **Dead Code Deleted:** `native/app/src/main/java/com/selfcarehero/nativeapp/ui/components/PluginDeclarativeRenderer.kt` (`0` callers; canonical `ui/screens/PluginsScreens.kt:1106`)
+- **Non-Protected Kotlin Fixes:**
+  - `SanctuaryViewModel.kt`, `MainActivity.kt`, `TodayScreen.kt`: unified Breath Pacer modal with persisted `+10 XP` `EventRecord`s, wired deterministic `CopilotRoutingEngine.resolveBriefingDestination`, cleared `cloud_ai_hub_json` on factory reset, added `toggleQuickAlertActive`, and passed `onBack` to `InsightsScreen`.
+  - `InsightsScreen.kt` & `ThemeAndSafeguardsPanels.kt`: enforced `PinLockGateScreen` when `appState.lockReviews == true` and aligned toggle default to `false`.
+  - `RemindersScreen.kt`: added separate Active/Paused switch and Hard Alarm delivery chip on Quick Alerts.
+  - `GrowthScreen.kt`, `FeynmanRecallSection.kt`, `GrowthHubBodyAndMindMap.kt`, `ReflectScreen.kt`, `TimeBlockingScreen.kt`, `CloudAiHubDialogContent.kt`: grouped Growth Hub navigation into 4 plain-language categories, replaced academic citations/jargon with everyday labels, clarified offline network boundary in Cloud AI Hub.
+  - `GlobalModals.kt`, `TodayModals.kt`, `TimeBlockingModals.kt`, `LifeSystemsSection.kt`, `MindMapSection.kt`, `PluginsScreens.kt`, `ReflectScreen.kt`: added `.imePadding()` and `.verticalScroll(rememberScrollState())` to remaining compact-screen dialogs.
+- **Static Verification:** `verify:alarm-lock` `7/7 PASS`; `15/15` protected baseline SHA-256 hashes verified unchanged; `149/149` Kotlin files lexically balanced; contract assertions verified statically. Native Kotlin compilation and Galaxy M31s hardware testing remain `BLOCKED` / `NOT RUN` (no JDK/SDK/Gradle/adb in container).

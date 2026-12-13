@@ -1,5 +1,5 @@
 # AI Current State — Cairn / BloomQuest (v3.5.0)
-Last Verified: 2026-12-13 UTC (**NATIVE `kotlinc 2.0.21` + OPENJDK 17 VERIFICATION & DEFECT REPAIRS VERIFIED: Compiled Native `domain/*`, `plugins/*`, `ui/theme/*`, passed `239/239` pure-Kotlin JUnit tests across `28/37` suites after fixing `CloudAiHubEngine.kt`, `JournalHubEngine.kt`, and 8 test suites; Web `461/461 PASS`, audits `35/35 PASS`, `verify:alarm-lock` `7/7`, `tsc` `0 errors`, release deliverables rebuilt**).
+Last Verified: 2026-12-13 UTC (**WHOLE-APP NATIVE ANDROID DIAGNOSIS & OVERHAUL STATICALLY VERIFIED: Plan written in `docs/quality/WHOLE_APP_NATIVE_DIAGNOSIS_AND_OVERHAUL_PLAN_2026-12-13.md`; extracted `CopilotRoutingAndBreathEngine.kt`, added `WholeAppOverhaulAndRoutingTest.kt`, deleted dead `ui/components/PluginDeclarativeRenderer.kt`, repaired Copilot routing, persisted Breath XP, `lockReviews` PIN gate on Insights, Quick Alert pause/delivery clarity, Cloud AI reset/offline clarity, Growth Hub grouping, plain-language copy, and dialog `verticalScroll`+`imePadding`. Static Kotlin balance `149/149`, `verify:alarm-lock` `7/7`, `15/15` protected hashes intact; Native Gradle/JVM/APK `BLOCKED` in this container (no JDK/SDK/Gradle/adb)**).
 
 ---
 
@@ -7,13 +7,12 @@ Last Verified: 2026-12-13 UTC (**NATIVE `kotlinc 2.0.21` + OPENJDK 17 VERIFICATI
 
 | Field | Current Fact | Status |
 |---|---|---|
-| **Workspace Path** | `/app/applet` (Pre-audit durable checkpoint: `/app/applet/checkpoints/pre-audit-2026-12-13/`, verified `OK`) | `CONFIRMED` |
-| **Upstream Repository** | `https://github.com/mobinis/Self-care-and-life-changing-v3.git` (`main`) | `CONFIRMED` |
-| **Local Workspace `.git` & Sync** | `.git` absent (`NO_GIT`); upstream sync `UNCONFIRMED`. | `UNCONFIRMED` |
-| **Native Toolchain & APK (`native/`)** | OpenJDK `17.0.21.1` + standalone `kotlinc 2.0.21` compiled Native `domain/*`, `plugins/*`, `ui/theme/{Color,Type,ThemePresets}`, `DeviceProtectedAlarmStore.kt` (`0` errors) and passed **`239/239`** pure-Kotlin tests across **`28/37`** suites. Full AGP/KSP/Room/Robolectric (`9` remaining suites), Compose screen compilation, and release APK signing (`DEC-006`) remain off-host / CI-gated (`4 GiB / 0 swap` container RAM limit). | `PARTIAL_JVM_VERIFIED` (`28/37` suites) / `CI_GATED_APK` |
-| **Web Runtime, Build & Tests** | `npm run verify:alarm-lock` **PASS (`7/7`)**; `npx tsc --noEmit` & `lint_applet` **PASS (`0` errors)**; `npm test` **PASS (`461/461` across `56` suites)**; `tests/audit/*.test.ts` **PASS (`35/35` across `5` suites)**; `npm run build`, `compile_applet`, and `package_deliverables.py` **PASS**. | `COMPLETE` (Web) |
-| **Quality Catalog** | `1,450` granular checks in `docs/quality/catalog/` across 10 modular files (all 17 required fields strictly populated). | `VALIDATED` (`1,450/1,450`) |
-| **Protected Boundaries** | All protected boundaries in `AI_PROTECTED_BOUNDARIES.md` (`types/index.ts`, `storagePersistence.ts` `STORAGE_VERSION = 25`, 7 alarm-locked files, Room v4, `alarms/*`, `data/*`, `schemas/*`, `build.gradle.kts`, `AndroidManifest.xml`, `metadata.json`) remain untouched. | `CONFIRMED` |
+| **Workspace Path** | `/app/applet` (External baseline: `/tmp/cairn-checkpoints/cairn-wholeapp-baseline-2026-12-13.tar.gz`) | `CONFIRMED` |
+| **Upstream Repository** | `https://github.com/mobinis/Self-care-and-life-changing-v3.git` (`main`) | `UNCONFIRMED` (`.git` absent) |
+| **Native Toolchain & APK (`native/`)** | No JDK, `kotlinc`, Android SDK, Gradle, or `adb` installed in this container (installation withheld unless authorized). Static Kotlin balance (`149/149` files) & contract checks pass; Native Kotlin compilation, JUnit execution (`WholeAppOverhaulAndRoutingTest` + `37` suites), Lint, APK build, and Samsung Galaxy M31s hardware testing remain **`BLOCKED` / `NOT RUN`**. | `BLOCKED` / `NOT RUN` |
+| **Web Runtime, Build & Tests** | `npm run verify:alarm-lock` **PASS (`7/7`)**; `compile_applet` & `lint_applet` **PASS (`0` errors)** across `src/`. | `COMPLETE` (Web) |
+| **Quality Catalog** | `1,450` granular checks in `docs/quality/catalog/` across 10 modular files (preserved untouched). | `VALIDATED` (`1,450/1,450`) |
+| **Protected Boundaries** | All `15/15` protected SHA-256 boundaries (`AndroidManifest.xml`, `build.gradle.kts`, `data/AppDatabase.kt`, `data/Entities.kt`, `data/SanctuaryDao.kt`, `data/SanctuaryRepository.kt`, `data/SettingsDataStore.kt`, `data/AndroidKeystoreJournalCipher.kt`, `data/AlarmInstanceMapper.kt`, `domain/DirectBootAlarmCodec.kt`, `domain/PinSecurityAndBackupEngine.kt`, `domain/EncryptedBackupAndCopilotEngine.kt`, `metadata.json`, `src/types/index.ts`, `src/services/storagePersistence.ts`) remain byte-identical. | `CONFIRMED` |
 
 ---
 

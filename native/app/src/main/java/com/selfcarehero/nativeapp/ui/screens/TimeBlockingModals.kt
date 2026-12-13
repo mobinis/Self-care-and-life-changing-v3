@@ -1777,6 +1777,7 @@ fun DailyShutdownRitualDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .imePadding()
+                    .verticalScroll(rememberScrollState())
                     .padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {

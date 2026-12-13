@@ -128,3 +128,16 @@ Last Audited: 2026-12-12 UTC (Exhaustive Audit Sections 0–20 + Post-Fix Verifi
 
 
 
+
+---
+
+## 11. Verified Checks — Whole-App Native Android Diagnosis & Overhaul (`2026-12-13 UTC`)
+
+| Command / Check | Scope | Result | Evidence / Notes |
+|---|---|---|---|
+| `npm run verify:alarm-lock` | 7 protected Web alarm/bridge/media files | **`PASS` (`7 / 7`)** | Exact baseline SHA-256 matched (exit `0`) |
+| Protected SHA-256 Baseline Check (`python3`) | All 15 protected Native/Web config & schema files | **`PASS` (`15 / 15`)** | Zero drift on protected files (`AndroidManifest.xml`, Room, Alarm, Backup, `metadata.json`) |
+| Kotlin Lexical Balance & Contract Scan (`python3`) | All `149` Kotlin main & test files | **`PASS` (`149 / 149`)** | Balanced delimiters with `${...}` template support; zero forbidden colors/Black weight outside `ui/theme/`; all polish & plain-language contracts verified |
+| `compile_applet` & `lint_applet` | Web TypeScript & Vite build | **`PASS`** | Verified after final changes |
+| Native Gradle `testDebugUnitTest` & `assembleDebug` | `native/` Kotlin compile + `WholeAppOverhaulAndRoutingTest` | **`BLOCKED`** | Container lacks JDK, Android SDK, Gradle, and adb (not installed without explicit authorization) |
+| Physical Samsung Galaxy M31s QA | UI, Focus, Reminders, Insights PIN, Dialogs | **`NOT RUN`** | No physical device / adb available |

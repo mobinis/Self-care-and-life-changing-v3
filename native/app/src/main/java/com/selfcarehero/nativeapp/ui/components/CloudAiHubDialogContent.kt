@@ -139,7 +139,7 @@ fun CloudAiHubDialogContent(
                 }
             }
             Text(
-                text = "Configured API keys live only in server host environment secrets (zero client key fields).",
+                text = "Optional external AI server gateway (credentials stay on your server, never inside the app). Remote servers require HTTPS; localhost/127.0.0.1 bridges are allowed locally, and Local Helper + redaction preview work 100% offline.",
                 style = MaterialTheme.typography.bodySmall,
                 color = style.text2
             )

@@ -33,8 +33,9 @@
 
 ---
 
-## Toolchain & Environment Key
-- **BLOCKED:** The AI Studio container lacks Android SDK, JDK, Gradle, and adb. Native compilation and runtime tests cannot execute in this container.
+## Toolchain & Environment Key (`2026-12-13 UTC`)
+- **BLOCKED:** The AI Studio container lacks Android SDK, JDK, Gradle, and adb (`which java kotlinc gradle adb` empty). Native Kotlin compilation, JUnit execution (`WholeAppOverhaulAndRoutingTest` + 37 suites), and Compose compilation are statically verified (`149/149` files balanced) but **cannot execute in this container**.
 - **NOT RUN:** Requires physical USB or wireless connection to an actual Samsung Galaxy M31s device.
-- **PASS:** Verified through live tests, unit contract test runners, or browser automated evaluation.
-- **FAIL:** Confirmed defect constrained by protected boundaries (`AndroidManifest.xml` or `verify:alarm-lock`).
+- **PASS:** Verified through live tests, unit contract test runners, or browser automated evaluation (`verify:alarm-lock` `7/7`, Web build/lint).
+- **FAIL / GATED:** Confirmed defect constrained by protected boundaries (`AndroidManifest.xml` missing `INTERNET` (`DEF-NAT-001`) or `verify:alarm-lock` (`DEF-UI-001`)).
+- **Whole-App Native Diagnosis & Overhaul:** Recorded in `/docs/quality/WHOLE_APP_NATIVE_DIAGNOSIS_AND_OVERHAUL_PLAN_2026-12-13.md` with safe fixes (`DEF-NAT-005`..`DEF-NAT-011`) ready for Gradle verification on host/CI.

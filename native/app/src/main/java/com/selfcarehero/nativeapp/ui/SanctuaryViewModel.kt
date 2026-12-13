@@ -32,6 +32,7 @@ import com.selfcarehero.nativeapp.domain.BackupEngine
 import com.selfcarehero.nativeapp.domain.BackupSnapshot
 import com.selfcarehero.nativeapp.domain.BackupValidationResult
 import com.selfcarehero.nativeapp.domain.BookResourceItem
+import com.selfcarehero.nativeapp.domain.BreathSessionEngine
 import com.selfcarehero.nativeapp.domain.CategoryTag
 import com.selfcarehero.nativeapp.domain.CloudAiHubEngine
 import com.selfcarehero.nativeapp.domain.CloudAiHubSessionState
@@ -39,6 +40,8 @@ import com.selfcarehero.nativeapp.domain.CloudChatError
 import com.selfcarehero.nativeapp.domain.CloudChatMessage
 import com.selfcarehero.nativeapp.domain.CloudContextSharePolicy
 import com.selfcarehero.nativeapp.domain.CloudProvidersCatalog
+import com.selfcarehero.nativeapp.domain.CompanionStateBackupBridge
+import com.selfcarehero.nativeapp.domain.CompanionStorageContract
 import com.selfcarehero.nativeapp.domain.CustomCloudModelEntry
 import com.selfcarehero.nativeapp.domain.CustomCloudPlatformSpec
 import com.selfcarehero.nativeapp.domain.CompoundingMetric
@@ -689,6 +692,7 @@ class SanctuaryViewModel(
                 if (changed) {
                     repository.persistFullState(updated)
                 }
+                hydrateMissingCompanionPrefsFromState(updated)
                 withContext(pluginIoDispatcher) {
                     restoreEditorSessionFromDiskIfNeeded()
                     refreshPluginsInternal()
@@ -1544,6 +1548,19 @@ class SanctuaryViewModel(
         }
     }
 
+    fun completeBreathPacerSession(xpReward: Int = BreathSessionEngine.DEFAULT_BREATH_XP) {
+        val today = DateTimeUtils.todayStr()
+        val now = System.currentTimeMillis()
+        updateState(toast = "Calm restored (+${xpReward} XP)") { s ->
+            BreathSessionEngine.recordCompletedCycle(
+                state = s,
+                xpReward = xpReward,
+                nowMs = now,
+                todayStr = today
+            )
+        }
+    }
+
     // === SPACED REPETITION, JOURNAL, URGES & VIRTUES ===
     fun reviewLearnedItem(itemId: String, grade: Int) {
         val now = System.currentTimeMillis()
@@ -1806,6 +1823,54 @@ class SanctuaryViewModel(
                 LibraryResourceEngine.serializeVideoProgressStore(VideoProgressStoreSnapshot(items = nextMap))
             )
             .apply()
+    }
+
+    private fun applyRestoredCloudSession(nextSession: CloudAiHubSessionState) {
+        _cloudAiSession.value = nextSession
+        runCatching {
+            companionPrefs.edit()
+                .putString(
+                    CompanionStorageContract.KEY_CLOUD_AI_HUB,
+                    CloudAiHubEngine.hubJson.encodeToString(CloudAiHubSessionState.serializer(), nextSession)
+                )
+                .apply()
+        }
+    }
+
+    private fun buildUnifiedExportState(base: AppState): AppState {
+        return CompanionStateBackupBridge.attachCompanionStores(
+            state = base,
+            journalStore = _journalCompanionStore.value,
+            videoProgressMap = _videoProgressMap.value,
+            cloudAiSession = _cloudAiSession.value
+        )
+    }
+
+    private suspend fun buildUnifiedExportJson(base: AppState? = null): String {
+        val current = base ?: repository.getCurrentAppStateSync()
+        val unified = buildUnifiedExportState(current)
+        val payload = BackupEngine.createExportPayload(unified, variantId = "native")
+        return SanctuaryJson.encodeToString(com.selfcarehero.nativeapp.domain.ExportPayload.serializer(), payload)
+    }
+
+    private fun hydrateMissingCompanionPrefsFromState(state: AppState) {
+        val extracted = CompanionStateBackupBridge.extractCompanionStores(state)
+        if (!companionPrefs.contains(CompanionStorageContract.KEY_JOURNAL_HUB) && extracted.journalStore != null) {
+            persistJournalStore(extracted.journalStore)
+        }
+        if (!companionPrefs.contains(CompanionStorageContract.KEY_VIDEO_PROGRESS) && extracted.videoProgressMap != null) {
+            persistVideoProgressMap(extracted.videoProgressMap)
+        }
+        if (!companionPrefs.contains(CompanionStorageContract.KEY_CLOUD_AI_HUB) && extracted.cloudAiSession != null) {
+            applyRestoredCloudSession(extracted.cloudAiSession)
+        }
+    }
+
+    private fun applyRestoredCompanionStores(restored: AppState) {
+        val extracted = CompanionStateBackupBridge.extractCompanionStores(restored)
+        extracted.journalStore?.let { persistJournalStore(it) }
+        extracted.videoProgressMap?.let { persistVideoProgressMap(it) }
+        extracted.cloudAiSession?.let { applyRestoredCloudSession(it) }
     }
 
     fun saveJournalDraft(
@@ -3219,9 +3284,18 @@ class SanctuaryViewModel(
         val mode = if (hardMode) "hard" else "normal"
         updateState(
             rescheduleAlarms = true,
-            toast = if (hardMode) "🚨 Reminder promoted to Hard Alarm" else "🔔 Set to Normal Reminder"
+            toast = if (hardMode) "Alert set to Full-Screen Hard Alarm" else "Alert set to Standard Notification"
         ) { s ->
             s.copy(rm = s.rm.map { if (it.id == alertId) it.copy(deliveryMode = mode) else it })
+        }
+    }
+
+    fun toggleQuickAlertActive(alertId: String, active: Boolean) {
+        updateState(
+            rescheduleAlarms = true,
+            toast = if (active) "Alert active" else "Alert paused"
+        ) { s ->
+            s.copy(rm = s.rm.map { if (it.id == alertId) it.copy(active = active) else it })
         }
     }
 
@@ -3808,10 +3882,15 @@ class SanctuaryViewModel(
                 scheduler.clearAllPendingSnoozes()
                 persistJournalStore(JournalCompanionStoreSnapshot())
                 persistVideoProgressMap(emptyMap())
+                _cloudAiSession.value = CloudAiHubSessionState()
+                _cloudCatalog.value = CloudAiHubEngine.defaultCatalog()
+                runCatching {
+                    companionPrefs.edit().remove(CompanionStorageContract.KEY_CLOUD_AI_HUB).apply()
+                }
                 repository.persistFullState(fresh)
                 scheduler.scheduleAllFromRoom()
                 refreshAlarmHealthInternal()
-                showToast("Reset to clean v25 starter state")
+                showToast("Reset to clean Cairn starter state")
             }
         }
     }
@@ -3830,7 +3909,7 @@ class SanctuaryViewModel(
 
     fun exportSafBackupToUri(uri: Uri) {
         viewModelScope.launch(Dispatchers.IO) {
-            val json = repository.buildNativeExportJson()
+            val json = buildUnifiedExportJson()
             safManager.writeUtf8ToUri(uri, json).onSuccess { bytes ->
                 showToast("📥 Backup saved ($bytes bytes). Keep the file somewhere safe.")
             }.onFailure { err ->
@@ -3842,7 +3921,8 @@ class SanctuaryViewModel(
     fun exportEncryptedArchiveToUri(uri: Uri, passphrase: String) {
         viewModelScope.launch(Dispatchers.IO) {
             runCatching {
-                val archiveBytes = repository.buildEncryptedArchiveBytes(passphrase)
+                val unified = buildUnifiedExportState(repository.getCurrentAppStateSync())
+                val archiveBytes = EncryptedBackupCodec.encryptBackupArchive(unified, passphrase)
                 safManager.writeBytesToUri(uri, archiveBytes).getOrThrow()
             }.onSuccess { bytes ->
                 showToast("🔐 Encrypted backup saved ($bytes bytes). Keep the file somewhere safe.")
@@ -3870,13 +3950,14 @@ class SanctuaryViewModel(
     fun commitPendingImport() {
         val preview = _pendingImportPreview.value ?: return
         viewModelScope.launch(Dispatchers.IO) {
-            val snapshotJson = runCatching { repository.buildNativeExportJson() }.getOrNull()
+            val snapshotJson = runCatching { buildUnifiedExportJson() }.getOrNull()
             if (snapshotJson != null) {
                 safManager.savePreImportRestorePoint(snapshotJson).onSuccess { ts ->
                     _preImportRestorePointMs.value = ts
                 }
             }
-            repository.commitValidatedImport(preview).onSuccess {
+            repository.commitValidatedImport(preview).onSuccess { imported ->
+                applyRestoredCompanionStores(imported)
                 scheduler.scheduleAllFromRoom()
                 refreshAlarmHealth()
                 _pendingImportPreview.value = null
@@ -3896,6 +3977,7 @@ class SanctuaryViewModel(
                     showToast("Restore point unreadable: ${validation.error}")
                 } else {
                     repository.persistFullState(validation.parsedState, importSource = "pre_import_restore_point")
+                    applyRestoredCompanionStores(validation.parsedState)
                     scheduler.scheduleAllFromRoom()
                     refreshAlarmHealth()
                     showToast("⏪ Restored snapshot from before last import")
@@ -3914,7 +3996,8 @@ class SanctuaryViewModel(
     fun generateEncryptedSyncToken(passphrase: String) {
         viewModelScope.launch(Dispatchers.Default) {
             runCatching {
-                val payload = EncryptedBackupCodec.encryptAppState(appState.value, passphrase, label = "Encrypted Backup")
+                val unified = buildUnifiedExportState(appState.value)
+                val payload = EncryptedBackupCodec.encryptAppState(unified, passphrase, label = "Encrypted Backup")
                 EncryptedBackupCodec.exportSyncToken(payload)
             }.onSuccess { token ->
                 _encryptedSyncToken.value = token
@@ -3931,13 +4014,14 @@ class SanctuaryViewModel(
                 val payload = EncryptedBackupCodec.importSyncToken(token)
                 EncryptedBackupCodec.decryptAppState(payload, passphrase)
             }.onSuccess { restored ->
-                val snapshotJson = runCatching { repository.buildNativeExportJson() }.getOrNull()
+                val snapshotJson = runCatching { buildUnifiedExportJson() }.getOrNull()
                 if (snapshotJson != null) {
                     safManager.savePreImportRestorePoint(snapshotJson).onSuccess { ts ->
                         _preImportRestorePointMs.value = ts
                     }
                 }
                 repository.persistFullState(restored, importSource = "encrypted_sync_token")
+                applyRestoredCompanionStores(restored)
                 scheduler.scheduleAllFromRoom()
                 refreshAlarmHealth()
                 showToast("🔓 Decrypted & restored! (Restore point saved)")
@@ -3949,7 +4033,7 @@ class SanctuaryViewModel(
     }
 
     suspend fun buildExportJsonForClipboard(): String = withContext(Dispatchers.IO) {
-        repository.buildNativeExportJson()
+        buildUnifiedExportJson()
     }
 
     fun previewPastedBackupJson(rawJson: String) {
@@ -3997,6 +4081,7 @@ class SanctuaryViewModel(
         val now = System.currentTimeMillis()
         updateState(toast = "📸 Snapshot checkpoint saved") { s ->
             val inv = BackupEngine.getAppStateInventory(s)
+            val unified = buildUnifiedExportState(s)
             val snap = BackupSnapshot(
                 id = "snap_$now",
                 timestamp = now,
@@ -4004,7 +4089,7 @@ class SanctuaryViewModel(
                 level = inv.level,
                 xp = inv.xp,
                 skillsCount = inv.habitsCount,
-                stateJson = SanctuaryJson.encodeToString(AppState.serializer(), s)
+                stateJson = SanctuaryJson.encodeToString(AppState.serializer(), unified)
             )
             val next = (listOf(snap) + s.snapshots).take(10)
             s.copy(snapshots = next)
@@ -4018,13 +4103,14 @@ class SanctuaryViewModel(
             if (!validation.valid || validation.parsedState == null) {
                 showToast("Snapshot unreadable: ${validation.error}")
             } else {
-                val snapshotJson = runCatching { repository.buildNativeExportJson() }.getOrNull()
+                val snapshotJson = runCatching { buildUnifiedExportJson() }.getOrNull()
                 if (snapshotJson != null) {
                     safManager.savePreImportRestorePoint(snapshotJson).onSuccess { ts ->
                         _preImportRestorePointMs.value = ts
                     }
                 }
                 repository.persistFullState(validation.parsedState, importSource = "local_snapshot_${snap.id}")
+                applyRestoredCompanionStores(validation.parsedState)
                 scheduler.scheduleAllFromRoom()
                 refreshAlarmHealth()
                 showToast("⏪ Restored '${snap.label}' (Pre-import checkpoint saved)")

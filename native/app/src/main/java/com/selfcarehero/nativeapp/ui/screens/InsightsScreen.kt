@@ -74,6 +74,7 @@ import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.EnergyAllocationBreakdown
 import com.selfcarehero.nativeapp.domain.HabitMoodTrendPoint
 import com.selfcarehero.nativeapp.domain.LifeSystemEngine
+import com.selfcarehero.nativeapp.domain.PinLockoutState
 import com.selfcarehero.nativeapp.domain.TargetProjection
 import com.selfcarehero.nativeapp.domain.UnifiedHeatmapDay
 import com.selfcarehero.nativeapp.domain.XpAndStreakEngine
@@ -91,6 +92,7 @@ import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
 import com.selfcarehero.nativeapp.ui.components.CairnSwitch
 import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
 import com.selfcarehero.nativeapp.ui.components.DataSafeguardsPanel
+import com.selfcarehero.nativeapp.ui.components.PinLockGateScreen
 import com.selfcarehero.nativeapp.ui.components.ThemePersonalizationPanel
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
 import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
@@ -139,13 +141,36 @@ private fun resolveSemanticChartColor(key: String, style: SanctuaryStyleConfig):
 fun InsightsScreen(
     viewModel: SanctuaryViewModel,
     onNavigate: (SanctuaryRoute) -> Unit,
+    onBack: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val style = LocalSanctuaryStyle.current
     val appState by viewModel.appState.collectAsState()
+    val prefs by viewModel.prefs.collectAsState()
+    val isUnlocked by viewModel.isUnlocked.collectAsState()
     val alarmsInRoom by viewModel.alarms.collectAsState()
     val insightsSlotContributions by viewModel.insightsSlotContributions.collectAsState()
     val progression = remember(appState.ev) { XpAndStreakEngine.computeProgression(appState.ev) }
+
+    if (appState.pinLockEnabled && appState.lockReviews == true && !isUnlocked && appState.pinHash.isNotBlank()) {
+        val lockoutState = PinLockoutState(
+            failedAttempts = prefs.pinFailedAttempts,
+            lockedUntilEpochMs = prefs.pinLockedUntilEpochMs
+        )
+        val biometricEnabled = appState.biometricUnlockEnabled == true || prefs.biometricUnlockEnabled
+        PinLockGateScreen(
+            modifier = modifier,
+            title = "Locked Insights & Reviews",
+            subtitle = "Enter your 4-digit PIN to view protected analytics and reviews",
+            storedHash = appState.pinHash,
+            lockoutState = lockoutState,
+            biometricEnabled = biometricEnabled,
+            onAttemptPin = { viewModel.verifyPinWithRateLimit(it) },
+            onUnlocked = { viewModel.markUnlocked() },
+            onDismiss = onBack
+        )
+        return
+    }
 
     var subTab by rememberSaveable { mutableStateOf("radar") } // radar | matrix | analytics | alarms | themes | backups
     var horizonDays by rememberSaveable { mutableIntStateOf(30) }
@@ -550,7 +575,7 @@ fun InsightsScreen(
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Text(
-                                        "SDT Pillar Guidance: ${weakest.label} (${weakest.score}%) is currently your lowest-coverage pillar. A small 10-minute session restores balance.",
+                                        "Balance Tip: ${weakest.label} (${weakest.score}%) is currently your lightest area. A small 10-minute session restores balance.",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = style.emberText
                                     )
@@ -816,9 +841,9 @@ fun InsightsScreen(
 
                 item(key = "insights_deep_suite_switcher") {
                     CairnCard {
-                        Text("Analytical Visualization Suite", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = style.text)
+                        Text("Progress Overview", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = style.text)
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            listOf("minimalist" to "Minimalist Cards", "density" to "High-Density 7D/30D").forEach { (mode, lbl) ->
+                            listOf("minimalist" to "Simple Cards", "density" to "7-Day vs 30-Day").forEach { (mode, lbl) ->
                                 CairnSelectChip(
                                     label = lbl,
                                     selected = chartPresentation == mode,
@@ -1116,7 +1141,7 @@ fun InsightsScreen(
                 }
 
                 item(key = "insights_mood_and_friction") {
-                    SanctuarySectionCard(title = if (chartPresentation == "density") "7-DAY MOMENTUM & HIGH-DENSITY SIGNALS" else "HABIT-TO-MOOD CORRELATIONS & FRICTION") {
+                    SanctuarySectionCard(title = if (chartPresentation == "density") "7-DAY MOMENTUM & ACTIVITY SIGNALS" else "HABITS & MOOD TRENDS") {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             MetricMiniPill("Weekly XP", "+${weeklyInsights.totalXp}", Modifier.weight(1f))
                             MetricMiniPill("Completions", "${weeklyInsights.totalCompletions}", Modifier.weight(1f))
@@ -1329,7 +1354,7 @@ private fun Comparative7d30dGridCard(summary: ComparativeAnalyticsSummary) {
         Triple("Tasks Cleared", "${summary.period7d.tasksCompleted}", "${(summary.period30d.tasksCompleted / 4.28).roundToInt()}" to summary.deltas.tasksPercent),
         Triple("Avg Mood", String.format("%.1f/4", summary.period7d.avgMood), String.format("%.1f/4", summary.period30d.avgMood) to (summary.deltas.moodDelta * 25.0).roundToInt())
     )
-    SanctuarySectionCard(title = "HIGH-DENSITY 7D VS 30D COMPARATIVE COCKPIT") {
+    SanctuarySectionCard(title = "7-DAY VS 30-DAY SUMMARY") {
         items.chunked(2).forEach { pair ->
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 pair.forEach { (title, v7, avgAndDelta) ->

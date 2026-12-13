@@ -412,6 +412,7 @@ fun RemindersScreen(
                             }
                         }
                         appState.rm.forEach { rm ->
+                            val isActive = rm.active != false
                             val isHardAlert = rm.deliveryMode == "hard" || rm.deliveryMode == "intrusive"
                             CairnSunkenBox {
                                 Row(
@@ -427,31 +428,31 @@ fun RemindersScreen(
                                             Icon(
                                                 imageVector = CairnIcons.forEmojiOrKey(rm.icon ?: "bell"),
                                                 contentDescription = null,
-                                                tint = style.emberText,
+                                                tint = if (isActive) style.emberText else style.text3,
                                                 modifier = Modifier.size(16.dp)
                                             )
                                             Text(
                                                 rm.n,
                                                 style = MaterialTheme.typography.bodySmall,
                                                 fontWeight = FontWeight.SemiBold,
-                                                color = style.text
+                                                color = if (isActive) style.text else style.text2
                                             )
                                         }
                                         Text(
-                                            "${rm.tm} • ${rm.type ?: "custom"} • ${if (isHardAlert) "Hard Alarm" else "Normal"}${rm.pillsCount?.let { " • $it pills left" } ?: ""}",
+                                            "${rm.tm} • ${if (isActive) "Active" else "Paused"} • ${if (isHardAlert) "Full-Screen Alarm" else "Notification"}${rm.pillsCount?.let { " • $it left" } ?: ""}",
                                             style = MaterialTheme.typography.labelSmall,
                                             fontFamily = CairnMonoFamily,
                                             color = style.text2
                                         )
                                     }
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Text("Alarm", style = MaterialTheme.typography.labelSmall, color = style.text3)
+                                        Text(if (isActive) "Active" else "Paused", style = MaterialTheme.typography.labelSmall, color = style.text3)
                                         CairnSwitch(
-                                            checked = isHardAlert,
+                                            checked = isActive,
                                             onCheckedChange = { checked ->
-                                                viewModel.toggleQuickAlertDeliveryMode(rm.id, checked)
+                                                viewModel.toggleQuickAlertActive(rm.id, checked)
                                             },
-                                            contentDescriptionLabel = "Alarm mode for ${rm.n}"
+                                            contentDescriptionLabel = "Enable alert ${rm.n}"
                                         )
                                     }
                                     IconButton(
@@ -465,6 +466,23 @@ fun RemindersScreen(
                                             modifier = Modifier.size(18.dp)
                                         )
                                     }
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Delivery: ${if (isHardAlert) "Full-Screen Hard Alarm" else "Standard Notification"}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = style.text2
+                                    )
+                                    CairnSelectChip(
+                                        label = if (isHardAlert) "Hard Alarm On" else "Standard",
+                                        selected = isHardAlert,
+                                        onClick = { viewModel.toggleQuickAlertDeliveryMode(rm.id, !isHardAlert) },
+                                        isEmberHighlight = true
+                                    )
                                 }
                             }
                         }

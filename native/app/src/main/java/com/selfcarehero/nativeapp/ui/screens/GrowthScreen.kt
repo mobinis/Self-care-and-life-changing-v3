@@ -180,91 +180,124 @@ fun GrowthScreen(
                     Spacer(Modifier.width(8.dp))
                     CairnSecondaryButton(
                         onClick = {
-                            if (selectedHub == GrowthHub.SYSTEMS && !showSpecialistHubs) {
-                                showSpecialistHubs = true
-                            } else {
-                                showSpecialistHubs = false
-                                viewModel.selectGrowthHub(GrowthHub.SYSTEMS)
-                            }
+                            showSpecialistHubs = !showSpecialistHubs
                         },
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                         modifier = Modifier.heightIn(min = 48.dp)
                     ) {
                         Text(
-                            text = if (selectedHub == GrowthHub.SYSTEMS && !showSpecialistHubs) {
-                                "Specialist Hubs (12)"
+                            text = if (!showSpecialistHubs) {
+                                "All Areas (13)"
                             } else {
-                                "Back to Systems"
+                                "Hide Menu"
                             },
                             style = MaterialTheme.typography.labelMedium
                         )
                     }
                 }
 
-                if (showSpecialistHubs || selectedHub != GrowthHub.SYSTEMS) {
-                    HorizontalDivider(color = style.line)
-                    Text(
-                        text = "SPECIALIST HUBS",
-                        style = CairnSectionKicker,
-                        color = style.text2
-                    )
-                    val specialistHubs = remember {
-                        GrowthHub.entries.filter { it != GrowthHub.SYSTEMS }
+                // Quick-access primary Growth tabs always visible in 1 tap
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    listOf(
+                        GrowthHub.SYSTEMS,
+                        GrowthHub.DOMAINS,
+                        GrowthHub.ROADMAP,
+                        GrowthHub.RECALL,
+                        GrowthHub.LIBRARY,
+                        GrowthHub.BODY
+                    ).forEach { hub ->
+                        val isSelected = selectedHub == hub
+                        CairnSelectChip(
+                            label = hub.label,
+                            selected = isSelected,
+                            onClick = { viewModel.selectGrowthHub(hub) },
+                            isEmberHighlight = true,
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .semantics {
+                                    role = Role.Tab
+                                    selected = isSelected
+                                }
+                        )
                     }
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        specialistHubs.chunked(2).forEach { pair ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                pair.forEach { hub ->
-                                    val isSelected = selectedHub == hub
-                                    Surface(
-                                        shape = RoundedCornerShape(style.controlCorner),
-                                        color = if (isSelected) style.primary else style.surfaceSunken,
-                                        border = BorderStroke(
-                                            1.dp,
-                                            if (isSelected) style.primary else style.line
-                                        ),
-                                        tonalElevation = 0.dp,
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .heightIn(min = 48.dp)
-                                            .clip(RoundedCornerShape(style.controlCorner))
-                                            .clickable {
-                                                viewModel.selectGrowthHub(hub)
-                                            }
-                                            .semantics {
-                                                role = Role.Tab
-                                                selected = isSelected
-                                            }
-                                    ) {
-                                        Row(
+                }
+
+                if (showSpecialistHubs) {
+                    HorizontalDivider(color = style.line)
+                    val hubGroups = remember {
+                        listOf(
+                            "HABITS & SYSTEMS" to listOf(GrowthHub.SYSTEMS, GrowthHub.DOMAINS, GrowthHub.MINDMAP, GrowthHub.COMPOUNDING),
+                            "GOALS & PLANS" to listOf(GrowthHub.ROADMAP, GrowthHub.LAB, GrowthHub.STUDIO, GrowthHub.EXPLORATION),
+                            "LEARNING & MEMORY" to listOf(GrowthHub.THINGS_LEARNED, GrowthHub.RECALL, GrowthHub.LIBRARY),
+                            "BODY & CHARACTER" to listOf(GrowthHub.BODY, GrowthHub.VIRTUES)
+                        )
+                    }
+                    hubGroups.forEach { (groupTitle, groupHubs) ->
+                        Text(
+                            text = groupTitle,
+                            style = CairnSectionKicker,
+                            color = style.text2
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            groupHubs.chunked(2).forEach { pair ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    pair.forEach { hub ->
+                                        val isSelected = selectedHub == hub
+                                        Surface(
+                                            shape = RoundedCornerShape(style.controlCorner),
+                                            color = if (isSelected) style.primary else style.surfaceSunken,
+                                            border = BorderStroke(
+                                                1.dp,
+                                                if (isSelected) style.primary else style.line
+                                            ),
+                                            tonalElevation = 0.dp,
                                             modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(horizontal = 10.dp, vertical = 10.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                .weight(1f)
+                                                .heightIn(min = 48.dp)
+                                                .clip(RoundedCornerShape(style.controlCorner))
+                                                .clickable {
+                                                    viewModel.selectGrowthHub(hub)
+                                                    showSpecialistHubs = false
+                                                }
+                                                .semantics {
+                                                    role = Role.Tab
+                                                    selected = isSelected
+                                                }
                                         ) {
-                                            Icon(
-                                                imageVector = iconForGrowthHub(hub),
-                                                contentDescription = null,
-                                                tint = if (isSelected) style.onPrimary else style.emberText,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                            Text(
-                                                text = hub.label,
-                                                style = MaterialTheme.typography.labelMedium,
-                                                fontWeight = FontWeight.Medium,
-                                                color = if (isSelected) style.onPrimary else style.text2,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 10.dp, vertical = 10.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = iconForGrowthHub(hub),
+                                                    contentDescription = null,
+                                                    tint = if (isSelected) style.onPrimary else style.emberText,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                                Text(
+                                                    text = hub.label,
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    fontWeight = FontWeight.Medium,
+                                                    color = if (isSelected) style.onPrimary else style.text2,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
                                         }
                                     }
-                                }
-                                if (pair.size == 1) {
-                                    Spacer(Modifier.weight(1f))
+                                    if (pair.size == 1) {
+                                        Spacer(Modifier.weight(1f))
+                                    }
                                 }
                             }
                         }
@@ -329,7 +362,7 @@ fun GrowthScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
-                                    text = "Virtues ${synergy.virtuesUpheldToday}/13 today (${synergy.virtueWeeklyAdherencePct}% wk) · Ebbinghaus ${synergy.retentionIndexPct}% · Compounding ${synergy.avgCompoundingProgressPct}%",
+                                    text = "Virtues ${synergy.virtuesUpheldToday}/13 today (${synergy.virtueWeeklyAdherencePct}% wk) · Retention ${synergy.retentionIndexPct}% · Long-term ${synergy.avgCompoundingProgressPct}%",
                                     style = MaterialTheme.typography.labelSmall,
                                     fontFamily = CairnMonoFamily,
                                     color = style.text2
@@ -545,7 +578,7 @@ private fun DomainsSkillsHubSection(
                 }
             }
             Text(
-                text = "${appState.dailyThreeStreak.cur}d streak · ${appState.coins} coins · Ericsson deliberate practice",
+                text = "${appState.dailyThreeStreak.cur}d streak · ${appState.coins} coins · Steady daily practice",
                 style = MaterialTheme.typography.labelSmall,
                 fontFamily = CairnMonoFamily,
                 color = style.emberText
@@ -994,12 +1027,12 @@ private fun ThingsLearnedSm2HubSection(
     ) {
         CairnSunkenBox(borderColor = style.ember.copy(alpha = 0.35f)) {
             Text(
-                text = "EBBINGHAUS & BJORK STORAGE STRENGTH",
+                text = "MEMORY STRENGTH & DUE CARDS",
                 style = CairnSectionKicker,
                 color = style.emberText
             )
             Text(
-                text = "Retrievability ${retention.retentionIndexPct}% · Mean EF ${retention.meanEaseFactor} · Retained/Mastered ${retention.retainedCount + retention.durableCount}/${retention.totalItems} · ${retention.dueNowCount} due now",
+                text = "Retention ${retention.retentionIndexPct}% · Avg ease ${retention.meanEaseFactor} · Solid/Mastered ${retention.retainedCount + retention.durableCount}/${retention.totalItems} · ${retention.dueNowCount} due now",
                 style = MaterialTheme.typography.labelSmall,
                 fontFamily = CairnMonoFamily,
                 color = style.text
@@ -1534,18 +1567,18 @@ private fun TransformationStudioHubSection(
     ) {
         CairnSunkenBox(borderColor = style.ember.copy(alpha = 0.35f)) {
             Text(
-                text = "PROCHASKA STAGE & DECI-RYAN SDT BALANCE",
+                text = "FOCUS CYCLES & LIFE BALANCE",
                 style = CairnSectionKicker,
                 color = style.emberText
             )
             Text(
-                text = "Stage: ${trScience.stageOfChange} · Baselines: ${trScience.measuredDomains}/${trScience.totalDomains} (${trScience.measuredPct}%) · Active cycles: ${trScience.activeCyclesCount}",
+                text = "Stage: ${trScience.stageOfChange} · Checked areas: ${trScience.measuredDomains}/${trScience.totalDomains} (${trScience.measuredPct}%) · Active cycles: ${trScience.activeCyclesCount}",
                 style = MaterialTheme.typography.labelSmall,
                 fontFamily = CairnMonoFamily,
                 color = style.text
             )
             Text(
-                text = "SDT Needs — Vitality ${trScience.sdtNeeds.autonomyVitalityPct}% · Competence ${trScience.sdtNeeds.competencePct}% · Relatedness ${trScience.sdtNeeds.relatednessPct}%",
+                text = "Balance — Energy ${trScience.sdtNeeds.autonomyVitalityPct}% · Confidence ${trScience.sdtNeeds.competencePct}% · Connection ${trScience.sdtNeeds.relatednessPct}%",
                 style = MaterialTheme.typography.labelSmall,
                 fontFamily = CairnMonoFamily,
                 color = style.text2
@@ -1823,7 +1856,7 @@ private fun ProgressionLabHubSection(
     var logTarget by remember { mutableStateOf<MeasurableTarget?>(null) }
 
     SanctuarySectionCard(
-        title = "PROGRESSION LAB (MEASURABLE TARGETS)",
+        title = "GOALS & MEASURABLE TARGETS",
         actionLabel = "+ Target",
         onAction = { showCreateDialog = true }
     ) {
@@ -2126,12 +2159,12 @@ private fun LibraryBooksAndVideosHubSection(
         val completedVideosCount = appState.videoResources.count { videoProgressMap[it.id]?.completed == true }
         CairnSunkenBox(borderColor = style.ember.copy(alpha = 0.35f)) {
             Text(
-                text = "PQ4R STUDY & DUAL-CODING (PAIVIO)",
+                text = "ACTIVE READING & NOTES",
                 style = CairnSectionKicker,
                 color = style.emberText
             )
             Text(
-                text = "$completedBooksCount/${appState.bookResources.size} books completed · $completedVideosCount/${appState.videoResources.size} masterclasses completed · Extract takeaways directly to SM-2 Vault",
+                text = "$completedBooksCount/${appState.bookResources.size} books finished · $completedVideosCount/${appState.videoResources.size} courses finished · Save key lessons to your Memory Cards",
                 style = MaterialTheme.typography.labelSmall,
                 fontFamily = CairnMonoFamily,
                 color = style.text
@@ -2697,12 +2730,12 @@ private fun ExplorationsHubSection(
     ) {
         CairnSunkenBox(borderColor = style.ember.copy(alpha = 0.35f)) {
             Text(
-                text = "MARCH AMBIDEXTERITY & LOEWENSTEIN CURIOSITY GAP",
+                text = "CURIOSITY & EXPLORATION IDEAS",
                 style = CairnSectionKicker,
                 color = style.emberText
             )
             Text(
-                text = "${expScience.ambidexterityLabel} (${expScience.explorationSharePct}% exploring) · Curiosity Closure ${expScience.curiosityClosurePct}% (${expScience.resolvedQuestions}/${expScience.totalQuestions} questions)",
+                text = "${expScience.ambidexterityLabel} (${expScience.explorationSharePct}% exploring) · Questions answered ${expScience.curiosityClosurePct}% (${expScience.resolvedQuestions}/${expScience.totalQuestions})",
                 style = MaterialTheme.typography.labelSmall,
                 fontFamily = CairnMonoFamily,
                 color = style.text
@@ -2883,12 +2916,12 @@ private fun CompoundingHubSection(
     ) {
         CairnSunkenBox(borderColor = style.ember.copy(alpha = 0.35f)) {
             Text(
-                text = "CLEAR 1% COMPOUNDING & LALLY 66-DAY AUTOMATICITY",
+                text = "DAILY COMPOUNDING & HABIT RHYTHM",
                 style = CairnSectionKicker,
                 color = style.emberText
             )
             Text(
-                text = "+1%/day = 1.35x in 30d · 37.78x in 365d. Automaticity follows 1 - exp(-days / 22) across ~66 active days.",
+                text = "Small daily progress builds steadily over 30 to 66 active days.",
                 style = MaterialTheme.typography.labelSmall,
                 color = style.text2
             )
@@ -2940,7 +2973,7 @@ private fun CompoundingHubSection(
                     }
                 }
                 Text(
-                    text = "Lally ${analytics.lallyAutomaticityPct}% (${analytics.lallyStageLabel}) · 7d ${analytics.velocity7dPerDay}/d · +30d ${analytics.projected30dValue.roundToInt()}${analytics.estimatedDaysToTarget?.let { " · ETA ~${it}d" } ?: ""}",
+                    text = "Habit automaticity ${analytics.lallyAutomaticityPct}% (${analytics.lallyStageLabel}) · 7d pace ${analytics.velocity7dPerDay}/d · +30d forecast ${analytics.projected30dValue.roundToInt()}${analytics.estimatedDaysToTarget?.let { " · ETA ~${it}d" } ?: ""}",
                     style = MaterialTheme.typography.labelSmall,
                     fontFamily = CairnMonoFamily,
                     color = style.emberText

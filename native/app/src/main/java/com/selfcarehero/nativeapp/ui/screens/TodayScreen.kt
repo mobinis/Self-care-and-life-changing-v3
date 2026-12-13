@@ -147,7 +147,6 @@ fun TodayScreen(
     var frictionTarget by remember { mutableStateOf<Triple<String, String, String?>?>(null) }
     var showHorizonModal by rememberSaveable { mutableStateOf(false) }
     var editingHorizonPlan by remember { mutableStateOf<FutureHorizonPlan?>(null) }
-    var showBreathModal by rememberSaveable { mutableStateOf(false) }
     var activeRoutine by remember { mutableStateOf<RoutineFlow?>(null) }
     var confirmDeleteHorizonId by remember { mutableStateOf<String?>(null) }
     var showOemGuide by rememberSaveable { mutableStateOf(false) }
@@ -1703,7 +1702,7 @@ fun TodayScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 CairnSecondaryButton(
-                                    onClick = { showBreathModal = true },
+                                    onClick = { viewModel.setBreathPacerOpen(true) },
                                     modifier = Modifier.weight(1f)
                                 ) {
                                     Icon(CairnIcons.Wind, contentDescription = null, modifier = Modifier.size(15.dp))
@@ -1838,13 +1837,6 @@ fun TodayScreen(
                 showHorizonModal = false
                 editingHorizonPlan = null
             }
-        )
-    }
-
-    if (showBreathModal) {
-        BreathPacerDialog(
-            reducedMotion = style.reducedMotion,
-            onDismiss = { showBreathModal = false }
         )
     }
 

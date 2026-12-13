@@ -236,7 +236,8 @@ class NativeIdentityContractTest {
             permissions += el.getAttribute("android:name")
         }
         assertFalse("SYSTEM_ALERT_WINDOW must never be declared", permissions.contains("android.permission.SYSTEM_ALERT_WINDOW"))
-        assertFalse("INTERNET must not be declared for offline-first app", permissions.contains("android.permission.INTERNET"))
+        assertTrue("INTERNET permission is required for opt-in Cloud AI Hub gateway", permissions.contains("android.permission.INTERNET"))
+        assertTrue(permissions.contains("android.permission.ACCESS_NETWORK_STATE"))
         assertTrue(permissions.contains("android.permission.POST_NOTIFICATIONS"))
         assertTrue(permissions.contains("android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"))
         assertTrue(permissions.contains("android.permission.RECEIVE_BOOT_COMPLETED"))

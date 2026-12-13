@@ -960,7 +960,7 @@ fun FeynmanRecallHubSection(
                 }
                 Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                     Text(
-                        text = "METACOGNITIVE CALIBRATION (DUNLOSKY ET AL., 2013)",
+                        text = "RECALL CONFIDENCE CHECK",
                         style = CairnSectionKicker,
                         color = calColor
                     )
@@ -1003,7 +1003,7 @@ fun FeynmanRecallHubSection(
                     }
                 }
                 Text(
-                    text = "Evidence note: Interleaving distinct concepts strengthens discrimination (Rohrer & Taylor, 2007), while matching confidence with actual recall guards against fluency illusions (Dunlosky et al., 2013).",
+                    text = "Tip: Mixing related topics makes practice stick better, and comparing your confidence with your actual recall keeps blind spots visible.",
                     style = MaterialTheme.typography.labelSmall,
                     color = style.text2
                 )

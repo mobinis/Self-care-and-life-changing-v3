@@ -1230,6 +1230,7 @@ fun OfflineCopilotDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .imePadding()
+                    .verticalScroll(rememberScrollState())
                     .padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
