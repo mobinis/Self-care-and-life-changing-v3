@@ -321,9 +321,9 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
               >
                 <Bot className="w-4 h-4 stroke-[1.75] text-[var(--text-2)] shrink-0" />
                 <div className="flex-1 min-w-0">
-                  <div>Offline Assistant</div>
+                  <div>Assistant &amp; Cloud AI Hub</div>
                   <div className="text-[11px] font-normal text-[var(--text-2)] truncate">
-                    Local schedule &amp; note lookup
+                    Local helper &amp; server AI
                   </div>
                 </div>
               </button>

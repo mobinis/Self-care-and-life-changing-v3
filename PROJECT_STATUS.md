@@ -134,8 +134,9 @@ All core operational systems, Time Blocking Slices 1 & 2, Native Ink & Ember UI 
 
 | Verification Gate | Result | Command | Evidence |
 |---|---|---|---|
-| **Web Unit & Parity Tests** | **400 / 400 PASS** (`50` suites / `52` files) | `npm test` | All contract, Time Blocking, science, and Phase 1–8 plugin tests pass with 0 failures |
+| **Web Unit & Parity Tests** | **416 / 416 PASS** (`51` suites / `53` files) | `npm test` | All contract, Time Blocking, science, Phase 1–8 plugin, Journal Hub, and Cloud AI Hub tests pass with 0 failures |
 | **Native Pure-Kotlin JVM 17 Suites** | **208 / 208 PASS** (`23` / `33` suites) | `kotlinc 2.0.21` + `JUnitCore` (`-Xmx512m`) | `87/87` `PluginPlatformContractTest` (`#01–#90`) + `121/121` domain/parity/alarm-policy/self-test suites |
+| **Kotlin Parity & Contract Audit** | **5 / 5 PASS** | `npx tsx --test tests/audit/kotlin-parity-and-contract.test.ts` | Low-resource (<60MB RAM) lexical scanner & cross-platform contract verification |
 | **Expensive-Device Reality Audit** | **23 / 23 PASS** (`4` suites) | `npx tsx --test tests/audit/expensive-device-reality-audit.test.ts` | Asset bundle hygiene, bridge checks & reality audit pass with 0 failures |
 | **Alarm Lock Integrity** | **7 / 7 PASS** | `npm run verify:alarm-lock` | All 7 protected web/alarm files match baseline SHA-256 |
 | **Native Static Kotlin Audit** | **135 / 135 PASS** | Python lexer + token grep | Zero unbalanced braces/strings, zero raw Color.White/Black/0x/FontWeight.Black outside theme/tests |

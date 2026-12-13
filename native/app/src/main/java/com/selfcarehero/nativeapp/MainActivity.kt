@@ -599,9 +599,33 @@ private fun SanctuaryAppRoot(
 
         if (showCopilot) {
             val briefing = viewModel.formatCopilotBriefing()
+            val cloudSession by viewModel.cloudAiSession.collectAsState()
+            val cloudCatalog by viewModel.cloudCatalog.collectAsState()
+            val cloudLoading by viewModel.cloudCatalogLoading.collectAsState()
             OfflineCopilotDialog(
                 appState = appState,
                 briefing = briefing,
+                cloudSession = cloudSession,
+                cloudCatalog = cloudCatalog,
+                cloudLoadingCatalog = cloudLoading,
+                onSetCloudGatewayUrl = viewModel::setCloudGatewayUrl,
+                onRefreshCloudProviders = viewModel::refreshCloudProviders,
+                onSwitchCloudTarget = viewModel::switchCloudTarget,
+                onUpdateCloudContextPolicy = viewModel::updateCloudContextPolicy,
+                onToggleCloudSectionExclusion = viewModel::toggleCloudSectionExclusion,
+                onAddCloudRedaction = viewModel::addCloudCustomRedaction,
+                onRemoveCloudRedaction = viewModel::removeCloudCustomRedaction,
+                onUpdateCloudDraftPrompt = viewModel::updateCloudDraftPrompt,
+                onSendCloudPrompt = viewModel::sendCloudPrompt,
+                onCancelCloudRequest = viewModel::cancelInFlightCloudRequest,
+                onApproveCloudProposal = viewModel::approveCloudToolProposal,
+                onRejectCloudProposal = viewModel::rejectCloudToolProposal,
+                onUndoLastCloudGoalChange = viewModel::undoLastCloudGoalChange,
+                onResetCloudThread = viewModel::resetCloudChatThread,
+                onAddCustomPlatform = viewModel::addCustomCloudPlatform,
+                onRemoveCustomPlatform = viewModel::removeCustomCloudPlatform,
+                onAddCustomModel = viewModel::addCustomCloudModel,
+                onRemoveCustomModel = viewModel::removeCustomCloudModel,
                 onDismiss = { viewModel.setCopilotOpen(false) },
                 onSendPrompt = { prompt -> viewModel.appendCopilotChat(prompt) },
                 onTriggerBriefingAction = { rec ->

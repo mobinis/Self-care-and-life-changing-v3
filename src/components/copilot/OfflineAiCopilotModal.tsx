@@ -21,7 +21,8 @@ import {
   Database,
   Award,
   User,
-  Target
+  Target,
+  Cloud
 } from 'lucide-react';
 import {
   checkHardwareCapability,
@@ -35,12 +36,14 @@ import {
 } from '../../utils/copilotEngine';
 import { soundManager } from '../../utils/soundHaptics';
 import { AiChatMessage, AiModelOption, AiSuggestedDownloadResource } from '../../types';
+import { CloudAiHubPanel } from './CloudAiHubPanel';
 
 interface OfflineAiCopilotModalProps {
   isOpen: boolean;
   onClose: () => void;
 }
 
+type HubMode = 'local' | 'cloud';
 type ModalTab = 'chat' | 'models' | 'downloads';
 
 export const OfflineAiCopilotModal: React.FC<OfflineAiCopilotModalProps> = ({
@@ -49,6 +52,7 @@ export const OfflineAiCopilotModal: React.FC<OfflineAiCopilotModalProps> = ({
 }) => {
   const { state, setState, awardXp, awardCoins, showToast, setActiveTab } = useApp();
 
+  const [hubMode, setHubMode] = useState<HubMode>('local');
   const [activeTabMode, setActiveTabMode] = useState<ModalTab>('chat');
   const [inputPrompt, setInputPrompt] = useState<string>('');
   const [hardwareInfo, setHardwareInfo] = useState<HardwareCapabilityInfo | null>(null);
@@ -69,10 +73,10 @@ export const OfflineAiCopilotModal: React.FC<OfflineAiCopilotModalProps> = ({
   };
 
   useEffect(() => {
-    if (isOpen && activeTabMode === 'chat') {
+    if (isOpen && hubMode === 'local' && activeTabMode === 'chat') {
       scrollToBottom();
     }
-  }, [state.aiChatHistory, isOpen, activeTabMode]);
+  }, [state.aiChatHistory, isOpen, hubMode, activeTabMode]);
 
   if (!isOpen) return null;
 
@@ -197,23 +201,23 @@ export const OfflineAiCopilotModal: React.FC<OfflineAiCopilotModalProps> = ({
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-3 min-w-0">
               <div className="w-10 h-10 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--primary)] text-[var(--primary)] flex items-center justify-center shrink-0">
-                <Bot className="w-5 h-5" />
+                {hubMode === 'cloud' ? <Cloud className="w-5 h-5" /> : <Bot className="w-5 h-5" />}
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <h2 id="offline-copilot-title" className="text-base font-semibold tracking-tight text-[var(--text)]">
-                    Local Command Helper
+                    {hubMode === 'cloud' ? 'Cloud AI Hub' : 'Local Command Helper'}
                   </h2>
-                  <span className="px-2 py-0.5 rounded-lg text-[10px] font-semibold uppercase bg-[var(--surface-sunken)] text-[var(--ok)] border border-[var(--ok)]">
-                    Offline
+                  <span className="text-[11px] font-medium text-[var(--text-2)]">
+                    {hubMode === 'cloud' ? 'Server Gateway · Approval Gated' : 'Offline · On-Device'}
                   </span>
                 </div>
                 <div className="flex items-center gap-2 text-[11px] text-[var(--text-2)] mt-0.5">
-                  <span className="truncate max-w-[220px] font-medium text-[var(--text)]">
-                    {activeModel.family} ({activeModel.quantization})
+                  <span className="truncate max-w-[260px] font-medium text-[var(--text)]">
+                    {hubMode === 'cloud'
+                      ? 'Pre-flight redaction diff & structured proposals'
+                      : `${activeModel.family} (${activeModel.quantization}) · Local Execution`}
                   </span>
-                  <span>•</span>
-                  <span>Local Execution</span>
                 </div>
               </div>
             </div>
@@ -228,8 +232,45 @@ export const OfflineAiCopilotModal: React.FC<OfflineAiCopilotModalProps> = ({
             </button>
           </div>
 
-          {/* Sub-Navigation Tabs */}
-          <div className="flex items-center gap-1.5 mt-3 pt-2 border-t border-[var(--line)] overflow-x-auto">
+          {/* Primary Mode Switcher: Local Command Helper vs Cloud AI Hub */}
+          <div className="grid grid-cols-2 gap-1.5 mt-3 pt-2.5 border-t border-[var(--line)]">
+            <button
+              type="button"
+              onClick={() => {
+                soundManager.playChime('click');
+                setHubMode('local');
+              }}
+              aria-pressed={hubMode === 'local'}
+              className={`min-h-[44px] px-3 rounded-xl text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 border ${
+                hubMode === 'local'
+                  ? 'bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)]'
+                  : 'bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)]'
+              }`}
+            >
+              <Bot className="w-3.5 h-3.5" />
+              <span>Local Command Helper</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                soundManager.playChime('click');
+                setHubMode('cloud');
+              }}
+              aria-pressed={hubMode === 'cloud'}
+              className={`min-h-[44px] px-3 rounded-xl text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 border ${
+                hubMode === 'cloud'
+                  ? 'bg-[var(--primary)] text-[var(--on-primary)] border-[var(--primary)]'
+                  : 'bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)]'
+              }`}
+            >
+              <Cloud className="w-3.5 h-3.5" />
+              <span>Cloud AI Hub</span>
+            </button>
+          </div>
+
+          {/* Sub-Navigation Tabs (Local Command Helper) */}
+          {hubMode === 'local' && (
+          <div className="flex items-center gap-1.5 mt-2 pt-2 border-t border-[var(--line)] overflow-x-auto">
             <button
               type="button"
               onClick={() => {
@@ -283,10 +324,16 @@ export const OfflineAiCopilotModal: React.FC<OfflineAiCopilotModalProps> = ({
               <span>Exports &amp; Guides</span>
             </button>
           </div>
+          )}
         </div>
 
+        {/* Cloud AI Hub View */}
+        {hubMode === 'cloud' && (
+          <CloudAiHubPanel onSwitchToOfflineHelper={() => setHubMode('local')} />
+        )}
+
         {/* 2. TAB CONTENT: MODELS & SPECS */}
-        {activeTabMode === 'models' && (
+        {hubMode === 'local' && activeTabMode === 'models' && (
           <div className="flex-1 overflow-y-auto p-4 space-y-4">
             {smartRecommendation && (
               <div className="p-3.5 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--primary)]">
@@ -432,7 +479,7 @@ export const OfflineAiCopilotModal: React.FC<OfflineAiCopilotModalProps> = ({
         )}
 
         {/* 3. TAB CONTENT: EXPORTS & GUIDES */}
-        {activeTabMode === 'downloads' && (
+        {hubMode === 'local' && activeTabMode === 'downloads' && (
           <div className="flex-1 overflow-y-auto p-4 space-y-4">
             <div className="p-4 rounded-2xl bg-[var(--surface-sunken)] border border-[var(--line)] space-y-3">
               <div className="flex items-center justify-between">
@@ -547,7 +594,7 @@ export const OfflineAiCopilotModal: React.FC<OfflineAiCopilotModalProps> = ({
         )}
 
         {/* 4. TAB CONTENT: CHAT & TOOLS */}
-        {activeTabMode === 'chat' && (
+        {hubMode === 'local' && activeTabMode === 'chat' && (
           <>
             {/* Quick Tool Launchers */}
             <div className="p-2.5 bg-[var(--surface)] border-b border-[var(--line)] overflow-x-auto">

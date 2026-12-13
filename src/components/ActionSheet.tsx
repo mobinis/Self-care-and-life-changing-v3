@@ -155,8 +155,8 @@ export const ActionSheet: React.FC<ActionSheetProps> = ({ onOpenBreathPacer, onO
           >
             <Bot className="w-5 h-5 stroke-[1.75] text-[var(--text)] mb-2" />
             <div>
-              <div className="text-xs font-medium text-[var(--text)]">Offline Assistant</div>
-              <div className="text-[11px] text-[var(--text-2)] truncate mt-0.5">Local notes &amp; planner</div>
+              <div className="text-xs font-medium text-[var(--text)]">Assistant &amp; Cloud AI</div>
+              <div className="text-[11px] text-[var(--text-2)] truncate mt-0.5">Local helper &amp; server AI</div>
             </div>
           </button>
 

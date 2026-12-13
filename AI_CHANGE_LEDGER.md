@@ -1174,3 +1174,32 @@ Historical note preserved from deleted `build_apk_tmp/LEGACY_README.md` (`430` B
 - Kotlin lexical scanner: 7/7 files syntactically balanced.
 - Playwright Chromium headless: 11 journeys verified end to end, 0 console errors, 0px overflow on 360x800 viewport. 4 unique screenshots captured in `.playwright-cli/`.
 - Full Report: Documented in `/docs/JOURNAL_HUB_OVERHAUL_REPORT_2026-12-12.md`.
+
+---
+
+## Session 2026-12-12 UTC (Part 4) — Section 14 Cloud AI Hub, Google Sign-In & Universal Platforms
+
+### 1. Google / Gmail Account Sign-In (Optional · Zero API Key Upfront)
+- **Identity-Only Integration:** Created `src/services/accountAuthService.ts` using Firebase `GoogleAuthProvider` with zero upfront API key or Google Workspace scope requirement. Tokens kept exclusively in memory; zero tokens persisted to `localStorage`.
+- **UI Integration:** Integrated official GSI button styling and live identity subscription in `src/components/copilot/CloudAiHubPanel.tsx` with sign-in and sign-out states.
+- **Add API Later:** Made all AI exploration, Ollama local connections, and Account OAuth CLI bridges available without an API key.
+
+### 2. Universal AI Platforms & Agent Harness
+- **Platform Catalog Expansion:** Expanded `server/aiGatewayHandler.js` and `src/utils/cloudAiHubEngine.ts` to 11 platforms: Google Gemini, Alibaba Qwen (DashScope), DeepSeek AI, OpenAI, Anthropic Claude, OpenRouter, xAI Grok, Mistral AI, Groq LPU, Together AI, and Ollama Local.
+- **Key-Free Local Presets:** Added quick templates for Account / OAuth CLI Bridge (`http://127.0.0.1:8317/v1` or Android `http://10.0.2.2:8317/v1`, `apiKeyEnvVar: 'NONE'`) and Ollama Local (`http://127.0.0.1:11434/v1`, `apiKeyEnvVar: 'NONE'`).
+- **Auth Mode Guidance:** Implemented `authModes` (`account_oauth_ready`, `server_env_key`, `local_no_auth`, `self_hosted_bridge`, `add_api_later`) and `getPlatformAuthGuidance`.
+- **Native Parity:** Updated `CloudAiHubEngine.kt`, `CloudAiHubDialogContent.kt`, `SanctuaryViewModel.kt`, and `CloudAiHubEngineTest.kt`.
+
+### 3. Low-Resource Testing Workaround
+- **Container Memory Safety:** Responded to user mandate by creating `tests/audit/kotlin-parity-and-contract.test.ts`. Runs complete lexical and contract audit in <260ms using <60 MB RAM, completely avoiding 4GB container RAM exhaustion from Gradle/JVM daemons.
+- **Full APK Off-Host Delegation:** Maintained `.github/workflows/native.yml` for complete off-host APK compilation in CI.
+
+### 4. Verification
+- `verify:alarm-lock`: 7/7 PASSED (zero protected boundaries altered).
+- `npm test`: 51 suites, 416/416 PASSED (0 failures).
+- `expensive-device-reality-audit.test.ts`: 23/23 PASSED.
+- `kotlin-parity-and-contract.test.ts`: 5/5 PASSED.
+- `cloud-ai-hub.test.ts`: 17/17 PASSED.
+- `compile_applet` & `lint_applet`: 0 errors.
+- Playwright Chromium: Desktop (1440x900) and Mobile (390x844) verified with 0 console errors and 0px horizontal overflow. Screenshots saved in `.playwright-cli/`.
+- Full Report: Documented in `/docs/SECTION_14_CLOUD_AI_HUB_REPORT_2026-12-12.md`.

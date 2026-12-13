@@ -45,7 +45,9 @@ data class JournalHubMetadata(
     val deletedAtMs: Long? = null,
     val createdAtMs: Long = 0L,
     val updatedAtMs: Long = 0L,
-    val links: List<JournalEntityLink> = emptyList()
+    val links: List<JournalEntityLink> = emptyList(),
+    val rewriteOriginalBody: String? = null,
+    val rewriteProviderLabel: String? = null
 )
 
 @Serializable

@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { handleAiGatewayRequest } from './server/aiGatewayHandler.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -51,6 +52,7 @@ export const FORBIDDEN_PREFIXES = [
   '/tsconfig.json',
   '/vite.config',
   '/server.js',
+  '/server',
   '/firebase',
   '/firestore',
   '/.env',
@@ -226,7 +228,7 @@ export function createAppServer(rootDir = __dirname) {
       res.setHeader('Access-Control-Allow-Origin', allowedOrigin);
       res.setHeader('Vary', 'Origin');
     }
-    res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'no-referrer');
@@ -237,14 +239,24 @@ export function createAppServer(rootDir = __dirname) {
       return;
     }
 
+    const reqUrl = req.url || '/';
+    const cleanUrl = reqUrl.split('?')[0];
+
+    if (cleanUrl.startsWith('/api/ai/')) {
+      void handleAiGatewayRequest(req, res).catch((err) => {
+        if (!res.writableEnded) {
+          res.writeHead(500, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ ok: false, error: err?.message || 'AI gateway failure' }));
+        }
+      });
+      return;
+    }
+
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       res.writeHead(405, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ status: 'error', error: 'Method not allowed' }));
       return;
     }
-
-    const reqUrl = req.url || '/';
-    const cleanUrl = reqUrl.split('?')[0];
 
     if (cleanUrl === '/healthz' || cleanUrl === '/api/health') {
       res.writeHead(200, { 'Content-Type': 'application/json' });

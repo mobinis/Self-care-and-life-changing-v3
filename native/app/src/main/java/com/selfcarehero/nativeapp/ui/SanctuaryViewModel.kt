@@ -22,6 +22,7 @@ import com.selfcarehero.nativeapp.domain.ActivityRecord
 import com.selfcarehero.nativeapp.domain.AdaptiveReminderChannels
 import com.selfcarehero.nativeapp.domain.AdaptiveReminderEngine
 import com.selfcarehero.nativeapp.domain.AdaptiveReminderItem
+import com.selfcarehero.nativeapp.domain.AgentToolProposal
 import com.selfcarehero.nativeapp.domain.AiChatMessage
 import com.selfcarehero.nativeapp.domain.AlertItem
 import com.selfcarehero.nativeapp.domain.AnalyticsAndReviewEngine
@@ -32,6 +33,14 @@ import com.selfcarehero.nativeapp.domain.BackupSnapshot
 import com.selfcarehero.nativeapp.domain.BackupValidationResult
 import com.selfcarehero.nativeapp.domain.BookResourceItem
 import com.selfcarehero.nativeapp.domain.CategoryTag
+import com.selfcarehero.nativeapp.domain.CloudAiHubEngine
+import com.selfcarehero.nativeapp.domain.CloudAiHubSessionState
+import com.selfcarehero.nativeapp.domain.CloudChatError
+import com.selfcarehero.nativeapp.domain.CloudChatMessage
+import com.selfcarehero.nativeapp.domain.CloudContextSharePolicy
+import com.selfcarehero.nativeapp.domain.CloudProvidersCatalog
+import com.selfcarehero.nativeapp.domain.CustomCloudModelEntry
+import com.selfcarehero.nativeapp.domain.CustomCloudPlatformSpec
 import com.selfcarehero.nativeapp.domain.CompoundingMetric
 import com.selfcarehero.nativeapp.domain.ConnectedGoal
 import com.selfcarehero.nativeapp.domain.ConnectedTask
@@ -62,6 +71,7 @@ import com.selfcarehero.nativeapp.domain.JournalEntryType
 import com.selfcarehero.nativeapp.domain.JournalHubEngine
 import com.selfcarehero.nativeapp.domain.JournalHubMetadata
 import com.selfcarehero.nativeapp.domain.JournalHubRecord
+import com.selfcarehero.nativeapp.domain.JournalRewritePreview
 import com.selfcarehero.nativeapp.domain.LearnItem
 import com.selfcarehero.nativeapp.domain.LearnedItem
 import com.selfcarehero.nativeapp.domain.LibraryResourceEngine
@@ -208,6 +218,7 @@ import com.selfcarehero.nativeapp.plugins.TimeBlockSummaryProjection
 import com.selfcarehero.nativeapp.plugins.TodaySummaryProjection
 import com.selfcarehero.nativeapp.plugins.UninstallDataPolicy
 import com.selfcarehero.nativeapp.plugins.WatchDialPreset
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -298,6 +309,23 @@ class SanctuaryViewModel(
         LibraryResourceEngine.deserializeVideoProgressStore(companionPrefs.getString("video_progress_json", null)).items
     )
     val videoProgressMap: StateFlow<Map<String, VideoPlaybackProgress>> = _videoProgressMap.asStateFlow()
+
+    private val _cloudAiSession = MutableStateFlow(
+        runCatching {
+            val raw = companionPrefs.getString("cloud_ai_hub_json", null)
+            if (raw.isNullOrBlank()) CloudAiHubSessionState()
+            else CloudAiHubEngine.hubJson.decodeFromString(CloudAiHubSessionState.serializer(), raw)
+        }.getOrDefault(CloudAiHubSessionState())
+    )
+    val cloudAiSession: StateFlow<CloudAiHubSessionState> = _cloudAiSession.asStateFlow()
+
+    private val _cloudCatalog = MutableStateFlow(CloudAiHubEngine.defaultCatalog())
+    val cloudCatalog: StateFlow<CloudProvidersCatalog> = _cloudCatalog.asStateFlow()
+
+    private val _cloudCatalogLoading = MutableStateFlow(false)
+    val cloudCatalogLoading: StateFlow<Boolean> = _cloudCatalogLoading.asStateFlow()
+
+    private var activeCloudCancelFlag = AtomicBoolean(false)
 
     val alarms: StateFlow<List<AlarmReminderEntity>> = repository.alarmsFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
@@ -6575,5 +6603,433 @@ class SanctuaryViewModel(
         syncAppearanceStateFromSelection(defaults, persistToDisk = true)
         _lastRingtoneStatusMessage.value = "Reset to verified Ink & Ember Classic defaults."
         showToast("Appearance & media packs reset to defaults")
+    }
+
+    // === SECTION 14: CLOUD AI HUB & CAIRN AGENT GATEWAY ===
+
+    private fun updateCloudSession(transform: (CloudAiHubSessionState) -> CloudAiHubSessionState) {
+        val next = transform(_cloudAiSession.value)
+        _cloudAiSession.value = next
+        runCatching {
+            companionPrefs.edit()
+                .putString("cloud_ai_hub_json", CloudAiHubEngine.hubJson.encodeToString(CloudAiHubSessionState.serializer(), next))
+                .apply()
+        }
+    }
+
+    fun setCloudGatewayUrl(url: String) {
+        val clean = url.trim().trimEnd('/')
+        if (clean.isNotBlank() && !CloudAiHubEngine.isSafeServerBaseUrl(clean)) {
+            showToast("Gateway URL must be https:// or localhost/10.0.2.2")
+            return
+        }
+        updateCloudSession { it.copy(gatewayBaseUrl = clean) }
+        if (clean.isNotBlank()) refreshCloudProviders()
+    }
+
+    fun refreshCloudProviders() {
+        val baseUrl = _cloudAiSession.value.gatewayBaseUrl.trim()
+        if (baseUrl.isBlank()) {
+            _cloudCatalog.value = CloudAiHubEngine.defaultCatalog()
+            return
+        }
+        _cloudCatalogLoading.value = true
+        viewModelScope.launch(pluginIoDispatcher) {
+            val res = CloudAiHubEngine.fetchRemoteProvidersCatalog(baseUrl)
+            res.onSuccess { cat ->
+                _cloudCatalog.value = cat
+            }.onFailure { err ->
+                _cloudCatalog.value = CloudAiHubEngine.defaultCatalog(
+                    statusDetail = "Server AI gateway unreachable (${err.message ?: "offline"}). Local Command Helper remains available."
+                )
+            }
+            _cloudCatalogLoading.value = false
+        }
+    }
+
+    fun updateCloudContextPolicy(policy: CloudContextSharePolicy) {
+        updateCloudSession { it.copy(contextPolicy = policy) }
+    }
+
+    fun toggleCloudSectionExclusion(sectionId: String) {
+        updateCloudSession { prev ->
+            val current = prev.contextPolicy.excludedItemIds.toMutableSet()
+            if (!current.add(sectionId)) current.remove(sectionId)
+            prev.copy(contextPolicy = prev.contextPolicy.copy(excludedItemIds = current.toList()))
+        }
+    }
+
+    fun addCloudCustomRedaction(term: String) {
+        val clean = term.trim()
+        if (clean.length < 2) return
+        updateCloudSession { prev ->
+            val next = (prev.contextPolicy.customRedactions + clean).distinct().take(20)
+            prev.copy(contextPolicy = prev.contextPolicy.copy(customRedactions = next))
+        }
+    }
+
+    fun removeCloudCustomRedaction(term: String) {
+        updateCloudSession { prev ->
+            val next = prev.contextPolicy.customRedactions.filterNot { it == term }
+            prev.copy(contextPolicy = prev.contextPolicy.copy(customRedactions = next))
+        }
+    }
+
+    fun updateCloudDraftPrompt(text: String) {
+        updateCloudSession { it.copy(draftPrompt = text) }
+    }
+
+    fun switchCloudTarget(
+        nextProviderId: String,
+        nextModelId: String,
+        nextModelLabel: String,
+        cancelIfBusy: Boolean = false
+    ): Boolean {
+        val current = _cloudAiSession.value
+        if (cancelIfBusy && !current.inFlightRequestId.isNullOrBlank()) {
+            activeCloudCancelFlag.set(true)
+        }
+        val outcome = CloudAiHubEngine.switchCloudChatTarget(
+            session = current,
+            nextProviderId = nextProviderId,
+            nextModelId = nextModelId,
+            nextModelLabel = nextModelLabel,
+            finishFirstIfBusy = !cancelIfBusy
+        )
+        if (!outcome.switched && outcome.blockedReason != null) {
+            return false
+        }
+        updateCloudSession { outcome.session }
+        return true
+    }
+
+    fun cancelInFlightCloudRequest() {
+        activeCloudCancelFlag.set(true)
+        updateCloudSession { it.copy(inFlightRequestId = null) }
+    }
+
+    fun addCustomCloudPlatform(platform: CustomCloudPlatformSpec) {
+        updateCloudSession { prev ->
+            val nextPlatforms = (prev.customPlatforms.filterNot { it.id == platform.id } + platform).takeLast(16)
+            prev.copy(
+                customPlatforms = nextPlatforms,
+                selectedProviderId = platform.id,
+                selectedModelId = platform.defaultModelId
+            )
+        }
+        showToast("Added AI platform ${platform.label}")
+    }
+
+    fun removeCustomCloudPlatform(providerId: String) {
+        updateCloudSession { prev ->
+            val nextPlatforms = prev.customPlatforms.filterNot { it.id == providerId }
+            val fallbackSelected = prev.selectedProviderId == providerId
+            prev.copy(
+                customPlatforms = nextPlatforms,
+                selectedProviderId = if (fallbackSelected) "google_gemini" else prev.selectedProviderId,
+                selectedModelId = if (fallbackSelected) "gemini-4-hydrogen" else prev.selectedModelId
+            )
+        }
+    }
+
+    fun addCustomCloudModel(entry: CustomCloudModelEntry) {
+        val cleanId = entry.id.trim()
+        if (cleanId.isBlank()) return
+        val normalized = entry.copy(id = cleanId, label = entry.label.trim().ifBlank { cleanId })
+        updateCloudSession { prev ->
+            val nextModels = (prev.customModels.filterNot { it.providerId == normalized.providerId && it.id == normalized.id } + normalized).takeLast(48)
+            prev.copy(
+                customModels = nextModels,
+                selectedProviderId = normalized.providerId,
+                selectedModelId = normalized.id
+            )
+        }
+        showToast("Added model $cleanId")
+    }
+
+    fun removeCustomCloudModel(providerId: String, modelId: String) {
+        updateCloudSession { prev ->
+            val nextModels = prev.customModels.filterNot { it.providerId == providerId && it.id == modelId }
+            prev.copy(customModels = nextModels)
+        }
+    }
+
+    fun resetCloudChatThread() {
+        val prev = _cloudAiSession.value
+        activeCloudCancelFlag.set(true)
+        updateCloudSession {
+            CloudAiHubSessionState(
+                gatewayBaseUrl = prev.gatewayBaseUrl,
+                selectedProviderId = prev.selectedProviderId,
+                selectedModelId = prev.selectedModelId,
+                customPlatforms = prev.customPlatforms,
+                customModels = prev.customModels
+            )
+        }
+        showToast("Cloud AI thread cleared")
+    }
+
+    fun sendCloudPrompt(promptOverride: String? = null) {
+        val current = _cloudAiSession.value
+        val text = (promptOverride ?: current.draftPrompt).trim()
+        if (text.isBlank() || !current.inFlightRequestId.isNullOrBlank()) return
+
+        val reqId = "req_${System.currentTimeMillis()}"
+        val now = System.currentTimeMillis()
+        val userMsg = CloudChatMessage(
+            id = "msg_u_$now",
+            role = "user",
+            text = text,
+            timestamp = now,
+            providerId = current.selectedProviderId,
+            modelId = current.selectedModelId
+        )
+        val nextMsgs = current.messages + userMsg
+        updateCloudSession {
+            it.copy(
+                messages = nextMsgs,
+                draftPrompt = if (promptOverride == null) "" else it.draftPrompt,
+                inFlightRequestId = reqId,
+                lastError = null
+            )
+        }
+
+        val cancelFlag = AtomicBoolean(false)
+        activeCloudCancelFlag = cancelFlag
+        val snapshotState = appState.value
+        val bundle = CloudAiHubEngine.buildPreflightContextDiff(snapshotState, current.contextPolicy)
+        val mergedCatalog = CloudAiHubEngine.mergeCatalogWithCustomRegistry(
+            _cloudCatalog.value,
+            current.customPlatforms,
+            current.customModels
+        )
+        val activeProv = mergedCatalog.providers.firstOrNull { it.id == current.selectedProviderId }
+        val activeModel = activeProv?.models?.firstOrNull { it.id == current.selectedModelId }
+        val customConfig = current.customPlatforms.firstOrNull { it.id == current.selectedProviderId }
+
+        viewModelScope.launch(pluginIoDispatcher) {
+            val res = CloudAiHubEngine.dispatchRemoteChatCompletion(
+                baseUrl = current.gatewayBaseUrl,
+                providerId = current.selectedProviderId,
+                modelId = current.selectedModelId,
+                mode = "chat",
+                approvedContextText = bundle.outgoingText,
+                messages = nextMsgs,
+                state = snapshotState,
+                supportsToolCalls = activeModel?.supportsToolCalls ?: true,
+                customProviderConfig = customConfig,
+                cancelled = cancelFlag
+            )
+            if (cancelFlag.get()) {
+                updateCloudSession { s ->
+                    if (s.inFlightRequestId == reqId) s.copy(inFlightRequestId = null) else s
+                }
+                return@launch
+            }
+            if (!res.ok) {
+                updateCloudSession { s ->
+                    s.copy(
+                        inFlightRequestId = null,
+                        lastError = CloudChatError(
+                            code = res.errorCode ?: "ERROR",
+                            message = res.errorMessage ?: "Provider request failed.",
+                            retryable = res.retryable,
+                            failedPrompt = text
+                        )
+                    )
+                }
+                return@launch
+            }
+
+            val replyMsg = CloudChatMessage(
+                id = "msg_a_${System.currentTimeMillis()}",
+                role = "assistant",
+                text = res.replyText,
+                timestamp = System.currentTimeMillis(),
+                providerId = current.selectedProviderId,
+                modelId = current.selectedModelId,
+                proposalIds = res.proposals.map { it.id },
+                harnessTrace = res.harnessTrace
+            )
+            updateCloudSession { s ->
+                s.copy(
+                    inFlightRequestId = null,
+                    messages = s.messages + replyMsg,
+                    proposals = res.proposals + s.proposals,
+                    lastError = null
+                )
+            }
+        }
+    }
+
+    fun approveCloudToolProposal(proposalId: String) {
+        val proposal = _cloudAiSession.value.proposals.firstOrNull { it.id == proposalId } ?: return
+        if (proposal.status != "pending_approval") return
+
+        when (proposal.toolName) {
+            "propose_goal_or_roadmap_adjustment" -> {
+                val preview = proposal.goalPreview ?: return
+                val res = CloudAiHubEngine.applyGoalAdjustmentProposal(preview, appState.value)
+                if (!res.ok || res.nextState == null || res.undoSnapshot == null) {
+                    showToast(res.error ?: "Could not apply goal adjustment")
+                    return
+                }
+                updateState(toast = "Goal adjustment applied (Undo available)") { _ -> res.nextState }
+                updateCloudSession { s ->
+                    s.copy(
+                        undoStack = s.undoStack + res.undoSnapshot,
+                        proposals = s.proposals.map { p ->
+                            if (p.id == proposalId) {
+                                p.copy(
+                                    status = "approved_applied",
+                                    undoSnapshotId = res.undoSnapshot.id,
+                                    resultMessage = "Applied: ${res.undoSnapshot.label}"
+                                )
+                            } else p
+                        }
+                    )
+                }
+            }
+            "propose_reminder_schedule" -> {
+                val preview = proposal.reminderPreview ?: return
+                val alarm = CloudAiHubEngine.buildMultiDayAlarmFromProposal(preview)
+                upsertMultiDayAlarm(alarm)
+                updateCloudSession { s ->
+                    s.copy(
+                        proposals = s.proposals.map { p ->
+                            if (p.id == proposalId) {
+                                p.copy(
+                                    status = "approved_applied",
+                                    resultMessage = "Scheduled ${preview.dateYmd} ${preview.timeHm} (${preview.timezone})"
+                                )
+                            } else p
+                        }
+                    )
+                }
+            }
+            "propose_declarative_plugin_draft" -> {
+                val draftPreview = proposal.pluginPreview ?: return
+                val validated = PluginDraftImporter.validateDraftJson(draftPreview.draftJson, hostCompatibilityProfile)
+                if (!validated.valid || validated.generatedPackageEntries.isEmpty()) {
+                    val err = validated.issues.firstOrNull { it.severity == "error" }?.message ?: "Draft blocked by validator"
+                    updateCloudSession { s ->
+                        s.copy(proposals = s.proposals.map { p -> if (p.id == proposalId) p.copy(status = "failed", resultMessage = err) else p })
+                    }
+                    showToast(err)
+                    return
+                }
+                viewModelScope.launch(pluginIoDispatcher) {
+                    val (record, report) = pluginStore.stageAndValidatePackage(
+                        entries = validated.generatedPackageEntries,
+                        hostProfile = hostCompatibilityProfile
+                    )
+                    if (!report.valid || record == null) {
+                        val err = report.issues.firstOrNull { it.severity == "error" }?.message ?: "Staging blocked"
+                        updateCloudSession { s ->
+                            s.copy(proposals = s.proposals.map { p -> if (p.id == proposalId) p.copy(status = "failed", resultMessage = err) else p })
+                        }
+                        showToast(err)
+                        return@launch
+                    }
+                    val act = PluginLifecycleManager.activateTransactionally(
+                        store = pluginStore,
+                        pluginId = record.pluginId,
+                        stagedVersion = record.activeVersion,
+                        stagedVersionCode = record.activeVersionCode,
+                        approvedCapabilities = validated.requestedCapabilities,
+                        enableImmediately = true,
+                        hostProfile = hostCompatibilityProfile
+                    )
+                    refreshPluginsInternal()
+                    val ok = act.outcome == PluginActivationOutcome.ENABLED || act.outcome == PluginActivationOutcome.DISABLED
+                    updateCloudSession { s ->
+                        s.copy(
+                            proposals = s.proposals.map { p ->
+                                if (p.id == proposalId) {
+                                    p.copy(
+                                        status = if (ok) "approved_applied" else "failed",
+                                        resultMessage = if (ok) "Validated & installed plugin ${record.pluginId}" else act.message
+                                    )
+                                } else p
+                            }
+                        )
+                    }
+                    showToast(act.message)
+                }
+            }
+            "propose_journal_selection_rewrite" -> {
+                val rw = proposal.journalRewritePreview ?: return
+                applyApprovedJournalSelectionRewrite(rw)
+                updateCloudSession { s ->
+                    s.copy(
+                        proposals = s.proposals.map { p ->
+                            if (p.id == proposalId) {
+                                p.copy(status = "approved_applied", resultMessage = "Updated journal selection (original preserved)")
+                            } else p
+                        }
+                    )
+                }
+            }
+        }
+    }
+
+    fun rejectCloudToolProposal(proposalId: String) {
+        updateCloudSession { s ->
+            s.copy(
+                proposals = s.proposals.map { p ->
+                    if (p.id == proposalId) p.copy(status = "rejected", resultMessage = "Rejected before execution.")
+                    else p
+                }
+            )
+        }
+    }
+
+    fun undoLastCloudGoalChange() {
+        val (restored, nextSession, nextState) = CloudAiHubEngine.undoLastGoalRoadmapChange(_cloudAiSession.value, appState.value)
+        if (!restored) return
+        updateState(toast = "Reverted last AI goal/roadmap change") { _ -> nextState }
+        updateCloudSession { nextSession }
+    }
+
+    fun applyApprovedJournalSelectionRewrite(preview: JournalRewritePreview) {
+        val id = preview.entryId ?: return
+        val existingEntry = appState.value.jr.firstOrNull { it.id == id } ?: return
+        val now = System.currentTimeMillis()
+        val currentStore = _journalCompanionStore.value
+        val prevMeta = currentStore.metadataById[id] ?: JournalHubMetadata(entryId = id, createdAtMs = now)
+        val preservedOriginal = prevMeta.rewriteOriginalBody ?: existingEntry.t
+        val nextMeta = prevMeta.copy(
+            rewriteOriginalBody = preservedOriginal,
+            rewriteProviderLabel = preview.providerLabel,
+            updatedAtMs = now
+        )
+        persistJournalStore(currentStore.copy(metadataById = currentStore.metadataById + (id to nextMeta)))
+        updateState(toast = "Applied journal selection rewrite (original preserved)") { s ->
+            s.copy(
+                jr = s.jr.map { j ->
+                    if (j.id == id) j.copy(t = preview.mergedFullBody) else j
+                }
+            )
+        }
+    }
+
+    fun restoreJournalPreRewriteOriginal(entryId: String): String? {
+        val currentStore = _journalCompanionStore.value
+        val meta = currentStore.metadataById[entryId] ?: return null
+        val orig = meta.rewriteOriginalBody ?: return null
+        val now = System.currentTimeMillis()
+        persistJournalStore(
+            currentStore.copy(
+                metadataById = currentStore.metadataById + (entryId to meta.copy(
+                    rewriteOriginalBody = null,
+                    rewriteProviderLabel = null,
+                    updatedAtMs = now
+                ))
+            )
+        )
+        updateState(toast = "Restored original text before AI rewrite") { s ->
+            s.copy(jr = s.jr.map { j -> if (j.id == entryId) j.copy(t = orig) else j })
+        }
+        return orig
     }
 }

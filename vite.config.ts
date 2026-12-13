@@ -5,6 +5,7 @@ import { VitePWA } from 'vite-plugin-pwa';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { handleAiGatewayRequest } from './server/aiGatewayHandler.js';
 
 function computeFileSha256(filePath: string): string {
   const hash = crypto.createHash('sha256');
@@ -149,12 +150,23 @@ export default defineConfig({
             lowerUrl.startsWith('/app/') ||
             lowerUrl.startsWith('/native/') ||
             lowerUrl.startsWith('/android/') ||
+            lowerUrl.startsWith('/server/') ||
             lowerUrl === '/firestore.rules' ||
             lowerUrl.endsWith('.keystore') ||
             lowerUrl.endsWith('.jks')
           ) {
             res.writeHead(403, { 'Content-Type': 'application/json' });
             res.end(JSON.stringify({ status: 'forbidden', error: 'Access denied' }));
+            return;
+          }
+
+          if (cleanUrl.startsWith('/api/ai/')) {
+            void handleAiGatewayRequest(req, res).catch((err) => {
+              if (!res.writableEnded) {
+                res.writeHead(500, { 'Content-Type': 'application/json' });
+                res.end(JSON.stringify({ ok: false, error: err?.message || 'AI gateway failure' }));
+              }
+            });
             return;
           }
 

@@ -66,6 +66,8 @@ import {
   type JournalFilterView,
   type JournalHubStorePayload,
 } from '../../utils/journalHubEngine';
+import type { JournalRewritePreview } from '../../utils/cloudAiHubEngine';
+import { JournalSelectionRewriteModal } from './JournalSelectionRewriteModal';
 
 const MOOD_LEVELS = [
   { level: 0, label: 'Difficult', Icon: CloudRain },
@@ -145,6 +147,13 @@ export const JournalHubView: React.FC = () => {
   const [showBackupPanel, setShowBackupPanel] = useState<boolean>(false);
   const [backupImportJson, setBackupImportJson] = useState<string>('');
   const [backupFeedback, setBackupFeedback] = useState<string | null>(null);
+  const [selectionRange, setSelectionRange] = useState<{ start: number; end: number }>({
+    start: 0,
+    end: 0,
+  });
+  const [rewriteModalOpen, setRewriteModalOpen] = useState<boolean>(false);
+  const [rewriteTargetEntryId, setRewriteTargetEntryId] = useState<string | null>(null);
+  const [rewriteTargetBody, setRewriteTargetBody] = useState<string>('');
 
   const thoughtPatterns = useMemo(() => analyzeJournalThoughtPatterns(entryText), [entryText]);
   const linkCandidates = useMemo(() => buildJournalLinkCandidates(state), [state]);
@@ -704,6 +713,53 @@ export const JournalHubView: React.FC = () => {
               <ListChecks className="w-3.5 h-3.5 stroke-[1.75] text-[var(--ember-text)]" />
               <span>Insert Accomplishments</span>
             </button>
+            <button
+              type="button"
+              onClick={() => {
+                const start = bodyTextareaRef.current?.selectionStart ?? selectionRange.start;
+                const end = bodyTextareaRef.current?.selectionEnd ?? selectionRange.end;
+                if (end <= start || !entryText.slice(start, end).trim()) {
+                  showToast('Highlight specific words or sentences in the text box first.');
+                  return;
+                }
+                soundManager.playChime('click');
+                setSelectionRange({ start, end });
+                setRewriteTargetEntryId(editingEntryId);
+                setRewriteTargetBody(entryText);
+                setRewriteModalOpen(true);
+              }}
+              className="min-h-[44px] py-2 px-3 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-medium text-[var(--text)] hover:border-[var(--line-strong)] flex items-center gap-1.5 transition-colors"
+            >
+              <Edit3 className="w-3.5 h-3.5 stroke-[1.75] text-[var(--ember-text)]" />
+              <span>
+                AI Rewrite Selection
+                {selectionRange.end > selectionRange.start
+                  ? ` (${selectionRange.end - selectionRange.start})`
+                  : ''}
+              </span>
+            </button>
+            {editingEntryId && hubStore.metadataById[editingEntryId]?.rewriteOriginalBody && (
+              <button
+                type="button"
+                onClick={() => {
+                  const orig = hubStore.metadataById[editingEntryId]?.rewriteOriginalBody;
+                  if (!orig) return;
+                  soundManager.playChime('click');
+                  setEntryText(orig);
+                  updateJournalEntryContent(editingEntryId, { text: orig });
+                  const nextStore = upsertJournalEntryMetadata(editingEntryId, {
+                    rewriteOriginalBody: null,
+                    rewriteProviderLabel: null,
+                  });
+                  setHubStore(nextStore);
+                  showToast('Restored pre-rewrite original text.');
+                }}
+                className="min-h-[44px] py-2 px-3 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-medium text-[var(--ember-text)] flex items-center gap-1.5"
+              >
+                <RotateCcw className="w-3.5 h-3.5 stroke-[1.75]" />
+                <span>Restore Original</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -777,6 +833,27 @@ export const JournalHubView: React.FC = () => {
           onChange={e => {
             setEntryText(e.target.value);
             if (editorError) setEditorError(null);
+          }}
+          onSelect={e => {
+            const target = e.currentTarget;
+            setSelectionRange({
+              start: target.selectionStart ?? 0,
+              end: target.selectionEnd ?? 0,
+            });
+          }}
+          onKeyUp={e => {
+            const target = e.currentTarget;
+            setSelectionRange({
+              start: target.selectionStart ?? 0,
+              end: target.selectionEnd ?? 0,
+            });
+          }}
+          onMouseUp={e => {
+            const target = e.currentTarget;
+            setSelectionRange({
+              start: target.selectionStart ?? 0,
+              end: target.selectionEnd ?? 0,
+            });
           }}
           rows={4}
           placeholder="What felt challenging today? Where was there a small win or moment of calm? Write freely..."
@@ -1356,7 +1433,71 @@ export const JournalHubView: React.FC = () => {
               </div>
             )}
 
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--line)]">
+            {readingEntry.rewriteOriginalBody && (
+              <div className="p-2.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] flex items-center justify-between gap-2 flex-wrap text-xs">
+                <span className="text-[var(--text-2)]">
+                  Includes approved AI rewrite ({readingEntry.rewriteProviderLabel || 'Cloud AI'})
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const orig = readingEntry.rewriteOriginalBody;
+                    if (!orig) return;
+                    soundManager.playChime('click');
+                    updateJournalEntryContent(readingEntry.id, { text: orig });
+                    const nextStore = upsertJournalEntryMetadata(readingEntry.id, {
+                      rewriteOriginalBody: null,
+                      rewriteProviderLabel: null,
+                    });
+                    setHubStore(nextStore);
+                    setReadingEntry(prev =>
+                      prev
+                        ? {
+                            ...prev,
+                            body: orig,
+                            rewriteOriginalBody: null,
+                            rewriteProviderLabel: null,
+                          }
+                        : null
+                    );
+                    if (editingEntryId === readingEntry.id) setEntryText(orig);
+                    showToast('Restored pre-rewrite original journal text.');
+                  }}
+                  className="min-h-[40px] px-3 py-1 rounded-lg bg-[var(--surface)] border border-[var(--line)] font-medium text-[var(--ember-text)] flex items-center gap-1"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Restore Original Before Rewrite</span>
+                </button>
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--line)] flex-wrap">
+              {!readingEntry.deletedAtUtc && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const selected =
+                      typeof window !== 'undefined' ? window.getSelection()?.toString().trim() || '' : '';
+                    if (selected) {
+                      const idx = readingEntry.body.indexOf(selected);
+                      if (idx >= 0) {
+                        soundManager.playChime('click');
+                        setSelectionRange({ start: idx, end: idx + selected.length });
+                        setRewriteTargetEntryId(readingEntry.id);
+                        setRewriteTargetBody(readingEntry.body);
+                        setRewriteModalOpen(true);
+                        return;
+                      }
+                    }
+                    handleStartEdit(readingEntry);
+                    showToast('Highlight text in the editor, then tap AI Rewrite Selection.');
+                  }}
+                  className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-medium text-[var(--text)] flex items-center gap-1.5"
+                >
+                  <Edit3 className="w-3.5 h-3.5 stroke-[1.75] text-[var(--ember-text)]" />
+                  <span>AI Rewrite Selection</span>
+                </button>
+              )}
               {!readingEntry.deletedAtUtc && (
                 <button
                   type="button"
@@ -1378,6 +1519,48 @@ export const JournalHubView: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Selected-Text AI Rewrite Modal */}
+      <JournalSelectionRewriteModal
+        isOpen={rewriteModalOpen}
+        entryId={rewriteTargetEntryId}
+        fullBody={rewriteTargetBody}
+        selectionStart={selectionRange.start}
+        selectionEnd={selectionRange.end}
+        onClose={() => setRewriteModalOpen(false)}
+        onApproveApply={(preview: JournalRewritePreview) => {
+          soundManager.playChime('success');
+          if (preview.entryId) {
+            const target = state.jr.find(j => j.id === preview.entryId);
+            if (target) {
+              const existingOrig = hubStore.metadataById[preview.entryId]?.rewriteOriginalBody;
+              const nextStore = upsertJournalEntryMetadata(preview.entryId, {
+                rewriteOriginalBody: existingOrig ?? target.t,
+                rewriteProviderLabel: preview.providerLabel,
+              });
+              setHubStore(nextStore);
+              updateJournalEntryContent(preview.entryId, { text: preview.mergedFullBody });
+              if (readingEntry?.id === preview.entryId) {
+                setReadingEntry(prev =>
+                  prev
+                    ? {
+                        ...prev,
+                        body: preview.mergedFullBody,
+                        rewriteOriginalBody: existingOrig ?? target.t,
+                        rewriteProviderLabel: preview.providerLabel,
+                      }
+                    : null
+                );
+              }
+            }
+          }
+          if (!preview.entryId || editingEntryId === preview.entryId) {
+            setEntryText(preview.mergedFullBody);
+          }
+          setRewriteModalOpen(false);
+          showToast('Selected journal passage updated (original preserved).');
+        }}
+      />
     </div>
   );
 };

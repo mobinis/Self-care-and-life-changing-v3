@@ -2,5 +2,5 @@
   "name": "BloomQuest",
   "description": "Offline mindful companion for habit mastery, deep focus, skill progression, and personal growth.",
   "requestFramePermissions": [],
-  "majorCapabilities": []
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

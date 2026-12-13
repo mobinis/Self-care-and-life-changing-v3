@@ -65,6 +65,12 @@ import com.selfcarehero.nativeapp.domain.AppState
 import com.selfcarehero.nativeapp.domain.BreathPhase
 import com.selfcarehero.nativeapp.domain.BreathProtocolEngine
 import com.selfcarehero.nativeapp.domain.BreathTechniqueId
+import com.selfcarehero.nativeapp.domain.CloudAiHubEngine
+import com.selfcarehero.nativeapp.domain.CloudAiHubSessionState
+import com.selfcarehero.nativeapp.domain.CloudContextSharePolicy
+import com.selfcarehero.nativeapp.domain.CloudProvidersCatalog
+import com.selfcarehero.nativeapp.domain.CustomCloudModelEntry
+import com.selfcarehero.nativeapp.domain.CustomCloudPlatformSpec
 import com.selfcarehero.nativeapp.domain.CopilotRecommendation
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.FocusSessionEngine
@@ -170,7 +176,7 @@ fun QuickActionSpeedDialSheet(
                 QuickActionTile("Reflect & Journal", "Mood & day review", CairnIcons.BookOpen) { onNavigate(SanctuaryRoute.REFLECT, null) },
                 QuickActionTile("Breath Pacer", "Cyclic sighing, coherence & box", CairnIcons.Wind) { onOpenBreathPacer() },
                 QuickActionTile("Urge Surfing", "Pause & wait out urges", CairnIcons.Waves) { onNavigate(SanctuaryRoute.URGE, null) },
-                QuickActionTile("Offline Assistant", "Local notes & planner", CairnIcons.Bot) { onOpenCopilot() },
+                QuickActionTile("Assistant & Cloud AI", "Local helper & server AI", CairnIcons.Bot) { onOpenCopilot() },
                 QuickActionTile("Reminders & Cues", "Open cue & alarm center", CairnIcons.Bell) { onOpenAlarmHealth() }
             )
 
@@ -1184,11 +1190,33 @@ fun UniversalQuickAddDialog(
 fun OfflineCopilotDialog(
     appState: AppState,
     briefing: CopilotRecommendation,
+    cloudSession: CloudAiHubSessionState = CloudAiHubSessionState(),
+    cloudCatalog: CloudProvidersCatalog = CloudAiHubEngine.defaultCatalog(),
+    cloudLoadingCatalog: Boolean = false,
+    onSetCloudGatewayUrl: (String) -> Unit = {},
+    onRefreshCloudProviders: () -> Unit = {},
+    onSwitchCloudTarget: (String, String, String, Boolean) -> Boolean = { _, _, _, _ -> false },
+    onUpdateCloudContextPolicy: (CloudContextSharePolicy) -> Unit = {},
+    onToggleCloudSectionExclusion: (String) -> Unit = {},
+    onAddCloudRedaction: (String) -> Unit = {},
+    onRemoveCloudRedaction: (String) -> Unit = {},
+    onUpdateCloudDraftPrompt: (String) -> Unit = {},
+    onSendCloudPrompt: (String?) -> Unit = {},
+    onCancelCloudRequest: () -> Unit = {},
+    onApproveCloudProposal: (String) -> Unit = {},
+    onRejectCloudProposal: (String) -> Unit = {},
+    onUndoLastCloudGoalChange: () -> Unit = {},
+    onResetCloudThread: () -> Unit = {},
+    onAddCustomPlatform: (CustomCloudPlatformSpec) -> Unit = {},
+    onRemoveCustomPlatform: (String) -> Unit = {},
+    onAddCustomModel: (CustomCloudModelEntry) -> Unit = {},
+    onRemoveCustomModel: (String, String) -> Unit = { _, _ -> },
     onDismiss: () -> Unit,
     onSendPrompt: (String) -> Unit,
     onTriggerBriefingAction: (CopilotRecommendation) -> Unit
 ) {
     val style = LocalSanctuaryStyle.current
+    var hubMode by remember { mutableStateOf("local") }
     var input by remember { mutableStateOf("") }
 
     Dialog(onDismissRequest = onDismiss) {
@@ -1211,7 +1239,7 @@ fun OfflineCopilotDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Offline Assistant",
+                        text = if (hubMode == "cloud") "Cloud AI Hub" else "Local Command Helper",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = style.text,
@@ -1228,74 +1256,126 @@ fun OfflineCopilotDialog(
                         Icon(CairnIcons.X, contentDescription = null, tint = style.text2, modifier = Modifier.size(18.dp))
                     }
                 }
-                Surface(
-                    shape = RoundedCornerShape(style.controlCorner),
-                    color = style.emberSoft,
-                    border = BorderStroke(1.dp, style.ember.copy(alpha = 0.35f)),
-                    tonalElevation = 0.dp
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(briefing.headline, fontWeight = FontWeight.SemiBold, color = style.text)
-                        Text(briefing.summary, style = MaterialTheme.typography.bodySmall, color = style.text2)
-                        CairnPrimaryButton(
-                            onClick = { onDismiss(); onTriggerBriefingAction(briefing) }
-                        ) {
-                            Text(briefing.suggestedActionLabel)
-                        }
-                    }
-                }
-                HorizontalDivider(color = style.line)
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 220.dp)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    val msgs = appState.aiChatHistory.takeLast(8)
-                    if (msgs.isEmpty()) {
-                        Text(
-                            text = "Ask offline about free schedule slots, XP streak, or urge regulation.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = style.text2,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth().padding(12.dp)
-                        )
-                    } else {
-                        msgs.forEach { msg ->
-                            Surface(
-                                shape = RoundedCornerShape(style.controlCorner),
-                                color = if (msg.isUser) style.emberSoft else style.surfaceSunken,
-                                border = BorderStroke(1.dp, style.line),
-                                modifier = Modifier.fillMaxWidth(),
-                                tonalElevation = 0.dp
-                            ) {
-                                Text(
-                                    text = (if (msg.isUser) "You: " else "Assistant: ") + msg.text,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = style.text,
-                                    modifier = Modifier.padding(10.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(
-                        value = input,
-                        onValueChange = { input = it },
-                        placeholder = { Text("Ask offline...") },
-                        singleLine = true,
+                    CairnSelectChip(
+                        label = "Local Helper (Offline)",
+                        selected = hubMode == "local",
+                        onClick = { hubMode = "local" },
+                        isEmberHighlight = true,
                         modifier = Modifier.weight(1f)
                     )
-                    CairnPrimaryButton(
+                    CairnSelectChip(
+                        label = "Cloud AI Hub",
+                        selected = hubMode == "cloud",
                         onClick = {
-                            if (input.isNotBlank()) {
-                                onSendPrompt(input)
-                                input = ""
+                            hubMode = "cloud"
+                            onRefreshCloudProviders()
+                        },
+                        isEmberHighlight = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                if (hubMode == "cloud") {
+                    CloudAiHubDialogContent(
+                        appState = appState,
+                        session = cloudSession,
+                        catalog = cloudCatalog,
+                        loadingCatalog = cloudLoadingCatalog,
+                        onSetGatewayUrl = onSetCloudGatewayUrl,
+                        onRefreshProviders = onRefreshCloudProviders,
+                        onSwitchTarget = onSwitchCloudTarget,
+                        onUpdateContextPolicy = onUpdateCloudContextPolicy,
+                        onToggleSectionExclusion = onToggleCloudSectionExclusion,
+                        onAddCustomRedaction = onAddCloudRedaction,
+                        onRemoveCustomRedaction = onRemoveCloudRedaction,
+                        onUpdateDraftPrompt = onUpdateCloudDraftPrompt,
+                        onSendPrompt = onSendCloudPrompt,
+                        onCancelRequest = onCancelCloudRequest,
+                        onApproveProposal = onApproveCloudProposal,
+                        onRejectProposal = onRejectCloudProposal,
+                        onUndoLastGoalChange = onUndoLastCloudGoalChange,
+                        onResetThread = onResetCloudThread,
+                        onSwitchToOfflineHelper = { hubMode = "local" },
+                        onAddCustomPlatform = onAddCustomPlatform,
+                        onRemoveCustomPlatform = onRemoveCustomPlatform,
+                        onAddCustomModel = onAddCustomModel,
+                        onRemoveCustomModel = onRemoveCustomModel
+                    )
+                } else {
+                    Surface(
+                        shape = RoundedCornerShape(style.controlCorner),
+                        color = style.emberSoft,
+                        border = BorderStroke(1.dp, style.ember.copy(alpha = 0.35f)),
+                        tonalElevation = 0.dp
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(briefing.headline, fontWeight = FontWeight.SemiBold, color = style.text)
+                            Text(briefing.summary, style = MaterialTheme.typography.bodySmall, color = style.text2)
+                            CairnPrimaryButton(
+                                onClick = { onDismiss(); onTriggerBriefingAction(briefing) }
+                            ) {
+                                Text(briefing.suggestedActionLabel)
                             }
                         }
-                    ) { Text("Ask") }
+                    }
+                    HorizontalDivider(color = style.line)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 220.dp)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        val msgs = appState.aiChatHistory.takeLast(8)
+                        if (msgs.isEmpty()) {
+                            Text(
+                                text = "Ask offline about free schedule slots, XP streak, or urge regulation.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = style.text2,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth().padding(12.dp)
+                            )
+                        } else {
+                            msgs.forEach { msg ->
+                                Surface(
+                                    shape = RoundedCornerShape(style.controlCorner),
+                                    color = if (msg.isUser) style.emberSoft else style.surfaceSunken,
+                                    border = BorderStroke(1.dp, style.line),
+                                    modifier = Modifier.fillMaxWidth(),
+                                    tonalElevation = 0.dp
+                                ) {
+                                    Text(
+                                        text = (if (msg.isUser) "You: " else "Assistant: ") + msg.text,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = style.text,
+                                        modifier = Modifier.padding(10.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(
+                            value = input,
+                            onValueChange = { input = it },
+                            placeholder = { Text("Ask offline...") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        CairnPrimaryButton(
+                            onClick = {
+                                if (input.isNotBlank()) {
+                                    onSendPrompt(input)
+                                    input = ""
+                                }
+                            }
+                        ) { Text("Ask") }
+                    }
                 }
             }
         }

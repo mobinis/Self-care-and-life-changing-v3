@@ -43,4 +43,19 @@ Last Audited: 2026-12-12 UTC (Exhaustive Audit Sections 0–20 + Post-Fix Verifi
 | `playwright-cli` Chromium Headless | 11 browser journeys (Journal, Books, Videos, Dark, 360x800) | **`PASS`** | `.playwright-cli/r4-*.png` (4 captures), `0` console errors, `0px` horizontal overflow on Galaxy M31s |
 | Kotlin Lexical & Invariant Scan | 7 Native Kotlin source files | **`PASS` (`7 / 7`)** | All balanced, zero forbidden color/weight tokens |
 | Native Gradle Compile & APK | `:app:assembleDebug` | **`BLOCKED`** | JDK 17, Android SDK 36, Gradle absent; installation forbidden per constraints |
+
+---
+
+## 5. Verified Checks — Section 14 Cloud AI Hub, Google Sign-In & Universal Platforms (`2026-12-12 UTC`)
+
+| Command / Check | Scope | Result | Evidence / Log Path |
+|---|---|---|---|
+| `npm run verify:alarm-lock` | 7 protected Web alarm/bridge files | **`PASS` (`7 / 7`)** | Baseline SHA-256 matched, exit code `0` |
+| `npm test` | Full Web Node test suite | **`PASS` (`416 / 416`)** | `51` suites, `0` failed |
+| `npx tsx --test tests/audit/expensive-device-reality-audit.test.ts` | Device Reality Audit | **`PASS` (`23 / 23`)** | `4` suites, exit code `0` |
+| `npx tsx --test tests/audit/kotlin-parity-and-contract.test.ts` | Low-resource Kotlin lexical balance & contract audit | **`PASS` (`5 / 5`)** | Container-safe (<60MB RAM, 260ms), handles string templates `${...}` & contracts |
+| `npx tsx --test tests/cloud-ai-hub.test.ts` | Cloud AI Hub engine & HTTP bridge tests | **`PASS` (`17 / 17`)** | Covers 11 platforms, auth modes, no-key presets, diff & proposals |
+| `compile_applet` & `lint_applet` | TypeScript & ESLint builds | **`PASS` (`0` errors)** | Clean exit `0` |
+| `playwright-cli` Chromium Headless | Desktop (1440x900) & Mobile (390x844) | **`PASS`** | `.playwright-cli/cloud-ai-hub-*.png`, `0` console errors, `0px` horizontal overflow |
+| Full Architecture & Audit Report | Section 14 Complete Report | **`CONFIRMED`** | `/docs/SECTION_14_CLOUD_AI_HUB_REPORT_2026-12-12.md` |
 | Physical Samsung Galaxy M31s QA | Hardware testing | **`BLOCKED`** | Physical device & adb absent |

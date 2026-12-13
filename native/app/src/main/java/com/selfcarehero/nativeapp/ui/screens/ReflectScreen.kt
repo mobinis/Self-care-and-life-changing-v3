@@ -35,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -48,13 +49,19 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.selfcarehero.nativeapp.domain.AffectLabelOption
 import com.selfcarehero.nativeapp.domain.AnalyticsAndReviewEngine
+import com.selfcarehero.nativeapp.domain.CloudAiHubEngine
+import com.selfcarehero.nativeapp.domain.CloudProvidersCatalog
+import com.selfcarehero.nativeapp.domain.CustomCloudModelEntry
+import com.selfcarehero.nativeapp.domain.CustomCloudPlatformSpec
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.HabitAutomaticityAndCbtEngine
 import com.selfcarehero.nativeapp.domain.JournalEntityLink
@@ -63,10 +70,14 @@ import com.selfcarehero.nativeapp.domain.JournalFilterQuery
 import com.selfcarehero.nativeapp.domain.JournalFolder
 import com.selfcarehero.nativeapp.domain.JournalHubEngine
 import com.selfcarehero.nativeapp.domain.JournalHubRecord
+import com.selfcarehero.nativeapp.domain.JournalRewritePreview
 import com.selfcarehero.nativeapp.domain.LifeSystemEngine
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.selfcarehero.nativeapp.ui.components.CairnIcons
 import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
 import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
@@ -79,6 +90,13 @@ import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
 import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import kotlin.math.roundToInt
+
+private data class RewriteDialogTarget(
+    val entryId: String?,
+    val fullBody: String,
+    val selectionStart: Int,
+    val selectionEnd: Int
+)
 
 private data class FranklinVirtueSpec(val key: String, val name: String, val motto: String, val icon: String)
 
@@ -136,6 +154,8 @@ fun ReflectScreen(
     val journalRecords by viewModel.journalRecords.collectAsState()
     val savedDraft by viewModel.journalDraft.collectAsState()
     val linkPrefill by viewModel.journalLinkPrefill.collectAsState()
+    val cloudSession by viewModel.cloudAiSession.collectAsState()
+    val cloudCatalog by viewModel.cloudCatalog.collectAsState()
 
     var subTab by rememberSaveable { mutableStateOf("journal") }
     var editingEntryId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -143,6 +163,11 @@ fun ReflectScreen(
     var entryTypeId by rememberSaveable { mutableStateOf(JournalEntryType.DAILY_REFLECTION.id) }
     var mood by rememberSaveable { mutableIntStateOf(3) }
     var entryText by rememberSaveable { mutableStateOf("") }
+    var bodyFieldValue by remember { mutableStateOf(TextFieldValue(entryText)) }
+    fun setBodyText(next: String) {
+        entryText = next
+        bodyFieldValue = TextFieldValue(next, TextRange(next.length))
+    }
     var tagInput by rememberSaveable { mutableStateOf("#focus, #peace") }
     var selectedLinks by remember { mutableStateOf<List<JournalEntityLink>>(emptyList()) }
     var entryError by remember { mutableStateOf<String?>(null) }
@@ -152,6 +177,7 @@ fun ReflectScreen(
     var selectedFolder by rememberSaveable { mutableStateOf(JournalFolder.RECENT) }
     var moodFilter by rememberSaveable { mutableStateOf<Int?>(null) }
     var readerRecord by remember { mutableStateOf<JournalHubRecord?>(null) }
+    var rewriteTarget by remember { mutableStateOf<RewriteDialogTarget?>(null) }
     var confirmPurgeId by remember { mutableStateOf<String?>(null) }
 
     var reviewWizardType by remember { mutableStateOf<String?>(null) }
@@ -165,7 +191,7 @@ fun ReflectScreen(
         val draft = savedDraft
         if (draft != null && entryText.isBlank() && (draft.text.isNotBlank() || draft.title.isNotBlank())) {
             titleInput = draft.title
-            entryText = draft.text
+            setBodyText(draft.text)
             mood = draft.mood
             entryTypeId = draft.entryType
             if (draft.tagsText.isNotBlank()) tagInput = draft.tagsText
@@ -263,7 +289,7 @@ fun ReflectScreen(
                                         onClick = {
                                             viewModel.clearJournalDraft()
                                             titleInput = ""
-                                            entryText = ""
+                                            setBodyText("")
                                             selectedLinks = emptyList()
                                             draftRestoredBanner = false
                                         },
@@ -370,6 +396,7 @@ fun ReflectScreen(
                                 if (blocksDone.isNotEmpty()) append("\n• Focus Blocks: ${blocksDone.joinToString(", ")}")
                             }
                             entryText = if (entryText.isBlank()) snippet else "$entryText\n\n$snippet"
+                            bodyFieldValue = TextFieldValue(entryText, TextRange(entryText.length))
                             entryError = null
                         }
                     ) {
@@ -407,9 +434,9 @@ fun ReflectScreen(
                                 CairnSelectChip(
                                     label = opt.label,
                                     selected = selectedAffect?.id == opt.id,
-                                    onClick = {
+                                        onClick = {
                                         selectedAffect = opt
-                                        entryText = HabitAutomaticityAndCbtEngine.appendAffectLabelPrefix(entryText, opt)
+                                        setBodyText(HabitAutomaticityAndCbtEngine.appendAffectLabelPrefix(entryText, opt))
                                         entryError = null
                                     },
                                     isEmberHighlight = true
@@ -426,9 +453,10 @@ fun ReflectScreen(
                             }
                         }
                         OutlinedTextField(
-                            value = entryText,
-                            onValueChange = {
-                                entryText = it
+                            value = bodyFieldValue,
+                            onValueChange = { tfv ->
+                                bodyFieldValue = tfv
+                                entryText = tfv.text
                                 if (entryError != null) entryError = null
                             },
                             label = { Text("What stood out today?") },
@@ -436,6 +464,47 @@ fun ReflectScreen(
                             minLines = 3,
                             modifier = Modifier.fillMaxWidth()
                         )
+                        val selMin = bodyFieldValue.selection.min.coerceIn(0, bodyFieldValue.text.length)
+                        val selMax = bodyFieldValue.selection.max.coerceIn(selMin, bodyFieldValue.text.length)
+                        val hasSelection = selMax > selMin && bodyFieldValue.text.substring(selMin, selMax).isNotBlank()
+                        val editingOriginalBody = editingEntryId?.let { editId ->
+                            journalRecords.firstOrNull { it.entry.id == editId }?.metadata?.rewriteOriginalBody
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            CairnSecondaryButton(
+                                onClick = {
+                                    rewriteTarget = RewriteDialogTarget(
+                                        entryId = editingEntryId,
+                                        fullBody = bodyFieldValue.text,
+                                        selectionStart = selMin,
+                                        selectionEnd = selMax
+                                    )
+                                },
+                                enabled = hasSelection,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(
+                                    text = if (hasSelection) "AI Rewrite Selection (${selMax - selMin}ch)" else "Highlight Text for AI Rewrite",
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            if (editingEntryId != null && !editingOriginalBody.isNullOrBlank()) {
+                                CairnSecondaryButton(
+                                    onClick = {
+                                        val restored = viewModel.restoreJournalPreRewriteOriginal(editingEntryId!!)
+                                        if (restored != null) setBodyText(restored)
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                                ) {
+                                    Text("Restore Original", style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                        }
                         if (entryError != null) {
                             Text(
                                 text = entryError!!,
@@ -471,11 +540,12 @@ fun ReflectScreen(
                                         CairnSecondaryButton(
                                             onClick = {
                                                 if (!entryText.contains(match.suggestedReframeSnippet)) {
-                                                    entryText = if (entryText.isBlank()) {
+                                                    val updated = if (entryText.isBlank()) {
                                                         match.suggestedReframeSnippet
                                                     } else {
                                                         "${entryText.trimEnd()}\n\n${match.suggestedReframeSnippet}"
                                                     }
+                                                    setBodyText(updated)
                                                 }
                                             },
                                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
@@ -542,7 +612,7 @@ fun ReflectScreen(
                                     onClick = {
                                         editingEntryId = null
                                         titleInput = ""
-                                        entryText = ""
+                                        setBodyText("")
                                         selectedLinks = emptyList()
                                         entryError = null
                                     },
@@ -582,7 +652,7 @@ fun ReflectScreen(
                                             )
                                         }
                                         titleInput = ""
-                                        entryText = ""
+                                        setBodyText("")
                                         selectedLinks = emptyList()
                                         selectedAffect = null
                                         draftRestoredBanner = false
@@ -693,6 +763,12 @@ fun ReflectScreen(
                                         )
                                     }
                                     CairnTagBadge(text = JournalEntryType.fromId(meta.entryType).label)
+                                    if (!meta.rewriteOriginalBody.isNullOrBlank()) {
+                                        CairnTagBadge(
+                                            text = "AI Rewrite · ${meta.rewriteProviderLabel ?: "Cloud AI"}",
+                                            isEmber = true
+                                        )
+                                    }
                                     Text(
                                         text = j.t,
                                         style = MaterialTheme.typography.bodySmall,
@@ -748,7 +824,7 @@ fun ReflectScreen(
                                                 onClick = {
                                                     editingEntryId = j.id
                                                     titleInput = meta.title
-                                                    entryText = j.t
+                                                    setBodyText(j.t)
                                                     mood = j.m
                                                     entryTypeId = meta.entryType
                                                     tagInput = j.g.joinToString(", ")
@@ -757,6 +833,15 @@ fun ReflectScreen(
                                                 },
                                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                                             ) { Text("Edit", style = MaterialTheme.typography.labelSmall) }
+                                            if (!meta.rewriteOriginalBody.isNullOrBlank()) {
+                                                CairnSecondaryButton(
+                                                    onClick = {
+                                                        val restored = viewModel.restoreJournalPreRewriteOriginal(j.id)
+                                                        if (editingEntryId == j.id && restored != null) setBodyText(restored)
+                                                    },
+                                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                                ) { Text("Undo Rewrite", style = MaterialTheme.typography.labelSmall) }
+                                            }
                                             CairnSecondaryButton(
                                                 onClick = { viewModel.setJournalArchived(j.id, !meta.archived) },
                                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
@@ -947,7 +1032,7 @@ fun ReflectScreen(
                                 }
                                 CairnPrimaryButton(
                                     onClick = {
-                                        entryText = "${current.question}\n\n"
+                                        setBodyText("${current.question}\n\n")
                                         subTab = "journal"
                                     },
                                     modifier = Modifier.weight(1f)
@@ -1053,7 +1138,15 @@ fun ReflectScreen(
     }
 
     if (readerRecord != null) {
-        val rec = readerRecord!!
+        val currentId = readerRecord!!.entry.id
+        val rec = journalRecords.firstOrNull { it.entry.id == currentId } ?: readerRecord!!
+        var readerFieldValue by remember(rec.entry.id, rec.entry.t) {
+            mutableStateOf(TextFieldValue(rec.entry.t))
+        }
+        val rSelMin = readerFieldValue.selection.min.coerceIn(0, readerFieldValue.text.length)
+        val rSelMax = readerFieldValue.selection.max.coerceIn(rSelMin, readerFieldValue.text.length)
+        val hasReaderSelection = rSelMax > rSelMin && readerFieldValue.text.substring(rSelMin, rSelMax).isNotBlank()
+
         Dialog(onDismissRequest = { readerRecord = null }) {
             Surface(
                 shape = RoundedCornerShape(style.cardCorner),
@@ -1082,14 +1175,49 @@ fun ReflectScreen(
                         fontFamily = CairnMonoFamily,
                         color = style.text2
                     )
-                    Text(
-                        text = rec.entry.t,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = style.text
+                    OutlinedTextField(
+                        value = readerFieldValue,
+                        onValueChange = { next ->
+                            readerFieldValue = next.copy(text = rec.entry.t)
+                        },
+                        readOnly = true,
+                        label = { Text("Select any passage to AI rewrite") },
+                        modifier = Modifier.fillMaxWidth()
                     )
                     if (rec.entry.g.isNotEmpty()) {
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             rec.entry.g.forEach { t -> CairnTagBadge(text = t) }
+                        }
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CairnSecondaryButton(
+                            onClick = {
+                                rewriteTarget = RewriteDialogTarget(
+                                    entryId = rec.entry.id,
+                                    fullBody = rec.entry.t,
+                                    selectionStart = rSelMin,
+                                    selectionEnd = rSelMax
+                                )
+                            },
+                            enabled = hasReaderSelection,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(
+                                text = if (hasReaderSelection) "AI Rewrite Selection" else "Select Text to Rewrite",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        if (!rec.metadata.rewriteOriginalBody.isNullOrBlank()) {
+                            CairnSecondaryButton(
+                                onClick = {
+                                    val restored = viewModel.restoreJournalPreRewriteOriginal(rec.entry.id)
+                                    if (editingEntryId == rec.entry.id && restored != null) setBodyText(restored)
+                                },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                            ) {
+                                Text("Restore Original", style = MaterialTheme.typography.labelSmall)
+                            }
                         }
                     }
                     CairnPrimaryButton(
@@ -1099,6 +1227,31 @@ fun ReflectScreen(
                 }
             }
         }
+    }
+
+    rewriteTarget?.let { target ->
+        JournalSelectionRewriteDialog(
+            target = target,
+            gatewayBaseUrl = cloudSession.gatewayBaseUrl,
+            initialCatalog = cloudCatalog,
+            customPlatforms = cloudSession.customPlatforms,
+            customModels = cloudSession.customModels,
+            initialProviderId = cloudSession.selectedProviderId,
+            initialModelId = cloudSession.selectedModelId,
+            appState = appState,
+            onDismiss = { rewriteTarget = null },
+            onApproveApply = { preview ->
+                if (preview.entryId != null) {
+                    viewModel.applyApprovedJournalSelectionRewrite(preview)
+                } else {
+                    viewModel.showToast("Applied rewrite to current journal draft selection")
+                }
+                if (editingEntryId == preview.entryId) {
+                    setBodyText(preview.mergedFullBody)
+                }
+                rewriteTarget = null
+            }
+        )
     }
 
     if (confirmPurgeId != null) {
@@ -1293,6 +1446,280 @@ private fun ReviewWizardDialog(
                         },
                         modifier = Modifier.weight(1f)
                     ) { Text(if (step < 4) "Next" else "Seal & Earn") }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun JournalSelectionRewriteDialog(
+    target: RewriteDialogTarget,
+    gatewayBaseUrl: String,
+    initialCatalog: CloudProvidersCatalog,
+    customPlatforms: List<CustomCloudPlatformSpec>,
+    customModels: List<CustomCloudModelEntry>,
+    initialProviderId: String,
+    initialModelId: String,
+    appState: com.selfcarehero.nativeapp.domain.AppState,
+    onDismiss: () -> Unit,
+    onApproveApply: (JournalRewritePreview) -> Unit
+) {
+    val style = LocalSanctuaryStyle.current
+    val scope = rememberCoroutineScope()
+    var baseCatalog by remember { mutableStateOf(initialCatalog) }
+    var selectedProviderId by remember { mutableStateOf(initialProviderId) }
+    var selectedModelId by remember { mutableStateOf(initialModelId) }
+    var instruction by remember { mutableStateOf("Clarify tone gently while keeping my authentic voice and exact meaning.") }
+    var customRedactionRaw by remember { mutableStateOf("") }
+    var submitting by remember { mutableStateOf(false) }
+    var errorMsg by remember { mutableStateOf<String?>(null) }
+    var preview by remember { mutableStateOf<JournalRewritePreview?>(null) }
+
+    val catalog = remember(baseCatalog, customPlatforms, customModels) {
+        CloudAiHubEngine.mergeCatalogWithCustomRegistry(baseCatalog, customPlatforms, customModels)
+    }
+
+    val safeStart = target.selectionStart.coerceIn(0, target.fullBody.length)
+    val safeEnd = target.selectionEnd.coerceIn(safeStart, target.fullBody.length)
+    val rawSelection = target.fullBody.substring(safeStart, safeEnd)
+    val customList = customRedactionRaw.split(",").map { it.trim() }.filter { it.length >= 2 }
+    val redacted = remember(rawSelection, customList) {
+        CloudAiHubEngine.redactSensitiveText(rawSelection, customList)
+    }
+
+    LaunchedEffect(gatewayBaseUrl) {
+        if (gatewayBaseUrl.isNotBlank() && CloudAiHubEngine.isSafeServerBaseUrl(gatewayBaseUrl)) {
+            val fetched = withContext(Dispatchers.IO) {
+                CloudAiHubEngine.fetchRemoteProvidersCatalog(gatewayBaseUrl)
+            }
+            fetched.onSuccess { cat ->
+                if (cat.providers.isNotEmpty()) {
+                    baseCatalog = cat
+                    val mergedNow = CloudAiHubEngine.mergeCatalogWithCustomRegistry(cat, customPlatforms, customModels)
+                    val chosen = mergedNow.providers.firstOrNull { it.id == selectedProviderId } ?: mergedNow.providers.first()
+                    selectedProviderId = chosen.id
+                    if (chosen.models.none { it.id == selectedModelId } && chosen.models.isNotEmpty()) {
+                        selectedModelId = chosen.models.first().id
+                    }
+                }
+            }
+        }
+    }
+
+    val activeProvider = catalog.providers.firstOrNull { it.id == selectedProviderId } ?: catalog.providers.first()
+    val activeModel = activeProvider.models.firstOrNull { it.id == selectedModelId } ?: activeProvider.models.first()
+    val customConfig = customPlatforms.firstOrNull { it.id == activeProvider.id }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(style.cardCorner),
+            color = style.surfaceRaised,
+            border = BorderStroke(1.dp, style.lineStrong),
+            tonalElevation = 0.dp
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .imePadding()
+                    .padding(18.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "AI Rewrite Selection (Diff Preview)",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = style.text,
+                    modifier = Modifier.semantics { heading() }
+                )
+                CairnSunkenBox(borderColor = style.ok.copy(alpha = 0.45f)) {
+                    Text(
+                        text = "Scope Guard: Selected Range Only ($safeStart..$safeEnd)",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.ok
+                    )
+                    Text(
+                        text = "Unselected paragraphs, entry title, tags, backups, and all other journal entries stay strictly offline on this device.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = style.text2
+                    )
+                }
+
+                CairnSunkenBox {
+                    Text(
+                        text = "Outgoing Preview (${redacted.redactedText.length} chars · ${redacted.count} redacted)",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontFamily = CairnMonoFamily,
+                        color = style.text2
+                    )
+                    Text(
+                        text = redacted.redactedText.ifBlank { "(Empty selection)" },
+                        style = MaterialTheme.typography.bodySmall,
+                        fontFamily = CairnMonoFamily,
+                        color = style.text
+                    )
+                    OutlinedTextField(
+                        value = customRedactionRaw,
+                        onValueChange = { customRedactionRaw = it },
+                        label = { Text("Comma-separated terms to redact") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
+                CairnSunkenBox {
+                    Text(
+                        text = "Server Provider & Model (Zero client API keys)",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text2
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        catalog.providers.forEach { p ->
+                            CairnSelectChip(
+                                label = p.label.substringBefore(" (") + if (p.configured) " • Ready" else " • Off",
+                                selected = p.id == activeProvider.id,
+                                onClick = {
+                                    selectedProviderId = p.id
+                                    p.models.firstOrNull()?.let { selectedModelId = it.id }
+                                },
+                                isEmberHighlight = true
+                            )
+                        }
+                    }
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        activeProvider.models.forEach { m ->
+                            CairnSelectChip(
+                                label = m.label,
+                                selected = m.id == activeModel.id,
+                                onClick = { selectedModelId = m.id },
+                                isEmberHighlight = false
+                            )
+                        }
+                    }
+                    if (!activeProvider.configured) {
+                        Text(
+                            text = activeProvider.statusDetail,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = style.warn
+                        )
+                    }
+                }
+
+                OutlinedTextField(
+                    value = instruction,
+                    onValueChange = { instruction = it },
+                    label = { Text("Rewrite instruction") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                errorMsg?.let { err ->
+                    CairnSunkenBox(borderColor = style.danger) {
+                        Text(err, style = MaterialTheme.typography.bodySmall, color = style.danger)
+                    }
+                }
+
+                preview?.let { rw ->
+                    CairnSunkenBox(borderColor = style.lineStrong) {
+                        Text(
+                            text = "Proposed Diff (${rw.providerLabel})",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = style.text
+                        )
+                        rw.diffLines.forEach { ln ->
+                            Text(
+                                text = (if (ln.kind == "removed") "- " else if (ln.kind == "added") "+ " else "  ") + ln.text,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontFamily = CairnMonoFamily,
+                                color = if (ln.kind == "removed") style.danger else if (ln.kind == "added") style.emberText else style.text2
+                            )
+                        }
+                        Text(rw.rationale, style = MaterialTheme.typography.labelSmall, color = style.text2)
+                    }
+                }
+
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CairnSecondaryButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.weight(0.8f)
+                    ) { Text("Cancel", maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    CairnSecondaryButton(
+                        onClick = {
+                            if (redacted.redactedText.isBlank()) {
+                                errorMsg = "Highlight a non-empty journal passage first."
+                                return@CairnSecondaryButton
+                            }
+                            submitting = true
+                            errorMsg = null
+                            preview = null
+                            scope.launch {
+                                val res = withContext(Dispatchers.IO) {
+                                    CloudAiHubEngine.dispatchRemoteChatCompletion(
+                                        baseUrl = gatewayBaseUrl,
+                                        providerId = activeProvider.id,
+                                        modelId = activeModel.id,
+                                        mode = "rewrite_selection",
+                                        approvedContextText = "",
+                                        messages = emptyList(),
+                                        selectedExcerpt = redacted.redactedText,
+                                        prompt = instruction.trim(),
+                                        state = appState,
+                                        activeJournalEntryId = target.entryId,
+                                        activeJournalBody = target.fullBody,
+                                        selectionStart = safeStart,
+                                        selectionEnd = safeEnd,
+                                        supportsToolCalls = activeModel.supportsToolCalls,
+                                        customProviderConfig = customConfig
+                                    )
+                                }
+                                submitting = false
+                                if (!res.ok) {
+                                    errorMsg = res.errorMessage ?: "Server AI gateway unavailable. Journal text remains untouched."
+                                } else {
+                                    val prop = res.proposals.firstOrNull { it.toolName == "propose_journal_selection_rewrite" }
+                                    val validated = if (prop?.journalRewritePreview != null && prop.validationErrors.isEmpty()) {
+                                        prop.journalRewritePreview
+                                    } else {
+                                        val check = CloudAiHubEngine.validateJournalSelectionRewrite(
+                                            entryId = target.entryId,
+                                            fullBody = target.fullBody,
+                                            selectionStart = safeStart,
+                                            selectionEnd = safeEnd,
+                                            rewrittenSelection = res.replyText,
+                                            rationale = "Selected excerpt polish via server Cloud AI gateway",
+                                            providerLabel = "${activeProvider.label} · ${activeModel.label}"
+                                        )
+                                        if (check.first) check.third else null
+                                    }
+                                    if (validated == null) {
+                                        errorMsg = prop?.validationErrors?.joinToString(" ") ?: "Unable to validate rewrite proposal."
+                                    } else {
+                                        preview = validated
+                                    }
+                                }
+                            }
+                        },
+                        enabled = !submitting && redacted.redactedText.isNotBlank(),
+                        modifier = Modifier.weight(1.2f)
+                    ) { Text(if (submitting) "Generating..." else "Generate Diff", maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                }
+
+                preview?.let { readyPreview ->
+                    CairnPrimaryButton(
+                        onClick = { onApproveApply(readyPreview) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Approve & Apply Rewrite") }
                 }
             }
         }
