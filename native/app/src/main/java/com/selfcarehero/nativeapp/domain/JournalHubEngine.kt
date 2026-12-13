@@ -209,16 +209,22 @@ object JournalHubEngine {
             } else {
                 JournalEntryType.DAILY_REFLECTION.id
             }
-            val meta = existing ?: JournalHubMetadata(
-                entryId = entry.id,
-                title = "",
-                entryType = entryType,
-                archived = false,
-                deletedAtMs = null,
-                createdAtMs = inferredTs,
-                updatedAtMs = inferredTs,
-                links = emptyList()
-            )
+            val meta = if (existing != null) {
+                val created = existing.createdAtMs.takeIf { it > 0L } ?: inferredTs
+                val updated = existing.updatedAtMs.takeIf { it > 0L } ?: created
+                existing.copy(createdAtMs = created, updatedAtMs = updated)
+            } else {
+                JournalHubMetadata(
+                    entryId = entry.id,
+                    title = "",
+                    entryType = entryType,
+                    archived = false,
+                    deletedAtMs = null,
+                    createdAtMs = inferredTs,
+                    updatedAtMs = inferredTs,
+                    links = emptyList()
+                )
+            }
             index to JournalHubRecord(entry = entry, metadata = meta)
         }.sortedWith(
             compareByDescending<Pair<Int, JournalHubRecord>> { it.second.entry.d }

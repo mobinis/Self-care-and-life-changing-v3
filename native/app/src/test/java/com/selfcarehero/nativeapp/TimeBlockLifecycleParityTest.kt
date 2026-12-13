@@ -30,12 +30,14 @@ class TimeBlockLifecycleParityTest {
 
     private fun resolveNativeAppDir(): File {
         val candidates = listOf(
-            File("app"),
             File("native/app"),
+            File("."),
+            File("app"),
             File("../app")
         )
         return candidates.firstOrNull {
-            File(it, "src/main/AndroidManifest.xml").exists()
+            File(it, "src/main/AndroidManifest.xml").exists() &&
+                File(it, "src/main/java/com/selfcarehero/nativeapp/MainActivity.kt").exists()
         } ?: error("Unable to locate native/app directory from working dir=${File("").absolutePath}")
     }
 

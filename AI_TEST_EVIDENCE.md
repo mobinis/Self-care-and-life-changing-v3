@@ -111,4 +111,20 @@ Last Audited: 2026-12-12 UTC (Exhaustive Audit Sections 0–20 + Post-Fix Verifi
 | `npx tsx --test tests/quality-catalog.test.ts` | Quality Catalog Invariants Assertion Suite | **`PASS` (`1 / 1`)** | Confirms >= 1,200 checks, > 1,000 PASS, honest BLOCKED/NOT RUN/FAIL breakdowns |
 | `npx tsx --test tests/audit/quality-fixes-regression.test.ts` | Defect Repair & Security Regression Suite | **`PASS` (`6 / 6`)** | Verifies live AI Gateway HTTP server, SSRF rejection, URL scheme sanitization, fallback catalog, and DeterministicRuleDistiller |
 
+---
+
+## 10. Verified Checks — Standalone OpenJDK 17 + `kotlinc 2.0.21` Native Batch Verification (`2026-12-13 UTC`)
+
+| Command / Check | Scope | Result | Evidence / Notes |
+|---|---|---|---|
+| `kotlinc 2.0.21` (`-Xmx768m`) | Native `domain/*` (excl. `LocalCrashReporter.kt`), `plugins/*`, `ui/theme/{Color,Type,ThemePresets}.kt`, `DeviceProtectedAlarmStore.kt` | **`PASS` (`0` errors)** | Fixed `CloudAiHubEngine.kt` (`Models.kt` nullability/properties + typed `PluginManifest`/`PluginDocument` + `PluginCapability` IDs) & `JournalHubEngine.kt` (`hydrateJournalHubRecords` timestamp fallback) |
+| `JUnitCore` on JVM `17.0.21.1` | `28 / 37` Native Kotlin suites (incl. `PluginPlatformContractTest` `87/87`, `CloudAiHubEngineTest`, `JournalAndLibraryEngineTest`, `DirectBootAlarmStoreTest`, `DeviceProtectedAlarmStoreTest`) | **`PASS` (`239 / 239`)** | `0` failures after fixing `CloudAiHubEngineTest.kt`, `JournalAndLibraryEngineTest.kt`, and `resolveNativeAppDir()` across 8 contract test files to skip legacy `app/` |
+| `npm run verify:alarm-lock` | 7 protected Web alarm/bridge/media files | **`PASS` (`7 / 7`)** | Exact baseline SHA-256 matched (exit `0`) |
+| `npx tsc --noEmit` & `lint_applet` | Full Web TypeScript typecheck | **`PASS` (`0` errors)** | Clean exit `0` |
+| `npm test` | Full Web Node test suite (`tests/*.test.ts`) | **`PASS` (`461 / 461`)** | `56` suites, `0` failed, `0` skipped |
+| `npx tsx --test tests/audit/*.test.ts` | Full Audit Suite (`5` suites) | **`PASS` (`35 / 35`)** | Clean exit `0` |
+| `npm run build` + `compile_applet` + `python3 scripts/package_deliverables.py` | Web PWA production build & Release ZIPs | **`PASS`** | Synced `public/downloads/mirrors.json` & `dist/downloads/mirrors.json` (`Web-and-Docs.zip` `4,001,284 B`, `Source-and-AndroidCI.zip` `16,939,644 B`) |
+| Remaining Android/Room/Robolectric/`BuildConfig` (`9` suites) & Signed Release APK | `PluginHostRobolectricTest`, Room/Alarm DAO/Broker suites, Compose screens, release signing (`DEC-006`) | **`BLOCKED / CI-GATED`** | Full AGP/KSP/Robolectric exceeds `4 GiB / 0 swap` container RAM and requires `.local-signing/cairn-release.keystore` |
+
+
 

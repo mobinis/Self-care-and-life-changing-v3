@@ -259,8 +259,11 @@ class ScienceEnginesParityTest {
 
     @Test
     fun staticAppShortcutsXmlAndManifestMetaDataExistAndRouteToMainActivity() {
-        val candidates = listOf(File("app"), File("native/app"), File("../app"))
-        val appDir = candidates.first { File(it, "src/main/AndroidManifest.xml").exists() }
+        val candidates = listOf(File("native/app"), File("."), File("app"), File("../app"))
+        val appDir = candidates.first {
+            File(it, "src/main/AndroidManifest.xml").exists() &&
+                File(it, "src/main/java/com/selfcarehero/nativeapp/MainActivity.kt").exists()
+        }
         val shortcutsXml = File(appDir, "src/main/res/xml/shortcuts.xml")
         assertTrue("shortcuts.xml must exist", shortcutsXml.exists())
         val shortcutsText = shortcutsXml.readText()

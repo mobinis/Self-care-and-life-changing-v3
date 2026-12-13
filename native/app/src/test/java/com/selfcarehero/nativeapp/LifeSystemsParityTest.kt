@@ -148,9 +148,9 @@ class LifeSystemsParityTest {
     private fun findProjectRoot(): File {
         var dir = File(System.getProperty("user.dir") ?: ".").absoluteFile
         repeat(6) {
-            if (File(dir, "app/build.gradle.kts").exists()) return dir
+            if (File(dir, "app/src/main/java/com/selfcarehero/nativeapp/MainActivity.kt").exists()) return dir
             val nativeSub = File(dir, "native")
-            if (File(nativeSub, "app/build.gradle.kts").exists()) return nativeSub
+            if (File(nativeSub, "app/src/main/java/com/selfcarehero/nativeapp/MainActivity.kt").exists()) return nativeSub
             dir = dir.parentFile ?: return dir
         }
         return File(".").absoluteFile

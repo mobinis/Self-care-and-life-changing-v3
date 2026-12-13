@@ -3,6 +3,7 @@ package com.selfcarehero.nativeapp
 import com.selfcarehero.nativeapp.domain.AppState
 import com.selfcarehero.nativeapp.domain.BookChapter
 import com.selfcarehero.nativeapp.domain.BookResourceItem
+import com.selfcarehero.nativeapp.domain.ConnectedGoal
 import com.selfcarehero.nativeapp.domain.JournalCompanionStoreSnapshot
 import com.selfcarehero.nativeapp.domain.JournalEntityLink
 import com.selfcarehero.nativeapp.domain.JournalEntry
@@ -88,7 +89,7 @@ class JournalAndLibraryEngineTest {
     @Test
     fun journalLinksFallbackCleanlyAndLocalDateKeyRespectsTimezone() {
         val state = AppState(
-            connectedGoals = listOf(RoadmapGoal(id = "g1", title = "Read 12 Books"))
+            connectedGoals = listOf(ConnectedGoal(id = "g1", title = "Read 12 Books"))
         )
         val live = JournalHubEngine.resolveLinkLabel(JournalEntityLink("goal", "g1", "Old Title"), state)
         assertTrue(live.exists)

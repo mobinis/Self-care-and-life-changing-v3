@@ -3,8 +3,20 @@ package com.selfcarehero.nativeapp.domain
 import com.selfcarehero.nativeapp.plugins.AiDraftEnvelope
 import com.selfcarehero.nativeapp.plugins.AiDraftFileEntry
 import com.selfcarehero.nativeapp.plugins.AiDraftValidationPreview
+import com.selfcarehero.nativeapp.plugins.CapabilityRegistry
 import com.selfcarehero.nativeapp.plugins.HostCompatibilityProfile
+import com.selfcarehero.nativeapp.plugins.PluginCapability
+import com.selfcarehero.nativeapp.plugins.PluginCollectionDef
+import com.selfcarehero.nativeapp.plugins.PluginDocument
 import com.selfcarehero.nativeapp.plugins.PluginDraftImporter
+import com.selfcarehero.nativeapp.plugins.PluginFieldDef
+import com.selfcarehero.nativeapp.plugins.PluginManifest
+import com.selfcarehero.nativeapp.plugins.PluginNodeDef
+import com.selfcarehero.nativeapp.plugins.PluginNodeType
+import com.selfcarehero.nativeapp.plugins.PluginPlatformJson
+import com.selfcarehero.nativeapp.plugins.PluginScreenRouteDef
+import com.selfcarehero.nativeapp.plugins.PluginSlotId
+import com.selfcarehero.nativeapp.plugins.PluginStorageSpec
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -147,7 +159,7 @@ data class GoalRoadmapUndoSnapshot(
     val id: String,
     val createdAt: Long,
     val label: String,
-    val connectedGoals: List<ConnectedGoal>,
+    val connectedGoals: List<ConnectedGoal>? = null,
     val roadmapGoals: List<RoadmapGoal>,
     val roadmapSteps: List<RoadmapStep>
 )
@@ -301,16 +313,8 @@ object CloudAiHubEngine {
         "pin.read"
     )
 
-    private val ALLOWED_PLUGIN_CAPABILITIES = setOf(
-        "ui.render.card",
-        "ui.render.stat",
-        "ui.render.checklist",
-        "ui.render.form",
-        "ui.render.note",
-        "ui.action.complete",
-        "ui.action.log",
-        "plugin.storage.isolated"
-    )
+    private val ALLOWED_PLUGIN_CAPABILITIES: Set<String> =
+        PluginCapability.entries.map { it.id }.toSet()
 
     private val secretPatterns = listOf(
         Regex("\\bAIza[0-9A-Za-z_-]{20,}\\b"),
@@ -794,7 +798,7 @@ object CloudAiHubEngine {
         val todaySummary = "Date: $todayStr | XP Today: $todayXp | Coins: ${state.coins} | Daily-3 Streak: ${state.dailyThreeStreak.cur} | MVD Mode: ${if (state.lowEnergyMode) "Active" else "Off"}"
         appendSection("today_summary", "Today Aggregate Summary (No Notes)", policy.includeTodaySummary, todaySummary, "Aggregate stats only")
 
-        val activeGoals = state.connectedGoals.filter { it.status != "completed" && it.status != "archived" }.take(8)
+        val activeGoals = (state.connectedGoals ?: emptyList()).filter { it.status != "completed" && it.status != "archived" }.take(8)
         val activeRoadmaps = state.roadmapGoals.filter { it.status != "completed" && it.status != "archived" }.take(6)
         val goalsText = buildString {
             activeGoals.forEach { g -> appendLine("- Goal [${g.id}]: ${g.title} (${g.priority}, target=${g.targetDate ?: "none"})") }
@@ -803,14 +807,16 @@ object CloudAiHubEngine {
         appendSection("goals_roadmap", "Active Goals & Roadmap Titles", policy.includeGoalsAndRoadmap, goalsText, "${activeGoals.size} goals, ${activeRoadmaps.size} roadmap goals")
 
         val habitsText = buildString {
-            state.hb.take(10).forEach { h -> appendLine("- Habit: ${h.n} (streak ${h.s}d)") }
-            state.lr.take(10).forEach { s -> appendLine("- Skill: ${s.n} (L${s.lvl})") }
-        }.ifBlank { "No habits or skills listed." }.trim()
-        appendSection("habits_skills", "Active Habits & Skills", policy.includeHabitsAndSkills, habitsText, "${state.hb.take(10).size} habits, ${state.lr.take(10).size} skills")
+            val activeNodes = state.nodes.filter { it.isArchived != true }.take(12)
+            activeNodes.forEach { n ->
+                appendLine("- [Skill/Habit id=${n.id}] ${n.n} (${n.nature}, importance=${n.importance})")
+            }
+        }.ifBlank { "No active skills or habits recorded yet." }.trim()
+        appendSection("habits_skills", "Active Habits & Skills", policy.includeHabitsAndSkills, habitsText, "${state.nodes.count { it.isArchived != true }} active skills/habits")
 
-        val blocks = state.connectedTimeBlocks.take(6)
-        val blocksText = if (blocks.isEmpty()) "No recent time blocks." else blocks.joinToString("\n") { b ->
-            "- Block: ${b.title} (${b.date} ${b.startTime}-${b.endTime}, ${b.status})"
+        val blocks = (state.connectedTimeBlocks ?: emptyList()).takeLast(8)
+        val blocksText = if (blocks.isEmpty()) "No recent time blocks scheduled." else blocks.joinToString("\n") { b ->
+            "- Block: ${b.title} (${b.date} ${b.startTime}-${b.endTime}, ${b.outcome})"
         }
         appendSection("time_blocks", "Recent Time Blocks Overview", policy.includeTimeBlocks, blocksText, "${blocks.size} time blocks")
 
@@ -947,7 +953,7 @@ object CloudAiHubEngine {
                 errors += "targetId is required when updating an existing goal or step."
             } else {
                 beforeTitle = when (targetKind) {
-                    "goal" -> state.connectedGoals.firstOrNull { it.id == targetId }?.title
+                    "goal" -> state.connectedGoals?.firstOrNull { it.id == targetId }?.title
                     "roadmap_goal" -> state.roadmapGoals.firstOrNull { it.id == targetId }?.title
                     else -> state.roadmapSteps.firstOrNull { it.id == targetId }?.title
                 }
@@ -1023,10 +1029,12 @@ object CloudAiHubEngine {
                         createdAt = nowMs,
                         updatedAt = nowMs
                     )
-                    state.copy(connectedGoals = listOf(created) + state.connectedGoals)
+                    val existing = state.connectedGoals ?: emptyList()
+                    state.copy(connectedGoals = listOf(created) + existing)
                 } else {
+                    val existing = state.connectedGoals ?: emptyList()
                     state.copy(
-                        connectedGoals = state.connectedGoals.map { g ->
+                        connectedGoals = existing.map { g ->
                             if (g.id == preview.targetId) {
                                 g.copy(
                                     title = preview.afterTitle,
@@ -1268,7 +1276,7 @@ object CloudAiHubEngine {
         val normalizedTier = if (tier >= 2) 2 else 1
 
         requestedCapabilities.forEach { cap ->
-            if (cap in DENIED_PLUGIN_CAPABILITIES || cap !in ALLOWED_PLUGIN_CAPABILITIES) {
+            if (cap in DENIED_PLUGIN_CAPABILITIES || CapabilityRegistry.isExplicitlyDenied(cap) || cap !in ALLOWED_PLUGIN_CAPABILITIES) {
                 errors += "Denied or disallowed capability '$cap' is forbidden in Cairn plugins."
             }
         }
@@ -1279,85 +1287,125 @@ object CloudAiHubEngine {
         if (description.isBlank()) errors += "description is required."
         if (nodesArray.isEmpty()) errors += "At least one declarative block node is required."
 
-        val derivedCaps = linkedSetOf("ui.render.card")
-        nodesArray.forEach { el ->
-            val obj = el as? JsonObject ?: return@forEach
-            val type = obj["type"]?.jsonPrimitive?.content ?: "card"
-            when (type) {
-                "stat" -> derivedCaps += "ui.render.stat"
-                "checklist" -> derivedCaps += listOf("ui.render.checklist", "ui.action.complete")
-                "form" -> derivedCaps += listOf("ui.render.form", "ui.action.log")
-                "note" -> derivedCaps += listOf("ui.render.note", "ui.action.log")
-                "record_list" -> derivedCaps += listOf("ui.render.checklist", "ui.action.complete")
-                "timer_countdown" -> derivedCaps += "ui.render.card"
+        val resolvedPluginId = pluginId.ifBlank { "org.cairn.draft" }
+        val resolvedDisplayName = displayName.ifBlank { "Draft Plugin" }
+        val resolvedDescription = description.ifBlank { "Declarative offline block" }
+        val resolvedSlot = PluginSlotId.fromId(targetSlotRaw)?.id ?: PluginSlotId.APPROVED_PLUGIN_DETAIL.id
+
+        val derivedCaps = linkedSetOf(
+            PluginCapability.PLUGIN_METADATA.id,
+            PluginCapability.PLUGIN_THEME_TOKENS.id,
+            PluginCapability.PLUGIN_LOCAL_COMPUTATION.id
+        )
+        val normalizedNodes = mutableListOf<PluginNodeDef>()
+        val collectionsMap = linkedMapOf<String, PluginCollectionDef>()
+
+        nodesArray.forEachIndexed { idx, el ->
+            val obj = el as? JsonObject
+            val rawType = obj?.get("type")?.jsonPrimitive?.content ?: "card"
+            val mappedType = PluginNodeType.fromId(rawType) ?: when (rawType) {
+                "stat" -> PluginNodeType.CARD
+                "checklist" -> PluginNodeType.RECORD_LIST
+                "note" -> PluginNodeType.FORM
+                else -> PluginNodeType.CARD
             }
-        }
-        if (normalizedTier >= 2) derivedCaps += "plugin.storage.isolated"
+            val nType = mappedType.id
+            mappedType.requiredCapabilityDefault?.let { derivedCaps += it }
 
-        val manifestObj = buildJsonObject {
-            put("schemaVersion", 1)
-            put("pluginApiVersion", hostProfile.pluginApiVersion)
-            put("pluginId", pluginId.ifBlank { "org.cairn.draft" })
-            put("version", "1.0.0")
-            put("versionCode", 1)
-            put("displayName", displayName.ifBlank { "Draft Plugin" })
-            put("description", description.ifBlank { "Declarative offline block" })
-            put("tier", normalizedTier)
-            put("targetSlots", buildJsonArray { add(JsonPrimitive(targetSlotRaw.ifBlank { "approved.plugin.detail" })) })
-            put("requestedCapabilities", buildJsonArray { derivedCaps.forEach { add(JsonPrimitive(it)) } })
-            put("dataSchemaVersion", 1)
-        }
-
-        val normalizedNodes = buildJsonArray {
-            nodesArray.forEachIndexed { idx, el ->
-                val obj = el as? JsonObject
-                val nType = obj?.get("type")?.jsonPrimitive?.content ?: "card"
-                val nId = obj?.get("nodeId")?.jsonPrimitive?.content ?: "node_${idx + 1}"
-                val nTitle = obj?.get("title")?.jsonPrimitive?.content ?: "Block ${idx + 1}"
-                val nBody = obj?.get("body")?.jsonPrimitive?.content ?: ""
-                val nEmpty = obj?.get("emptyStateMessage")?.jsonPrimitive?.content ?: "No entries recorded yet."
-                val nDuration = obj?.get("durationMinutes")?.jsonPrimitive?.content?.toIntOrNull() ?: 5
-                val nCollection = obj?.get("recordCollection")?.jsonPrimitive?.content
-                    ?: if (nType == "form" || nType == "record_list") "entries" else null
-                val nFields = (obj?.get("fields") as? JsonArray) ?: buildJsonArray {}
-                add(
-                    buildJsonObject {
-                        put("nodeId", nId)
-                        put("type", nType)
-                        put("title", nTitle)
-                        put("body", nBody)
-                        put("emptyStateMessage", nEmpty)
-                        put("requiresConfirmation", nType == "delete_record")
-                        put("confirmationPrompt", if (nType == "delete_record") "Permanently remove item?" else "")
-                        put("themeToken", if (idx == 0 && nType == "card") "primary" else "surface")
-                        put("minTouchTargetDp", 48)
-                        if (nType == "timer_countdown") {
-                            put("durationMinutes", nDuration.coerceIn(1, 30))
-                        }
-                        if (nCollection != null) {
-                            put("recordCollection", nCollection)
-                        }
-                        put("fields", nFields)
-                    }
+            val nId = (obj?.get("nodeId")?.jsonPrimitive?.content ?: "node_${idx + 1}")
+                .lowercase()
+                .replace(Regex("[^a-z0-9_-]"), "_")
+                .ifBlank { "node_${idx + 1}" }
+            val nTitle = sanitizePlainText(obj?.get("title")?.jsonPrimitive?.content ?: "Block ${idx + 1}", 96, false)
+                .ifBlank { "Block ${idx + 1}" }
+            val nBody = sanitizePlainText(obj?.get("body")?.jsonPrimitive?.content ?: "", 1200, true)
+            val nEmpty = sanitizePlainText(
+                obj?.get("emptyStateMessage")?.jsonPrimitive?.content ?: "No entries recorded yet.",
+                160,
+                false
+            ).ifBlank { "No entries recorded yet." }
+            val nDuration = (obj?.get("durationMinutes")?.jsonPrimitive?.content?.toIntOrNull()
+                ?: obj?.get("timerMinutes")?.jsonPrimitive?.content?.toIntOrNull()
+                ?: 5).coerceIn(1, 30)
+            val nCollection = obj?.get("recordCollection")?.jsonPrimitive?.content?.trim()?.takeIf { it.isNotEmpty() }
+                ?: if (nType == "form" || nType == "record_list" || nType == "state_write" || nType == "delete_record") "entries" else null
+            if (nCollection != null && !collectionsMap.containsKey(nCollection)) {
+                collectionsMap[nCollection] = PluginCollectionDef(
+                    collectionId = nCollection,
+                    title = "Local Entries"
                 )
             }
+            val nFields = (obj?.get("fields") as? JsonArray)?.mapIndexedNotNull { fIdx, fel ->
+                val fObj = fel as? JsonObject ?: return@mapIndexedNotNull null
+                PluginFieldDef(
+                    fieldId = sanitizePlainText(fObj["fieldId"]?.jsonPrimitive?.content ?: "field_${fIdx + 1}", 40, false),
+                    label = sanitizePlainText(fObj["label"]?.jsonPrimitive?.content ?: "Field ${fIdx + 1}", 64, false),
+                    targetVariable = sanitizePlainText(fObj["targetVariable"]?.jsonPrimitive?.content ?: "var_${fIdx + 1}", 40, false),
+                    valueType = fObj["valueType"]?.jsonPrimitive?.content ?: "text"
+                )
+            } ?: emptyList()
+
+            normalizedNodes += PluginNodeDef(
+                nodeId = nId,
+                type = nType,
+                title = nTitle,
+                body = nBody,
+                orderIndex = idx,
+                themeToken = if (idx == 0 && nType == "card") "primary" else "surface",
+                actionLabel = if (nType == "form" || nType == "timer_countdown" || nType == "confirmation") "Save" else "",
+                capabilityRequired = mappedType.requiredCapabilityDefault ?: PluginCapability.PLUGIN_METADATA.id,
+                recordCollection = nCollection,
+                requiresConfirmation = nType == "delete_record" || nType == "confirmation",
+                confirmationPrompt = if (nType == "delete_record" || nType == "confirmation") "Permanently remove item?" else "",
+                emptyStateMessage = nEmpty,
+                fields = nFields,
+                accessibilityLabel = nTitle,
+                minTouchTargetDp = 48,
+                routeId = "main",
+                timerMinutes = nDuration
+            )
+        }
+        if (normalizedTier >= 2) {
+            derivedCaps += PluginCapability.PLUGIN_STORAGE.id
+        }
+        requestedCapabilities.forEach { cap ->
+            if (cap in ALLOWED_PLUGIN_CAPABILITIES && !CapabilityRegistry.isExplicitlyDenied(cap)) {
+                derivedCaps += cap
+            }
         }
 
-        val documentObj = buildJsonObject {
-            put("schemaVersion", 1)
-            put("pluginId", pluginId.ifBlank { "org.cairn.draft" })
-            put("layout", "stack")
-            put("nodes", normalizedNodes)
-            put("variables", buildJsonArray {})
-            put("collections", buildJsonArray {})
-        }
+        val manifest = PluginManifest(
+            schemaVersion = 1,
+            pluginApiVersion = hostProfile.pluginApiVersion,
+            pluginId = resolvedPluginId,
+            version = "1.0.0",
+            versionCode = 1,
+            tier = normalizedTier,
+            displayName = resolvedDisplayName,
+            description = resolvedDescription,
+            targetSlots = listOf(resolvedSlot),
+            requestedCapabilities = derivedCaps.toList(),
+            storage = PluginStorageSpec(namespace = resolvedPluginId),
+            entryDocument = "document.json",
+            integrityFile = "SHA256SUMS.json",
+            dataSchemaVersion = 1
+        )
+
+        val document = PluginDocument(
+            schemaVersion = 1,
+            routes = listOf(PluginScreenRouteDef(routeId = "main", title = resolvedDisplayName, description = "Primary plugin screen")),
+            collections = collectionsMap.values.toList(),
+            variables = emptyList(),
+            nodes = normalizedNodes,
+            connections = emptyList()
+        )
 
         val envelope = AiDraftEnvelope(
             draftFormat = 1,
             contextVersion = PluginDraftImporter.currentContextVersion(hostProfile),
             files = listOf(
-                AiDraftFileEntry("manifest.json", PluginDraftImporter.currentContextVersion(hostProfile).let { manifestObj.toString() }),
-                AiDraftFileEntry("plugin.json", documentObj.toString())
+                AiDraftFileEntry("manifest.json", PluginPlatformJson.json.encodeToString(manifest)),
+                AiDraftFileEntry("document.json", PluginPlatformJson.json.encodeToString(document))
             )
         )
         val draftJson = hubJson.encodeToString(envelope)

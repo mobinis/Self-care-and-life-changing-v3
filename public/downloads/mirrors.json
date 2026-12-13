@@ -3,8 +3,8 @@
   "versionCode": 36,
   "packageName": "io.github.mobinis.cairn",
   "localApkAvailable": false,
-  "localDebugApkAvailable": true,
-  "apkBuildStatus": "Cairn-v3.5.0-debug.apk (27,256,307 B, V1+V2+V3 debug-keystore signed) is built, tested (261/261 JUnit), verified with apksigner/aapt2, hosted at /downloads/Cairn-v3.5.0-debug.apk and uploaded to Gofile (https://gofile.io/d/9H1JDwv2). Signed release APK remains BLOCKED pending .local-signing/cairn-release.keystore (DEC-006).",
+  "localDebugApkAvailable": false,
+  "apkBuildStatus": "No local APK binary present in /downloads/ (debug .sha256 sidecar and external Gofile mirror preserved). Native Gradle APK build & release signing remain CI-gated / BLOCKED in this 4 GiB / 0 swap container pending >= 8 GiB runner + .local-signing/cairn-release.keystore (DEC-006).",
   "debugApk": {
     "fileName": "Cairn-v3.5.0-debug.apk",
     "fileSizeBytes": 27256307,
@@ -15,15 +15,15 @@
   },
   "webAndDocs": {
     "fileName": "BloomQuest-v3.5.0-Web-and-Docs.zip",
-    "fileSizeBytes": 3832562,
-    "sha256": "8685a047a6b7760a751eeb5b110e9576f4c016ecfe51e54f39e80df2ab31c15d",
+    "fileSizeBytes": 4001284,
+    "sha256": "cc31534b84b685e9dc9638d8cd125e491302f298ff1430436c448f55e93769b7",
     "localUrl": "/downloads/BloomQuest-v3.5.0-Web-and-Docs.zip",
     "verified": true
   },
   "sourceAndAndroidCI": {
     "fileName": "BloomQuest-v3.5.0-Source-and-AndroidCI.zip",
-    "fileSizeBytes": 16537395,
-    "sha256": "8150ed4fa7a14de4a2508a25b4fb35355132cd75779c376567efd0913aee37d2",
+    "fileSizeBytes": 16939644,
+    "sha256": "90602408a82313a17403d0b4aa90f0cb30ede14256bdf8a57d2d1e7bee7c33f9",
     "localUrl": "/downloads/BloomQuest-v3.5.0-Source-and-AndroidCI.zip",
     "verified": true
   },

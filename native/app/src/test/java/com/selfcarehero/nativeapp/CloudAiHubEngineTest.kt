@@ -52,8 +52,15 @@ class CloudAiHubEngineTest {
                 JournalEntry(id = "j1", d = "2026-12-12", m = 2, t = "ULTRA PRIVATE DIARY SECRET")
             )
         )
-        val policy = CloudContextSharePolicy(customRedactions = listOf("alex@example.com", "Alex"))
-        val diff = CloudAiHubEngine.buildPreflightContextDiff(state, policy)
+        val defaultPolicy = CloudContextSharePolicy(customRedactions = listOf("alex@example.com", "Alex"))
+        val defaultDiff = CloudAiHubEngine.buildPreflightContextDiff(state, defaultPolicy)
+        assertFalse(defaultDiff.outgoingText.contains("sk-proj-secret1234567890"))
+        assertFalse(defaultDiff.outgoingText.contains("alex@example.com"))
+        assertFalse(defaultDiff.outgoingText.contains("ULTRA PRIVATE DIARY SECRET"))
+        assertTrue(defaultDiff.excludedDefaults.any { it.contains("PIN") })
+
+        val optInPolicy = defaultPolicy.copy(includeGoalsAndRoadmap = true)
+        val diff = CloudAiHubEngine.buildPreflightContextDiff(state, optInPolicy)
 
         assertTrue(diff.totalRedactedCount >= 2)
         assertFalse(diff.outgoingText.contains("sk-proj-secret1234567890"))
@@ -115,7 +122,7 @@ class CloudAiHubEngineTest {
         val applied = CloudAiHubEngine.applyGoalAdjustmentProposal(preview, initialState, nowMs = 1000L)
         assertTrue(applied.ok)
         val nextState = applied.nextState!!
-        assertEquals("Refined Goal", nextState.connectedGoals.first().title)
+        assertEquals("Refined Goal", nextState.connectedGoals?.firstOrNull()?.title)
 
         val initialProp = AgentToolProposal(
             id = "prop_1",
@@ -129,7 +136,7 @@ class CloudAiHubEngineTest {
         )
         val (restored, nextSession, revertedState) = CloudAiHubEngine.undoLastGoalRoadmapChange(sessionWithUndo, nextState)
         assertTrue(restored)
-        assertEquals("Base Goal", revertedState.connectedGoals.first().title)
+        assertEquals("Base Goal", revertedState.connectedGoals?.firstOrNull()?.title)
         assertTrue(nextSession.undoStack.isEmpty())
         assertEquals("undone", nextSession.proposals.first().status)
     }
@@ -243,7 +250,7 @@ class CloudAiHubEngineTest {
         )
         assertTrue(complexErrs.joinToString("; "), complexOk)
         assertNotNull(complexPair.first)
-        assertTrue(complexPair.first!!.requestedCapabilities.contains("ui.action.complete"))
+        assertTrue(complexPair.first!!.requestedCapabilities.contains("plugin.storage"))
     }
 
     @Test
