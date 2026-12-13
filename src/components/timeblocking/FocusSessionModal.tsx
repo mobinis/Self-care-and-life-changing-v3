@@ -486,7 +486,7 @@ export const FocusSessionModal: React.FC<FocusSessionModalProps> = ({
                     <button
                       type="button"
                       onClick={pausePersistedTimer}
-                      className="min-h-[44px] px-5 py-2.5 rounded-lg bg-[var(--ember)] text-white hover:opacity-90 font-semibold text-sm flex items-center gap-2"
+                      className="min-h-[44px] px-5 py-2.5 rounded-lg bg-[var(--ember)] text-[var(--on-ember)] hover:opacity-90 font-semibold text-sm flex items-center gap-2"
                     >
                       <Pause className="w-4 h-4 fill-current" />
                       <span>Pause</span>
@@ -584,7 +584,7 @@ export const FocusSessionModal: React.FC<FocusSessionModalProps> = ({
                   />
                   <button
                     type="submit"
-                    className="min-h-[44px] px-3.5 py-1.5 rounded-lg bg-[var(--warn)] text-white text-xs font-semibold whitespace-nowrap shrink-0"
+                    className="min-h-[44px] px-3.5 py-1.5 rounded-lg bg-[var(--warn)] text-[var(--on-warn)] text-xs font-semibold whitespace-nowrap shrink-0"
                   >
                     Log & Pause
                   </button>
@@ -657,7 +657,7 @@ export const FocusSessionModal: React.FC<FocusSessionModalProps> = ({
                         <div
                           className={`w-5 h-5 rounded border flex items-center justify-center shrink-0 ${
                             item.completed
-                              ? 'bg-[var(--ok)] border-[var(--ok)] text-white'
+                              ? 'bg-[var(--ok)] border-[var(--ok)] text-[var(--on-ok)]'
                               : 'border-[var(--line-strong)] bg-[var(--surface)]'
                           }`}
                         >

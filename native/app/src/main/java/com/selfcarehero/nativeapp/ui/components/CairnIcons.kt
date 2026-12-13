@@ -30,22 +30,6 @@ object CairnIcons {
         block(StrokePaint, strokeWidth)
     }.build()
 
-    private fun androidx.compose.ui.graphics.vector.ImageVector.Builder.strokePath(
-        pathData: String,
-        strokeWidth: Float = 1.75f
-    ) {
-        path(
-            fill = null,
-            stroke = StrokePaint,
-            strokeLineWidth = strokeWidth,
-            strokeLineCap = StrokeCap.Round,
-            strokeLineJoin = StrokeJoin.Round,
-            pathFillType = PathFillType.NonZero
-        ) {
-            // Parsed manually via helper methods per icon below
-        }
-    }
-
     val CalendarCheck: ImageVector by lazy {
         lucideIcon("CalendarCheck") { stroke, w ->
             path(stroke = stroke, strokeLineWidth = w, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
@@ -953,5 +937,135 @@ object CairnIcons {
                 moveTo(12f, 8f); horizontalLineTo(12.01f)
             }
         }
+    }
+
+    val Utensils: ImageVector by lazy {
+        lucideIcon("Utensils") { stroke, w ->
+            path(stroke = stroke, strokeLineWidth = w, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(3f, 2f); verticalLineTo(9f); curveTo(3f, 10.1f, 3.9f, 11f, 5f, 11f); horizontalLineTo(9f); curveTo(10.1f, 11f, 11f, 10.1f, 11f, 9f); verticalLineTo(2f)
+                moveTo(7f, 2f); verticalLineTo(22f)
+                moveTo(21f, 15f); verticalLineTo(2f); curveTo(18.2f, 2f, 16f, 4.2f, 16f, 7f); verticalLineTo(13f); curveTo(16f, 14.1f, 16.9f, 15f, 18f, 15f); horizontalLineTo(21f); close()
+                moveTo(21f, 15f); verticalLineTo(22f)
+            }
+        }
+    }
+
+    val LayoutGrid: ImageVector by lazy {
+        lucideIcon("LayoutGrid") { stroke, w ->
+            path(stroke = stroke, strokeLineWidth = w, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(4f, 3f); horizontalLineTo(9f); curveTo(9.6f, 3f, 10f, 3.4f, 10f, 4f); verticalLineTo(9f); curveTo(10f, 9.6f, 9.6f, 10f, 9f, 10f); horizontalLineTo(4f); curveTo(3.4f, 10f, 3f, 9.6f, 3f, 9f); verticalLineTo(4f); curveTo(3f, 3.4f, 3.4f, 3f, 4f, 3f); close()
+                moveTo(15f, 3f); horizontalLineTo(20f); curveTo(20.6f, 3f, 21f, 3.4f, 21f, 4f); verticalLineTo(9f); curveTo(21f, 9.6f, 20.6f, 10f, 20f, 10f); horizontalLineTo(15f); curveTo(14.4f, 10f, 14f, 9.6f, 14f, 9f); verticalLineTo(4f); curveTo(14f, 3.4f, 14.4f, 3f, 15f, 3f); close()
+                moveTo(15f, 14f); horizontalLineTo(20f); curveTo(20.6f, 14f, 21f, 14.4f, 21f, 15f); verticalLineTo(20f); curveTo(21f, 20.6f, 20.6f, 21f, 20f, 21f); horizontalLineTo(15f); curveTo(14.4f, 21f, 14f, 20.6f, 14f, 20f); verticalLineTo(15f); curveTo(14f, 14.4f, 14.4f, 14f, 15f, 14f); close()
+                moveTo(4f, 14f); horizontalLineTo(9f); curveTo(9.6f, 14f, 10f, 14.4f, 10f, 15f); verticalLineTo(20f); curveTo(10f, 20.6f, 9.6f, 21f, 9f, 21f); horizontalLineTo(4f); curveTo(3.4f, 21f, 3f, 20.6f, 3f, 20f); verticalLineTo(15f); curveTo(3f, 14.4f, 3.4f, 14f, 4f, 14f); close()
+            }
+        }
+    }
+
+    val Coins: ImageVector by lazy {
+        lucideIcon("Coins") { stroke, w ->
+            path(stroke = stroke, strokeLineWidth = w, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(14f, 8f); arcTo(6f, 6f, 0f, true, true, 2f, 8f); arcTo(6f, 6f, 0f, true, true, 14f, 8f); close()
+                moveTo(18.09f, 10.37f); curveTo(20.4f, 11.1f, 22f, 13.3f, 22f, 15.8f); curveTo(22f, 19.1f, 19.3f, 21.8f, 16f, 21.8f); curveTo(13.5f, 21.8f, 11.3f, 20.2f, 10.6f, 17.9f)
+                moveTo(7f, 6f); horizontalLineTo(8f); verticalLineTo(10f)
+            }
+        }
+    }
+
+    val Hammer: ImageVector by lazy {
+        lucideIcon("Hammer") { stroke, w ->
+            path(stroke = stroke, strokeLineWidth = w, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(15f, 12f); lineTo(6.6f, 20.4f); curveTo(5.8f, 21.2f, 4.4f, 21.2f, 3.6f, 20.4f); curveTo(2.8f, 19.6f, 2.8f, 18.2f, 3.6f, 17.4f); lineTo(12f, 9f)
+                moveTo(17.6f, 15f); lineTo(16f, 16.6f); lineTo(7.4f, 8f); lineTo(9f, 6.4f); curveTo(11.3f, 4.1f, 14.8f, 3.8f, 17.4f, 5.4f); lineTo(19f, 7f); lineTo(21f, 9f); lineTo(17.6f, 15f); close()
+            }
+        }
+    }
+
+    val ShieldCheck: ImageVector by lazy {
+        lucideIcon("ShieldCheck") { stroke, w ->
+            path(stroke = stroke, strokeLineWidth = w, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(20f, 13f); curveTo(20f, 18f, 16.5f, 20.5f, 12.3f, 21.9f); curveTo(12.1f, 22f, 11.9f, 22f, 11.7f, 21.9f); curveTo(7.5f, 20.5f, 4f, 18f, 4f, 13f); verticalLineTo(6f); curveTo(4f, 5.5f, 4.4f, 5f, 5f, 5f); curveTo(7f, 5f, 9.5f, 3.8f, 11.2f, 2.3f); curveTo(11.7f, 1.9f, 12.3f, 1.9f, 12.8f, 2.3f); curveTo(14.5f, 3.8f, 17f, 5f, 19f, 5f); curveTo(19.6f, 5f, 20f, 5.5f, 20f, 6f); verticalLineTo(13f); close()
+                moveTo(9f, 12f); lineTo(11f, 14f); lineTo(15f, 10f)
+            }
+        }
+    }
+
+    val Scale: ImageVector by lazy {
+        lucideIcon("Scale") { stroke, w ->
+            path(stroke = stroke, strokeLineWidth = w, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(16f, 16f); lineTo(19f, 8f); lineTo(22f, 16f); curveTo(21.1f, 16.7f, 20.1f, 17f, 19f, 17f); curveTo(17.9f, 17f, 16.9f, 16.7f, 16f, 16f); close()
+                moveTo(2f, 16f); lineTo(5f, 8f); lineTo(8f, 16f); curveTo(7.1f, 16.7f, 6.1f, 17f, 5f, 17f); curveTo(3.9f, 17f, 2.9f, 16.7f, 2f, 16f); close()
+                moveTo(7f, 21f); horizontalLineTo(17f)
+                moveTo(12f, 3f); verticalLineTo(21f)
+                moveTo(3f, 7f); horizontalLineTo(5f); curveTo(7f, 7f, 10f, 6f, 12f, 5f); curveTo(14f, 6f, 17f, 7f, 19f, 7f); horizontalLineTo(21f)
+            }
+        }
+    }
+
+    val Gauge: ImageVector by lazy {
+        lucideIcon("Gauge") { stroke, w ->
+            path(stroke = stroke, strokeLineWidth = w, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(12f, 14f); lineTo(16f, 10f)
+                moveTo(3.34f, 19f); curveTo(2.48f, 17.5f, 2f, 15.8f, 2f, 14f); curveTo(2f, 8.5f, 6.5f, 4f, 12f, 4f); curveTo(17.5f, 4f, 22f, 8.5f, 22f, 14f); curveTo(22f, 15.8f, 21.52f, 17.5f, 20.66f, 19f)
+            }
+        }
+    }
+
+    val HeartHandshake: ImageVector by lazy {
+        lucideIcon("HeartHandshake") { stroke, w ->
+            path(stroke = stroke, strokeLineWidth = w, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(19f, 14f); curveTo(20.5f, 12.5f, 22f, 10.7f, 22f, 8.5f); curveTo(22f, 5.5f, 19.5f, 3f, 16.5f, 3f); curveTo(14.7f, 3f, 13.1f, 3.9f, 12f, 5.1f); curveTo(10.9f, 3.9f, 9.3f, 3f, 7.5f, 3f); curveTo(4.5f, 3f, 2f, 5.5f, 2f, 8.5f); curveTo(2f, 10.7f, 3.5f, 12.5f, 5f, 14f); lineTo(12f, 21f); close()
+                moveTo(12f, 5.1f); lineTo(9.1f, 8f); curveTo(8.3f, 8.8f, 8.3f, 10f, 9.1f, 10.8f); curveTo(9.9f, 11.6f, 11.1f, 11.6f, 11.9f, 10.8f); lineTo(14.5f, 8.2f)
+            }
+        }
+    }
+
+    val Globe: ImageVector by lazy {
+        lucideIcon("Globe") { stroke, w ->
+            path(stroke = stroke, strokeLineWidth = w, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(22f, 12f); arcTo(10f, 10f, 0f, true, true, 2f, 12f); arcTo(10f, 10f, 0f, true, true, 22f, 12f); close()
+                moveTo(2f, 12f); horizontalLineTo(22f)
+                moveTo(12f, 2f); curveTo(14.5f, 4.7f, 16f, 8.2f, 16f, 12f); curveTo(16f, 15.8f, 14.5f, 19.3f, 12f, 22f); curveTo(9.5f, 19.3f, 8f, 15.8f, 8f, 12f); curveTo(8f, 8.2f, 9.5f, 4.7f, 12f, 2f); close()
+            }
+        }
+    }
+
+    fun forEmojiOrKey(raw: String?): ImageVector = when (raw?.trim()) {
+        "✨", "🌟", "⭐", "💫", "sparkles" -> Sparkles
+        "💪", "🏋️", "🏋", "dumbbell" -> Dumbbell
+        "🤸", "🧍", "🏃", "🚶", "🥾", "activity" -> Activity
+        "🧘", "🫁", "🌊", "waves" -> Waves
+        "🌙", "😴", "🛏️", "moon" -> Moon
+        "📖", "📚", "📘", "📙", "📗", "📕", "📓", "book" -> BookOpen
+        "🧠", "brain" -> Brain
+        "🌱", "🌿", "🪴", "🌳", "sprout" -> Sprout
+        "🔥", "⚡", "flame" -> Flame
+        "⚖️", "⚖", "scale" -> Scale
+        "💡", "lightbulb" -> Lightbulb
+        "🧭", "🗺️", "compass" -> Compass
+        "❤️", "❤", "💗", "🫶", "heart" -> Heart
+        "🤝", "👥", "users" -> HeartHandshake
+        "⏱️", "⏳", "⏰", "timer" -> Timer
+        "🎯", "target" -> Target
+        "💰", "🪙", "💵", "coins" -> Coins
+        "🎨", "palette" -> Palette
+        "🛠️", "🛠", "🔧", "⚙️", "⚙", "wrench" -> Wrench
+        "💧", "🚰", "droplets" -> Waves
+        "✍️", "✍", "📝", "pen_line" -> Edit3
+        "🛡️", "🛡", "shield" -> ShieldCheck
+        "✅", "check" -> CheckCircle2
+        "🎥", "🎬", "📹", "video" -> Play
+        "🌍", "🌐", "globe" -> Globe
+        "🥗", "🍎", "🥦", "🍽️" -> Utensils
+        "💼", "💻", "🏠", "🏡" -> LayoutGrid
+        "📈", "📊", "trending_up" -> TrendingUp
+        "📌", "🏷️", "tag" -> Target
+        "📱", "smartphone" -> Smartphone
+        "🔔", "🔕", "bell" -> Bell
+        "🔍", "🔎", "search" -> Search
+        "🪨", "layers" -> Layers
+        "☕", "🍵", "wind" -> Wind
+        "🟢", "🔵", "🟣", "🟡", "🔴", "circle" -> Target
+        "✓", "○" -> CheckCircle2
+        else -> Sparkles
     }
 }

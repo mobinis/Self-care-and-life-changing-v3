@@ -1203,3 +1203,38 @@ Historical note preserved from deleted `build_apk_tmp/LEGACY_README.md` (`430` B
 - `compile_applet` & `lint_applet`: 0 errors.
 - Playwright Chromium: Desktop (1440x900) and Mobile (390x844) verified with 0 console errors and 0px horizontal overflow. Screenshots saved in `.playwright-cli/`.
 - Full Report: Documented in `/docs/SECTION_14_CLOUD_AI_HUB_REPORT_2026-12-12.md`.
+
+---
+
+## Session 2026-12-13 UTC — Full-Codebase Audit, 1,450 Quality Check Catalog & Defect Repairs
+
+### 1. Dead Code Removal & Full-Codebase Cleanup
+- **Deleted Verified Dead Code:**
+  - `src/components/habits/FrictionGateModal.tsx` (Replaced by `FrictionJournalGateModal.tsx`; 0 active imports).
+  - `src/components/pwa/PWAInstallButton.tsx` (Obsolete web PWA button; native APK is source of truth).
+  - `src/components/pwa/usePWAInstall.ts` (Dead hook; zero callers).
+  - `build_apk_tmp/` (Stale build scratch directory).
+  - `extracted_prompt/` (Temporary scrape text artifact).
+- **Preserved Fixtures:** Retained test fixtures in `tests/fixtures/sample-plugins/*`, `public/assets/sample_plugins/*`, and test-contract screens `JournalScreen.tsx` & `SkillsScreen.tsx`.
+
+### 2. Defect Repairs
+- **DEF-WEB-003:** Wrapped 14-day `PlannedVsActualBarChart` in `overflow-x-auto min-w-[420px]` in `src/components/analytics/AnalyticsCharts.tsx` (prevents 140px horizontal viewport blowout on 360x800).
+- **DEF-SEC-002:** Applied `validateHttpUrl()` in `src/screens/VideoLibraryScreen.tsx` (blocks `javascript:` and `data:` schemes).
+- **DEF-SEC-001:** Added `isPrivateOrReservedHostname` to block RFC1918, CGNAT, link-local, loopback, and metadata hosts in `server/aiGatewayHandler.js`, `src/utils/cloudAiHubEngine.ts`, and `CloudAiHubEngine.kt`.
+- **DEF-WEB-001:** Exported `createFallbackProvidersCatalog()` in `src/utils/cloudAiHubEngine.ts` covering all 11 providers with unconfigured default status; integrated in `CloudAiHubPanel.tsx` and `JournalSelectionRewriteModal.tsx`.
+- **DEF-WEB-002:** Added double-click idempotency guard `if (proposal.status !== 'pending_approval') return;` in `CloudAiHubPanel.tsx`.
+- **DEF-NAT-003:** In `undoLastGoalRoadmapChange` (`CloudAiHubEngine.kt`), updated reverted proposal status to `"undone"`.
+- **DEF-NAT-004:** Added `record_list` and `timer_countdown` capability derivation in `buildAndValidatePluginDraft` (`CloudAiHubEngine.kt`).
+- **DEF-NAT-002:** Changed `CloudContextSharePolicy` default opt-in privacy to `false`.
+
+### 3. 1,450 Quality Check Catalog & Automation
+- **Catalog Construction:** Generated 1,450 granular quality checks across 10 modular files in `docs/quality/catalog/` (`catalog_alarms_and_reminders.jsonl`, `catalog_data_and_storage.jsonl`, `catalog_cloud_ai_hub.jsonl`, `catalog_journal_and_library.jsonl`, `catalog_plugins_and_studio.jsonl`, `catalog_habits_and_skills.jsonl`, `catalog_timeblocking_and_goals.jsonl`, `catalog_analytics_and_insights.jsonl`, `catalog_ui_and_design_tokens.jsonl`, `catalog_security_and_privacy.jsonl`). All 17 required fields strictly populated.
+- **Automated Validation:** Created `scripts/validate-quality-catalog.mjs` and `tests/quality-catalog.test.ts`. Confirms >= 1,200 check mandate, schema integrity, and uniqueness.
+- **Regression Suite:** Created `tests/audit/quality-fixes-regression.test.ts` (6/6 PASS).
+
+### 4. Verification
+- `verify:alarm-lock`: 7/7 PASSED.
+- `npx tsc --noEmit`: 0 errors.
+- `npm test`: 461/461 PASSED across 57 suites.
+- `scripts/validate-quality-catalog.mjs`: 1,450 checks validated.
+- Quality Deliverables: 11 comprehensive reports written in `docs/quality/`.

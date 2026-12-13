@@ -1757,7 +1757,7 @@ export const TimeBlockingView: React.FC = () => {
                     setNewTaskDate(selectedDate);
                     setIsNewTaskModalOpen(true);
                   }}
-                  className="px-3.5 py-2 min-h-[44px] rounded-lg bg-[var(--ember)] hover:opacity-90 text-xs font-semibold text-white flex items-center gap-1.5 transition-opacity whitespace-nowrap"
+                  className="px-3.5 py-2 min-h-[44px] rounded-lg bg-[var(--ember)] hover:opacity-90 text-xs font-semibold text-[var(--on-ember)] flex items-center gap-1.5 transition-opacity whitespace-nowrap"
                 >
                   <Plus className="w-4 h-4 stroke-[2]" />
                   <span>Add Block</span>
@@ -1997,7 +1997,7 @@ export const TimeBlockingView: React.FC = () => {
                       setIsNewTaskModalOpen(true);
                       setIsIdeasDrawerOpen(false);
                     }}
-                    className="min-h-[44px] py-1.5 px-3 rounded-lg bg-[var(--ember)] text-white text-xs font-semibold flex items-center justify-center gap-1 self-end"
+                    className="min-h-[44px] py-1.5 px-3 rounded-lg bg-[var(--ember)] text-[var(--on-ember)] text-xs font-semibold flex items-center justify-center gap-1 self-end"
                   >
                     <span>+ Block This</span>
                   </button>
@@ -2057,7 +2057,7 @@ export const TimeBlockingView: React.FC = () => {
                       setIsNewTaskModalOpen(true);
                       setIsIdeasDrawerOpen(false);
                     }}
-                    className="min-h-[44px] py-1.5 px-3 rounded-lg bg-[var(--ember)] text-white text-xs font-semibold flex items-center justify-center gap-1 self-end"
+                    className="min-h-[44px] py-1.5 px-3 rounded-lg bg-[var(--ember)] text-[var(--on-ember)] text-xs font-semibold flex items-center justify-center gap-1 self-end"
                   >
                     <span>+ Block This</span>
                   </button>
@@ -2301,7 +2301,7 @@ export const TimeBlockingView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => openBlockCheckInModal(pendingCheckInTasks[0])}
-                className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[var(--ember)] hover:opacity-90 text-white font-semibold text-xs flex items-center gap-1.5 transition-opacity"
+                className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[var(--ember)] hover:opacity-90 text-[var(--on-ember)] font-semibold text-xs flex items-center gap-1.5 transition-opacity"
               >
                 <span>Check In: "{pendingCheckInTasks[0].title.slice(0, 16)}"</span>
                 <ArrowRight className="w-3.5 h-3.5 stroke-[1.75]" />
@@ -2906,7 +2906,7 @@ export const TimeBlockingView: React.FC = () => {
                   <button
                     type="button"
                     onClick={handleCreateCategoryInline}
-                    className="py-1.5 px-3 min-h-[44px] rounded-lg bg-[var(--ember)] text-white text-xs font-semibold self-end"
+                    className="py-1.5 px-3 min-h-[44px] rounded-lg bg-[var(--ember)] text-[var(--on-ember)] text-xs font-semibold self-end"
                   >
                     Save & Select
                   </button>
@@ -3641,7 +3641,7 @@ export const TimeBlockingView: React.FC = () => {
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
-                          <span className="w-6 h-6 rounded-md bg-[var(--ember)] text-white text-xs font-semibold flex items-center justify-center tabular-nums">
+                          <span className="w-6 h-6 rounded-md bg-[var(--ember)] text-[var(--on-ember)] text-xs font-semibold flex items-center justify-center tabular-nums">
                             {idx + 1}
                           </span>
                           <span className="text-xs font-mono font-semibold text-[var(--text)] tabular-nums">
@@ -3713,7 +3713,7 @@ export const TimeBlockingView: React.FC = () => {
                               }}
                               className={`px-2.5 py-1 min-h-[44px] rounded-md text-[11px] font-mono transition-colors tabular-nums ${
                                 segment.durationMinutes === mins
-                                  ? 'bg-[var(--ember)] text-white font-semibold'
+                                  ? 'bg-[var(--ember)] text-[var(--on-ember)] font-semibold'
                                   : 'bg-[var(--surface)] text-[var(--text-2)] border border-[var(--line)]'
                               }`}
                             >
@@ -3774,7 +3774,7 @@ export const TimeBlockingView: React.FC = () => {
               <button
                 type="button"
                 onClick={handleSaveConsecutiveSeries}
-                className="px-5 py-2 min-h-[44px] rounded-lg bg-[var(--ember)] hover:opacity-90 text-white font-semibold text-xs transition-opacity flex items-center gap-1.5 tabular-nums"
+                className="px-5 py-2 min-h-[44px] rounded-lg bg-[var(--ember)] hover:opacity-90 text-[var(--on-ember)] font-semibold text-xs transition-opacity flex items-center gap-1.5 tabular-nums"
               >
                 <CheckCircle2 className="w-4 h-4 stroke-[1.75]" />
                 <span>Create {splitSegments.length} Consecutive Blocks</span>
@@ -3971,7 +3971,7 @@ export const TimeBlockingView: React.FC = () => {
                     <button
                       type="button"
                       onClick={handleCheckInCreateCategoryInline}
-                      className="py-1.5 px-3 min-h-[44px] rounded-lg bg-[var(--ember)] text-white text-xs font-semibold self-end"
+                      className="py-1.5 px-3 min-h-[44px] rounded-lg bg-[var(--ember)] text-[var(--on-ember)] text-xs font-semibold self-end"
                     >
                       Save & Apply
                     </button>
@@ -4711,7 +4711,7 @@ export const TimeBlockingView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => handleSaveUnplannedTime()}
-                  className="px-4 py-2 min-h-[44px] rounded-lg bg-[var(--ember)] hover:opacity-90 text-xs font-semibold text-white flex items-center gap-1.5 transition-opacity"
+                  className="px-4 py-2 min-h-[44px] rounded-lg bg-[var(--ember)] hover:opacity-90 text-xs font-semibold text-[var(--on-ember)] flex items-center gap-1.5 transition-opacity"
                 >
                   <CheckCircle2 className="w-4 h-4 stroke-[1.75]" />
                   <span>{editingPastLogId ? 'Update Past Time Log' : 'Save Past Time Log'}</span>

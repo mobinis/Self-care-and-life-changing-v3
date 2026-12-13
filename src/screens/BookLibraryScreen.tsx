@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
-import { BookOpen, Check, Save, Plus, Clock, Calendar, Target, X, PenLine, ExternalLink, Trash2 } from 'lucide-react';
+import { BookOpen, Check, Save, Plus, Clock, Calendar, Target, X, PenLine, ExternalLink, Trash2, Gem } from 'lucide-react';
 import { BookResourceItem } from '../types';
 import { soundManager } from '../utils/soundHaptics';
 import { ReadingSessionModal } from '../components/reading/ReadingSessionModal';
@@ -21,6 +21,7 @@ export const BookLibraryScreen: React.FC = () => {
     updateBookResource,
     removeSampleLibraryItems,
     openJournalWithLink,
+    addLearnedItem,
     showToast,
     openQuickAdd
   } = useApp();
@@ -175,29 +176,34 @@ export const BookLibraryScreen: React.FC = () => {
                     )}
                   </div>
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="text-sm font-semibold text-[var(--text)] truncate">
-                        {book.title}
-                      </h3>
-                      {isSeededSampleBook(book) && (
-                        <span className="text-[11px] px-2 py-0.5 rounded-md bg-[var(--surface-sunken)] text-[var(--text-2)] border border-[var(--line)] font-medium">
-                          Sample Guide
-                        </span>
-                      )}
+                    <h3 className="text-sm font-semibold text-[var(--text)] truncate">
+                      {book.title}
+                    </h3>
+                    <p className="text-xs font-medium text-[var(--text-2)] mt-0.5 flex items-center gap-1.5 flex-wrap">
+                      <span>{book.author}</span>
+                      <span>·</span>
+                      <span className="text-[var(--ember-text)]">{book.category}</span>
                       {book.status === 'completed' && (
-                        <span className="text-[11px] px-2 py-0.5 rounded-md bg-[var(--surface-sunken)] text-[var(--ok)] border border-[var(--line)] font-medium">
-                          Completed
-                        </span>
+                        <>
+                          <span>·</span>
+                          <span className="text-[var(--ok)] font-semibold">Completed</span>
+                        </>
                       )}
                       {book.linkedDomainId && (
-                        <span className="text-[11px] px-2 py-0.5 rounded-md bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text-2)] font-medium inline-flex items-center gap-1">
-                          <Target className="w-3 h-3 stroke-[1.75] text-[var(--ok)]" />
-                          <span>{(state.connectedDomains || []).find(d => d.id === book.linkedDomainId)?.name || 'Domain'}</span>
-                        </span>
+                        <>
+                          <span>·</span>
+                          <span className="inline-flex items-center gap-1 text-[var(--text-2)]">
+                            <Target className="w-3 h-3 stroke-[1.75] text-[var(--ok)]" />
+                            <span>{(state.connectedDomains || []).find(d => d.id === book.linkedDomainId)?.name || 'Domain'}</span>
+                          </span>
+                        </>
                       )}
-                    </div>
-                    <p className="text-xs font-medium text-[var(--text-2)] mt-0.5">
-                      {book.author} • <span className="text-[var(--ember-text)]">{book.category}</span>
+                      {isSeededSampleBook(book) && (
+                        <>
+                          <span>·</span>
+                          <span>Sample Guide</span>
+                        </>
+                      )}
                     </p>
                     <p className="text-xs text-[var(--text-2)] mt-1 line-clamp-2 leading-relaxed">
                       {book.description}
@@ -242,6 +248,27 @@ export const BookLibraryScreen: React.FC = () => {
                     >
                       Study
                     </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundManager.playChime('click');
+                        addLearnedItem({
+                          title: `${book.title} — Core Synthesis`,
+                          takeaway: book.coreFramework || book.description,
+                          pillarId: 'learn',
+                          category: book.category || 'Reading',
+                          sourceType: 'book',
+                          sourceTitle: book.title,
+                          recallPrompt: `What is the central framework in ${book.title}?`,
+                          recallAnswer: book.coreFramework || book.keyConcepts?.[0] || book.description,
+                        });
+                      }}
+                      className="min-h-[44px] px-3 py-2 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--ok)] hover:border-[var(--line-strong)] text-xs font-medium transition-colors whitespace-nowrap flex items-center gap-1"
+                    >
+                      <Gem className="w-3.5 h-3.5 stroke-[1.75]" />
+                      <span>Extract Lesson</span>
+                    </button>
                   </div>
                 </div>
               </div>
@@ -265,7 +292,7 @@ export const BookLibraryScreen: React.FC = () => {
 
       {/* Book Study Modal */}
       {selectedBook && (
-        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-[var(--modal-backdrop)] flex items-center justify-center p-4">
           <div className="w-full max-w-xl max-h-[88vh] rounded-xl bg-[var(--surface)] border border-[var(--line)] p-5 flex flex-col gap-4 overflow-hidden">
             {/* Modal Header */}
             <div className="flex items-start justify-between gap-3">
@@ -355,6 +382,25 @@ export const BookLibraryScreen: React.FC = () => {
                 >
                   <PenLine className="w-3.5 h-3.5 stroke-[1.75]" />
                   <span>Write Private Note</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    addLearnedItem({
+                      title: `${selectedBook.title} Takeaway`,
+                      takeaway: (userNote || selectedBook.userNotes || selectedBook.description || '').trim() || `Key study insight from ${selectedBook.title}.`,
+                      pillarId: 'learn',
+                      category: selectedBook.category,
+                      sourceType: 'book',
+                      sourceTitle: selectedBook.title,
+                      recallPrompt: `What is the central principle from "${selectedBook.title}"?`,
+                      recallAnswer: (userNote || selectedBook.userNotes || selectedBook.description || '').trim(),
+                    });
+                  }}
+                  className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs font-medium text-[var(--ok)] hover:border-[var(--line-strong)] flex items-center gap-1.5"
+                >
+                  <Gem className="w-3.5 h-3.5 stroke-[1.75]" />
+                  <span>Extract Lesson</span>
                 </button>
                 {validateHttpUrl(selectedBook.externalUrl || '', { allowEmpty: false }).ok ? (
                   <a

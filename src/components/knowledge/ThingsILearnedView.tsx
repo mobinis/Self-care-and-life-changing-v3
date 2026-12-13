@@ -9,6 +9,7 @@ import {
   getMasteryMetadata
 } from '../../utils/spacedRepetitionEngine';
 import { soundManager } from '../../utils/soundHaptics';
+import { computeMemoryRetentionScience } from '../../utils/growthScienceEngine';
 import { EditLearnedItemModal } from './EditLearnedItemModal';
 import {
   Brain,
@@ -25,7 +26,8 @@ import {
   Lightbulb,
   XCircle,
   Zap,
-  Award
+  Award,
+  PenLine
 } from 'lucide-react';
 
 export const ThingsILearnedView: React.FC = () => {
@@ -33,6 +35,7 @@ export const ThingsILearnedView: React.FC = () => {
     learnedItems,
     reviewLearnedItem,
     deleteLearnedItem,
+    openJournalWithLink,
     setActiveTab,
   } = useApp();
 
@@ -101,6 +104,11 @@ export const ThingsILearnedView: React.FC = () => {
     { id: 'care', name: 'Care', colorVar: 'var(--cat-rest)' }
   ];
 
+  const retentionScience = useMemo(
+    () => computeMemoryRetentionScience(learnedItems, today),
+    [learnedItems, today]
+  );
+
   return (
     <div className="flex flex-col gap-4 pb-12 text-[var(--text)]">
       {/* 1. Header Banner & Mode Selector */}
@@ -111,16 +119,11 @@ export const ThingsILearnedView: React.FC = () => {
               <Brain className="w-5 h-5" />
             </div>
             <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-lg font-medium tracking-tight text-[var(--text)]">
-                  Things I Learned
-                </h2>
-                <span className="text-xs font-mono px-2 py-0.5 rounded-lg bg-[var(--surface-sunken)] text-[var(--text-2)] border border-[var(--line)]">
-                  SM-2 Vault
-                </span>
-              </div>
-              <p className="text-xs text-[var(--text-2)] mt-0.5">
-                Capture lessons, retain insights, and schedule active spaced reviews
+              <h2 className="text-lg font-medium tracking-tight text-[var(--text)]">
+                Things I Learned · SM-2 Vault
+              </h2>
+              <p className="text-xs text-[var(--text-2)] mt-0.5 tabular-nums">
+                Ebbinghaus Retrievability: <strong className="text-[var(--ok)]">{retentionScience.retentionIndexPct}%</strong> · Mean EF {retentionScience.meanEaseFactor} · Bjork Stages: {retentionScience.earlyCount} Early · {retentionScience.retainedCount} Retained · {retentionScience.durableCount} Durable
               </p>
             </div>
           </div>
@@ -136,6 +139,29 @@ export const ThingsILearnedView: React.FC = () => {
             >
               <Brain className="w-4 h-4 text-[var(--cat-learn)]" />
               <span>Feynman Loop</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                soundManager.playChime('click');
+                if (currentDeckItem) {
+                  openJournalWithLink(
+                    {
+                      targetType: 'lesson',
+                      targetId: currentDeckItem.id,
+                      labelSnapshot: currentDeckItem.title,
+                    },
+                    'study_note'
+                  );
+                } else {
+                  setActiveTab('reflect');
+                }
+              }}
+              className="min-h-[44px] py-2 px-3 rounded-xl bg-[var(--surface-sunken)] hover:border-[var(--line-strong)] border border-[var(--line)] text-[var(--ember-text)] text-xs font-medium flex items-center gap-1.5"
+            >
+              <PenLine className="w-4 h-4" />
+              <span>Reflect in Journal</span>
             </button>
 
             <button
@@ -387,11 +413,7 @@ export const ThingsILearnedView: React.FC = () => {
                       : 'bg-[var(--surface)] border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)]'
                   }`}
                 >
-                  <span
-                    className="w-2 h-2 rounded-full shrink-0"
-                    style={{ backgroundColor: p.colorVar }}
-                  />
-                  <span>{p.name}</span>
+                    {p.name}
                 </button>
               ))}
             </div>
@@ -460,7 +482,7 @@ export const ThingsILearnedView: React.FC = () => {
                                 setConfirmDeleteItemId(null);
                               }}
                               aria-label={`Confirm delete ${item.title}`}
-                              className="min-h-[44px] px-3 rounded-xl bg-[var(--danger)] hover:opacity-90 text-white text-xs font-medium flex items-center justify-center"
+                              className="min-h-[44px] px-3 rounded-xl bg-[var(--danger)] hover:opacity-90 text-[var(--on-danger)] text-xs font-medium flex items-center justify-center"
                             >
                               Confirm delete
                             </button>
@@ -504,7 +526,7 @@ export const ThingsILearnedView: React.FC = () => {
                       </div>
                     )}
 
-                    {/* Footer Typographic Metadata */}
+                    {/* Footer Typographic Metadata + Journal Synergy */}
                     <div className="pt-2 border-t border-[var(--line)] flex items-center justify-between text-xs text-[var(--text-2)] flex-wrap gap-2 tabular-nums">
                       <div className="flex items-center gap-1.5">
                         <span className="font-medium">{meta.label}</span>
@@ -515,6 +537,23 @@ export const ThingsILearnedView: React.FC = () => {
                       </div>
 
                       <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openJournalWithLink(
+                              {
+                                targetType: 'lesson',
+                                targetId: item.id,
+                                labelSnapshot: item.title,
+                              },
+                              'study_note'
+                            )
+                          }
+                          className="min-h-[44px] px-2.5 py-1 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] hover:border-[var(--line-strong)] text-xs font-medium text-[var(--ember-text)] flex items-center gap-1"
+                        >
+                          <PenLine className="w-3.5 h-3.5" />
+                          <span>Journal</span>
+                        </button>
                         {isDue ? (
                           <span className="font-medium text-[var(--ember-text)] flex items-center gap-1">
                             <Flame className="w-3 h-3" />

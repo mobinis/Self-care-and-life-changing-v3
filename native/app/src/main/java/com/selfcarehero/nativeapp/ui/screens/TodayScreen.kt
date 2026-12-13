@@ -107,7 +107,7 @@ fun TodayScreen(
     val today = remember { DateTimeUtils.todayStr() }
     val dateFmt = remember(today) {
         runCatching {
-            LocalDate.parse(today).format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.US))
+            DateTimeUtils.parseDateISO(today).format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.US))
         }.getOrDefault(today)
     }
 
@@ -1409,14 +1409,20 @@ fun TodayScreen(
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                                Text(
-                                                    text = "🗓️ ${plan.title}",
-                                                    style = MaterialTheme.typography.bodyMedium,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    color = style.text,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
+                                                Row(
+                                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Icon(CairnIcons.Calendar, contentDescription = null, tint = style.emberText, modifier = Modifier.size(16.dp))
+                                                    Text(
+                                                        text = plan.title,
+                                                        style = MaterialTheme.typography.bodyMedium,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        color = style.text,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                }
                                                 Text(
                                                     text = buildString {
                                                         append(plan.startDate)

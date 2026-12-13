@@ -277,19 +277,21 @@ export const TodaysSystemCard: React.FC<TodaysSystemCardProps> = ({
             />
           </div>
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--ember-text)]">
+            <div className="flex items-center gap-1.5 flex-wrap text-[11px] font-medium">
+              <span className="uppercase tracking-wider text-[var(--ember-text)]">
                 Today&apos;s System
               </span>
               {todaysSystem.priority === 'essential' && (
-                <span className="rounded-[8px] bg-[var(--surface-sunken)] px-2 py-0.5 text-[10px] font-medium text-[var(--text-2)] border border-[var(--line)]">
-                  Priority
-                </span>
+                <>
+                  <span aria-hidden="true" className="text-[var(--text-3)]">·</span>
+                  <span className="text-[var(--text-2)]">Priority</span>
+                </>
               )}
               {isLowEnergyActive && (
-                <span className="rounded-[8px] bg-[var(--ember-soft)] px-2 py-0.5 text-[10px] font-medium text-[var(--ember-text)] border border-[var(--ember)]/25">
-                  Minimum focus
-                </span>
+                <>
+                  <span aria-hidden="true" className="text-[var(--text-3)]">·</span>
+                  <span className="text-[var(--ember-text)]">Minimum focus</span>
+                </>
               )}
             </div>
             <h3 className="text-base font-medium text-[var(--text)] leading-snug break-words mt-0.5">
@@ -316,7 +318,7 @@ export const TodaysSystemCard: React.FC<TodaysSystemCardProps> = ({
             Condition check
           </div>
           <div
-            className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none"
+            className="flex flex-wrap items-center gap-1.5"
             role="group"
             aria-label="Condition check"
           >
@@ -348,7 +350,7 @@ export const TodaysSystemCard: React.FC<TodaysSystemCardProps> = ({
           <span className="text-[var(--ember-text)] font-medium text-[11px]">
             {boxHeading}
           </span>
-          <span className={`rounded-[8px] border px-2 py-0.5 text-[10px] font-medium ${statusConfig.badgeColor}`}>
+          <span className="text-[11px] font-medium text-[var(--text-2)]">
             {statusConfig.label}
           </span>
         </div>

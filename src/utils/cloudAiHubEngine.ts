@@ -442,6 +442,41 @@ export function loadCloudAiSession(storageOverride?: CloudAiStorageLike): CloudA
   }
 }
 
+function isPrivateOrReservedHostname(rawHost: string): boolean {
+  const host = String(rawHost || '').trim().toLowerCase().replace(/^\[|\]$/g, '');
+  if (!host) return true;
+  if (
+    host === 'localhost' ||
+    host.endsWith('.localhost') ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal') ||
+    host === 'metadata.google.internal' ||
+    host === '0.0.0.0' ||
+    host === '::' ||
+    host === '::1'
+  ) {
+    return true;
+  }
+  const normalizedIpv4 = host.startsWith('::ffff:') ? host.slice(7) : host;
+  const ipv4Match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(normalizedIpv4);
+  if (ipv4Match) {
+    const a = Number(ipv4Match[1]);
+    const b = Number(ipv4Match[2]);
+    if (a === 10 || a === 127 || a === 0) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true;
+    return false;
+  }
+  if (host.includes(':')) {
+    if (host.startsWith('fe80:') || host.startsWith('fc') || host.startsWith('fd')) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export function isSafeCustomPlatformBaseUrl(rawUrl: string): boolean {
   if (!rawUrl || typeof rawUrl !== 'string') return false;
   try {
@@ -449,21 +484,405 @@ export function isSafeCustomPlatformBaseUrl(rawUrl: string): boolean {
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
     if (parsed.username || parsed.password) return false;
     const host = parsed.hostname.toLowerCase();
-    if (
-      host === '169.254.169.254' ||
-      host.startsWith('169.254.') ||
-      host === 'metadata.google.internal' ||
-      host === '0.0.0.0'
-    ) {
-      return false;
-    }
     if (parsed.protocol === 'http:') {
-      return host === 'localhost' || host === '127.0.0.1' || host === '10.0.2.2' || host === '::1';
+      return host === 'localhost' || host === '127.0.0.1' || host === '10.0.2.2' || host === '::1' || host === '[::1]';
     }
-    return true;
+    return !isPrivateOrReservedHostname(host);
   } catch {
     return false;
   }
+}
+
+export function createFallbackProvidersCatalog(): CloudProvidersCatalog {
+  return {
+    checkedAtUtc: '',
+    serverProxyActive: true,
+    harnessVersion: '2.0.0-polyglot-react',
+    supportsCustomPlatforms: true,
+    supportsGoogleAccountIdentity: true,
+    supportsLocalNoKeyEndpoints: true,
+    supportsSelfHostedAccountBridge: true,
+    supportsAddApiLater: true,
+    providers: [
+      {
+        id: 'google_gemini',
+        label: 'Google Gemini (Server Proxy)',
+        protocol: 'google_gemini',
+        baseUrl: 'https://generativelanguage.googleapis.com',
+        apiKeyEnvVar: 'GEMINI_API_KEY',
+        authModes: ['account_oauth_ready', 'server_env_key', 'self_hosted_bridge', 'add_api_later'],
+        noApiKeyHint:
+          'Google account login works without an API key. Add GEMINI_API_KEY later on server or register a local Account/OAuth bridge (http://127.0.0.1:8317/v1, NONE).',
+        accountLabel: 'Checking server status...',
+        configured: false,
+        status: 'not_configured',
+        statusDetail: 'Querying server /api/ai/providers...',
+        models: [
+          {
+            id: 'gemini-4-hydrogen',
+            providerId: 'google_gemini',
+            label: 'Gemini 4 Hydrogen',
+            supportsToolCalls: true,
+            supportsStructuredOutput: true,
+            contextWindow: 1000000,
+            costHint: 'Standard metered server key',
+            available: false,
+          },
+          {
+            id: 'gemini-4-neon',
+            providerId: 'google_gemini',
+            label: 'Gemini 4 Neon',
+            supportsToolCalls: true,
+            supportsStructuredOutput: true,
+            contextWindow: 1000000,
+            costHint: 'Deep reasoning & tools',
+            available: false,
+          },
+          {
+            id: 'gemini-3.5-flash-lite',
+            providerId: 'google_gemini',
+            label: 'Gemini 3.5 Flash Lite',
+            supportsToolCalls: true,
+            supportsStructuredOutput: true,
+            contextWindow: 1000000,
+            costHint: 'Low-latency lightweight tier',
+            available: false,
+          },
+          {
+            id: 'gemini-2.5-flash',
+            providerId: 'google_gemini',
+            label: 'Gemini 2.5 Flash (Legacy)',
+            supportsToolCalls: true,
+            supportsStructuredOutput: true,
+            contextWindow: 1000000,
+            costHint: 'Legacy Gemini 2.5',
+            available: false,
+          },
+        ],
+      },
+      {
+        id: 'qwen_dashscope',
+        label: 'Alibaba Qwen / DashScope',
+        protocol: 'openai_compatible',
+        baseUrl: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1',
+        apiKeyEnvVar: 'QWEN_API_KEY',
+        authModes: ['server_env_key', 'self_hosted_bridge', 'add_api_later'],
+        accountLabel: 'Not configured on server',
+        configured: false,
+        status: 'not_configured',
+        statusDetail: 'QWEN_API_KEY or DASHSCOPE_API_KEY on server',
+        models: [
+          {
+            id: 'qwen3-235b-a22b',
+            providerId: 'qwen_dashscope',
+            label: 'Qwen 3 235B A22B',
+            supportsToolCalls: true,
+            supportsStructuredOutput: true,
+            contextWindow: 131072,
+            costHint: 'Flagship MoE + tools',
+            available: false,
+          },
+          {
+            id: 'qwen-max',
+            providerId: 'qwen_dashscope',
+            label: 'Qwen Max',
+            supportsToolCalls: true,
+            supportsStructuredOutput: true,
+            contextWindow: 128000,
+            costHint: 'DashScope Max tier',
+            available: false,
+          },
+        ],
+      },
+      {
+        id: 'deepseek',
+        label: 'DeepSeek AI',
+        protocol: 'openai_compatible',
+        baseUrl: 'https://api.deepseek.com/v1',
+        apiKeyEnvVar: 'DEEPSEEK_API_KEY',
+        authModes: ['server_env_key', 'self_hosted_bridge', 'add_api_later'],
+        accountLabel: 'Not configured on server',
+        configured: false,
+        status: 'not_configured',
+        statusDetail: 'DEEPSEEK_API_KEY on server',
+        models: [
+          {
+            id: 'deepseek-chat',
+            providerId: 'deepseek',
+            label: 'DeepSeek Chat (V3)',
+            supportsToolCalls: true,
+            supportsStructuredOutput: true,
+            contextWindow: 128000,
+            costHint: 'Native tool calling V3',
+            available: false,
+          },
+          {
+            id: 'deepseek-reasoner',
+            providerId: 'deepseek',
+            label: 'DeepSeek Reasoner (R1 · Harness)',
+            supportsToolCalls: false,
+            supportsStructuredOutput: true,
+            contextWindow: 128000,
+            costHint: 'R1 + Polyglot tool harness',
+            available: false,
+          },
+        ],
+      },
+      {
+        id: 'openai',
+        label: 'OpenAI (ChatGPT / GPT)',
+        protocol: 'openai_compatible',
+        baseUrl: 'https://api.openai.com/v1',
+        apiKeyEnvVar: 'OPENAI_API_KEY',
+        authModes: ['server_env_key', 'self_hosted_bridge', 'add_api_later'],
+        accountLabel: 'Not configured on server',
+        configured: false,
+        status: 'not_configured',
+        statusDetail: 'OPENAI_API_KEY on server',
+        models: [
+          {
+            id: 'gpt-4.1',
+            providerId: 'openai',
+            label: 'GPT-4.1',
+            supportsToolCalls: true,
+            supportsStructuredOutput: true,
+            contextWindow: 1000000,
+            costHint: 'Latest OpenAI flagship',
+            available: false,
+          },
+          {
+            id: 'gpt-4o',
+            providerId: 'openai',
+            label: 'GPT-4o',
+            supportsToolCalls: true,
+            supportsStructuredOutput: true,
+            contextWindow: 128000,
+            costHint: 'Omni balanced tier',
+            available: false,
+          },
+          {
+            id: 'gpt-4o-mini',
+            providerId: 'openai',
+            label: 'GPT-4o mini',
+            supportsToolCalls: true,
+            supportsStructuredOutput: true,
+            contextWindow: 128000,
+            costHint: 'Low-cost OpenAI tier',
+            available: false,
+          },
+        ],
+      },
+      {
+        id: 'anthropic',
+        label: 'Anthropic Claude',
+        protocol: 'anthropic_messages',
+        baseUrl: 'https://api.anthropic.com/v1',
+        apiKeyEnvVar: 'ANTHROPIC_API_KEY',
+        authModes: ['server_env_key', 'self_hosted_bridge', 'add_api_later'],
+        accountLabel: 'Not configured on server',
+        configured: false,
+        status: 'not_configured',
+        statusDetail: 'ANTHROPIC_API_KEY on server',
+        models: [
+          {
+            id: 'claude-sonnet-4-20250514',
+            providerId: 'anthropic',
+            label: 'Claude Sonnet 4',
+            supportsToolCalls: true,
+            supportsStructuredOutput: true,
+            contextWindow: 200000,
+            costHint: 'Claude 4 tool-use',
+            available: false,
+          },
+          {
+            id: 'claude-3-7-sonnet-latest',
+            providerId: 'anthropic',
+            label: 'Claude 3.7 Sonnet',
+            supportsToolCalls: true,
+            supportsStructuredOutput: true,
+            contextWindow: 200000,
+            costHint: 'Hybrid reasoning',
+            available: false,
+          },
+        ],
+      },
+      {
+        id: 'openrouter',
+        label: 'OpenRouter (All Newer & Older Models)',
+        protocol: 'openai_compatible',
+        baseUrl: 'https://openrouter.ai/api/v1',
+        apiKeyEnvVar: 'OPENROUTER_API_KEY',
+        authModes: ['server_env_key', 'self_hosted_bridge', 'add_api_later'],
+        accountLabel: 'Not configured on server',
+        configured: false,
+        status: 'not_configured',
+        statusDetail: 'OPENROUTER_API_KEY on server',
+        models: [
+          {
+            id: 'qwen/qwen3-235b-a22b',
+            providerId: 'openrouter',
+            label: 'Qwen 3 235B (via OpenRouter)',
+            supportsToolCalls: true,
+            supportsStructuredOutput: true,
+            contextWindow: 131072,
+            costHint: 'OpenRouter pay-as-you-go',
+            available: false,
+          },
+          {
+            id: 'deepseek/deepseek-r1',
+            providerId: 'openrouter',
+            label: 'DeepSeek R1 (via OpenRouter)',
+            supportsToolCalls: false,
+            supportsStructuredOutput: true,
+            contextWindow: 128000,
+            costHint: 'R1 + Polyglot harness',
+            available: false,
+          },
+        ],
+      },
+      {
+        id: 'xai_grok',
+        label: 'xAI Grok',
+        protocol: 'openai_compatible',
+        baseUrl: 'https://api.x.ai/v1',
+        apiKeyEnvVar: 'XAI_API_KEY',
+        authModes: ['server_env_key', 'self_hosted_bridge', 'add_api_later'],
+        accountLabel: 'Not configured on server',
+        configured: false,
+        status: 'not_configured',
+        statusDetail: 'XAI_API_KEY on server',
+        models: [
+          {
+            id: 'grok-3',
+            providerId: 'xai_grok',
+            label: 'Grok 3',
+            supportsToolCalls: true,
+            supportsStructuredOutput: true,
+            contextWindow: 131072,
+            costHint: 'xAI flagship',
+            available: false,
+          },
+        ],
+      },
+      {
+        id: 'mistral',
+        label: 'Mistral AI',
+        protocol: 'openai_compatible',
+        baseUrl: 'https://api.mistral.ai/v1',
+        apiKeyEnvVar: 'MISTRAL_API_KEY',
+        authModes: ['server_env_key', 'self_hosted_bridge', 'add_api_later'],
+        accountLabel: 'Not configured on server',
+        configured: false,
+        status: 'not_configured',
+        statusDetail: 'MISTRAL_API_KEY on server',
+        models: [
+          {
+            id: 'mistral-large-latest',
+            providerId: 'mistral',
+            label: 'Mistral Large',
+            supportsToolCalls: true,
+            supportsStructuredOutput: true,
+            contextWindow: 128000,
+            costHint: 'Mistral flagship',
+            available: false,
+          },
+        ],
+      },
+      {
+        id: 'groq',
+        label: 'Groq LPU Inference',
+        protocol: 'openai_compatible',
+        baseUrl: 'https://api.groq.com/openai/v1',
+        apiKeyEnvVar: 'GROQ_API_KEY',
+        authModes: ['server_env_key', 'self_hosted_bridge', 'add_api_later'],
+        accountLabel: 'Not configured on server',
+        configured: false,
+        status: 'not_configured',
+        statusDetail: 'GROQ_API_KEY on server',
+        models: [
+          {
+            id: 'llama-3.3-70b-versatile',
+            providerId: 'groq',
+            label: 'Llama 3.3 70B (Groq)',
+            supportsToolCalls: true,
+            supportsStructuredOutput: true,
+            contextWindow: 128000,
+            costHint: 'Ultra-fast LPU',
+            available: false,
+          },
+        ],
+      },
+      {
+        id: 'together_ai',
+        label: 'Together AI',
+        protocol: 'openai_compatible',
+        baseUrl: 'https://api.together.xyz/v1',
+        apiKeyEnvVar: 'TOGETHER_API_KEY',
+        authModes: ['server_env_key', 'self_hosted_bridge', 'add_api_later'],
+        accountLabel: 'Not configured on server',
+        configured: false,
+        status: 'not_configured',
+        statusDetail: 'TOGETHER_API_KEY on server',
+        models: [
+          {
+            id: 'Qwen/Qwen2.5-72B-Instruct-Turbo',
+            providerId: 'together_ai',
+            label: 'Qwen 2.5 72B Turbo',
+            supportsToolCalls: true,
+            supportsStructuredOutput: true,
+            contextWindow: 131072,
+            costHint: 'Together Turbo',
+            available: false,
+          },
+        ],
+      },
+      {
+        id: 'ollama_local',
+        label: 'Ollama / Local Host Model (No Key)',
+        protocol: 'openai_compatible',
+        baseUrl: 'http://127.0.0.1:11434/v1',
+        apiKeyEnvVar: 'NONE',
+        authModes: ['local_no_auth', 'add_api_later'],
+        noApiKeyHint: 'No API key required for local compute.',
+        accountLabel: 'Local host compute',
+        configured: false,
+        status: 'not_configured',
+        statusDetail: 'Not configured (OLLAMA_BASE_URL unset on server)',
+        models: [
+          {
+            id: 'qwen3:8b',
+            providerId: 'ollama_local',
+            label: 'Qwen 3 8B (Ollama)',
+            supportsToolCalls: true,
+            supportsStructuredOutput: true,
+            contextWindow: 32768,
+            costHint: 'Local host compute ($0 cloud)',
+            available: false,
+          },
+          {
+            id: 'deepseek-r1:8b',
+            providerId: 'ollama_local',
+            label: 'DeepSeek R1 8B (Ollama · Harness)',
+            supportsToolCalls: false,
+            supportsStructuredOutput: true,
+            contextWindow: 32768,
+            costHint: 'Local R1 + Polyglot harness',
+            available: false,
+          },
+          {
+            id: 'llama3.2:latest',
+            providerId: 'ollama_local',
+            label: 'Llama 3.2 (Local)',
+            supportsToolCalls: false,
+            supportsStructuredOutput: true,
+            contextWindow: 32768,
+            costHint: 'Local host compute ($0 cloud)',
+            available: false,
+          },
+        ],
+      },
+    ],
+  };
 }
 
 export function isSafeEnvVarName(rawName: string): boolean {

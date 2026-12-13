@@ -269,7 +269,7 @@ object PluginExportContextGenerator {
     private val defaultHostRoutes: List<HostRouteDescriptor> = listOf(
         HostRouteDescriptor("today", "Home", "Daily Focus Stone, immediate context, recall due & next cue, quick-add links, Plugins entry card.", "Root bottom-tab destination."),
         HostRouteDescriptor("timeblocking", "Time Block", "Now / Plan / Review modes, timeline scheduling, duration presets, Pomodoro & Pomodoro-linked focus.", "Root bottom-tab destination."),
-        HostRouteDescriptor("growth", "Growth", "12 native Growth Hubs (Domains, Life Systems, Things I Learned, Roadmap, Mind Map, Calisthenics, Transformation, Progression Lab, Feynman Recall, Library, Explorations, Compounding).", "Root bottom-tab destination."),
+        HostRouteDescriptor("growth", "Growth", "13 native Growth Hubs (Domains, Life Systems, Things I Learned, Roadmap, Mind Map, Calisthenics, Transformation, Progression Lab, Feynman Recall, Library, Explorations, Compounding, Franklin Virtues).", "Root bottom-tab destination."),
         HostRouteDescriptor("insights", "Insights", "Daily/weekly review scores, analytics charts, adherence metrics, Radar Balance.", "Root bottom-tab destination."),
         HostRouteDescriptor("reflect", "Reflect", "End-of-day structured reflection, gratitude, and private encrypted journal entries.", "Pops back to Home/previous tab."),
         HostRouteDescriptor("urge", "Urge Surfing", "90-second breathing & urge-interruption timer with reflection save.", "Pops back to Home/previous tab."),

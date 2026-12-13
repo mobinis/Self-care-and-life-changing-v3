@@ -311,7 +311,7 @@ object FeatureTestRegistryEngine {
                 val grid = TimeBlockingEngine.computeGoogleCalendarGridBlocks(blocks, today)
                 val week = TimeBlockingEngine.computeWeekWorkload(
                     listOf(TimeBlockTask(id = "__selftest_wk", date = today, scheduledTime = "09:00", estimatedDurationMinutes = 60, actualDurationMinutes = 60, inTimeline = true)),
-                    listOf(LocalDate.parse(today))
+                    listOf(DateTimeUtils.parseDateISO(today))
                 )
                 require(grid.any { it.totalColumns >= 2 } && week.totalWeekMinutes == 60) {
                     "Multi-column calendar overlap or week workload failed"

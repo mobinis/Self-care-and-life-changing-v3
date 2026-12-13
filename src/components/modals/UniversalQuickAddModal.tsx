@@ -1410,7 +1410,7 @@ export const UniversalQuickAddModal: React.FC = () => {
                         Intrusive Alarm
                       </span>
                       {reminderDeliveryMode === 'intrusive' && (
-                        <span className="ml-auto text-[10px] bg-[var(--danger)] text-white px-1.5 py-0.5 rounded-md font-medium">
+                        <span className="ml-auto text-[10px] bg-[var(--danger)] text-[var(--on-danger)] px-1.5 py-0.5 rounded-md font-medium">
                           Active
                         </span>
                       )}
@@ -1460,7 +1460,7 @@ export const UniversalQuickAddModal: React.FC = () => {
                 type="submit"
                 className={`min-h-[44px] w-full py-3 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 transition-opacity mt-2 tabular-nums ${
                   reminderDeliveryMode === 'intrusive'
-                    ? 'bg-[var(--danger)] text-white hover:opacity-90'
+                    ? 'bg-[var(--danger)] text-[var(--on-danger)] hover:opacity-90'
                     : 'bg-[var(--primary)] text-[var(--on-primary)] hover:opacity-90'
                 }`}
               >

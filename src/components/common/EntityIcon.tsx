@@ -1,6 +1,44 @@
 import React, { useEffect, useState } from 'react';
-import { Target } from 'lucide-react';
+import {
+  Activity,
+  Apple,
+  BookOpen,
+  Brain,
+  Briefcase,
+  CheckCircle2,
+  Coins,
+  Compass,
+  Droplets,
+  Dumbbell,
+  Flame,
+  Footprints,
+  Gem,
+  Globe,
+  GraduationCap,
+  Heart,
+  Home,
+  Lightbulb,
+  MessageSquare,
+  Moon,
+  Palette,
+  PenLine,
+  Scale,
+  Shield,
+  Sparkles,
+  Sprout,
+  Star,
+  Target,
+  Timer,
+  Users,
+  Video,
+  Waves,
+  Wrench,
+} from 'lucide-react';
 import { getCachedMediaAssetSync, getMediaAsset, isMediaRef } from '../../services/mediaStore';
+import {
+  resolveEntityVectorIconName,
+  type EntityVectorIconName,
+} from '../../utils/entityIconResolver';
 
 interface EntityIconProps {
   icon?: string | null;
@@ -13,10 +51,45 @@ interface EntityIconProps {
   onFallbackStateChange?: (isMissingFallback: boolean) => void;
 }
 
+const VECTOR_ICON_MAP: Record<EntityVectorIconName, React.ComponentType<{ className?: string }>> = {
+  sparkles: Sparkles,
+  dumbbell: Dumbbell,
+  activity: Activity,
+  apple: Apple,
+  moon: Moon,
+  footprints: Footprints,
+  book_open: BookOpen,
+  brain: Brain,
+  sprout: Sprout,
+  flame: Flame,
+  scale: Scale,
+  lightbulb: Lightbulb,
+  compass: Compass,
+  heart: Heart,
+  message_square: MessageSquare,
+  timer: Timer,
+  target: Target,
+  briefcase: Briefcase,
+  coins: Coins,
+  users: Users,
+  home: Home,
+  palette: Palette,
+  wrench: Wrench,
+  gem: Gem,
+  graduation_cap: GraduationCap,
+  waves: Waves,
+  droplets: Droplets,
+  pen_line: PenLine,
+  shield: Shield,
+  check_circle: CheckCircle2,
+  star: Star,
+  video: Video,
+  globe: Globe,
+};
+
 /**
- * Renders an entity icon whether it is a user-saved emoji character,
- * a data:image/http URL, or an IndexedDB-backed media:// reference.
- * Uses a monochrome Lucide outline icon when missing or set to the default marker.
+ * Renders an entity icon whether it is a custom uploaded data:image/http/media:// asset
+ * or an icon key / legacy emoji mapped cleanly to crisp Lucide monochrome vector icons.
  */
 export const EntityIcon: React.FC<EntityIconProps> = ({
   icon,
@@ -83,18 +156,28 @@ export const EntityIcon: React.FC<EntityIconProps> = ({
     };
   }, [target, onFallbackStateChange]);
 
+  const renderVectorIcon = (
+    vectorName: EntityVectorIconName,
+    isMediaFallback: boolean
+  ) => {
+    const VectorIcon = VECTOR_ICON_MAP[vectorName] || Target;
+    return (
+      <span
+        className="inline-flex items-center justify-center text-[var(--text-2)]"
+        aria-label={alt}
+        data-vector-icon={vectorName}
+        data-media-fallback={isMediaFallback ? 'true' : undefined}
+        title={isMediaFallback ? 'Custom image unavailable on this device — showing default icon' : undefined}
+      >
+        <VectorIcon className="w-4 h-4 stroke-[1.75]" />
+      </span>
+    );
+  };
+
   const renderFallback = (isMediaFallback: boolean) => {
-    if (fallback === '🎯') {
-      return (
-        <span
-          className="inline-flex items-center justify-center text-[var(--text-2)]"
-          aria-label={alt}
-          data-media-fallback={isMediaFallback ? 'true' : undefined}
-          title={isMediaFallback ? 'Custom image unavailable on this device — showing default icon' : undefined}
-        >
-          <Target className="w-4 h-4 stroke-[1.75]" />
-        </span>
-      );
+    const fallbackVector = resolveEntityVectorIconName(fallback);
+    if (fallbackVector) {
+      return renderVectorIcon(fallbackVector, isMediaFallback);
     }
 
     return (
@@ -147,6 +230,11 @@ export const EntityIcon: React.FC<EntityIconProps> = ({
 
   if (imageLoadFailed) {
     return renderFallback(true);
+  }
+
+  const vectorName = resolveEntityVectorIconName(target);
+  if (vectorName) {
+    return renderVectorIcon(vectorName, false);
   }
 
   if (!icon || target === '🎯') {

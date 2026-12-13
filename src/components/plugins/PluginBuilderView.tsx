@@ -533,8 +533,8 @@ export const PluginBuilderView: React.FC<PluginBuilderViewProps> = ({
 
       {/* Header Toolbar & 3-Step Guided Stepper */}
       <section className="p-4 rounded-xl bg-[var(--surface)] border border-[var(--line)] space-y-3">
-        <div className="flex items-start justify-between gap-3 flex-wrap">
-          <div className="min-w-0 flex-1">
+        <div className="flex flex-col gap-3">
+          <div className="min-w-0">
             <h2 className="text-base font-semibold text-[var(--text)]">
               Create or Customize Add-On
             </h2>

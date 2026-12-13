@@ -87,7 +87,6 @@ import com.selfcarehero.nativeapp.ui.theme.CairnPaperDarkInk
 import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import com.selfcarehero.nativeapp.ui.theme.parseHexColorOrNull
-import java.time.LocalDate
 import java.time.LocalTime
 import java.time.YearMonth
 import kotlin.math.max
@@ -582,9 +581,10 @@ fun TimeBlockingScreen(
                             )
                             tbState.categories.filter { it.isArchived != true }.forEach { cat ->
                                 CairnSelectChip(
-                                    label = "${cat.icon} ${cat.name}",
+                                    label = cat.name,
                                     selected = categoryFilter == cat.id,
-                                    onClick = { categoryFilter = cat.id }
+                                    onClick = { categoryFilter = cat.id },
+                                    icon = CairnIcons.forEmojiOrKey(cat.icon)
                                 )
                             }
                         }
@@ -1281,13 +1281,24 @@ private fun TimeBlockRowCard(
     ) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    "${category?.icon ?: "📌"} ${block.scheduledTime}–${pva.plannedEndTime} · ${block.title}",
-                    fontWeight = FontWeight.SemiBold,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = style.text,
-                    textDecoration = if (isDone) TextDecoration.LineThrough else TextDecoration.None
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = CairnIcons.forEmojiOrKey(category?.icon),
+                        contentDescription = null,
+                        tint = style.text2,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Text(
+                        "${block.scheduledTime}–${pva.plannedEndTime} · ${block.title}",
+                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = style.text,
+                        textDecoration = if (isDone) TextDecoration.LineThrough else TextDecoration.None
+                    )
+                }
                 Text(
                     "Planned ${pva.plannedDurationMinutes}m · Actual ${pva.actualDurationMinutes}m (${pva.differenceLabel})",
                     style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
@@ -1375,7 +1386,7 @@ private fun CalendarSubViewSection(
             }
         }
         "week" -> {
-            val anchor = LocalDate.parse(selectedDate)
+            val anchor = DateTimeUtils.parseDateISO(selectedDate)
             val monday = anchor.minusDays(((anchor.dayOfWeek.value - 1).toLong()))
             val weekDates = (0..6).map { monday.plusDays(it.toLong()) }
             val workload = remember(tasks, weekDates) { TimeBlockingEngine.computeWeekWorkload(tasks, weekDates) }
@@ -1403,7 +1414,7 @@ private fun CalendarSubViewSection(
             }
         }
         "month" -> {
-            val ym = YearMonth.from(LocalDate.parse(selectedDate))
+            val ym = YearMonth.from(DateTimeUtils.parseDateISO(selectedDate))
             val daysInMonth = (1..ym.lengthOfMonth()).map { ym.atDay(it) }
             SanctuarySectionCard(title = "MONTH GRID · ${ym.month.name} ${ym.year}") {
                 daysInMonth.chunked(7).forEach { weekRow ->
@@ -1450,7 +1461,7 @@ private fun CalendarSubViewSection(
                     }
                 }
                 agenda.take(15).forEach { bt ->
-                    val catIcon = categoryMap[bt.category]?.icon ?: "📌"
+                    val catIcon = categoryMap[bt.category]?.icon
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1460,7 +1471,19 @@ private fun CalendarSubViewSection(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("$catIcon ${bt.date} ${bt.scheduledTime} · ${bt.title}", style = MaterialTheme.typography.bodySmall, color = style.text, modifier = Modifier.weight(1f))
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = CairnIcons.forEmojiOrKey(catIcon),
+                                contentDescription = null,
+                                tint = style.text2,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text("${bt.date} ${bt.scheduledTime} · ${bt.title}", style = MaterialTheme.typography.bodySmall, color = style.text)
+                        }
                         Text("${bt.estimatedDurationMinutes}m", style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily), color = style.text2)
                     }
                 }
@@ -1481,50 +1504,6 @@ private fun CalendarSubViewSection(
                     ) {
                         Text("${bt.scheduledTime} · ${bt.title}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = style.text)
                         Text("${bt.estimatedDurationMinutes}m", style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily), color = style.text2)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun TimeBlockingWeeklyHeatmapCard(tasks: List<TimeBlockTask>, selectedDate: String) {
-    val style = LocalSanctuaryStyle.current
-    val anchor = LocalDate.parse(selectedDate)
-    val weekDays = (6 downTo 0).map { anchor.minusDays(it.toLong()).toString() }
-    val hours = listOf(6, 8, 10, 12, 14, 16, 18, 20, 22)
-
-    SanctuarySectionCard(title = "7-DAY INTENSITY HEATMAP (06:00–22:00)") {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Spacer(Modifier.width(34.dp))
-            weekDays.forEach { d ->
-                Text(DateTimeUtils.getDayLabel(d).take(3), fontSize = 10.sp, fontWeight = FontWeight.Medium, color = style.text2, modifier = Modifier.weight(1f))
-            }
-        }
-        hours.forEach { h ->
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("${h}h", fontSize = 10.sp, fontFamily = CairnMonoFamily, color = style.text2, modifier = Modifier.width(34.dp))
-                weekDays.forEach { dStr ->
-                    val mins = tasks.filter { t ->
-                        t.date == dStr && t.inTimeline && (t.scheduledTime.substringBefore(":").toIntOrNull() in h..(h + 1))
-                    }.sumOf { it.estimatedDurationMinutes }
-                    val step = when {
-                        mins >= 60 -> 4
-                        mins >= 30 -> 3
-                        mins >= 15 -> 2
-                        mins > 0 -> 1
-                        else -> 0
-                    }
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(22.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(style.heatColor(step)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (mins > 0) Text("${mins}", fontSize = 8.sp, fontFamily = CairnMonoFamily, color = if (step >= 3) style.onEmber else style.text)
                     }
                 }
             }

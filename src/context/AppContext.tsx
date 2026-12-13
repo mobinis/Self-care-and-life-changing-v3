@@ -156,7 +156,7 @@ import {
   removeSeededSampleVideos,
 } from '../utils/libraryResourceEngine';
 
-export type NavigationTab = 'today' | 'timeblocking' | 'body' | 'workout' | 'growth' | 'systems' | 'mindmap' | 'reflect' | 'insights' | 'skills' | 'learn' | 'urge' | 'stats' | 'journal' | 'videos' | 'books' | 'studio' | 'settings' | 'things_learned' | 'plugins' | 'plugin_editor' | 'plugin_detail';
+export type NavigationTab = 'today' | 'timeblocking' | 'body' | 'workout' | 'growth' | 'systems' | 'mindmap' | 'virtues' | 'reflect' | 'insights' | 'skills' | 'learn' | 'urge' | 'stats' | 'journal' | 'videos' | 'books' | 'studio' | 'settings' | 'things_learned' | 'plugins' | 'plugin_editor' | 'plugin_detail';
 
 interface AppContextType {
   state: AppState;

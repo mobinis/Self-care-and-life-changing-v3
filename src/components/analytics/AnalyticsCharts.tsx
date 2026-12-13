@@ -229,8 +229,8 @@ export const PlannedVsActualBarChart: React.FC<PlannedVsActualBarChartProps> = (
       </div>
 
       {/* SVG Bars Grid */}
-      <div className="relative pt-4 pb-1">
-        <div className="flex items-end justify-between gap-2 h-[140px] px-2">
+      <div className="relative pt-4 pb-1 overflow-x-auto">
+        <div className="flex items-end justify-between gap-2 h-[140px] px-2 min-w-[420px]">
           {series.map(point => {
             const plannedHeight = (point.plannedMinutes / maxMinutes) * chartHeight;
             const actualHeight = (point.actualMinutes / maxMinutes) * chartHeight;

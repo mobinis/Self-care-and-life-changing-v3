@@ -367,7 +367,7 @@ export const UrgeSurfingScreen: React.FC = () => {
                   onClick={() => toggleContextTag(t)}
                   className={`px-3 py-2 min-h-[44px] rounded-lg text-xs font-medium border transition-colors ${
                     active
-                      ? 'bg-[var(--ember)] border-[var(--ember)] text-white font-semibold'
+                      ? 'bg-[var(--ember)] border-[var(--ember)] text-[var(--on-ember)] font-semibold'
                       : 'bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)] hover:border-[var(--line-strong)]'
                   }`}
                 >

@@ -20,7 +20,8 @@ import {
   Calendar,
   WifiOff,
   AlertTriangle,
-  PenLine
+  PenLine,
+  Gem
 } from 'lucide-react';
 import { VideoResourceItem } from '../types';
 import { soundManager } from '../utils/soundHaptics';
@@ -36,7 +37,7 @@ import {
   toggleVideoCompleted,
   type VideoProgressRecord
 } from '../utils/videoProgressStore';
-import { isSeededSampleVideo } from '../utils/libraryResourceEngine';
+import { isSeededSampleVideo, validateHttpUrl } from '../utils/libraryResourceEngine';
 
 export const VideoLibraryScreen: React.FC = () => {
   const {
@@ -48,6 +49,7 @@ export const VideoLibraryScreen: React.FC = () => {
     updateVideoResource,
     removeSampleLibraryItems,
     openJournalWithLink,
+    addLearnedItem,
     showToast,
     openQuickAdd
   } = useApp();
@@ -233,8 +235,12 @@ export const VideoLibraryScreen: React.FC = () => {
 
   // Helper for embed URL
   const getEmbedUrl = (video: VideoResourceItem) => {
-    if (video.embedUrl) return video.embedUrl;
-    const url = video.url;
+    if (video.embedUrl && validateHttpUrl(video.embedUrl, { allowEmpty: false }).ok) {
+      return video.embedUrl;
+    }
+    const urlCheck = validateHttpUrl(video.url || '', { allowEmpty: false });
+    if (!urlCheck.ok) return '';
+    const url = urlCheck.normalized;
     // Check YouTube
     const ytMatch = url.match(/(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=|shorts\/))([\w-]{11})/);
     if (ytMatch && ytMatch[1]) {
@@ -283,11 +289,11 @@ export const VideoLibraryScreen: React.FC = () => {
       {/* Header Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl bg-[var(--surface)] border border-[var(--line)]">
         <div>
-          <h2 className="text-lg font-semibold text-[var(--text)] flex items-center gap-2 flex-wrap tracking-tight">
-            <Video className="w-5 h-5 stroke-[1.75] text-[var(--ember-text)]" />
+          <h2 className="text-lg font-semibold text-[var(--text)] flex items-baseline gap-2 flex-wrap tracking-tight">
+            <Video className="w-5 h-5 stroke-[1.75] text-[var(--ember-text)] self-center" />
             <span>Masterclasses & Video Guides</span>
-            <span className="text-xs px-2 py-0.5 rounded-md bg-[var(--surface-sunken)] text-[var(--ember-text)] border border-[var(--line)] font-medium tabular-nums">
-              {filteredVideos.length === state.videoResources.length
+            <span className="text-xs font-medium text-[var(--text-2)] tabular-nums">
+              · {filteredVideos.length === state.videoResources.length
                 ? `${state.videoResources.length} lectures`
                 : `${filteredVideos.length} / ${state.videoResources.length} lectures`}
             </span>
@@ -337,7 +343,7 @@ export const VideoLibraryScreen: React.FC = () => {
           <button
             type="button"
             onClick={() => setIsAddModalOpen(true)}
-            className="min-h-[44px] self-start sm:self-auto px-4 py-2.5 rounded-lg bg-[var(--ember)] text-white hover:opacity-90 text-xs font-semibold flex items-center gap-1.5 transition-opacity whitespace-nowrap"
+            className="min-h-[44px] self-start sm:self-auto px-4 py-2.5 rounded-lg bg-[var(--ember)] text-[var(--on-ember)] hover:opacity-90 text-xs font-semibold flex items-center gap-1.5 transition-opacity whitespace-nowrap"
           >
             <Plus className="w-4 h-4 stroke-[2]" />
             <span>Add Masterclass from Link</span>
@@ -386,7 +392,7 @@ export const VideoLibraryScreen: React.FC = () => {
             onClick={() => setSelectedCategoryFilter('favorites')}
             className={`min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap flex items-center gap-1.5 border ${
               selectedCategoryFilter === 'favorites'
-                ? 'bg-[var(--ember)] border-[var(--ember)] text-white font-semibold'
+                ? 'bg-[var(--ember)] border-[var(--ember)] text-[var(--on-ember)] font-semibold'
                 : 'bg-[var(--surface)] text-[var(--text-2)] border-[var(--line)] hover:border-[var(--line-strong)] hover:text-[var(--text)]'
             }`}
           >
@@ -475,38 +481,20 @@ export const VideoLibraryScreen: React.FC = () => {
                         )}
                       </div>
                       <div className="min-w-0">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-[var(--surface-sunken)] text-[var(--ember-text)] border border-[var(--line)]">
-                            {vid.category}
-                          </span>
-                          {isYt && (
-                            <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-[var(--surface-sunken)] text-[var(--danger)] border border-[var(--line)]">
-                              YouTube
-                            </span>
-                          )}
-                          {isVimeo && (
-                            <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-[var(--surface-sunken)] text-[var(--text-2)] border border-[var(--line)]">
-                              Vimeo
-                            </span>
-                          )}
-                          {vid.isCustom && (
-                            <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-[var(--surface-sunken)] text-[var(--ok)] border border-[var(--line)]">
-                              Custom
-                            </span>
-                          )}
-                          {isSeededSampleVideo(vid) && (
-                            <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-md bg-[var(--surface-sunken)] text-[var(--text-2)] border border-[var(--line)]">
-                              Sample Lecture
-                            </span>
-                          )}
-                        </div>
-
-                        <h3 className="text-sm font-semibold text-[var(--text)] mt-1 group-hover:text-[var(--ember-text)] transition-colors line-clamp-1">
+                        <h3 className="text-sm font-semibold text-[var(--text)] group-hover:text-[var(--ember-text)] transition-colors line-clamp-1">
                           {vid.title}
                         </h3>
 
+                        <p className="text-[11px] font-medium text-[var(--text-2)] flex items-center gap-1.5 flex-wrap mt-0.5">
+                          <span className="text-[var(--ember-text)] font-semibold">{vid.category}</span>
+                          {isYt && <span className="text-[var(--danger)]">· YouTube</span>}
+                          {isVimeo && <span>· Vimeo</span>}
+                          {vid.isCustom && <span className="text-[var(--ok)]">· Custom</span>}
+                          {isSeededSampleVideo(vid) && <span>· Sample Lecture</span>}
+                        </p>
+
                         {vid.instructor && (
-                          <p className="text-[11px] font-medium text-[var(--text-2)] flex items-center gap-1 mt-0.5">
+                          <p className="text-[11px] font-medium text-[var(--text-2)] flex items-center gap-1 mt-1">
                             <Mic className="w-3 h-3 stroke-[1.75]" />
                             <span className="truncate">{vid.instructor}</span>
                           </p>
@@ -622,7 +610,8 @@ export const VideoLibraryScreen: React.FC = () => {
                       </span>
                     ) : null}
                     {vid.linkedDomainId && (
-                      <span className="text-[11px] px-2 py-0.5 rounded-md bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--ok)] font-medium inline-flex items-center gap-1">
+                      <span className="text-[11px] text-[var(--ok)] font-medium inline-flex items-center gap-1">
+                        <span>·</span>
                         <BookOpen className="w-3 h-3 stroke-[1.75]" />
                         <span>{(state.connectedDomains || []).find(d => d.id === vid.linkedDomainId)?.name || 'Domain'}</span>
                       </span>
@@ -669,6 +658,27 @@ export const VideoLibraryScreen: React.FC = () => {
 
                     <button
                       type="button"
+                      onClick={() => {
+                        soundManager.playChime('click');
+                        addLearnedItem({
+                          title: `${vid.title} — Dual-Coding Note`,
+                          takeaway: vid.description || `Core insight from ${vid.instructor || 'masterclass'}`,
+                          pillarId: 'learn',
+                          category: vid.category || 'Video Study',
+                          sourceType: 'video',
+                          sourceTitle: vid.title,
+                          recallPrompt: `What actionable shift comes from ${vid.title}?`,
+                          recallAnswer: vid.description || '',
+                        });
+                      }}
+                      className="min-h-[44px] px-3 py-2 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--ok)] hover:border-[var(--line-strong)] text-xs font-medium transition-colors flex items-center gap-1"
+                    >
+                      <Gem className="w-3.5 h-3.5 stroke-[1.75]" />
+                      <span>Extract Lesson</span>
+                    </button>
+
+                    <button
+                      type="button"
                       onClick={() => handleOpenVideo(vid)}
                       className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold hover:opacity-90 flex items-center gap-1.5 transition-opacity"
                     >
@@ -689,7 +699,7 @@ export const VideoLibraryScreen: React.FC = () => {
 
       {/* Enhanced Video Player Modal with Study Timer & Notes */}
       {activeVideo && (
-        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+        <div className="fixed inset-0 z-50 bg-[var(--modal-backdrop)] flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
           <div className="w-full max-w-2xl rounded-xl bg-[var(--surface)] border border-[var(--line)] p-4 sm:p-5 flex flex-col gap-4 my-auto">
             {/* Modal Header */}
             <div className="flex items-center justify-between pb-2.5 border-b border-[var(--line)] gap-2">
@@ -716,16 +726,21 @@ export const VideoLibraryScreen: React.FC = () => {
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
-                <a
-                  href={activeVideo.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="min-w-[44px] min-h-[44px] rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text-2)] hover:text-[var(--ember-text)] flex items-center justify-center"
-                  title="Open in new window"
-                  aria-label="Open video in new window"
-                >
-                  <ExternalLink className="w-4 h-4 stroke-[1.75]" />
-                </a>
+                {(() => {
+                  const safeLink = validateHttpUrl(activeVideo.url || '', { allowEmpty: false });
+                  return safeLink.ok ? (
+                    <a
+                      href={safeLink.normalized}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="min-w-[44px] min-h-[44px] rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--text-2)] hover:text-[var(--ember-text)] flex items-center justify-center"
+                      title="Open in new window"
+                      aria-label="Open video in new window"
+                    >
+                      <ExternalLink className="w-4 h-4 stroke-[1.75]" />
+                    </a>
+                  ) : null;
+                })()}
                 <button
                   type="button"
                   onClick={handleCloseVideo}
@@ -802,17 +817,22 @@ export const VideoLibraryScreen: React.FC = () => {
                         >
                           Retry Stream
                         </button>
-                        {isOnline && (
-                          <a
-                            href={activeVideo.url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="min-h-[44px] px-4 py-2 rounded-lg bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold hover:opacity-90 flex items-center gap-1.5"
-                          >
-                            <ExternalLink className="w-3.5 h-3.5 stroke-[1.75]" />
-                            <span>Open External Link</span>
-                          </a>
-                        )}
+                        {isOnline && (() => {
+                          const safeLink = validateHttpUrl(activeVideo.url || '', { allowEmpty: false });
+                          return safeLink.ok ? (
+                            <a
+                              href={safeLink.normalized}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="min-h-[44px] px-4 py-2 rounded-lg bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold hover:opacity-90 flex items-center gap-1.5"
+                            >
+                              <ExternalLink className="w-3.5 h-3.5 stroke-[1.75]" />
+                              <span>Open External Link</span>
+                            </a>
+                          ) : (
+                            <span className="text-[11px] text-[var(--danger)] px-2">Blocked unsafe external URL scheme</span>
+                          );
+                        })()}
                       </div>
                     </div>
                   );
@@ -877,18 +897,25 @@ export const VideoLibraryScreen: React.FC = () => {
                       <div className="w-12 h-12 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex items-center justify-center text-[var(--ember-text)]">
                         <Video className="w-5 h-5 stroke-[1.75]" />
                       </div>
-                      <p className="text-xs text-white">
+                      <p className="text-xs text-[var(--text)]">
                         External lecture from <strong>{activeVideo.platform || 'web'}</strong>
                       </p>
-                      <a
-                        href={activeVideo.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="min-h-[44px] px-4 py-2 rounded-lg bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold hover:opacity-90 flex items-center gap-1.5"
-                      >
-                        <ExternalLink className="w-3.5 h-3.5 stroke-[1.75]" />
-                        <span>Open Lecture in New Tab</span>
-                      </a>
+                      {(() => {
+                        const safeLink = validateHttpUrl(activeVideo.url || '', { allowEmpty: false });
+                        return safeLink.ok ? (
+                          <a
+                            href={safeLink.normalized}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="min-h-[44px] px-4 py-2 rounded-lg bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold hover:opacity-90 flex items-center gap-1.5"
+                          >
+                            <ExternalLink className="w-3.5 h-3.5 stroke-[1.75]" />
+                            <span>Open Lecture in New Tab</span>
+                          </a>
+                        ) : (
+                          <span className="text-[11px] text-[var(--danger)]">Blocked unsafe URL scheme</span>
+                        );
+                      })()}
                     </div>
                   );
                 }
@@ -1032,6 +1059,25 @@ export const VideoLibraryScreen: React.FC = () => {
                   >
                     <PenLine className="w-3.5 h-3.5 stroke-[1.75]" />
                     <span>Write Private Note</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      addLearnedItem({
+                        title: `${activeVideo.title} Insight`,
+                        takeaway: (videoNote || activeVideo.description || '').trim() || `Key concept from ${activeVideo.title}.`,
+                        pillarId: 'learn',
+                        category: activeVideo.category,
+                        sourceType: 'video',
+                        sourceTitle: activeVideo.title,
+                        recallPrompt: `What core insight did you learn from "${activeVideo.title}"?`,
+                        recallAnswer: (videoNote || activeVideo.description || '').trim(),
+                      });
+                    }}
+                    className="min-h-[44px] py-2 px-3 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-[var(--ok)] text-xs font-medium flex items-center gap-1.5 hover:border-[var(--line-strong)]"
+                  >
+                    <Gem className="w-3.5 h-3.5 stroke-[1.75]" />
+                    <span>Extract Lesson</span>
                   </button>
                 </div>
 

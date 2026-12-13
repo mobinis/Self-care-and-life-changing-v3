@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { soundManager } from '../../utils/soundHaptics';
 import {
+  createFallbackProvidersCatalog,
   loadCloudAiSession,
   mergeCatalogWithCustomRegistry,
   redactSensitiveText,
@@ -29,42 +30,7 @@ interface JournalSelectionRewriteModalProps {
   onApproveApply: (preview: JournalRewritePreview) => void;
 }
 
-const DEFAULT_FALLBACK_CATALOG: CloudProvidersCatalog = {
-  checkedAtUtc: '',
-  serverProxyActive: true,
-  providers: [
-    {
-      id: 'google_gemini',
-      label: 'Google Gemini (Server Proxy)',
-      accountLabel: 'Checking server status...',
-      configured: false,
-      status: 'not_configured',
-      statusDetail: 'Querying /api/ai/providers...',
-      models: [
-        {
-          id: 'gemini-4-hydrogen',
-          providerId: 'google_gemini',
-          label: 'Gemini 4 Hydrogen',
-          supportsToolCalls: true,
-          supportsStructuredOutput: true,
-          contextWindow: 1000000,
-          costHint: 'Standard metered server key',
-          available: false,
-        },
-        {
-          id: 'gemini-3.5-flash-lite',
-          providerId: 'google_gemini',
-          label: 'Gemini 3.5 Flash Lite',
-          supportsToolCalls: true,
-          supportsStructuredOutput: true,
-          contextWindow: 1000000,
-          costHint: 'Low-latency lightweight tier',
-          available: false,
-        },
-      ],
-    },
-  ],
-};
+const DEFAULT_FALLBACK_CATALOG: CloudProvidersCatalog = createFallbackProvidersCatalog();
 
 export const JournalSelectionRewriteModal: React.FC<JournalSelectionRewriteModalProps> = ({
   isOpen,

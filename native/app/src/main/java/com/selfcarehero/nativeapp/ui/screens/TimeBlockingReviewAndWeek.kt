@@ -464,17 +464,28 @@ fun TimeBlockingNowSection(
                         )
 
                         // Step C: Activity Title
-                        Text(
-                            text = "${cat?.icon ?: "📌"} ${block.title}",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            color = style.text,
-                            modifier = Modifier.semantics { heading() }
-                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = CairnIcons.forEmojiOrKey(cat?.icon ?: "tag"),
+                                contentDescription = null,
+                                tint = style.emberText,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = block.title,
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = style.text,
+                                modifier = Modifier.semantics { heading() }
+                            )
+                        }
 
                         Text(
-                            text = "${energyBadge.icon} ${energyBadge.label} · ${cat?.name ?: block.category}" +
-                                if (linkedSys != null) " · ${linkedSys.icon} ${linkedSys.name}" else "",
+                            text = "${energyBadge.label} · ${cat?.name ?: block.category}" +
+                                if (linkedSys != null) " · ${linkedSys.name}" else "",
                             style = MaterialTheme.typography.labelSmall,
                             color = style.text2
                         )
@@ -936,14 +947,25 @@ private fun CompactNowAgendaRow(
                     style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
                     color = style.text2
                 )
-                Text(
-                    text = "${category?.icon ?: "📌"} ${block.title}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                    color = style.text,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = CairnIcons.forEmojiOrKey(category?.icon ?: "tag"),
+                        contentDescription = null,
+                        tint = style.emberText,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Text(
+                        text = block.title,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium,
+                        color = style.text,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
             CairnSecondaryButton(
                 onClick = onStartBlock,
@@ -1216,12 +1238,23 @@ fun TimeBlockingPlanSection(
                                 color = style.text2
                             )
                         }
-                        Text(
-                            text = "${cat?.icon ?: "📌"} ${block.title}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = style.text
-                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = CairnIcons.forEmojiOrKey(cat?.icon ?: "tag"),
+                                contentDescription = null,
+                                tint = style.emberText,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = block.title,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = style.text
+                            )
+                        }
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -1420,15 +1453,26 @@ private fun HierarchicalTimelineBlockCard(
                 }
             }
 
-            Text(
-                text = "${category?.icon ?: "📌"} ${block.title}",
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = style.text
-            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = CairnIcons.forEmojiOrKey(category?.icon ?: "tag"),
+                    contentDescription = null,
+                    tint = style.emberText,
+                    modifier = Modifier.size(16.dp)
+                )
+                Text(
+                    text = block.title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = style.text
+                )
+            }
 
             Text(
-                text = "${energyBadge.icon} ${energyBadge.label} · ${category?.name ?: block.category}" +
+                text = "${energyBadge.label} · ${category?.name ?: block.category}" +
                     if (linkedSystemName != null) " · $linkedSystemName" else "",
                 style = MaterialTheme.typography.labelSmall,
                 color = style.text2
@@ -1665,14 +1709,25 @@ fun TimeBlockingReviewTabSection(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    text = "$windowLabel · ${cat?.icon ?: "📌"} ${cat?.name ?: log.category}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = style.text2,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
-                                )
+                                Row(
+                                    modifier = Modifier.weight(1f),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = CairnIcons.forEmojiOrKey(cat?.icon ?: "tag"),
+                                        contentDescription = null,
+                                        tint = style.emberText,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Text(
+                                        text = "$windowLabel · ${cat?.name ?: log.category}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = style.text2,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                                 Text(
                                     text = "${log.durationMinutes}m",
                                     style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),

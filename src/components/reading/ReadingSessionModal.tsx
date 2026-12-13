@@ -182,7 +182,7 @@ export const ReadingSessionModal: React.FC<ReadingSessionModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="reading-session-modal-title"
-      className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-3.5 sm:p-4"
+      className="fixed inset-0 z-50 bg-[var(--modal-backdrop)] flex items-center justify-center p-3.5 sm:p-4"
     >
       <div className="w-full max-w-lg max-h-[92vh] rounded-2xl bg-[var(--surface-raised)] border border-[var(--line)] flex flex-col overflow-hidden text-[var(--text)]">
         {/* Modal Header */}
@@ -194,12 +194,9 @@ export const ReadingSessionModal: React.FC<ReadingSessionModalProps> = ({
             <div className="min-w-0">
               <h3 id="reading-session-modal-title" className="text-base font-semibold text-[var(--text)] flex items-center gap-1.5 flex-wrap">
                 <span>Log Reading Session</span>
-                <span className="text-[10px] px-2 py-0.5 rounded-lg bg-[var(--surface-sunken)] text-[var(--ok)] border border-[var(--line)] font-semibold tabular-nums">
-                  +25 Learn XP
-                </span>
               </h3>
-              <p className="text-[11px] text-[var(--text-2)]">
-                Track pages, session duration, reading pace, and quotes
+              <p className="text-[11px] text-[var(--text-2)] tabular-nums">
+                Track pages, duration, reading pace &amp; quotes · <span className="text-[var(--ok)] font-semibold">+25 Learn XP</span>
               </p>
             </div>
           </div>

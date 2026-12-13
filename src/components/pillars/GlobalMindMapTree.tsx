@@ -1222,9 +1222,9 @@ export const GlobalMindMapTree: React.FC<{
 
                 {/* Safe Subtree Delete Warning */}
                 {isConfirmingDelete && (
-                  <div className="ml-6 sm:ml-9 p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="ml-6 sm:ml-9 p-2.5 rounded-xl bg-[var(--danger)]/10 border border-[var(--danger)]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div className="flex items-start gap-2 text-xs text-[var(--text)]">
-                      <AlertTriangle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
+                      <AlertTriangle className="w-4 h-4 text-[var(--danger)] shrink-0 mt-0.5" />
                       <span>
                         Delete <strong>"{node.n}"</strong>
                         {totalDescendants > 0
@@ -1237,7 +1237,7 @@ export const GlobalMindMapTree: React.FC<{
                       <button
                         type="button"
                         onClick={() => handleConfirmDeleteSubtree(node.id)}
-                        className="min-h-[44px] px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold"
+                        className="min-h-[44px] px-3 rounded-xl bg-[var(--danger)] hover:opacity-90 text-[var(--on-danger)] text-xs font-bold"
                       >
                         Confirm delete
                       </button>
@@ -1546,7 +1546,7 @@ export const GlobalMindMapTree: React.FC<{
               </div>
 
               {selectedNodeDaysRemaining !== null && (
-                <div className="flex items-center justify-between p-2 rounded-xl border border-amber-500/40 bg-amber-500/10 text-[11px] font-bold text-[var(--text)]">
+                <div className="flex items-center justify-between p-2 rounded-xl border border-[var(--warn)]/40 bg-[var(--warn)]/10 text-[11px] font-bold text-[var(--text)]">
                   <span>Deadline: {selectedNode.targetDeadline}</span>
                   <span className="font-mono">
                     {selectedNodeDaysRemaining < 0 ? 'Overdue' : `${selectedNodeDaysRemaining}d left`}
@@ -1861,7 +1861,7 @@ export const GlobalMindMapTree: React.FC<{
                 </div>
                 <div>
                   <label className="text-[11px] font-semibold text-[var(--text-2)] uppercase tracking-wider flex items-center gap-1">
-                    <Clock className="w-3 h-3 text-rose-400" />
+                    <Clock className="w-3 h-3 text-[var(--danger)]" />
                     <span>Target Date</span>
                   </label>
                   <input

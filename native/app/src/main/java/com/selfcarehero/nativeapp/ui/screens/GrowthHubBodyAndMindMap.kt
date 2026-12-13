@@ -413,7 +413,13 @@ fun CalisthenicsWorkoutHubSection(
                     CairnSunkenBox {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("💪 ${sess.routineName}", fontWeight = FontWeight.SemiBold, color = style.text)
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(CairnIcons.Dumbbell, contentDescription = null, tint = style.emberText, modifier = Modifier.size(16.dp))
+                                    Text(sess.routineName, fontWeight = FontWeight.SemiBold, color = style.text)
+                                }
                                 Text(
                                     "${sess.date} • ${sess.durationMinutes}m • ${sess.totalVolumeReps} reps",
                                     style = MaterialTheme.typography.labelSmall,

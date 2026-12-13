@@ -276,13 +276,13 @@ export const AllPillarsOverview: React.FC<AllPillarsOverviewProps> = ({
                         {pillar.n}
                       </h3>
                       {pillar.isCustom && (
-                        <span className="text-[10px] px-1.5 py-0.5 rounded-lg bg-[var(--surface-sunken)] text-[var(--warn)] font-medium border border-[var(--line)]">
-                          Custom
+                        <span className="text-xs text-[var(--warn)] font-medium">
+                          · Custom
                         </span>
                       )}
                       {pillar.id === 'unassigned' && (
-                        <span className="text-[10px] px-1.5 py-0.5 rounded-lg bg-[var(--surface-sunken)] text-[var(--text-2)] font-medium border border-[var(--line)]">
-                          Retained Archive
+                        <span className="text-xs text-[var(--text-2)] font-medium">
+                          · Retained Archive
                         </span>
                       )}
                     </div>
@@ -346,7 +346,8 @@ export const AllPillarsOverview: React.FC<AllPillarsOverviewProps> = ({
               {isExpanded && (
                 <div className="p-3.5 pt-2 border-t border-[var(--line)] flex flex-col gap-2">
                   {pillar.description && (
-                    <p className="text-xs text-[var(--text-2)] py-1">
+                    <p className="text-xs text-[var(--text-2)] py-1 leading-relaxed">
+                      <span className="font-semibold text-[var(--text)]">Why &amp; Science: </span>
                       {pillar.description}
                     </p>
                   )}
@@ -398,12 +399,12 @@ export const AllPillarsOverview: React.FC<AllPillarsOverviewProps> = ({
                                     <span className="text-xs font-semibold text-[var(--text)] truncate">
                                       {skill.n}
                                     </span>
-                                    <span className="text-[10px] px-1.5 py-0.5 rounded-lg bg-[var(--surface)] text-[var(--text-2)] uppercase font-medium border border-[var(--line)]">
-                                      {skill.nature}
+                                    <span className="text-[11px] text-[var(--text-2)] capitalize">
+                                      · {skill.nature}
                                     </span>
                                     {skill.importance === 'critical' && (
-                                      <span className="text-[10px] px-1.5 py-0.5 rounded-lg bg-[var(--ember-soft)] text-[var(--ember-text)] font-medium border border-[var(--ember)]">
-                                        Critical
+                                      <span className="text-[11px] text-[var(--ember-text)] font-semibold">
+                                        · Critical
                                       </span>
                                     )}
                                   </div>
@@ -511,8 +512,8 @@ export const AllPillarsOverview: React.FC<AllPillarsOverviewProps> = ({
                                         <span className="font-semibold text-[var(--text)] truncate">
                                           {child.n}
                                         </span>
-                                        <span className="text-[10px] px-1.5 py-0.5 rounded-lg bg-[var(--surface-sunken)] text-[var(--text-2)] uppercase font-medium border border-[var(--line)]">
-                                          {child.nature}
+                                        <span className="text-[11px] text-[var(--text-2)] capitalize">
+                                          · {child.nature}
                                         </span>
                                       </div>
 

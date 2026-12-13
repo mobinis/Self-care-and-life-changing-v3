@@ -42,8 +42,8 @@ import {
 import { resolveMoodCheckinEntryTarget } from '../../utils/moodCheckinHelper';
 import {
   archiveJournalEntryMeta,
+  buildAllGrowthJournalLinkCandidates,
   buildHydratedJournalEntries,
-  buildJournalLinkCandidates,
   clearJournalDraft,
   createDefaultJournalFilters,
   exportJournalHubSnapshot,
@@ -93,6 +93,10 @@ const LINK_TYPE_LABELS: Record<JournalEntityLink['targetType'], string> = {
   book: 'Book',
   video: 'Video',
   checkin: 'Check-in',
+  domain: 'Domain',
+  virtue: 'Virtue',
+  exploration: 'Exploration',
+  lesson: 'Lesson',
 };
 
 export const JournalHubView: React.FC = () => {
@@ -156,7 +160,7 @@ export const JournalHubView: React.FC = () => {
   const [rewriteTargetBody, setRewriteTargetBody] = useState<string>('');
 
   const thoughtPatterns = useMemo(() => analyzeJournalThoughtPatterns(entryText), [entryText]);
-  const linkCandidates = useMemo(() => buildJournalLinkCandidates(state), [state]);
+  const linkCandidates = useMemo(() => buildAllGrowthJournalLinkCandidates(state), [state]);
 
   const hydratedEntries = useMemo(
     () => buildHydratedJournalEntries(state.jr, hubStore),
@@ -186,20 +190,33 @@ export const JournalHubView: React.FC = () => {
     return { active, linked, archived, trash };
   }, [hydratedEntries]);
 
-  // Consume external link prefill (e.g., Book Study -> Write Private Note or Video -> Write Private Note)
+  // Consume external link prefill (e.g., Book/Video Study, Franklin Virtues, Domain, Exploration, Lesson)
   useEffect(() => {
     if (!journalLinkPrefill) return;
     setEditingEntryId(null);
     setEntryType(journalLinkPrefill.entryType);
-    setTitleInput(`Study Note: ${journalLinkPrefill.link.labelSnapshot}`);
+    const prefix =
+      journalLinkPrefill.link.targetType === 'virtue'
+        ? 'Virtue Reflection'
+        : journalLinkPrefill.link.targetType === 'domain'
+          ? 'Domain Reflection'
+          : journalLinkPrefill.link.targetType === 'lesson'
+            ? 'Lesson Deepening'
+            : journalLinkPrefill.link.targetType === 'exploration'
+              ? 'Exploration Notes'
+              : 'Study Note';
+    setTitleInput(`${prefix}: ${journalLinkPrefill.link.labelSnapshot}`);
     setLinks(prev => {
       const key = `${journalLinkPrefill.link.targetType}:${journalLinkPrefill.link.targetId}`;
       if (prev.some(l => `${l.targetType}:${l.targetId}` === key)) return prev;
       return [...prev, journalLinkPrefill.link];
     });
-    if (!tagInput.toLowerCase().includes('#study_note')) {
-      setTagInput(prev => (prev.trim() ? `${prev}, #study_note` : '#study_note'));
-    }
+    const autoTag =
+      journalLinkPrefill.link.targetType === 'virtue' ? '#virtues' : '#study_note';
+    setTagInput(prev => {
+      if (prev.toLowerCase().includes(autoTag)) return prev;
+      return prev.trim() ? `${prev}, ${autoTag}` : autoTag;
+    });
     clearJournalLinkPrefill();
     setTimeout(() => {
       editorSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -444,7 +461,12 @@ export const JournalHubView: React.FC = () => {
     if (link.targetType === 'timeblock') setActiveTab('timeblocking');
     else if (link.targetType === 'book') setActiveTab('books');
     else if (link.targetType === 'video') setActiveTab('videos');
-    else if (link.targetType === 'goal' || link.targetType === 'roadmap') setActiveTab('growth');
+    else if (link.targetType === 'virtue') setActiveTab('virtues');
+    else if (link.targetType === 'domain') setActiveTab('studio');
+    else if (link.targetType === 'lesson') setActiveTab('things_learned');
+    else if (link.targetType === 'goal' || link.targetType === 'roadmap' || link.targetType === 'exploration') {
+      setActiveTab('growth');
+    }
   };
 
   const handleDownloadJournalBackup = () => {
@@ -920,7 +942,7 @@ export const JournalHubView: React.FC = () => {
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <span className="text-[11px] font-semibold text-[var(--text-2)] flex items-center gap-1.5">
               <Link2 className="w-3.5 h-3.5 stroke-[1.75]" />
-              <span>Link to Goal, Time Block, Book, or Video (Optional)</span>
+              <span>Link to Virtue, Goal, Domain, Book, Video, or Lesson (Optional)</span>
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -930,7 +952,7 @@ export const JournalHubView: React.FC = () => {
               onChange={e => setSelectedLinkChoice(e.target.value)}
               className="flex-1 min-w-[200px] min-h-[44px] px-2.5 py-1.5 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs text-[var(--text)]"
             >
-              <option value="">Select a Goal, Roadmap, Time Block, Book, or Video...</option>
+              <option value="">Select a Virtue, Goal, Domain, Book, Video, or Lesson...</option>
               {linkCandidates.map(c => (
                 <option key={`${c.targetType}:${c.targetId}`} value={`${c.targetType}:${c.targetId}`}>
                   [{LINK_TYPE_LABELS[c.targetType]}] {c.labelSnapshot}
@@ -1202,7 +1224,7 @@ export const JournalHubView: React.FC = () => {
                           {moodInfo.label}
                         </span>
                         <span aria-hidden="true" className="text-[var(--text-3)]">·</span>
-                        <span className="text-[11px] px-2 py-0.5 rounded-md bg-[var(--surface)] border border-[var(--line)] text-[var(--text-2)]">
+                        <span className="text-[11px] font-medium text-[var(--ember-text)]">
                           {ENTRY_TYPE_LABELS[entry.entryType]}
                         </span>
                         <span aria-hidden="true" className="text-[var(--text-3)]">·</span>
@@ -1384,7 +1406,7 @@ export const JournalHubView: React.FC = () => {
           role="dialog"
           aria-modal="true"
           aria-label={readingEntry.title || `Journal Entry ${readingEntry.dateStr}`}
-          className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[var(--modal-backdrop)] flex items-center justify-center p-4"
         >
           <div className="w-full max-w-xl max-h-[88vh] rounded-xl bg-[var(--surface)] border border-[var(--line)] p-5 flex flex-col gap-3 overflow-hidden">
             <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-[var(--line)]">

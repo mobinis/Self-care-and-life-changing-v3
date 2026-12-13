@@ -1012,7 +1012,12 @@ fun LifeSystemsHubSection(
                         cornerRadius = style.controlCorner,
                         contentPadding = PaddingValues(10.dp)
                     ) {
-                        Text(system.icon, fontSize = 20.sp)
+                        Icon(
+                            imageVector = CairnIcons.forEmojiOrKey(system.icon),
+                            contentDescription = system.name,
+                            tint = style.emberText,
+                            modifier = Modifier.size(20.dp)
+                        )
                     }
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(

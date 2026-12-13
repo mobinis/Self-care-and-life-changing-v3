@@ -299,7 +299,7 @@ export const TimeBlockEditSheet: React.FC<TimeBlockEditSheetProps> = ({
                   <button
                     type="button"
                     onClick={() => onLifecycleAction(editingBlock, 'resume')}
-                    className="min-h-[44px] px-2.5 py-2 rounded-lg bg-[var(--ember)] text-white text-xs font-medium flex items-center justify-center gap-1.5"
+                    className="min-h-[44px] px-2.5 py-2 rounded-lg bg-[var(--ember)] text-[var(--on-ember)] text-xs font-medium flex items-center justify-center gap-1.5"
                   >
                     <Play className="w-3.5 h-3.5 fill-current" />
                     <span>Resume</span>
@@ -317,7 +317,7 @@ export const TimeBlockEditSheet: React.FC<TimeBlockEditSheetProps> = ({
                   <button
                     type="button"
                     onClick={() => onLifecycleAction(editingBlock, 'start')}
-                    className="min-h-[44px] px-2.5 py-2 rounded-lg bg-[var(--ember)] text-white text-xs font-medium flex items-center justify-center gap-1.5"
+                    className="min-h-[44px] px-2.5 py-2 rounded-lg bg-[var(--ember)] text-[var(--on-ember)] text-xs font-medium flex items-center justify-center gap-1.5"
                   >
                     <Play className="w-3.5 h-3.5 fill-current" />
                     <span>Start</span>
@@ -925,7 +925,7 @@ export const TimeBlockEditSheet: React.FC<TimeBlockEditSheetProps> = ({
                   <button
                     type="button"
                     onClick={() => onLifecycleAction(editingBlock, 'delete')}
-                    className="min-h-[44px] px-3 py-2 rounded-lg bg-[var(--danger)] text-white text-xs font-semibold flex items-center gap-1"
+                    className="min-h-[44px] px-3 py-2 rounded-lg bg-[var(--danger)] text-[var(--on-danger)] text-xs font-semibold flex items-center gap-1"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     <span>Confirm Remove</span>

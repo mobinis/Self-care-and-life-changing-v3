@@ -1388,18 +1388,28 @@ fun RewardShopPanel(
                 fontWeight = FontWeight.SemiBold,
                 color = style.text
             )
-            Text(
-                "Rest Shields: ${appState.restDayTokens} 🛡️",
-                style = MaterialTheme.typography.bodyMedium,
-                fontFamily = CairnMonoFamily,
-                fontWeight = FontWeight.SemiBold,
-                color = style.emberText
-            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(CairnIcons.ShieldCheck, contentDescription = null, tint = style.emberText, modifier = Modifier.size(18.dp))
+                Text(
+                    "Rest Shields: ${appState.restDayTokens}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontFamily = CairnMonoFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    color = style.emberText
+                )
+            }
         }
         CairnPrimaryButton(
             onClick = { viewModel.buyRestDayShield(15) },
             modifier = Modifier.fillMaxWidth()
-        ) { Text("Buy Rest-Day Shield Token (15 🪙)") }
+        ) {
+            Icon(CairnIcons.ShieldCheck, contentDescription = null, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("Buy Rest-Day Shield Token (15 Coins)")
+        }
         if (appState.rewardShop.isEmpty()) {
             CairnSunkenBox {
                 Text("No custom rewards configured yet.", style = MaterialTheme.typography.bodySmall, color = style.text2)
@@ -1413,12 +1423,23 @@ fun RewardShopPanel(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                            Text(
-                                "${rw.icon} ${rw.title}",
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = style.text
-                            )
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = CairnIcons.forEmojiOrKey(rw.icon),
+                                    contentDescription = null,
+                                    tint = style.emberText,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    rw.title,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = style.text
+                                )
+                            }
                             Text(
                                 "Redeemed ${rw.redeemedCount ?: 0} times",
                                 style = MaterialTheme.typography.labelSmall,
@@ -1427,7 +1448,9 @@ fun RewardShopPanel(
                             )
                         }
                         CairnSecondaryButton(onClick = { viewModel.redeemReward(rw.id) }) {
-                            Text("${rw.cost} 🪙", fontFamily = CairnMonoFamily)
+                            Icon(CairnIcons.Coins, contentDescription = null, modifier = Modifier.size(14.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("${rw.cost}", fontFamily = CairnMonoFamily)
                         }
                     }
                 }

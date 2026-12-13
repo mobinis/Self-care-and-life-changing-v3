@@ -72,6 +72,8 @@ import com.selfcarehero.nativeapp.domain.JournalHubEngine
 import com.selfcarehero.nativeapp.domain.JournalHubRecord
 import com.selfcarehero.nativeapp.domain.JournalRewritePreview
 import com.selfcarehero.nativeapp.domain.LifeSystemEngine
+import com.selfcarehero.nativeapp.domain.VirtueEngine
+import com.selfcarehero.nativeapp.ui.GrowthHub
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
 import kotlinx.coroutines.Dispatchers
@@ -96,24 +98,6 @@ private data class RewriteDialogTarget(
     val fullBody: String,
     val selectionStart: Int,
     val selectionEnd: Int
-)
-
-private data class FranklinVirtueSpec(val key: String, val name: String, val motto: String, val icon: String)
-
-private val FRANKLIN_VIRTUES = listOf(
-    FranklinVirtueSpec("temperance", "Temperance", "Eat not to dullness; drink not to elevation.", "🍵"),
-    FranklinVirtueSpec("silence", "Silence", "Speak not but what may benefit others or yourself.", "🤫"),
-    FranklinVirtueSpec("order", "Order", "Let all your things have their places and times.", "📐"),
-    FranklinVirtueSpec("resolution", "Resolution", "Resolve to perform what you ought without fail.", "⚔️"),
-    FranklinVirtueSpec("frugality", "Frugality", "Waste nothing; spend only to do good.", "🪙"),
-    FranklinVirtueSpec("industry", "Industry", "Lose no time; stay employed in useful work.", "⚡"),
-    FranklinVirtueSpec("sincerity", "Sincerity", "Use no hurtful deceit; speak justly.", "💎"),
-    FranklinVirtueSpec("justice", "Justice", "Wrong none by injury or omitting duty.", "⚖️"),
-    FranklinVirtueSpec("moderation", "Moderation", "Avoid extremes; forbear resentment.", "🕊️"),
-    FranklinVirtueSpec("cleanliness", "Cleanliness", "Tolerate no uncleanliness in body or space.", "🧼"),
-    FranklinVirtueSpec("tranquility", "Tranquility", "Be not disturbed at trifles or common accidents.", "🌊"),
-    FranklinVirtueSpec("chastity", "Chastity", "Honor bodily integrity and self-restraint.", "🛡️"),
-    FranklinVirtueSpec("humility", "Humility", "Keep the ego quiet and stay teachable.", "🌱")
 )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -204,6 +188,12 @@ fun ReflectScreen(
         val prefill = linkPrefill ?: return@LaunchedEffect
         subTab = "journal"
         entryTypeId = prefill.second
+        if (titleInput.isBlank() && prefill.first.labelSnapshot.isNotBlank()) {
+            titleInput = prefill.first.labelSnapshot
+        }
+        if (prefill.first.targetType == "virtue" && !tagInput.contains("#virtues", ignoreCase = true)) {
+            tagInput = if (tagInput.isBlank()) "#virtues" else "$tagInput, #virtues"
+        }
         if (selectedLinks.none { it.targetType == prefill.first.targetType && it.targetId == prefill.first.targetId }) {
             selectedLinks = selectedLinks + prefill.first
         }
@@ -362,8 +352,10 @@ fun ReflectScreen(
                     val thoughtMatches = remember(entryText) {
                         HabitAutomaticityAndCbtEngine.analyzeJournalThoughtPatterns(entryText)
                     }
-                    val linkCandidates = remember(appState) {
+                    val linkCandidates = remember(appState, today) {
+                        val focusVirtue = VirtueEngine.getWeeklyFocusVirtue(today).virtue
                         buildList {
+                            add(JournalEntityLink("virtue", focusVirtue.key, "Virtue: ${focusVirtue.name}"))
                             appState.bookResources.forEach {
                                 add(JournalEntityLink("book", it.id, "Book: ${it.title}"))
                             }
@@ -376,7 +368,13 @@ fun ReflectScreen(
                             appState.connectedDomains.orEmpty().forEach {
                                 add(JournalEntityLink("domain", it.id, "Domain: ${it.name}"))
                             }
-                            appState.nodes.take(8).forEach {
+                            appState.explorationItems.orEmpty().take(4).forEach {
+                                add(JournalEntityLink("exploration", it.id, "Explore: ${it.title}"))
+                            }
+                            appState.learnedItems.orEmpty().take(4).forEach {
+                                add(JournalEntityLink("lesson", it.id, "Lesson: ${it.title}"))
+                            }
+                            appState.nodes.take(6).forEach {
                                 add(JournalEntityLink("habit", it.id, "Habit: ${it.n}"))
                             }
                         }
@@ -789,7 +787,34 @@ fun ReflectScreen(
                                                     onClick = {
                                                         if (resolved.exists) {
                                                             when (lnk.targetType) {
-                                                                "book", "video", "goal", "domain", "habit" -> onNavigate(SanctuaryRoute.GROWTH)
+                                                                "book", "video" -> {
+                                                                    viewModel.selectGrowthHub(GrowthHub.LIBRARY)
+                                                                    onNavigate(SanctuaryRoute.GROWTH)
+                                                                }
+                                                                "goal" -> {
+                                                                    viewModel.selectGrowthHub(GrowthHub.COMPOUNDING)
+                                                                    onNavigate(SanctuaryRoute.GROWTH)
+                                                                }
+                                                                "domain" -> {
+                                                                    viewModel.selectGrowthHub(GrowthHub.STUDIO)
+                                                                    onNavigate(SanctuaryRoute.GROWTH)
+                                                                }
+                                                                "habit" -> {
+                                                                    viewModel.selectGrowthHub(GrowthHub.DOMAINS)
+                                                                    onNavigate(SanctuaryRoute.GROWTH)
+                                                                }
+                                                                "virtue" -> {
+                                                                    viewModel.selectGrowthHub(GrowthHub.VIRTUES)
+                                                                    onNavigate(SanctuaryRoute.GROWTH)
+                                                                }
+                                                                "exploration" -> {
+                                                                    viewModel.selectGrowthHub(GrowthHub.EXPLORATION)
+                                                                    onNavigate(SanctuaryRoute.GROWTH)
+                                                                }
+                                                                "lesson" -> {
+                                                                    viewModel.selectGrowthHub(GrowthHub.THINGS_LEARNED)
+                                                                    onNavigate(SanctuaryRoute.GROWTH)
+                                                                }
                                                                 "timeblock" -> onNavigate(SanctuaryRoute.TIME_BLOCK)
                                                             }
                                                         }
@@ -952,54 +977,13 @@ fun ReflectScreen(
             }
 
             "virtues" -> {
-                val todayVirtues = appState.virtueRecords.orEmpty().firstOrNull { it.date == today }?.virtues.orEmpty()
-                val marked = todayVirtues.values.count { it }
                 item {
-                    SanctuarySectionCard(title = "FRANKLIN 13-VIRTUE LEDGER ($marked/13 TODAY)") {
-                        FRANKLIN_VIRTUES.forEach { v ->
-                            val isOn = todayVirtues[v.key] == true
-                            Surface(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 56.dp)
-                                    .clip(RoundedCornerShape(style.controlCorner))
-                                    .clickable { viewModel.toggleVirtue(v.key) },
-                                shape = RoundedCornerShape(style.controlCorner),
-                                color = if (isOn) style.emberSoft else style.surfaceSunken,
-                                border = BorderStroke(1.dp, if (isOn) style.ember.copy(alpha = 0.55f) else style.line),
-                                tonalElevation = 0.dp
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    Text(v.icon, fontSize = 20.sp)
-                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text(
-                                            text = v.name,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = style.text
-                                        )
-                                        Text(
-                                            text = v.motto,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = style.text2
-                                        )
-                                    }
-                                    if (isOn) {
-                                        Icon(
-                                            CairnIcons.Check,
-                                            contentDescription = "Practiced",
-                                            tint = style.emberText,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    FranklinVirtuesHubSection(
+                        appState = appState,
+                        today = today,
+                        viewModel = viewModel,
+                        onNavigate = onNavigate
+                    )
                 }
             }
 

@@ -279,7 +279,7 @@ export const SystemDetailModal: React.FC<SystemDetailModalProps> = ({
                     type="button"
                     disabled={!canDoStretch}
                     onClick={() => canDoStretch && onDoAction(system, 'stretch')}
-                    className="min-h-[44px] shrink-0 rounded-[10px] bg-[var(--ember)] hover:opacity-90 px-3.5 py-2 text-xs font-semibold text-white transition-opacity disabled:opacity-45 disabled:cursor-not-allowed"
+                    className="min-h-[44px] shrink-0 rounded-[10px] bg-[var(--ember)] hover:opacity-90 px-3.5 py-2 text-xs font-semibold text-[var(--on-ember)] transition-opacity disabled:opacity-45 disabled:cursor-not-allowed"
                   >
                     {canDoStretch ? 'Choose stretch' : 'Link practice'}
                   </button>
@@ -470,7 +470,7 @@ export const SystemDetailModal: React.FC<SystemDetailModalProps> = ({
                 <button
                   type="button"
                   onClick={() => onEdit(system)}
-                  className="min-h-[44px] rounded-[10px] bg-[var(--ember)] hover:opacity-90 px-3.5 py-1.5 text-xs font-semibold text-white transition-opacity"
+                  className="min-h-[44px] rounded-[10px] bg-[var(--ember)] hover:opacity-90 px-3.5 py-1.5 text-xs font-semibold text-[var(--on-ember)] transition-opacity"
                 >
                   Edit system
                 </button>
@@ -547,7 +547,7 @@ export const SystemDetailModal: React.FC<SystemDetailModalProps> = ({
                     setShowArchiveConfirm(false);
                     onClose();
                   }}
-                  className="min-h-[44px] flex-1 rounded-[10px] bg-[var(--danger)] text-xs font-semibold text-white hover:opacity-90"
+                  className="min-h-[44px] flex-1 rounded-[10px] bg-[var(--danger)] text-xs font-semibold text-[var(--on-danger)] hover:opacity-90"
                 >
                   Confirm Archive
                 </button>
@@ -578,7 +578,7 @@ export const SystemDetailModal: React.FC<SystemDetailModalProps> = ({
                     setShowDeleteConfirm(false);
                     onClose();
                   }}
-                  className="min-h-[44px] flex-1 rounded-[10px] bg-[var(--danger)] text-xs font-semibold text-white hover:opacity-90"
+                  className="min-h-[44px] flex-1 rounded-[10px] bg-[var(--danger)] text-xs font-semibold text-[var(--on-danger)] hover:opacity-90"
                 >
                   Confirm Delete
                 </button>

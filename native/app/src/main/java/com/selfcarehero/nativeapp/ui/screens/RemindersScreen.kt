@@ -420,12 +420,23 @@ fun RemindersScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                                        Text(
-                                            "${rm.icon ?: "🔔"} ${rm.n}",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = style.text
-                                        )
+                                        Row(
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(
+                                                imageVector = CairnIcons.forEmojiOrKey(rm.icon ?: "bell"),
+                                                contentDescription = null,
+                                                tint = style.emberText,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Text(
+                                                rm.n,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = style.text
+                                            )
+                                        }
                                         Text(
                                             "${rm.tm} • ${rm.type ?: "custom"} • ${if (isHardAlert) "Hard Alarm" else "Normal"}${rm.pillsCount?.let { " • $it pills left" } ?: ""}",
                                             style = MaterialTheme.typography.labelSmall,
@@ -478,12 +489,24 @@ fun RemindersScreen(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(
-                                        "${rem.icon} ${rem.title}",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = style.text
-                                    )
+                                    Row(
+                                        modifier = Modifier.weight(1f).padding(end = 8.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = CairnIcons.forEmojiOrKey(rem.icon),
+                                            contentDescription = null,
+                                            tint = style.emberText,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Text(
+                                            rem.title,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = style.text
+                                        )
+                                    }
                                     Text(
                                         rem.dueTimeLabel,
                                         style = MaterialTheme.typography.labelSmall,
@@ -541,14 +564,15 @@ fun RemindersScreen(
                         )
                         val ch = settings.channels
                         val channelRows = listOf(
-                            Triple("🌅 Routines & Habit Anchors", ch.routines) { v: Boolean -> ch.copy(routines = v) },
-                            Triple("🎯 Targets & Milestone Deadlines", ch.targets) { v: Boolean -> ch.copy(targets = v) },
-                            Triple("🤝 Relationship Circle Cadences", ch.relationships) { v: Boolean -> ch.copy(relationships = v) },
-                            Triple("🌙 Digital Wind-Down Curfew", ch.screenCurfew) { v: Boolean -> ch.copy(screenCurfew = v) },
-                            Triple("☕ Caffeine Cutoff Reminder", ch.caffeineCutoff) { v: Boolean -> ch.copy(caffeineCutoff = v) },
-                            Triple("📚 Roadmap Learning Sessions", ch.learning) { v: Boolean -> ch.copy(learning = v) }
+                            Triple(CairnIcons.Sun to "Routines & Habit Anchors", ch.routines) { v: Boolean -> ch.copy(routines = v) },
+                            Triple(CairnIcons.Target to "Targets & Milestone Deadlines", ch.targets) { v: Boolean -> ch.copy(targets = v) },
+                            Triple(CairnIcons.HeartHandshake to "Relationship Circle Cadences", ch.relationships) { v: Boolean -> ch.copy(relationships = v) },
+                            Triple(CairnIcons.Moon to "Digital Wind-Down Curfew", ch.screenCurfew) { v: Boolean -> ch.copy(screenCurfew = v) },
+                            Triple(CairnIcons.Clock to "Caffeine Cutoff Reminder", ch.caffeineCutoff) { v: Boolean -> ch.copy(caffeineCutoff = v) },
+                            Triple(CairnIcons.BookOpen to "Roadmap Learning Sessions", ch.learning) { v: Boolean -> ch.copy(learning = v) }
                         )
-                        channelRows.forEach { (title, enabled, copyFn) ->
+                        channelRows.forEach { (meta, enabled, copyFn) ->
+                            val (chIcon, title) = meta
                             CairnSunkenBox(
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                                 modifier = Modifier
@@ -561,13 +585,19 @@ fun RemindersScreen(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(
-                                        text = title,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        fontWeight = FontWeight.Medium,
-                                        color = style.text,
-                                        modifier = Modifier.weight(1f)
-                                    )
+                                    Row(
+                                        modifier = Modifier.weight(1f),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(chIcon, contentDescription = null, tint = style.emberText, modifier = Modifier.size(16.dp))
+                                        Text(
+                                            text = title,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            fontWeight = FontWeight.Medium,
+                                            color = style.text
+                                        )
+                                    }
                                     Checkbox(
                                         checked = enabled,
                                         onCheckedChange = { checked -> viewModel.updateAdaptiveChannels(copyFn(checked)) },
@@ -580,11 +610,17 @@ fun RemindersScreen(
                                 }
                             }
                         }
-                        Text(
-                            "⚡ 100% Offline & Private on-device evaluation",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = style.text3
-                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(CairnIcons.ShieldCheck, contentDescription = null, tint = style.text3, modifier = Modifier.size(14.dp))
+                            Text(
+                                "100% Offline & Private on-device evaluation",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = style.text3
+                            )
+                        }
                     }
                 }
                 if (frictionLogs.isNotEmpty() || appState.frictionLogs.orEmpty().isNotEmpty()) {
@@ -625,12 +661,18 @@ fun RemindersScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            "📅 ${plan.title}",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = style.text
-                                        )
+                                        Row(
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(CairnIcons.Calendar, contentDescription = null, tint = style.emberText, modifier = Modifier.size(16.dp))
+                                            Text(
+                                                plan.title,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = style.text
+                                            )
+                                        }
                                         Text(
                                             "${plan.startDate} ${plan.startTime ?: ""} • ${plan.advanceReminders.size} advance offsets",
                                             style = MaterialTheme.typography.labelSmall,
@@ -740,11 +782,16 @@ fun RemindersScreen(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        listOf("medicine" to "💊 Medicine", "prayer" to "🕌 Prayer", "custom" to "🔔 Custom").forEach { (id, lbl) ->
+                        listOf(
+                            Triple("medicine", "Medicine", CairnIcons.Heart),
+                            Triple("prayer", "Prayer", CairnIcons.Moon),
+                            Triple("custom", "Custom", CairnIcons.Bell)
+                        ).forEach { (id, lbl, chipIcon) ->
                             CairnSelectChip(
                                 label = lbl,
                                 selected = type == id,
                                 onClick = { type = id },
+                                icon = chipIcon,
                                 isEmberHighlight = true
                             )
                         }

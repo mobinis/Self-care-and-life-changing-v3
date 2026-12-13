@@ -1177,11 +1177,6 @@ internal object PluginCryptoAndPath {
     }
 }
 
-internal object PluginZipCentralDirectoryInspector {
-    fun validateZipCentralDirectory(zipBytes: ByteArray): SecurityException? =
-        PluginArchiveValidator.inspectZipCentralDirectory(zipBytes).exceptionOrNull() as? SecurityException
-}
-
 object PluginPackageValidator {
 
     fun validateEntries(

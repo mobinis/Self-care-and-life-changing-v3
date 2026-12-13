@@ -55,6 +55,7 @@ Cairn actually lives in **two companion implementations** inside this workspace 
 ## 4. How to Run Checks & Verify Safely
 
 - **Verify protected alarm files weren't touched:** `npm run verify:alarm-lock`
+- **Validate the 1,450-item quality check catalog:** `node scripts/validate-quality-catalog.mjs`
 - **Run all fast Web logic & regression unit tests:** `npm test`
 - **Run only Journal Hub & Library unit tests:** `npx tsx --test tests/journal-hub.test.ts tests/library-books-videos.test.ts`
 - **Check TypeScript safety & compile Web build:** `npx tsc --noEmit && npm run build`

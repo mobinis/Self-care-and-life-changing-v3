@@ -541,7 +541,7 @@ export const DataSafeguardsHub: React.FC = () => {
           }}
           className={`min-h-[44px] py-2 px-3 rounded-lg text-xs font-medium shrink-0 flex items-center gap-1.5 transition-colors ${
             activeTab === 'reset'
-              ? 'bg-[var(--danger)] text-white'
+              ? 'bg-[var(--danger)] text-[var(--on-danger)]'
               : 'text-[var(--text-2)] hover:text-[var(--danger)]'
           }`}
         >
@@ -1434,7 +1434,7 @@ export const DataSafeguardsHub: React.FC = () => {
                 type="button"
                 onClick={handleExecuteFactoryReset}
                 disabled={resetConfirmInput.trim() !== 'RESET ALL DATA'}
-                className="min-h-[44px] py-2 px-5 rounded-xl bg-[var(--danger)] hover:opacity-90 disabled:opacity-30 disabled:cursor-not-allowed text-xs font-semibold text-white transition-opacity whitespace-nowrap"
+                className="min-h-[44px] py-2 px-5 rounded-xl bg-[var(--danger)] hover:opacity-90 disabled:opacity-30 disabled:cursor-not-allowed text-xs font-semibold text-[var(--on-danger)] transition-opacity whitespace-nowrap"
               >
                 Permanently Purge Workspace
               </button>

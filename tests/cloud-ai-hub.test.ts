@@ -11,6 +11,7 @@ import {
   buildPreflightContextDiff,
   createDefaultCloudAiSession,
   createDefaultContextPolicy,
+  createFallbackProvidersCatalog,
   createProposalFromToolCall,
   executeWithRetryAndTimeout,
   getPlatformAuthGuidance,
@@ -232,10 +233,48 @@ test('Server chat gateway returns honest 503 when unconfigured and maps 429/401/
   assert.equal(okToolCall.body.toolCalls[0].name, 'propose_reminder_schedule');
 });
 
-test('SSRF base URL guard blocks metadata and non-HTTP schemes', () => {
+test('SSRF base URL guard blocks metadata, private IPs, and non-HTTP schemes', () => {
   assert.equal(isSafeServerBaseUrl('http://169.254.169.254/latest/meta-data'), false);
+  assert.equal(isSafeServerBaseUrl('https://169.254.169.254'), false);
+  assert.equal(isSafeServerBaseUrl('https://10.0.0.1:8443'), false);
+  assert.equal(isSafeServerBaseUrl('https://192.168.1.1'), false);
+  assert.equal(isSafeServerBaseUrl('https://172.16.0.1'), false);
+  assert.equal(isSafeServerBaseUrl('https://127.0.0.1:8443'), false);
+  assert.equal(isSafeServerBaseUrl('https://localhost:8443'), false);
+  assert.equal(isSafeServerBaseUrl('https://[::1]:8443'), false);
+  assert.equal(isSafeServerBaseUrl('https://service.internal'), false);
   assert.equal(isSafeServerBaseUrl('file:///etc/passwd'), false);
   assert.equal(isSafeServerBaseUrl('http://127.0.0.1:11434'), true);
+  assert.equal(isSafeServerBaseUrl('https://api.openai.com/v1'), true);
+
+  assert.equal(isSafeCustomPlatformBaseUrl('https://10.0.0.1'), false);
+  assert.equal(isSafeCustomPlatformBaseUrl('https://192.168.0.1'), false);
+  assert.equal(isSafeCustomPlatformBaseUrl('https://127.0.0.1'), false);
+  assert.equal(isSafeCustomPlatformBaseUrl('http://127.0.0.1:11434/v1'), true);
+});
+
+test('createFallbackProvidersCatalog includes all 11 built-in providers with honest unconfigured defaults', () => {
+  const cat = createFallbackProvidersCatalog();
+  assert.equal(cat.providers.length, 11);
+  const ids = cat.providers.map((p) => p.id);
+  const expected = [
+    'google_gemini',
+    'qwen_dashscope',
+    'deepseek',
+    'openai',
+    'anthropic',
+    'openrouter',
+    'xai_grok',
+    'mistral',
+    'groq',
+    'together_ai',
+    'ollama_local',
+  ];
+  for (const id of expected) {
+    assert.ok(ids.includes(id), `Missing provider ${id}`);
+  }
+  assert.ok(cat.providers.every((p) => p.configured === false));
+  assert.ok(cat.providers.every((p) => p.models.length > 0));
 });
 
 test('Pre-flight redaction diff viewer excludes journal/secrets/backups by default and scrubs secret patterns', () => {

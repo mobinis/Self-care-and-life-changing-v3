@@ -833,6 +833,135 @@ object SeedDataFactory {
         )
     }
 
+    fun initialBooks(): List<BookResourceItem> = listOf(
+        BookResourceItem(
+            id = "book_carnegie",
+            title = "How to Win Friends and Influence People",
+            author = "Dale Carnegie",
+            category = "Making Friends",
+            coverEmoji = "🤝",
+            subtitle = "The timeless classic on human rapport, genuine interest, and influence",
+            description = "Teaches how to cultivate deep personal magnetism by genuinely caring about other people, remembering their names, and validating their core identity.",
+            coreFramework = "Carnegie Rapport Triangle: Sincere Curiosity, Ego-Deflation, and Empathetic Validation",
+            keyConcepts = listOf("Remember Names", "Talk in Their Interests", "Sincere Appreciation", "Avoid Futile Arguments", "Arouse an Eager Want"),
+            externalUrl = "https://en.wikipedia.org/wiki/How_to_Win_Friends_and_Influence_People",
+            readingProgressPercent = 45,
+            status = "reading",
+            pagesRead = 120,
+            totalPages = 280,
+            isFavorite = true,
+            chapters = listOf(
+                BookChapter("ch1", "Part 1: Fundamental Techniques in Handling People", "Never sting pride; criticism is a boomerang that always flies back.", listOf("Catch people doing something right", "Withhold knee-jerk blame"), "Spend 24 hours without uttering a single complaint or critical remark.", true),
+                BookChapter("ch2", "Part 2: Six Ways to Make People Like You", "People don't care how much you know until they know how much you care.", listOf("Learn 3 new acquaintances' names today", "Ask open-ended curiosity questions"), "In your next conversation, ask 3 follow-up questions before sharing your own opinion.", true),
+                BookChapter("ch3", "Part 3: How to Win People to Your Way of Thinking", "The only way to get the best of an argument is to avoid it entirely.", listOf("Show respect for others' opinions", "Begin in a friendly way"), "Practice agreeing with someone's feeling before discussing the facts.", false)
+            )
+        ),
+        BookResourceItem(
+            id = "book_boundaries",
+            title = "Set Boundaries, Find Peace",
+            author = "Nedra Glover Tawwab",
+            category = "Healthy Boundaries",
+            coverEmoji = "🛡️",
+            subtitle = "A Guide to Reclaiming Yourself and Stopping People-Pleasing",
+            description = "A clear, compassionate roadmap for identifying and expressing healthy physical, emotional, and time boundaries without guilt.",
+            coreFramework = "The Boundary Spectrum: Porous -> Rigid -> Healthy (Clear, flexible, assertive)",
+            keyConcepts = listOf("Clear is Kind", "No is a Complete Sentence", "Over-Explaining Weakens Limits", "Boundary Rupture Scripts"),
+            externalUrl = "https://www.nedratawwab.com/set-boundaries-find-peace",
+            readingProgressPercent = 60,
+            status = "reading",
+            pagesRead = 150,
+            totalPages = 250,
+            isFavorite = true,
+            chapters = listOf(
+                BookChapter("ch1", "Understanding What Boundaries Really Are", "Boundaries protect relationships and clarify expectations.", listOf("Boundaries protect relationships", "Resentment signals a crossed boundary"), "List 2 obligations that currently create resentment.", true),
+                BookChapter("ch2", "Communicating Boundaries Clearly", "State what you need without lecturing or over-explaining.", listOf("State the boundary clearly", "Follow through consistently"), "Practice saying: 'I cannot attend, thank you for thinking of me.'", true)
+            )
+        ),
+        BookResourceItem(
+            id = "book_crucial_convos",
+            title = "Crucial Conversations",
+            author = "Kerry Patterson, Joseph Grenny",
+            category = "Handling Conflict",
+            coverEmoji = "⚖️",
+            subtitle = "Tools for Talking When Stakes Are High",
+            description = "Teaches how to transform charged emotional arguments into dialogue by building safety and mutual purpose.",
+            coreFramework = "The Pool of Shared Meaning & The S.T.A.T.E. Communication Protocol",
+            keyConcepts = listOf("Pool of Shared Meaning", "Silence vs Violence", "Start with Heart", "Create Mutual Purpose", "The STATE Model"),
+            externalUrl = "https://cruciallearning.com/crucial-conversations-book/",
+            readingProgressPercent = 30,
+            status = "reading",
+            pagesRead = 75,
+            totalPages = 240,
+            isFavorite = true,
+            chapters = listOf(
+                BookChapter("ch1", "What Is a Crucial Conversation?", "How high-stakes dialogues alter relationships and clarity.", listOf("Dialogue is free flow of meaning", "Avoid silence and violence"), "Reflect on one conversation you have been avoiding this week.", true),
+                BookChapter("ch2", "Mastering Your Stories", "Notice the story created between observation and emotion.", listOf("Separate facts from stories", "Examine your own role"), "Ask: What story am I telling myself right now?", false)
+            )
+        ),
+        BookResourceItem(
+            id = "book_permission_feel",
+            title = "Permission to Feel",
+            author = "Dr. Marc Brackett (Yale)",
+            category = "High EQ & Emotions",
+            coverEmoji = "🧠",
+            subtitle = "Unlocking the Power of Emotions to Help Yourself & Others Thrive",
+            description = "Introduces the scientifically validated RULER framework and the Mood Meter.",
+            coreFramework = "The Yale R.U.L.E.R. Framework (Recognizing, Understanding, Labeling, Expressing, Regulating)",
+            keyConcepts = listOf("Emotional Granularity", "Mood Meter Grid", "Emotional Scientist vs Judge", "Meta-Moments"),
+            externalUrl = "https://www.marcbrackett.com/permission-to-feel/",
+            readingProgressPercent = 50,
+            status = "reading",
+            pagesRead = 140,
+            totalPages = 280,
+            isFavorite = true,
+            chapters = listOf(
+                BookChapter("ch1", "Emotion as Information", "Emotions act as data guiding attention and decisions.", listOf("Emotions are data, not enemies", "Suppression raises physiological load"), "Notice jaw, shoulders, and breath twice today.", true),
+                BookChapter("ch2", "The Mood Meter", "Plot internal state across pleasantness and energy.", listOf("Use granular emotion labels", "Take deliberate meta-moments"), "Locate yourself on the Mood Meter 3 times today.", true)
+            )
+        )
+    )
+
+    fun initialVideos(): List<VideoResourceItem> = listOf(
+        VideoResourceItem("vid_breathing", "Box Breathing & Somatic Reset", "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4", "Breathwork", "3 min", "Gentle visual pacer to balance autonomic nervous tone and soothe situational anxiety.", "🫁", listOf("Breathing", "Vagus Nerve", "Calm"), true),
+        VideoResourceItem("vid_listening", "The Art of Active Listening (How to Truly Hear People)", "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4", "Empathetic Listening", "10 min", "Mastering shift vs support responses, psychological safety, and listening for underlying feelings.", "💬", listOf("Listening", "Empathy", "Rapport", "HighEQ"), true),
+        VideoResourceItem("vid_boundaries", "How to Set Healthy Boundaries Without Guilt", "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4", "Healthy Boundaries", "11 min", "Framework for defining non-negotiables, communicating limits cleanly, and handling pushback calmly.", "🛡️", listOf("Boundaries", "Assertiveness", "Peace", "SelfCare"), true),
+        VideoResourceItem("vid_conflict", "Crucial Conversations: Navigating High-Stakes Conflict", "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4", "Handling Conflict", "12 min", "De-escalating heated disagreements and restoring mutual respect and safety.", "⚖️", listOf("Conflict", "Negotiation", "Deescalation", "STATE"), true),
+        VideoResourceItem("vid_confidence", "Speaking Confidently & Executive Presence", "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4", "Confident Speaking", "8 min", "Techniques for comfortable pauses, posture alignment, and grounded vocal clarity.", "🔥", listOf("Confidence", "Presence", "Voice"), false),
+        VideoResourceItem("vid_friends", "The Science of Adult Friendship & Overcoming The Liking Gap", "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4", "Making Friends", "14 min", "Attachment theory in social circles and overcoming the liking gap.", "🤝", listOf("Friendship", "SocialSkills", "LikingGap", "Connection"), true),
+        VideoResourceItem("vid_eq_emotions", "Emotional Intelligence: The Yale RULER Method", "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4", "High EQ & Emotions", "10 min", "Developing emotional granularity on the Mood Meter grid and proactive regulation.", "🧠", listOf("HighEQ", "MoodMeter", "SelfRegulation", "Granularity"), true)
+    )
+
+    fun initialExplorations(clock: Clock = Clock.systemDefaultZone()): List<ExplorationItem> {
+        val now = clock.millis()
+        return listOf(
+            ExplorationItem(
+                id = "expl_1",
+                title = "Hike Pacific Crest Trail Section",
+                description = "Backpack a 3-day scenic section with lightweight gear.",
+                type = "activity",
+                tagIds = emptyList(),
+                motivation = "Build outdoor resilience, disconnect from screens, and test trail endurance.",
+                notes = "Research permit requirements and water sources along the trail.",
+                researchQuestions = listOf(
+                    ResearchQuestion("rq_1", "Which wilderness permits are required for the Northern section?", "Permit application opens in early spring via PCTA.", true),
+                    ResearchQuestion("rq_2", "What is the ideal base pack weight for a 3-day window?", "Under 14 lbs base weight excluding food/water.", true)
+                ),
+                savedResources = listOf(SavedResource("PCTA Official Trail Guide", "https://www.pcta.org")),
+                estimatedCost = 180.0,
+                budgetCurrency = "USD",
+                timeEstimateMinutes = 4320,
+                priority = "high",
+                status = "researching",
+                subtasks = listOf(
+                    ExplorationSubtask("st_1", "Pack ultralight shelter and sleeping quilt", false),
+                    ExplorationSubtask("st_2", "Calculate daily caloric and hydration needs", false)
+                ),
+                createdAt = now,
+                updatedAt = now
+            )
+        )
+    }
+
     fun createInitialState(clock: Clock = Clock.systemDefaultZone()): AppState {
         val today = DateTimeUtils.todayStr(clock)
         val yesterday = DateTimeUtils.daysAgoStr(1, clock)
@@ -857,6 +986,8 @@ object SeedDataFactory {
             lastVisitDate = today,
             coins = 25,
             circadianConfig = CircadianConfig(),
+            videoResources = initialVideos(),
+            bookResources = initialBooks(),
             adaptiveReminderSettings = AdaptiveReminderEngine.DEFAULT_SETTINGS,
             multiDayAlarms = initialMultiDayAlarms(clock),
             connectedDomains = RelationshipEngine.createInitialTransformationDomains(now),
@@ -875,6 +1006,7 @@ object SeedDataFactory {
                     allowedCategories = listOf("emergency")
                 )
             ),
+            explorationItems = initialExplorations(clock),
             mvdModeEnabled = false,
             mvdEssentialTaskIds = listOf("w", "m1", "j"),
             userSettings = buildJsonObject { put("name", JsonPrimitive("Cairn Explorer")) },

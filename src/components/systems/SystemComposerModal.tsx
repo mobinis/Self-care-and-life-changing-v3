@@ -836,7 +836,7 @@ export const SystemComposerModal: React.FC<SystemComposerModalProps> = ({
                             onClick={() => toggleId(rem.id, setLinkedReminderIds)}
                             className={`min-h-[44px] flex items-center gap-1.5 px-2.5 py-1.5 rounded-[8px] text-xs border transition-colors ${
                               isSelected
-                                ? 'bg-[var(--ember)] border-[var(--ember)] text-white font-semibold'
+                                ? 'bg-[var(--ember)] border-[var(--ember)] text-[var(--on-ember)] font-semibold'
                                 : 'bg-[var(--surface)] border-[var(--line)] text-[var(--text-2)] hover:text-[var(--text)] hover:border-[var(--line-strong)]'
                             }`}
                           >

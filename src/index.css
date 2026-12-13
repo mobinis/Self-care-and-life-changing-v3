@@ -17,11 +17,15 @@
   --color-primary: var(--primary);
   --color-on-primary: var(--on-primary);
   --color-ember: var(--ember);
+  --color-on-ember: var(--on-ember);
   --color-ember-text: var(--ember-text);
   --color-ember-soft: var(--ember-soft);
   --color-ok: var(--ok);
+  --color-on-ok: var(--on-ok);
   --color-warn: var(--warn);
+  --color-on-warn: var(--on-warn);
   --color-danger: var(--danger);
+  --color-on-danger: var(--on-danger);
 }
 
 :root {
@@ -39,13 +43,17 @@
   --primary: #151515;
   --on-primary: #FFFFFF;
   --ember: #E4572E;
+  --on-ember: #FFFFFF;
   --ember-text: #B33F1C;
   --ember-soft: #FBE9E3;
 
   /* Status Tokens */
   --ok: #2F7A4D;
+  --on-ok: #FFFFFF;
   --warn: #B56E18;
+  --on-warn: #FFFFFF;
   --danger: #B83232;
+  --on-danger: #FFFFFF;
 
   /* Muted Category Tokens */
   --cat-body: #3D7A5A;
@@ -121,13 +129,17 @@ body.dark {
   --primary: #F1F0EC;
   --on-primary: #111111;
   --ember: #FF7A45;
+  --on-ember: #111111;
   --ember-text: #FF9468;
   --ember-soft: #2A1912;
 
   /* Status Tokens (Dark) */
   --ok: #58B87D;
+  --on-ok: #111111;
   --warn: #E5A93C;
+  --on-warn: #111111;
   --danger: #E66767;
+  --on-danger: #111111;
 
   /* Muted Category Tokens (Dark) */
   --cat-body: #5DA67F;

@@ -54,6 +54,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -71,6 +72,7 @@ import com.selfcarehero.nativeapp.domain.AnalyticsAndReviewEngine
 import com.selfcarehero.nativeapp.domain.AppState
 import com.selfcarehero.nativeapp.domain.BookResourceItem
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
+import com.selfcarehero.nativeapp.domain.GrowthScienceEngine
 import com.selfcarehero.nativeapp.domain.JournalEntityLink
 import com.selfcarehero.nativeapp.domain.JournalEntryType
 import com.selfcarehero.nativeapp.domain.LibraryResourceEngine
@@ -190,7 +192,7 @@ fun GrowthScreen(
                     ) {
                         Text(
                             text = if (selectedHub == GrowthHub.SYSTEMS && !showSpecialistHubs) {
-                                "Specialist Hubs (11)"
+                                "Specialist Hubs (12)"
                             } else {
                                 "Back to Systems"
                             },
@@ -244,7 +246,12 @@ fun GrowthScreen(
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
-                                            Text(hub.emoji, fontSize = 14.sp)
+                                            Icon(
+                                                imageVector = iconForGrowthHub(hub),
+                                                contentDescription = null,
+                                                tint = if (isSelected) style.onPrimary else style.emberText,
+                                                modifier = Modifier.size(16.dp)
+                                            )
                                             Text(
                                                 text = hub.label,
                                                 style = MaterialTheme.typography.labelMedium,
@@ -310,17 +317,62 @@ fun GrowthScreen(
                     onEditNode = { node, parentId -> skillEditorTarget = node to parentId },
                     onOpenMindMap = { viewModel.selectGrowthHub(GrowthHub.MINDMAP) }
                 )
-                GrowthHub.SYSTEMS -> LifeSystemsHubSection(
+                GrowthHub.SYSTEMS -> Column(verticalArrangement = Arrangement.spacedBy(style.listSpacing)) {
+                    val synergy = remember(appState, today) {
+                        GrowthScienceEngine.computeGrowthEcosystemSynergy(appState, today)
+                    }
+                    SanctuarySectionCard(title = "CROSS-HUB ECOSYSTEM SYNERGY (${synergy.synergyScorePct}%)") {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = "Virtues ${synergy.virtuesUpheldToday}/13 today (${synergy.virtueWeeklyAdherencePct}% wk) · Ebbinghaus ${synergy.retentionIndexPct}% · Compounding ${synergy.avgCompoundingProgressPct}%",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontFamily = CairnMonoFamily,
+                                    color = style.text2
+                                )
+                                Text(
+                                    text = "Journal ${synergy.journalCountToday} today · Due recall ${synergy.dueRecallCount} · Active cycles ${synergy.activeCyclesCount}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = style.text2
+                                )
+                            }
+                        }
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            CairnSecondaryButton(
+                                onClick = { viewModel.selectGrowthHub(GrowthHub.VIRTUES) },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                            ) { Text("Franklin Virtues", style = MaterialTheme.typography.labelSmall) }
+                            CairnSecondaryButton(
+                                onClick = { viewModel.selectGrowthHub(GrowthHub.COMPOUNDING) },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                            ) { Text("Compounding", style = MaterialTheme.typography.labelSmall) }
+                            CairnSecondaryButton(
+                                onClick = { onNavigate(SanctuaryRoute.REFLECT) },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                            ) { Text("Journal Hub", style = MaterialTheme.typography.labelSmall) }
+                        }
+                    }
+                    LifeSystemsHubSection(
+                        appState = appState,
+                        today = today,
+                        viewModel = viewModel,
+                        isStateLoading = isStateLoading,
+                        stateLoadError = stateLoadError,
+                        onOpenBackups = { viewModel.setBackupHubOpen(true) },
+                        onOpenToday = { onNavigate(SanctuaryRoute.TODAY) },
+                        onOpenTimeBlocking = { onNavigate(SanctuaryRoute.TIME_BLOCK) }
+                    )
+                }
+                GrowthHub.THINGS_LEARNED -> ThingsLearnedSm2HubSection(
                     appState = appState,
                     today = today,
                     viewModel = viewModel,
-                    isStateLoading = isStateLoading,
-                    stateLoadError = stateLoadError,
-                    onOpenBackups = { viewModel.setBackupHubOpen(true) },
-                    onOpenToday = { onNavigate(SanctuaryRoute.TODAY) },
-                    onOpenTimeBlocking = { onNavigate(SanctuaryRoute.TIME_BLOCK) }
+                    onNavigate = onNavigate
                 )
-                GrowthHub.THINGS_LEARNED -> ThingsLearnedSm2HubSection(appState = appState, today = today, viewModel = viewModel)
                 GrowthHub.ROADMAP -> RoadmapHubSection(appState = appState, viewModel = viewModel)
                 GrowthHub.MINDMAP -> MindMapOrbitalCanvasSection(
                     appState = appState,
@@ -331,7 +383,11 @@ fun GrowthScreen(
                     onOpenBackups = { viewModel.setBackupHubOpen(true) }
                 )
                 GrowthHub.BODY -> CalisthenicsWorkoutHubSection(appState = appState, viewModel = viewModel)
-                GrowthHub.STUDIO -> TransformationStudioHubSection(appState = appState, viewModel = viewModel)
+                GrowthHub.STUDIO -> TransformationStudioHubSection(
+                    appState = appState,
+                    viewModel = viewModel,
+                    onNavigate = onNavigate
+                )
                 GrowthHub.LAB -> ProgressionLabHubSection(appState = appState, viewModel = viewModel)
                 GrowthHub.RECALL -> FeynmanRecallHubSection(
                     appState = appState,
@@ -345,8 +401,23 @@ fun GrowthScreen(
                     viewModel = viewModel,
                     onNavigate = onNavigate
                 )
-                GrowthHub.EXPLORATION -> ExplorationsHubSection(appState = appState, viewModel = viewModel)
-                GrowthHub.COMPOUNDING -> CompoundingHubSection(appState = appState, viewModel = viewModel)
+                GrowthHub.EXPLORATION -> ExplorationsHubSection(
+                    appState = appState,
+                    viewModel = viewModel,
+                    onNavigate = onNavigate
+                )
+                GrowthHub.COMPOUNDING -> CompoundingHubSection(
+                    appState = appState,
+                    today = today,
+                    viewModel = viewModel,
+                    onNavigate = onNavigate
+                )
+                GrowthHub.VIRTUES -> FranklinVirtuesHubSection(
+                    appState = appState,
+                    today = today,
+                    viewModel = viewModel,
+                    onNavigate = onNavigate
+                )
             }
         }
 
@@ -473,10 +544,12 @@ private fun DomainsSkillsHubSection(
                     }
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CairnTagBadge(text = "${appState.dailyThreeStreak.cur}d active", isEmber = true)
-                CairnTagBadge(text = "${appState.coins} coins", isEmber = false)
-            }
+            Text(
+                text = "${appState.dailyThreeStreak.cur}d streak · ${appState.coins} coins · Ericsson deliberate practice",
+                style = MaterialTheme.typography.labelSmall,
+                fontFamily = CairnMonoFamily,
+                color = style.emberText
+            )
         }
 
         SanctuarySectionCard(
@@ -541,13 +614,24 @@ private fun DomainsSkillsHubSection(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    "${pillar.e} ${pillar.n}",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = style.text,
-                                    modifier = Modifier.weight(1f)
-                                )
+                                Row(
+                                    modifier = Modifier.weight(1f),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = CairnIcons.forEmojiOrKey(pillar.e),
+                                        contentDescription = null,
+                                        tint = style.emberText,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        pillar.n,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = style.text
+                                    )
+                                }
                                 Text(
                                     "${children.size} items",
                                     style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
@@ -568,13 +652,24 @@ private fun DomainsSkillsHubSection(
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text(
-                                            text = "${if (isDone) "✓" else "○"} ${kid.e} ${kid.n}",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = if (isDone) style.ok else style.text,
-                                            textDecoration = if (isDone) TextDecoration.LineThrough else null,
-                                            modifier = Modifier.weight(1f)
-                                        )
+                                        Row(
+                                            modifier = Modifier.weight(1f),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(
+                                                imageVector = if (isDone) CairnIcons.CheckCircle2 else CairnIcons.forEmojiOrKey(kid.e),
+                                                contentDescription = null,
+                                                tint = if (isDone) style.ok else style.text2,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Text(
+                                                text = kid.n,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = if (isDone) style.ok else style.text,
+                                                textDecoration = if (isDone) TextDecoration.LineThrough else null
+                                            )
+                                        }
                                         Text(
                                             text = "Lv ${kid.masteryLevel ?: 5}/10",
                                             style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
@@ -587,6 +682,7 @@ private fun DomainsSkillsHubSection(
                     }
                 }
             } else {
+                var confirmDeleteNodeId by remember { mutableStateOf<String?>(null) }
                 pillars.forEach { pillar ->
                     val children = appState.nodes.filter { it.p == pillar.id && (showArchived || it.isArchived != true) }
                     val isExpanded = pillar.id in expandedPillars.value
@@ -604,7 +700,18 @@ private fun DomainsSkillsHubSection(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("${pillar.e} ${pillar.n}", fontWeight = FontWeight.SemiBold, color = style.text)
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = CairnIcons.forEmojiOrKey(pillar.e),
+                                contentDescription = null,
+                                tint = style.emberText,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(pillar.n, fontWeight = FontWeight.SemiBold, color = style.text)
+                        }
                         Text(
                             "${children.size} items • $doneCount logged today",
                             style = MaterialTheme.typography.labelSmall,
@@ -671,13 +778,24 @@ private fun DomainsSkillsHubSection(
                                             )
                                         )
                                         Column {
-                                            Text(
-                                                "${kid.e} ${kid.n}",
-                                                fontWeight = FontWeight.SemiBold,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = style.text,
-                                                textDecoration = if (isDone) TextDecoration.LineThrough else null
-                                            )
+                                            Row(
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Icon(
+                                                    imageVector = CairnIcons.forEmojiOrKey(kid.e),
+                                                    contentDescription = null,
+                                                    tint = style.emberText,
+                                                    modifier = Modifier.size(14.dp)
+                                                )
+                                                Text(
+                                                    kid.n,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = style.text,
+                                                    textDecoration = if (isDone) TextDecoration.LineThrough else null
+                                                )
+                                            }
                                             Text(
                                                 "${kid.nature} • Lv ${kid.masteryLevel ?: 5}/10${kid.targetDeadline?.let { " • Due $it" } ?: ""}",
                                                 style = MaterialTheme.typography.labelSmall,
@@ -693,11 +811,21 @@ private fun DomainsSkillsHubSection(
                                         ) {
                                             Icon(CairnIcons.Edit3, contentDescription = "Edit", tint = style.text2, modifier = Modifier.size(18.dp))
                                         }
-                                        IconButton(
-                                            onClick = { viewModel.archiveNodeItem(kid.id, kid.isArchived != true) },
-                                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                                        ) {
-                                            Icon(CairnIcons.Trash2, contentDescription = "Archive", tint = style.danger, modifier = Modifier.size(18.dp))
+                                        if (confirmDeleteNodeId == kid.id) {
+                                            CairnSecondaryButton(
+                                                onClick = {
+                                                    viewModel.deleteMindMapSubtree(kid.id)
+                                                    confirmDeleteNodeId = null
+                                                },
+                                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                            ) { Text("Confirm", color = style.danger, style = MaterialTheme.typography.labelSmall) }
+                                        } else {
+                                            IconButton(
+                                                onClick = { confirmDeleteNodeId = kid.id },
+                                                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                            ) {
+                                                Icon(CairnIcons.Trash2, contentDescription = "Delete ${kid.n}", tint = style.danger, modifier = Modifier.size(18.dp))
+                                            }
                                         }
                                     }
                                 }
@@ -849,25 +977,34 @@ private fun PillarOrSkillDialog(
 private fun ThingsLearnedSm2HubSection(
     appState: AppState,
     today: String,
-    viewModel: SanctuaryViewModel
+    viewModel: SanctuaryViewModel,
+    onNavigate: (SanctuaryRoute) -> Unit = {}
 ) {
     val style = LocalSanctuaryStyle.current
     val items = appState.learnedItems.orEmpty()
-    val dueItems = remember(items, today) { SpacedRepetitionEngine.getDueLearnedItems(items, today) }
+    val retention = remember(items, today) { GrowthScienceEngine.computeMemoryRetentionScience(items, today) }
     var revealMap by remember { mutableStateOf(emptySet<String>()) }
     var showAddDialog by remember { mutableStateOf(false) }
+    var confirmDeleteCardId by remember { mutableStateOf<String?>(null) }
 
     SanctuarySectionCard(
         title = "THINGS I LEARNED (SM-2 ACTIVE RECALL)",
         actionLabel = "+ Add Card",
         onAction = { showAddDialog = true }
     ) {
-        Text(
-            "${dueItems.size} due now • ${items.size} total crystallized insights",
-            style = MaterialTheme.typography.labelSmall,
-            fontFamily = CairnMonoFamily,
-            color = style.text2
-        )
+        CairnSunkenBox(borderColor = style.ember.copy(alpha = 0.35f)) {
+            Text(
+                text = "EBBINGHAUS & BJORK STORAGE STRENGTH",
+                style = CairnSectionKicker,
+                color = style.emberText
+            )
+            Text(
+                text = "Retrievability ${retention.retentionIndexPct}% · Mean EF ${retention.meanEaseFactor} · Retained/Mastered ${retention.retainedCount + retention.durableCount}/${retention.totalItems} · ${retention.dueNowCount} due now",
+                style = MaterialTheme.typography.labelSmall,
+                fontFamily = CairnMonoFamily,
+                color = style.text
+            )
+        }
         if (items.isEmpty()) {
             Text(
                 "Tap + Add Card to build your personal spaced-repetition vault.",
@@ -885,15 +1022,28 @@ private fun ThingsLearnedSm2HubSection(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    Row(
+                        modifier = Modifier.weight(1f).padding(end = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = CairnIcons.forEmojiOrKey(card.emoji ?: meta.icon),
+                            contentDescription = null,
+                            tint = style.emberText,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            card.title,
+                            fontWeight = FontWeight.SemiBold,
+                            color = style.text
+                        )
+                    }
                     Text(
-                        "${card.emoji ?: meta.icon} ${card.title}",
-                        fontWeight = FontWeight.SemiBold,
-                        color = style.text,
-                        modifier = Modifier.weight(1f).padding(end = 8.dp)
-                    )
-                    CairnTagBadge(
                         text = if (isDue) "DUE NOW" else "Next: ${card.nextReviewDate}",
-                        isEmber = isDue
+                        style = MaterialTheme.typography.labelSmall,
+                        fontFamily = CairnMonoFamily,
+                        color = if (isDue) style.emberText else style.text2
                     )
                 }
                 if (!card.recallPrompt.isNullOrBlank()) {
@@ -922,6 +1072,34 @@ private fun ThingsLearnedSm2HubSection(
                             onClick = { viewModel.reviewLearnedItem(card.id, grade) },
                             isEmberHighlight = true
                         )
+                    }
+                    CairnSecondaryButton(
+                        onClick = {
+                            viewModel.openJournalWithLink(
+                                JournalEntityLink("lesson", card.id, card.title),
+                                JournalEntryType.STUDY_NOTE.id
+                            )
+                            onNavigate(SanctuaryRoute.REFLECT)
+                        },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                    ) {
+                        Text("Reflect", style = MaterialTheme.typography.labelSmall)
+                    }
+                    if (confirmDeleteCardId == card.id) {
+                        CairnSecondaryButton(
+                            onClick = {
+                                viewModel.deleteLearnedItem(card.id)
+                                confirmDeleteCardId = null
+                            },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        ) { Text("Confirm Delete", color = style.danger, style = MaterialTheme.typography.labelSmall) }
+                    } else {
+                        IconButton(
+                            onClick = { confirmDeleteCardId = card.id },
+                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                        ) {
+                            Icon(CairnIcons.Trash2, contentDescription = "Delete ${card.title}", tint = style.danger, modifier = Modifier.size(18.dp))
+                        }
                     }
                 }
             }
@@ -1101,6 +1279,7 @@ private fun RoadmapHubSection(
                     color = style.text2
                 )
             }
+            var confirmDeleteGoalId by remember { mutableStateOf<String?>(null) }
             appState.roadmapGoals.forEach { goal ->
                 val steps = appState.roadmapSteps.filter { it.goalId == goal.id }.sortedBy { it.order }
                 val doneCount = steps.count { it.isCompleted }
@@ -1111,7 +1290,13 @@ private fun RoadmapHubSection(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("🧭 ${goal.title}", fontWeight = FontWeight.SemiBold, color = style.text)
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(CairnIcons.Compass, contentDescription = null, tint = style.emberText, modifier = Modifier.size(16.dp))
+                                Text(goal.title, fontWeight = FontWeight.SemiBold, color = style.text)
+                            }
                             Text(
                                 "${goal.priority.uppercase()} • ${goal.status.uppercase()} • $doneCount/${steps.size} steps${goal.targetCompletionDate?.let { " • Due $it" } ?: ""}",
                                 style = MaterialTheme.typography.labelSmall,
@@ -1119,11 +1304,21 @@ private fun RoadmapHubSection(
                                 color = style.text2
                             )
                         }
-                        IconButton(
-                            onClick = { viewModel.deleteRoadmapGoal(goal.id) },
-                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                        ) {
-                            Icon(CairnIcons.Trash2, contentDescription = "Delete Goal", modifier = Modifier.size(18.dp), tint = style.danger)
+                        if (confirmDeleteGoalId == goal.id) {
+                            CairnSecondaryButton(
+                                onClick = {
+                                    viewModel.deleteRoadmapGoal(goal.id)
+                                    confirmDeleteGoalId = null
+                                },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                            ) { Text("Confirm", color = style.danger, style = MaterialTheme.typography.labelSmall) }
+                        } else {
+                            IconButton(
+                                onClick = { confirmDeleteGoalId = goal.id },
+                                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                            ) {
+                                Icon(CairnIcons.Trash2, contentDescription = "Delete Goal", modifier = Modifier.size(18.dp), tint = style.danger)
+                            }
                         }
                     }
                     if (goal.description.isNotBlank()) {
@@ -1300,7 +1495,8 @@ private fun RoadmapHubSection(
 @Composable
 private fun TransformationStudioHubSection(
     appState: AppState,
-    viewModel: SanctuaryViewModel
+    viewModel: SanctuaryViewModel,
+    onNavigate: (SanctuaryRoute) -> Unit = {}
 ) {
     val style = LocalSanctuaryStyle.current
     val domains = remember(appState.connectedDomains) {
@@ -1320,6 +1516,13 @@ private fun TransformationStudioHubSection(
             )
         }
     }
+    val trScience = remember(domains, appState.transformationCycles, appState.connectedGoals) {
+        GrowthScienceEngine.computeTransformationScience(
+            domains = domains,
+            cycles = appState.transformationCycles.orEmpty(),
+            goals = appState.connectedGoals.orEmpty()
+        )
+    }
 
     var editingDomain by remember { mutableStateOf<TransformationDomain?>(null) }
     var showCycleDialog by remember { mutableStateOf(false) }
@@ -1329,6 +1532,26 @@ private fun TransformationStudioHubSection(
         actionLabel = "Start Cycle",
         onAction = { showCycleDialog = true }
     ) {
+        CairnSunkenBox(borderColor = style.ember.copy(alpha = 0.35f)) {
+            Text(
+                text = "PROCHASKA STAGE & DECI-RYAN SDT BALANCE",
+                style = CairnSectionKicker,
+                color = style.emberText
+            )
+            Text(
+                text = "Stage: ${trScience.stageOfChange} · Baselines: ${trScience.measuredDomains}/${trScience.totalDomains} (${trScience.measuredPct}%) · Active cycles: ${trScience.activeCyclesCount}",
+                style = MaterialTheme.typography.labelSmall,
+                fontFamily = CairnMonoFamily,
+                color = style.text
+            )
+            Text(
+                text = "SDT Needs — Vitality ${trScience.sdtNeeds.autonomyVitalityPct}% · Competence ${trScience.sdtNeeds.competencePct}% · Relatedness ${trScience.sdtNeeds.relatednessPct}%",
+                style = MaterialTheme.typography.labelSmall,
+                fontFamily = CairnMonoFamily,
+                color = style.text2
+            )
+        }
+
         val activeCycles = appState.transformationCycles.orEmpty().filter { it.status == "active" }
         activeCycles.forEach { cyc ->
             Surface(
@@ -1344,12 +1567,12 @@ private fun TransformationStudioHubSection(
                 ) {
                     Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                         Text(
-                            "✨ Active ${cyc.customDays ?: 30}-Day Transformation Cycle",
+                            "Active ${cyc.customDays ?: 30}-Day Transformation Cycle",
                             fontWeight = FontWeight.SemiBold,
                             color = style.text
                         )
                         Text(
-                            "${cyc.startDate} -> ${cyc.endDate} • ${cyc.domainIds.size} focus domains",
+                            "${cyc.startDate} -> ${cyc.endDate} · ${cyc.domainIds.size} focus domains",
                             style = MaterialTheme.typography.labelSmall,
                             fontFamily = CairnMonoFamily,
                             color = style.text2
@@ -1364,6 +1587,7 @@ private fun TransformationStudioHubSection(
         }
 
         domains.forEach { domain ->
+            val measured = domain.baseline.status == "measured"
             CairnSunkenBox(
                 modifier = Modifier.heightIn(min = 48.dp).clickable { editingDomain = domain }
             ) {
@@ -1373,7 +1597,18 @@ private fun TransformationStudioHubSection(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                        Text("${domain.icon} ${domain.name}", fontWeight = FontWeight.SemiBold, color = style.text)
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = CairnIcons.forEmojiOrKey(domain.icon),
+                                contentDescription = null,
+                                tint = style.emberText,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(domain.name, fontWeight = FontWeight.SemiBold, color = style.text)
+                        }
                         Text(
                             domain.vision,
                             style = MaterialTheme.typography.labelSmall,
@@ -1382,10 +1617,37 @@ private fun TransformationStudioHubSection(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    CairnTagBadge(
-                        text = domain.baseline.status.replace('_', ' '),
-                        isEmber = domain.baseline.status == "measured"
+                    Text(
+                        text = if (measured) "Measured" else "Baseline open",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontFamily = CairnMonoFamily,
+                        color = if (measured) style.emberText else style.text2
                     )
+                }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CairnSecondaryButton(
+                        onClick = {
+                            viewModel.openJournalWithLink(
+                                JournalEntityLink("domain", domain.id, domain.name),
+                                JournalEntryType.DAILY_REFLECTION.id
+                            )
+                            onNavigate(SanctuaryRoute.REFLECT)
+                        },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                    ) { Text("Journal", style = MaterialTheme.typography.labelSmall) }
+                    CairnSecondaryButton(
+                        onClick = {
+                            viewModel.addLearnedItem(
+                                title = "Domain Principle: ${domain.name}",
+                                takeaway = "${domain.desiredOutcome} — ${domain.whyItMatters.ifBlank { domain.vision }}",
+                                pillarId = "learn",
+                                category = "Transformation",
+                                prompt = "Why does ${domain.name} compound over this quarter?",
+                                answer = domain.whyItMatters.ifBlank { domain.vision }
+                            )
+                        },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                    ) { Text("Extract Lesson", style = MaterialTheme.typography.labelSmall) }
                 }
             }
         }
@@ -1408,13 +1670,24 @@ private fun TransformationStudioHubSection(
                     modifier = Modifier.fillMaxWidth().imePadding().padding(18.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text(
-                        "${d.icon} ${d.name}",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = style.text,
-                        modifier = Modifier.semantics { heading() }
-                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = CairnIcons.forEmojiOrKey(d.icon),
+                            contentDescription = null,
+                            tint = style.emberText,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            d.name,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = style.text,
+                            modifier = Modifier.semantics { heading() }
+                        )
+                    }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("not_measured", "measured").forEach { st ->
                             CairnSelectChip(
@@ -1502,7 +1775,18 @@ private fun TransformationStudioHubSection(
                                     uncheckedColor = style.text2
                                 )
                             )
-                            Text("${dom.icon} ${dom.name}", style = MaterialTheme.typography.bodySmall, color = style.text)
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = CairnIcons.forEmojiOrKey(dom.icon),
+                                    contentDescription = null,
+                                    tint = style.text2,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(dom.name, style = MaterialTheme.typography.bodySmall, color = style.text)
+                            }
                         }
                     }
                     if (cycleError != null) {
@@ -1559,7 +1843,18 @@ private fun ProgressionLabHubSection(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                        Text("${t.icon} ${t.title}", fontWeight = FontWeight.SemiBold, color = style.text)
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = CairnIcons.forEmojiOrKey(t.icon),
+                                contentDescription = null,
+                                tint = style.emberText,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(t.title, fontWeight = FontWeight.SemiBold, color = style.text)
+                        }
                         Text(
                             "${t.currentProgress.roundToInt()} / ${t.targetValue.roundToInt()} ${t.unit} (${(pct * 100).roundToInt()}%)",
                             style = MaterialTheme.typography.labelSmall,
@@ -1827,6 +2122,22 @@ private fun LibraryBooksAndVideosHubSection(
             }
         }
 
+        val completedBooksCount = appState.bookResources.count { it.status == "completed" }
+        val completedVideosCount = appState.videoResources.count { videoProgressMap[it.id]?.completed == true }
+        CairnSunkenBox(borderColor = style.ember.copy(alpha = 0.35f)) {
+            Text(
+                text = "PQ4R STUDY & DUAL-CODING (PAIVIO)",
+                style = CairnSectionKicker,
+                color = style.emberText
+            )
+            Text(
+                text = "$completedBooksCount/${appState.bookResources.size} books completed · $completedVideosCount/${appState.videoResources.size} masterclasses completed · Extract takeaways directly to SM-2 Vault",
+                style = MaterialTheme.typography.labelSmall,
+                fontFamily = CairnMonoFamily,
+                color = style.text
+            )
+        }
+
         val showBooks = filter == "all" || filter == "books"
         val showVideos = filter == "all" || filter == "videos"
         if (filter == "all" && appState.bookResources.isEmpty() && appState.videoResources.isEmpty()) {
@@ -1850,6 +2161,7 @@ private fun LibraryBooksAndVideosHubSection(
         }
 
         if (showBooks) {
+            var confirmDeleteBookId by remember { mutableStateOf<String?>(null) }
             filteredBooks.forEach { book ->
                 val computedPct = LibraryResourceEngine.calcReadingPercent(book.pagesRead, book.totalPages, book.chapters)
                 val isSample = LibraryResourceEngine.isSeededSampleBook(book)
@@ -1861,9 +2173,20 @@ private fun LibraryBooksAndVideosHubSection(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                            Text("${book.coverEmoji} ${book.title}", fontWeight = FontWeight.SemiBold, color = style.text)
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = CairnIcons.forEmojiOrKey(book.coverEmoji),
+                                    contentDescription = null,
+                                    tint = style.emberText,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(book.title, fontWeight = FontWeight.SemiBold, color = style.text)
+                            }
                             Text(
-                                "${book.author} • ${book.pagesRead}/${book.totalPages}p ($computedPct%)",
+                                "${book.author} • ${book.pagesRead}/${book.totalPages}p ($computedPct%)${if (isSample) " · Sample Guide" else ""}",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontFamily = CairnMonoFamily,
                                 color = style.text2
@@ -1875,9 +2198,6 @@ private fun LibraryBooksAndVideosHubSection(
                         ) {
                             Text("Log Pages", fontSize = 11.sp)
                         }
-                    }
-                    if (isSample) {
-                        CairnTagBadge(text = "Sample Guide")
                     }
                     LinearProgressIndicator(
                         progress = { (computedPct / 100f).coerceIn(0f, 1f) },
@@ -1907,6 +2227,21 @@ private fun LibraryBooksAndVideosHubSection(
                         }
                         CairnSecondaryButton(
                             onClick = {
+                                viewModel.addLearnedItem(
+                                    title = book.title,
+                                    takeaway = "Key synthesis from ${book.author} (${book.pagesRead}/${book.totalPages}p)",
+                                    pillarId = "learn",
+                                    category = "Book Study",
+                                    prompt = "What core mental model from '${book.title}' can I apply today?",
+                                    answer = book.takeaways.firstOrNull() ?: "Apply one deliberate behavior from this reading today."
+                                )
+                            },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Text("Extract Lesson", style = MaterialTheme.typography.labelSmall)
+                        }
+                        CairnSecondaryButton(
+                            onClick = {
                                 viewModel.openJournalWithLink(
                                     JournalEntityLink("book", book.id, book.title),
                                     JournalEntryType.STUDY_NOTE.id
@@ -1916,6 +2251,24 @@ private fun LibraryBooksAndVideosHubSection(
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                         ) {
                             Text("Write Private Note", style = MaterialTheme.typography.labelSmall)
+                        }
+                        if (!isSample) {
+                            if (confirmDeleteBookId == book.id) {
+                                CairnSecondaryButton(
+                                    onClick = {
+                                        viewModel.deleteCustomBook(book.id)
+                                        confirmDeleteBookId = null
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                ) { Text("Confirm Delete", color = style.danger, style = MaterialTheme.typography.labelSmall) }
+                            } else {
+                                IconButton(
+                                    onClick = { confirmDeleteBookId = book.id },
+                                    modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                ) {
+                                    Icon(CairnIcons.Trash2, contentDescription = "Delete ${book.title}", tint = style.danger, modifier = Modifier.size(18.dp))
+                                }
+                            }
                         }
                     }
                     if (isExpanded && book.chapters.isNotEmpty()) {
@@ -1964,9 +2317,20 @@ private fun LibraryBooksAndVideosHubSection(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("${vid.thumbnailEmoji} ${vid.title}", fontWeight = FontWeight.SemiBold, color = style.text)
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = CairnIcons.forEmojiOrKey(vid.thumbnailEmoji),
+                                    contentDescription = null,
+                                    tint = style.emberText,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(vid.title, fontWeight = FontWeight.SemiBold, color = style.text)
+                            }
                             Text(
-                                "${vid.instructor ?: vid.category} • ${vid.durationLabel} • ${if (isCompleted) "Completed" else "$watchPct% watched"}",
+                                "${vid.instructor ?: vid.category} • ${vid.durationLabel} • ${if (isCompleted) "Completed" else "$watchPct% watched"}${if (isSampleVideo) " · Sample" else ""}",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontFamily = CairnMonoFamily,
                                 color = style.text2
@@ -2007,9 +2371,6 @@ private fun LibraryBooksAndVideosHubSection(
                             }
                         }
                     }
-                    if (isSampleVideo) {
-                        CairnTagBadge(text = "Sample Lecture")
-                    }
                     LinearProgressIndicator(
                         progress = { (watchPct / 100f).coerceIn(0f, 1f) },
                         color = if (isCompleted) style.ok else style.ember,
@@ -2021,7 +2382,7 @@ private fun LibraryBooksAndVideosHubSection(
                             onClick = { viewModel.toggleVideoCompleted(vid.id) },
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                         ) {
-                            Text(if (isCompleted) "Completed ✓" else "Mark Complete", style = MaterialTheme.typography.labelSmall)
+                            Text(if (isCompleted) "Completed" else "Mark Complete", style = MaterialTheme.typography.labelSmall)
                         }
                         if (watchPct > 0 || isCompleted) {
                             CairnSecondaryButton(
@@ -2030,6 +2391,21 @@ private fun LibraryBooksAndVideosHubSection(
                             ) {
                                 Text("Reset Progress", style = MaterialTheme.typography.labelSmall)
                             }
+                        }
+                        CairnSecondaryButton(
+                            onClick = {
+                                viewModel.addLearnedItem(
+                                    title = vid.title,
+                                    takeaway = "${vid.category} masterclass (${vid.durationLabel}) by ${vid.instructor ?: "Instructor"}",
+                                    pillarId = "learn",
+                                    category = "Video Study",
+                                    prompt = "What central insight from '${vid.title}' should I recall?",
+                                    answer = vid.notes?.takeIf { it.isNotBlank() } ?: "Practice the core lesson from this session today."
+                                )
+                            },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Text("Extract Lesson", style = MaterialTheme.typography.labelSmall)
                         }
                         CairnSecondaryButton(
                             onClick = {
@@ -2302,20 +2678,36 @@ private fun LibraryBooksAndVideosHubSection(
 }
 
 // === HUB 10: EXPLORATIONS BUCKET LIST ===
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ExplorationsHubSection(
     appState: AppState,
-    viewModel: SanctuaryViewModel
+    viewModel: SanctuaryViewModel,
+    onNavigate: (SanctuaryRoute) -> Unit = {}
 ) {
     val style = LocalSanctuaryStyle.current
     var showAdd by remember { mutableStateOf(false) }
+    val list = appState.explorationItems.orEmpty()
+    val expScience = remember(list) { GrowthScienceEngine.computeExplorationScience(list) }
 
     SanctuarySectionCard(
         title = "EXPLORATIONS & THINGS TO DO",
         actionLabel = "+ Idea",
         onAction = { showAdd = true }
     ) {
-        val list = appState.explorationItems.orEmpty()
+        CairnSunkenBox(borderColor = style.ember.copy(alpha = 0.35f)) {
+            Text(
+                text = "MARCH AMBIDEXTERITY & LOEWENSTEIN CURIOSITY GAP",
+                style = CairnSectionKicker,
+                color = style.emberText
+            )
+            Text(
+                text = "${expScience.ambidexterityLabel} (${expScience.explorationSharePct}% exploring) · Curiosity Closure ${expScience.curiosityClosurePct}% (${expScience.resolvedQuestions}/${expScience.totalQuestions} questions)",
+                style = MaterialTheme.typography.labelSmall,
+                fontFamily = CairnMonoFamily,
+                color = style.text
+            )
+        }
         if (list.isEmpty()) {
             Text(
                 "Capture dream projects, skills, or trips — convert any idea into a goal in 1 tap.",
@@ -2323,6 +2715,7 @@ private fun ExplorationsHubSection(
                 color = style.text2
             )
         }
+        var confirmDeleteExpId by remember { mutableStateOf<String?>(null) }
         list.forEach { item ->
             val converted = item.status == "converted_to_goal"
             CairnSunkenBox {
@@ -2332,13 +2725,30 @@ private fun ExplorationsHubSection(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                        Text("💡 ${item.title}", fontWeight = FontWeight.SemiBold, color = style.text)
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(CairnIcons.Lightbulb, contentDescription = null, tint = style.emberText, modifier = Modifier.size(16.dp))
+                            Text(item.title, fontWeight = FontWeight.SemiBold, color = style.text)
+                        }
                         if (item.motivation.isNotBlank()) {
                             Text(item.motivation, style = MaterialTheme.typography.labelSmall, color = style.text2)
                         }
                     }
                     if (converted) {
-                        CairnTagBadge(text = "✓ Goal", tint = style.ok, background = style.okSoft, border = style.ok.copy(alpha = 0.4f))
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(CairnIcons.Check, contentDescription = null, tint = style.ok, modifier = Modifier.size(14.dp))
+                            Text(
+                                text = "Goal",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontFamily = CairnMonoFamily,
+                                color = style.ok
+                            )
+                        }
                     } else {
                         CairnPrimaryButton(
                             onClick = { viewModel.convertExplorationToGoal(item.id) },
@@ -2347,6 +2757,47 @@ private fun ExplorationsHubSection(
                             Icon(CairnIcons.Zap, contentDescription = null, modifier = Modifier.size(14.dp))
                             Spacer(Modifier.width(4.dp))
                             Text("Make Goal", fontSize = 11.sp)
+                        }
+                    }
+                }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CairnSecondaryButton(
+                        onClick = {
+                            viewModel.openJournalWithLink(
+                                JournalEntityLink("exploration", item.id, item.title),
+                                JournalEntryType.STUDY_NOTE.id
+                            )
+                            onNavigate(SanctuaryRoute.REFLECT)
+                        },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                    ) { Text("Explore in Journal", style = MaterialTheme.typography.labelSmall) }
+                    CairnSecondaryButton(
+                        onClick = {
+                            viewModel.addLearnedItem(
+                                title = item.title,
+                                takeaway = item.motivation.ifBlank { item.description }.ifBlank { "Curiosity note captured from Exploration Hub." },
+                                pillarId = "learn",
+                                category = "Exploration",
+                                prompt = "What open question does '${item.title}' answer?",
+                                answer = item.description.ifBlank { item.motivation }
+                            )
+                        },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                    ) { Text("Save Insight", style = MaterialTheme.typography.labelSmall) }
+                    if (confirmDeleteExpId == item.id) {
+                        CairnSecondaryButton(
+                            onClick = {
+                                viewModel.deleteExploration(item.id)
+                                confirmDeleteExpId = null
+                            },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        ) { Text("Confirm Delete", color = style.danger, style = MaterialTheme.typography.labelSmall) }
+                    } else {
+                        IconButton(
+                            onClick = { confirmDeleteExpId = item.id },
+                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                        ) {
+                            Icon(CairnIcons.Trash2, contentDescription = "Delete ${item.title}", tint = style.danger, modifier = Modifier.size(18.dp))
                         }
                     }
                 }
@@ -2414,10 +2865,13 @@ private fun ExplorationsHubSection(
 }
 
 // === HUB 11: COMPOUNDING METRICS ===
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CompoundingHubSection(
     appState: AppState,
-    viewModel: SanctuaryViewModel
+    today: String,
+    viewModel: SanctuaryViewModel,
+    onNavigate: (SanctuaryRoute) -> Unit = {}
 ) {
     val style = LocalSanctuaryStyle.current
     var showAdd by remember { mutableStateOf(false) }
@@ -2427,6 +2881,18 @@ private fun CompoundingHubSection(
         actionLabel = "+ Metric",
         onAction = { showAdd = true }
     ) {
+        CairnSunkenBox(borderColor = style.ember.copy(alpha = 0.35f)) {
+            Text(
+                text = "CLEAR 1% COMPOUNDING & LALLY 66-DAY AUTOMATICITY",
+                style = CairnSectionKicker,
+                color = style.emberText
+            )
+            Text(
+                text = "+1%/day = 1.35x in 30d · 37.78x in 365d. Automaticity follows 1 - exp(-days / 22) across ~66 active days.",
+                style = MaterialTheme.typography.labelSmall,
+                color = style.text2
+            )
+        }
         val metrics = appState.compoundingMetrics.orEmpty()
         if (metrics.isEmpty()) {
             Text(
@@ -2435,8 +2901,10 @@ private fun CompoundingHubSection(
                 color = style.text2
             )
         }
+        var confirmDeleteMetricId by remember { mutableStateOf<String?>(null) }
         metrics.forEach { m ->
-            val pct = (m.currentValue / max(1.0, m.targetValue)).toFloat().coerceIn(0f, 1f)
+            val analytics = remember(m, today) { GrowthScienceEngine.computeCompoundingAnalytics(m, today) }
+            val pct = (analytics.progressPct / 100f).coerceIn(0f, 1f)
             val lineColor = style.ember
             val linePath = remember(m.id) { Path() }
             CairnSunkenBox {
@@ -2446,9 +2914,15 @@ private fun CompoundingHubSection(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                        Text("📈 ${m.goalId}", fontWeight = FontWeight.SemiBold, color = style.text)
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(CairnIcons.TrendingUp, contentDescription = null, tint = style.emberText, modifier = Modifier.size(16.dp))
+                            Text(m.goalId, fontWeight = FontWeight.SemiBold, color = style.text)
+                        }
                         Text(
-                            "${m.currentValue.roundToInt()} / ${m.targetValue.roundToInt()} ${m.unit}",
+                            "${m.currentValue.roundToInt()} / ${m.targetValue.roundToInt()} ${m.unit} (${analytics.progressPct}%)",
                             style = MaterialTheme.typography.labelSmall,
                             fontFamily = CairnMonoFamily,
                             color = style.text2
@@ -2465,6 +2939,12 @@ private fun CompoundingHubSection(
                         ) { Text("+5") }
                     }
                 }
+                Text(
+                    text = "Lally ${analytics.lallyAutomaticityPct}% (${analytics.lallyStageLabel}) · 7d ${analytics.velocity7dPerDay}/d · +30d ${analytics.projected30dValue.roundToInt()}${analytics.estimatedDaysToTarget?.let { " · ETA ~${it}d" } ?: ""}",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontFamily = CairnMonoFamily,
+                    color = style.emberText
+                )
                 LinearProgressIndicator(
                     progress = { pct },
                     color = style.ember,
@@ -2490,6 +2970,37 @@ private fun CompoundingHubSection(
                             drawCircle(color = lineColor, radius = 4f, center = Offset(x, y))
                         }
                         drawPath(path = linePath, color = lineColor, style = Stroke(width = 3f, cap = StrokeCap.Round))
+                    }
+                }
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    CairnSecondaryButton(
+                        onClick = {
+                            viewModel.openJournalWithLink(
+                                JournalEntityLink("goal", m.id, m.goalId),
+                                JournalEntryType.STUDY_NOTE.id
+                            )
+                            onNavigate(SanctuaryRoute.REFLECT)
+                        },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                    ) { Text("Reflect Trajectory", style = MaterialTheme.typography.labelSmall) }
+                    if (confirmDeleteMetricId == m.id) {
+                        CairnSecondaryButton(
+                            onClick = {
+                                viewModel.deleteCompoundingMetric(m.id)
+                                confirmDeleteMetricId = null
+                            },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        ) { Text("Confirm Delete", color = style.danger, style = MaterialTheme.typography.labelSmall) }
+                    } else {
+                        IconButton(
+                            onClick = { confirmDeleteMetricId = m.id },
+                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                        ) {
+                            Icon(CairnIcons.Trash2, contentDescription = "Delete ${m.goalId}", tint = style.danger, modifier = Modifier.size(18.dp))
+                        }
                     }
                 }
             }
@@ -2555,230 +3066,21 @@ private fun CompoundingHubSection(
     }
 }
 
-// === COMPANION MODALS: DIGITAL WELLBEING & IMPACT/RELATIONSHIPS ===
-@Composable
-private fun DigitalWellbeingModal(
-    appState: AppState,
-    onDismiss: () -> Unit,
-    onAddApp: (name: String, ceilingMinutes: Int, isRisk: Boolean) -> Unit,
-    onLogSession: (appName: String, durationMinutes: Int, isIntentional: Boolean) -> Unit
-) {
-    val style = LocalSanctuaryStyle.current
-    var appName by remember { mutableStateOf("") }
-    var ceilingStr by remember { mutableStateOf("30") }
-    var isRisk by remember { mutableStateOf(true) }
-    var minsStr by remember { mutableStateOf("15") }
-    var intentional by remember { mutableStateOf(false) }
-    var appError by remember { mutableStateOf<String?>(null) }
 
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = RoundedCornerShape(style.cardCorner),
-            color = style.surface,
-            border = BorderStroke(1.dp, style.lineStrong),
-            tonalElevation = 0.dp
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth().imePadding().padding(18.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text(
-                    "Digital Wellbeing Guardrails",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = style.text,
-                    modifier = Modifier.semantics { heading() }
-                )
-                OutlinedTextField(
-                    value = appName,
-                    onValueChange = {
-                        appName = it
-                        if (appError != null) appError = null
-                    },
-                    label = { Text("App Name (e.g. YouTube, Social)") },
-                    isError = appError != null,
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                if (appError != null) {
-                    Text(appError!!, color = style.danger, style = MaterialTheme.typography.labelSmall)
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(value = ceilingStr, onValueChange = { ceilingStr = it.filter(Char::isDigit) }, label = { Text("Ceiling (m)") }, singleLine = true, modifier = Modifier.weight(1f))
-                    OutlinedTextField(value = minsStr, onValueChange = { minsStr = it.filter(Char::isDigit) }, label = { Text("Session (m)") }, singleLine = true, modifier = Modifier.weight(1f))
-                }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) {
-                    Checkbox(
-                        checked = isRisk,
-                        onCheckedChange = { isRisk = it },
-                        colors = CheckboxDefaults.colors(checkedColor = style.primary, checkmarkColor = style.onPrimary, uncheckedColor = style.text2)
-                    )
-                    Text("Doomscroll Risk", style = MaterialTheme.typography.labelSmall, color = style.text)
-                    Checkbox(
-                        checked = intentional,
-                        onCheckedChange = { intentional = it },
-                        colors = CheckboxDefaults.colors(checkedColor = style.primary, checkmarkColor = style.onPrimary, uncheckedColor = style.text2)
-                    )
-                    Text("Intentional Use", style = MaterialTheme.typography.labelSmall, color = style.text)
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CairnSecondaryButton(
-                        onClick = {
-                            if (appName.isBlank()) {
-                                appError = "Enter an app name."
-                            } else {
-                                onAddApp(appName.trim(), ceilingStr.toIntOrNull() ?: 30, isRisk)
-                                appError = null
-                            }
-                        },
-                        modifier = Modifier.weight(1f)
-                    ) { Text("Track App") }
-                    CairnPrimaryButton(
-                        onClick = {
-                            if (appName.isBlank()) {
-                                appError = "Enter an app name."
-                            } else {
-                                onLogSession(appName.trim(), minsStr.toIntOrNull() ?: 15, intentional)
-                                appError = null
-                            }
-                        },
-                        modifier = Modifier.weight(1f)
-                    ) { Text("Log Session") }
-                }
-                HorizontalDivider(color = style.line)
-                appState.screenTimeApps.forEach { app ->
-                    val todayMins = appState.screenTimeSessions.filter { it.appName.equals(app.name, true) && it.date == DateTimeUtils.todayStr() }.sumOf { it.durationMinutes }
-                    Text(
-                        "• ${app.name}: ${todayMins}/${app.dailyCeilingMinutes}m today",
-                        style = MaterialTheme.typography.bodySmall,
-                        fontFamily = CairnMonoFamily,
-                        color = style.text2
-                    )
-                }
-                CairnSecondaryButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text("Close") }
-            }
-        }
-    }
+
+private fun iconForGrowthHub(hub: GrowthHub): ImageVector = when (hub) {
+    GrowthHub.DOMAINS -> CairnIcons.Globe
+    GrowthHub.SYSTEMS -> CairnIcons.SlidersHorizontal
+    GrowthHub.THINGS_LEARNED -> CairnIcons.Sparkles
+    GrowthHub.ROADMAP -> CairnIcons.Compass
+    GrowthHub.MINDMAP -> CairnIcons.Sprout
+    GrowthHub.BODY -> CairnIcons.Dumbbell
+    GrowthHub.STUDIO -> CairnIcons.Flame
+    GrowthHub.LAB -> CairnIcons.Target
+    GrowthHub.RECALL -> CairnIcons.Brain
+    GrowthHub.LIBRARY -> CairnIcons.BookOpen
+    GrowthHub.EXPLORATION -> CairnIcons.Lightbulb
+    GrowthHub.COMPOUNDING -> CairnIcons.TrendingUp
+    GrowthHub.VIRTUES -> CairnIcons.Scale
 }
 
-@Composable
-private fun ImpactAndRelationshipsModal(
-    appState: AppState,
-    onDismiss: () -> Unit,
-    onAddContact: (name: String, relType: String, cadenceDays: Int, channel: String) -> Unit,
-    onCheckIn: (contactId: String) -> Unit,
-    onLogDeed: (title: String, target: String) -> Unit
-) {
-    val style = LocalSanctuaryStyle.current
-    var contactName by remember { mutableStateOf("") }
-    var cadenceStr by remember { mutableStateOf("7") }
-    var deedTitle by remember { mutableStateOf("") }
-    var actionError by remember { mutableStateOf<String?>(null) }
-
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = RoundedCornerShape(style.cardCorner),
-            color = style.surface,
-            border = BorderStroke(1.dp, style.lineStrong),
-            tonalElevation = 0.dp
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth().imePadding().padding(18.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text(
-                    "Relationships & Daily Impact",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = style.text,
-                    modifier = Modifier.semantics { heading() }
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(
-                        value = deedTitle,
-                        onValueChange = {
-                            deedTitle = it
-                            if (actionError != null) actionError = null
-                        },
-                        label = { Text("Log Kindness / Good Deed") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                    CairnPrimaryButton(
-                        onClick = {
-                            if (deedTitle.isBlank()) {
-                                actionError = "Enter a good deed before logging."
-                            } else {
-                                onLogDeed(deedTitle.trim(), "community")
-                                deedTitle = ""
-                                actionError = null
-                            }
-                        }
-                    ) { Text("Log") }
-                }
-                HorizontalDivider(color = style.line)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(
-                        value = contactName,
-                        onValueChange = {
-                            contactName = it
-                            if (actionError != null) actionError = null
-                        },
-                        label = { Text("Add Contact") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                    OutlinedTextField(
-                        value = cadenceStr,
-                        onValueChange = { cadenceStr = it.filter(Char::isDigit) },
-                        label = { Text("Days") },
-                        singleLine = true,
-                        modifier = Modifier.width(68.dp)
-                    )
-                    CairnPrimaryButton(
-                        onClick = {
-                            if (contactName.isBlank()) {
-                                actionError = "Enter a contact name before adding."
-                            } else {
-                                onAddContact(contactName.trim(), "friend", cadenceStr.toIntOrNull() ?: 7, "call")
-                                contactName = ""
-                                actionError = null
-                            }
-                        }
-                    ) { Text("+") }
-                }
-                if (actionError != null) {
-                    Text(actionError!!, color = style.danger, style = MaterialTheme.typography.labelSmall)
-                }
-                appState.relationshipContacts.forEach { c ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                            Text("${c.avatarEmoji} ${c.name}", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall, color = style.text)
-                            Text(
-                                "Every ${c.targetCadenceDays}d • Last: ${c.lastCheckInDate.ifBlank { "Never" }}",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontFamily = CairnMonoFamily,
-                                color = style.text2
-                            )
-                        }
-                        CairnSecondaryButton(
-                            onClick = { onCheckIn(c.id) },
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                        ) {
-                            Text("Check In", fontSize = 11.sp)
-                        }
-                    }
-                }
-                CairnSecondaryButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text("Close") }
-            }
-        }
-    }
-}

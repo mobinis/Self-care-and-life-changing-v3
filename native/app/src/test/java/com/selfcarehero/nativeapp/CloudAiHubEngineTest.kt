@@ -27,6 +27,13 @@ class CloudAiHubEngineTest {
         assertTrue(CloudAiHubEngine.isSafeServerBaseUrl("http://10.0.2.2:3000"))
         assertFalse(CloudAiHubEngine.isSafeServerBaseUrl("http://169.254.169.254/latest"))
         assertFalse(CloudAiHubEngine.isSafeServerBaseUrl("https://169.254.169.254"))
+        assertFalse(CloudAiHubEngine.isSafeServerBaseUrl("https://10.0.0.1:8443"))
+        assertFalse(CloudAiHubEngine.isSafeServerBaseUrl("https://192.168.1.1:8443"))
+        assertFalse(CloudAiHubEngine.isSafeServerBaseUrl("https://172.16.0.1:8443"))
+        assertFalse(CloudAiHubEngine.isSafeServerBaseUrl("https://127.0.0.1:8443"))
+        assertFalse(CloudAiHubEngine.isSafeServerBaseUrl("https://localhost:8443"))
+        assertFalse(CloudAiHubEngine.isSafeServerBaseUrl("https://[::1]:8443"))
+        assertFalse(CloudAiHubEngine.isSafeServerBaseUrl("https://service.internal"))
         assertFalse(CloudAiHubEngine.isSafeServerBaseUrl("http://remote.example.com"))
         assertFalse(CloudAiHubEngine.isSafeServerBaseUrl("file:///etc/passwd"))
     }
@@ -110,11 +117,30 @@ class CloudAiHubEngineTest {
         val nextState = applied.nextState!!
         assertEquals("Refined Goal", nextState.connectedGoals.first().title)
 
-        val sessionWithUndo = CloudAiHubSessionState(undoStack = listOf(applied.undoSnapshot!!))
+        val initialProp = AgentToolProposal(
+            id = "prop_1",
+            toolName = "propose_goal_or_roadmap_adjustment",
+            status = "approved_applied",
+            undoSnapshotId = applied.undoSnapshot!!.id
+        )
+        val sessionWithUndo = CloudAiHubSessionState(
+            undoStack = listOf(applied.undoSnapshot!!),
+            proposals = listOf(initialProp)
+        )
         val (restored, nextSession, revertedState) = CloudAiHubEngine.undoLastGoalRoadmapChange(sessionWithUndo, nextState)
         assertTrue(restored)
         assertEquals("Base Goal", revertedState.connectedGoals.first().title)
         assertTrue(nextSession.undoStack.isEmpty())
+        assertEquals("undone", nextSession.proposals.first().status)
+    }
+
+    @Test
+    fun `default context share policy excludes goals, roadmap, habits and skills by default`() {
+        val policy = CloudContextSharePolicy()
+        assertTrue(policy.includeTodaySummary)
+        assertFalse(policy.includeGoalsAndRoadmap)
+        assertFalse(policy.includeHabitsAndSkills)
+        assertFalse(policy.includeTimeBlocks)
     }
 
     @Test
@@ -194,6 +220,30 @@ class CloudAiHubEngineTest {
         assertTrue(validErrs.joinToString("; "), validOk)
         assertNotNull(pair.second)
         assertTrue(pair.second!!.valid)
+
+        val complexNodes = buildJsonArray {
+            add(buildJsonObject {
+                put("nodeId", "n_list")
+                put("type", "record_list")
+                put("title", "Saved Checkins")
+                put("recordCollection", "checkins")
+            })
+            add(buildJsonObject {
+                put("nodeId", "n_timer")
+                put("type", "timer_countdown")
+                put("title", "Focus Breath")
+                put("durationMinutes", 10)
+            })
+        }
+        val (complexOk, complexErrs, complexPair) = CloudAiHubEngine.buildAndValidatePluginDraft(
+            pluginIdRaw = "org.cairn.calm.timer",
+            displayNameRaw = "Calm Timer & List",
+            descriptionRaw = "Timer and record list draft",
+            nodesArray = complexNodes
+        )
+        assertTrue(complexErrs.joinToString("; "), complexOk)
+        assertNotNull(complexPair.first)
+        assertTrue(complexPair.first!!.requestedCapabilities.contains("ui.action.complete"))
     }
 
     @Test

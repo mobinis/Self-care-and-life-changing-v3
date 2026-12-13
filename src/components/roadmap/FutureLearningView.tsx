@@ -20,6 +20,20 @@ import {
 import { soundManager } from '../../utils/soundHaptics';
 import { createSchedulePrefillFromRoadmapStep } from '../../utils/recordInterconnectionHelpers';
 
+function getReadableTagTextColor(hexColor: string): string {
+  const cleaned = (hexColor || '').replace('#', '');
+  if (cleaned.length !== 6 && cleaned.length !== 3) return '#FFFFFF';
+  const full = cleaned.length === 3
+    ? cleaned.split('').map(c => c + c).join('')
+    : cleaned;
+  const r = parseInt(full.slice(0, 2), 16);
+  const g = parseInt(full.slice(2, 4), 16);
+  const b = parseInt(full.slice(4, 6), 16);
+  if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return '#FFFFFF';
+  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return luminance > 0.58 ? '#111111' : '#FFFFFF';
+}
+
 export const FutureLearningView: React.FC = () => {
   const {
     state,
@@ -471,8 +485,8 @@ export const FutureLearningView: React.FC = () => {
                         return (
                           <span
                             key={tag.id}
-                            className="text-[10px] px-2 py-0.5 rounded-md font-semibold text-white flex items-center gap-1"
-                            style={{ backgroundColor: tag.color }}
+                            className="text-[10px] px-2 py-0.5 rounded-md font-semibold flex items-center gap-1"
+                            style={{ backgroundColor: tag.color, color: getReadableTagTextColor(tag.color) }}
                           >
                             #{tag.name}
                           </span>
@@ -1029,7 +1043,7 @@ export const FutureLearningView: React.FC = () => {
                           deleteRoadmapTag(tag.id);
                           setConfirmDeleteTagId(null);
                         }}
-                        className="min-h-[44px] px-2.5 rounded-xl bg-[var(--danger)] text-[var(--on-primary)] text-xs font-semibold"
+                        className="min-h-[44px] px-2.5 rounded-xl bg-[var(--danger)] text-[var(--on-danger)] text-xs font-semibold"
                       >
                         Confirm
                       </button>
@@ -1271,10 +1285,10 @@ const GoalEditorModal: React.FC<{
                     onClick={() => toggleTag(t.id)}
                     className={`min-h-[44px] text-[11px] px-3 py-1 rounded-lg font-semibold border transition-colors ${
                       isSelected
-                        ? 'text-white'
+                        ? ''
                         : 'bg-[var(--surface-sunken)] border-[var(--line)] text-[var(--text-2)]'
                     }`}
-                    style={isSelected ? { backgroundColor: t.color, borderColor: t.color } : {}}
+                    style={isSelected ? { backgroundColor: t.color, borderColor: t.color, color: getReadableTagTextColor(t.color) } : {}}
                   >
                     #{t.name}
                   </button>

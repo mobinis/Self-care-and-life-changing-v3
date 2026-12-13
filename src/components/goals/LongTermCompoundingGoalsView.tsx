@@ -11,8 +11,10 @@ import {
   Circle,
   Layers,
   BarChart3,
-  ArrowRight
+  ArrowRight,
+  PenLine
 } from 'lucide-react';
+import { computeCompoundingAnalytics } from '../../utils/growthScienceEngine';
 
 export const LongTermCompoundingGoalsView: React.FC = () => {
   const {
@@ -21,7 +23,8 @@ export const LongTermCompoundingGoalsView: React.FC = () => {
     awardXp,
     awardCoins,
     showToast,
-    addConnectedTask
+    addConnectedTask,
+    openJournalWithLink
   } = useApp();
 
   const goals = state.connectedGoals || [];
@@ -46,19 +49,15 @@ export const LongTermCompoundingGoalsView: React.FC = () => {
   const [newMilestoneTitle, setNewMilestoneTitle] = useState('');
   const [newMilestoneDate, setNewMilestoneDate] = useState(DateUtils.todayStr());
 
-  // Log Compounding Metric Progress
-  const handleLogProgress = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!activeMetricForLog) return;
-    const delta = parseFloat(deltaInput) || 0;
+  // Log Compounding Metric Progress (supports form or quick +1/+5 buttons)
+  const applyMetricDelta = (metric: CompoundingMetric, delta: number) => {
     if (delta <= 0) return;
-
     const today = DateUtils.todayStr();
-    const newCurrent = activeMetricForLog.currentValue + delta;
+    const newCurrent = metric.currentValue + delta;
 
     setState(prev => {
       const updatedMetrics = (prev.compoundingMetrics || []).map(m => {
-        if (m.id === activeMetricForLog.id) {
+        if (m.id === metric.id) {
           return {
             ...m,
             currentValue: newCurrent,
@@ -74,9 +73,17 @@ export const LongTermCompoundingGoalsView: React.FC = () => {
     });
 
     soundManager.playChime('success');
-    awardXp(Math.round(delta * 2), `Compounded progress in ${activeMetricForLog.unit}`);
+    awardXp(Math.max(5, Math.round(delta * 2)), `Compounded progress in ${metric.unit}`);
     awardCoins(1);
-    showToast(`Added +${delta} ${activeMetricForLog.unit} to compounding trajectory`);
+    showToast(`Added +${delta} ${metric.unit} to compounding trajectory`);
+  };
+
+  const handleLogProgress = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeMetricForLog) return;
+    const delta = parseFloat(deltaInput) || 0;
+    if (delta <= 0) return;
+    applyMetricDelta(activeMetricForLog, delta);
     setIsLogMetricOpen(false);
     setDeltaInput('');
     setLogNotes('');
@@ -189,12 +196,13 @@ export const LongTermCompoundingGoalsView: React.FC = () => {
           </div>
         </div>
 
-        {/* Goal Selector Dropdown */}
+        {/* Goal Selector & Journal Synergy */}
         {goals.length > 0 && (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <span className="text-xs text-[var(--text-2)] font-medium">Goal:</span>
             <select
-              value={selectedGoal?.id || ''}
+              aria-label="Select goal for compounding metrics"
+              value={selectedGoalId || goals[0]?.id || ''}
               onChange={e => setSelectedGoalId(e.target.value)}
               className="min-h-[44px] px-3 py-2 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-medium text-[var(--text)] focus:outline-none focus:border-[var(--line-strong)]"
             >
@@ -204,8 +212,31 @@ export const LongTermCompoundingGoalsView: React.FC = () => {
                 </option>
               ))}
             </select>
+            <button
+              type="button"
+              onClick={() => {
+                const target = goals.find(g => g.id === selectedGoalId) || goals[0];
+                if (!target) return;
+                openJournalWithLink(
+                  { targetType: 'goal', targetId: target.id, labelSnapshot: target.title },
+                  'review'
+                );
+              }}
+              className="min-h-[44px] px-3 py-2 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] hover:border-[var(--line-strong)] text-xs font-medium text-[var(--ember-text)] flex items-center gap-1.5"
+            >
+              <PenLine className="w-3.5 h-3.5" />
+              <span>Reflect Goal</span>
+            </button>
           </div>
         )}
+      </div>
+
+      {/* Clear 1% & Lally 66-Day Science Reference Strip */}
+      <div className="p-3.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[var(--text-2)] tabular-nums">
+        <span>
+          <strong className="text-[var(--text)]">Clear 1% Marginal Gains:</strong> (1.01)³⁰ = <strong className="text-[var(--ember-text)]">1.35x</strong>/mo · (1.01)³⁶⁵ = <strong className="text-[var(--ok)]">37.78x</strong>/yr
+        </span>
+        <span>Lally (2010): median habit automaticity asymptotes around day 66</span>
       </div>
 
       {/* Navigation Sub-Tabs */}
@@ -288,6 +319,15 @@ export const LongTermCompoundingGoalsView: React.FC = () => {
                 const range = Math.max(1, metric.targetValue - metric.baselineValue);
                 const currentRel = Math.max(0, metric.currentValue - metric.baselineValue);
                 const ratio = Math.min(100, Math.round((currentRel / range) * 100));
+                const analytics = computeCompoundingAnalytics(metric, DateUtils.todayStr());
+                const pts = analytics.sparklinePoints;
+                const polyPoints = pts
+                  .map((p, i) => {
+                    const x = pts.length <= 1 ? 100 : (i / (pts.length - 1)) * 100;
+                    const y = 32 - p.normalizedY * 26;
+                    return `${x.toFixed(1)},${y.toFixed(1)}`;
+                  })
+                  .join(' ');
 
                 return (
                   <div
@@ -321,30 +361,74 @@ export const LongTermCompoundingGoalsView: React.FC = () => {
                         />
                       </div>
 
-                      {/* Baseline vs Target */}
+                      {/* Baseline vs Target & Science Metrics */}
                       <div className="flex items-center justify-between text-xs text-[var(--text-2)] font-mono tabular-nums mt-1.5">
                         <span>Baseline: {metric.baselineValue}</span>
                         <span>Target: {metric.targetValue}</span>
                       </div>
+
+                      {/* Inline SVG Trajectory Sparkline + Lally Automaticity */}
+                      <div className="mt-3 p-2.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] flex flex-col gap-1.5">
+                        <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-[var(--text-2)]">
+                          <span>Lally 66d: <strong className="text-[var(--text)]">{analytics.lallyAutomaticityPct}%</strong> ({analytics.lallyStageLabel})</span>
+                          <span>7d pace: <strong className="text-[var(--ember-text)]">{analytics.velocity7dPerDay}/d</strong></span>
+                        </div>
+                        <svg viewBox="0 0 100 36" className="w-full h-9 overflow-visible" aria-hidden="true">
+                          <polyline
+                            fill="none"
+                            stroke="var(--ember)"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            points={polyPoints}
+                          />
+                        </svg>
+                        <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-[var(--text-2)]">
+                          <span>+30d proj: {analytics.projected30dValue} {metric.unit}</span>
+                          <span>
+                            {analytics.estimatedDaysToTarget === null
+                              ? 'Log daily to project ETA'
+                              : analytics.estimatedDaysToTarget === 0
+                                ? 'Target reached'
+                                : `ETA ~${analytics.estimatedDaysToTarget}d`}
+                          </span>
+                        </div>
+                      </div>
                     </div>
 
                     {/* Action Bar */}
-                    <div className="pt-3 border-t border-[var(--line)] flex items-center justify-between">
+                    <div className="pt-3 border-t border-[var(--line)] flex items-center justify-between gap-2 flex-wrap">
                       <span className="text-xs text-[var(--text-2)] font-mono tabular-nums">
-                        {(metric.cumulativeHistory || []).length} logs recorded
+                        {(metric.cumulativeHistory || []).length} logs · {analytics.activeDaysLogged} active days
                       </span>
 
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setActiveMetricForLog(metric);
-                          setIsLogMetricOpen(true);
-                        }}
-                        className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[var(--primary)] hover:opacity-90 text-[var(--on-primary)] font-medium text-xs flex items-center gap-1"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                        <span>Log Progress</span>
-                      </button>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => applyMetricDelta(metric, 1)}
+                          className="min-h-[44px] px-2.5 py-2 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] hover:border-[var(--line-strong)] font-mono text-xs font-medium text-[var(--text)] tabular-nums"
+                        >
+                          +1
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => applyMetricDelta(metric, 5)}
+                          className="min-h-[44px] px-2.5 py-2 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] hover:border-[var(--line-strong)] font-mono text-xs font-medium text-[var(--text)] tabular-nums"
+                        >
+                          +5
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveMetricForLog(metric);
+                            setIsLogMetricOpen(true);
+                          }}
+                          className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[var(--primary)] hover:opacity-90 text-[var(--on-primary)] font-medium text-xs flex items-center gap-1"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>Log</span>
+                        </button>
+                      </div>
                     </div>
                   </div>
                 );
@@ -406,8 +490,8 @@ export const LongTermCompoundingGoalsView: React.FC = () => {
                     </button>
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="text-[11px] font-mono tabular-nums font-medium px-2 py-0.5 rounded-lg bg-[var(--surface-sunken)] text-[var(--text-2)] border border-[var(--line)]">
-                          Level {idx + 1}
+                        <span className="text-xs font-mono tabular-nums font-medium text-[var(--ember-text)]">
+                          Level {idx + 1} ·
                         </span>
                         <h4 className={`text-xs font-medium ${milestone.completed ? 'line-through text-[var(--text-2)]' : 'text-[var(--text)]'}`}>
                           {milestone.title}
@@ -437,7 +521,7 @@ export const LongTermCompoundingGoalsView: React.FC = () => {
 
       {/* Log Progress Modal */}
       {isLogMetricOpen && activeMetricForLog && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--modal-backdrop)]">
           <div className="w-full max-w-sm rounded-2xl bg-[var(--surface-raised)] border border-[var(--line)] p-5 flex flex-col gap-4 text-[var(--text)]">
             <div>
               <h3 className="text-sm font-medium text-[var(--text)]">
@@ -499,7 +583,7 @@ export const LongTermCompoundingGoalsView: React.FC = () => {
 
       {/* New Compounding Metric Modal */}
       {isNewMetricOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--modal-backdrop)]">
           <div className="w-full max-w-sm rounded-2xl bg-[var(--surface-raised)] border border-[var(--line)] p-5 flex flex-col gap-4 text-[var(--text)]">
             <div>
               <h3 className="text-sm font-medium text-[var(--text)]">
@@ -566,7 +650,7 @@ export const LongTermCompoundingGoalsView: React.FC = () => {
 
       {/* New Milestone Modal */}
       {isNewMilestoneOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--modal-backdrop)]">
           <div className="w-full max-w-sm rounded-2xl bg-[var(--surface-raised)] border border-[var(--line)] p-5 flex flex-col gap-4 text-[var(--text)]">
             <div>
               <h3 className="text-sm font-medium text-[var(--text)]">

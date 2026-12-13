@@ -919,7 +919,7 @@ object LifeSystemEngine {
         }
         val cleanAction = system.standard.title.trim().ifBlank { system.minimum.title }
         return QuickCreateBlockInput(
-            title = "${system.icon} ${system.name}: $cleanAction".take(90),
+            title = "${system.name}: $cleanAction".take(90),
             date = targetDateStr,
             durationMinutes = durationMinutes.coerceIn(10, 180),
             placement = resolvedPlacement,

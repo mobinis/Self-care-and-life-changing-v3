@@ -30,6 +30,7 @@ import {
   buildCustomPlatformSpec,
   buildPreflightContextDiff,
   createDefaultCloudAiSession,
+  createFallbackProvidersCatalog,
   createProposalFromToolCall,
   getPlatformAuthGuidance,
   loadCloudAiSession,
@@ -61,50 +62,7 @@ interface CloudAiHubPanelProps {
   onNavigateTab?: (tab: string) => void;
 }
 
-const FALLBACK_CATALOG: CloudProvidersCatalog = {
-  checkedAtUtc: '',
-  serverProxyActive: true,
-  supportsGoogleAccountIdentity: true,
-  supportsLocalNoKeyEndpoints: true,
-  supportsSelfHostedAccountBridge: true,
-  supportsAddApiLater: true,
-  providers: [
-    {
-      id: 'google_gemini',
-      label: 'Google Gemini (Server Proxy)',
-      apiKeyEnvVar: 'GEMINI_API_KEY',
-      authModes: ['account_oauth_ready', 'server_env_key', 'self_hosted_bridge', 'add_api_later'],
-      noApiKeyHint:
-        'Google account login works without an API key. Add GEMINI_API_KEY later on server or register a local Account/OAuth bridge (http://127.0.0.1:8317/v1, NONE).',
-      accountLabel: 'Checking server status...',
-      configured: false,
-      status: 'not_configured',
-      statusDetail: 'Querying server /api/ai/providers...',
-      models: [
-        {
-          id: 'gemini-4-hydrogen',
-          providerId: 'google_gemini',
-          label: 'Gemini 4 Hydrogen',
-          supportsToolCalls: true,
-          supportsStructuredOutput: true,
-          contextWindow: 1000000,
-          costHint: 'Standard metered server key',
-          available: false,
-        },
-        {
-          id: 'gemini-3.5-flash-lite',
-          providerId: 'google_gemini',
-          label: 'Gemini 3.5 Flash Lite',
-          supportsToolCalls: true,
-          supportsStructuredOutput: true,
-          contextWindow: 1000000,
-          costHint: 'Low-latency lightweight tier',
-          available: false,
-        },
-      ],
-    },
-  ],
-};
+const FALLBACK_CATALOG: CloudProvidersCatalog = createFallbackProvidersCatalog();
 
 export const CloudAiHubPanel: React.FC<CloudAiHubPanelProps> = ({
   onSwitchToOfflineHelper,
@@ -164,8 +122,23 @@ export const CloudAiHubPanel: React.FC<CloudAiHubPanelProps> = ({
     saveCloudAiSession(session);
   }, [session]);
 
+  const prevThreadCountRef = useRef<{ messages: number; proposals: number }>({
+    messages: session.messages.length,
+    proposals: session.proposals.length,
+  });
+
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const prev = prevThreadCountRef.current;
+    if (
+      session.messages.length > prev.messages ||
+      session.proposals.length > prev.proposals
+    ) {
+      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
+    prevThreadCountRef.current = {
+      messages: session.messages.length,
+      proposals: session.proposals.length,
+    };
   }, [session.messages.length, session.proposals.length]);
 
   const fetchProvidersCatalog = async () => {
@@ -515,6 +488,7 @@ export const CloudAiHubPanel: React.FC<CloudAiHubPanelProps> = ({
   };
 
   const handleApproveProposal = (proposal: AgentToolProposal) => {
+    if (proposal.status !== 'pending_approval') return;
     soundManager.playChime('success');
     if (proposal.toolName === 'propose_goal_or_roadmap_adjustment') {
       const res = applyGoalAdjustmentProposal(proposal, state);
@@ -1050,7 +1024,7 @@ export const CloudAiHubPanel: React.FC<CloudAiHubPanelProps> = ({
                             prev.selectedProviderId === cp.id ? 'gemini-4-hydrogen' : prev.selectedModelId,
                         }))
                       }
-                      className="min-h-[36px] px-2.5 py-1 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-[11px] text-[var(--text)] flex items-center gap-1"
+                      className="min-h-[44px] px-2.5 py-1 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-[11px] text-[var(--text)] flex items-center gap-1"
                     >
                       <span>Remove {cp.label}</span>
                       <X className="w-3 h-3" />
@@ -1068,7 +1042,7 @@ export const CloudAiHubPanel: React.FC<CloudAiHubPanelProps> = ({
                           ),
                         }))
                       }
-                      className="min-h-[36px] px-2.5 py-1 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-[11px] text-[var(--text)] flex items-center gap-1"
+                      className="min-h-[44px] px-2.5 py-1 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-[11px] text-[var(--text)] flex items-center gap-1"
                     >
                       <span>Remove model {cm.id}</span>
                       <X className="w-3 h-3" />

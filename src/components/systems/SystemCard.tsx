@@ -50,7 +50,7 @@ export const SystemCard: React.FC<SystemCardProps> = ({
       actionLevel: (system.stretch ? 'stretch' : 'standard') as SystemLevel,
       actionIcon: CheckCircle2,
       buttonStyle: system.stretch
-        ? 'bg-[var(--ember)] hover:opacity-90 text-white'
+        ? 'bg-[var(--ember)] hover:opacity-90 text-[var(--on-ember)]'
         : 'bg-[var(--surface-sunken)] text-[var(--text-2)] border border-[var(--line)] cursor-default',
     },
     stretch_available: {
@@ -59,7 +59,7 @@ export const SystemCard: React.FC<SystemCardProps> = ({
       actionLabel: 'Do stretch',
       actionLevel: 'stretch' as SystemLevel,
       actionIcon: Flame,
-      buttonStyle: 'bg-[var(--ember)] hover:opacity-90 text-white',
+      buttonStyle: 'bg-[var(--ember)] hover:opacity-90 text-[var(--on-ember)]',
     },
     recovery_available: {
       label: 'Recovery available',

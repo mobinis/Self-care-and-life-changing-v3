@@ -34,49 +34,49 @@ const REASONS: Array<{
   {
     id: 'low_energy',
     label: 'Low Energy',
-    icon: <BatteryCharging className="w-4 h-4 text-amber-400" />,
+    icon: <BatteryCharging className="w-4 h-4 text-[var(--warn)]" />,
     desc: 'Depleted physical or mental battery'
   },
   {
     id: 'hormonal_shift',
     label: 'Hormonal / Bodily Shift',
-    icon: <Waves className="w-4 h-4 text-purple-400" />,
+    icon: <Waves className="w-4 h-4 text-[var(--cat-learn)]" />,
     desc: 'Cycle phase, circadian lull, somatic fatigue'
   },
   {
     id: 'unexpected_emergency',
     label: 'Unexpected Priority',
-    icon: <AlertCircle className="w-4 h-4 text-rose-400" />,
+    icon: <AlertCircle className="w-4 h-4 text-[var(--danger)]" />,
     desc: 'Urgent external demand intervened'
   },
   {
     id: 'environment_distraction',
     label: 'Environment Distraction',
-    icon: <Smartphone className="w-4 h-4 text-blue-400" />,
+    icon: <Smartphone className="w-4 h-4 text-[var(--cat-mind)]" />,
     desc: 'Noise, notifications, or disrupted space'
   },
   {
     id: 'overwhelmed',
     label: 'Feeling Overwhelmed',
-    icon: <CloudRain className="w-4 h-4 text-indigo-400" />,
+    icon: <CloudRain className="w-4 h-4 text-[var(--cat-work)]" />,
     desc: 'Cognitive overload or emotional weight'
   },
   {
     id: 'forgot',
     label: 'Simply Forgot',
-    icon: <BrainCircuit className="w-4 h-4 text-emerald-400" />,
+    icon: <BrainCircuit className="w-4 h-4 text-[var(--ok)]" />,
     desc: 'Missed prompt or anchor cue'
   },
   {
     id: 'muscle_memory_autopilot',
     label: 'Autopilot / Routine Slip',
-    icon: <Repeat className="w-4 h-4 text-teal-400" />,
+    icon: <Repeat className="w-4 h-4 text-[var(--cat-body)]" />,
     desc: 'Slipped into old default behaviors'
   },
   {
     id: 'other',
     label: 'Other Circumstance',
-    icon: <FileQuestion className="w-4 h-4 text-zinc-400" />,
+    icon: <FileQuestion className="w-4 h-4 text-[var(--text-2)]" />,
     desc: 'Unique context or emergent reason'
   }
 ];

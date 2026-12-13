@@ -486,7 +486,7 @@ export const WorkoutHubView: React.FC = () => {
                               deleteWorkoutTemplate(tpl.id);
                               setConfirmDeleteTemplateId(null);
                             }}
-                            className="min-h-[44px] px-2.5 rounded-lg bg-[var(--danger)] text-white text-xs font-semibold"
+                            className="min-h-[44px] px-2.5 rounded-lg bg-[var(--danger)] text-[var(--on-danger)] text-xs font-semibold"
                           >
                             Confirm
                           </button>
@@ -736,7 +736,7 @@ export const WorkoutHubView: React.FC = () => {
                               deleteWorkoutSession(session.id);
                               setConfirmDeleteSessionId(null);
                             }}
-                            className="min-h-[44px] px-2.5 rounded-lg bg-[var(--danger)] text-white text-xs font-semibold"
+                            className="min-h-[44px] px-2.5 rounded-lg bg-[var(--danger)] text-[var(--on-danger)] text-xs font-semibold"
                           >
                             Confirm
                           </button>

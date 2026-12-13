@@ -686,7 +686,7 @@ export const TimeReviewPanel: React.FC<TimeReviewPanelProps> = ({
                               setConfirmDeleteLogId(null);
                               onDeleteUnplannedLog(log.id);
                             }}
-                            className="min-h-[44px] px-2.5 py-1.5 rounded-lg bg-[var(--danger)] text-white text-xs font-semibold"
+                            className="min-h-[44px] px-2.5 py-1.5 rounded-lg bg-[var(--danger)] text-[var(--on-danger)] text-xs font-semibold"
                           >
                             Confirm
                           </button>

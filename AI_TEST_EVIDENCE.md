@@ -59,3 +59,56 @@ Last Audited: 2026-12-12 UTC (Exhaustive Audit Sections 0–20 + Post-Fix Verifi
 | `playwright-cli` Chromium Headless | Desktop (1440x900) & Mobile (390x844) | **`PASS`** | `.playwright-cli/cloud-ai-hub-*.png`, `0` console errors, `0px` horizontal overflow |
 | Full Architecture & Audit Report | Section 14 Complete Report | **`CONFIRMED`** | `/docs/SECTION_14_CLOUD_AI_HUB_REPORT_2026-12-12.md` |
 | Physical Samsung Galaxy M31s QA | Hardware testing | **`BLOCKED`** | Physical device & adb absent |
+
+---
+
+## 6. Verified Checks — Bug, Contrast & Visual Parity Sweep (`2026-12-13 UTC`)
+
+| Command / Check | Scope | Result | Evidence / Notes |
+|---|---|---|---|
+| `npm run verify:alarm-lock` | 7 protected Web alarm/bridge/media files | **`PASS` (`7 / 7`)** | Exact baseline SHA-256 matched (exit `0`) |
+| `npx tsc --noEmit` & `lint_applet` | Full Web TypeScript typecheck | **`PASS` (`0` errors)** | Verified after final edit |
+| `npm test` | Full Web Node test suite (`tests/*.test.ts`) | **`PASS` (`416 / 416`)** | `51` suites, `0` failed |
+| `npx tsx --test tests/audit/expensive-device-reality-audit.test.ts` | Device Reality & Asset Hygiene Audit | **`PASS` (`23 / 23`)** | Verified clean after deleting duplicate nested folder & stale ~17.8MB zip bloat |
+| `npx tsx --test tests/audit/kotlin-parity-and-contract.test.ts` | Native Kotlin lexical balance & parity audit | **`PASS` (`5 / 5`)** | Verified on disk; Native Gradle compilation runs in `.github/workflows/native.yml` |
+| `compile_applet` | Production TypeScript + Vite PWA build | **`PASS`** | Verified after final edit |
+| `playwright-cli` Chromium Live UI Audit | Desktop `1440x900` Light/Dark & Mobile `390x844` Dark | **`PASS`** | Verified `0` console/page errors, `0px` overflow, Cloud AI Hub `scrollTop: 0`, condition bar wrap, Builder header, and Ink & Ember contrast/zero-pill parity; temp `.playwright-cli/` removed |
+
+---
+
+## 7. Verified Checks — Science-Backed Hubs, Franklin Virtues Dedicated Hub & Cross-Hub Synergy (`2026-12-13 UTC`)
+
+| Command / Check | Scope | Result | Evidence / Notes |
+|---|---|---|---|
+| `npm run verify:alarm-lock` | 7 protected Web alarm/bridge/media files | **`PASS` (`7 / 7`)** | Exact baseline SHA-256 matched (exit `0`) |
+| `npx tsc --noEmit` & `lint_applet` | Full Web TypeScript typecheck | **`PASS` (`0` errors)** | Verified after final edit |
+| `npm test` | Full suite (`tests/*.test.ts` + `tests/audit/*.test.ts`) | **`PASS` (`452 / 452`)** | `56` suites, `0` failed (includes `hubs-science-virtues-synergy`, Kotlin parity & device reality audits) |
+| Native Compose UI Token Scan | `native/.../ui/` outside `ui/theme/` | **`PASS` (`CLEAN`)** | Zero raw `Color.White`, `Color.Black`, `Color(0x`, `FontWeight.Black`, or emoji card prefixes |
+| `playwright-cli` Chromium Headless (3 passes) | Desktop `1440x900` Light + Mobile `390x844` Dark | **`PASS`** | Verified vector icons replacing emojis, Franklin Virtues (+5/+15 XP, 7-day Matrix), Journal `#virtues` link prefill, Reflect sync (`1/13`), Synergy card, Library `Extract Lesson` & PQ4R, toast clearance above bottom nav, `0` console errors, `0px` mobile overflow; `.playwright-cli/` removed |
+
+---
+
+## 8. Verified Checks — Native Code Cleanup, Entity Relation Cascades & Modularization (`2026-12-13 UTC`)
+
+| Command / Check | Scope | Result | Evidence / Notes |
+|---|---|---|---|
+| `npm run verify:alarm-lock` | 7 protected Web alarm/bridge/media files | **`PASS` (`7 / 7`)** | Exact baseline SHA-256 matched (exit `0`) |
+| `npx tsc --noEmit` | Full Web TypeScript typecheck | **`PASS` (`0` errors)** | Clean exit `0` |
+| `npm test` | Full suite (`tests/*.test.ts` + `tests/audit/*.test.ts`) | **`PASS` (`453 / 453`)** | `56` suites, `0` failed, `0` skipped |
+| `npx --yes tsx --test tests/audit/kotlin-parity-and-contract.test.ts` | Kotlin lexical balance, token hygiene, `CairnIcons` parity, dead-code removal & cascade contracts | **`PASS` (`6 / 6`)** | Verifies `EntityRelationEngine`, `EntityRelationIntegrityTest.kt`, `SanctuaryViewModel` `Mutex`, `PluginEditorDialogs.kt`, `GrowthVirtuesAndModals.kt`, zero unsafe UI `LocalDate.parse`, and `0` missing `CairnIcons.*` refs |
+| Native `testDebugUnitTest` & `assembleDebug` | Kotlin/Compose compile + `EntityRelationIntegrityTest` JUnit suite | **`DELEGATED_TO_CI`** | JDK / Android SDK / Gradle absent in container per environment constraints; executed by `.github/workflows/native.yml` |
+
+---
+
+## 9. Verified Checks — Full-Codebase Audit, 1,450 Quality Check Catalog & Defect Repairs (`2026-12-13 UTC`)
+
+| Command / Check | Scope | Result | Evidence / Notes |
+|---|---|---|---|
+| `npm run verify:alarm-lock` | 7 protected Web alarm/bridge/media files | **`PASS` (`7 / 7`)** | Exact baseline SHA-256 matched (exit `0`) |
+| `npx tsc --noEmit` | Full Web TypeScript typecheck | **`PASS` (`0` errors)** | Zero compilation errors across `src/` & `tests/` |
+| `npm test` | Full Node test runner suite (`tests/**/*.test.ts`) | **`PASS` (`461 / 461`)** | `57` suites, `0` failed, `0` skipped |
+| `node scripts/validate-quality-catalog.mjs` | Automated Quality Catalog Schema & Uniqueness Validator | **`PASS` (`1,450 / 1,450`)** | 10 modular files in `docs/quality/catalog/`, all 17 fields strictly populated, >= 1,200 check mandate satisfied |
+| `npx tsx --test tests/quality-catalog.test.ts` | Quality Catalog Invariants Assertion Suite | **`PASS` (`1 / 1`)** | Confirms >= 1,200 checks, > 1,000 PASS, honest BLOCKED/NOT RUN/FAIL breakdowns |
+| `npx tsx --test tests/audit/quality-fixes-regression.test.ts` | Defect Repair & Security Regression Suite | **`PASS` (`6 / 6`)** | Verifies live AI Gateway HTTP server, SSRF rejection, URL scheme sanitization, fallback catalog, and DeterministicRuleDistiller |
+
+

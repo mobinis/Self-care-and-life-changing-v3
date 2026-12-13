@@ -175,6 +175,9 @@ object JournalHubEngine {
             "book" -> state.bookResources.firstOrNull { it.id == link.targetId }?.title
             "video" -> state.videoResources.firstOrNull { it.id == link.targetId }?.title
             "timeblock" -> state.timeBlocks.orEmpty().firstOrNull { it.id == link.targetId }?.title
+            "exploration" -> state.explorationItems.orEmpty().firstOrNull { it.id == link.targetId }?.title
+            "lesson" -> state.learnedItems.orEmpty().firstOrNull { it.id == link.targetId }?.title
+            "virtue" -> VirtueEngine.FRANKLIN_VIRTUES.firstOrNull { it.key == link.targetId }?.name
             else -> null
         }
         return if (!liveLabel.isNullOrBlank()) {

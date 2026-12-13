@@ -222,6 +222,11 @@ object TodayNavigationEngine {
                 "Cumulative progress curves",
                 NavDestinationRecord("growth", "domains")
             )
+            "virtues" -> Triple(
+                "Franklin Virtues",
+                "13-week focus virtue, golden mean & weekly matrix",
+                NavDestinationRecord("growth", "domains")
+            )
             else -> Triple(
                 "Growth",
                 "Repeatable systems, skills & recall",

@@ -579,8 +579,24 @@ fun InsightsScreen(
                         } else {
                             activeSystems.take(4).forEach { sys ->
                                 CairnSunkenBox(contentPadding = PaddingValues(10.dp)) {
-                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                        Text("${sys.icon.ifBlank { "🪨" }} ${sys.name}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = style.text)
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Row(
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Icon(
+                                                imageVector = CairnIcons.forEmojiOrKey(sys.icon),
+                                                contentDescription = null,
+                                                tint = style.emberText,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Text(sys.name, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = style.text)
+                                        }
                                         Text(sys.status.uppercase(), style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily), color = style.emberText)
                                     }
                                 }

@@ -678,9 +678,9 @@ export const VisualAnalyticsView: React.FC = () => {
 
                   const heatStyles: Record<number, string> = {
                     0: 'bg-[var(--heat-0)] border-[var(--line)]',
-                    1: 'bg-[var(--heat-1)] text-white border-transparent',
-                    2: 'bg-[var(--heat-2)] text-white border-transparent',
-                    3: 'bg-[var(--heat-3)] text-white border-transparent',
+                    1: 'bg-[var(--heat-1)] border-transparent',
+                    2: 'bg-[var(--heat-2)] border-transparent',
+                    3: 'bg-[var(--heat-3)] border-transparent',
                     4: 'bg-[var(--heat-4)] text-[var(--on-primary)] border-transparent',
                   };
 

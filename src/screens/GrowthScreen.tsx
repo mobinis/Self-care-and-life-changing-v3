@@ -36,14 +36,23 @@ import {
   TrendingUp,
   Flame,
   Coins,
-  Film
+  Film,
+  Scale,
+  PenLine,
+  ArrowRight
 } from 'lucide-react';
 import { NodeItem } from '../types';
 import { PillarBalanceRadarChart } from '../components/analytics/PillarBalanceRadarChart';
+import { VirtueLedgerCard } from '../components/habits/VirtueLedgerCard';
 import { soundManager } from '../utils/soundHaptics';
 import { DateUtils } from '../utils/dateUtils';
 import { EntityIcon } from '../components/common/EntityIcon';
 import { IsolatedPluginSlotSection } from '../components/plugins/IsolatedPluginSlotSection';
+import {
+  computeGrowthEcosystemSynergy,
+  computeLibraryScience,
+} from '../utils/growthScienceEngine';
+import { loadAllVideoProgress } from '../utils/videoProgressStore';
 
 export type GrowthCategory =
   | 'systems'
@@ -51,6 +60,7 @@ export type GrowthCategory =
   | 'things_learned'
   | 'roadmap'
   | 'mindmap'
+  | 'virtues'
   | 'body'
   | 'studio'
   | 'lab'
@@ -71,6 +81,7 @@ const GROWTH_CATEGORIES: GrowthCategoryItem[] = [
   { id: 'things_learned', name: 'Things I Learned', Icon: Gem },
   { id: 'roadmap', name: 'Roadmap', Icon: Compass },
   { id: 'mindmap', name: 'Mind Map', Icon: Network },
+  { id: 'virtues', name: 'Franklin Virtues', Icon: Scale },
   { id: 'body', name: 'Calisthenics', Icon: Dumbbell },
   { id: 'studio', name: 'Transformation', Icon: Flame },
   { id: 'lab', name: 'Progression Lab', Icon: Target },
@@ -81,12 +92,13 @@ const GROWTH_CATEGORIES: GrowthCategoryItem[] = [
 ];
 
 export const GrowthScreen: React.FC = () => {
-  const { state, activeTab, addSkillNode, deleteSkillNode, toggleHabit, showToast } = useApp();
+  const { state, activeTab, setActiveTab, addSkillNode, deleteSkillNode, toggleHabit, showToast } = useApp();
 
-  // Systems first, all 11 Specialized Hubs Preserved
+  // Systems first, all 12 Specialized Hubs Preserved
   const [selectedCategory, setSelectedCategory] = useState<GrowthCategory>(() => {
     if ((activeTab as string) === 'systems') return 'systems';
     if ((activeTab as string) === 'mindmap') return 'mindmap';
+    if ((activeTab as string) === 'virtues') return 'virtues';
     if ((activeTab as string) === 'things_learned') return 'things_learned';
     if ((activeTab as string) === 'roadmap') return 'roadmap';
     if (activeTab === 'studio') return 'studio';
@@ -101,6 +113,8 @@ export const GrowthScreen: React.FC = () => {
       setSelectedCategory('systems');
     } else if ((activeTab as string) === 'mindmap') {
       setSelectedCategory('mindmap');
+    } else if ((activeTab as string) === 'virtues') {
+      setSelectedCategory('virtues');
     } else if ((activeTab as string) === 'things_learned') {
       setSelectedCategory('things_learned');
     } else if ((activeTab as string) === 'roadmap') {
@@ -143,12 +157,32 @@ export const GrowthScreen: React.FC = () => {
   const rootPillars = state.nodes.filter(n => n.p === '0');
   const activePractices = state.nodes.filter(n => n.p !== '0' && !n.isArchived);
 
-  const isCheckedToday = (id: string) => {
-    const today = DateUtils.todayStr();
-    return state.ev.some(e => e.n === id && e.d === today);
-  };
+  const todayStr = DateUtils.todayStr();
+  const isCheckedToday = (id: string) => state.ev.some(e => e.n === id && e.d === todayStr);
   const doneTodayCount = activePractices.filter(n => isCheckedToday(n.id)).length;
   const activeSystemsCount = (state.systems || []).filter(s => s.status === 'active').length;
+
+  const synergy = computeGrowthEcosystemSynergy({
+    todayStr,
+    virtueRecords: state.virtueRecords,
+    journalCountToday: (state.jr || []).filter(j => j.d === todayStr).length,
+    learnedItems: state.learnedItems || [],
+    compoundingMetrics: state.compoundingMetrics || [],
+    explorationItems: state.explorationItems || [],
+    transformationCycles: state.transformationCycles || [],
+  });
+
+  const completedVideoIds = new Set(
+    Object.entries(loadAllVideoProgress())
+      .filter(([, rec]) => Boolean(rec?.completed))
+      .map(([id]) => id)
+  );
+  const libraryScience = computeLibraryScience(
+    state.bookResources || [],
+    state.videoResources || [],
+    state.readingSessions || [],
+    completedVideoIds
+  );
 
   const handleAddChildSkill = () => {
     if (!selectedSkillForAction || !childName.trim()) return;
@@ -195,7 +229,7 @@ export const GrowthScreen: React.FC = () => {
             }}
             className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] hover:border-[var(--line-strong)] text-xs font-medium text-[var(--text)] flex items-center gap-1.5 transition-colors"
           >
-            <span>{selectedCategory === 'systems' ? 'Specialist Hubs (11)' : 'Back to Systems'}</span>
+            <span>{selectedCategory === 'systems' ? 'Specialist Hubs (12)' : 'Back to Systems'}</span>
           </button>
         </div>
 
@@ -238,6 +272,52 @@ export const GrowthScreen: React.FC = () => {
       {selectedCategory === 'systems' && (
         <>
           <SystemsOverviewView />
+          {/* Cross-Hub Science & Synergy Strip */}
+          <div className="p-3.5 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex flex-col gap-2.5">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="text-xs font-semibold text-[var(--text)]">
+                Cross-Hub Ecosystem Synergy
+              </span>
+              <span className="text-xs font-mono tabular-nums text-[var(--text-2)]">
+                Virtues {synergy.virtuesUpheldToday}/13 ({synergy.virtueWeeklyAdherencePct}% 7d) · Retention {synergy.retentionIndexPct}% · Compounding {synergy.avgCompoundingProgressPct}%
+              </span>
+            </div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <button
+                type="button"
+                onClick={() => setSelectedCategory('virtues')}
+                className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] hover:border-[var(--line-strong)] text-xs font-medium text-[var(--text)] flex items-center gap-1.5"
+              >
+                <Scale className="w-3.5 h-3.5 text-[var(--ember-text)]" />
+                <span>Franklin Virtues</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedCategory('things_learned')}
+                className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] hover:border-[var(--line-strong)] text-xs font-medium text-[var(--text)] flex items-center gap-1.5 tabular-nums"
+              >
+                <Gem className="w-3.5 h-3.5 text-[var(--ok)]" />
+                <span>Things I Learned ({synergy.dueRecallCount} due)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedCategory('compounding')}
+                className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] hover:border-[var(--line-strong)] text-xs font-medium text-[var(--text)] flex items-center gap-1.5"
+              >
+                <TrendingUp className="w-3.5 h-3.5 text-[var(--ember-text)]" />
+                <span>Compounding</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('reflect')}
+                className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] hover:border-[var(--line-strong)] text-xs font-medium text-[var(--text)] flex items-center gap-1.5"
+              >
+                <PenLine className="w-3.5 h-3.5 text-[var(--ember-text)]" />
+                <span>Journal Hub ({synergy.journalCountToday} today)</span>
+                <ArrowRight className="w-3 h-3 text-[var(--text-2)]" />
+              </button>
+            </div>
+          </div>
           <IsolatedPluginSlotSection slotId="systems.specialist_hub" />
         </>
       )}
@@ -262,14 +342,15 @@ export const GrowthScreen: React.FC = () => {
               </div>
             </div>
 
-            <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap tabular-nums">
-              <span className="text-xs font-medium text-[var(--ember-text)] px-3 py-1.5 rounded-lg bg-[var(--ember-soft)] border border-[var(--line)] inline-flex items-center gap-1.5">
+            <div className="flex items-center gap-3 self-start sm:self-auto flex-wrap text-xs font-mono tabular-nums text-[var(--text-2)]">
+              <span className="font-medium text-[var(--ember-text)] inline-flex items-center gap-1">
                 <Flame className="w-3.5 h-3.5 stroke-[1.75]" />
-                <span>{state.dailyThreeStreak.cur}d active</span>
+                <span>{state.dailyThreeStreak.cur}d streak</span>
               </span>
-              <span className="text-xs font-medium text-[var(--text)] px-3 py-1.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] inline-flex items-center gap-1.5">
+              <span aria-hidden="true">·</span>
+              <span className="font-medium text-[var(--text)] inline-flex items-center gap-1">
                 <Coins className="w-3.5 h-3.5 stroke-[1.75] text-[var(--text-2)]" />
-                <span>{state.coins}</span>
+                <span>{state.coins} coins</span>
               </span>
             </div>
           </div>
@@ -386,12 +467,12 @@ export const GrowthScreen: React.FC = () => {
                             {pillar.n}
                           </h3>
                           {pillar.isCustom && (
-                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-[var(--ember-soft)] text-[var(--ember-text)] font-medium">
-                              Custom
+                            <span className="text-xs text-[var(--ember-text)] font-medium">
+                              · Custom
                             </span>
                           )}
-                          <span className="text-[11px] px-2 py-0.5 rounded bg-[var(--surface-sunken)] text-[var(--text-2)] font-mono tabular-nums">
-                            {subNodes.length} items
+                          <span className="text-xs text-[var(--text-2)] font-mono tabular-nums">
+                            · {subNodes.length} items
                           </span>
                         </div>
 
@@ -433,8 +514,8 @@ export const GrowthScreen: React.FC = () => {
                             <div className="flex items-center gap-2 min-w-0">
                               <EntityIcon icon={node.e} sizeClass="w-5 h-5" textClass="text-sm" />
                               <span className="text-xs font-medium text-[var(--text)] truncate">{node.n}</span>
-                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-[var(--surface)] border border-[var(--line)] text-[var(--text-2)]">
-                                {node.nature}
+                              <span className="text-[11px] text-[var(--text-2)]">
+                                · {node.nature}
                               </span>
                             </div>
                             <button
@@ -484,6 +565,7 @@ export const GrowthScreen: React.FC = () => {
         </div>
       )}
 
+      {selectedCategory === 'virtues' && <VirtueLedgerCard />}
       {selectedCategory === 'roadmap' && <FutureLearningView />}
       {selectedCategory === 'body' && <WorkoutHubView />}
       {selectedCategory === 'studio' && <TransformationStudioView />}
@@ -492,6 +574,26 @@ export const GrowthScreen: React.FC = () => {
 
       {selectedCategory === 'library' && (
         <div className="flex flex-col gap-3">
+          {/* PQ4R & Paivio Dual-Coding Synthesis Banner */}
+          <div className="p-3.5 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <div className="text-xs font-semibold text-[var(--text)]">
+                PQ4R Study &amp; Dual-Coding Summary (Paivio 1971)
+              </div>
+              <p className="text-[11px] text-[var(--text-2)] tabular-nums mt-0.5">
+                {libraryScience.booksCompleted}/{libraryScience.totalBooks} books completed · {libraryScience.totalPagesRead} pages ({libraryScience.avgBookCompletionPct}% avg) · {libraryScience.videosCompleted}/{libraryScience.totalVideos} videos · {libraryScience.totalReadingMinutes}m deep reading · {libraryScience.dualCodingActive ? 'Dual-coding active' : 'Pair reading with video notes'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSelectedCategory('things_learned')}
+              className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] hover:border-[var(--line-strong)] text-xs font-medium text-[var(--ember-text)] flex items-center gap-1.5 shrink-0"
+            >
+              <Gem className="w-3.5 h-3.5" />
+              <span>Things I Learned</span>
+            </button>
+          </div>
+
           <div className="flex items-center gap-2 p-2 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex-wrap">
             <button
               type="button"
@@ -533,7 +635,7 @@ export const GrowthScreen: React.FC = () => {
 
       {/* CONTEXTUAL ACTION BOTTOM SHEET FOR SKILLS */}
       {selectedSkillForAction && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[var(--modal-backdrop)]">
           <div
             className="absolute inset-0"
             onClick={() => {
@@ -627,7 +729,7 @@ export const GrowthScreen: React.FC = () => {
                           setConfirmDeleteSkillId(null);
                           setSelectedSkillForAction(null);
                         }}
-                        className="min-h-[44px] flex-1 px-3 rounded-lg bg-[var(--danger)] text-white text-xs font-medium"
+                        className="min-h-[44px] flex-1 px-3 rounded-lg bg-[var(--danger)] text-[var(--on-danger)] text-xs font-medium"
                       >
                         Confirm delete
                       </button>

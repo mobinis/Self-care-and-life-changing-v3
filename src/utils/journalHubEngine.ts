@@ -1,5 +1,6 @@
 import type { AppState, JournalEntry } from '../types';
 import { computeDeterministicChecksum } from './backupRestore';
+import { FRANKLIN_VIRTUES } from './virtueEngine';
 
 export interface JournalStorageLike {
   getItem(key: string): string | null;
@@ -26,7 +27,11 @@ export type JournalLinkTargetType =
   | 'timeblock'
   | 'book'
   | 'video'
-  | 'checkin';
+  | 'checkin'
+  | 'domain'
+  | 'virtue'
+  | 'exploration'
+  | 'lesson';
 
 export interface JournalEntityLink {
   targetType: JournalLinkTargetType;
@@ -307,6 +312,10 @@ function sanitizeLinks(raw: unknown): JournalEntityLink[] {
     'book',
     'video',
     'checkin',
+    'domain',
+    'virtue',
+    'exploration',
+    'lesson',
   ]);
   const out: JournalEntityLink[] = [];
   const seen = new Set<string>();
@@ -746,8 +755,35 @@ export function buildJournalLinkCandidates(state: Partial<AppState>): JournalEnt
   for (const video of state.videoResources || []) {
     items.push({ targetType: 'video', targetId: video.id, labelSnapshot: video.title });
   }
+  for (const dom of state.connectedDomains || []) {
+    items.push({ targetType: 'domain', targetId: dom.id, labelSnapshot: dom.name });
+  }
+  for (const exp of state.explorationItems || []) {
+    items.push({ targetType: 'exploration', targetId: exp.id, labelSnapshot: exp.title });
+  }
+  for (const lesson of state.learnedItems || []) {
+    items.push({ targetType: 'lesson', targetId: lesson.id, labelSnapshot: lesson.title });
+  }
+  if (Array.isArray(state.virtueRecords)) {
+    for (const virtue of FRANKLIN_VIRTUES) {
+      items.push({ targetType: 'virtue', targetId: virtue.key, labelSnapshot: virtue.name });
+    }
+  }
 
   return items;
+}
+
+export function buildAllGrowthJournalLinkCandidates(state: Partial<AppState>): JournalEntityLink[] {
+  const base = buildJournalLinkCandidates(state);
+  if (Array.isArray(state.virtueRecords)) return base;
+  return [
+    ...base,
+    ...FRANKLIN_VIRTUES.map(v => ({
+      targetType: 'virtue' as const,
+      targetId: v.key,
+      labelSnapshot: v.name,
+    })),
+  ];
 }
 
 export function resolveJournalLinks(
@@ -802,6 +838,38 @@ export function resolveJournalLinks(
           ...link,
           exists: Boolean(v),
           resolvedTitle: v ? v.title : `${link.labelSnapshot} (Linked item removed)`,
+        };
+      }
+      case 'domain': {
+        const d = (state.connectedDomains || []).find(item => item.id === link.targetId);
+        return {
+          ...link,
+          exists: Boolean(d),
+          resolvedTitle: d ? d.name : `${link.labelSnapshot} (Linked item removed)`,
+        };
+      }
+      case 'exploration': {
+        const e = (state.explorationItems || []).find(item => item.id === link.targetId);
+        return {
+          ...link,
+          exists: Boolean(e),
+          resolvedTitle: e ? e.title : `${link.labelSnapshot} (Linked item removed)`,
+        };
+      }
+      case 'lesson': {
+        const l = (state.learnedItems || []).find(item => item.id === link.targetId);
+        return {
+          ...link,
+          exists: Boolean(l),
+          resolvedTitle: l ? l.title : `${link.labelSnapshot} (Linked item removed)`,
+        };
+      }
+      case 'virtue': {
+        const fv = FRANKLIN_VIRTUES.find(item => item.key === link.targetId);
+        return {
+          ...link,
+          exists: Boolean(fv),
+          resolvedTitle: fv ? fv.name : `${link.labelSnapshot} (Linked item removed)`,
         };
       }
       case 'checkin':

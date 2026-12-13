@@ -431,12 +431,23 @@ private fun WaveBlockCard(
             }
         }
 
-        Text(
-            text = "${category?.icon ?: "📌"} ${TimeBlockLifecycleEngine.resolveEffectiveBlockTitle(block)}",
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = style.text
-        )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = CairnIcons.forEmojiOrKey(category?.icon ?: "tag"),
+                contentDescription = null,
+                tint = style.emberText,
+                modifier = Modifier.size(16.dp)
+            )
+            Text(
+                text = TimeBlockLifecycleEngine.resolveEffectiveBlockTitle(block),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = style.text
+            )
+        }
 
         val meta = buildList {
             add(category?.name ?: block.category)

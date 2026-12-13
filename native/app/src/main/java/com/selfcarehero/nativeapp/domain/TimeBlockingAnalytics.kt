@@ -484,7 +484,7 @@ object TimeBlockingAnalytics {
         tbState: TimeBlockingState,
         anchorDateStr: String
     ): WeeklyTimeOverview {
-        val anchor = LocalDate.parse(anchorDateStr)
+        val anchor = DateTimeUtils.parseDateISO(anchorDateStr)
         val monday = anchor.with(DayOfWeek.MONDAY)
         val weekDates = (0..6).map { monday.plusDays(it.toLong()) }
 

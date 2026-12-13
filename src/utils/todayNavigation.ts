@@ -51,6 +51,12 @@ const SCREEN_META_MAP: Record<NavigationTab, ScreenMeta> = {
     navGroup: 'growth',
     fallbackBackTab: 'growth',
   },
+  virtues: {
+    title: 'Franklin Virtues',
+    subtitle: '13-week character cycle & ledger',
+    navGroup: 'growth',
+    fallbackBackTab: 'growth',
+  },
   things_learned: {
     title: 'Things I Learned',
     subtitle: 'Wisdom archive & saved notes',

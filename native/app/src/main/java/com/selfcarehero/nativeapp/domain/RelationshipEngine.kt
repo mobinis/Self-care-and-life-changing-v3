@@ -4,6 +4,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import java.time.Clock
 import java.time.LocalTime
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -95,18 +96,8 @@ data class TodayFocusSummary(
     val habitsPercent: Int
 )
 
-data class DailyAccomplishmentSummary(
-    val date: String,
-    val completedBlocksCount: Int,
-    val completedHabitsCount: Int,
-    val completedStepsCount: Int,
-    val surfedUrgesCount: Int,
-    val totalXpEarned: Int,
-    val totalCoinsEarned: Int,
-    val formattedJournalSnippet: String
-)
-
 object RelationshipEngine {
+    private val progressEventSeq = AtomicLong(0L)
     val CANONICAL_DOMAIN_SEEDS = listOf(
         DomainSeedConfig(
             key = "appearance_grooming",
@@ -325,8 +316,9 @@ object RelationshipEngine {
         metadata: JsonObject? = null,
         nowMs: Long = System.currentTimeMillis()
     ): ProgressEventRecord {
+        val seq = progressEventSeq.incrementAndGet() % 10000L
         return ProgressEventRecord(
-            id = "pe_${nowMs}_${abs(sourceEntityId.hashCode()) % 10000}",
+            id = "pe_${nowMs}_${abs(sourceEntityId.hashCode()) % 10000}_$seq",
             timestamp = nowMs,
             date = dateStr,
             sourceEntityType = sourceEntityType,
@@ -526,7 +518,7 @@ object RelationshipEngine {
             linkedEntityId = domain.id,
             linkedDomainId = domain.id,
             domainId = domain.id,
-            title = "${domain.icon} $actionTitle",
+            title = actionTitle.trim().ifBlank { domain.name },
             category = category,
             tags = listOf(domain.key, category),
             priority = "medium",
@@ -674,7 +666,7 @@ object RelationshipEngine {
         targetStartTime: String? = null
     ): InterconnectedSchedulePrefill {
         val isHabit = node.nature == "habit" || node.k == "check"
-        val prefix = if (isHabit) "🌿 Habit:" else "⚡ Skill:"
+        val prefix = if (isHabit) "Habit:" else "Skill:"
         val duration = when (node.importance) {
             "critical" -> 45
             "high" -> 30
@@ -763,12 +755,28 @@ object RelationshipEngine {
         var coinsEarned = 3
         var pillar = "build"
         var nextBlocks = state.connectedTimeBlocks.orEmpty()
+        var nextTimeBlocks = state.timeBlocks.orEmpty()
+        var nextTasks = state.connectedTasks.orEmpty()
         var nextSteps = state.roadmapSteps
         var nextGoals = state.roadmapGoals
 
         when (entityType) {
             "task" -> {
-                nextBlocks = nextBlocks.map { if (it.id == entityId) it.copy(isCompleted = true, updatedAt = nowMs) else it }
+                nextTasks = nextTasks.map { t ->
+                    if (t.id == entityId || t.timeBlockId == entityId) {
+                        t.copy(status = "done", completedAt = nowMs, updatedAt = nowMs)
+                    } else t
+                }
+                nextBlocks = nextBlocks.map { b ->
+                    if (b.id == entityId || b.linkedEntityId == entityId) {
+                        b.copy(isCompleted = true, outcome = "completed", updatedAt = nowMs)
+                    } else b
+                }
+                nextTimeBlocks = nextTimeBlocks.map { tb ->
+                    if (tb.id == entityId || tb.linkedEntityId == entityId) {
+                        tb.copy(completed = true, outcome = "completed")
+                    } else tb
+                }
                 xpEarned = 20
                 coinsEarned = 5
             }
@@ -800,7 +808,9 @@ object RelationshipEngine {
             nowMs = nowMs
         )
         val nextState = state.copy(
+            connectedTasks = nextTasks,
             connectedTimeBlocks = nextBlocks,
+            timeBlocks = nextTimeBlocks,
             roadmapSteps = nextSteps,
             roadmapGoals = nextGoals,
             progressEvents = state.progressEvents.orEmpty() + pe,

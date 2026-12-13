@@ -418,7 +418,7 @@ export const TodayScreen: React.FC = () => {
               soundManager.playChime('click');
               toggleMvdMode();
             }}
-            className="min-h-[44px] px-3 py-2 rounded-lg bg-[var(--ember)] text-white text-xs font-medium shrink-0 transition-opacity hover:opacity-90 whitespace-nowrap"
+            className="min-h-[44px] px-3 py-2 rounded-lg bg-[var(--ember)] text-[var(--on-ember)] text-xs font-medium shrink-0 transition-opacity hover:opacity-90 whitespace-nowrap"
           >
             Exit MVD
           </button>
@@ -1303,7 +1303,7 @@ export const TodayScreen: React.FC = () => {
                                     setConfirmDeleteHorizonId(null);
                                   }}
                                   aria-label={`Confirm delete ${plan.title}`}
-                                  className="min-h-[44px] px-3 rounded-lg bg-[var(--danger)] text-white text-xs font-medium flex items-center justify-center"
+                                  className="min-h-[44px] px-3 rounded-lg bg-[var(--danger)] text-[var(--on-danger)] text-xs font-medium flex items-center justify-center"
                                 >
                                   Confirm
                                 </button>

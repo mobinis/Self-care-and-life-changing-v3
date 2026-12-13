@@ -53,10 +53,10 @@ export const PillarBalanceRadarChart: React.FC = () => {
             <Compass className="w-5 h-5" />
           </div>
           <div className="min-w-0">
-            <h3 className="text-sm font-semibold text-[var(--text)] flex items-center gap-2 flex-wrap">
+            <h3 className="text-sm font-semibold text-[var(--text)] flex items-baseline gap-2 flex-wrap">
               <span>Pillar Balance Radar</span>
-              <span className="text-[10px] px-2 py-0.5 rounded-lg bg-[var(--surface-sunken)] text-[var(--text-2)] font-semibold border border-[var(--line)] uppercase tracking-wider whitespace-nowrap tabular-nums">
-                7d Equilibrium: {report.equilibriumIndex}%
+              <span className="text-xs font-medium text-[var(--text-2)] whitespace-nowrap tabular-nums">
+                · 7d Equilibrium {report.equilibriumIndex}%
               </span>
             </h3>
             <p className="text-[11px] text-[var(--text-2)]">

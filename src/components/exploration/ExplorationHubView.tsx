@@ -24,8 +24,11 @@ import {
   ChevronRight,
   BookOpen,
   Check,
-  X
+  X,
+  PenLine,
+  Gem
 } from 'lucide-react';
+import { computeExplorationScience } from '../../utils/growthScienceEngine';
 
 export const ExplorationHubView: React.FC = () => {
   const {
@@ -34,6 +37,8 @@ export const ExplorationHubView: React.FC = () => {
     updateExplorationItem,
     deleteExplorationItem,
     convertExplorationToTaskOrGoal,
+    openJournalWithLink,
+    addLearnedItem,
     showToast
   } = useApp();
 
@@ -196,37 +201,36 @@ export const ExplorationHubView: React.FC = () => {
     soundManager.playChime('click');
   };
 
+  const explorationScience = computeExplorationScience(explorationItems);
+
   return (
     <div className="flex flex-col gap-5 text-[var(--text)]">
       {/* Header Banner */}
-      <div className="p-5 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-xl bg-[var(--surface-sunken)] text-[var(--text)] border border-[var(--line)] flex items-center justify-center shrink-0">
-            <Compass className="w-5 h-5" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
+      <div className="p-5 rounded-xl bg-[var(--surface)] border border-[var(--line)] flex flex-col gap-3">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5">
+            <div className="w-11 h-11 rounded-xl bg-[var(--surface-sunken)] text-[var(--text)] border border-[var(--line)] flex items-center justify-center shrink-0">
+              <Compass className="w-5 h-5" />
+            </div>
+            <div>
               <h2 className="text-lg font-medium text-[var(--text)] tracking-tight">
                 Things I Want To Do &amp; Research
               </h2>
-              <span className="text-xs font-mono tabular-nums px-2 py-0.5 rounded-lg bg-[var(--surface-sunken)] text-[var(--text-2)] border border-[var(--line)]">
-                {explorationItems.length} ideas
-              </span>
+              <p className="text-xs text-[var(--text-2)] mt-0.5 tabular-nums">
+                {explorationItems.length} ideas · March Ambidexterity: {explorationScience.ambidexterityLabel} ({explorationScience.explorationSharePct}% exploring) · Curiosity Closure: {explorationScience.curiosityClosurePct}% ({explorationScience.resolvedQuestions}/{explorationScience.totalQuestions} Qs)
+              </p>
             </div>
-            <p className="text-xs text-[var(--text-2)] mt-0.5">
-              Curate aspirations, places, challenges, and questions without cluttering day-to-day habit trees.
-            </p>
           </div>
-        </div>
 
-        <button
-          type="button"
-          onClick={openCreateModal}
-          className="min-h-[44px] px-4 py-2 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] hover:opacity-90 font-medium text-xs flex items-center justify-center gap-2 shrink-0"
-        >
-          <Plus className="w-4 h-4" />
-          <span>New Exploration</span>
-        </button>
+          <button
+            type="button"
+            onClick={openCreateModal}
+            className="min-h-[44px] px-4 py-2 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] hover:opacity-90 font-medium text-xs flex items-center justify-center gap-2 shrink-0"
+          >
+            <Plus className="w-4 h-4" />
+            <span>New Exploration</span>
+          </button>
+        </div>
       </div>
 
       {/* Filter and Search Bar */}
@@ -324,16 +328,13 @@ export const ExplorationHubView: React.FC = () => {
                         <BookOpen className="w-4 h-4" />
                       </div>
                       <div className="min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <h3 className="text-base font-medium text-[var(--text)]">
-                            {item.title}
-                          </h3>
-                          <span className={`text-[11px] font-medium px-2 py-0.5 rounded-lg border ${statusInfo.badgeClass}`}>
-                            {statusInfo.label}
-                          </span>
-                          <span className="text-[11px] text-[var(--text-2)]">
-                            {typeInfo.label}
-                          </span>
+                        <h3 className="text-base font-medium text-[var(--text)]">
+                          {item.title}
+                        </h3>
+                        <div className="flex items-center gap-1.5 flex-wrap text-xs text-[var(--text-2)] mt-0.5">
+                          <span className="font-medium text-[var(--ember-text)]">{statusInfo.label}</span>
+                          <span aria-hidden="true">·</span>
+                          <span>{typeInfo.label}</span>
                         </div>
                         {item.description && (
                           <p className="text-xs text-[var(--text-2)] mt-1 line-clamp-2">
@@ -540,6 +541,41 @@ export const ExplorationHubView: React.FC = () => {
                         <Compass className="w-3.5 h-3.5 text-[var(--warn)]" />
                         <span>Promote to Long-Term Goal</span>
                       </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          soundManager.playChime('click');
+                          openJournalWithLink(
+                            { targetType: 'exploration', targetId: item.id, labelSnapshot: item.title },
+                            'study_note'
+                          );
+                        }}
+                        className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-[var(--ember-text)] hover:border-[var(--line-strong)] text-xs font-medium flex items-center gap-1.5"
+                      >
+                        <PenLine className="w-3.5 h-3.5" />
+                        <span>Explore in Journal</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          addLearnedItem({
+                            title: item.title,
+                            takeaway: item.motivation || item.description || item.notes || `Key research insight from ${item.title}.`,
+                            pillarId: 'learn',
+                            category: typeInfo.label,
+                            sourceType: 'experience',
+                            sourceTitle: 'Explorations Hub',
+                            recallPrompt: `Why does ${item.title} matter and what is its next step?`,
+                            recallAnswer: item.motivation || item.description || '',
+                          });
+                        }}
+                        className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-[var(--ok)] hover:border-[var(--line-strong)] text-xs font-medium flex items-center gap-1.5"
+                      >
+                        <Gem className="w-3.5 h-3.5" />
+                        <span>Save Insight</span>
+                      </button>
                     </div>
                   </div>
                 )}
@@ -551,7 +587,7 @@ export const ExplorationHubView: React.FC = () => {
 
       {/* Create / Edit Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[var(--modal-backdrop)]">
           <div className="relative w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl bg-[var(--surface-raised)] border border-[var(--line)] p-6 text-[var(--text)] flex flex-col gap-5">
             <div className="flex items-center justify-between pb-3 border-b border-[var(--line)]">
               <div className="flex items-center gap-2.5">

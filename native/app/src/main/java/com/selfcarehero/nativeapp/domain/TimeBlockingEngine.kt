@@ -736,12 +736,18 @@ object TimeBlockingEngine {
             if (tb.id.isNotBlank()) taskMap[tb.id] = tb
         }
         appState.connectedTimeBlocks.orEmpty().forEach { block ->
-            if (!taskMap.containsKey(block.id)) {
+            if (block.id.isNotBlank() && !taskMap.containsKey(block.id)) {
                 taskMap[block.id] = RelationshipEngine.connectedTimeBlockToTimeBlockTask(block)
             }
         }
+        val representedLinkedEntityIds = appState.connectedTimeBlocks.orEmpty()
+            .mapNotNull { it.linkedEntityId?.takeIf(String::isNotBlank) }
+            .toSet()
+
         appState.connectedTasks.orEmpty().forEach { task ->
-            if (!taskMap.containsKey(task.id)) {
+            val linkedViaBlock = !task.timeBlockId.isNullOrBlank() && taskMap.containsKey(task.timeBlockId)
+            val alreadyRepresented = taskMap.containsKey(task.id) || task.id in representedLinkedEntityIds
+            if (!linkedViaBlock && !alreadyRepresented) {
                 val linkedBlock = appState.connectedTimeBlocks.orEmpty()
                     .firstOrNull { it.id == task.timeBlockId || it.id == task.id }
                 taskMap[task.id] = RelationshipEngine.connectedTaskToTimeBlockTask(task, linkedBlock)
@@ -773,8 +779,8 @@ object TimeBlockingEngine {
         nowMs: Long = System.currentTimeMillis()
     ): AppState {
         val tbTasks = sortTimeBlockTasksChronologically(tbState.tasks)
+        val tbById = tbTasks.associateBy { it.id }
         val existingBlocksMap = currentAppState.connectedTimeBlocks.orEmpty().associateBy { it.id }
-        val existingTasksMap = currentAppState.connectedTasks.orEmpty().associateBy { it.id }
 
         val updatedBlocks = tbTasks.filter { it.inTimeline }.map { tb ->
             val prev = existingBlocksMap[tb.id]
@@ -785,6 +791,7 @@ object TimeBlockingEngine {
                 endTime = converted.endTime,
                 estimatedDurationMinutes = converted.estimatedDurationMinutes,
                 actualDurationMinutes = converted.actualDurationMinutes,
+                isCompleted = converted.outcome == "completed",
                 title = converted.title,
                 category = converted.category,
                 outcome = converted.outcome,
@@ -795,20 +802,30 @@ object TimeBlockingEngine {
             ) ?: converted
         }
 
-        val updatedTasks = tbTasks.map { tb ->
-            val prev = existingTasksMap[tb.id]
-            val converted = RelationshipEngine.timeBlockTaskToConnectedTask(tb, nowMs)
-            prev?.copy(
-                title = converted.title,
-                status = converted.status,
-                estimatedDurationMinutes = converted.estimatedDurationMinutes,
-                actualDurationMinutes = converted.actualDurationMinutes,
-                scheduledDate = converted.scheduledDate,
-                timeBlockId = converted.timeBlockId,
-                isBacklog = converted.isBacklog,
-                notes = converted.notes,
-                updatedAt = nowMs
-            ) ?: converted
+        val updatedTasks = currentAppState.connectedTasks.orEmpty().map { task ->
+            val matchedTb = tbById[task.id] ?: task.timeBlockId?.let { tbById[it] }
+            when {
+                matchedTb != null -> {
+                    val isDone = matchedTb.completed || matchedTb.outcome == "completed"
+                    task.copy(
+                        title = matchedTb.title.ifBlank { task.title },
+                        status = if (isDone) "done" else "todo",
+                        estimatedDurationMinutes = if (matchedTb.estimatedDurationMinutes > 0) matchedTb.estimatedDurationMinutes else task.estimatedDurationMinutes,
+                        actualDurationMinutes = matchedTb.actualDurationMinutes.takeIf { it > 0 } ?: task.actualDurationMinutes,
+                        scheduledDate = matchedTb.date.ifBlank { task.scheduledDate },
+                        timeBlockId = if (matchedTb.inTimeline) matchedTb.id else null,
+                        isBacklog = !matchedTb.inTimeline,
+                        notes = matchedTb.notes ?: task.notes,
+                        completedAt = if (isDone) (task.completedAt ?: nowMs) else null,
+                        updatedAt = nowMs
+                    )
+                }
+                task.timeBlockId != null -> {
+                    // Preserve user task safely as backlog if its scheduled block was deleted
+                    task.copy(timeBlockId = null, isBacklog = true, updatedAt = nowMs)
+                }
+                else -> task
+            }
         }
 
         return currentAppState.copy(

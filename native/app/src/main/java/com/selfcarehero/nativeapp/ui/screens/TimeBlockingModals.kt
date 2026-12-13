@@ -519,12 +519,12 @@ fun CreateOrEditTimeBlockDialog(
                 Text("Energy Demand", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(
-                        "low" to "☕ Low",
-                        "medium" to "🎯 Medium",
-                        "high" to "⚡ High",
-                        "recovery" to "🌿 Recovery"
-                    ).forEach { (id, lbl) ->
-                        CairnSelectChip(label = lbl, selected = energy == id, onClick = { energy = id })
+                        Triple("low", "Low", CairnIcons.Wind),
+                        Triple("medium", "Medium", CairnIcons.Target),
+                        Triple("high", "High", CairnIcons.Flame),
+                        Triple("recovery", "Recovery", CairnIcons.Sprout)
+                    ).forEach { (id, lbl, energyIcon) ->
+                        CairnSelectChip(label = lbl, selected = energy == id, onClick = { energy = id }, icon = energyIcon)
                     }
                 }
 
@@ -532,9 +532,10 @@ fun CreateOrEditTimeBlockDialog(
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     categories.filter { it.isArchived != true }.forEach { cat ->
                         CairnSelectChip(
-                            label = "${cat.icon} ${cat.name}",
+                            label = cat.name,
                             selected = category == cat.id,
                             onClick = { category = cat.id },
+                            icon = CairnIcons.forEmojiOrKey(cat.icon),
                             isEmberHighlight = true
                         )
                     }
@@ -990,7 +991,10 @@ fun ConsecutiveRangeSplitDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("⚡ Split Consecutive Range", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = style.text)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(CairnIcons.Zap, contentDescription = null, tint = style.emberText, modifier = Modifier.size(20.dp))
+                    Text("Split Consecutive Range", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = style.text)
+                }
                 Text("Build chained back-to-back blocks starting from a single time.", style = MaterialTheme.typography.bodySmall, color = style.text2)
                 OutlinedTextField(
                     value = startTime,
@@ -1776,7 +1780,10 @@ fun DailyShutdownRitualDialog(
                     .padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text("🌙 Daily Shutdown Ritual", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = style.text)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(CairnIcons.Moon, contentDescription = null, tint = style.emberText, modifier = Modifier.size(20.dp))
+                    Text("Daily Shutdown Ritual", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = style.text)
+                }
                 CairnSunkenBox(borderColor = style.ember.copy(alpha = 0.35f)) {
                     Text(
                         "Focus Execution Score: ${preview.focusScorePercent}%",

@@ -640,7 +640,7 @@ export const BetaFeynmanLoop: React.FC<BetaFeynmanLoopProps> = ({
               soundManager.playChime('click');
               toggleMvdMode();
             }}
-            className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[var(--ember)] text-white text-xs font-semibold shrink-0"
+            className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[var(--ember)] text-[var(--on-ember)] text-xs font-semibold shrink-0"
           >
             Exit Low-Energy
           </button>

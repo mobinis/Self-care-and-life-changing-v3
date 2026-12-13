@@ -674,7 +674,7 @@ export const WorkoutPlayerModal: React.FC<WorkoutPlayerModalProps> = ({
                         <span
                           className={`w-7 h-7 mx-auto rounded-full flex items-center justify-center ${
                             set.isCompleted
-                              ? 'bg-[var(--ok)] text-white'
+                              ? 'bg-[var(--ok)] text-[var(--on-ok)]'
                               : 'bg-[var(--surface-sunken)] text-[var(--text-2)]'
                           }`}
                         >
@@ -753,7 +753,7 @@ export const WorkoutPlayerModal: React.FC<WorkoutPlayerModalProps> = ({
                           onClick={() => handleToggleSetComplete(sIdx)}
                           className={`flex-1 min-h-[44px] rounded-xl text-xs font-semibold flex items-center justify-center gap-1 transition-colors ${
                             set.isCompleted
-                              ? 'bg-[var(--ok)] text-white'
+                              ? 'bg-[var(--ok)] text-[var(--on-ok)]'
                               : 'bg-[var(--surface-sunken)] hover:border-[var(--line-strong)] text-[var(--text-2)] hover:text-[var(--text)] border border-[var(--line)]'
                           }`}
                         >

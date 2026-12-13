@@ -117,8 +117,8 @@ data class CloudProvidersCatalog(
 @Serializable
 data class CloudContextSharePolicy(
     val includeTodaySummary: Boolean = true,
-    val includeGoalsAndRoadmap: Boolean = true,
-    val includeHabitsAndSkills: Boolean = true,
+    val includeGoalsAndRoadmap: Boolean = false,
+    val includeHabitsAndSkills: Boolean = false,
     val includeTimeBlocks: Boolean = false,
     val excludedItemIds: List<String> = emptyList(),
     val customRedactions: List<String> = emptyList()
@@ -214,7 +214,7 @@ data class PluginDraftPreview(
 data class AgentToolProposal(
     val id: String,
     val toolName: String,
-    val status: String = "pending_approval", // "pending_approval" | "approved_applied" | "rejected" | "failed"
+    val status: String = "pending_approval", // "pending_approval" | "approved_applied" | "rejected" | "failed" | "undone"
     val createdAt: Long = 0L,
     val validationErrors: List<String> = emptyList(),
     val goalPreview: GoalAdjustmentPreview? = null,
@@ -520,14 +520,45 @@ object CloudAiHubEngine {
             return !isPrivateOrMetadataHost(host)
         }
         if (scheme == "http") {
-            return host == "localhost" || host == "127.0.0.1" || host == "10.0.2.2"
+            return host == "localhost" || host == "127.0.0.1" || host == "10.0.2.2" || host == "::1" || host == "[::1]"
         }
         return false
     }
 
-    private fun isPrivateOrMetadataHost(host: String): Boolean {
-        if (host == "169.254.169.254" || host == "metadata.google.internal" || host == "0.0.0.0") return true
-        if (host.startsWith("169.254.")) return true
+    private fun isPrivateOrMetadataHost(rawHost: String): Boolean {
+        val host = rawHost.trim().lowercase().removePrefix("[").removeSuffix("]")
+        if (host.isBlank()) return true
+        if (
+            host == "localhost" ||
+            host.endsWith(".localhost") ||
+            host.endsWith(".local") ||
+            host.endsWith(".internal") ||
+            host == "metadata.google.internal" ||
+            host == "0.0.0.0" ||
+            host == "::" ||
+            host == "::1"
+        ) {
+            return true
+        }
+        val normalizedIpv4 = if (host.startsWith("::ffff:")) host.substring(7) else host
+        val ipv4Parts = normalizedIpv4.split('.')
+        if (ipv4Parts.size == 4) {
+            val a = ipv4Parts[0].toIntOrNull()
+            val b = ipv4Parts[1].toIntOrNull()
+            if (a != null && b != null) {
+                if (a == 10 || a == 127 || a == 0) return true
+                if (a == 169 && b == 254) return true
+                if (a == 192 && b == 168) return true
+                if (a == 172 && b in 16..31) return true
+                if (a == 100 && b in 64..127) return true
+                return false
+            }
+        }
+        if (host.contains(':')) {
+            if (host.startsWith("fe80:") || host.startsWith("fc") || host.startsWith("fd")) {
+                return true
+            }
+        }
         return false
     }
 
@@ -870,10 +901,12 @@ object CloudAiHubEngine {
     }
 
     fun zonedDateTimeToEpochMs(dateYmd: String, timeHm: String, timezone: String): Long {
-        val d = LocalDate.parse(dateYmd.trim())
-        val t = LocalTime.parse(timeHm.trim())
-        val zone = ZoneId.of(timezone.trim())
-        return ZonedDateTime.of(d, t, zone).toInstant().toEpochMilli()
+        return runCatching {
+            val d = DateTimeUtils.parseDateISO(dateYmd.trim())
+            val t = LocalTime.parse(timeHm.trim())
+            val zone = ZoneId.of(timezone.trim())
+            ZonedDateTime.of(d, t, zone).toInstant().toEpochMilli()
+        }.getOrDefault(0L)
     }
 
     fun validateGoalAdjustmentArgs(
@@ -1086,7 +1119,7 @@ object CloudAiHubEngine {
         )
         val nextProposals = session.proposals.map { prop ->
             if (prop.undoSnapshotId == snap.id) {
-                prop.copy(resultMessage = "Reverted (${snap.label})")
+                prop.copy(status = "undone", resultMessage = "Reverted (${snap.label})")
             } else prop
         }
         val nextSession = session.copy(
@@ -1255,6 +1288,8 @@ object CloudAiHubEngine {
                 "checklist" -> derivedCaps += listOf("ui.render.checklist", "ui.action.complete")
                 "form" -> derivedCaps += listOf("ui.render.form", "ui.action.log")
                 "note" -> derivedCaps += listOf("ui.render.note", "ui.action.log")
+                "record_list" -> derivedCaps += listOf("ui.render.checklist", "ui.action.complete")
+                "timer_countdown" -> derivedCaps += "ui.render.card"
             }
         }
         if (normalizedTier >= 2) derivedCaps += "plugin.storage.isolated"
@@ -1280,18 +1315,29 @@ object CloudAiHubEngine {
                 val nId = obj?.get("nodeId")?.jsonPrimitive?.content ?: "node_${idx + 1}"
                 val nTitle = obj?.get("title")?.jsonPrimitive?.content ?: "Block ${idx + 1}"
                 val nBody = obj?.get("body")?.jsonPrimitive?.content ?: ""
+                val nEmpty = obj?.get("emptyStateMessage")?.jsonPrimitive?.content ?: "No entries recorded yet."
+                val nDuration = obj?.get("durationMinutes")?.jsonPrimitive?.content?.toIntOrNull() ?: 5
+                val nCollection = obj?.get("recordCollection")?.jsonPrimitive?.content
+                    ?: if (nType == "form" || nType == "record_list") "entries" else null
+                val nFields = (obj?.get("fields") as? JsonArray) ?: buildJsonArray {}
                 add(
                     buildJsonObject {
                         put("nodeId", nId)
                         put("type", nType)
                         put("title", nTitle)
                         put("body", nBody)
-                        put("emptyStateMessage", "No entries recorded yet.")
-                        put("requiresConfirmation", false)
-                        put("confirmationPrompt", "")
-                        put("themeToken", "surface")
+                        put("emptyStateMessage", nEmpty)
+                        put("requiresConfirmation", nType == "delete_record")
+                        put("confirmationPrompt", if (nType == "delete_record") "Permanently remove item?" else "")
+                        put("themeToken", if (idx == 0 && nType == "card") "primary" else "surface")
                         put("minTouchTargetDp", 48)
-                        put("fields", buildJsonArray {})
+                        if (nType == "timer_countdown") {
+                            put("durationMinutes", nDuration.coerceIn(1, 30))
+                        }
+                        if (nCollection != null) {
+                            put("recordCollection", nCollection)
+                        }
+                        put("fields", nFields)
                     }
                 )
             }
@@ -1366,12 +1412,17 @@ object CloudAiHubEngine {
         }
         try {
             val code = conn.responseCode
-            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-            val body = BufferedReader(InputStreamReader(stream, StandardCharsets.UTF_8)).use { it.readText() }
+            val rawStream = if (code in 200..299) conn.inputStream else (conn.errorStream ?: conn.inputStream)
+            val body = rawStream?.let { s -> BufferedReader(InputStreamReader(s, StandardCharsets.UTF_8)).use { it.readText() } }.orEmpty()
             if (code !in 200..299) {
                 throw IllegalStateException("HTTP $code from AI gateway: $body")
             }
             hubJson.decodeFromString(CloudProvidersCatalog.serializer(), body)
+        } catch (t: Throwable) {
+            if (t is SecurityException && t.message?.contains("android.permission.INTERNET") == false && t.message?.contains("Gateway URL must be") == false) {
+                throw SecurityException("Network access blocked: android.permission.INTERNET is required (DEF-NAT-001) or cleartext traffic is prohibited.", t)
+            }
+            throw t
         } finally {
             conn.disconnect()
         }
@@ -1461,8 +1512,8 @@ object CloudAiHubEngine {
                 return RemoteChatResponse(ok = false, errorCode = "CANCELLED", errorMessage = "Request cancelled.", retryable = true)
             }
             val code = conn.responseCode
-            val stream = if (code in 200..299) conn.inputStream else (conn.errorStream ?: conn.inputStream)
-            val bodyText = BufferedReader(InputStreamReader(stream, StandardCharsets.UTF_8)).use { it.readText() }
+            val rawStream = if (code in 200..299) conn.inputStream else (conn.errorStream ?: conn.inputStream)
+            val bodyText = rawStream?.let { s -> BufferedReader(InputStreamReader(s, StandardCharsets.UTF_8)).use { it.readText() } }.orEmpty()
             val jsonObj = runCatching { Json.parseToJsonElement(bodyText).jsonObject }.getOrNull()
             if (code !in 200..299 || jsonObj?.get("ok")?.jsonPrimitive?.content != "true") {
                 val errCode = jsonObj?.get("code")?.jsonPrimitive?.content ?: "HTTP_$code"
@@ -1499,11 +1550,18 @@ object CloudAiHubEngine {
                 harnessTrace = parsedTrace
             )
         } catch (t: Throwable) {
+            val isSec = t is SecurityException || (t.message?.contains("permission", ignoreCase = true) == true)
             RemoteChatResponse(
                 ok = false,
-                errorCode = if (cancelled.get()) "CANCELLED" else "NETWORK_UNREACHABLE",
-                errorMessage = if (cancelled.get()) "Request cancelled before completion." else "Network unreachable: ${t.message ?: "offline"}. Local Command Helper stays usable.",
-                retryable = true
+                errorCode = if (cancelled.get()) "CANCELLED" else if (isSec) "PERMISSION_BLOCKED" else "NETWORK_UNREACHABLE",
+                errorMessage = if (cancelled.get()) {
+                    "Request cancelled before completion."
+                } else if (isSec) {
+                    "Network access blocked by OS security policy: android.permission.INTERNET is required (DEF-NAT-001) or cleartext traffic was denied. Local Command Helper stays usable offline."
+                } else {
+                    "Network unreachable: ${t.message ?: "offline"}. Local Command Helper stays usable."
+                },
+                retryable = !isSec
             )
         } finally {
             conn.disconnect()

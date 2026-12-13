@@ -316,4 +316,58 @@ describe('LOW-RESOURCE NATIVE KOTLIN PARITY, SECURITY & CONTRACT AUDIT', () => {
     const alarmsDir = walkFiles('native/app/src/main/java/com/selfcarehero/nativeapp/alarms', '.kt');
     assert.equal(alarmsDir.length, 12, `Expected 12 protected alarm files, got ${alarmsDir.length}`);
   });
+
+  test('Dead code removal, ViewModel mutex/cascades, modularized screen tokens, and CairnIcons parity hold', () => {
+    assert.equal(
+      fs.existsSync(path.join(ROOT, 'native/app/src/main/java/com/selfcarehero/nativeapp/ui/components/PluginDeclarativeRenderer.kt')),
+      false,
+      'Dead PluginDeclarativeRenderer.kt must remain deleted'
+    );
+
+    const schemaFile = readText('native/app/src/main/java/com/selfcarehero/nativeapp/plugins/PluginSchemaAndProfile.kt');
+    assert.equal(schemaFile.includes('PluginZipCentralDirectoryInspector'), false, 'Dead PluginZipCentralDirectoryInspector must remain deleted');
+
+    const iconsSrc = readText('native/app/src/main/java/com/selfcarehero/nativeapp/ui/components/CairnIcons.kt');
+    assert.equal(/\bfun\s+strokePath\b/.test(iconsSrc), false, 'Dead strokePath stub must remain removed from CairnIcons.kt');
+    const definedIcons = new Set([...iconsSrc.matchAll(/\b(?:val|fun)\s+([A-Za-z0-9_]+)/g)].map((m) => m[1]));
+    for (const ktRel of walkFiles('native/app/src/main/java/com/selfcarehero/nativeapp/ui', '.kt')) {
+      const uiSrc = readText(ktRel);
+      for (const m of uiSrc.matchAll(/CairnIcons\.([A-Za-z0-9_]+)/g)) {
+        assert.ok(definedIcons.has(m[1]), `${ktRel} references missing CairnIcons.${m[1]}`);
+      }
+    }
+
+    const oemDialog = readText('native/app/src/main/java/com/selfcarehero/nativeapp/ui/screens/OemBatteryGuideDialog.kt');
+    assert.ok(oemDialog.includes('OemBatteryGuideCatalog'), 'OemBatteryGuideDialog.kt must consume OemBatteryGuideCatalog');
+
+    const vm = readText('native/app/src/main/java/com/selfcarehero/nativeapp/ui/SanctuaryViewModel.kt');
+    assert.ok(vm.includes('stateMutationMutex'), 'SanctuaryViewModel.kt must guard state mutations with Mutex');
+    assert.ok(vm.includes('EntityRelationEngine'), 'SanctuaryViewModel.kt must delegate cascades to EntityRelationEngine');
+    for (const deadFn of ['fun deleteNodeItem', 'fun toggleTimeBlockingAutoBuffer', 'fun applyMissedTimeBlockDecision', 'fun setActiveRoutine']) {
+      assert.equal(vm.includes(deadFn), false, `Dead ViewModel method ${deadFn} must remain removed`);
+    }
+
+    for (const modRel of [
+      'native/app/src/main/java/com/selfcarehero/nativeapp/ui/screens/PluginEditorDialogs.kt',
+      'native/app/src/main/java/com/selfcarehero/nativeapp/ui/screens/GrowthVirtuesAndModals.kt',
+    ]) {
+      const modSrc = readText(modRel);
+      assert.equal(/Color\.White|Color\.Black|Color\(0x|FontWeight\.Black/.test(modSrc), false, `${modRel} violates Ink & Ember token rules`);
+      assert.ok(/LocalSanctuaryStyle/.test(modSrc), `${modRel} must consume LocalSanctuaryStyle.current`);
+    }
+
+    for (const uiRel of [
+      ...walkFiles('native/app/src/main/java/com/selfcarehero/nativeapp/ui/screens', '.kt'),
+      ...walkFiles('native/app/src/main/java/com/selfcarehero/nativeapp/ui/components', '.kt'),
+    ]) {
+      const uiSrc = readText(uiRel);
+      assert.equal(/LocalDate\.parse\s*\(/.test(uiSrc), false, `${uiRel} must use DateTimeUtils.parseDateISO instead of unsafe LocalDate.parse`);
+    }
+
+    const relationTests = readText('native/app/src/test/java/com/selfcarehero/nativeapp/EntityRelationIntegrityTest.kt');
+    assert.ok(relationTests.includes('@Test'), 'EntityRelationIntegrityTest.kt must contain @Test cases');
+    assert.ok(relationTests.includes('deleteNodeSubtreeAndCascade'), 'Missing subtree cascade test');
+    assert.ok(relationTests.includes('convertExplorationToGoalIdempotent'), 'Missing idempotent exploration conversion test');
+  });
 });
+

@@ -141,7 +141,7 @@ export const PillarEditorModal: React.FC<PillarEditorModalProps> = ({
               <button
                 type="button"
                 onClick={handleDelete}
-                className="min-h-[44px] px-4 py-2 rounded-xl bg-[var(--danger)] text-white text-xs font-medium hover:opacity-90 flex items-center gap-1.5"
+                className="min-h-[44px] px-4 py-2 rounded-xl bg-[var(--danger)] text-[var(--on-danger)] text-xs font-medium hover:opacity-90 flex items-center gap-1.5"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>Confirm Removal</span>
@@ -204,7 +204,7 @@ export const PillarEditorModal: React.FC<PillarEditorModalProps> = ({
                     }`}
                     style={{ backgroundColor: c.hex }}
                   >
-                    {color === c.hex && <Check className="w-3.5 h-3.5 text-white" />}
+                    {color === c.hex && <Check className="w-3.5 h-3.5 text-[var(--on-ember)]" />}
                   </button>
                 ))}
               </div>

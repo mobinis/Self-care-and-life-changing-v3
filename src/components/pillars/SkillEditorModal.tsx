@@ -453,7 +453,7 @@ export const SkillEditorModal: React.FC<SkillEditorModalProps> = ({
                   <button
                     type="button"
                     onClick={handleDelete}
-                    className="min-h-[44px] px-3 py-2 rounded-[10px] bg-[var(--danger)] text-white text-xs font-semibold"
+                    className="min-h-[44px] px-3 py-2 rounded-[10px] bg-[var(--danger)] text-[var(--on-danger)] text-xs font-semibold"
                   >
                     Confirm delete
                   </button>

@@ -9,7 +9,9 @@ import {
   Search,
   ChevronRight,
   ArrowUpRight,
-  Award
+  Award,
+  PenLine,
+  Gem
 } from 'lucide-react';
 import {
   createInitialTransformationDomains,
@@ -19,9 +21,10 @@ import {
 import { DomainDetailModal } from './DomainDetailModal';
 import { TransformationCycleModal } from './TransformationCycleModal';
 import { EntityIcon } from '../common/EntityIcon';
+import { computeTransformationScience } from '../../utils/growthScienceEngine';
 
 export const TransformationStudioView: React.FC = () => {
-  const { state, scheduleDomainAction, showToast } = useApp();
+  const { state, scheduleDomainAction, openJournalWithLink, addLearnedItem, showToast } = useApp();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<'all' | 'vitality' | 'capability' | 'interpersonal' | 'active'>('all');
@@ -63,7 +66,7 @@ export const TransformationStudioView: React.FC = () => {
     });
   }, [allDomains, searchQuery, selectedCategoryFilter, activeCycle]);
 
-  // High-level statistics
+  // High-level statistics & SDT / Prochaska science summary
   const stats = useMemo(() => {
     const measuredCount = allDomains.filter(d => d.baseline.status === 'measured').length;
     const totalGoals = (state.connectedGoals || []).length;
@@ -76,6 +79,16 @@ export const TransformationStudioView: React.FC = () => {
     };
   }, [allDomains, state.connectedGoals, state.connectedTimeBlocks]);
 
+  const scienceSummary = useMemo(
+    () =>
+      computeTransformationScience(
+        allDomains,
+        state.transformationCycles || [],
+        state.connectedGoals || []
+      ),
+    [allDomains, state.transformationCycles, state.connectedGoals]
+  );
+
   return (
     <div className="flex flex-col gap-4 pb-12">
       {/* 1. HERO / TRANSFORMATION CYCLE BANNER */}
@@ -83,11 +96,12 @@ export const TransformationStudioView: React.FC = () => {
         <div className="p-4 sm:p-5 rounded-xl bg-[var(--surface-raised)] border border-[var(--ok)]/50">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="py-0.5 px-2.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--ok)]/40 text-[10px] font-mono font-semibold text-[var(--ok)] uppercase">
+              <div className="flex items-center gap-2 flex-wrap text-xs">
+                <span className="font-mono font-semibold text-[var(--ok)] uppercase tracking-wider">
                   Active Transformation Cycle
                 </span>
-                <span className="text-xs text-[var(--text-2)] font-mono tabular-nums">
+                <span aria-hidden="true" className="text-[var(--text-3)]">·</span>
+                <span className="text-[var(--text-2)] font-mono tabular-nums">
                   Started {activeCycle.startDate}
                 </span>
               </div>
@@ -165,14 +179,17 @@ export const TransformationStudioView: React.FC = () => {
         </div>
       )}
 
-      {/* 2. STATS OVERVIEW */}
+      {/* 2. STATS & SDT / TRANSTHEORETICAL SCIENCE OVERVIEW */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
         <div className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--line)]">
           <div className="text-[10px] text-[var(--text-2)] uppercase font-semibold tracking-wider">
-            Total Domains
+            Stage of Change
           </div>
           <div className="text-base font-semibold text-[var(--text)] mt-0.5 tabular-nums">
-            {stats.totalDomains} Available
+            {scienceSummary.stageOfChange}
+          </div>
+          <div className="text-[11px] text-[var(--text-2)] mt-0.5 tabular-nums">
+            Prochaska · {stats.totalDomains} domains
           </div>
         </div>
         <div className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--line)]">
@@ -180,23 +197,32 @@ export const TransformationStudioView: React.FC = () => {
             Measured Baselines
           </div>
           <div className="text-base font-semibold text-[var(--ok)] mt-0.5 tabular-nums">
-            {stats.measuredCount} / {stats.totalDomains}
+            {stats.measuredCount} / {stats.totalDomains} ({scienceSummary.measuredPct}%)
+          </div>
+          <div className="text-[11px] text-[var(--text-2)] mt-0.5 tabular-nums">
+            Vitality SDT: {scienceSummary.sdtNeeds.autonomyVitalityPct}%
           </div>
         </div>
         <div className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--line)]">
           <div className="text-[10px] text-[var(--text-2)] uppercase font-semibold tracking-wider">
-            Connected Goals
+            Competence SDT
           </div>
           <div className="text-base font-semibold text-[var(--cat-mind)] mt-0.5 tabular-nums">
-            {stats.totalGoals} Goals
+            {scienceSummary.sdtNeeds.competencePct}% · {stats.totalGoals} Goals
+          </div>
+          <div className="text-[11px] text-[var(--text-2)] mt-0.5">
+            Deci &amp; Ryan mastery
           </div>
         </div>
         <div className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--line)]">
           <div className="text-[10px] text-[var(--text-2)] uppercase font-semibold tracking-wider">
-            Scheduled Actions
+            Relatedness SDT
           </div>
           <div className="text-base font-semibold text-[var(--ember-text)] mt-0.5 tabular-nums">
-            {stats.totalBlocks} Blocks
+            {scienceSummary.sdtNeeds.relatednessPct}% · {stats.totalBlocks} Blocks
+          </div>
+          <div className="text-[11px] text-[var(--text-2)] mt-0.5">
+            Scheduled practices
           </div>
         </div>
       </div>
@@ -274,30 +300,29 @@ export const TransformationStudioView: React.FC = () => {
                       <EntityIcon icon={domain.icon} sizeClass="w-7 h-7 rounded object-cover" textClass="text-2xl leading-none" />
                     </span>
                     <div className="min-w-0">
-                      <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--cat-mind)] px-1.5 py-0.5 rounded-md bg-[var(--surface-sunken)] border border-[var(--line)]">
-                        {categoryBadge}
+                      <span className="text-[11px] font-medium text-[var(--text-2)]">
+                        {categoryBadge} ·{' '}
+                        <span
+                          className={
+                            domain.baseline.status === 'measured'
+                              ? 'text-[var(--ok)] font-semibold'
+                              : domain.baseline.status === 'prefer_not_to_say'
+                                ? 'text-[var(--cat-learn)] font-semibold'
+                                : 'text-[var(--text-2)]'
+                          }
+                        >
+                          {domain.baseline.status === 'measured'
+                            ? 'Measured'
+                            : domain.baseline.status === 'prefer_not_to_say'
+                              ? 'Private'
+                              : 'Unmeasured'}
+                        </span>
                       </span>
-                      <h3 className="text-xs sm:text-sm font-semibold text-[var(--text)] break-words leading-tight mt-1">
+                      <h3 className="text-xs sm:text-sm font-semibold text-[var(--text)] break-words leading-tight mt-0.5">
                         {domain.name}
                       </h3>
                     </div>
                   </div>
-
-                  <span
-                    className={`text-[10px] font-semibold px-2 py-0.5 rounded-lg shrink-0 border ${
-                      domain.baseline.status === 'measured'
-                        ? 'bg-[var(--ok)]/15 text-[var(--ok)] border-[var(--ok)]/30'
-                        : domain.baseline.status === 'prefer_not_to_say'
-                        ? 'bg-[var(--cat-learn)]/15 text-[var(--cat-learn)] border-[var(--cat-learn)]/30'
-                        : 'bg-[var(--surface-sunken)] text-[var(--text-2)] border-[var(--line)]'
-                    }`}
-                  >
-                    {domain.baseline.status === 'measured'
-                      ? 'Measured'
-                      : domain.baseline.status === 'prefer_not_to_say'
-                      ? 'Private'
-                      : 'Unmeasured'}
-                  </span>
                 </div>
 
                 <p className="text-[11px] text-[var(--text-2)] line-clamp-2 leading-relaxed">
@@ -305,12 +330,47 @@ export const TransformationStudioView: React.FC = () => {
                 </p>
               </div>
 
-              <div className="pt-2 border-t border-[var(--line)] flex items-center justify-between gap-2">
+              <div className="pt-2 border-t border-[var(--line)] flex items-center justify-between gap-2 flex-wrap">
                 <span className="text-[11px] text-[var(--text-2)] tabular-nums">
-                  {domainGoals.length} {domainGoals.length === 1 ? 'Goal' : 'Goals'} Linked
+                  {domainGoals.length} {domainGoals.length === 1 ? 'Goal' : 'Goals'}
                 </span>
 
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <button
+                    type="button"
+                    aria-label={`Journal about ${domain.name}`}
+                    onClick={() => {
+                      soundManager.playChime('click');
+                      openJournalWithLink(
+                        { targetType: 'domain', targetId: domain.id, labelSnapshot: domain.name },
+                        'freewrite'
+                      );
+                    }}
+                    className="min-h-[44px] min-w-[44px] py-1 px-2.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] hover:border-[var(--line-strong)] text-xs font-medium text-[var(--ember-text)] flex items-center justify-center gap-1"
+                    title="Reflect on domain in Journal Hub"
+                  >
+                    <PenLine className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Extract lesson from ${domain.name}`}
+                    onClick={() => {
+                      addLearnedItem({
+                        title: `${domain.name} Principle`,
+                        takeaway: domain.vision || `Key insight applied to ${domain.name}.`,
+                        pillarId: 'mind',
+                        category: categoryBadge,
+                        sourceType: 'experience',
+                        sourceTitle: 'Transformation Studio',
+                        recallPrompt: `What is your core guiding principle for ${domain.name}?`,
+                        recallAnswer: domain.vision,
+                      });
+                    }}
+                    className="min-h-[44px] min-w-[44px] py-1 px-2.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] hover:border-[var(--line-strong)] text-xs font-medium text-[var(--ok)] flex items-center justify-center"
+                    title="Save principle to Things I Learned"
+                  >
+                    <Gem className="w-3.5 h-3.5" />
+                  </button>
                   {quickPreset && (
                     <button
                       type="button"

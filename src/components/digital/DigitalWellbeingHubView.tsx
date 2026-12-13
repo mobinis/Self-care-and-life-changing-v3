@@ -509,7 +509,7 @@ export const DigitalWellbeingHubView: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => handleConfirmDeleteSession(session.id)}
-                          className="min-h-[44px] px-3 rounded-lg bg-[var(--danger)] text-white text-xs font-semibold"
+                          className="min-h-[44px] px-3 rounded-lg bg-[var(--danger)] text-[var(--on-danger)] text-xs font-semibold"
                         >
                           Delete
                         </button>

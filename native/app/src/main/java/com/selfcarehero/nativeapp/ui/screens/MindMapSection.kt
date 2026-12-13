@@ -1061,14 +1061,26 @@ fun MindMapOrbitalCanvasSection(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "$arrow ${other?.e ?: "🔗"} ${other?.n ?: "Unknown"}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = style.text,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(arrow, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = relationshipAccent)
+                                        Icon(
+                                            imageVector = CairnIcons.forEmojiOrKey(other?.e),
+                                            contentDescription = null,
+                                            tint = style.emberText,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Text(
+                                            text = other?.n ?: "Unknown",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = style.text,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
                                     Text(
                                         text = rel.relationLabel,
                                         style = MaterialTheme.typography.labelSmall,
