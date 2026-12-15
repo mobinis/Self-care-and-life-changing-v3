@@ -34,7 +34,7 @@ jobs:
       - name: Install dependencies cleanly from bun.lock
         run: |
           bun install --frozen-lockfile
-          npm install --no-save --no-package-lock tsx
+          npm install -g tsx
 
       - name: Verify Protected Alarm & Native Checksums
         run: npm run verify:alarm-lock

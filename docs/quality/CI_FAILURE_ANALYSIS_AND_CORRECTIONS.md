@@ -44,4 +44,34 @@ This document provides a transparent, exhaustive post-mortem of every CI failure
 ## 4. Room v5 Database Migration Test OOM / Missing Migration
 - **What Failed:** Room schema migration tests failed when opening `AppDatabase` because migration `MIGRATION_4_5` (adding `companion_stores` and `ecosystem_feed` tables) was omitted from the test builder.
 - **Root Cause / Mistake:** Room requires all sequential migration paths from v1/v2/v3/v4 to v5 to be explicitly registered in `Room.databaseBuilder(...).addMigrations(...)`.
-- **Right Solution:** Updated `RoomMigrationContractTest.kt` to explicitly register `MIGRATION_1_2`, `MIGRATION_2_3`, `MIGRATION_3_4`, and `MIGRATION_4_5`, ensuring 100% contract compliance across Room database versions.
+  1. Updated `RoomMigrationContractTest.kt` to explicitly register `MIGRATION_1_2`, `MIGRATION_2_3`, `MIGRATION_3_4`, and `MIGRATION_4_5`, ensuring 100% contract compliance across Room database versions.
+
+---
+
+## 5. GitHub CI #64 (`:app:compileDebugKotlin` Unresolved Reference in `SanctuaryViewModel.kt`)
+- **What Failed:** `:app:compileDebugKotlin` failed in 55s–1m 10s with `Unresolved reference 'EcosystemCascadeAndUndoEngine'` and cascading parameter inference errors across lines 444–4162 of `SanctuaryViewModel.kt`.
+- **Root Cause:** `SanctuaryViewModel.kt` called `EcosystemCascadeAndUndoEngine` across 24+ handlers without importing `com.selfcarehero.nativeapp.domain.EcosystemCascadeAndUndoEngine`.
+- **Right Solution:** Added `import com.selfcarehero.nativeapp.domain.EcosystemCascadeAndUndoEngine` to `SanctuaryViewModel.kt` and verified with standalone `kotlinc 2.0.21` + `kotlin-compose-compiler-plugin-2.0.21.jar`.
+
+---
+
+## 6. Hidden Secondary Native Compile & Unit Test Failures Caught by `kotlinc 2.0.21` + `JUnitCore`
+1. **`SanctuaryViewModel.kt:3118-3119` (`QuickCreateBlockInput`):** `scheduleEntityTimeBlockAndReminder` passed `linkedEntityType` and `linkedEntityId` to `QuickCreateBlockInput`, which omitted those optional parameters. Added `linkedEntityType: String? = null` and `linkedEntityId: String? = null` to `QuickCreateBlockInput`, propagated them in `TimeBlockLifecycleEngine.createTimeBlockTask`, and preserved them in `RelationshipEngine` conversions.
+2. **`CrossHubSynergyEngine.kt:349-384` (`WholeAppSynergyAndOverhaulTest`):**
+   - `applyReadingLoggedCascade` filtered `node.p != "0"`, skipping leaf reading habits with default `p = "0"` (fixed to `(node.p != "0" || node.id == targetBook.linkedSkillId || state.nodes.none { it.p == node.id })`).
+   - `applyReadingLoggedCascade` matched any `learning` target, doubly advancing roadmap-linked targets (`t_rm`, `unit = "steps"`). Restricted `learning` matches in reading cascades to unlinked reading/page/book targets.
+3. **`RoomMigrationContractTest.kt:67,168` (`MIGRATION_4_5`):** Room `AppDatabase` is at `version = 5`, yet `RoomMigrationContractTest` omitted `AppDatabase.MIGRATION_4_5`. Registered `MIGRATION_4_5` and verified `companion_stores` and `ecosystem_feed` tables.
+
+---
+
+## 7. Native CI Workflow Hardening (`.github/workflows/native.yml` & `native/app/build.gradle.kts`)
+- **Removed `continue-on-error: true`** from `:app:testDebugUnitTest` and `:app:lintDebug` so test and lint failures fail CI honestly instead of being masked.
+- **Fixed Android SDK environment propagation:** Setup step now resolves a writable `$SDK_ROOT` (`$ANDROID_HOME` or `$HOME/android-sdk`), exports `ANDROID_HOME` / `ANDROID_SDK_ROOT` via `$GITHUB_ENV` and `cmdline-tools/latest/bin` + `platform-tools` via `$GITHUB_PATH`, uses `curl -fsSL --retry 3`, and protects `yes | sdkmanager --licenses` against `SIGPIPE`.
+- **Balanced 7 GB runner memory:** Harmonized `native/gradle.properties` and `.github/workflows/native.yml` (`-Xmx2560m` Gradle + `-Xmx2048m` Kotlin daemon + `--max-workers=1`, `-Xmx3g` + `-Xmx2g` for `:app:assembleRelease`) and configured `testOptions.unitTests.all { it.maxHeapSize = "1536m" }` in `native/app/build.gradle.kts` so Robolectric does not OOM on the default 512 MB test worker.
+- **Explicit Lint configuration & failure artifacts:** Added `lint {}` block in `native/app/build.gradle.kts` (`abortOnError = true`, disabling only non-bug version advisories) and an `if: failure()` upload step for `tests/` and `lint-results-debug.*`.
+
+---
+
+## 8. Web CI Workflow Hygiene (`.github/workflows/web.yml`)
+- Changed `npm install --no-save --no-package-lock tsx` to `npm install -g tsx` so Bun's frozen `node_modules` tree from `bun install --frozen-lockfile` is not mutated mid-pipeline.
+

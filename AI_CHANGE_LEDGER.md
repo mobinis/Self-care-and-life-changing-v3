@@ -1254,3 +1254,23 @@ Historical note preserved from deleted `build_apk_tmp/LEGACY_README.md` (`430` B
   - `GrowthScreen.kt`, `FeynmanRecallSection.kt`, `GrowthHubBodyAndMindMap.kt`, `ReflectScreen.kt`, `TimeBlockingScreen.kt`, `CloudAiHubDialogContent.kt`: grouped Growth Hub navigation into 4 plain-language categories, replaced academic citations/jargon with everyday labels, clarified offline network boundary in Cloud AI Hub.
   - `GlobalModals.kt`, `TodayModals.kt`, `TimeBlockingModals.kt`, `LifeSystemsSection.kt`, `MindMapSection.kt`, `PluginsScreens.kt`, `ReflectScreen.kt`: added `.imePadding()` and `.verticalScroll(rememberScrollState())` to remaining compact-screen dialogs.
 - **Static Verification:** `verify:alarm-lock` `7/7 PASS`; `15/15` protected baseline SHA-256 hashes verified unchanged; `149/149` Kotlin files lexically balanced; contract assertions verified statically. Native Kotlin compilation and Galaxy M31s hardware testing remain `BLOCKED` / `NOT RUN` (no JDK/SDK/Gradle/adb in container).
+
+---
+
+## Session 2026-12-15 UTC — GitHub CI #64 Root-Cause Repair, Native `kotlinc 2.0.21` + JUnit Verification & Workflow Hardening
+
+- **Container Toolchain (External `/opt/`):** Installed OpenJDK `17.0.21.1`, Kotlin `kotlinc 2.0.21`, `kotlin-compose-compiler-plugin-2.0.21.jar`, Android `platform-35` `android.jar`, and 68 runtime/test JARs in `/opt/kotlinc_deps` (outside workspace `/app/applet`).
+- **Native Code & Test Fixes:**
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/ui/SanctuaryViewModel.kt`: Verified `import com.selfcarehero.nativeapp.domain.EcosystemCascadeAndUndoEngine` (fixing CI #64 `:app:compileDebugKotlin` failure).
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/domain/TimeBlockLifecycleEngine.kt`: Added optional `linkedEntityType: String? = null` and `linkedEntityId: String? = null` to `QuickCreateBlockInput` and propagated them in `createTimeBlockTask` (fixing `SanctuaryViewModel.kt:3118-3119` compile errors).
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/domain/RelationshipEngine.kt`: Preserved `linkedEntityType` and `linkedEntityId` in `timeBlockTaskToConnectedTimeBlock` and `connectedTimeBlockToTimeBlockTask`.
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/domain/CrossHubSynergyEngine.kt`: Fixed `applyReadingLoggedCascade` so leaf reading habits (`p == "0"` with no child nodes) match and roadmap-linked `learning` targets (`linkedRoadmapGoalId != null`) are not double-incremented during reading logs (fixing `WholeAppSynergyAndOverhaulTest:197,202`).
+  - `native/app/src/test/java/com/selfcarehero/nativeapp/RoomMigrationContractTest.kt`: Added `AppDatabase.MIGRATION_4_5` to `MigrationTestHelper` (`4->5`) and `Room.databaseBuilder(...).addMigrations(...)` and verified `companion_stores` and `ecosystem_feed` tables.
+- **CI Workflow & Build Hardening:**
+  - `.github/workflows/native.yml`: Exported writable `$SDK_ROOT` into `$GITHUB_ENV` & `$GITHUB_PATH`, protected `yes | sdkmanager --licenses` from `SIGPIPE`, removed `continue-on-error: true` from `:app:testDebugUnitTest` & `:app:lintDebug`, balanced OOM-safe heaps (`2560m`/`2048m` debug, `3g`/`2g` release, `--max-workers=1`), enabled `gradle-home-cache-cleanup`, and added failure report artifact uploads.
+  - `native/gradle.properties`: Balanced `org.gradle.jvmargs=-Xmx2560m`, `kotlin.daemon.jvmargs=-Xmx2048m`, `org.gradle.workers.max=1`.
+  - `native/app/build.gradle.kts`: Set `testOptions.unitTests.all { it.maxHeapSize = "1536m" }` for Robolectric and added explicit `lint {}` block (`abortOnError = true`, non-bug version advisories disabled).
+  - `.github/workflows/web.yml`: Switched `tsx` install to `npm install -g tsx` to keep Bun's `node_modules` clean.
+- **Bundle Hygiene Cleanup:** Removed restored stale ZIPs and dead duplicate files (`app/src/main/assets/web/bloomquest-release.zip`, `app/src/main/assets/web/downloads/`, `app/applet/`, `bloomquest-dist-web.zip`, `build_apk_tmp/`, `extracted_prompt/`, `src/components/habits/FrictionGateModal.tsx`, `src/components/pwa/`).
+- **Verified Checks:** `kotlinc 2.0.21` frontend `0` errors across all main sources (`1,315` core `.class` files emitted), `JUnitCore` `279/279 PASS` (`34/39` suites), `verify:alarm-lock` `7/7 PASS`, `npm test` `462/462 PASS` (`56` suites). Full Gradle/KSP/Robolectric/Lint/APK build remains off-host in `.github/workflows/native.yml`.
+

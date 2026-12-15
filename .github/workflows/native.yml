@@ -71,50 +71,73 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          export ANDROID_HOME="${ANDROID_HOME:-/opt/android-sdk}"
-          export ANDROID_SDK_ROOT="$ANDROID_HOME"
-          mkdir -p "$ANDROID_HOME/cmdline-tools"
-          
+          SDK_ROOT="${ANDROID_HOME:-$HOME/android-sdk}"
+          if ! mkdir -p "$SDK_ROOT/cmdline-tools" 2>/dev/null || [ ! -w "$SDK_ROOT/cmdline-tools" ]; then
+            SDK_ROOT="$HOME/android-sdk"
+            mkdir -p "$SDK_ROOT/cmdline-tools"
+          fi
+
+          echo "Using Android SDK root: $SDK_ROOT"
           echo "Downloading Android commandline tools..."
-          curl -sS -o /tmp/cmdline-tools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
-          rm -rf "$ANDROID_HOME/cmdline-tools/latest"
-          unzip -q /tmp/cmdline-tools.zip -d "$ANDROID_HOME/cmdline-tools"
-          mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
+          curl -fsSL --retry 3 -o /tmp/cmdline-tools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+          rm -rf "$SDK_ROOT/cmdline-tools/latest"
+          unzip -q /tmp/cmdline-tools.zip -d "$SDK_ROOT/cmdline-tools"
+          mv "$SDK_ROOT/cmdline-tools/cmdline-tools" "$SDK_ROOT/cmdline-tools/latest"
           rm -f /tmp/cmdline-tools.zip
 
-          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
-          
+          export ANDROID_HOME="$SDK_ROOT"
+          export ANDROID_SDK_ROOT="$SDK_ROOT"
+          export PATH="$SDK_ROOT/cmdline-tools/latest/bin:$SDK_ROOT/platform-tools:$PATH"
+
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+
           echo "Accepting SDK licenses..."
-          yes | sdkmanager --licenses >/dev/null 2>&1 || true
-          
+          set +o pipefail
+          yes | sdkmanager --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
+          set -o pipefail
+
           echo "Installing platforms and build-tools..."
-          sdkmanager "platforms;android-36" "build-tools;36.0.0" "build-tools;34.0.0"
+          sdkmanager --sdk_root="$SDK_ROOT" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
 
       - name: Setup Gradle cache
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-home-cache-cleanup: true
 
       - name: Make Gradle wrapper executable (AI Studio ZIP upload safe)
         run: chmod +x gradlew
 
       - name: Run native unit tests (OOM-proof single-worker)
-        continue-on-error: true
         run: |
           ./gradlew :app:testDebugUnitTest --no-daemon --max-workers=1 --stacktrace \
-            -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g -XX:+UseG1GC -Dfile.encoding=UTF-8" \
-            -Dkotlin.daemon.jvmargs="-Xmx2g -XX:+UseG1GC -Dfile.encoding=UTF-8"
+            -Dorg.gradle.jvmargs="-Xmx2560m -XX:MaxMetaspaceSize=768m -XX:+UseG1GC -Dfile.encoding=UTF-8" \
+            -Dkotlin.daemon.jvmargs="-Xmx2048m -XX:MaxMetaspaceSize=512m -XX:+UseG1GC -Dfile.encoding=UTF-8"
 
       - name: Run Android lint (OOM-proof single-worker)
-        continue-on-error: true
         run: |
           ./gradlew :app:lintDebug -Pandroid.lint.checkTestSources=false --no-daemon --max-workers=1 \
-            -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g -XX:+UseG1GC -Dfile.encoding=UTF-8" \
-            -Dkotlin.daemon.jvmargs="-Xmx2g -XX:+UseG1GC -Dfile.encoding=UTF-8"
+            -Dorg.gradle.jvmargs="-Xmx2560m -XX:MaxMetaspaceSize=768m -XX:+UseG1GC -Dfile.encoding=UTF-8" \
+            -Dkotlin.daemon.jvmargs="-Xmx2048m -XX:MaxMetaspaceSize=512m -XX:+UseG1GC -Dfile.encoding=UTF-8"
+
+      - name: Upload test & lint failure reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Cairn-Native-Failure-Reports
+          path: |
+            native/app/build/reports/tests/
+            native/app/build/reports/lint-results-debug.*
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Assemble native Debug APK
         run: |
-          ./gradlew :app:assembleDebug --no-daemon --stacktrace \
-            -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g -XX:+UseG1GC -Dfile.encoding=UTF-8" \
-            -Dkotlin.daemon.jvmargs="-Xmx2g -XX:+UseG1GC -Dfile.encoding=UTF-8"
+          ./gradlew :app:assembleDebug --no-daemon --max-workers=1 --stacktrace \
+            -Dorg.gradle.jvmargs="-Xmx2560m -XX:MaxMetaspaceSize=768m -XX:+UseG1GC -Dfile.encoding=UTF-8" \
+            -Dkotlin.daemon.jvmargs="-Xmx2048m -XX:MaxMetaspaceSize=512m -XX:+UseG1GC -Dfile.encoding=UTF-8"
 
       - name: Optional signed Release APK (when GitHub Release Keystore secret is configured)
         id: release_apk
@@ -135,9 +158,9 @@ jobs:
           export RELEASE_KEY_PATH="${RUNNER_TEMP}/cairn-release.keystore"
           export RELEASE_KEY_ALIAS="${RELEASE_KEY_ALIAS:-selfcarehero_release}"
           export RELEASE_KEY_PASSWORD="${RELEASE_KEY_PASSWORD:-$RELEASE_KEYSTORE_PASSWORD}"
-          ./gradlew :app:assembleRelease --no-daemon --stacktrace \
-            -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g -XX:+UseG1GC -Dfile.encoding=UTF-8" \
-            -Dkotlin.daemon.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=1g -XX:+UseG1GC -Dfile.encoding=UTF-8"
+          ./gradlew :app:assembleRelease --no-daemon --max-workers=1 --stacktrace \
+            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=768m -XX:+UseG1GC -Dfile.encoding=UTF-8" \
+            -Dkotlin.daemon.jvmargs="-Xmx2g -XX:MaxMetaspaceSize=512m -XX:+UseG1GC -Dfile.encoding=UTF-8"
           REL_SRC="app/build/outputs/apk/release/app-release.apk"
           if [ ! -f "$REL_SRC" ]; then
             echo "ERROR: Expected signed release APK at $REL_SRC"

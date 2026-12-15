@@ -141,3 +141,18 @@ Last Audited: 2026-12-12 UTC (Exhaustive Audit Sections 0–20 + Post-Fix Verifi
 | `compile_applet` & `lint_applet` | Web TypeScript & Vite build | **`PASS`** | Verified after final changes |
 | Native Gradle `testDebugUnitTest` & `assembleDebug` | `native/` Kotlin compile + `WholeAppOverhaulAndRoutingTest` | **`BLOCKED`** | Container lacks JDK, Android SDK, Gradle, and adb (not installed without explicit authorization) |
 | Physical Samsung Galaxy M31s QA | UI, Focus, Reminders, Insights PIN, Dialogs | **`NOT RUN`** | No physical device / adb available |
+
+---
+
+## 12. Verified Checks — GitHub CI #64 Fix, Native `kotlinc 2.0.21` Compile & Unit Verification (`2026-12-15 UTC`)
+
+| Command / Check | Scope | Result | Evidence / Notes |
+|---|---|---|---|
+| `kotlinc 2.0.21` + Compose `2.0.21` + Serialization `2.0.21` (`-J-Xmx1024m`) | Full `native/app/src/main/java/**/*.kt` frontend/semantic/Compose check (`Stubs.kt` for `R`/`BuildConfig`) | **`PASS` (`0` errors)** | Caught & fixed missing `EcosystemCascadeAndUndoEngine` import in `SanctuaryViewModel.kt` + missing `linkedEntityType`/`linkedEntityId` on `QuickCreateBlockInput` in `TimeBlockLifecycleEngine.kt`; full monolithic IR codegen hits 120s/4GB container cap so bytecode was emitted cleanly via Core module |
+| `kotlinc 2.0.21` (`-J-Xmx768m`) | Native `domain/*`, `plugins/*`, `data/*`, `ui/theme/*` bytecode build | **`PASS` (`1,315` `.class` files, `0` errors)** | Verified after final edit (`CrossHubSynergyEngine.kt`, `TimeBlockLifecycleEngine.kt`, `RelationshipEngine.kt`) |
+| `JUnitCore` on OpenJDK `17.0.21.1` | `34 / 39` Native JUnit suites (`33` core/parity/synergy suites + `DeviceProtectedAlarmStoreTest`) | **`PASS` (`279 / 279`)** | `0` failures after fixing `CrossHubSynergyEngine.applyReadingLoggedCascade` (leaf reading habit filter + roadmap-linked `learning` target guard) |
+| `npm run verify:alarm-lock` | 7 protected Web alarm/bridge/media files | **`PASS` (`7 / 7`)** | Exact baseline SHA-256 matched (exit `0`) |
+| `npm test` (`npx tsx --test tests/*.test.ts tests/audit/*.test.ts`) | All `56` Web unit, parity, gateway & device reality audit suites | **`PASS` (`462 / 462`)** | `0` failures after removing stale ~17.8 MB ZIP/nested-folder bundle bloat |
+| Remaining Android/Room/Robolectric/Lint/APK (`5` suites + `:app:lintDebug` + `:app:assembleDebug`) | `RoomMigrationContractTest`, `PluginHostRobolectricTest`, `Chunk3UiAndWidgetContractTest`, `AdaptiveReminderAndAlarmMathTest`, `SkeletonSanityTest`, Gradle APK | **`CI-GATED` (`.github/workflows/native.yml`)** | Full AGP/KSP/Robolectric exceeds `4 GiB / 0 swap` container RAM; `RoomMigrationContractTest.kt` repaired to include `MIGRATION_4_5` & test `v5` schema tables |
+| Physical Samsung Galaxy M31s QA | Hardware verification | **`NOT RUN`** | No physical device / adb available |
+

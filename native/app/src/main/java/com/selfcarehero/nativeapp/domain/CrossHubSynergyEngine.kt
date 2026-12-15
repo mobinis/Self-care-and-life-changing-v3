@@ -346,9 +346,12 @@ object CrossHubSynergyEngine {
 
         val triggered = mutableListOf<String>()
         val nextTargets = state.measurableTargets.map { t ->
+            val isLearningReadingTarget = t.category.equals("learning", true) &&
+                t.linkedRoadmapGoalId.isNullOrBlank() &&
+                (t.unit.contains("page", true) || t.unit.contains("book", true) || t.title.contains("read", true))
             val match = t.status == "active" && t.isReductionTarget != true && (
                 t.category.equals("reading", true) ||
-                    t.category.equals("learning", true) ||
+                    isLearningReadingTarget ||
                     t.title.contains("read", true) ||
                     t.unit.contains("page", true)
                 )
@@ -377,7 +380,7 @@ object CrossHubSynergyEngine {
 
         // Auto-log reading habit if present and not completed today
         val readingHabit = state.nodes.firstOrNull { node ->
-            node.p != "0" &&
+            (node.p != "0" || node.id == targetBook.linkedSkillId || state.nodes.none { it.p == node.id }) &&
                 node.isArchived != true &&
                 (node.n.contains("read", ignoreCase = true) || node.id == targetBook.linkedSkillId) &&
                 state.ev.none { it.n == node.id && it.d == todayStr }

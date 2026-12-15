@@ -135,6 +135,8 @@ data class QuickCreateBlockInput(
     val energy: String = "medium",
     val notes: String? = null,
     val linkedSystemId: String? = null,
+    val linkedEntityType: String? = null,
+    val linkedEntityId: String? = null,
     val reminderEnabled: Boolean = true,
     val hardAlarmEnabled: Boolean = false
 )
@@ -935,6 +937,8 @@ object TimeBlockLifecycleEngine {
             reminderEnabled = input.reminderEnabled,
             hardAlarmEnabled = input.hardAlarmEnabled,
             linkedSystemId = input.linkedSystemId?.takeIf { it.isNotBlank() },
+            linkedEntityType = input.linkedEntityType?.takeIf { it.isNotBlank() },
+            linkedEntityId = input.linkedEntityId?.takeIf { it.isNotBlank() },
             tags = withEnergyTag(null, input.energy).takeIf { it.isNotEmpty() }
         )
 

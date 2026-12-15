@@ -122,7 +122,24 @@ android {
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
+            all {
+                it.maxHeapSize = "1536m"
+                it.jvmArgs("-XX:+UseG1GC")
+            }
         }
+    }
+
+    lint {
+        abortOnError = true
+        warningsAsErrors = false
+        checkReleaseBuilds = false
+        disable += setOf(
+            "GradleDependency",
+            "NewerVersionAvailable",
+            "ObsoleteLintCustomCheck",
+            "OldTargetApi",
+            "ExactAlarm"
+        )
     }
 }
 

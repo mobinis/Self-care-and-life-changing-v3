@@ -346,8 +346,8 @@ object RelationshipEngine {
             endTime = endTime,
             estimatedDurationMinutes = task.estimatedDurationMinutes,
             actualDurationMinutes = task.actualDurationMinutes,
-            linkedEntityType = "standalone",
-            linkedEntityId = null,
+            linkedEntityType = task.linkedEntityType?.takeIf { it.isNotBlank() } ?: "standalone",
+            linkedEntityId = task.linkedEntityId?.takeIf { it.isNotBlank() },
             title = task.title,
             category = task.category.ifBlank { "deep-work" },
             tags = if (task.category.isNotBlank()) listOf(task.category) else emptyList(),
@@ -382,6 +382,8 @@ object RelationshipEngine {
             notes = block.notes ?: "",
             actualNotes = block.outcomeReflection ?: "",
             outcome = block.outcome,
+            linkedEntityType = block.linkedEntityType.takeIf { it.isNotBlank() && it != "standalone" },
+            linkedEntityId = block.linkedEntityId?.takeIf { it.isNotBlank() },
             isBuffer = block.designation == "flexible" && (block.bufferMinutes ?: 0) > 0
         )
     }

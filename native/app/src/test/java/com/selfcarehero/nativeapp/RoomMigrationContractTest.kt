@@ -64,10 +64,11 @@ class RoomMigrationContractTest {
 
         val migratedDb = helper.runMigrationsAndValidate(
             dbName,
-            4,
+            5,
             true,
             AppDatabase.MIGRATION_2_3,
-            AppDatabase.MIGRATION_3_4
+            AppDatabase.MIGRATION_3_4,
+            AppDatabase.MIGRATION_4_5
         )
 
         migratedDb.query("SELECT label, deliveryMode, lastTriggerStatus FROM alarm_reminders WHERE id = 'rem_keep_1'").use { cursor ->
@@ -88,10 +89,10 @@ class RoomMigrationContractTest {
             assertEquals("{\"v\":24}", cursor.getString(0))
         }
 
-        migratedDb.query("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('alarm_instances', 'alarm_events')").use { cursor ->
+        migratedDb.query("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('alarm_instances', 'alarm_events', 'companion_stores', 'ecosystem_feed')").use { cursor ->
             val tables = mutableSetOf<String>()
             while (cursor.moveToNext()) tables += cursor.getString(0)
-            assertEquals(setOf("alarm_instances", "alarm_events"), tables)
+            assertEquals(setOf("alarm_instances", "alarm_events", "companion_stores", "ecosystem_feed"), tables)
         }
         migratedDb.close()
     }
@@ -165,7 +166,12 @@ class RoomMigrationContractTest {
 
         val migratedRoom = Room.databaseBuilder(context, AppDatabase::class.java, dbName)
             .allowMainThreadQueries()
-            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4)
+            .addMigrations(
+                AppDatabase.MIGRATION_1_2,
+                AppDatabase.MIGRATION_2_3,
+                AppDatabase.MIGRATION_3_4,
+                AppDatabase.MIGRATION_4_5
+            )
             .build()
 
         try {
@@ -182,6 +188,13 @@ class RoomMigrationContractTest {
                 assertTrue(cursor.moveToFirst())
                 assertEquals("First Trail", cursor.getString(0))
                 assertEquals(0, cursor.getInt(1))
+            }
+            migratedRoom.openHelper.writableDatabase.query(
+                "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('companion_stores', 'ecosystem_feed')"
+            ).use { cursor ->
+                val v5Tables = mutableSetOf<String>()
+                while (cursor.moveToNext()) v5Tables += cursor.getString(0)
+                assertEquals(setOf("companion_stores", "ecosystem_feed"), v5Tables)
             }
         } finally {
             migratedRoom.close()
