@@ -67,19 +67,27 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Clean conflicting preinstalled cmdline-tools
+      - name: Setup Android SDK Manually (Bypassing setup-android action bug)
         shell: bash
         run: |
-          rm -rf ${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools/latest
-          rm -rf ${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}/cmdline-tools/latest
+          set -euo pipefail
+          export ANDROID_HOME="${ANDROID_HOME:-/opt/android-sdk}"
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          mkdir -p "$ANDROID_HOME/cmdline-tools"
+          
+          echo "Downloading Android commandline tools..."
+          curl -sS -o /tmp/cmdline-tools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+          rm -rf "$ANDROID_HOME/cmdline-tools/latest"
+          unzip -q /tmp/cmdline-tools.zip -d "$ANDROID_HOME/cmdline-tools"
+          mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
+          rm -f /tmp/cmdline-tools.zip
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android SDK 36 & Build-Tools
-        shell: bash
-        run: |
-          yes | sdkmanager --licenses >/dev/null || true
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          
+          echo "Accepting SDK licenses..."
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          
+          echo "Installing platforms and build-tools..."
           sdkmanager "platforms;android-36" "build-tools;36.0.0" "build-tools;34.0.0"
 
       - name: Setup Gradle cache
