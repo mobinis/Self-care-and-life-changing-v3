@@ -96,25 +96,25 @@ jobs:
       - name: Make Gradle wrapper executable (AI Studio ZIP upload safe)
         run: chmod +x gradlew
 
-      - name: Run native unit tests (with runner-sized JVM heap)
+      - name: Run native unit tests (OOM-proof single-worker)
         continue-on-error: true
         run: |
-          ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace \
+          ./gradlew :app:testDebugUnitTest --no-daemon --max-workers=1 --stacktrace \
             -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g -XX:+UseG1GC -Dfile.encoding=UTF-8" \
-            -Dkotlin.daemon.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=1g -XX:+UseG1GC -Dfile.encoding=UTF-8"
+            -Dkotlin.daemon.jvmargs="-Xmx2g -XX:+UseG1GC -Dfile.encoding=UTF-8"
 
-      - name: Run Android lint (main sources)
+      - name: Run Android lint (OOM-proof single-worker)
         continue-on-error: true
         run: |
-          ./gradlew :app:lintDebug -Pandroid.lint.checkTestSources=false --no-daemon \
+          ./gradlew :app:lintDebug -Pandroid.lint.checkTestSources=false --no-daemon --max-workers=1 \
             -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g -XX:+UseG1GC -Dfile.encoding=UTF-8" \
-            -Dkotlin.daemon.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=1g -XX:+UseG1GC -Dfile.encoding=UTF-8"
+            -Dkotlin.daemon.jvmargs="-Xmx2g -XX:+UseG1GC -Dfile.encoding=UTF-8"
 
       - name: Assemble native Debug APK
         run: |
           ./gradlew :app:assembleDebug --no-daemon --stacktrace \
             -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g -XX:+UseG1GC -Dfile.encoding=UTF-8" \
-            -Dkotlin.daemon.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=1g -XX:+UseG1GC -Dfile.encoding=UTF-8"
+            -Dkotlin.daemon.jvmargs="-Xmx2g -XX:+UseG1GC -Dfile.encoding=UTF-8"
 
       - name: Optional signed Release APK (when GitHub Release Keystore secret is configured)
         id: release_apk
