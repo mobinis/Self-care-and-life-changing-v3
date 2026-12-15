@@ -168,8 +168,8 @@ class WholeAppOverhaulAndRoutingTest {
         val videoMap = mapOf(
             "vid_focus" to com.selfcarehero.nativeapp.domain.VideoPlaybackProgress(
                 videoId = "vid_focus",
-                positionSeconds = 142L,
-                durationSeconds = 600L,
+                watchedSeconds = 142,
+                durationSeconds = 600,
                 completed = false
             )
         )

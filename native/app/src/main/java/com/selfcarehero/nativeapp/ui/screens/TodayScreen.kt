@@ -103,6 +103,7 @@ fun TodayScreen(
     val pluginRegistry by viewModel.pluginRegistry.collectAsState()
     val todaySlotContributions by viewModel.todaySlotContributions.collectAsState()
     val quickActionSlotContributions by viewModel.quickActionSlotContributions.collectAsState()
+    val searchProviderCount by viewModel.searchProviderCount.collectAsState()
 
     val today = remember { DateTimeUtils.todayStr() }
     val dateFmt = remember(today) {
@@ -223,7 +224,7 @@ fun TodayScreen(
         modifier = modifier
             .fillMaxSize()
             .background(style.bg),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 104.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(style.listSpacing)
     ) {
         // 1. Contextual Banners (Ink & Ember flat cards)
@@ -398,19 +399,14 @@ fun TodayScreen(
                                 color = style.emberText,
                                 maxLines = 1
                             )
-                            Text(
-                                text = "·",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = style.text3
-                            )
-                            Text(
-                                text = "$greeting · Lv.${progression.level} ${progression.rankTitle}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = style.text2,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
                         }
+                        Text(
+                            text = "$greeting · Lv.${progression.level} ${progression.rankTitle}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = style.text2,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
                         Text(
                             text = cmd.stateHeadline,
                             style = MaterialTheme.typography.headlineSmall,
@@ -427,7 +423,8 @@ fun TodayScreen(
                     Spacer(Modifier.width(10.dp))
                     CairnSunkenBox(
                         cornerRadius = style.controlCorner,
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        fillMaxWidth = false
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -1328,24 +1325,26 @@ fun TodayScreen(
         }
 
         // 6b. Phase 6 Tier-3 Isolated Host Plugin Slots & Federated Offline Search
-        item(key = "today-host-plugin-slots") {
-            Column(verticalArrangement = Arrangement.spacedBy(style.listSpacing)) {
-                BoundIsolatedHostSlotSection(
-                    slotId = PluginSlotId.HOME_CARD.id,
-                    contributions = todaySlotContributions,
-                    viewModel = viewModel,
-                    onNavigate = onNavigate
-                )
-                BoundIsolatedHostSlotSection(
-                    slotId = PluginSlotId.QUICK_ACTION.id,
-                    contributions = quickActionSlotContributions,
-                    viewModel = viewModel,
-                    onNavigate = onNavigate
-                )
-                BoundFederatedPluginSearchSection(
-                    viewModel = viewModel,
-                    onNavigate = onNavigate
-                )
+        if (todaySlotContributions.isNotEmpty() || quickActionSlotContributions.isNotEmpty() || searchProviderCount > 0) {
+            item(key = "today-host-plugin-slots") {
+                Column(verticalArrangement = Arrangement.spacedBy(style.listSpacing)) {
+                    BoundIsolatedHostSlotSection(
+                        slotId = PluginSlotId.HOME_CARD.id,
+                        contributions = todaySlotContributions,
+                        viewModel = viewModel,
+                        onNavigate = onNavigate
+                    )
+                    BoundIsolatedHostSlotSection(
+                        slotId = PluginSlotId.QUICK_ACTION.id,
+                        contributions = quickActionSlotContributions,
+                        viewModel = viewModel,
+                        onNavigate = onNavigate
+                    )
+                    BoundFederatedPluginSearchSection(
+                        viewModel = viewModel,
+                        onNavigate = onNavigate
+                    )
+                }
             }
         }
 

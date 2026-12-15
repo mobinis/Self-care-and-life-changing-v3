@@ -92,7 +92,7 @@ import com.selfcarehero.nativeapp.ui.theme.ResolveScreenSanctuaryStyle
 import com.selfcarehero.nativeapp.ui.theme.SelfCareHeroNativeTheme
 
 object NativeCoreMetadata {
-    const val CHUNK_LABEL = "Chunk 2/3/4/5 — Native Core, Ink & Ember Cairn & Signed Release (v3.5.0)"
+    const val CHUNK_LABEL = "Chunk 2/3/4/5 — Native Core, Ink & Ember Cairn & Signed Release (v3.6.0)"
     const val PERMISSION_PROFILE = "Alarms + Notifications + Full-Screen Intent (zero SYSTEM_ALERT_WINDOW)"
 }
 

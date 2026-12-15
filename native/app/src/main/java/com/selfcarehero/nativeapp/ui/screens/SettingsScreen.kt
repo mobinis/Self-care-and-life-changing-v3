@@ -966,13 +966,15 @@ fun SettingsScreen(
         }
 
         // Phase 6 Tier-3 Error-Isolated Settings Slot
-        item(key = "settings_plugin_slot") {
-            BoundIsolatedHostSlotSection(
-                slotId = PluginSlotId.SETTINGS_SECTION.id,
-                contributions = settingsSlotContributions,
-                viewModel = viewModel,
-                onNavigate = onNavigate
-            )
+        if (settingsSlotContributions.isNotEmpty()) {
+            item(key = "settings_plugin_slot") {
+                BoundIsolatedHostSlotSection(
+                    slotId = PluginSlotId.SETTINGS_SECTION.id,
+                    contributions = settingsSlotContributions,
+                    viewModel = viewModel,
+                    onNavigate = onNavigate
+                )
+            }
         }
     }
 

@@ -567,8 +567,8 @@ object TodayNavigationEngine {
                     "Steady day — enjoy the space you earned.$recallNote"
             }
             TodayScheduleStatus.EMPTY -> {
-                "A clean slate for today" to
-                    "Add one small time block or tap your Primary Life System to build momentum."
+                "Nothing stacked yet" to
+                    "Add one small stone — a repeatable system with a minimum step for heavy days"
             }
         }
     }

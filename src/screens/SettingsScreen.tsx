@@ -781,7 +781,7 @@ export const SettingsScreen: React.FC = () => {
             <div>
               <h3 className="text-base font-semibold text-[var(--text)]">Cairn</h3>
               <p className="text-xs text-[var(--text-2)] tabular-nums">
-                Small stones, steady days. · Version 3.5.0 · Schema v{state.v}
+                Small stones, steady days. · Version 3.6.0 · Schema v{state.v}
               </p>
             </div>
           </div>

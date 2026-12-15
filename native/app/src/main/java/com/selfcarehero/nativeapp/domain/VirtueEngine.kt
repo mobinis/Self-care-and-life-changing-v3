@@ -160,7 +160,7 @@ object VirtueEngine {
             name = "Cleanliness",
             motto = "Tolerate no uncleanliness in body, clothes, or habitation.",
             iconKey = VirtueIconKey.SPARKLES,
-            goldenMean = "Neglect <-> Clear Sanctuary <-> Compulsive sanitizing",
+            goldenMean = "Neglect <-> Clear Space <-> Compulsive sanitizing",
             psychologicalMechanism = "Clean visual surroundings reduce amygdala background stress and anchor self-respect through embodied hygiene.",
             implementationCue = "If I wake up or conclude work, then I clear surfaces, hydrate, and reset my immediate space."
         ),

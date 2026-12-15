@@ -254,7 +254,7 @@ fun TimeBlockingScreen(
         modifier = modifier
             .fillMaxSize()
             .background(style.bg),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 104.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(style.listSpacing)
     ) {
         if (isStateLoading && appState.timeBlocks == null) {
@@ -568,11 +568,10 @@ fun TimeBlockingScreen(
                     }
 
                     if (showCategoryFilterStrip || categoryFilter != "all") {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             CairnSelectChip(
                                 label = "All Categories",
@@ -778,11 +777,10 @@ fun TimeBlockingScreen(
                             onSplitBlock = { id -> viewModel.splitTimeBlock(id) },
                             visualViewsContent = {
                                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .horizontalScroll(rememberScrollState()),
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    FlowRow(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
                                         listOf(
                                             "grid" to "Hourly Grid",
@@ -992,13 +990,15 @@ fun TimeBlockingScreen(
             }
         }
 
-        item(key = "timeblock_plugin_slot") {
-            BoundIsolatedHostSlotSection(
-                slotId = PluginSlotId.TIME_BLOCK_COMPANION.id,
-                contributions = timeBlockSlotContributions,
-                viewModel = viewModel,
-                onNavigate = onNavigate
-            )
+        if (timeBlockSlotContributions.isNotEmpty()) {
+            item(key = "timeblock_plugin_slot") {
+                BoundIsolatedHostSlotSection(
+                    slotId = PluginSlotId.TIME_BLOCK_COMPANION.id,
+                    contributions = timeBlockSlotContributions,
+                    viewModel = viewModel,
+                    onNavigate = onNavigate
+                )
+            }
         }
     }
 

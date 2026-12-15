@@ -809,11 +809,10 @@ fun InsightsScreen(
                             }
                             CairnTagBadge(text = "My Progress")
                         }
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             listOf(7 to "7D", 14 to "14D", 30 to "30D", 90 to "90D").forEach { (d, lbl) ->
                                 CairnSelectChip(
@@ -1244,13 +1243,15 @@ fun InsightsScreen(
         }
 
         // Phase 6 Tier-3 Error-Isolated Insights Tool Slot
-        item(key = "insights_plugin_slot") {
-            BoundIsolatedHostSlotSection(
-                slotId = PluginSlotId.INSIGHTS_TOOL.id,
-                contributions = insightsSlotContributions,
-                viewModel = viewModel,
-                onNavigate = onNavigate
-            )
+        if (insightsSlotContributions.isNotEmpty()) {
+            item(key = "insights_plugin_slot") {
+                BoundIsolatedHostSlotSection(
+                    slotId = PluginSlotId.INSIGHTS_TOOL.id,
+                    contributions = insightsSlotContributions,
+                    viewModel = viewModel,
+                    onNavigate = onNavigate
+                )
+            }
         }
     }
 }
@@ -1612,6 +1613,7 @@ private fun DomainEvidenceBreakdownCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Unified14WeekHeatmapCard(
     days: List<UnifiedHeatmapDay>,
@@ -1638,11 +1640,10 @@ private fun Unified14WeekHeatmapCard(
 
     SanctuarySectionCard(title = "14-WEEK UNIFIED CONTRIBUTION HEATMAP") {
         Text("Rolling 98-day cross-domain density. Tap any square to inspect day logs.", style = MaterialTheme.typography.labelSmall, color = style.text2)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             domains.forEach { (id, label) ->
                 CairnSelectChip(

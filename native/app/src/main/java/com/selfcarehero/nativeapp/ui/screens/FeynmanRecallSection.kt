@@ -452,11 +452,10 @@ fun FeynmanRecallHubSection(
                     color = style.text2,
                     modifier = Modifier.semantics { heading() }
                 )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     RecallStatusFilter.entries.forEach { sf ->
                         val count = statusCounts[sf] ?: 0
@@ -475,11 +474,10 @@ fun FeynmanRecallHubSection(
                     }
                 }
 
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     RecallCategoryFilter.entries.forEach { cf ->
                         val isSel = categoryFilter == cf
@@ -552,11 +550,10 @@ fun FeynmanRecallHubSection(
                         fontWeight = FontWeight.SemiBold,
                         color = style.text2
                     )
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         visibleDeck.take(24).forEach { topic ->
                             val isSel = activeTopic?.id == topic.id

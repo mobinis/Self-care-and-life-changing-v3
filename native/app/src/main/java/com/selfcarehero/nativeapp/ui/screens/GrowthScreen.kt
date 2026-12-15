@@ -70,6 +70,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.selfcarehero.nativeapp.domain.AnalyticsAndReviewEngine
 import com.selfcarehero.nativeapp.domain.AppState
+import com.selfcarehero.nativeapp.domain.BookChapter
 import com.selfcarehero.nativeapp.domain.BookResourceItem
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.GrowthScienceEngine
@@ -455,21 +456,25 @@ fun GrowthScreen(
         }
 
         // 4. Phase 6 Tier-3 Error-Isolated Growth & Systems Contribution Slots
-        item(key = "growth_plugin_slot") {
-            if (selectedHub == GrowthHub.SYSTEMS) {
-                BoundIsolatedHostSlotSection(
-                    slotId = PluginSlotId.SYSTEMS_SPECIALIST_HUB.id,
-                    contributions = systemsSlotContributions,
-                    viewModel = viewModel,
-                    onNavigate = onNavigate
-                )
-            } else {
-                BoundIsolatedHostSlotSection(
-                    slotId = PluginSlotId.GROWTH_HUB.id,
-                    contributions = growthSlotContributions,
-                    viewModel = viewModel,
-                    onNavigate = onNavigate
-                )
+        val hasGrowthSlotContent = (selectedHub == GrowthHub.SYSTEMS && systemsSlotContributions.isNotEmpty()) ||
+            (selectedHub != GrowthHub.SYSTEMS && growthSlotContributions.isNotEmpty())
+        if (hasGrowthSlotContent) {
+            item(key = "growth_plugin_slot") {
+                if (selectedHub == GrowthHub.SYSTEMS) {
+                    BoundIsolatedHostSlotSection(
+                        slotId = PluginSlotId.SYSTEMS_SPECIALIST_HUB.id,
+                        contributions = systemsSlotContributions,
+                        viewModel = viewModel,
+                        onNavigate = onNavigate
+                    )
+                } else {
+                    BoundIsolatedHostSlotSection(
+                        slotId = PluginSlotId.GROWTH_HUB.id,
+                        contributions = growthSlotContributions,
+                        viewModel = viewModel,
+                        onNavigate = onNavigate
+                    )
+                }
             }
         }
     }
@@ -590,44 +595,39 @@ private fun DomainsSkillsHubSection(
             actionLabel = "+ New Pillar",
             onAction = { onEditNode(null, "0") }
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    listOf(
-                        "all" to "All Pillars",
-                        "outline" to "Outline",
-                        "mindmap" to "Mind Map"
-                    ).forEach { (id, label) ->
-                        val active = skillsViewMode == id
-                        CairnSelectChip(
-                            label = label,
-                            selected = active,
-                            onClick = {
-                                if (id == "mindmap") onOpenMindMap()
-                                else skillsViewMode = id
-                            },
-                            isEmberHighlight = true,
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .semantics {
-                                    role = Role.Tab
-                                    selected = active
-                                }
-                        )
-                    }
+                listOf(
+                    "all" to "All Pillars",
+                    "outline" to "Outline",
+                    "mindmap" to "Mind Map"
+                ).forEach { (id, label) ->
+                    val active = skillsViewMode == id
+                    CairnSelectChip(
+                        label = label,
+                        selected = active,
+                        onClick = {
+                            if (id == "mindmap") onOpenMindMap()
+                            else skillsViewMode = id
+                        },
+                        isEmberHighlight = true,
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .semantics {
+                                role = Role.Tab
+                                selected = active
+                            }
+                    )
                 }
                 CairnSelectChip(
                     label = if (showArchived) "Hide Archived" else "Archived",
                     selected = showArchived,
                     onClick = { showArchived = !showArchived },
-                    isEmberHighlight = true
+                    isEmberHighlight = true,
+                    modifier = Modifier.heightIn(min = 48.dp)
                 )
             }
 
@@ -810,7 +810,7 @@ private fun DomainsSkillsHubSection(
                                                 uncheckedColor = style.text2
                                             )
                                         )
-                                        Column {
+                                        Column(modifier = Modifier.weight(1f)) {
                                             Row(
                                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                                                 verticalAlignment = Alignment.CenterVertically
@@ -1261,6 +1261,7 @@ private fun RoadmapHubSection(
 
         if (viewMode == "calendar") {
             val ym = remember { YearMonth.now() }
+            var selectedCalendarDate by rememberSaveable { mutableStateOf<String?>(null) }
             val scheduledDates = remember(appState.roadmapGoals, appState.roadmapSteps) {
                 (appState.roadmapGoals.mapNotNull { it.targetCompletionDate } + appState.roadmapSteps.mapNotNull { it.plannedDate }).toSet()
             }
@@ -1271,36 +1272,97 @@ private fun RoadmapHubSection(
                 color = style.text
             )
             val daysInMonth = ym.lengthOfMonth()
+            val leadingBlanks = ym.atDay(1).dayOfWeek.value - 1
+            val paddedCells: List<Int?> = List(leadingBlanks) { null } + (1..daysInMonth).toList()
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                listOf("M", "T", "W", "T", "F", "S", "S").forEach { wd ->
+                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        Text(
+                            text = wd,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontFamily = CairnMonoFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            color = style.text2
+                        )
+                    }
+                }
+            }
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                (1..daysInMonth).chunked(7).forEach { week ->
+                paddedCells.chunked(7).forEach { week ->
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         week.forEach { d ->
-                            val dStr = ym.atDay(d).toString()
-                            val hasMilestone = dStr in scheduledDates
-                            Surface(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(40.dp)
-                                    .semantics {
-                                        contentDescription = "$dStr${if (hasMilestone) ", milestone scheduled" else ""}"
+                            if (d == null) {
+                                Spacer(Modifier.weight(1f).height(40.dp))
+                            } else {
+                                val dStr = ym.atDay(d).toString()
+                                val hasMilestone = dStr in scheduledDates
+                                val isSelected = selectedCalendarDate == dStr
+                                Surface(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(40.dp)
+                                        .clip(RoundedCornerShape(style.smallCorner))
+                                        .clickable {
+                                            selectedCalendarDate = if (isSelected) null else dStr
+                                        }
+                                        .semantics {
+                                            contentDescription = "$dStr${if (hasMilestone) ", milestone scheduled" else ""}"
+                                        },
+                                    shape = RoundedCornerShape(style.smallCorner),
+                                    color = when {
+                                        isSelected -> style.primary
+                                        hasMilestone -> style.emberSoft
+                                        else -> style.surfaceSunken
                                     },
-                                shape = RoundedCornerShape(style.smallCorner),
-                                color = if (hasMilestone) style.emberSoft else style.surfaceSunken,
-                                border = BorderStroke(1.dp, if (hasMilestone) style.ember.copy(alpha = 0.5f) else style.line),
-                                tonalElevation = 0.dp
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Text(
-                                        if (hasMilestone) "$d•" else "$d",
-                                        fontSize = 11.sp,
-                                        fontFamily = CairnMonoFamily,
-                                        fontWeight = if (hasMilestone) FontWeight.Bold else FontWeight.Normal,
-                                        color = if (hasMilestone) style.emberText else style.text2
-                                    )
+                                    border = BorderStroke(
+                                        width = if (isSelected) 1.5.dp else 1.dp,
+                                        color = when {
+                                            isSelected -> style.primary
+                                            hasMilestone -> style.ember.copy(alpha = 0.5f)
+                                            else -> style.line
+                                        }
+                                    ),
+                                    tonalElevation = 0.dp
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(
+                                            if (hasMilestone) "$d•" else "$d",
+                                            fontSize = 11.sp,
+                                            fontFamily = CairnMonoFamily,
+                                            fontWeight = if (hasMilestone || isSelected) FontWeight.Bold else FontWeight.Normal,
+                                            color = when {
+                                                isSelected -> style.onPrimary
+                                                hasMilestone -> style.emberText
+                                                else -> style.text2
+                                            }
+                                        )
+                                    }
                                 }
                             }
                         }
-                        repeat(7 - week.size) { Spacer(Modifier.weight(1f)) }
+                        repeat(7 - week.size) { Spacer(Modifier.weight(1f).height(40.dp)) }
+                    }
+                }
+            }
+            selectedCalendarDate?.let { pickedDate ->
+                val dayGoals = appState.roadmapGoals.filter { it.targetCompletionDate == pickedDate }
+                val daySteps = appState.roadmapSteps.filter { it.plannedDate == pickedDate }
+                CairnSunkenBox(borderColor = style.ember.copy(alpha = 0.35f)) {
+                    Text(
+                        text = "Scheduled for $pickedDate",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.emberText
+                    )
+                    if (dayGoals.isEmpty() && daySteps.isEmpty()) {
+                        Text("No roadmap targets or steps on this date.", style = MaterialTheme.typography.bodySmall, color = style.text2)
+                    } else {
+                        dayGoals.forEach { g ->
+                            Text("Goal: ${g.title}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = style.text)
+                        }
+                        daySteps.forEach { st ->
+                            Text("Step: ${st.title}${if (st.isCompleted) " (done)" else ""}", style = MaterialTheme.typography.bodySmall, color = style.text2)
+                        }
                     }
                 }
             }
@@ -2053,6 +2115,7 @@ private fun LibraryBooksAndVideosHubSection(
     var expandedBookId by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmRemoveSamples by remember { mutableStateOf(false) }
     var logReadingBook by remember { mutableStateOf<BookResourceItem?>(null) }
+    var addChapterForBook by remember { mutableStateOf<BookResourceItem?>(null) }
     var showAddBook by remember { mutableStateOf(false) }
     var showAddVideo by remember { mutableStateOf(false) }
 
@@ -2227,9 +2290,9 @@ private fun LibraryBooksAndVideosHubSection(
                         }
                         CairnPrimaryButton(
                             onClick = { logReadingBook = book },
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                         ) {
-                            Text("Log Pages", fontSize = 11.sp)
+                            Text("Log Pages", fontSize = 11.sp, maxLines = 1, softWrap = false)
                         }
                     }
                     LinearProgressIndicator(
@@ -2247,16 +2310,18 @@ private fun LibraryBooksAndVideosHubSection(
                                 isEmberHighlight = true
                             )
                         }
-                        if (book.chapters.isNotEmpty()) {
-                            CairnSecondaryButton(
-                                onClick = { expandedBookId = if (isExpanded) null else book.id },
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                            ) {
-                                Text(
-                                    if (isExpanded) "Hide Chapters" else "Chapters (${book.chapters.count { it.read }}/${book.chapters.size})",
-                                    style = MaterialTheme.typography.labelSmall
-                                )
-                            }
+                        CairnSecondaryButton(
+                            onClick = { expandedBookId = if (isExpanded) null else book.id },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Text(
+                                when {
+                                    isExpanded -> "Hide Chapters"
+                                    book.chapters.isEmpty() -> "Chapters (0) · + Add"
+                                    else -> "Chapters (${book.chapters.count { it.read }}/${book.chapters.size})"
+                                },
+                                style = MaterialTheme.typography.labelSmall
+                            )
                         }
                         CairnSecondaryButton(
                             onClick = {
@@ -2266,7 +2331,10 @@ private fun LibraryBooksAndVideosHubSection(
                                     pillarId = "learn",
                                     category = "Book Study",
                                     prompt = "What core mental model from '${book.title}' can I apply today?",
-                                    answer = book.takeaways.firstOrNull() ?: "Apply one deliberate behavior from this reading today."
+                                    answer = book.keyConcepts.firstOrNull()
+                                        ?: book.chapters.flatMap { it.keyTakeaways }.firstOrNull()
+                                        ?: book.userNotes.takeIf { it.isNotBlank() }
+                                        ?: "Apply one deliberate behavior from this reading today."
                                 )
                             },
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
@@ -2304,30 +2372,83 @@ private fun LibraryBooksAndVideosHubSection(
                             }
                         }
                     }
-                    if (isExpanded && book.chapters.isNotEmpty()) {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            book.chapters.forEach { ch ->
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .heightIn(min = 48.dp)
-                                        .clip(RoundedCornerShape(style.smallCorner))
-                                        .clickable { viewModel.toggleBookChapter(book.id, ch.id) }
-                                        .padding(horizontal = 4.dp, vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    if (isExpanded) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "CHAPTERS (${book.chapters.count { it.read }}/${book.chapters.size})",
+                                    style = CairnSectionKicker,
+                                    color = style.text2
+                                )
+                                CairnSecondaryButton(
+                                    onClick = { addChapterForBook = book },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                                 ) {
-                                    Checkbox(
-                                        checked = ch.read,
-                                        onCheckedChange = { viewModel.toggleBookChapter(book.id, ch.id) },
-                                        colors = CheckboxDefaults.colors(checkedColor = style.ember)
-                                    )
-                                    Text(
-                                        text = ch.title,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = if (ch.read) style.text2 else style.text,
-                                        textDecoration = if (ch.read) TextDecoration.LineThrough else null
-                                    )
+                                    Text("+ Add Chapter", style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                            if (book.chapters.isEmpty()) {
+                                Text(
+                                    text = "No chapters added yet. Tap + Add Chapter to break this book into trackable chapters and notes.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = style.text2
+                                )
+                            } else {
+                                book.chapters.forEach { ch ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 48.dp)
+                                            .clip(RoundedCornerShape(style.smallCorner))
+                                            .clickable { viewModel.toggleBookChapter(book.id, ch.id) }
+                                            .padding(horizontal = 4.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Checkbox(
+                                            checked = ch.read,
+                                            onCheckedChange = { viewModel.toggleBookChapter(book.id, ch.id) },
+                                            colors = CheckboxDefaults.colors(checkedColor = style.ember)
+                                        )
+                                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            Text(
+                                                text = ch.title,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                fontWeight = FontWeight.Medium,
+                                                color = if (ch.read) style.text2 else style.text,
+                                                textDecoration = if (ch.read) TextDecoration.LineThrough else null
+                                            )
+                                            if (ch.summary.isNotBlank()) {
+                                                Text(
+                                                    text = ch.summary,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = style.text2
+                                                )
+                                            }
+                                            if (ch.practicalExercise.isNotBlank()) {
+                                                Text(
+                                                    text = "Practice: ${ch.practicalExercise}",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = style.emberText
+                                                )
+                                            }
+                                        }
+                                        IconButton(
+                                            onClick = { viewModel.removeBookChapter(book.id, ch.id) },
+                                            modifier = Modifier.sizeIn(minWidth = 44.dp, minHeight = 44.dp)
+                                        ) {
+                                            Icon(
+                                                CairnIcons.Trash2,
+                                                contentDescription = "Remove chapter ${ch.title}",
+                                                tint = style.text3,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -2337,6 +2458,7 @@ private fun LibraryBooksAndVideosHubSection(
         }
 
         if (showVideos) {
+            var confirmDeleteVideoId by remember { mutableStateOf<String?>(null) }
             filteredVideos.forEach { vid ->
                 val vProgress = videoProgressMap[vid.id]
                 val watchPct = LibraryResourceEngine.computeVideoProgressPercent(vid, vProgress)
@@ -2433,7 +2555,9 @@ private fun LibraryBooksAndVideosHubSection(
                                     pillarId = "learn",
                                     category = "Video Study",
                                     prompt = "What central insight from '${vid.title}' should I recall?",
-                                    answer = vid.notes?.takeIf { it.isNotBlank() } ?: "Practice the core lesson from this session today."
+                                    answer = vid.userNotes?.takeIf { it.isNotBlank() }
+                                        ?: vid.description.takeIf { it.isNotBlank() }
+                                        ?: "Practice the core lesson from this session today."
                                 )
                             },
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
@@ -2451,6 +2575,24 @@ private fun LibraryBooksAndVideosHubSection(
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                         ) {
                             Text("Write Private Note", style = MaterialTheme.typography.labelSmall)
+                        }
+                        if (!isSampleVideo) {
+                            if (confirmDeleteVideoId == vid.id) {
+                                CairnSecondaryButton(
+                                    onClick = {
+                                        viewModel.deleteCustomVideo(vid.id)
+                                        confirmDeleteVideoId = null
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                ) { Text("Confirm Delete", color = style.danger, style = MaterialTheme.typography.labelSmall) }
+                            } else {
+                                IconButton(
+                                    onClick = { confirmDeleteVideoId = vid.id },
+                                    modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                ) {
+                                    Icon(CairnIcons.Trash2, contentDescription = "Delete ${vid.title}", tint = style.danger, modifier = Modifier.size(18.dp))
+                                }
+                            }
                         }
                     }
                 }
@@ -2546,12 +2688,96 @@ private fun LibraryBooksAndVideosHubSection(
         }
     }
 
+    if (addChapterForBook != null) {
+        val bk = addChapterForBook!!
+        var chTitle by remember { mutableStateOf("") }
+        var chSummary by remember { mutableStateOf("") }
+        var chExercise by remember { mutableStateOf("") }
+        var chError by remember { mutableStateOf<String?>(null) }
+        Dialog(onDismissRequest = { addChapterForBook = null }) {
+            Surface(
+                shape = RoundedCornerShape(style.cardCorner),
+                color = style.surface,
+                border = BorderStroke(1.dp, style.lineStrong),
+                tonalElevation = 0.dp
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        "Add Chapter",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text,
+                        modifier = Modifier.semantics { heading() }
+                    )
+                    Text(
+                        bk.title,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = style.text2
+                    )
+                    OutlinedTextField(
+                        value = chTitle,
+                        onValueChange = {
+                            chTitle = it
+                            if (chError != null) chError = null
+                        },
+                        label = { Text("Chapter Title") },
+                        isError = chError != null,
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (chError != null) {
+                        Text(chError!!, color = style.danger, style = MaterialTheme.typography.labelSmall)
+                    }
+                    OutlinedTextField(
+                        value = chSummary,
+                        onValueChange = { chSummary = it },
+                        label = { Text("Summary / Key Idea (optional)") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = chExercise,
+                        onValueChange = { chExercise = it },
+                        label = { Text("Practical Exercise (optional)") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        CairnSecondaryButton(onClick = { addChapterForBook = null }, modifier = Modifier.weight(1f)) { Text("Cancel") }
+                        CairnPrimaryButton(
+                            onClick = {
+                                val check = LibraryResourceEngine.validateBookChapterInput(chTitle, chSummary, chExercise)
+                                if (!check.ok) {
+                                    chError = check.error
+                                } else {
+                                    viewModel.addBookChapter(
+                                        bookId = bk.id,
+                                        title = chTitle,
+                                        summary = chSummary,
+                                        practicalExercise = chExercise
+                                    )
+                                    expandedBookId = bk.id
+                                    addChapterForBook = null
+                                }
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Add Chapter") }
+                    }
+                }
+            }
+        }
+    }
+
     if (showAddBook) {
         var title by remember { mutableStateOf("") }
         var author by remember { mutableStateOf("") }
         var pages by remember { mutableStateOf("250") }
         var initialRead by remember { mutableStateOf("0") }
         var externalUrl by remember { mutableStateOf("") }
+        var draftChapterTitle by remember { mutableStateOf("") }
+        var draftChapterSummary by remember { mutableStateOf("") }
+        var draftChapters by remember { mutableStateOf<List<BookChapter>>(emptyList()) }
         var titleError by remember { mutableStateOf<String?>(null) }
         Dialog(onDismissRequest = { showAddBook = false }) {
             Surface(
@@ -2612,6 +2838,83 @@ private fun LibraryBooksAndVideosHubSection(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
+                    CairnSunkenBox {
+                        Text(
+                            "CHAPTERS (OPTIONAL)",
+                            style = CairnSectionKicker,
+                            color = style.text2
+                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            OutlinedTextField(
+                                value = draftChapterTitle,
+                                onValueChange = { draftChapterTitle = it },
+                                label = { Text("Chapter Title") },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                            CairnSecondaryButton(
+                                onClick = {
+                                    val check = LibraryResourceEngine.validateBookChapterInput(draftChapterTitle, draftChapterSummary)
+                                    if (!check.ok) {
+                                        titleError = check.error
+                                    } else {
+                                        draftChapters = draftChapters + LibraryResourceEngine.buildBookChapter(
+                                            index = draftChapters.size + 1,
+                                            title = draftChapterTitle,
+                                            summary = draftChapterSummary
+                                        )
+                                        draftChapterTitle = ""
+                                        draftChapterSummary = ""
+                                        titleError = null
+                                    }
+                                },
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+                            ) {
+                                Text("+ Add")
+                            }
+                        }
+                        OutlinedTextField(
+                            value = draftChapterSummary,
+                            onValueChange = { draftChapterSummary = it },
+                            label = { Text("Chapter Summary / Key Idea (optional)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        if (draftChapters.isNotEmpty()) {
+                            draftChapters.forEachIndexed { idx, ch ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                        Text(
+                                            "${idx + 1}. ${ch.title}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = style.text
+                                        )
+                                        if (ch.summary.isNotBlank()) {
+                                            Text(
+                                                ch.summary,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = style.text2
+                                            )
+                                        }
+                                    }
+                                    IconButton(
+                                        onClick = { draftChapters = draftChapters.filterNot { it.id == ch.id } },
+                                        modifier = Modifier.sizeIn(minWidth = 40.dp, minHeight = 40.dp)
+                                    ) {
+                                        Icon(CairnIcons.Trash2, contentDescription = "Remove ${ch.title}", tint = style.danger, modifier = Modifier.size(16.dp))
+                                    }
+                                }
+                            }
+                        }
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         CairnSecondaryButton(onClick = { showAddBook = false }, modifier = Modifier.weight(1f)) { Text("Cancel") }
                         CairnPrimaryButton(
@@ -2622,13 +2925,21 @@ private fun LibraryBooksAndVideosHubSection(
                                 if (!check.ok) {
                                     titleError = check.error
                                 } else {
+                                    val pendingChapters = if (draftChapterTitle.trim().isNotEmpty()) {
+                                        draftChapters + LibraryResourceEngine.buildBookChapter(
+                                            index = draftChapters.size + 1,
+                                            title = draftChapterTitle,
+                                            summary = draftChapterSummary
+                                        )
+                                    } else draftChapters
                                     viewModel.addCustomBook(
                                         title = title.trim(),
                                         author = author.trim(),
                                         totalPages = total ?: 250,
                                         category = "Self-Growth",
                                         initialPagesRead = readStart,
-                                        externalUrl = check.normalizedUrl
+                                        externalUrl = check.normalizedUrl,
+                                        chapters = pendingChapters
                                     )
                                     showAddBook = false
                                 }
@@ -2934,8 +3245,15 @@ private fun CompoundingHubSection(
                 color = style.text2
             )
         }
+        val goalTitleById = remember(appState.roadmapGoals, appState.connectedGoals) {
+            buildMap {
+                appState.roadmapGoals.forEach { put(it.id, it.title) }
+                appState.connectedGoals.orEmpty().forEach { put(it.id, it.title) }
+            }
+        }
         var confirmDeleteMetricId by remember { mutableStateOf<String?>(null) }
         metrics.forEach { m ->
+            val goalDisplayTitle = goalTitleById[m.goalId] ?: m.goalId
             val analytics = remember(m, today) { GrowthScienceEngine.computeCompoundingAnalytics(m, today) }
             val pct = (analytics.progressPct / 100f).coerceIn(0f, 1f)
             val lineColor = style.ember
@@ -2952,7 +3270,7 @@ private fun CompoundingHubSection(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(CairnIcons.TrendingUp, contentDescription = null, tint = style.emberText, modifier = Modifier.size(16.dp))
-                            Text(m.goalId, fontWeight = FontWeight.SemiBold, color = style.text)
+                            Text(goalDisplayTitle, fontWeight = FontWeight.SemiBold, color = style.text)
                         }
                         Text(
                             "${m.currentValue.roundToInt()} / ${m.targetValue.roundToInt()} ${m.unit} (${analytics.progressPct}%)",
@@ -2992,7 +3310,7 @@ private fun CompoundingHubSection(
                             .fillMaxWidth()
                             .height(46.dp)
                             .semantics {
-                                contentDescription = "${m.goalId} compounding curve: ${m.currentValue.roundToInt()} of ${m.targetValue.roundToInt()} ${m.unit}"
+                                contentDescription = "$goalDisplayTitle compounding curve: ${m.currentValue.roundToInt()} of ${m.targetValue.roundToInt()} ${m.unit}"
                             }
                     ) {
                         linePath.reset()
@@ -3012,7 +3330,7 @@ private fun CompoundingHubSection(
                     CairnSecondaryButton(
                         onClick = {
                             viewModel.openJournalWithLink(
-                                JournalEntityLink("goal", m.id, m.goalId),
+                                JournalEntityLink("goal", m.id, goalDisplayTitle),
                                 JournalEntryType.STUDY_NOTE.id
                             )
                             onNavigate(SanctuaryRoute.REFLECT)
@@ -3032,7 +3350,7 @@ private fun CompoundingHubSection(
                             onClick = { confirmDeleteMetricId = m.id },
                             modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                         ) {
-                            Icon(CairnIcons.Trash2, contentDescription = "Delete ${m.goalId}", tint = style.danger, modifier = Modifier.size(18.dp))
+                            Icon(CairnIcons.Trash2, contentDescription = "Delete $goalDisplayTitle", tint = style.danger, modifier = Modifier.size(18.dp))
                         }
                     }
                 }

@@ -100,11 +100,12 @@ fun CairnSunkenBox(
     borderColor: Color? = null,
     cornerRadius: Dp? = null,
     contentPadding: PaddingValues = PaddingValues(12.dp),
+    fillMaxWidth: Boolean = true,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val style = LocalSanctuaryStyle.current
     Surface(
-        modifier = modifier.fillMaxWidth(),
+        modifier = if (fillMaxWidth) modifier.fillMaxWidth() else modifier,
         shape = RoundedCornerShape(cornerRadius ?: style.controlCorner),
         color = style.surfaceSunken,
         tonalElevation = 0.dp,
@@ -112,8 +113,7 @@ fun CairnSunkenBox(
         border = BorderStroke(1.dp, borderColor ?: style.line)
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
+            modifier = (if (fillMaxWidth) Modifier.fillMaxWidth() else Modifier)
                 .padding(contentPadding),
             verticalArrangement = Arrangement.spacedBy(6.dp),
             content = content

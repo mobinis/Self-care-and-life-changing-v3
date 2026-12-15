@@ -283,6 +283,7 @@ fun PluginsManagerScreen(
                     CairnSunkenBox(
                         cornerRadius = style.controlCorner,
                         contentPadding = PaddingValues(9.dp),
+                        fillMaxWidth = false,
                         modifier = Modifier.width(40.dp)
                     ) {
                         Icon(
@@ -4343,7 +4344,7 @@ fun PluginVisualEditorScreen(
                 tonalElevation = 0.dp
             ) {
                 Column(
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 580.dp).verticalScroll(rememberScrollState()).padding(16.dp),
+                    modifier = Modifier.fillMaxWidth().imePadding().heightIn(max = 580.dp).verticalScroll(rememberScrollState()).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text("Add Child inside Container", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = style.text)
@@ -4374,7 +4375,7 @@ fun PluginVisualEditorScreen(
                 tonalElevation = 0.dp
             ) {
                 Column(
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 600.dp).verticalScroll(rememberScrollState()).padding(16.dp),
+                    modifier = Modifier.fillMaxWidth().imePadding().heightIn(max = 600.dp).verticalScroll(rememberScrollState()).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Row(

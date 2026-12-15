@@ -31,6 +31,7 @@ import com.selfcarehero.nativeapp.domain.AppState
 import com.selfcarehero.nativeapp.domain.BackupEngine
 import com.selfcarehero.nativeapp.domain.BackupSnapshot
 import com.selfcarehero.nativeapp.domain.BackupValidationResult
+import com.selfcarehero.nativeapp.domain.BookChapter
 import com.selfcarehero.nativeapp.domain.BookResourceItem
 import com.selfcarehero.nativeapp.domain.BreathSessionEngine
 import com.selfcarehero.nativeapp.domain.CategoryTag
@@ -137,6 +138,7 @@ import com.selfcarehero.nativeapp.domain.TransformationDomain
 import com.selfcarehero.nativeapp.domain.UnplannedTimeLog
 import com.selfcarehero.nativeapp.domain.UrgeItem
 import com.selfcarehero.nativeapp.domain.VideoResourceItem
+import com.selfcarehero.nativeapp.domain.VirtueEngine
 import com.selfcarehero.nativeapp.domain.VirtueRecord
 import com.selfcarehero.nativeapp.domain.WeeklyReviewEntry
 import com.selfcarehero.nativeapp.domain.WorkoutExerciseLog
@@ -2968,14 +2970,27 @@ class SanctuaryViewModel(
         totalPages: Int,
         category: String,
         initialPagesRead: Int = 0,
-        externalUrl: String = ""
+        externalUrl: String = "",
+        chapters: List<BookChapter> = emptyList()
     ) {
         val validation = LibraryResourceEngine.validateCustomBookInput(title, totalPages, initialPagesRead, externalUrl)
         if (!validation.ok) {
             showToast(validation.error ?: "Invalid book entry.")
             return
         }
-        val pct = LibraryResourceEngine.calcReadingPercent(initialPagesRead, totalPages)
+        val cleanChapters = chapters
+            .filter { LibraryResourceEngine.validateBookChapterInput(it.title, it.summary, it.practicalExercise).ok }
+            .mapIndexed { idx, ch ->
+                LibraryResourceEngine.buildBookChapter(
+                    index = idx + 1,
+                    title = ch.title,
+                    summary = ch.summary,
+                    practicalExercise = ch.practicalExercise,
+                    keyTakeaways = ch.keyTakeaways,
+                    read = ch.read
+                )
+            }
+        val pct = LibraryResourceEngine.calcReadingPercent(initialPagesRead, totalPages, cleanChapters)
         updateState(toast = "Added '${title.trim()}' to Library") { s ->
             val book = BookResourceItem(
                 id = "bk_${System.currentTimeMillis()}",
@@ -2987,9 +3002,52 @@ class SanctuaryViewModel(
                 status = if (initialPagesRead >= totalPages && totalPages > 0) "completed" else if (initialPagesRead > 0) "reading" else "want_to_read",
                 externalUrl = validation.normalizedUrl,
                 category = category,
+                chapters = cleanChapters,
                 isCustom = true
             )
             s.copy(bookResources = listOf(book) + s.bookResources)
+        }
+    }
+
+    fun addBookChapter(
+        bookId: String,
+        title: String,
+        summary: String = "",
+        practicalExercise: String = "",
+        keyTakeaways: List<String> = emptyList()
+    ) {
+        val check = LibraryResourceEngine.validateBookChapterInput(title, summary, practicalExercise)
+        if (!check.ok) {
+            showToast(check.error ?: "Invalid chapter.")
+            return
+        }
+        updateState(toast = "Added chapter '${title.trim()}'") { s ->
+            s.copy(bookResources = s.bookResources.map { b ->
+                if (b.id == bookId) {
+                    val newChapter = LibraryResourceEngine.buildBookChapter(
+                        index = b.chapters.size + 1,
+                        title = title,
+                        summary = summary,
+                        practicalExercise = practicalExercise,
+                        keyTakeaways = keyTakeaways
+                    )
+                    val nextChapters = b.chapters + newChapter
+                    val nextPct = LibraryResourceEngine.calcReadingPercent(b.pagesRead, b.totalPages, nextChapters)
+                    b.copy(chapters = nextChapters, readingProgressPercent = nextPct)
+                } else b
+            })
+        }
+    }
+
+    fun removeBookChapter(bookId: String, chapterId: String) {
+        updateState(toast = "Removed chapter") { s ->
+            s.copy(bookResources = s.bookResources.map { b ->
+                if (b.id == bookId) {
+                    val nextChapters = b.chapters.filterNot { it.id == chapterId }
+                    val nextPct = LibraryResourceEngine.calcReadingPercent(b.pagesRead, b.totalPages, nextChapters)
+                    b.copy(chapters = nextChapters, readingProgressPercent = nextPct)
+                } else b
+            })
         }
     }
 
@@ -3023,6 +3081,21 @@ class SanctuaryViewModel(
             s.copy(videoResources = s.videoResources.map {
                 if (it.id == videoId) it.copy(isFavorite = !it.isFavorite) else it
             })
+        }
+    }
+
+    fun deleteCustomVideo(videoId: String) {
+        val target = appState.value.videoResources.firstOrNull { it.id == videoId } ?: return
+        if (LibraryResourceEngine.isSeededSampleVideo(target)) {
+            showToast("Starter sample videos can be removed via 'Remove Samples'.")
+            return
+        }
+        val currentMap = _videoProgressMap.value
+        if (currentMap.containsKey(videoId)) {
+            persistVideoProgressMap(currentMap - videoId)
+        }
+        updateState(toast = "Removed custom video '${target.title}'") { s ->
+            s.copy(videoResources = s.videoResources.filterNot { it.id == videoId })
         }
     }
 
@@ -3653,16 +3726,16 @@ class SanctuaryViewModel(
             when (kind) {
                 "timeblock" -> {
                     val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
-                    val placement = if (startTime.isNotBlank()) QuickPlacement.TODAY_AT_TIME else QuickPlacement.UNSCHEDULED_POOL
+                    val placement = if (startTime.isNotBlank()) QuickPlacement.SPECIFIC_TIME else QuickPlacement.UNSCHEDULED
                     val createdRes = TimeBlockLifecycleEngine.createTimeBlockTask(
                         existingTasks = tbState.tasks,
                         input = QuickCreateBlockInput(
                             title = title.trim(),
-                            category = categoryOrPillar,
-                            dateStr = dateStr,
+                            date = dateStr,
+                            durationMinutes = durationMinutes.coerceIn(5, 480),
                             placement = placement,
-                            scheduledTimeOverride = startTime.takeIf { it.isNotBlank() },
-                            durationMinutes = durationMinutes.coerceIn(5, 480)
+                            startTime = startTime.takeIf { it.isNotBlank() },
+                            category = categoryOrPillar
                         ),
                         todayStr = DateTimeUtils.todayStr(),
                         nowMinutes = DateTimeUtils.parseTimeMinutes(DateTimeUtils.nowTimeStr()),
@@ -3750,6 +3823,19 @@ class SanctuaryViewModel(
         }
     }
 
+    fun saveWorkoutWeeklySplit(split: Map<String, String>) {
+        val serialized = split.entries.joinToString(",") { "${it.key}:${it.value}" }
+        updateState(toast = "Saved weekly workout split") { s ->
+            val nextSettings = buildJsonObject {
+                s.userSettings?.forEach { (k, v) ->
+                    if (k != "workoutSplit") put(k, v)
+                }
+                put("workoutSplit", JsonPrimitive(serialized))
+            }
+            s.copy(userSettings = nextSettings)
+        }
+    }
+
     fun saveProfile(name: String, coreStatement: String, sprintTitle: String, avatarPath: String? = null) {
         val currentPreset = prefs.value.stylePreset
         val previousAvatar = prefs.value.userAvatarPath
@@ -3763,6 +3849,9 @@ class SanctuaryViewModel(
         updateState(toast = if (resolvedAvatar.isBlank() && previousAvatar.isNotBlank()) "Custom icon removed & profile saved" else "Profile & Identity Compass saved") { s ->
             s.copy(
                 userSettings = buildJsonObject {
+                    s.userSettings?.forEach { (k, v) ->
+                        if (k != "name" && k != "avatarPath") put(k, v)
+                    }
                     put("name", JsonPrimitive(name.trim()))
                     if (resolvedAvatar.isNotBlank()) {
                         put("avatarPath", JsonPrimitive(resolvedAvatar))

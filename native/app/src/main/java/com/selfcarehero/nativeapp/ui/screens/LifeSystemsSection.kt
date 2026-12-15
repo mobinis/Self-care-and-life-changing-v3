@@ -153,7 +153,8 @@ fun TodaysPrimaryLifeSystemCard(
                 ) {
                     CairnSunkenBox(
                         cornerRadius = style.controlCorner,
-                        contentPadding = PaddingValues(8.dp)
+                        contentPadding = PaddingValues(8.dp),
+                        fillMaxWidth = false
                     ) {
                         CairnMark(
                             size = 28.dp,
@@ -162,7 +163,7 @@ fun TodaysPrimaryLifeSystemCard(
                             description = "Cairn"
                         )
                     }
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
                             text = "TODAY'S SYSTEM",
                             style = CairnSectionKicker,
@@ -225,21 +226,25 @@ fun TodaysPrimaryLifeSystemCard(
             condition == SystemConditionMode.LOW_ENERGY || condition == SystemConditionMode.TIME_PRESSURE
         val (statusLabel, badgeColor) = resolveStatusBadge(primary, summary, statusPass, statusWarn)
 
-        val primaryActionLabel = when (summary.status) {
-            SystemComputedStatus.PAUSED -> "Resume"
-            SystemComputedStatus.RECOVERY_AVAILABLE -> "Recover"
-            SystemComputedStatus.MINIMUM_KEPT_ALIVE -> "Do standard"
-            SystemComputedStatus.STRETCH_AVAILABLE -> "Choose stretch"
-            SystemComputedStatus.STANDARD_COMPLETED -> if (primary.stretch != null) "Choose stretch" else "Do standard"
-            else -> "Do minimum"
-        }
-
         val primaryActionLevel = when {
             condition != SystemConditionMode.NORMAL && summary.status != SystemComputedStatus.PAUSED -> conditionPlan.level
             summary.status == SystemComputedStatus.MINIMUM_KEPT_ALIVE -> "standard"
             summary.status == SystemComputedStatus.STRETCH_AVAILABLE -> "stretch"
             summary.status == SystemComputedStatus.STANDARD_COMPLETED && primary.stretch != null -> "stretch"
             else -> "minimum"
+        }
+        val primaryActionLabel = when {
+            summary.status == SystemComputedStatus.PAUSED -> "Resume"
+            condition != SystemConditionMode.NORMAL -> when (conditionPlan.level) {
+                "stretch" -> "Choose stretch"
+                "standard" -> "Do standard"
+                else -> "Do minimum"
+            }
+            summary.status == SystemComputedStatus.RECOVERY_AVAILABLE -> "Recover"
+            summary.status == SystemComputedStatus.MINIMUM_KEPT_ALIVE -> "Do standard"
+            summary.status == SystemComputedStatus.STRETCH_AVAILABLE -> "Choose stretch"
+            summary.status == SystemComputedStatus.STANDARD_COMPLETED -> if (primary.stretch != null) "Choose stretch" else "Do standard"
+            else -> "Do minimum"
         }
         val effectivePractice = remember(primary, primaryActionLevel, appState.nodes) {
             LifeSystemEngine.getEffectivePracticeForAction(primary, primaryActionLevel, appState.nodes)
@@ -363,11 +368,10 @@ fun TodaysPrimaryLifeSystemCard(
                     color = style.text2,
                     fontWeight = FontWeight.Medium
                 )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     SystemConditionMode.entries.forEach { mode ->
                         val active = condition == mode
@@ -856,11 +860,10 @@ fun LifeSystemsHubSection(
                 MetricMiniPill("Needs Attention", "$needsAttentionCount", Modifier.weight(1f))
             }
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 listOf(
                     "active" to "Active (${systems.count { it.status == "active" }})",
@@ -1010,7 +1013,8 @@ fun LifeSystemsHubSection(
                 ) {
                     CairnSunkenBox(
                         cornerRadius = style.controlCorner,
-                        contentPadding = PaddingValues(10.dp)
+                        contentPadding = PaddingValues(10.dp),
+                        fillMaxWidth = false
                     ) {
                         Icon(
                             imageVector = CairnIcons.forEmojiOrKey(system.icon),
@@ -1432,14 +1436,24 @@ private fun ScheduleLifeSystemBlockDialog(
                     }
                 }
 
+                val timeFormatRegex = remember { Regex("^([01]\\d|2[0-3]):[0-5]\\d$") }
+                val isStartTimeValid = placementId != QuickPlacement.SPECIFIC_TIME.name || timeFormatRegex.matches(customStartTime.trim())
                 if (placementId == QuickPlacement.SPECIFIC_TIME.name) {
                     OutlinedTextField(
                         value = customStartTime,
                         onValueChange = { customStartTime = it.take(5) },
                         label = { Text("Start time (HH:mm)") },
+                        isError = !isStartTimeValid,
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
+                    if (!isStartTimeValid) {
+                        Text(
+                            text = "Use 24-hour HH:mm format (e.g. 09:30).",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = style.danger
+                        )
+                    }
                 }
 
                 Text("Duration", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = style.text2)
@@ -1460,9 +1474,11 @@ private fun ScheduleLifeSystemBlockDialog(
                     }
                     CairnPrimaryButton(
                         onClick = {
+                            if (!isStartTimeValid) return@CairnPrimaryButton
                             val placement = runCatching { QuickPlacement.valueOf(placementId) }.getOrDefault(QuickPlacement.NEXT_FREE)
-                            onSchedule(targetDate, placement, customStartTime, durationMinutes)
+                            onSchedule(targetDate, placement, customStartTime.trim(), durationMinutes)
                         },
+                        enabled = isStartTimeValid,
                         modifier = Modifier.weight(1f)
                     ) {
                         Text("Schedule")
@@ -1778,6 +1794,8 @@ fun LifeSystemComposerDialog(
 
     var showRealLifePlans by rememberSaveable(formKey) { mutableStateOf(false) }
     var showExtraLinks by rememberSaveable(formKey) { mutableStateOf(false) }
+    var showAllPractices by rememberSaveable(formKey) { mutableStateOf(false) }
+    var showAllReminders by rememberSaveable(formKey) { mutableStateOf(false) }
     var nameError by rememberSaveable(formKey) { mutableStateOf<String?>(null) }
     var minError by rememberSaveable(formKey) { mutableStateOf<String?>(null) }
     var stdError by rememberSaveable(formKey) { mutableStateOf<String?>(null) }
@@ -1811,7 +1829,7 @@ fun LifeSystemComposerDialog(
                         onValueChange = { icon = it.take(4) },
                         label = { Text("Icon") },
                         singleLine = true,
-                        modifier = Modifier.weight(0.25f)
+                        modifier = Modifier.width(84.dp)
                     )
                     OutlinedTextField(
                         value = name,
@@ -1822,7 +1840,7 @@ fun LifeSystemComposerDialog(
                         label = { Text("System name") },
                         isError = nameError != null,
                         singleLine = true,
-                        modifier = Modifier.weight(0.75f)
+                        modifier = Modifier.weight(1f)
                     )
                 }
                 if (nameError != null) {
@@ -1976,7 +1994,8 @@ fun LifeSystemComposerDialog(
                 }
 
                 Text("Link existing practices (captures completion):", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
-                availablePractices.take(12).forEach { node ->
+                val visiblePractices = if (showAllPractices) availablePractices else availablePractices.take(12)
+                visiblePractices.forEach { node ->
                     val checked = node.id in selectedPracticeIds
                     Row(
                         modifier = Modifier
@@ -1998,7 +2017,15 @@ fun LifeSystemComposerDialog(
                                 uncheckedColor = style.text3
                             )
                         )
-                        Text("${node.e} ${node.n}", style = MaterialTheme.typography.bodySmall, color = style.text)
+                        Text("${node.e} ${node.n}", style = MaterialTheme.typography.bodySmall, color = style.text, modifier = Modifier.weight(1f))
+                    }
+                }
+                if (availablePractices.size > 12) {
+                    CairnSecondaryButton(
+                        onClick = { showAllPractices = !showAllPractices },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                    ) {
+                        Text(if (showAllPractices) "Show fewer practices" else "Show all ${availablePractices.size} practices", style = MaterialTheme.typography.labelSmall)
                     }
                 }
 
@@ -2008,7 +2035,8 @@ fun LifeSystemComposerDialog(
                 }
                 if (reminderOptions.isNotEmpty()) {
                     Text("Reference existing reminders (read-only):", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
-                    reminderOptions.take(6).forEach { (rid, label) ->
+                    val visibleReminders = if (showAllReminders) reminderOptions else reminderOptions.take(6)
+                    visibleReminders.forEach { (rid, label) ->
                         val checked = rid in selectedReminderIds
                         Row(
                             modifier = Modifier
@@ -2030,7 +2058,15 @@ fun LifeSystemComposerDialog(
                                     uncheckedColor = style.text3
                                 )
                             )
-                            Text(label, style = MaterialTheme.typography.bodySmall, color = style.text)
+                            Text(label, style = MaterialTheme.typography.bodySmall, color = style.text, modifier = Modifier.weight(1f))
+                        }
+                    }
+                    if (reminderOptions.size > 6) {
+                        CairnSecondaryButton(
+                            onClick = { showAllReminders = !showAllReminders },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Text(if (showAllReminders) "Show fewer reminders" else "Show all ${reminderOptions.size} reminders", style = MaterialTheme.typography.labelSmall)
                         }
                     }
                 }
@@ -2050,7 +2086,7 @@ fun LifeSystemComposerDialog(
                     }
                     if (goalOpts.isNotEmpty()) {
                         Text("Goals:", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = style.text2)
-                        goalOpts.take(6).forEach { (gid, gTitle) ->
+                        goalOpts.take(12).forEach { (gid, gTitle) ->
                             val checked = gid in selectedGoalIds
                             Row(
                                 modifier = Modifier
@@ -2066,13 +2102,13 @@ fun LifeSystemComposerDialog(
                                     onCheckedChange = { selectedGoalIds = if (checked) selectedGoalIds - gid else selectedGoalIds + gid },
                                     colors = CheckboxDefaults.colors(checkedColor = style.ember, checkmarkColor = style.onEmber, uncheckedColor = style.text3)
                                 )
-                                Text(gTitle, style = MaterialTheme.typography.bodySmall, color = style.text)
+                                Text(gTitle, style = MaterialTheme.typography.bodySmall, color = style.text, modifier = Modifier.weight(1f))
                             }
                         }
                     }
                     if (appState.routines.isNotEmpty()) {
                         Text("Routines:", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = style.text2)
-                        appState.routines.take(6).forEach { rt ->
+                        appState.routines.take(12).forEach { rt ->
                             val checked = rt.id in selectedRoutineIds
                             Row(
                                 modifier = Modifier
@@ -2088,11 +2124,11 @@ fun LifeSystemComposerDialog(
                                     onCheckedChange = { selectedRoutineIds = if (checked) selectedRoutineIds - rt.id else selectedRoutineIds + rt.id },
                                     colors = CheckboxDefaults.colors(checkedColor = style.ember, checkmarkColor = style.onEmber, uncheckedColor = style.text3)
                                 )
-                                Text("${rt.icon} ${rt.name}", style = MaterialTheme.typography.bodySmall, color = style.text)
+                                Text("${rt.icon} ${rt.name}", style = MaterialTheme.typography.bodySmall, color = style.text, modifier = Modifier.weight(1f))
                             }
                         }
                     }
-                    val blockOpts = remember(appState.timeBlocks) { appState.timeBlocks.orEmpty().take(6) }
+                    val blockOpts = remember(appState.timeBlocks) { appState.timeBlocks.orEmpty().take(12) }
                     if (blockOpts.isNotEmpty()) {
                         Text("Time Blocks:", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = style.text2)
                         blockOpts.forEach { tb ->
@@ -2111,7 +2147,7 @@ fun LifeSystemComposerDialog(
                                     onCheckedChange = { selectedBlockIds = if (checked) selectedBlockIds - tb.id else selectedBlockIds + tb.id },
                                     colors = CheckboxDefaults.colors(checkedColor = style.ember, checkmarkColor = style.onEmber, uncheckedColor = style.text3)
                                 )
-                                Text("${tb.scheduledTime.ifBlank { tb.date }} ${tb.title}", style = MaterialTheme.typography.bodySmall, color = style.text)
+                                Text("${tb.scheduledTime.ifBlank { tb.date }} ${tb.title}", style = MaterialTheme.typography.bodySmall, color = style.text, modifier = Modifier.weight(1f))
                             }
                         }
                     }

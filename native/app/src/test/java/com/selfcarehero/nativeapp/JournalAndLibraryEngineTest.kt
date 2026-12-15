@@ -122,6 +122,24 @@ class JournalAndLibraryEngineTest {
         assertEquals(50, LibraryResourceEngine.calcReadingPercent(100, 200))
         assertEquals(100, LibraryResourceEngine.calcReadingPercent(250, 200))
         assertEquals(50, LibraryResourceEngine.calcReadingPercent(0, 0, listOf(BookChapter("1", read = true), BookChapter("2", read = false))))
+
+        assertFalse(LibraryResourceEngine.validateBookChapterInput("   ").ok)
+        assertFalse(LibraryResourceEngine.validateBookChapterInput("Ch\u00001").ok)
+        assertTrue(LibraryResourceEngine.validateBookChapterInput("  Chapter 1: Foundations ", "Core idea").ok)
+        val builtChapter = LibraryResourceEngine.buildBookChapter(
+            index = 1,
+            title = "  Chapter 1: Foundations  ",
+            summary = "  Build clarity first  ",
+            practicalExercise = "  Write 1 rule today  ",
+            keyTakeaways = listOf(" Clarity ", " "),
+            timestampMs = 1700000000000L
+        )
+        assertEquals("ch_1700000000000_1", builtChapter.id)
+        assertEquals("Chapter 1: Foundations", builtChapter.title)
+        assertEquals("Build clarity first", builtChapter.summary)
+        assertEquals("Write 1 rule today", builtChapter.practicalExercise)
+        assertEquals(listOf("Clarity"), builtChapter.keyTakeaways)
+        assertFalse(builtChapter.read)
     }
 
     @Test

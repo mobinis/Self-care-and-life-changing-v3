@@ -152,6 +152,43 @@ object LibraryResourceEngine {
         return LibraryValidationResult(ok = true)
     }
 
+    fun validateBookChapterInput(
+        title: String,
+        summary: String = "",
+        practicalExercise: String = ""
+    ): LibraryValidationResult {
+        val cleanTitle = title.trim()
+        if (cleanTitle.isEmpty()) {
+            return LibraryValidationResult(ok = false, error = "Enter a chapter title.")
+        }
+        if (cleanTitle.length > 200) {
+            return LibraryValidationResult(ok = false, error = "Chapter title cannot exceed 200 characters.")
+        }
+        if (cleanTitle.contains('\u0000') || summary.contains('\u0000') || practicalExercise.contains('\u0000')) {
+            return LibraryValidationResult(ok = false, error = "Chapter fields contain unsupported control characters.")
+        }
+        return LibraryValidationResult(ok = true)
+    }
+
+    fun buildBookChapter(
+        index: Int,
+        title: String,
+        summary: String = "",
+        practicalExercise: String = "",
+        keyTakeaways: List<String> = emptyList(),
+        read: Boolean = false,
+        timestampMs: Long = System.currentTimeMillis()
+    ): BookChapter {
+        return BookChapter(
+            id = "ch_${timestampMs}_${index}",
+            title = title.trim(),
+            summary = summary.trim(),
+            keyTakeaways = keyTakeaways.map { it.trim() }.filter { it.isNotEmpty() },
+            practicalExercise = practicalExercise.trim(),
+            read = read
+        )
+    }
+
     fun validateReadingSessionInput(
         startPage: Int,
         endPage: Int,

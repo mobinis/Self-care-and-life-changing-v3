@@ -525,7 +525,7 @@ export const ApkExportModal: React.FC<ApkExportModalProps> = ({ isOpen, onClose 
                   {apkStatus?.debugApkAvailable && apkStatus.debugApkDownloadUrl && (
                     <a
                       href={apkStatus.debugApkDownloadUrl}
-                      download={apkStatus.debugApkFileName || 'Cairn-v3.5.0-debug.apk'}
+                      download={apkStatus.debugApkFileName || 'Cairn-v3.6.0-debug.apk'}
                       className="min-h-[44px] px-2 text-[11px] font-medium text-[var(--ember-text)] hover:underline flex items-center gap-1 tabular-nums"
                     >
                       <Download className="w-3.5 h-3.5" />

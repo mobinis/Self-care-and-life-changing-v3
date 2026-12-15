@@ -490,11 +490,10 @@ fun MindMapOrbitalCanvasSection(
         }
 
         // Root Pillar filter strip
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             CairnSelectChip(
                 label = "All Pillars",
@@ -1277,6 +1276,7 @@ fun MindMapOrbitalCanvasSection(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun OutlineMindMapBranchRow(
     branch: MindMapTreeBranch,
@@ -1378,10 +1378,10 @@ private fun OutlineMindMapBranchRow(
                 }
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 if (siblingIndex > 0 && !isArchived) {
                     IconButton(

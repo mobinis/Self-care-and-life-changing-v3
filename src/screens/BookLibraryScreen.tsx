@@ -35,10 +35,13 @@ export const BookLibraryScreen: React.FC = () => {
   const [userNote, setUserNote] = useState<string>('');
   const [confirmRemoveSamples, setConfirmRemoveSamples] = useState(false);
 
-  // Modals
   const [isReadingSessionOpen, setIsReadingSessionOpen] = useState(false);
   const [bookForSession, setBookForSession] = useState<BookResourceItem | null>(null);
   const [isCustomBookOpen, setIsCustomBookOpen] = useState(false);
+  const [showAddChapter, setShowAddChapter] = useState(false);
+  const [newChapterTitle, setNewChapterTitle] = useState('');
+  const [newChapterSummary, setNewChapterSummary] = useState('');
+  const [newChapterExercise, setNewChapterExercise] = useState('');
 
   const hasSampleBooks = state.bookResources.some(isSeededSampleBook);
 
@@ -459,6 +462,95 @@ export const BookLibraryScreen: React.FC = () => {
             <div className="flex-1 overflow-y-auto pr-1">
               {activeTab === 'chapters' && (
                 <div className="flex flex-col gap-3">
+                  <div className="flex items-center justify-between pb-1 border-b border-[var(--line)]">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-2)]">
+                      Book Chapters ({selectedBook.chapters.filter(c => c.read).length}/{selectedBook.chapters.length})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setShowAddChapter(prev => !prev)}
+                      className="min-h-[36px] px-3 py-1.5 rounded-lg bg-[var(--surface-sunken)] border border-[var(--line)] text-xs font-medium text-[var(--text)] hover:border-[var(--line-strong)] flex items-center gap-1.5 transition-colors"
+                    >
+                      <Plus className="w-3.5 h-3.5 text-[var(--ember-text)]" />
+                      <span>{showAddChapter ? 'Close Form' : '+ Add Chapter'}</span>
+                    </button>
+                  </div>
+
+                  {showAddChapter && (
+                    <div className="p-3.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line-strong)] flex flex-col gap-2.5">
+                      <p className="text-xs font-semibold text-[var(--text)]">Add Chapter to &ldquo;{selectedBook.title}&rdquo;</p>
+                      <input
+                        type="text"
+                        value={newChapterTitle}
+                        onChange={e => setNewChapterTitle(e.target.value)}
+                        placeholder="Chapter title, e.g. Part 1: Setting Boundaries"
+                        className="w-full min-h-[44px] p-2.5 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs text-[var(--text)] focus:outline-none focus:border-[var(--primary)]"
+                      />
+                      <input
+                        type="text"
+                        value={newChapterSummary}
+                        onChange={e => setNewChapterSummary(e.target.value)}
+                        placeholder="Summary or core concept (optional)"
+                        className="w-full min-h-[40px] p-2 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs text-[var(--text)] focus:outline-none focus:border-[var(--primary)]"
+                      />
+                      <input
+                        type="text"
+                        value={newChapterExercise}
+                        onChange={e => setNewChapterExercise(e.target.value)}
+                        placeholder="Practical exercise or reflection prompt (optional)"
+                        className="w-full min-h-[40px] p-2 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs text-[var(--text)] focus:outline-none focus:border-[var(--primary)]"
+                      />
+                      <div className="flex items-center justify-end gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowAddChapter(false);
+                            setNewChapterTitle('');
+                            setNewChapterSummary('');
+                            setNewChapterExercise('');
+                          }}
+                          className="min-h-[36px] px-3 py-1.5 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs text-[var(--text-2)] hover:text-[var(--text)]"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!newChapterTitle.trim()) {
+                              showToast('Please enter a chapter title.');
+                              return;
+                            }
+                            const newCh = {
+                              id: `ch_${Date.now()}_${selectedBook.chapters.length + 1}`,
+                              title: newChapterTitle.trim(),
+                              summary: newChapterSummary.trim() || 'Chapter summary',
+                              keyTakeaways: [],
+                              practicalExercise: newChapterExercise.trim(),
+                              read: false
+                            };
+                            updateBookResource(selectedBook.id, {
+                              chapters: [...selectedBook.chapters, newCh]
+                            });
+                            showToast(`Added chapter "${newChapterTitle.trim()}"`);
+                            setShowAddChapter(false);
+                            setNewChapterTitle('');
+                            setNewChapterSummary('');
+                            setNewChapterExercise('');
+                          }}
+                          className="min-h-[36px] px-4 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold hover:opacity-90 transition-opacity"
+                        >
+                          Save Chapter
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {selectedBook.chapters.length === 0 && !showAddChapter && (
+                    <div className="p-4 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-center text-xs text-[var(--text-2)]">
+                      No chapters added yet for this book. Tap <strong className="text-[var(--text)]">+ Add Chapter</strong> above to break this book into trackable lessons.
+                    </div>
+                  )}
+
                   {selectedBook.chapters.map(chapter => (
                     <div
                       key={chapter.id}
@@ -477,18 +569,33 @@ export const BookLibraryScreen: React.FC = () => {
                             {chapter.summary}
                           </p>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => updateBookChapter(selectedBook.id, chapter.id, !chapter.read)}
-                          aria-label={chapter.read ? `Mark ${chapter.title} unread` : `Mark ${chapter.title} read`}
-                          className={`min-w-[44px] min-h-[44px] rounded-lg border flex items-center justify-center transition-colors shrink-0 ${
-                            chapter.read
-                              ? 'bg-[var(--primary)] border-[var(--primary)] text-[var(--on-primary)]'
-                              : 'bg-[var(--surface)] border-[var(--line)] text-[var(--text-2)] hover:border-[var(--line-strong)]'
-                          }`}
-                        >
-                          {chapter.read && <Check className="w-4 h-4 stroke-[2.25]" />}
-                        </button>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              updateBookResource(selectedBook.id, {
+                                chapters: selectedBook.chapters.filter(c => c.id !== chapter.id)
+                              });
+                              showToast(`Removed chapter "${chapter.title}"`);
+                            }}
+                            aria-label={`Remove chapter ${chapter.title}`}
+                            className="min-w-[40px] min-h-[44px] rounded-lg text-[var(--text-3)] hover:text-[var(--danger)] hover:bg-[var(--danger)]/10 flex items-center justify-center transition-colors"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => updateBookChapter(selectedBook.id, chapter.id, !chapter.read)}
+                            aria-label={chapter.read ? `Mark ${chapter.title} unread` : `Mark ${chapter.title} read`}
+                            className={`min-w-[44px] min-h-[44px] rounded-lg border flex items-center justify-center transition-colors shrink-0 ${
+                              chapter.read
+                                ? 'bg-[var(--primary)] border-[var(--primary)] text-[var(--on-primary)]'
+                                : 'bg-[var(--surface)] border-[var(--line)] text-[var(--text-2)] hover:border-[var(--line-strong)]'
+                            }`}
+                          >
+                            {chapter.read && <Check className="w-4 h-4 stroke-[2.25]" />}
+                          </button>
+                        </div>
                       </div>
 
                       {chapter.practicalExercise && (

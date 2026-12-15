@@ -100,6 +100,8 @@ import com.selfcarehero.nativeapp.ui.theme.CairnStatusWarn
 import com.selfcarehero.nativeapp.ui.theme.InkEmberDarkWarn
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import kotlinx.coroutines.delay
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -119,8 +121,8 @@ fun CalisthenicsWorkoutHubSection(
     var showCustomExerciseDialog by remember { mutableStateOf(false) }
     var showTemplateDialog by remember { mutableStateOf(false) }
 
-    val weeklySplit = remember {
-        mutableStateListOf(
+    val defaultSplit = remember {
+        listOf(
             "Mon" to "push",
             "Tue" to "pull",
             "Wed" to "core",
@@ -129,6 +131,22 @@ fun CalisthenicsWorkoutHubSection(
             "Sat" to "legs",
             "Sun" to "mobility"
         )
+    }
+    val savedSplitStr = appState.userSettings?.get("workoutSplit")?.jsonPrimitive?.contentOrNull
+    val weeklySplit = remember(savedSplitStr) {
+        val parsed = savedSplitStr
+            ?.split(",")
+            ?.mapNotNull { entry ->
+                val parts = entry.split(":")
+                if (parts.size == 2) parts[0].trim() to parts[1].trim() else null
+            }
+            ?.toMap()
+            .orEmpty()
+        mutableStateListOf<Pair<String, String>>().apply {
+            defaultSplit.forEach { (day, fallback) ->
+                add(day to (parsed[day] ?: fallback))
+            }
+        }
     }
 
     val totalSessions = appState.workoutSessions.size
@@ -179,9 +197,10 @@ fun CalisthenicsWorkoutHubSection(
             }
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             listOf(
                 "heatmap" to "Muscle Map",
@@ -311,7 +330,10 @@ fun CalisthenicsWorkoutHubSection(
                                 CairnSelectChip(
                                     label = opt,
                                     selected = currentPat == opt,
-                                    onClick = { weeklySplit[idx] = day to opt },
+                                    onClick = {
+                                        weeklySplit[idx] = day to opt
+                                        viewModel.saveWorkoutWeeklySplit(weeklySplit.toMap())
+                                    },
                                     isEmberHighlight = true
                                 )
                             }
@@ -368,9 +390,10 @@ fun CalisthenicsWorkoutHubSection(
                         Text("+ Custom")
                     }
                 }
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     listOf("all", "push", "pull", "legs", "core", "cardio", "mobility").forEach { pat ->
                         CairnSelectChip(

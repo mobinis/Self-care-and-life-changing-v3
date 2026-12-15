@@ -43,6 +43,10 @@ export const CustomBookModal: React.FC<CustomBookModalProps> = ({ isOpen, onClos
   const [format, setFormat] = useState<'physical' | 'ebook' | 'audiobook'>('physical');
   const [status, setStatus] = useState<BookResourceItem['status']>('reading');
   const [externalUrl, setExternalUrl] = useState('');
+  const [chapters, setChapters] = useState<Array<{ id: string; title: string; summary: string; practicalExercise: string }>>([]);
+  const [draftChapterTitle, setDraftChapterTitle] = useState('');
+  const [draftChapterSummary, setDraftChapterSummary] = useState('');
+  const [draftChapterExercise, setDraftChapterExercise] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
@@ -57,6 +61,10 @@ export const CustomBookModal: React.FC<CustomBookModalProps> = ({ isOpen, onClos
       setFormat('physical');
       setStatus('reading');
       setExternalUrl('');
+      setChapters([]);
+      setDraftChapterTitle('');
+      setDraftChapterSummary('');
+      setDraftChapterExercise('');
       setErrorMsg(null);
     }
   }, [isOpen]);
@@ -83,6 +91,34 @@ export const CustomBookModal: React.FC<CustomBookModalProps> = ({ isOpen, onClos
     const cleanInitial = Math.max(0, parsedInitial);
     const pct = calcReadingPercent(cleanInitial, parsedTotal);
 
+    const effectiveChapters = [...chapters];
+    if (draftChapterTitle.trim()) {
+      effectiveChapters.push({
+        id: `ch_${Date.now()}_${effectiveChapters.length + 1}`,
+        title: draftChapterTitle.trim(),
+        summary: draftChapterSummary.trim(),
+        practicalExercise: draftChapterExercise.trim()
+      });
+    }
+
+    const finalChapters = effectiveChapters.length > 0 ? effectiveChapters.map((ch, idx) => ({
+      id: ch.id || `ch_${Date.now()}_${idx + 1}`,
+      title: ch.title,
+      summary: ch.summary || 'Chapter summary',
+      keyTakeaways: [],
+      practicalExercise: ch.practicalExercise || '',
+      read: pct >= 100
+    })) : [
+      {
+        id: 'ch_1',
+        title: 'Part 1: Core Foundation & Principles',
+        summary: 'Introduction to main concepts and mental models.',
+        keyTakeaways: ['Foundational insight', 'Initial awareness'],
+        practicalExercise: 'Daily reflection upon reading.',
+        read: pct >= 100
+      }
+    ];
+
     addCustomBook({
       title: title.trim(),
       author: author.trim() || 'Unknown Author',
@@ -93,16 +129,7 @@ export const CustomBookModal: React.FC<CustomBookModalProps> = ({ isOpen, onClos
       coreFramework: 'Key Mental Models & Practical Exercises',
       keyConcepts: [category, 'Self-Mastery', 'Reflective Action'],
       fullGuideContent: `# ${title.trim()}\nBy ${author.trim() || 'Author'}\n\nTrack your notes, quotes, and practical application as you progress.`,
-      chapters: [
-        {
-          id: 'ch_1',
-          title: 'Part 1: Core Foundation & Principles',
-          summary: 'Introduction to main concepts and mental models.',
-          keyTakeaways: ['Foundational insight', 'Initial awareness'],
-          practicalExercise: 'Daily reflection upon reading.',
-          read: pct >= 100
-        }
-      ],
+      chapters: finalChapters,
       readingProgressPercent: pct,
       status: pct >= 100 ? 'completed' : status,
       format,
@@ -330,6 +357,95 @@ export const CustomBookModal: React.FC<CustomBookModalProps> = ({ isOpen, onClos
               placeholder="https://example.com/book-guide"
               className="min-h-[44px] p-2.5 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)] text-xs text-[var(--text)] focus:outline-none focus:border-[var(--accent)]"
             />
+          </div>
+
+          {/* Chapters Builder */}
+          <div className="flex flex-col gap-2 p-3 rounded-xl bg-[var(--surface-sunken)] border border-[var(--line)]">
+            <div className="flex items-center justify-between">
+              <label className="text-[10px] font-semibold text-[var(--text-2)] uppercase tracking-wider">
+                Chapters &amp; Milestones (Optional)
+              </label>
+              <span className="text-[10px] text-[var(--text-2)] tabular-nums">
+                {chapters.length} added
+              </span>
+            </div>
+
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={draftChapterTitle}
+                onChange={e => setDraftChapterTitle(e.target.value)}
+                placeholder="Chapter title, e.g. Ch 1: The Habit Loop"
+                className="flex-1 min-h-[44px] p-2.5 rounded-xl bg-[var(--surface)] border border-[var(--line)] text-xs text-[var(--text)] focus:outline-none focus:border-[var(--accent)]"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  if (!draftChapterTitle.trim()) return;
+                  setChapters(prev => [
+                    ...prev,
+                    {
+                      id: `ch_${Date.now()}_${prev.length + 1}`,
+                      title: draftChapterTitle.trim(),
+                      summary: draftChapterSummary.trim(),
+                      practicalExercise: draftChapterExercise.trim()
+                    }
+                  ]);
+                  setDraftChapterTitle('');
+                  setDraftChapterSummary('');
+                  setDraftChapterExercise('');
+                }}
+                className="min-h-[44px] px-3.5 rounded-xl bg-[var(--primary)] text-[var(--on-primary)] text-xs font-semibold shrink-0"
+              >
+                + Add
+              </button>
+            </div>
+
+            <input
+              type="text"
+              value={draftChapterSummary}
+              onChange={e => setDraftChapterSummary(e.target.value)}
+              placeholder="Summary / core idea (optional)"
+              className="w-full min-h-[40px] p-2 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs text-[var(--text)] focus:outline-none focus:border-[var(--accent)]"
+            />
+
+            <input
+              type="text"
+              value={draftChapterExercise}
+              onChange={e => setDraftChapterExercise(e.target.value)}
+              placeholder="Practical exercise to apply (optional)"
+              className="w-full min-h-[40px] p-2 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs text-[var(--text)] focus:outline-none focus:border-[var(--accent)]"
+            />
+
+            {chapters.length > 0 && (
+              <div className="flex flex-col gap-1.5 mt-1 max-h-36 overflow-y-auto pr-1">
+                {chapters.map((ch, idx) => (
+                  <div
+                    key={ch.id}
+                    className="flex items-center justify-between p-2 rounded-lg bg-[var(--surface)] border border-[var(--line)] text-xs"
+                  >
+                    <div className="min-w-0 pr-2">
+                      <p className="font-medium text-[var(--text)] truncate">
+                        {idx + 1}. {ch.title}
+                      </p>
+                      {ch.summary && (
+                        <p className="text-[10px] text-[var(--text-2)] truncate mt-0.5">
+                          {ch.summary}
+                        </p>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setChapters(prev => prev.filter(item => item.id !== ch.id))}
+                      aria-label={`Remove chapter ${ch.title}`}
+                      className="min-w-[32px] min-h-[32px] rounded text-[var(--danger)] hover:bg-[var(--danger)]/10 flex items-center justify-center shrink-0"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           {errorMsg && (

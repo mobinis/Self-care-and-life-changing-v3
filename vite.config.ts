@@ -80,6 +80,8 @@ const ALLOWED_DOWNLOAD_FILES = new Set([
   'Cairn-v3.5.0-Complete-Release.zip',
   'Cairn-v3.5.0-debug.apk',
   'Cairn-v3.5.0-debug.apk.sha256',
+  'Cairn-v3.6.0-debug.apk',
+  'Cairn-v3.6.0-debug.apk.sha256',
   'Cairn-v3.5.0-release.apk',
   'Cairn-v3.5.0-release.apk.sha256',
   'mirrors.json',
@@ -172,7 +174,7 @@ export default defineConfig({
 
           if (cleanUrl === '/api/apk-status') {
             const apkResolution = resolveDeliverable('Cairn-v3.5.0-release.apk');
-            const debugApkResolution = resolveDeliverable('Cairn-v3.5.0-debug.apk');
+            const debugApkResolution = resolveDeliverable('Cairn-v3.6.0-debug.apk');
             const zipResolution = resolveDeliverable('BloomQuest-v3.5.0-Source-and-AndroidCI.zip');
             const webZipResolution = resolveDeliverable('BloomQuest-v3.5.0-Web-and-Docs.zip');
             const mirrors = readMirrorsConfig();
@@ -184,7 +186,7 @@ export default defineConfig({
             });
             res.end(JSON.stringify({
               app: 'Cairn',
-              version: '3.5.0',
+              version: '3.6.0',
               apkAvailable: apkResolution.exists,
               apkFileName: 'Cairn-v3.5.0-release.apk',
               apkVariant: 'Signed Release APK',
@@ -192,10 +194,10 @@ export default defineConfig({
               apkSha256: apkResolution.sha256,
               apkDownloadUrl: '/downloads/Cairn-v3.5.0-release.apk',
               debugApkAvailable: debugApkResolution.exists,
-              debugApkFileName: 'Cairn-v3.5.0-debug.apk',
+              debugApkFileName: 'Cairn-v3.6.0-debug.apk',
               debugApkSize: debugApkResolution.fileSize,
               debugApkSha256: debugApkResolution.sha256,
-              debugApkDownloadUrl: '/downloads/Cairn-v3.5.0-debug.apk',
+              debugApkDownloadUrl: '/downloads/Cairn-v3.6.0-debug.apk',
               zipAvailable: zipResolution.exists,
               zipFileName: 'BloomQuest-v3.5.0-Source-and-AndroidCI.zip',
               zipSize: zipResolution.fileSize,
