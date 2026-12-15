@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -718,16 +719,23 @@ fun ThemePersonalizationPanel(
                         val active = newTagColorHex.equals(hex, true)
                         Box(
                             modifier = Modifier
-                                .size(36.dp)
+                                .size(48.dp)
                                 .clip(CircleShape)
-                                .background(parseHexColorOrNull(hex) ?: style.ember)
-                                .border(
-                                    width = if (active) 2.5.dp else 1.dp,
-                                    color = if (active) style.text else style.lineStrong,
-                                    shape = CircleShape
-                                )
-                                .clickable { newTagColorHex = hex }
-                        )
+                                .clickable { newTagColorHex = hex },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(parseHexColorOrNull(hex) ?: style.ember)
+                                    .border(
+                                        width = if (active) 2.5.dp else 1.dp,
+                                        color = if (active) style.text else style.lineStrong,
+                                        shape = CircleShape
+                                    )
+                            )
+                        }
                     }
                 }
                 if (appState.sharedTags.isEmpty()) {
@@ -760,7 +768,7 @@ fun ThemePersonalizationPanel(
                                     Text(tag.name, style = MaterialTheme.typography.labelMedium, color = style.text)
                                     IconButton(
                                         onClick = { viewModel.deleteSharedTag(tag.id) },
-                                        modifier = Modifier.size(36.dp)
+                                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                                     ) {
                                         Icon(CairnIcons.X, contentDescription = "Delete ${tag.name}", tint = style.text2, modifier = Modifier.size(14.dp))
                                     }

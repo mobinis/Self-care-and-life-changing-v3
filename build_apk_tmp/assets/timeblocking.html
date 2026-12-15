@@ -1,0 +1,1255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>BloomQuest — Energy-Aware Time Blocking & Integrated Task Engine</title>
+  <meta name="description" content="Offline-first Energy-Aware Time Blocking and Task Engine with Two-Way Sync, Hourly Timeline, Dynamic Duration Adjustments, and Daily Shutdown." />
+  
+  <!-- Tailwind CSS CDN for Standalone Architecture -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            sage: {
+              primary: '#87A96B',
+              dark: '#3D7D62',
+              hover: '#2D6A4F',
+              container: '#2A5643',
+              canvas: '#1B211E',
+              card: '#242D29',
+              border: '#384A41',
+              amber: '#E5A93C'
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Deliverable 3: CSS Utilities */
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      background-color: #121413;
+      color: #F4F7F4;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+    /* Touch Target Normalization */
+    .touch-target-44 {
+      min-width: 44px;
+      min-height: 44px;
+    }
+    /* Active Drag & Hover Highlights */
+    .drag-hover-zone {
+      border-color: #3D7D62 !important;
+      background-color: rgba(61, 125, 98, 0.15) !important;
+      transform: scale(1.008);
+      transition: all 0.15s ease-in-out;
+    }
+    .task-item-draggable {
+      cursor: grab;
+      user-select: none;
+    }
+    .task-item-draggable:active {
+      cursor: grabbing;
+      opacity: 0.85;
+      transform: scale(0.98);
+    }
+    /* Tabular numeric alignment */
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 4px;
+      height: 4px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #384A41;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen p-3 md:p-6 pb-20 selection:bg-[#3D7D62] selection:text-white">
+
+  <!-- Main Container -->
+  <div class="max-w-6xl mx-auto flex flex-col gap-4">
+
+    <!-- Top Navigation & Engine Control Bar -->
+    <header class="p-4 rounded-3xl bg-[#1B211E] border border-[#384A41] shadow-lg flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <a href="/" class="w-11 h-11 rounded-2xl bg-[#2A5643] border border-[#3D7D62] text-white flex items-center justify-center text-xl shadow-sm shrink-0 hover:scale-105 transition-transform" title="Back to BloomQuest Sanctuary">
+          ⏱️
+        </a>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base md:text-lg font-black tracking-tight text-[#F4F7F4]">
+              Energy-Aware Time Blocking
+            </h1>
+            <span class="text-[10px] px-2 py-0.5 rounded-full bg-[#2A5643] border border-[#3D7D62] text-[#E8F3ED] font-bold">
+              Two-Way Synced
+            </span>
+          </div>
+          <p class="text-xs text-[#859A90]">
+            Integrated task engine • 6:00 AM – 11:00 PM • 100% Offline
+          </p>
+        </div>
+      </div>
+
+      <!-- Date Selector & Quick Actions -->
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="flex items-center bg-[#242D29] p-1 rounded-2xl border border-[#384A41]">
+          <button id="prev-day-btn" class="touch-target-44 p-2 rounded-xl text-[#859A90] hover:text-white transition-colors" aria-label="Previous Day">
+            ◀
+          </button>
+          <div class="px-3 flex items-center gap-1.5 text-xs font-mono font-bold text-[#F4F7F4]">
+            <span>📅</span>
+            <span id="current-date-label">Today</span>
+          </div>
+          <button id="next-day-btn" class="touch-target-44 p-2 rounded-xl text-[#859A90] hover:text-white transition-colors" aria-label="Next Day">
+            ▶
+          </button>
+        </div>
+
+        <button id="open-shutdown-btn" class="px-3.5 py-2 rounded-2xl bg-[#242D29] hover:bg-[#384A41] border border-[#384A41] text-xs font-bold text-[#E5A93C] flex items-center gap-1.5 transition-all active:scale-95">
+          <span>🌙</span>
+          <span>Daily Shutdown</span>
+        </button>
+
+        <button id="open-new-task-btn" class="px-4 py-2 rounded-2xl bg-[#3D7D62] hover:bg-[#2D6A4F] text-xs font-black text-white flex items-center gap-1.5 shadow-md active:scale-95 transition-all">
+          <span>➕</span>
+          <span>Add Task</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 4-KPI Analytics Metric Strip -->
+    <section class="grid grid-cols-2 md:grid-cols-4 gap-2.5">
+      <div class="p-3 rounded-2xl bg-[#1B211E] border border-[#384A41]">
+        <div class="text-[10px] uppercase font-bold text-[#859A90] tracking-wider">Focus Score</div>
+        <div id="stat-focus-score" class="text-xl font-mono font-black text-[#E5A93C] mt-0.5">0%</div>
+        <div class="text-[10px] text-[#859A90]">Completed vs. scheduled</div>
+      </div>
+
+      <div class="p-3 rounded-2xl bg-[#1B211E] border border-[#384A41]">
+        <div class="text-[10px] uppercase font-bold text-[#859A90] tracking-wider">Completed Hours</div>
+        <div id="stat-completed-hours" class="text-xl font-mono font-black text-[#3D7D62] mt-0.5">0.0h</div>
+        <div id="stat-estimated-hours" class="text-[10px] text-[#859A90]">Of 0.0h scheduled</div>
+      </div>
+
+      <div class="p-3 rounded-2xl bg-[#1B211E] border border-[#384A41]">
+        <div class="text-[10px] uppercase font-bold text-[#859A90] tracking-wider">Tasks Done</div>
+        <div id="stat-tasks-done" class="text-xl font-mono font-black text-[#F4F7F4] mt-0.5">0/0</div>
+        <div id="stat-pool-count" class="text-[10px] text-[#859A90]">0 in task pool</div>
+      </div>
+
+      <div class="p-3 rounded-2xl bg-[#1B211E] border border-[#384A41] flex flex-col justify-between">
+        <div class="flex items-center justify-between">
+          <span class="text-[10px] uppercase font-bold text-[#859A90] tracking-wider">Auto-Buffer (B1)</span>
+          <input type="checkbox" id="auto-buffer-toggle" class="w-4 h-4 accent-[#3D7D62]" checked />
+        </div>
+        <div class="text-[10px] text-[#859A90] mt-1">15m Active Recovery after deep work blocks</div>
+      </div>
+    </section>
+
+    <!-- Sub-Navigation View Switcher -->
+    <div class="flex flex-wrap items-center justify-between gap-2 p-1.5 rounded-2xl bg-[#1B211E] border border-[#384A41]">
+      <div class="flex items-center gap-1">
+        <button id="tab-timeline-btn" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-[#3D7D62] text-white transition-all">
+          Timeline Grid
+        </button>
+        <button id="tab-heatmap-btn" class="px-3.5 py-1.5 rounded-xl text-xs font-bold text-[#859A90] hover:text-white transition-all">
+          Activity Heatmap
+        </button>
+        <button id="tab-tags-btn" class="px-3.5 py-1.5 rounded-xl text-xs font-bold text-[#859A90] hover:text-white transition-all">
+          Tags & Categories
+        </button>
+      </div>
+
+      <div class="flex items-center gap-1.5 text-xs">
+        <button id="test-alert-btn" class="px-2.5 py-1 rounded-xl bg-[#242D29] hover:bg-[#384A41] text-[#859A90] hover:text-white transition-colors" title="Test Checkpoint Notification">
+          🔔 Test Alert (B4)
+        </button>
+        <button id="export-json-btn" class="px-2.5 py-1 rounded-xl bg-[#242D29] hover:bg-[#384A41] text-[#859A90] hover:text-white transition-colors">
+          📥 Export JSON
+        </button>
+        <label class="px-2.5 py-1 rounded-xl bg-[#242D29] hover:bg-[#384A41] text-[#859A90] hover:text-white transition-colors cursor-pointer">
+          📤 Import JSON
+          <input type="file" id="import-json-file" accept=".json" class="hidden" />
+        </label>
+      </div>
+    </div>
+
+    <!-- MAIN VIEW 1: Dual Timeline & Task Pool Grid -->
+    <main id="view-timeline" class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      
+      <!-- Hourly Timeline (6:00 AM to 11:00 PM) -->
+      <section class="lg:col-span-2 flex flex-col gap-2.5">
+        <div class="flex items-center justify-between px-1">
+          <div class="flex items-center gap-2">
+            <h2 class="text-xs font-bold text-[#859A90] uppercase tracking-wider">
+              Hourly Schedule
+            </h2>
+            <span class="text-[10px] text-[#859A90]">Multi-task hourly stacking supported</span>
+          </div>
+          <span id="active-slot-badge" class="text-[10px] font-mono text-[#E5A93C]"></span>
+        </div>
+
+        <!-- Rendered Hourly Grid Container -->
+        <div id="hourly-grid-container" class="flex flex-col gap-2">
+          <!-- Dynamically populated via JS Controller -->
+        </div>
+      </section>
+
+      <!-- Task Pool / Brain Dump Drawer -->
+      <aside class="flex flex-col gap-2.5">
+        <div class="p-4 rounded-3xl bg-[#1B211E] border border-[#384A41] shadow-md sticky top-4 flex flex-col gap-3">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="text-xl">📥</span>
+              <div>
+                <h3 class="text-xs font-black uppercase tracking-wider text-[#F4F7F4]">
+                  Task Pool / Brain Dump
+                </h3>
+                <p id="pool-subtitle" class="text-[10px] text-[#859A90]">
+                  Unscheduled tasks ready to assign
+                </p>
+              </div>
+            </div>
+            <span id="pool-badge-count" class="text-xs font-mono font-bold px-2 py-0.5 rounded-full bg-[#242D29] text-[#E5A93C]">
+              0
+            </span>
+          </div>
+
+          <!-- Quick Drop Input -->
+          <form id="quick-add-form" class="flex items-center gap-2">
+            <input
+              type="text"
+              id="quick-task-input"
+              placeholder="Dump a quick task..."
+              required
+              class="flex-1 py-2 px-3 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] placeholder-[#859A90] focus:border-[#3D7D62] outline-none"
+            />
+            <button
+              type="submit"
+              class="px-3 py-2 rounded-xl bg-[#3D7D62] hover:bg-[#2D6A4F] text-xs font-black text-white shrink-0 transition-colors"
+            >
+              Add
+            </button>
+          </form>
+
+          <!-- Drop target for moving tasks back to pool -->
+          <div
+            id="pool-drop-zone"
+            class="p-2 rounded-xl border border-dashed border-[#384A41] text-center text-[10px] text-[#859A90] transition-all"
+          >
+            Drag scheduled tasks here to unschedule
+          </div>
+
+          <!-- Unscheduled Tasks List -->
+          <div id="pool-tasks-container" class="flex flex-col gap-2 max-h-[560px] overflow-y-auto pr-1">
+            <!-- Dynamically populated -->
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <!-- MAIN VIEW 2: Visual Activity Heatmap (28 Days) -->
+    <section id="view-heatmap" class="hidden p-5 rounded-3xl bg-[#1B211E] border border-[#384A41] shadow-lg flex flex-col gap-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-sm font-black text-[#F4F7F4]">Visual Focus & Consistency Heatmap (C1)</h2>
+          <p class="text-xs text-[#859A90]">28-day matrix of completed focus hours and intensity</p>
+        </div>
+        <div class="flex items-center gap-1.5 text-[10px] text-[#859A90]">
+          <span>Low</span>
+          <span class="w-3 h-3 rounded-xs bg-[#242D29] border border-[#384A41]"></span>
+          <span class="w-3 h-3 rounded-xs bg-[#2A5643]"></span>
+          <span class="w-3 h-3 rounded-xs bg-[#3D7D62]"></span>
+          <span class="w-3 h-3 rounded-xs bg-[#E5A93C]"></span>
+          <span>High</span>
+        </div>
+      </div>
+
+      <!-- Days of Week Header -->
+      <div class="grid grid-cols-7 gap-2 text-center text-[11px] font-bold text-[#859A90]">
+        <div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div><div>Sun</div>
+      </div>
+
+      <!-- 28-Day Heatmap Grid -->
+      <div id="heatmap-grid" class="grid grid-cols-7 gap-2">
+        <!-- Rendered via JS -->
+      </div>
+    </section>
+
+    <!-- MAIN VIEW 3: Tags & Category Manager -->
+    <section id="view-tags" class="hidden p-5 rounded-3xl bg-[#1B211E] border border-[#384A41] shadow-lg flex flex-col gap-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-sm font-black text-[#F4F7F4]">Extensible Category Registry (A3)</h2>
+          <p class="text-xs text-[#859A90]">Color-coded categories with dynamic custom tag creation</p>
+        </div>
+        <button id="open-custom-tag-modal-btn" class="px-3 py-1.5 rounded-xl bg-[#3D7D62] text-white text-xs font-bold hover:bg-[#2D6A4F] transition-all">
+          ➕ New Custom Tag
+        </button>
+      </div>
+
+      <div id="tags-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        <!-- Rendered via JS -->
+      </div>
+    </section>
+
+  </div>
+
+  <!-- MODALS -->
+
+  <!-- Modal 1: Add/Edit Task Modal -->
+  <div id="task-modal" class="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs hidden flex items-center justify-center p-4">
+    <form id="task-modal-form" class="w-full max-w-sm rounded-3xl bg-[#1B211E] border border-[#384A41] p-5 shadow-2xl flex flex-col gap-3">
+      <div class="flex items-center justify-between">
+        <h3 id="task-modal-heading" class="text-sm font-black">Add Task</h3>
+        <button type="button" class="close-modal-btn text-xs text-[#859A90] hover:text-white">✕</button>
+      </div>
+
+      <div>
+        <label class="text-[11px] font-bold text-[#859A90]">Title</label>
+        <input type="text" id="modal-task-title" required placeholder="Task title..." class="w-full mt-1 py-2 px-3 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] outline-none focus:border-[#3D7D62]" />
+      </div>
+
+      <div>
+        <label class="text-[11px] font-bold text-[#859A90]">Category</label>
+        <select id="modal-task-category" class="w-full mt-1 py-2 px-3 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] outline-none">
+          <!-- Populated dynamically -->
+        </select>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="text-[11px] font-bold text-[#859A90]">Duration</label>
+          <select id="modal-task-duration" class="w-full mt-1 py-2 px-3 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] outline-none">
+            <option value="15">15 mins</option>
+            <option value="30" selected>30 mins</option>
+            <option value="45">45 mins</option>
+            <option value="60">60 mins (1h)</option>
+            <option value="90">90 mins</option>
+            <option value="120">120 mins (2h)</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="text-[11px] font-bold text-[#859A90]">Hourly Slot</label>
+          <select id="modal-task-slot" class="w-full mt-1 py-2 px-3 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] outline-none">
+            <option value="">Unscheduled Pool</option>
+            <!-- Populated dynamically -->
+          </select>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button type="button" class="close-modal-btn px-3 py-1.5 rounded-xl bg-[#242D29] text-xs text-[#859A90]">Cancel</button>
+        <button type="submit" class="px-4 py-1.5 rounded-xl bg-[#3D7D62] hover:bg-[#2D6A4F] text-xs font-black text-white">Save Task</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Modal 2: Tap-to-Assign Slot Modal (Mobile-Friendly) -->
+  <div id="assign-slot-modal" class="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs hidden flex items-center justify-center p-4">
+    <div class="w-full max-w-sm rounded-3xl bg-[#1B211E] border border-[#384A41] p-5 shadow-2xl flex flex-col gap-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-black">Assign to Timeline Slot</h3>
+        <button type="button" class="close-modal-btn text-xs text-[#859A90] hover:text-white">✕</button>
+      </div>
+      <p id="assign-task-name" class="text-xs font-bold text-[#E5A93C] truncate"></p>
+      <div id="assign-slots-grid" class="grid grid-cols-3 gap-2 max-h-60 overflow-y-auto pr-1">
+        <!-- Buttons rendered dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 3: Daily Shutdown & Rollover Workflow (C2) -->
+  <div id="shutdown-modal" class="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs hidden flex items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-3xl bg-[#1B211E] border border-[#384A41] p-6 shadow-2xl flex flex-col gap-4">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <span class="text-2xl">🌙</span>
+          <div>
+            <h3 class="text-base font-black">Daily Shutdown Workflow</h3>
+            <p class="text-xs text-[#859A90]">End of day alignment & guilt-free rollover</p>
+          </div>
+        </div>
+        <button type="button" class="close-modal-btn text-xs text-[#859A90] hover:text-white">✕</button>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2 p-3 rounded-2xl bg-[#242D29] border border-[#384A41] text-center">
+        <div>
+          <div class="text-[10px] uppercase font-bold text-[#859A90]">Focus Score</div>
+          <div id="shutdown-score" class="text-xl font-mono font-black text-[#E5A93C]">0%</div>
+        </div>
+        <div>
+          <div class="text-[10px] uppercase font-bold text-[#859A90]">Completed</div>
+          <div id="shutdown-completed" class="text-xl font-mono font-black text-[#3D7D62]">0.0h</div>
+        </div>
+        <div>
+          <div class="text-[10px] uppercase font-bold text-[#859A90]">Scheduled</div>
+          <div id="shutdown-scheduled" class="text-xl font-mono font-black text-[#F4F7F4]">0.0h</div>
+        </div>
+      </div>
+
+      <div class="p-3 rounded-2xl bg-[#2A5643]/20 border border-[#3D7D62]/40 text-xs text-[#E8F3ED] flex items-center gap-3">
+        <span class="text-xl">🔁</span>
+        <div>
+          <div class="font-bold">Rollover Unfinished Tasks</div>
+          <div class="text-[11px] text-[#859A90]">
+            All incomplete tasks from today will be moved to tomorrow's Task Pool without penalty.
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button type="button" class="close-modal-btn px-3 py-2 rounded-xl bg-[#242D29] text-xs text-[#859A90]">Cancel</button>
+        <button id="confirm-shutdown-btn" type="button" class="px-4 py-2 rounded-xl bg-[#3D7D62] hover:bg-[#2D6A4F] text-xs font-black text-white shadow-md active:scale-95">
+          Complete Shutdown & Rollover
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 4: Custom Category Creator -->
+  <div id="custom-tag-modal" class="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs hidden flex items-center justify-center p-4">
+    <form id="custom-tag-form" class="w-full max-w-sm rounded-3xl bg-[#1B211E] border border-[#384A41] p-5 shadow-2xl flex flex-col gap-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-black">Create Custom Category</h3>
+        <button type="button" class="close-modal-btn text-xs text-[#859A90] hover:text-white">✕</button>
+      </div>
+
+      <div>
+        <label class="text-[11px] font-bold text-[#859A90]">Tag Name</label>
+        <input type="text" id="custom-tag-name" required placeholder="e.g. Masterclass / Coding" class="w-full mt-1 py-2 px-3 rounded-xl bg-[#242D29] border border-[#384A41] text-xs text-[#F4F7F4] outline-none" />
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="text-[11px] font-bold text-[#859A90]">Emoji Icon</label>
+          <input type="text" id="custom-tag-icon" value="✨" class="w-full mt-1 py-2 px-3 rounded-xl bg-[#242D29] border border-[#384A41] text-center text-sm text-[#F4F7F4] outline-none" />
+        </div>
+        <div>
+          <label class="text-[11px] font-bold text-[#859A90]">Color Accent</label>
+          <input type="color" id="custom-tag-color" value="#87A96B" class="w-full mt-1 h-9 rounded-xl bg-transparent cursor-pointer" />
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button type="button" class="close-modal-btn px-3 py-1.5 rounded-xl bg-[#242D29] text-xs text-[#859A90]">Cancel</button>
+        <button type="submit" class="px-4 py-1.5 rounded-xl bg-[#3D7D62] text-xs font-bold text-white hover:bg-[#2D6A4F]">Save Category</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Deliverable 2: Complete Vanilla JS Controller Script -->
+  <script>
+    (function () {
+      'use strict';
+
+      // --- CONSTANTS & CONFIGURATION ---
+      const STORAGE_KEY = 'sch_timeblocking_v1';
+      const TIMELINE_SLOTS = [
+        '06:00', '07:00', '08:00', '09:00', '10:00', '11:00',
+        '12:00', '13:00', '14:00', '15:00', '16:00', '17:00',
+        '18:00', '19:00', '20:00', '21:00', '22:00', '23:00'
+      ];
+
+      const DEFAULT_CATEGORIES = [
+        { id: 'deep-work', name: 'Deep Work / Goals', colorClass: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20', icon: '🟢' },
+        { id: 'admin', name: 'Admin / Chores', colorClass: 'bg-slate-500/10 text-slate-400 border-slate-500/20', icon: '🔵' },
+        { id: 'recovery', name: 'Active Recovery / Rest', colorClass: 'bg-purple-500/10 text-purple-400 border-purple-500/20', icon: '🟣' },
+        { id: 'personal', name: 'Personal / Routine', colorClass: 'bg-amber-500/10 text-amber-400 border-amber-500/20', icon: '🟡' },
+        { id: 'urgent', name: 'Urgent / High Priority', colorClass: 'bg-rose-500/10 text-rose-400 border-rose-500/20', icon: '🔴' },
+        { id: 'creative', name: 'Creative / Passion', colorClass: 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20', icon: '🎨' },
+        { id: 'fitness', name: 'Health & Fitness', colorClass: 'bg-teal-500/10 text-teal-400 border-teal-500/20', icon: '🏃' },
+        { id: 'social', name: 'Social & Family', colorClass: 'bg-pink-500/10 text-pink-400 border-pink-500/20', icon: '👥' },
+        { id: 'buffer', name: 'Buffer / Transition', colorClass: 'bg-sky-500/10 text-sky-400 border-sky-500/20', icon: '🛡️' }
+      ];
+
+      // --- STATE MANAGEMENT ---
+      let state = {
+        tasks: [],
+        categories: [...DEFAULT_CATEGORIES],
+        shutdownReports: [],
+        autoBufferEnabled: true
+      };
+
+      let selectedDate = getTodayStr();
+      let assigningTaskId = null;
+      let draggedTaskId = null;
+
+      // --- DATE & TIME HELPERS ---
+      function getTodayStr() {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      }
+
+      function getTomorrowStr(dStr) {
+        const base = dStr ? new Date(dStr) : new Date();
+        const tomorrow = new Date(base);
+        tomorrow.setDate(tomorrow.getDate() + 1);
+        return `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, '0')}-${String(tomorrow.getDate()).padStart(2, '0')}`;
+      }
+
+      function getCurrentHourSlot() {
+        const h = new Date().getHours();
+        if (h < 6) return '06:00';
+        if (h > 23) return '23:00';
+        return `${String(h).padStart(2, '0')}:00`;
+      }
+
+      function formatTimeLabel(slot) {
+        const [hStr, mStr] = slot.split(':');
+        const h = parseInt(hStr, 10);
+        const ampm = h >= 12 ? 'PM' : 'AM';
+        const displayH = h % 12 === 0 ? 12 : h % 12;
+        return `${displayH}:${mStr || '00'} ${ampm}`;
+      }
+
+      function calculateEndTime(startSlot, durationMinutes) {
+        if (!startSlot) return '';
+        const [hStr, mStr] = startSlot.split(':');
+        const startMins = parseInt(hStr, 10) * 60 + parseInt(mStr || '0', 10);
+        const endMins = startMins + durationMinutes;
+        const endH = Math.floor(endMins / 60) % 24;
+        const endM = endMins % 60;
+        return `${String(endH).padStart(2, '0')}:${String(endM).padStart(2, '0')}`;
+      }
+
+      // --- PERSISTENCE ---
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.tasks)) {
+              state = {
+                tasks: parsed.tasks,
+                categories: parsed.categories && parsed.categories.length > 0 ? parsed.categories : DEFAULT_CATEGORIES,
+                shutdownReports: parsed.shutdownReports || [],
+                autoBufferEnabled: parsed.autoBufferEnabled ?? true
+              };
+              return;
+            }
+          }
+        } catch (e) {
+          console.warn('Failed to parse localStorage state', e);
+        }
+
+        // Initial Seed Data
+        const today = getTodayStr();
+        state = {
+          tasks: [
+            { id: 'task_1', title: 'Deep Work: Core Engine & Algorithm', category: 'deep-work', estimatedDurationMinutes: 60, actualDurationMinutes: 60, scheduledTime: '09:00', date: today, completed: true, completedAt: `${today}T10:00:00Z`, inTimeline: true },
+            { id: 'task_2', title: 'Buffer: Somatic Walk & Hydration', category: 'buffer', estimatedDurationMinutes: 15, actualDurationMinutes: 15, scheduledTime: '10:00', date: today, completed: false, inTimeline: true, isBuffer: true },
+            { id: 'task_3', title: 'Admin: Email & Sync Roadmap', category: 'admin', estimatedDurationMinutes: 45, actualDurationMinutes: 45, scheduledTime: '11:00', date: today, completed: false, inTimeline: true },
+            { id: 'task_4', title: 'Unscheduled Brain Dump: Research Lyria Synthesis', category: 'creative', estimatedDurationMinutes: 30, actualDurationMinutes: 30, scheduledTime: '', date: today, completed: false, inTimeline: false }
+          ],
+          categories: [...DEFAULT_CATEGORIES],
+          shutdownReports: [],
+          autoBufferEnabled: true
+        };
+        saveState();
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {
+          console.error('Failed to save to localStorage', e);
+        }
+      }
+
+      // --- AUDIO CHIME FALLBACK ---
+      function playAudioChime(freq1 = 587, freq2 = 880) {
+        try {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          if (!AudioContext) return;
+          const ctx = new AudioContext();
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq1, ctx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(freq2, ctx.currentTime + 0.15);
+          gain.gain.setValueAtTime(0.2, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.35);
+        } catch (e) {}
+      }
+
+      // --- NOTIFICATIONS (B4) ---
+      async function sendNotification(title, body, icon = '⏱️') {
+        playAudioChime();
+        if ('Notification' in window) {
+          if (Notification.permission === 'granted') {
+            try { new Notification(`${icon} ${title}`, { body }); return; } catch(e) {}
+          } else if (Notification.permission !== 'denied') {
+            const p = await Notification.requestPermission();
+            if (p === 'granted') {
+              try { new Notification(`${icon} ${title}`, { body }); return; } catch(e) {}
+            }
+          }
+        }
+      }
+
+      // --- METRICS COMPUTATION ---
+      function computeMetrics(dateStr) {
+        const dayTasks = state.tasks.filter(t => t.date === dateStr);
+        const scheduled = dayTasks.filter(t => t.inTimeline);
+        const completed = dayTasks.filter(t => t.completed);
+
+        const estMins = scheduled.reduce((a, t) => a + (t.estimatedDurationMinutes || 0), 0);
+        const compMins = completed.reduce((a, t) => a + (t.actualDurationMinutes || t.estimatedDurationMinutes || 0), 0);
+
+        const estimatedHours = Number((estMins / 60).toFixed(1));
+        const completedHours = Number((compMins / 60).toFixed(1));
+        const focusScore = estimatedHours > 0 ? Math.min(100, Math.round((completedHours / estimatedHours) * 100)) : (completed.length > 0 ? 100 : 0);
+
+        return {
+          total: dayTasks.length,
+          scheduled: scheduled.length,
+          unscheduled: dayTasks.filter(t => !t.inTimeline).length,
+          completed: completed.length,
+          estimatedHours,
+          completedHours,
+          focusScore
+        };
+      }
+
+      // --- CATEGORY LOOKUP ---
+      function getCategory(catId) {
+        return state.categories.find(c => c.id === catId) || {
+          id: catId,
+          name: catId,
+          colorClass: 'bg-zinc-500/10 text-zinc-400 border-zinc-500/20',
+          icon: '🏷️'
+        };
+      }
+
+      // --- CORE ACTIONS ---
+
+      // 1. Task Completion & Two-Way Auto-Registration
+      window.toggleTaskCompletion = function (taskId) {
+        const task = state.tasks.find(t => t.id === taskId);
+        if (!task) return;
+
+        const willBeCompleted = !task.completed;
+        const nowIso = new Date().toISOString();
+
+        if (willBeCompleted && !task.inTimeline) {
+          // AUTO-REGISTRATION ON COMPLETION
+          task.inTimeline = true;
+          task.scheduledTime = getCurrentHourSlot();
+          task.completed = true;
+          task.completedAt = nowIso;
+        } else {
+          task.completed = willBeCompleted;
+          task.completedAt = willBeCompleted ? nowIso : null;
+        }
+
+        // B1: Automatic Buffer Zone
+        if (
+          willBeCompleted &&
+          state.autoBufferEnabled &&
+          task.category === 'deep-work' &&
+          task.estimatedDurationMinutes >= 45 &&
+          !task.isBuffer
+        ) {
+          const nextHour = parseInt(task.scheduledTime.split(':')[0] || '10', 10) + 1;
+          const bufferSlot = `${String(Math.min(23, nextHour)).padStart(2, '0')}:00`;
+          const exists = state.tasks.some(t => t.date === selectedDate && t.scheduledTime === bufferSlot && t.isBuffer);
+          if (!exists) {
+            state.tasks.push({
+              id: `buffer_${Date.now()}`,
+              title: '🛡️ Active Recovery Buffer (Hydrate & Somatic Breath)',
+              category: 'buffer',
+              estimatedDurationMinutes: 15,
+              actualDurationMinutes: 15,
+              scheduledTime: bufferSlot,
+              date: selectedDate,
+              completed: false,
+              inTimeline: true,
+              isBuffer: true
+            });
+            sendNotification('Buffer Zone Inserted', 'Take 15 minutes of recovery before your next block.');
+          }
+        }
+
+        playAudioChime();
+        saveState();
+        renderAll();
+      };
+
+      // 2. Dynamic Duration Adjuster (+15m / -15m)
+      window.adjustTaskDuration = function (taskId, delta) {
+        const task = state.tasks.find(t => t.id === taskId);
+        if (!task) return;
+        const current = task.actualDurationMinutes || task.estimatedDurationMinutes || 30;
+        const next = Math.max(15, Math.min(240, current + delta));
+        task.actualDurationMinutes = next;
+        task.estimatedDurationMinutes = next;
+        playAudioChime(440, 660);
+        saveState();
+        renderAll();
+      };
+
+      // 3. Move Task to Slot
+      window.moveTaskToSlot = function (taskId, slot) {
+        const task = state.tasks.find(t => t.id === taskId);
+        if (!task) return;
+        task.scheduledTime = slot;
+        task.inTimeline = true;
+        playAudioChime(500, 750);
+        saveState();
+        renderAll();
+      };
+
+      // 4. Send Task back to Pool
+      window.sendTaskToPool = function (taskId) {
+        const task = state.tasks.find(t => t.id === taskId);
+        if (!task) return;
+        task.scheduledTime = '';
+        task.inTimeline = false;
+        playAudioChime(400, 300);
+        saveState();
+        renderAll();
+      };
+
+      // 5. Delete Task
+      window.deleteTask = function (taskId) {
+        state.tasks = state.tasks.filter(t => t.id !== taskId);
+        playAudioChime(300, 200);
+        saveState();
+        renderAll();
+      };
+
+      // 6. Open Tap-to-Assign Slot Modal
+      window.openAssignModal = function (taskId) {
+        assigningTaskId = taskId;
+        const task = state.tasks.find(t => t.id === taskId);
+        if (!task) return;
+        document.getElementById('assign-task-name').textContent = task.title;
+
+        const container = document.getElementById('assign-slots-grid');
+        container.innerHTML = TIMELINE_SLOTS.map(slot => `
+          <button onclick="window.assignSlotConfirm('${slot}')" class="py-2 px-1 rounded-xl bg-[#242D29] hover:bg-[#3D7D62] text-xs font-mono font-bold border border-[#384A41] transition-all">
+            ${formatTimeLabel(slot)}
+          </button>
+        `).join('');
+
+        document.getElementById('assign-slot-modal').classList.remove('hidden');
+      };
+
+      window.assignSlotConfirm = function (slot) {
+        if (assigningTaskId) {
+          window.moveTaskToSlot(assigningTaskId, slot);
+          assigningTaskId = null;
+        }
+        document.getElementById('assign-slot-modal').classList.add('hidden');
+      };
+
+      // --- RENDERING FUNCTIONS ---
+
+      function renderMetrics() {
+        const m = computeMetrics(selectedDate);
+        document.getElementById('stat-focus-score').textContent = `${m.focusScore}%`;
+        document.getElementById('stat-completed-hours').textContent = `${m.completedHours}h`;
+        document.getElementById('stat-estimated-hours').textContent = `Of ${m.estimatedHours}h scheduled`;
+        document.getElementById('stat-tasks-done').textContent = `${m.completed}/${m.total}`;
+        document.getElementById('stat-pool-count').textContent = `${m.unscheduled} in task pool`;
+        document.getElementById('pool-badge-count').textContent = m.unscheduled;
+        document.getElementById('current-date-label').textContent = selectedDate === getTodayStr() ? 'Today' : selectedDate;
+
+        const currentSlot = getCurrentHourSlot();
+        document.getElementById('active-slot-badge').textContent = selectedDate === getTodayStr() ? `Active: ${formatTimeLabel(currentSlot)}` : '';
+      }
+
+      function renderHourlyGrid() {
+        const container = document.getElementById('hourly-grid-container');
+        const dayTasks = state.tasks.filter(t => t.date === selectedDate && t.inTimeline);
+
+        container.innerHTML = TIMELINE_SLOTS.map(slot => {
+          const tasksInSlot = dayTasks.filter(t => (t.scheduledTime || '09:00') === slot);
+          const isCurrent = getCurrentHourSlot() === slot && selectedDate === getTodayStr();
+
+          const tasksHtml = tasksInSlot.map(task => {
+            const cat = getCategory(task.category);
+            const duration = task.actualDurationMinutes || task.estimatedDurationMinutes || 30;
+            const endTime = calculateEndTime(task.scheduledTime, duration);
+
+            return `
+              <div
+                draggable="true"
+                ondragstart="window.handleDragStart(event, '${task.id}')"
+                class="task-item-draggable p-2.5 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
+                  task.completed ? 'bg-[#242D29]/50 border-[#3D7D62]/40 opacity-75' : 'bg-[#242D29] border-[#384A41]'
+                }"
+              >
+                <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                  <button
+                    onclick="window.toggleTaskCompletion('${task.id}')"
+                    class="w-7 h-7 rounded-lg shrink-0 flex items-center justify-center font-bold text-xs transition-transform active:scale-90 ${
+                      task.completed ? 'bg-[#3D7D62] text-white' : 'bg-[#1B211E] border border-[#384A41] text-transparent'
+                    }"
+                  >
+                    ${task.completed ? '✓' : ''}
+                  </button>
+
+                  <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      <span class="text-[9px] px-1.5 py-0.5 rounded border font-bold ${cat.colorClass}">
+                        ${cat.icon} ${cat.name}
+                      </span>
+                      <span class="text-[10px] font-mono text-[#859A90]">
+                        ${task.scheduledTime} → ${endTime} (${duration}m)
+                      </span>
+                    </div>
+                    <div class="text-xs font-bold mt-1 truncate ${task.completed ? 'line-through text-[#859A90]' : 'text-[#F4F7F4]'}">
+                      ${task.title}
+                    </div>
+                  </div>
+                </div>
+
+                <div class="flex items-center gap-1 shrink-0 pt-1 sm:pt-0">
+                  <button onclick="window.adjustTaskDuration('${task.id}', -15)" class="px-2 py-1 rounded bg-[#1B211E] hover:bg-[#384A41] text-[10px] font-mono text-[#859A90] hover:text-white">-15m</button>
+                  <button onclick="window.adjustTaskDuration('${task.id}', 15)" class="px-2 py-1 rounded bg-[#1B211E] hover:bg-[#384A41] text-[10px] font-mono text-[#859A90] hover:text-white">+15m</button>
+                  <button onclick="window.sendTaskToPool('${task.id}')" class="p-1.5 rounded bg-[#1B211E] hover:bg-[#384A41] text-[10px] text-[#859A90] hover:text-white" title="Move to pool">↩</button>
+                  <button onclick="window.deleteTask('${task.id}')" class="p-1.5 rounded bg-[#1B211E] hover:bg-red-950/60 text-[10px] text-[#859A90] hover:text-red-400" title="Delete">🗑️</button>
+                </div>
+              </div>
+            `;
+          }).join('');
+
+          return `
+            <div
+              ondragover="window.handleDragOver(event)"
+              ondrop="window.handleDropOnSlot(event, '${slot}')"
+              class="p-3 rounded-2xl border transition-all ${
+                isCurrent
+                  ? 'bg-[#2A5643]/20 border-[#3D7D62] ring-1 ring-[#3D7D62]/40'
+                  : 'bg-[#1B211E] border-[#384A41]'
+              }"
+            >
+              <div class="flex items-center justify-between mb-2">
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-mono font-black text-[#F4F7F4]">${formatTimeLabel(slot)}</span>
+                  ${isCurrent ? '<span class="text-[9px] px-1.5 py-0.2 rounded bg-[#3D7D62] text-white font-bold animate-pulse">ACTIVE</span>' : ''}
+                </div>
+                <button
+                  onclick="window.openNewTaskForSlot('${slot}')"
+                  class="w-7 h-7 rounded-lg bg-[#242D29] hover:bg-[#384A41] text-[#859A90] hover:text-white flex items-center justify-center text-xs"
+                  title="Add in this slot"
+                >
+                  ➕
+                </button>
+              </div>
+
+              ${tasksInSlot.length > 0 ? `<div class="flex flex-col gap-2">${tasksHtml}</div>` : `<div class="py-2 text-center text-[11px] text-[#859A90]/50 border border-dashed border-[#384A41]/40 rounded-xl">Drop or tap task here</div>`}
+            </div>
+          `;
+        }).join('');
+      }
+
+      function renderTaskPool() {
+        const container = document.getElementById('pool-tasks-container');
+        const poolTasks = state.tasks.filter(t => t.date === selectedDate && !t.inTimeline);
+
+        if (poolTasks.length === 0) {
+          container.innerHTML = '<div class="py-8 text-center text-xs text-[#859A90]">Task Pool empty. All clear! ✨</div>';
+          return;
+        }
+
+        container.innerHTML = poolTasks.map(task => {
+          const cat = getCategory(task.category);
+          return `
+            <div
+              draggable="true"
+              ondragstart="window.handleDragStart(event, '${task.id}')"
+              class="task-item-draggable p-2.5 rounded-2xl border transition-all ${
+                task.completed ? 'bg-[#242D29]/40 border-[#3D7D62]/40 opacity-75' : 'bg-[#242D29] border-[#384A41]'
+              }"
+            >
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-start gap-2 min-w-0 flex-1">
+                  <button
+                    onclick="window.toggleTaskCompletion('${task.id}')"
+                    class="w-6 h-6 rounded-lg mt-0.5 shrink-0 flex items-center justify-center font-bold text-xs ${
+                      task.completed ? 'bg-[#3D7D62] text-white' : 'bg-[#1B211E] border border-[#384A41] text-transparent'
+                    }"
+                    title="Complete (auto-registers to active slot)"
+                  >
+                    ${task.completed ? '✓' : ''}
+                  </button>
+
+                  <div class="min-w-0 flex-1">
+                    <span class="text-[9px] px-1.5 py-0.2 rounded border font-bold inline-flex items-center gap-1 ${cat.colorClass}">
+                      ${cat.icon} ${cat.name}
+                    </span>
+                    <div class="text-xs font-bold mt-1 break-words ${task.completed ? 'line-through text-[#859A90]' : 'text-[#F4F7F4]'}">
+                      ${task.title}
+                    </div>
+                    <span class="text-[10px] text-[#859A90] font-mono">~${task.estimatedDurationMinutes}m</span>
+                  </div>
+                </div>
+
+                <button onclick="window.deleteTask('${task.id}')" class="p-1 text-[#859A90] hover:text-red-400">🗑️</button>
+              </div>
+
+              <div class="mt-2 pt-2 border-t border-[#384A41]/40 flex items-center justify-between">
+                <span class="text-[10px] text-[#859A90]">Tap to place:</span>
+                <button
+                  onclick="window.openAssignModal('${task.id}')"
+                  class="px-2 py-0.5 rounded-lg bg-[#3D7D62]/20 text-[#3D7D62] hover:bg-[#3D7D62]/30 text-[10px] font-bold"
+                >
+                  Pick Slot ➔
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function renderHeatmap() {
+        const container = document.getElementById('heatmap-grid');
+        const cells = [];
+        for (let i = 27; i >= 0; i--) {
+          const d = new Date();
+          d.setDate(d.getDate() - i);
+          const dStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+          const m = computeMetrics(dStr);
+
+          let bg = 'bg-[#242D29] border-[#384A41]';
+          if (m.completedHours >= 4) bg = 'bg-[#E5A93C] border-[#E5A93C] text-[#121413]';
+          else if (m.completedHours >= 2) bg = 'bg-[#3D7D62] border-[#3D7D62] text-white';
+          else if (m.completedHours > 0) bg = 'bg-[#2A5643] border-[#3D7D62] text-white';
+
+          cells.push(`
+            <button
+              onclick="window.selectHeatmapDate('${dStr}')"
+              class="p-2 rounded-xl border flex flex-col items-center justify-center min-h-[58px] transition-all hover:scale-105 ${bg}"
+            >
+              <span class="text-[10px] font-mono opacity-80">${d.getDate()}</span>
+              <span class="text-xs font-mono font-black mt-0.5">${m.completedHours}h</span>
+            </button>
+          `);
+        }
+        container.innerHTML = cells.join('');
+      }
+
+      window.selectHeatmapDate = function (dateStr) {
+        selectedDate = dateStr;
+        switchTab('timeline');
+        renderAll();
+      };
+
+      function renderTags() {
+        const container = document.getElementById('tags-grid');
+        container.innerHTML = state.categories.map(cat => `
+          <div class="p-3 rounded-2xl border flex items-center justify-between ${cat.colorClass}">
+            <div class="flex items-center gap-2">
+              <span class="text-xl">${cat.icon}</span>
+              <div>
+                <div class="text-xs font-bold">${cat.name}</div>
+                <div class="text-[10px] opacity-75">${cat.isCustom ? 'Custom Tag' : 'Preset'}</div>
+              </div>
+            </div>
+            ${cat.isCustom ? `<button onclick="window.deleteCategory('${cat.id}')" class="p-1 text-red-400 hover:bg-red-500/20 rounded">🗑️</button>` : ''}
+          </div>
+        `).join('');
+      }
+
+      window.deleteCategory = function (catId) {
+        state.categories = state.categories.filter(c => c.id !== catId);
+        saveState();
+        renderTags();
+      };
+
+      function renderAll() {
+        renderMetrics();
+        renderHourlyGrid();
+        renderTaskPool();
+        renderHeatmap();
+        renderTags();
+      }
+
+      // --- DRAG AND DROP (HTML5) ---
+      window.handleDragStart = function (e, taskId) {
+        draggedTaskId = taskId;
+        e.dataTransfer.setData('text/plain', taskId);
+      };
+
+      window.handleDragOver = function (e) {
+        e.preventDefault();
+        e.currentTarget.classList.add('drag-hover-zone');
+      };
+
+      window.handleDropOnSlot = function (e, slot) {
+        e.preventDefault();
+        e.currentTarget.classList.remove('drag-hover-zone');
+        const taskId = e.dataTransfer.getData('text/plain') || draggedTaskId;
+        if (taskId) {
+          window.moveTaskToSlot(taskId, slot);
+        }
+        draggedTaskId = null;
+      };
+
+      // Pool drop handler
+      const poolDropZone = document.getElementById('pool-drop-zone');
+      poolDropZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        poolDropZone.classList.add('drag-hover-zone');
+      });
+      poolDropZone.addEventListener('dragleave', () => {
+        poolDropZone.classList.remove('drag-hover-zone');
+      });
+      poolDropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        poolDropZone.classList.remove('drag-hover-zone');
+        const taskId = e.dataTransfer.getData('text/plain') || draggedTaskId;
+        if (taskId) {
+          window.sendTaskToPool(taskId);
+        }
+        draggedTaskId = null;
+      });
+
+      // --- TAB SWITCHING ---
+      function switchTab(tabId) {
+        document.getElementById('view-timeline').classList.add('hidden');
+        document.getElementById('view-heatmap').classList.add('hidden');
+        document.getElementById('view-tags').classList.add('hidden');
+
+        document.getElementById('tab-timeline-btn').className = 'px-3.5 py-1.5 rounded-xl text-xs font-bold text-[#859A90] hover:text-white transition-all';
+        document.getElementById('tab-heatmap-btn').className = 'px-3.5 py-1.5 rounded-xl text-xs font-bold text-[#859A90] hover:text-white transition-all';
+        document.getElementById('tab-tags-btn').className = 'px-3.5 py-1.5 rounded-xl text-xs font-bold text-[#859A90] hover:text-white transition-all';
+
+        if (tabId === 'timeline') {
+          document.getElementById('view-timeline').classList.remove('hidden');
+          document.getElementById('tab-timeline-btn').className = 'px-3.5 py-1.5 rounded-xl text-xs font-bold bg-[#3D7D62] text-white transition-all';
+        } else if (tabId === 'heatmap') {
+          document.getElementById('view-heatmap').classList.remove('hidden');
+          document.getElementById('tab-heatmap-btn').className = 'px-3.5 py-1.5 rounded-xl text-xs font-bold bg-[#3D7D62] text-white transition-all';
+        } else if (tabId === 'tags') {
+          document.getElementById('view-tags').classList.remove('hidden');
+          document.getElementById('tab-tags-btn').className = 'px-3.5 py-1.5 rounded-xl text-xs font-bold bg-[#3D7D62] text-white transition-all';
+        }
+      }
+
+      // --- EVENT LISTENERS & SETUP ---
+      document.getElementById('tab-timeline-btn').addEventListener('click', () => switchTab('timeline'));
+      document.getElementById('tab-heatmap-btn').addEventListener('click', () => switchTab('heatmap'));
+      document.getElementById('tab-tags-btn').addEventListener('click', () => switchTab('tags'));
+
+      // Date Navigation
+      document.getElementById('prev-day-btn').addEventListener('click', () => {
+        const d = new Date(selectedDate);
+        d.setDate(d.getDate() - 1);
+        selectedDate = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        renderAll();
+      });
+
+      document.getElementById('next-day-btn').addEventListener('click', () => {
+        const d = new Date(selectedDate);
+        d.setDate(d.getDate() + 1);
+        selectedDate = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        renderAll();
+      });
+
+      // Quick task form
+      document.getElementById('quick-add-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const input = document.getElementById('quick-task-input');
+        const title = input.value.trim();
+        if (!title) return;
+        state.tasks.unshift({
+          id: `task_${Date.now()}`,
+          title,
+          category: 'deep-work',
+          estimatedDurationMinutes: 30,
+          actualDurationMinutes: 30,
+          scheduledTime: '',
+          date: selectedDate,
+          completed: false,
+          inTimeline: false
+        });
+        input.value = '';
+        playAudioChime();
+        saveState();
+        renderAll();
+      });
+
+      // Auto buffer toggle
+      document.getElementById('auto-buffer-toggle').addEventListener('change', (e) => {
+        state.autoBufferEnabled = e.target.checked;
+        saveState();
+      });
+
+      // Daily Shutdown Workflow (C2)
+      document.getElementById('open-shutdown-btn').addEventListener('click', () => {
+        const m = computeMetrics(selectedDate);
+        document.getElementById('shutdown-score').textContent = `${m.focusScore}%`;
+        document.getElementById('shutdown-completed').textContent = `${m.completedHours}h`;
+        document.getElementById('shutdown-scheduled').textContent = `${m.estimatedHours}h`;
+        document.getElementById('shutdown-modal').classList.remove('hidden');
+      });
+
+      document.getElementById('confirm-shutdown-btn').addEventListener('click', () => {
+        const tomorrow = getTomorrowStr(selectedDate);
+        let rolled = 0;
+        state.tasks.forEach(t => {
+          if (t.date === selectedDate && t.inTimeline && !t.completed) {
+            rolled++;
+            t.date = tomorrow;
+            t.scheduledTime = '';
+            t.inTimeline = false;
+          }
+        });
+        document.getElementById('shutdown-modal').classList.add('hidden');
+        sendNotification('Daily Shutdown Complete 🌙', `${rolled} unfinished task(s) seamlessly rolled over to tomorrow.`);
+        saveState();
+        renderAll();
+      });
+
+      // Modal Task Creator
+      window.openNewTaskForSlot = function (slot) {
+        document.getElementById('modal-task-title').value = '';
+        document.getElementById('modal-task-slot').value = slot || '';
+        populateCategorySelect();
+        document.getElementById('task-modal').classList.remove('hidden');
+      };
+
+      document.getElementById('open-new-task-btn').addEventListener('click', () => {
+        window.openNewTaskForSlot('');
+      });
+
+      function populateCategorySelect() {
+        const select = document.getElementById('modal-task-category');
+        select.innerHTML = state.categories.map(c => `
+          <option value="${c.id}">${c.icon} ${c.name}</option>
+        `).join('');
+
+        const slotSelect = document.getElementById('modal-task-slot');
+        slotSelect.innerHTML = `<option value="">Unscheduled Pool</option>` + TIMELINE_SLOTS.map(s => `
+          <option value="${s}">${formatTimeLabel(s)}</option>
+        `).join('');
+      }
+
+      document.getElementById('task-modal-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const title = document.getElementById('modal-task-title').value.trim();
+        const category = document.getElementById('modal-task-category').value;
+        const duration = parseInt(document.getElementById('modal-task-duration').value, 10);
+        const slot = document.getElementById('modal-task-slot').value;
+
+        if (!title) return;
+        state.tasks.unshift({
+          id: `task_${Date.now()}`,
+          title,
+          category,
+          estimatedDurationMinutes: duration,
+          actualDurationMinutes: duration,
+          scheduledTime: slot,
+          date: selectedDate,
+          completed: false,
+          inTimeline: Boolean(slot)
+        });
+
+        document.getElementById('task-modal').classList.add('hidden');
+        playAudioChime();
+        saveState();
+        renderAll();
+      });
+
+      // Custom Tag Modal
+      document.getElementById('open-custom-tag-modal-btn').addEventListener('click', () => {
+        document.getElementById('custom-tag-modal').classList.remove('hidden');
+      });
+
+      document.getElementById('custom-tag-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = document.getElementById('custom-tag-name').value.trim();
+        const icon = document.getElementById('custom-tag-icon').value.trim() || '🏷️';
+        const color = document.getElementById('custom-tag-color').value;
+
+        if (!name) return;
+        state.categories.push({
+          id: `custom_${Date.now()}`,
+          name,
+          colorClass: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
+          icon,
+          isCustom: true,
+          hexColor: color
+        });
+
+        document.getElementById('custom-tag-modal').classList.add('hidden');
+        saveState();
+        renderTags();
+      });
+
+      // Close modal buttons
+      document.querySelectorAll('.close-modal-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.fixed.z-50').forEach(m => m.classList.add('hidden'));
+        });
+      });
+
+      // Test Alert
+      document.getElementById('test-alert-btn').addEventListener('click', () => {
+        sendNotification('Checkpoint Transition Alert', 'Time to evaluate active focus block.');
+      });
+
+      // JSON Export & Import
+      document.getElementById('export-json-btn').addEventListener('click', () => {
+        const json = JSON.stringify(state, null, 2);
+        const blob = new Blob([json], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `timeblocking-export-${selectedDate}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+      });
+
+      document.getElementById('import-json-file').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const parsed = JSON.parse(ev.target.result);
+            if (parsed && Array.isArray(parsed.tasks)) {
+              state = parsed;
+              saveState();
+              renderAll();
+              alert('Time-blocking data imported successfully!');
+            }
+          } catch(err) {
+            alert('Invalid JSON file format.');
+          }
+        };
+        reader.readAsText(file);
+      });
+
+      // --- INITIALIZATION ---
+      loadState();
+      populateCategorySelect();
+      renderAll();
+    })();
+  </script>
+</body>
+</html>

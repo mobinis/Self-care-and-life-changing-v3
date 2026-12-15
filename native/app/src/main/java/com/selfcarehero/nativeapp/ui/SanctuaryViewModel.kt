@@ -451,19 +451,22 @@ class SanctuaryViewModel(
         _activeRippleToast.value = null
     }
 
+    private val _rippleToastLock = Any()
     private var rippleToastJob: Job? = null
 
     fun showUndoableRippleToast(message: String, rippleId: String) {
-        rippleToastJob?.cancel()
         _activeRippleToast.value = ActiveRippleToastState(
             message = message,
             rippleId = rippleId,
             canUndo = true
         )
-        rippleToastJob = viewModelScope.launch {
-            delay(5500L)
-            if (_activeRippleToast.value?.rippleId == rippleId) {
-                _activeRippleToast.value = null
+        synchronized(_rippleToastLock) {
+            rippleToastJob?.cancel()
+            rippleToastJob = viewModelScope.launch {
+                delay(5500L)
+                if (_activeRippleToast.value?.rippleId == rippleId) {
+                    _activeRippleToast.value = null
+                }
             }
         }
     }
@@ -927,19 +930,18 @@ class SanctuaryViewModel(
         val safePlanned = max(1, targetMinutes)
         val outcomeEnum = FocusSessionOutcome.fromId(outcome)
 
-        val cascade = EcosystemCascadeAndUndoEngine.applyFocusSessionCompletedCascade(
-            state = appState.value,
-            blockId = blockId,
-            focusMinutes = safeActual,
-            title = title.ifBlank { "Deep Focus Sprint" },
-            targetMinutes = safePlanned,
-            outcome = outcomeEnum.id,
-            nowMs = now,
-            todayStr = today
-        )
-        recordUndoSnapshot(EcosystemCascadeAndUndoEngine.capturePreRippleSnapshot(appState.value, cascade.ripple.id, now))
-        updateState { cascade.nextState }
-        showUndoableRippleToast(cascade.ripple.summary, cascade.ripple.id)
+        updateStateWithRipple(nowMs = now) { s ->
+            EcosystemCascadeAndUndoEngine.applyFocusSessionCompletedCascade(
+                state = s,
+                blockId = blockId,
+                focusMinutes = safeActual,
+                title = title.ifBlank { "Deep Focus Sprint" },
+                targetMinutes = safePlanned,
+                outcome = outcomeEnum.id,
+                nowMs = now,
+                todayStr = today
+            )
+        }
     }
 
     private var timerMonotonicSessionId: String? = null
@@ -1140,10 +1142,10 @@ class SanctuaryViewModel(
         val nowMs = System.currentTimeMillis()
         val nowIso = java.time.Instant.ofEpochMilli(nowMs).toString()
         val nowTime = DateTimeUtils.nowTimeStr()
-        updateState(rescheduleAlarms = true, toast = "Focus interval saved") { s ->
-            val cur = s.activeTimeBlockTimer ?: return@updateState s
+        updateStateWithRipple(rescheduleAlarms = true, toastOverride = "Focus interval saved", nowMs = nowMs) { s ->
+            val cur = s.activeTimeBlockTimer ?: return@updateStateWithRipple null
             if (cur.phase == "ended" || lastTimerFinalizeSessionId == cur.sessionId) {
-                return@updateState s
+                return@updateStateWithRipple null
             }
             lastTimerFinalizeSessionId = cur.sessionId
             val monoDelta = monotonicDeltaSecondsOrNull(cur)
@@ -1160,39 +1162,85 @@ class SanctuaryViewModel(
                 "interrupted" -> FocusSessionOutcome.INTERRUPTED
                 else -> FocusSessionOutcome.COMPLETED
             }
-            val rewards = FocusSessionEngine.calculateFocusRewards(max(1, summary.actualWorkMinutes), safeOutcome)
-            var nextState = s.copy(
-                ev = s.ev + EventRecord(
-                    t = nowMs,
-                    d = today,
-                    n = "focus_${summary.linkedBlockId ?: nowMs}",
-                    c = 1,
-                    x = rewards.xp
-                ),
-                coins = s.coins + rewards.coins,
-                activeTimeBlockTimer = null
-            )
-            if (!summary.linkedBlockId.isNullOrBlank()) {
-                val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(nextState)
-                val isDone = summary.outcome == "completed" || summary.outcome == "overran"
-                val nextTasks = tbState.tasks.map { tb ->
-                    if (tb.id == summary.linkedBlockId) {
-                        tb.copy(
-                            completed = isDone,
-                            completedAt = if (isDone) nowIso else tb.completedAt,
-                            actualEndTime = nowTime,
-                            actualDurationMinutes = max(1, summary.actualWorkMinutes),
-                            outcome = summary.outcome,
-                            status = if (isDone) "done" else if (summary.outcome == "interrupted") "paused" else "planned",
-                            actualNotes = summary.notes ?: tb.actualNotes,
-                            checkInStatus = "resolved",
-                            checkInCompletedAt = nowIso
-                        )
-                    } else tb
+            val actualMins = max(1, summary.actualWorkMinutes)
+            val rewards = FocusSessionEngine.calculateFocusRewards(actualMins, safeOutcome)
+            var matchedCategory = "focus"
+            var backTriggered = emptyList<String>()
+            val affectedHubs = mutableListOf("focus", "progression")
+
+            EcosystemCascadeAndUndoEngine.wrapExistingCascadeWithRipple(
+                state = s,
+                sourceHub = matchedCategory,
+                actionTitle = "Focus: ${cur.title}",
+                summary = "Completed ${actualMins}m '${cur.title}' (+${rewards.xp} XP)",
+                affectedHubs = affectedHubs,
+                xpDelta = rewards.xp,
+                coinsDelta = rewards.coins,
+                nowMs = nowMs,
+                todayStr = today
+            ) { base ->
+                var nextState = base.copy(
+                    ev = base.ev + EventRecord(
+                        t = nowMs,
+                        d = today,
+                        n = "focus_${summary.linkedBlockId ?: nowMs}",
+                        c = 1,
+                        x = rewards.xp
+                    ),
+                    coins = base.coins + rewards.coins,
+                    activeTimeBlockTimer = null
+                )
+                if (!summary.linkedBlockId.isNullOrBlank()) {
+                    val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(nextState)
+                    val isDone = summary.outcome == "completed" || summary.outcome == "overran"
+                    val nextTasks = tbState.tasks.map { tb ->
+                        if (tb.id == summary.linkedBlockId) {
+                            matchedCategory = when (tb.category) {
+                                "body", "fitness", "health" -> "workout"
+                                "study", "learn", "reading" -> "reading"
+                                else -> "focus"
+                            }
+                            tb.copy(
+                                completed = isDone,
+                                completedAt = if (isDone) nowIso else tb.completedAt,
+                                actualEndTime = nowTime,
+                                actualDurationMinutes = actualMins,
+                                outcome = summary.outcome,
+                                status = if (isDone) "done" else if (summary.outcome == "interrupted") "paused" else "planned",
+                                actualNotes = summary.notes ?: tb.actualNotes,
+                                checkInStatus = "resolved",
+                                checkInCompletedAt = nowIso
+                            )
+                        } else tb
+                    }
+                    affectedHubs.add("time_blocking")
+                    nextState = TimeBlockingEngine.syncTimeBlockingToAppState(tbState.copy(tasks = nextTasks), nextState, nowMs)
+                    if (isDone) {
+                        val completedBlock = nextTasks.firstOrNull { it.id == summary.linkedBlockId }
+                        if (completedBlock != null) {
+                            val back = CrossHubSynergyEngine.applyTimeBlockCompletedBackCascade(nextState, completedBlock, today, nowMs)
+                            backTriggered = back.triggeredLinks
+                            nextState = back.nextState
+                        }
+                    }
                 }
-                nextState = TimeBlockingEngine.syncTimeBlockingToAppState(tbState.copy(tasks = nextTasks), nextState, nowMs)
+                nextState
+            }.let { wrapped ->
+                if (matchedCategory != "focus" || backTriggered.isNotEmpty()) {
+                    val suffix = if (backTriggered.isNotEmpty()) " • ${backTriggered.joinToString(", ")}" else ""
+                    val updatedRipple = wrapped.ripple.copy(
+                        sourceHub = matchedCategory,
+                        summary = "${wrapped.ripple.summary}$suffix",
+                        affectedHubs = (wrapped.ripple.affectedHubs + affectedHubs).distinct()
+                    )
+                    wrapped.copy(
+                        nextState = wrapped.nextState.copy(
+                            ecosystemFeed = listOf(updatedRipple) + wrapped.nextState.ecosystemFeed.orEmpty().drop(1)
+                        ),
+                        ripple = updatedRipple
+                    )
+                } else wrapped
             }
-            nextState
         }
     }
 
@@ -1263,6 +1311,26 @@ class SanctuaryViewModel(
         }
     }
 
+    private fun updateStateWithRipple(
+        rescheduleAlarms: Boolean = false,
+        toastOverride: String? = null,
+        nowMs: Long = System.currentTimeMillis(),
+        buildCascade: (AppState) -> EcosystemCascadeAndUndoEngine.CascadeResult?
+    ) {
+        updateState(rescheduleAlarms = rescheduleAlarms) { current ->
+            val cascade = buildCascade(current) ?: return@updateState current
+            recordUndoSnapshot(
+                EcosystemCascadeAndUndoEngine.capturePreRippleSnapshot(
+                    state = current,
+                    rippleId = cascade.ripple.id,
+                    nowMs = nowMs
+                )
+            )
+            showUndoableRippleToast(toastOverride ?: cascade.ripple.summary, cascade.ripple.id)
+            cascade.nextState
+        }
+    }
+
     private fun sendWidgetUpdateBroadcast() {
         runCatching {
             val intent = Intent("com.selfcarehero.nativeapp.ACTION_WIDGET_UPDATE").apply {
@@ -1287,21 +1355,28 @@ class SanctuaryViewModel(
     fun toggleMvdMode() {
         val currentMvd = appState.value.mvdModeEnabled == true
         val next = !currentMvd
+        val now = System.currentTimeMillis()
+        val today = DateTimeUtils.todayStr()
         updateState(toast = if (next) "🛡️ MVD Essentials Mode ON" else "✨ Standard View Restored") { s ->
-            s.copy(mvdModeEnabled = next, lowEnergyMode = next)
+            EcosystemCascadeAndUndoEngine.applyLowEnergyDayAdaptation(s, next, now, today)
         }
     }
 
     fun toggleLowEnergy() {
         val next = !appState.value.lowEnergyMode
+        val now = System.currentTimeMillis()
+        val today = DateTimeUtils.todayStr()
         updateState(toast = if (next) "🔋 Low-Energy Mode Active" else "⚡ Standard Energy Mode") { s ->
-            s.copy(lowEnergyMode = next)
+            EcosystemCascadeAndUndoEngine.applyLowEnergyDayAdaptation(s, next, now, today)
+                .copy(mvdModeEnabled = s.mvdModeEnabled, lowEnergyMode = next)
         }
     }
 
     fun exitLowEnergyMode() {
+        val now = System.currentTimeMillis()
+        val today = DateTimeUtils.todayStr()
         updateState(toast = "✨ Full Mode Restored") { s ->
-            s.copy(mvdModeEnabled = false, lowEnergyMode = false)
+            EcosystemCascadeAndUndoEngine.applyLowEnergyDayAdaptation(s, false, now, today)
         }
     }
 
@@ -1342,31 +1417,31 @@ class SanctuaryViewModel(
     fun toggleHabit(habitId: String, customXp: Int = 15) {
         val now = System.currentTimeMillis()
         val today = DateTimeUtils.todayStr()
-        val cascade = EcosystemCascadeAndUndoEngine.applyHabitToggledCascade(
-            state = appState.value,
-            habitId = habitId,
-            customXp = customXp,
-            nowMs = now,
-            todayStr = today
-        )
-        recordUndoSnapshot(EcosystemCascadeAndUndoEngine.capturePreRippleSnapshot(appState.value, cascade.ripple.id, now))
-        updateState { cascade.nextState }
-        showUndoableRippleToast(cascade.ripple.summary, cascade.ripple.id)
+        updateStateWithRipple(nowMs = now) { s ->
+            EcosystemCascadeAndUndoEngine.applyHabitToggledCascade(
+                state = s,
+                habitId = habitId,
+                customXp = customXp,
+                nowMs = now,
+                todayStr = today
+            )
+        }
     }
 
     fun logHabitDelta(habitId: String, countDelta: Int, xpDelta: Int) {
+        if (countDelta == 0) return
         val now = System.currentTimeMillis()
         val today = DateTimeUtils.todayStr()
-        val cascade = EcosystemCascadeAndUndoEngine.applyHabitDeltaCascade(
-            state = appState.value,
-            habitId = habitId,
-            delta = countDelta,
-            nowMs = now,
-            todayStr = today
-        )
-        recordUndoSnapshot(EcosystemCascadeAndUndoEngine.capturePreRippleSnapshot(appState.value, cascade.ripple.id, now))
-        updateState { cascade.nextState }
-        showUndoableRippleToast(cascade.ripple.summary, cascade.ripple.id)
+        updateStateWithRipple(nowMs = now) { s ->
+            EcosystemCascadeAndUndoEngine.applyHabitDeltaCascade(
+                state = s,
+                habitId = habitId,
+                delta = countDelta,
+                xpDeltaOverride = xpDelta,
+                nowMs = now,
+                todayStr = today
+            )
+        }
     }
 
     fun togglePillar(pillarId: String) {
@@ -1647,9 +1722,13 @@ class SanctuaryViewModel(
     fun completeBreathPacerSession(xpReward: Int = BreathSessionEngine.DEFAULT_BREATH_XP) {
         val today = DateTimeUtils.todayStr()
         val now = System.currentTimeMillis()
-        updateState(toast = "Calm restored (+${xpReward} XP)") { s ->
-            BreathSessionEngine.recordCompletedCycle(
+        updateStateWithRipple(
+            toastOverride = "Calm restored (+${xpReward} XP)",
+            nowMs = now
+        ) { s ->
+            EcosystemCascadeAndUndoEngine.applyBreathPacerCascade(
                 state = s,
+                cycleCount = 1,
                 xpReward = xpReward,
                 nowMs = now,
                 todayStr = today
@@ -1661,30 +1740,43 @@ class SanctuaryViewModel(
     fun reviewLearnedItem(itemId: String, grade: Int) {
         val now = System.currentTimeMillis()
         val today = DateTimeUtils.todayStr()
-        updateState(toast = "SM-2 review saved (+15 XP)") { s ->
-            val updated = s.learnedItems.orEmpty().map { item ->
-                if (item.id == itemId) {
-                    val out = SpacedRepetitionEngine.calculateSM2(
-                        SM2ReviewInput(grade, item.repetitions, item.easeFactor, item.intervalDays)
-                    )
-                    item.copy(
-                        repetitions = out.repetitions,
-                        easeFactor = out.easeFactor,
-                        intervalDays = out.intervalDays,
-                        nextReviewDate = out.nextReviewDate,
-                        masteryLevel = out.masteryLevel,
-                        lastReviewedAt = now,
-                        lastReviewedDate = today,
-                        reviewCount = (item.reviewCount ?: 0) + 1,
-                        updatedAt = now
-                    )
-                } else item
+        updateStateWithRipple(toastOverride = "SM-2 review saved (+15 XP)", nowMs = now) { s ->
+            val targetTitle = s.learnedItems.orEmpty().firstOrNull { it.id == itemId }?.title ?: "Knowledge Card"
+            EcosystemCascadeAndUndoEngine.wrapExistingCascadeWithRipple(
+                state = s,
+                sourceHub = "recall",
+                actionTitle = "Recall: $targetTitle",
+                summary = "SM-2 reviewed '$targetTitle' (grade $grade/5, +15 XP)",
+                affectedHubs = listOf("recall", "progression"),
+                xpDelta = 15,
+                coinsDelta = 2,
+                nowMs = now,
+                todayStr = today
+            ) { base ->
+                val updated = base.learnedItems.orEmpty().map { item ->
+                    if (item.id == itemId) {
+                        val out = SpacedRepetitionEngine.calculateSM2(
+                            SM2ReviewInput(grade, item.repetitions, item.easeFactor, item.intervalDays)
+                        )
+                        item.copy(
+                            repetitions = out.repetitions,
+                            easeFactor = out.easeFactor,
+                            intervalDays = out.intervalDays,
+                            nextReviewDate = out.nextReviewDate,
+                            masteryLevel = out.masteryLevel,
+                            lastReviewedAt = now,
+                            lastReviewedDate = today,
+                            reviewCount = (item.reviewCount ?: 0) + 1,
+                            updatedAt = now
+                        )
+                    } else item
+                }
+                base.copy(
+                    learnedItems = updated,
+                    ev = base.ev + EventRecord(t = now, d = today, n = "sm2_$itemId", c = 1, x = 15),
+                    coins = base.coins + 2
+                )
             }
-            s.copy(
-                learnedItems = updated,
-                ev = s.ev + EventRecord(t = now, d = today, n = "sm2_$itemId", c = 1, x = 15),
-                coins = s.coins + 2
-            )
         }
     }
 
@@ -1807,28 +1899,41 @@ class SanctuaryViewModel(
         if (topic.source == "custom") return
         val today = DateTimeUtils.todayStr()
         val now = System.currentTimeMillis()
-        updateState(
+        updateStateWithRipple(
             rescheduleAlarms = false,
-            toast = "💎 Marked '${topic.title}' as Mastered (+15 XP)"
+            toastOverride = "💎 Marked '${topic.title}' as Mastered (+15 XP)",
+            nowMs = now
         ) { s ->
-            val nextLearned = if (topic.source == "learnedItems") {
-                s.learnedItems.orEmpty().map { li ->
-                    if (li.id == topic.id) FeynmanEngine.buildMasteredLearnedItem(li, today, now) else li
-                }
-            } else s.learnedItems
+            EcosystemCascadeAndUndoEngine.wrapExistingCascadeWithRipple(
+                state = s,
+                sourceHub = "recall",
+                actionTitle = "Mastered: ${topic.title}",
+                summary = "Marked '${topic.title}' as Mastered (+15 XP)",
+                affectedHubs = listOf("recall", "progression"),
+                xpDelta = 15,
+                coinsDelta = 2,
+                nowMs = now,
+                todayStr = today
+            ) { base ->
+                val nextLearned = if (topic.source == "learnedItems") {
+                    base.learnedItems.orEmpty().map { li ->
+                        if (li.id == topic.id) FeynmanEngine.buildMasteredLearnedItem(li, today, now) else li
+                    }
+                } else base.learnedItems
 
-            val nextLearnStack = if (topic.source == "learnStack") {
-                s.learnStack.map { li ->
-                    if (li.id == topic.id) FeynmanEngine.buildMasteredLearnItem(li, today, now) else li
-                }
-            } else s.learnStack
+                val nextLearnStack = if (topic.source == "learnStack") {
+                    base.learnStack.map { li ->
+                        if (li.id == topic.id) FeynmanEngine.buildMasteredLearnItem(li, today, now) else li
+                    }
+                } else base.learnStack
 
-            s.copy(
-                learnedItems = nextLearned,
-                learnStack = nextLearnStack,
-                ev = s.ev + EventRecord(t = now, d = today, n = "feynman_mastered_${topic.id}", c = 1, x = 15),
-                coins = s.coins + 2
-            )
+                base.copy(
+                    learnedItems = nextLearned,
+                    learnStack = nextLearnStack,
+                    ev = base.ev + EventRecord(t = now, d = today, n = "feynman_mastered_${topic.id}", c = 1, x = 15),
+                    coins = base.coins + 2
+                )
+            }
         }
     }
 
@@ -1859,50 +1964,63 @@ class SanctuaryViewModel(
             createdAt = java.time.Instant.ofEpochMilli(now).toString(),
             nextReviewDate = schedule.nextReviewDate
         )
-        updateState(
+        updateStateWithRipple(
             rescheduleAlarms = false,
-            toast = "🧠 Recall saved • Next review: ${schedule.label} (+20 XP)"
+            toastOverride = "🧠 Recall saved • Next review: ${schedule.label} (+20 XP)",
+            nowMs = now
         ) { s ->
-            val updatedLearned = if (topic.source == "learnedItems") {
-                s.learnedItems.orEmpty().map { li ->
-                    if (li.id == topic.id) {
-                        FeynmanEngine.computeUpdatedLearnedItemFromRecall(
-                            item = li,
-                            difficulty = effectiveDifficulty,
-                            reviewChoice = reviewChoice,
-                            nextReviewDate = schedule.nextReviewDate,
-                            intervalDays = schedule.intervalDays,
-                            todayStr = today,
-                            nowMs = now
-                        )
-                    } else li
-                }
-            } else s.learnedItems
+            EcosystemCascadeAndUndoEngine.wrapExistingCascadeWithRipple(
+                state = s,
+                sourceHub = "recall",
+                actionTitle = "Recall: ${topic.title}",
+                summary = "Feynman recall on '${topic.title}' (next: ${schedule.label}, +20 XP)",
+                affectedHubs = listOf("recall", "progression"),
+                xpDelta = 20,
+                coinsDelta = 3,
+                nowMs = now,
+                todayStr = today
+            ) { base ->
+                val updatedLearned = if (topic.source == "learnedItems") {
+                    base.learnedItems.orEmpty().map { li ->
+                        if (li.id == topic.id) {
+                            FeynmanEngine.computeUpdatedLearnedItemFromRecall(
+                                item = li,
+                                difficulty = effectiveDifficulty,
+                                reviewChoice = reviewChoice,
+                                nextReviewDate = schedule.nextReviewDate,
+                                intervalDays = schedule.intervalDays,
+                                todayStr = today,
+                                nowMs = now
+                            )
+                        } else li
+                    }
+                } else base.learnedItems
 
-            val updatedLearnStack = if (topic.source == "learnStack") {
-                s.learnStack.map { li ->
-                    if (li.id == topic.id) {
-                        FeynmanEngine.computeUpdatedLearnStackFromRecall(
-                            item = li,
-                            userAnswer = cleanAnswer,
-                            missingPieceNote = missingPieceNote,
-                            difficulty = effectiveDifficulty,
-                            reviewChoice = reviewChoice,
-                            nextReviewDate = schedule.nextReviewDate,
-                            todayStr = today,
-                            nowMs = now
-                        )
-                    } else li
-                }
-            } else s.learnStack
+                val updatedLearnStack = if (topic.source == "learnStack") {
+                    base.learnStack.map { li ->
+                        if (li.id == topic.id) {
+                            FeynmanEngine.computeUpdatedLearnStackFromRecall(
+                                item = li,
+                                userAnswer = cleanAnswer,
+                                missingPieceNote = missingPieceNote,
+                                difficulty = effectiveDifficulty,
+                                reviewChoice = reviewChoice,
+                                nextReviewDate = schedule.nextReviewDate,
+                                todayStr = today,
+                                nowMs = now
+                            )
+                        } else li
+                    }
+                } else base.learnStack
 
-            s.copy(
-                learnedItems = updatedLearned,
-                learnStack = updatedLearnStack,
-                recallAttempts = (listOf(attempt) + s.recallAttempts.orEmpty()).take(120),
-                ev = s.ev + EventRecord(t = now, d = today, n = "feynman_${topic.id}", c = 1, x = 20),
-                coins = s.coins + 3
-            )
+                base.copy(
+                    learnedItems = updatedLearned,
+                    learnStack = updatedLearnStack,
+                    recallAttempts = (listOf(attempt) + base.recallAttempts.orEmpty()).take(120),
+                    ev = base.ev + EventRecord(t = now, d = today, n = "feynman_${topic.id}", c = 1, x = 20),
+                    coins = base.coins + 3
+                )
+            }
         }
     }
 
@@ -2414,30 +2532,52 @@ class SanctuaryViewModel(
         val today = DateTimeUtils.todayStr()
         val nowMs = System.currentTimeMillis()
         val nowIso = java.time.Instant.ofEpochMilli(nowMs).toString()
-        val currentBlock = TimeBlockingEngine.syncTimeBlockingFromAppState(appState.value).tasks.firstOrNull { it.id == blockId }
-        val willComplete = currentBlock != null && !(currentBlock.completed || currentBlock.status == "done" || currentBlock.outcome == "completed")
-        if (willComplete) {
-            scheduler.clearPendingSnooze(blockId)
-        }
-        updateState(
-            rescheduleAlarms = true,
-            toast = if (willComplete) "Block completed (+15 XP, +2 🪙)" else "Block reopened"
-        ) { s ->
+        updateState(rescheduleAlarms = true) { s ->
             val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
             val toggled = TimeBlockLifecycleEngine.completeOrReopenTimeBlock(tbState.tasks, blockId, nowIso)
             val synced = TimeBlockingEngine.syncTimeBlockingToAppState(tbState.copy(tasks = toggled.tasks), s, nowMs)
             if (toggled.becameCompleted) {
-                val baseDone = synced.copy(
-                    ev = synced.ev + EventRecord(t = nowMs, d = today, n = "tb_done_$blockId", c = 1, x = 15),
-                    coins = synced.coins + 2
-                )
+                scheduler.clearPendingSnooze(blockId)
                 val completedBlock = toggled.tasks.firstOrNull { it.id == blockId }
-                if (completedBlock != null) {
-                    val cascade = CrossHubSynergyEngine.applyTimeBlockCompletedBackCascade(baseDone, completedBlock, today, nowMs)
-                    if (cascade.summaryToast.isNotBlank()) showToast("Block completed (+15 XP) • ${cascade.summaryToast}")
-                    cascade.nextState
-                } else baseDone
+                val blockTitle = completedBlock?.title ?: "Time Block"
+                var backSummary = ""
+                var backTriggered = emptyList<String>()
+                val wrapped = EcosystemCascadeAndUndoEngine.wrapExistingCascadeWithRipple(
+                    state = s,
+                    sourceHub = "focus",
+                    actionTitle = "Block: $blockTitle",
+                    summary = "Completed block '$blockTitle' (+15 XP)",
+                    affectedHubs = listOf("focus", "time_blocking", "progression"),
+                    xpDelta = 15,
+                    coinsDelta = 2,
+                    nowMs = nowMs,
+                    todayStr = today
+                ) { _ ->
+                    val baseDone = synced.copy(
+                        ev = synced.ev + EventRecord(t = nowMs, d = today, n = "tb_done_$blockId", c = 1, x = 15),
+                        coins = synced.coins + 2
+                    )
+                    if (completedBlock != null) {
+                        val cascade = CrossHubSynergyEngine.applyTimeBlockCompletedBackCascade(baseDone, completedBlock, today, nowMs)
+                        backSummary = cascade.summaryToast
+                        backTriggered = cascade.triggeredLinks
+                        cascade.nextState
+                    } else baseDone
+                }
+                val finalToast = if (backSummary.isNotBlank()) "Block completed (+15 XP) • $backSummary" else "Block completed (+15 XP, +2 🪙)"
+                val finalRipple = if (backTriggered.isNotEmpty()) {
+                    wrapped.ripple.copy(summary = finalToast)
+                } else wrapped.ripple
+                val finalState = wrapped.nextState.copy(
+                    ecosystemFeed = listOf(finalRipple) + wrapped.nextState.ecosystemFeed.orEmpty().drop(1)
+                )
+                recordUndoSnapshot(
+                    EcosystemCascadeAndUndoEngine.capturePreRippleSnapshot(s, finalRipple.id, nowMs)
+                )
+                showUndoableRippleToast(finalToast, finalRipple.id)
+                finalState
             } else {
+                showToast("Block reopened")
                 synced
             }
         }
@@ -2504,14 +2644,32 @@ class SanctuaryViewModel(
             }
             val synced = TimeBlockingEngine.syncTimeBlockingToAppState(tbState.copy(tasks = nextTasks), s, nowMs)
             if (isCompleted) {
-                val baseDone = synced.copy(
-                    ev = synced.ev + EventRecord(t = nowMs, d = today, n = blockId, c = 1, x = 20),
-                    coins = synced.coins + 3
-                )
                 val resolvedBlock = nextTasks.firstOrNull { it.id == blockId }
-                if (resolvedBlock != null) {
-                    CrossHubSynergyEngine.applyTimeBlockCompletedBackCascade(baseDone, resolvedBlock, today, nowMs).nextState
-                } else baseDone
+                val blockTitle = resolvedBlock?.title ?: "Time Block"
+                val wrapped = EcosystemCascadeAndUndoEngine.wrapExistingCascadeWithRipple(
+                    state = s,
+                    sourceHub = "focus",
+                    actionTitle = "Check-In: $blockTitle",
+                    summary = "Checked in '$blockTitle' ($outcome, +20 XP)",
+                    affectedHubs = listOf("focus", "time_blocking", "progression"),
+                    xpDelta = 20,
+                    coinsDelta = 3,
+                    nowMs = nowMs,
+                    todayStr = today
+                ) { _ ->
+                    val baseDone = synced.copy(
+                        ev = synced.ev + EventRecord(t = nowMs, d = today, n = blockId, c = 1, x = 20),
+                        coins = synced.coins + 3
+                    )
+                    if (resolvedBlock != null) {
+                        CrossHubSynergyEngine.applyTimeBlockCompletedBackCascade(baseDone, resolvedBlock, today, nowMs).nextState
+                    } else baseDone
+                }
+                recordUndoSnapshot(
+                    EcosystemCascadeAndUndoEngine.capturePreRippleSnapshot(s, wrapped.ripple.id, nowMs)
+                )
+                showUndoableRippleToast(wrapped.ripple.summary, wrapped.ripple.id)
+                wrapped.nextState
             } else synced
         }
     }
@@ -2849,10 +3007,20 @@ class SanctuaryViewModel(
     fun toggleRoadmapStep(stepId: String) {
         val today = DateTimeUtils.todayStr()
         val now = System.currentTimeMillis()
-        updateState { s ->
+        updateStateWithRipple(nowMs = now) { s ->
+            val step = s.roadmapSteps.firstOrNull { it.id == stepId } ?: return@updateStateWithRipple null
             val cascade = CrossHubSynergyEngine.applyRoadmapStepToggleCascade(s, stepId, today, now)
-            showToast(cascade.summaryToast)
-            cascade.nextState
+            EcosystemCascadeAndUndoEngine.wrapExistingCascadeWithRipple(
+                state = s,
+                sourceHub = "roadmap",
+                actionTitle = "Roadmap: ${step.title}",
+                summary = cascade.summaryToast,
+                affectedHubs = listOf("roadmap", "targets", "progression") + if (cascade.triggeredLinks.any { it.contains("Block", true) }) listOf("time_blocking") else emptyList(),
+                xpDelta = if (!step.isCompleted) 15 else 0,
+                coinsDelta = 0,
+                nowMs = now,
+                todayStr = today
+            ) { cascade.nextState }
         }
     }
 
@@ -3009,7 +3177,7 @@ class SanctuaryViewModel(
     ) {
         val today = DateTimeUtils.todayStr()
         val now = System.currentTimeMillis()
-        updateState { s ->
+        updateStateWithRipple(nowMs = now) { s ->
             val cascade = CrossHubSynergyEngine.applyWorkoutCompletedCascade(
                 state = s,
                 routineName = routineName,
@@ -3021,8 +3189,18 @@ class SanctuaryViewModel(
                 todayStr = today,
                 nowMs = now
             )
-            showToast(cascade.summaryToast)
-            cascade.nextState
+            val session = cascade.nextState.workoutSessions.firstOrNull()
+            EcosystemCascadeAndUndoEngine.wrapExistingCascadeWithRipple(
+                state = s,
+                sourceHub = "workout",
+                actionTitle = "Workout: ${session?.routineName ?: routineName.ifBlank { "Strength Session" }}",
+                summary = cascade.summaryToast,
+                affectedHubs = listOf("workout", "targets", "compounding", "progression"),
+                xpDelta = session?.xpEarned ?: 25,
+                coinsDelta = session?.coinsEarned ?: 5,
+                nowMs = now,
+                todayStr = today
+            ) { cascade.nextState }
         }
     }
 
@@ -3241,28 +3419,48 @@ class SanctuaryViewModel(
     fun logMeasurableTargetProgress(targetId: String, deltaValue: Double, notes: String?) {
         val today = DateTimeUtils.todayStr()
         val now = System.currentTimeMillis()
-        updateState { s ->
+        updateStateWithRipple(nowMs = now) { s ->
+            val tgt = s.measurableTargets.firstOrNull { it.id == targetId } ?: return@updateStateWithRipple null
             val cascade = CrossHubSynergyEngine.applyTargetProgressCascade(s, targetId, deltaValue, notes, today, now)
-            showToast(cascade.summaryToast)
-            cascade.nextState
+            EcosystemCascadeAndUndoEngine.wrapExistingCascadeWithRipple(
+                state = s,
+                sourceHub = "targets",
+                actionTitle = "Target: ${tgt.title}",
+                summary = cascade.summaryToast,
+                affectedHubs = listOf("targets", "compounding", "progression"),
+                xpDelta = 15,
+                coinsDelta = 2,
+                nowMs = now,
+                todayStr = today
+            ) { cascade.nextState }
         }
     }
 
     fun logBookReadingSession(bookId: String, pagesRead: Int, durationMinutes: Int, quote: String? = null) {
-        val target = appState.value.bookResources.firstOrNull { it.id == bookId } ?: return
-        val startPage = target.pagesRead
-        val clampedEnd = if (target.totalPages > 0) (startPage + max(0, pagesRead)).coerceAtMost(target.totalPages) else startPage + max(0, pagesRead)
-        val validation = LibraryResourceEngine.validateReadingSessionInput(startPage, clampedEnd, target.totalPages, max(1, durationMinutes))
-        if (!validation.ok) {
-            showToast(validation.error ?: "Invalid reading session.")
-            return
-        }
         val today = DateTimeUtils.todayStr()
         val now = System.currentTimeMillis()
-        updateState { s ->
+        updateStateWithRipple(nowMs = now) { s ->
+            val target = s.bookResources.firstOrNull { it.id == bookId } ?: return@updateStateWithRipple null
+            val startPage = target.pagesRead
+            val clampedEnd = if (target.totalPages > 0) (startPage + max(0, pagesRead)).coerceAtMost(target.totalPages) else startPage + max(0, pagesRead)
+            val validation = LibraryResourceEngine.validateReadingSessionInput(startPage, clampedEnd, target.totalPages, max(1, durationMinutes))
+            if (!validation.ok) {
+                showToast(validation.error ?: "Invalid reading session.")
+                return@updateStateWithRipple null
+            }
             val cascade = CrossHubSynergyEngine.applyReadingLoggedCascade(s, bookId, pagesRead, durationMinutes, quote, today, now)
-            showToast(cascade.summaryToast)
-            cascade.nextState
+            val session = cascade.nextState.readingSessions.firstOrNull()
+            EcosystemCascadeAndUndoEngine.wrapExistingCascadeWithRipple(
+                state = s,
+                sourceHub = "reading",
+                actionTitle = "Reading: ${target.title}",
+                summary = cascade.summaryToast,
+                affectedHubs = listOf("reading", "targets", "compounding", "progression"),
+                xpDelta = session?.xpEarned ?: 15,
+                coinsDelta = session?.coinsEarned ?: 3,
+                nowMs = now,
+                todayStr = today
+            ) { cascade.nextState }
         }
     }
 
@@ -3570,18 +3768,33 @@ class SanctuaryViewModel(
 
     fun logCompoundingDelta(metricId: String, delta: Double, dateOverride: String? = null) {
         val dateStr = dateOverride?.takeIf { it.isNotBlank() } ?: DateTimeUtils.todayStr()
-        updateState(toast = "📈 Compounding entry logged (+15 XP)") { s ->
-            val next = s.compoundingMetrics.orEmpty().map { m ->
-                if (m.id == metricId) {
-                    val nextVal = (m.currentValue + delta).coerceAtLeast(0.0)
-                    val pt = com.selfcarehero.nativeapp.domain.CumulativeHistoryPoint(dateStr, delta, nextVal)
-                    m.copy(currentValue = nextVal, cumulativeHistory = m.cumulativeHistory + pt)
-                } else m
+        val now = System.currentTimeMillis()
+        updateStateWithRipple(toastOverride = "📈 Compounding entry logged (+15 XP)", nowMs = now) { s ->
+            val metric = s.compoundingMetrics.orEmpty().firstOrNull { it.id == metricId }
+                ?: return@updateStateWithRipple null
+            EcosystemCascadeAndUndoEngine.wrapExistingCascadeWithRipple(
+                state = s,
+                sourceHub = "compounding",
+                actionTitle = "Compounding: ${metric.goalId}",
+                summary = "Logged +$delta ${metric.unit} for '${metric.goalId}' (+15 XP)",
+                affectedHubs = listOf("compounding", "progression"),
+                xpDelta = 15,
+                coinsDelta = 0,
+                nowMs = now,
+                todayStr = dateStr
+            ) { base ->
+                val next = base.compoundingMetrics.orEmpty().map { m ->
+                    if (m.id == metricId) {
+                        val nextVal = (m.currentValue + delta).coerceAtLeast(0.0)
+                        val pt = com.selfcarehero.nativeapp.domain.CumulativeHistoryPoint(dateStr, delta, nextVal)
+                        m.copy(currentValue = nextVal, cumulativeHistory = m.cumulativeHistory + pt)
+                    } else m
+                }
+                base.copy(
+                    compoundingMetrics = next,
+                    ev = base.ev + EventRecord(t = now, d = dateStr, n = metricId, c = 1, x = 15)
+                )
             }
-            s.copy(
-                compoundingMetrics = next,
-                ev = s.ev + EventRecord(t = System.currentTimeMillis(), d = dateStr, n = metricId, c = 1, x = 15)
-            )
         }
     }
 
@@ -3594,7 +3807,7 @@ class SanctuaryViewModel(
     ) {
         val today = DateTimeUtils.todayStr()
         val now = System.currentTimeMillis()
-        updateState { s ->
+        updateStateWithRipple(nowMs = now) { s ->
             val cascade = CrossHubSynergyEngine.applyDigitalSessionCascade(
                 state = s,
                 appName = appName,
@@ -3605,8 +3818,17 @@ class SanctuaryViewModel(
                 todayStr = today,
                 nowMs = now
             )
-            showToast(cascade.summaryToast)
-            cascade.nextState
+            EcosystemCascadeAndUndoEngine.wrapExistingCascadeWithRipple(
+                state = s,
+                sourceHub = "wellbeing",
+                actionTitle = "Digital: ${appName.trim()}",
+                summary = cascade.summaryToast,
+                affectedHubs = listOf("wellbeing", "targets"),
+                xpDelta = 0,
+                coinsDelta = 0,
+                nowMs = now,
+                todayStr = today
+            ) { cascade.nextState }
         }
     }
 
@@ -3667,10 +3889,20 @@ class SanctuaryViewModel(
     fun checkInRelationshipContact(contactId: String, channelUsed: String? = null, note: String? = null) {
         val today = DateTimeUtils.todayStr()
         val now = System.currentTimeMillis()
-        updateState { s ->
+        updateStateWithRipple(nowMs = now) { s ->
+            val contact = s.relationshipContacts.firstOrNull { it.id == contactId } ?: return@updateStateWithRipple null
             val cascade = CrossHubSynergyEngine.applyRelationshipCheckInCascade(s, contactId, channelUsed, note, today, now)
-            showToast(cascade.summaryToast)
-            cascade.nextState
+            EcosystemCascadeAndUndoEngine.wrapExistingCascadeWithRipple(
+                state = s,
+                sourceHub = "impact",
+                actionTitle = "Check-In: ${contact.name}",
+                summary = cascade.summaryToast,
+                affectedHubs = listOf("impact", "targets", "progression"),
+                xpDelta = 15,
+                coinsDelta = 2,
+                nowMs = now,
+                todayStr = today
+            ) { cascade.nextState }
         }
     }
 
@@ -3683,10 +3915,19 @@ class SanctuaryViewModel(
     ) {
         val today = DateTimeUtils.todayStr()
         val now = System.currentTimeMillis()
-        updateState { s ->
+        updateStateWithRipple(nowMs = now) { s ->
             val cascade = CrossHubSynergyEngine.applyGoodDeedCascade(s, title, target, recipientName, notes, impactRating, today, now)
-            showToast(cascade.summaryToast)
-            cascade.nextState
+            EcosystemCascadeAndUndoEngine.wrapExistingCascadeWithRipple(
+                state = s,
+                sourceHub = "impact",
+                actionTitle = "Impact: ${title.trim()}",
+                summary = cascade.summaryToast,
+                affectedHubs = listOf("impact", "targets", "progression"),
+                xpDelta = 15,
+                coinsDelta = 2,
+                nowMs = now,
+                todayStr = today
+            ) { cascade.nextState }
         }
     }
 
@@ -3917,16 +4158,15 @@ class SanctuaryViewModel(
     fun executeLifeSystemAction(systemId: String, level: String) {
         val today = DateTimeUtils.todayStr()
         val now = System.currentTimeMillis()
-        val cascade = EcosystemCascadeAndUndoEngine.applyLifeSystemActionCascade(
-            state = appState.value,
-            systemId = systemId,
-            level = level,
-            nowMs = now,
-            todayStr = today
-        )
-        recordUndoSnapshot(EcosystemCascadeAndUndoEngine.capturePreRippleSnapshot(appState.value, cascade.ripple.id, now))
-        updateState { cascade.nextState }
-        showUndoableRippleToast(cascade.ripple.summary, cascade.ripple.id)
+        updateStateWithRipple(nowMs = now) { s ->
+            EcosystemCascadeAndUndoEngine.applyLifeSystemActionCascade(
+                state = s,
+                systemId = systemId,
+                level = level,
+                nowMs = now,
+                todayStr = today
+            )
+        }
     }
 
     fun restoreLifeSystem(systemId: String) {

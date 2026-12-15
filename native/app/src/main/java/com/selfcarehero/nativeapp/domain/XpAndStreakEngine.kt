@@ -208,6 +208,53 @@ object XpAndStreakEngine {
     }
 
     /**
+     * Adjust a daily habit count by [delta] (+1 / -1 etc.) symmetrically.
+     * Positive delta logs a fresh EventRecord; negative delta subtracts from today's events.
+     */
+    fun recordHabitDelta(
+        state: AppState,
+        habitId: String,
+        delta: Int,
+        xpDelta: Int = if (delta > 0) max(5, delta * 10) else 0,
+        todayStr: String = DateTimeUtils.todayStr(),
+        timestamp: Long = System.currentTimeMillis()
+    ): AppState {
+        if (delta == 0) return state
+        if (delta > 0) {
+            val newEvent = EventRecord(
+                t = timestamp,
+                d = todayStr,
+                n = habitId,
+                c = delta,
+                x = max(0, xpDelta)
+            )
+            return state.copy(ev = state.ev + newEvent)
+        }
+        var remainingToRemove = -delta
+        val updatedReversed = mutableListOf<EventRecord>()
+        for (ev in state.ev.asReversed()) {
+            if (remainingToRemove > 0 && ev.n == habitId && ev.d == todayStr) {
+                val evCount = max(1, ev.c)
+                if (evCount <= remainingToRemove) {
+                    remainingToRemove -= evCount
+                } else {
+                    val ratio = (evCount - remainingToRemove).toDouble() / evCount.toDouble()
+                    updatedReversed.add(
+                        ev.copy(
+                            c = evCount - remainingToRemove,
+                            x = max(0, (ev.x * ratio).roundToInt())
+                        )
+                    )
+                    remainingToRemove = 0
+                }
+            } else {
+                updatedReversed.add(ev)
+            }
+        }
+        return state.copy(ev = updatedReversed.asReversed())
+    }
+
+    /**
      * Protect streak by consuming 1 Rest-Day Shield Token.
      */
     fun useRestDayToken(

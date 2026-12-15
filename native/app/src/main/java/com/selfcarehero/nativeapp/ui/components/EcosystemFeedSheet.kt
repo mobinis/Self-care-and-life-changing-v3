@@ -70,15 +70,30 @@ fun EcosystemFeedModal(
             "system" to "Systems",
             "focus" to "Focus",
             "habit" to "Habits",
+            "targets" to "Targets",
+            "compounding" to "Compounding",
             "wellbeing" to "Digital",
             "impact" to "Impact",
-            "recall" to "Recall"
+            "recall" to "Recall",
+            "breath" to "Breath"
         )
     }
 
     val filteredFeed = remember(feed, selectedFilter) {
         if (selectedFilter == "all") feed
-        else feed.filter { it.sourceHub.equals(selectedFilter, ignoreCase = true) || it.affectedHubs.contains(selectedFilter) }
+        else feed.filter { ev ->
+            val aliases = when (selectedFilter) {
+                "habit" -> setOf("habit", "habits")
+                "system" -> setOf("system", "systems")
+                "wellbeing" -> setOf("wellbeing", "digital")
+                "focus" -> setOf("focus", "time_blocking")
+                else -> setOf(selectedFilter)
+            }
+            aliases.any { alias ->
+                ev.sourceHub.equals(alias, ignoreCase = true) ||
+                    ev.affectedHubs.any { it.equals(alias, ignoreCase = true) }
+            }
+        }
     }
 
     Dialog(onDismissRequest = onDismiss) {
@@ -122,7 +137,7 @@ fun EcosystemFeedModal(
                     CairnSecondaryButton(
                         onClick = onDismiss,
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                        modifier = Modifier.heightIn(min = 44.dp)
+                        modifier = Modifier.heightIn(min = 48.dp)
                     ) {
                         Text("Close", style = MaterialTheme.typography.labelMedium)
                     }
@@ -211,7 +226,7 @@ fun EcosystemFeedModal(
                     )
                     CairnPrimaryButton(
                         onClick = onDismiss,
-                        modifier = Modifier.heightIn(min = 44.dp)
+                        modifier = Modifier.heightIn(min = 48.dp)
                     ) {
                         Text("Done")
                     }
@@ -334,7 +349,7 @@ fun EcosystemFeedCard(
                     CairnSecondaryButton(
                         onClick = onNavigateToHub,
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                        modifier = Modifier.heightIn(min = 44.dp)
+                        modifier = Modifier.heightIn(min = 48.dp)
                     ) {
                         Text("View Hub", style = MaterialTheme.typography.labelSmall)
                     }
@@ -342,7 +357,7 @@ fun EcosystemFeedCard(
                     CairnSecondaryButton(
                         onClick = onUndo,
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                        modifier = Modifier.heightIn(min = 44.dp)
+                        modifier = Modifier.heightIn(min = 48.dp)
                     ) {
                         Text("Undo", style = MaterialTheme.typography.labelSmall, color = style.warn)
                     }

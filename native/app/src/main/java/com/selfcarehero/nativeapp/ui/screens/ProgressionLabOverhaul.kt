@@ -1267,7 +1267,7 @@ private fun TargetEditorDialog(
                             )
                             IconButton(
                                 onClick = { milestones = milestones.filterNot { it.id == ms.id } },
-                                modifier = Modifier.sizeIn(minWidth = 44.dp, minHeight = 44.dp)
+                                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                             ) {
                                 Icon(CairnIcons.Trash2, contentDescription = "Remove ${ms.title}", tint = style.danger, modifier = Modifier.size(16.dp))
                             }

@@ -1384,7 +1384,7 @@ private fun MatrixDomainGridCard(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(30.dp)
+                                .heightIn(min = 48.dp)
                                 .clip(RoundedCornerShape(style.smallCorner))
                                 .background(bg)
                                 .border(1.dp, style.line, RoundedCornerShape(style.smallCorner))

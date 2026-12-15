@@ -1,0 +1,1720 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>SelfCare Hero OS — Production Single-File Architecture</title>
+  <meta name="description" content="Offline-first SelfCare Hero OS uniting Energy Time Blocking, Realistic Lean Calisthenics Heat Map in Growth Hub, Radar Balance Chart, Franklin Virtues, and 28-Day Matrix." />
+  
+  <style>
+    /* CSS Reset & Design System Tokens */
+    :root {
+      --bg-dark: #121413;
+      --canvas: #1B211E;
+      --card: #242D29;
+      --card-hover: #2A3631;
+      --border: #384A41;
+      --border-light: #4A6357;
+      --text-main: #F4F7F4;
+      --text-muted: #859A90;
+      --text-sub: #A8BAAF;
+      --sage-primary: #87A96B;
+      --sage-dark: #3D7D62;
+      --sage-hover: #2D6A4F;
+      --sage-glow: rgba(135, 169, 107, 0.25);
+      --amber: #E5A93C;
+      --amber-glow: rgba(229, 169, 60, 0.3);
+      --teal: #06B6D4;
+      --violet: #8B5CF6;
+      --emerald: #10B981;
+      --red-urgent: #EF4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    input, textarea, select {
+      user-select: text;
+    }
+
+    body {
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      overflow-x: hidden;
+      padding-bottom: 96px;
+      touch-action: manipulation;
+    }
+
+    .app-viewport {
+      max-width: 620px;
+      margin: 0 auto;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      padding: 14px 16px;
+    }
+
+    /* Glass Cards & Headers */
+    .glass-card {
+      background: rgba(36, 45, 41, 0.9);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 16px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
+    }
+
+    .header-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--sage-dark), var(--sage-primary));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      box-shadow: 0 0 14px var(--sage-glow);
+    }
+
+    .brand-title {
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-subtitle {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .header-stats {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .stat-chip {
+      background: var(--canvas);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    /* Bottom Fixed Glass Navigation */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 100;
+      background: rgba(18, 22, 20, 0.96);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-top: 1px solid var(--border);
+      padding: 6px 12px calc(6px + env(safe-area-inset-bottom, 0px));
+    }
+
+    .nav-inner {
+      max-width: 540px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: relative;
+    }
+
+    .nav-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      min-width: 48px;
+      min-height: 48px;
+      padding: 4px 6px;
+      border-radius: 14px;
+      transition: all 0.2s ease;
+    }
+
+    .nav-btn.active {
+      color: #34D399;
+    }
+
+    .nav-btn.active .nav-icon-wrap {
+      background: rgba(42, 86, 67, 0.5);
+      border: 1px solid rgba(52, 211, 153, 0.3);
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(52, 211, 153, 0.2);
+    }
+
+    .nav-icon-wrap {
+      width: 32px;
+      height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 10px;
+      transition: all 0.2s ease;
+    }
+
+    .nav-btn svg {
+      width: 20px;
+      height: 20px;
+      stroke-width: 2.2;
+    }
+
+    .nav-label {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    /* Floating Speed Dial (+) */
+    .fab-wrap {
+      position: relative;
+      top: -18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .fab-btn {
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      background: var(--amber);
+      color: #121413;
+      border: 3px solid #141816;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 6px 18px var(--amber-glow);
+      cursor: pointer;
+      transition: transform 0.2s ease;
+    }
+
+    .fab-btn:active {
+      transform: scale(0.92);
+    }
+
+    .fab-btn svg {
+      width: 26px;
+      height: 26px;
+      stroke-width: 2.8;
+    }
+
+    /* Content Tabs */
+    .tab-content {
+      display: none;
+      animation: fadeIn 0.22s ease-out;
+    }
+
+    .tab-content.active {
+      display: block;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Standard Touch Buttons */
+    .btn {
+      min-height: 44px;
+      min-width: 44px;
+      border-radius: 14px;
+      font-weight: 700;
+      font-size: 13px;
+      border: none;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 0 16px;
+      transition: all 0.15s ease;
+    }
+
+    .btn:active {
+      transform: scale(0.96);
+    }
+
+    .btn-primary {
+      background: var(--sage-dark);
+      color: var(--text-main);
+      box-shadow: 0 3px 12px var(--sage-glow);
+      border: 1px solid var(--sage-primary);
+    }
+
+    .btn-amber {
+      background: var(--amber);
+      color: #121413;
+      box-shadow: 0 3px 12px var(--amber-glow);
+    }
+
+    .btn-teal {
+      background: #0284C7;
+      color: #FFF;
+      box-shadow: 0 3px 12px rgba(6, 182, 212, 0.3);
+      border: 1px solid var(--teal);
+    }
+
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+    }
+
+    /* Sub-Segmented Controls inside Tabs */
+    .segmented-control {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      background: var(--canvas);
+      padding: 4px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      margin-bottom: 12px;
+    }
+
+    .segmented-btn {
+      min-height: 38px;
+      border: none;
+      border-radius: 10px;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+    }
+
+    .segmented-btn.active {
+      background: var(--sage-dark);
+      color: #FFF;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+    }
+
+    /* Timeline & Hourly Multi-Task Stacking */
+    .timeline-hour-slot {
+      display: flex;
+      gap: 12px;
+      border-bottom: 1px dashed rgba(56, 74, 65, 0.5);
+      padding: 10px 0;
+      min-height: 60px;
+      align-items: flex-start;
+    }
+
+    .timeline-time-label {
+      width: 56px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      flex-shrink: 0;
+      padding-top: 2px;
+    }
+
+    .timeline-drop-zone {
+      flex: 1;
+      min-height: 44px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .timeline-block {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+    }
+
+    .timeline-block.completed {
+      opacity: 0.7;
+      background: rgba(36, 45, 41, 0.5);
+      border-color: rgba(52, 211, 153, 0.35);
+    }
+
+    .timeline-block.fitness {
+      border-left: 4px solid var(--teal);
+    }
+
+    .timeline-block.deep-work {
+      border-left: 4px solid var(--amber);
+    }
+
+    .timeline-block.buffer {
+      border-left: 4px solid var(--emerald);
+      background: rgba(16, 185, 129, 0.1);
+      font-style: italic;
+    }
+
+    .duration-slider-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 6px;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .duration-slider {
+      flex: 1;
+      accent-color: var(--sage-primary);
+      height: 6px;
+      border-radius: 4px;
+    }
+
+    /* Polished Journaling Textarea (1.6 line height, zero clipping) */
+    .journal-textarea {
+      width: 100%;
+      min-height: 130px;
+      background: var(--canvas);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      color: var(--text-main);
+      font-size: 14px;
+      line-height: 1.6;
+      resize: vertical;
+      outline: none;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .journal-textarea:focus {
+      border-color: var(--sage-primary);
+      box-shadow: 0 0 0 3px var(--sage-glow);
+    }
+
+    /* Heatmap Day Cells */
+    .heatmap-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 5px;
+    }
+
+    .heatmap-day-cell {
+      aspect-ratio: 1;
+      border-radius: 6px;
+      background: #1A221E;
+      border: 1px solid #28362F;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 9px;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(4px);
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-sheet {
+      background: #1C2320;
+      border-top: 1px solid var(--border);
+      border-radius: 24px 24px 0 0;
+      width: 100%;
+      max-width: 620px;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 24px 20px 36px;
+      animation: slideUp 0.22s ease-out;
+    }
+
+    @keyframes slideUp {
+      from { transform: translateY(100%); }
+      to { transform: translateY(0); }
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 84px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 300;
+      background: var(--card);
+      border: 1px solid var(--sage-primary);
+      border-radius: 14px;
+      padding: 10px 18px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-main);
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(-4px);
+    }
+  </style>
+</head>
+<body>
+  <div class="app-viewport">
+    <!-- Header Bar -->
+    <header class="header-bar">
+      <div class="brand-group">
+        <div class="brand-icon">🌱</div>
+        <div>
+          <div class="brand-title">SelfCare Hero OS</div>
+          <div class="brand-subtitle" id="currentDateSubtitle">Execution, Mind Map & Lean Calisthenics</div>
+        </div>
+      </div>
+      <div class="header-stats">
+        <div class="stat-chip" id="userCoinsChip" title="Sanctuary Currency">
+          <span>🪙</span>
+          <span id="userCoinsVal">165</span>
+        </div>
+        <div class="stat-chip" id="userXpChip" title="Experience Points">
+          <span>⚡</span>
+          <span id="userXpVal">460 XP</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- ========================================== -->
+    <!-- TAB 1: TODAY (EXECUTION HUB & TIME BLOCKING) -->
+    <!-- ========================================== -->
+    <section id="tab-today" class="tab-content active">
+      <!-- 1. Emergency "Reset Day" Mode Toggle & Brain Dump Quick Capture -->
+      <div class="glass-card" style="margin-bottom: 12px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+          <div style="font-size: 12px; font-weight: 800; color: #FFF; display: flex; align-items: center; gap: 6px;">
+            <span>📥</span> Brain Dump & Quick Capture
+          </div>
+          <!-- 1-Tap Burnout Shield (Reset Day) -->
+          <button id="resetDayBtn" class="btn btn-ghost" style="min-height: 30px; padding: 0 10px; font-size: 11px; color: var(--amber); border-color: rgba(229,169,60,0.3);" onclick="toggleResetDayMode()">
+            🛡️ Reset Day: OFF
+          </button>
+        </div>
+
+        <div style="display: flex; gap: 6px;">
+          <input type="text" id="brainDumpInput" placeholder="Capture impulse, task, or thought..." style="flex:1; background: var(--canvas); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; color: #fff; font-size: 12px; outline:none;">
+          <button class="btn btn-primary" style="min-height: 40px; padding: 0 14px;" onclick="addBrainDumpTask()">Capture</button>
+          <button class="btn btn-ghost" style="min-height: 40px; padding: 0 10px; font-size: 11px;" title="Task Breakdown Helper" onclick="breakdownCurrentBrainDump()">⚡ 3x 15m</button>
+        </div>
+      </div>
+
+      <!-- 2. Daily Hero Task Highlight & Quick Focus Energy Meter -->
+      <div class="glass-card" style="margin-bottom: 12px; border-left: 4px solid var(--amber);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+          <span style="font-size: 11px; font-weight: 800; color: var(--amber); text-transform: uppercase; letter-spacing: 0.05em;">
+            ⭐ Daily Hero Task
+          </span>
+          <span style="font-size: 11px; color: var(--text-muted); font-weight: 700;" id="focusMeterPercent">
+            75% Energy Loaded
+          </span>
+        </div>
+        <div style="font-size: 14px; font-weight: 800; margin-bottom: 8px;" id="heroTaskTitle">
+          Deep Work: Architecture Blueprint & System Refactor
+        </div>
+        <div style="width: 100%; height: 6px; background: rgba(0,0,0,0.3); border-radius: 3px; overflow: hidden;">
+          <div id="focusMeterBar" style="width: 75%; height: 100%; background: linear-gradient(90deg, var(--sage-primary), var(--amber)); border-radius: 3px;"></div>
+        </div>
+      </div>
+
+      <!-- 3. Energy-Aware Timeline (6:00 AM – 11:00 PM) alongside Task Pool Drawer -->
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+        <h3 style="font-size: 13px; font-weight: 800; display: flex; align-items: center; gap: 6px;">
+          <span>⏳</span> Energy Timeline (6:00 AM – 11:00 PM)
+        </h3>
+        <button class="btn btn-ghost" style="min-height: 32px; padding: 0 10px; font-size: 11px;" onclick="toggleTaskPoolDrawer()">
+          Task Pool (<span id="unscheduledCount">3</span>)
+        </button>
+      </div>
+
+      <!-- Task Pool Drawer -->
+      <div id="taskPoolDrawer" class="glass-card" style="display: none; margin-bottom: 12px; border: 1px dashed var(--border-light);">
+        <div style="font-size: 11px; font-weight: 700; color: var(--text-muted); margin-bottom: 8px;">
+          Unscheduled Tasks (Tap to assign to timeline or breakdown into micro-steps):
+        </div>
+        <div id="unscheduledList" style="display: flex; flex-direction: column; gap: 6px;">
+          <!-- Dynamically populated -->
+        </div>
+      </div>
+
+      <!-- Hourly Timeline Container -->
+      <div class="glass-card" id="timelineGridContainer" style="padding: 10px 14px;">
+        <!-- Populated via renderTimeline() -->
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- TAB 2: GROWTH & LEARNING HUB (BODY INTEGRATED HERE!) -->
+    <!-- ========================================== -->
+    <section id="tab-growth" class="tab-content">
+      <!-- Growth Hub Top Sub-Segmented Navigation -->
+      <div class="segmented-control">
+        <button id="growthSegTree" class="segmented-btn active" onclick="switchGrowthSection('tree')">
+          🌳 Mind Map Tree
+        </button>
+        <button id="growthSegBody" class="segmented-btn" onclick="switchGrowthSection('body')">
+          💪 Lean Body & Calisthenics
+        </button>
+      </div>
+
+      <!-- 1. SUB-VIEW: GLOBAL SVG MIND MAP TREE & SKILL SLIDERS -->
+      <div id="growthTreeSubView">
+        <div class="glass-card" style="margin-bottom: 12px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+            <h3 style="font-size: 13px; font-weight: 800; display: flex; align-items: center; gap: 6px;">
+              <span>🌳</span> Global Interconnected Mind Map
+            </h3>
+            <span style="font-size: 11px; color: var(--sage-primary); font-weight: 700;">All Pillars Active</span>
+          </div>
+          <p style="font-size: 11px; color: var(--text-muted); margin-bottom: 10px;">
+            Simultaneous view of Learn, Build, Body, and Mind with curved connectors and live 0–10 level sliders.
+          </p>
+
+          <!-- SVG Canvas -->
+          <div style="background: #141A17; border: 1px solid var(--border); border-radius: 16px; overflow: hidden; position: relative;">
+            <svg id="mindMapSvg" width="100%" height="240" viewBox="0 0 540 240" style="display: block;">
+              <!-- Connecting Curves -->
+              <path d="M 270 120 C 190 120, 150 48, 90 48" stroke="#87A96B" stroke-width="2.2" fill="none" opacity="0.6" />
+              <path d="M 270 120 C 350 120, 390 48, 450 48" stroke="#E5A93C" stroke-width="2.2" fill="none" opacity="0.6" />
+              <path d="M 270 120 C 190 120, 150 192, 90 192" stroke="#06B6D4" stroke-width="2.2" fill="none" opacity="0.6" />
+              <path d="M 270 120 C 350 120, 390 192, 450 192" stroke="#8B5CF6" stroke-width="2.2" fill="none" opacity="0.6" />
+
+              <!-- Core Center Hub -->
+              <circle cx="270" cy="120" r="26" fill="#3D7D62" stroke="#87A96B" stroke-width="2.5" />
+              <text x="270" y="124" text-anchor="middle" font-size="11" font-weight="800" fill="#FFF">HERO OS</text>
+
+              <!-- Learn Node -->
+              <g transform="translate(90, 48)" style="cursor: pointer;" onclick="openMotivationDrawer('Learn Pillar', 'Accelerate knowledge retention & Feynman explanations', 'Master mental models to make better decisions under pressure')">
+                <rect x="-65" y="-18" width="130" height="36" rx="10" fill="#242D29" stroke="#87A96B" stroke-width="1.5" />
+                <text x="0" y="4" text-anchor="middle" font-size="11" font-weight="700" fill="#FFF">🧠 Learn (Lvl 8)</text>
+              </g>
+
+              <!-- Build Node -->
+              <g transform="translate(450, 48)" style="cursor: pointer;" onclick="openMotivationDrawer('Build Pillar', 'Software engineering, system design & high agency execution', 'Build offline-first resilient architectures that liberate users')">
+                <rect x="-65" y="-18" width="130" height="36" rx="10" fill="#242D29" stroke="#E5A93C" stroke-width="1.5" />
+                <text x="0" y="4" text-anchor="middle" font-size="11" font-weight="700" fill="#FFF">🛠️ Build (Lvl 7)</text>
+              </g>
+
+              <!-- Body Node (Direct Shortcut to Body Section) -->
+              <g transform="translate(90, 192)" style="cursor: pointer;" onclick="switchGrowthSection('body')">
+                <rect x="-65" y="-18" width="130" height="36" rx="10" fill="#242D29" stroke="#06B6D4" stroke-width="1.5" />
+                <text x="0" y="4" text-anchor="middle" font-size="11" font-weight="700" fill="#FFF">💪 Body (Lvl 7)</text>
+              </g>
+
+              <!-- Mind Node -->
+              <g transform="translate(450, 192)" style="cursor: pointer;" onclick="openMotivationDrawer('Mind Pillar', 'Stoic equanimity, emotional regulation & mindful focus', 'Maintain calm composure and clarity in high-friction environments')">
+                <rect x="-65" y="-18" width="130" height="36" rx="10" fill="#242D29" stroke="#8B5CF6" stroke-width="1.5" />
+                <text x="0" y="4" text-anchor="middle" font-size="11" font-weight="700" fill="#FFF">🧘 Mind (Lvl 9)</text>
+              </g>
+            </svg>
+          </div>
+        </div>
+
+        <!-- Skill Cards with Level Sliders (0–10) & Red-Line Deadlines -->
+        <div style="display: flex; flex-direction: column; gap: 10px;">
+          <!-- Skill Card 1 -->
+          <div class="glass-card" style="padding: 12px 14px;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <span style="font-size: 13px; font-weight: 800;">🧠 Mental Models & Systems Thinking</span>
+              <span style="font-size: 11px; font-weight: 800; color: var(--sage-primary);" id="skillLvlVal1">Level 8/10</span>
+            </div>
+            <div style="display: flex; align-items: center; gap: 8px; margin-top: 6px;">
+              <input type="range" min="0" max="10" value="8" class="duration-slider" oninput="updateSkillLevel(1, this.value)">
+            </div>
+            <!-- Red-Line Deadline -->
+            <div style="margin-top: 8px;">
+              <div style="display: flex; justify-content: space-between; font-size: 10px; color: var(--red-urgent); font-weight: 700;">
+                <span>🚨 Target Deadline: Dec 15, 2026</span>
+                <span>43 Days Left</span>
+              </div>
+              <div style="height: 4px; background: rgba(239, 68, 68, 0.2); border-radius: 2px; overflow: hidden; margin-top: 4px;">
+                <div style="height: 100%; width: 72%; background: linear-gradient(90deg, #F87171, #EF4444);"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Skill Card 2 -->
+          <div class="glass-card" style="padding: 12px 14px;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <span style="font-size: 13px; font-weight: 800;">💪 Calisthenics: Handstand & Push Mastery</span>
+              <span style="font-size: 11px; font-weight: 800; color: var(--teal);" id="skillLvlVal2">Level 7/10</span>
+            </div>
+            <div style="display: flex; align-items: center; gap: 8px; margin-top: 6px;">
+              <input type="range" min="0" max="10" value="7" class="duration-slider" oninput="updateSkillLevel(2, this.value)">
+            </div>
+            <div style="margin-top: 8px;">
+              <div style="display: flex; justify-content: space-between; font-size: 10px; color: var(--red-urgent); font-weight: 700;">
+                <span>🚨 Target Deadline: Nov 28, 2026</span>
+                <span>26 Days Left</span>
+              </div>
+              <div style="height: 4px; background: rgba(239, 68, 68, 0.2); border-radius: 2px; overflow: hidden; margin-top: 4px;">
+                <div style="height: 100%; width: 84%; background: linear-gradient(90deg, #F87171, #EF4444);"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. SUB-VIEW: REALISTIC & LEAN CALISTHENICS BODY HEAT MAP -->
+      <div id="growthBodySubView" style="display: none;">
+        <div class="glass-card" style="margin-bottom: 12px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+            <h3 style="font-size: 13px; font-weight: 800; display: flex; align-items: center; gap: 6px;">
+              <span>🧬</span> Realistic Lean Athletic Body Heat Map
+            </h3>
+            <span style="font-size: 11px; color: var(--teal); font-weight: 700;">7-Day Strain</span>
+          </div>
+
+          <!-- Color intensity indicator -->
+          <div style="display: flex; align-items: center; justify-content: space-between; background: var(--canvas); padding: 6px 12px; border-radius: 10px; border: 1px solid var(--border); font-size: 10px; font-weight: 700; margin-bottom: 12px;">
+            <div style="display: flex; align-items: center; gap: 4px; color: var(--text-muted);"><span style="width: 8px; height: 8px; background: #202824; border: 1px solid #33423A; border-radius: 2px;"></span>Fresh</div>
+            <div style="display: flex; align-items: center; gap: 4px; color: var(--emerald);"><span style="width: 8px; height: 8px; background: var(--emerald); border-radius: 2px;"></span>1-3 Sets</div>
+            <div style="display: flex; align-items: center; gap: 4px; color: var(--teal);"><span style="width: 8px; height: 8px; background: var(--teal); border-radius: 2px;"></span>4-7 Sets</div>
+            <div style="display: flex; align-items: center; gap: 4px; color: var(--violet);"><span style="width: 8px; height: 8px; background: var(--violet); border-radius: 2px;"></span>8+ Sets</div>
+          </div>
+
+          <!-- Anatomical SVG Silhouettes: Realistic & Lean -->
+          <div style="display: flex; justify-content: space-around; align-items: center; padding: 6px 0;">
+            <!-- Anterior Profile (Front) -->
+            <div style="text-align: center;">
+              <div style="font-size: 10px; font-weight: 800; color: var(--text-muted); margin-bottom: 6px;">ANTERIOR (FRONT LEAN)</div>
+              <svg width="140" height="250" viewBox="0 0 220 380" style="background: var(--canvas); border-radius: 16px; border: 1px solid var(--border); cursor: pointer;">
+                <!-- Cranium & Jaw -->
+                <path d="M 110 16 C 96 16, 92 28, 94 42 C 95 50, 102 58, 110 60 C 118 58, 125 50, 126 42 C 128 28, 124 16, 110 16 Z" fill="#18201C" stroke="#384A41" stroke-width="1.2"/>
+                <!-- Neck & Clavicle -->
+                <path d="M 109 70 C 95 68, 76 64, 66 73" stroke="#4B6155" stroke-width="1.5" fill="none" stroke-linecap="round" />
+                <path d="M 111 70 C 125 68, 144 64, 154 73" stroke="#4B6155" stroke-width="1.5" fill="none" stroke-linecap="round" />
+                <!-- Sculpted Deltoid Caps -->
+                <path id="svg_front_shoulders_l" d="M 66 74 C 54 76, 44 86, 43 98 C 42 108, 48 116, 53 120 C 58 112, 63 94, 68 84 Z" fill="#06B6D4" stroke="#38BDF8" stroke-width="1.2" onclick="inspectBodyMuscle('Deltoids (Shoulders)', 'Pike Pushups, Handstand Holds, Planche Leans')"/>
+                <path id="svg_front_shoulders_r" d="M 154 74 C 166 76, 176 86, 177 98 C 178 108, 172 116, 167 120 C 162 112, 157 94, 152 84 Z" fill="#06B6D4" stroke="#38BDF8" stroke-width="1.2" onclick="inspectBodyMuscle('Deltoids (Shoulders)', 'Pike Pushups, Handstand Holds, Planche Leans')"/>
+                <!-- Lean Pectoral Plates -->
+                <path id="svg_front_chest_l" d="M 68 76 C 85 73, 107 72, 108 77 C 109 95, 108 110, 106 114 C 95 116, 75 116, 64 100 C 62 90, 64 82, 68 76 Z" fill="#06B6D4" stroke="#38BDF8" stroke-width="1.2" onclick="inspectBodyMuscle('Pectorals (Chest)', 'Push-ups, Dips, Archer Push-ups')"/>
+                <path id="svg_front_chest_r" d="M 152 76 C 135 73, 113 72, 112 77 C 111 95, 112 110, 114 114 C 125 116, 145 116, 156 100 C 158 90, 156 82, 152 76 Z" fill="#06B6D4" stroke="#38BDF8" stroke-width="1.2" onclick="inspectBodyMuscle('Pectorals (Chest)', 'Push-ups, Dips, Archer Push-ups')"/>
+                <!-- Peaked Biceps -->
+                <path id="svg_front_biceps_l" d="M 46 114 C 41 126, 42 142, 47 154 C 54 150, 58 138, 56 122 Z" fill="#10B981" stroke="#34D399" stroke-width="1.2" onclick="inspectBodyMuscle('Biceps Brachii', 'Chin-ups, Inverted Rows')"/>
+                <path id="svg_front_biceps_r" d="M 174 114 C 179 126, 178 142, 173 154 C 166 150, 162 138, 164 122 Z" fill="#10B981" stroke="#34D399" stroke-width="1.2" onclick="inspectBodyMuscle('Biceps Brachii', 'Chin-ups, Inverted Rows')"/>
+                <!-- Forearms & Lean Hands -->
+                <path d="M 46 156 C 38 174, 38 198, 44 212 C 48 212, 53 194, 53 170 Z" fill="#1C2420" stroke="#33423A" />
+                <path d="M 174 156 C 182 174, 182 198, 176 212 C 172 212, 167 194, 167 170 Z" fill="#1C2420" stroke="#33423A" />
+                <!-- 6-Pack Rectus Abdominis & Obliques -->
+                <g onclick="inspectBodyMuscle('Core & 6-Pack', 'Hanging Leg Raises, Hollow Body, L-Sit')">
+                  <rect x="88" y="118" width="19" height="15" rx="3.5" fill="#8B5CF6" stroke="#A78BFA" stroke-width="1.2"/>
+                  <rect x="113" y="118" width="19" height="15" rx="3.5" fill="#8B5CF6" stroke="#A78BFA" stroke-width="1.2"/>
+                  <rect x="88" y="136" width="19" height="16" rx="3.5" fill="#8B5CF6" stroke="#A78BFA" stroke-width="1.2"/>
+                  <rect x="113" y="136" width="19" height="16" rx="3.5" fill="#8B5CF6" stroke="#A78BFA" stroke-width="1.2"/>
+                  <path d="M 90 155 L 107 155 L 106 172 C 98 174, 91 168, 90 155 Z" fill="#8B5CF6" stroke="#A78BFA" stroke-width="1.2"/>
+                  <path d="M 113 155 L 130 155 C 129 168, 122 174, 114 172 Z" fill="#8B5CF6" stroke="#A78BFA" stroke-width="1.2"/>
+                  <path d="M 78 148 C 82 165, 92 182, 104 186" stroke="#A78BFA" stroke-width="1.2" fill="none"/>
+                  <path d="M 142 148 C 138 165, 128 182, 116 186" stroke="#A78BFA" stroke-width="1.2" fill="none"/>
+                </g>
+                <!-- Teardrop Quadriceps -->
+                <path id="svg_front_quads_l" d="M 82 200 C 70 220, 68 250, 78 274 C 84 278, 92 278, 98 274 C 106 244, 106 220, 102 202 Z" fill="#06B6D4" stroke="#38BDF8" stroke-width="1.2" onclick="inspectBodyMuscle('Quadriceps Teardrop', 'Pistol Squats, Sissy Squats')"/>
+                <path id="svg_front_quads_r" d="M 138 200 C 150 220, 152 250, 142 274 C 136 278, 128 278, 122 274 C 114 244, 114 220, 118 202 Z" fill="#06B6D4" stroke="#38BDF8" stroke-width="1.2" onclick="inspectBodyMuscle('Quadriceps Teardrop', 'Pistol Squats, Sissy Squats')"/>
+                <!-- Defined Calves -->
+                <path id="svg_front_calves_l" d="M 83 293 C 74 312, 75 338, 83 358 C 89 358, 95 342, 94 320 C 93 302, 92 294, 91 293 Z" fill="#202824" stroke="#33423A" stroke-width="1.2" onclick="inspectBodyMuscle('Calves (Tibialis)', 'Calf Raises, Jump Rope')"/>
+                <path id="svg_front_calves_r" d="M 137 293 C 146 312, 145 338, 137 358 C 131 358, 125 342, 126 320 C 127 302, 128 294, 129 293 Z" fill="#202824" stroke="#33423A" stroke-width="1.2" onclick="inspectBodyMuscle('Calves (Tibialis)', 'Calf Raises, Jump Rope')"/>
+              </svg>
+            </div>
+
+            <!-- Posterior Profile (Back) -->
+            <div style="text-align: center;">
+              <div style="font-size: 10px; font-weight: 800; color: var(--text-muted); margin-bottom: 6px;">POSTERIOR (BACK V-TAPER)</div>
+              <svg width="140" height="250" viewBox="0 0 220 380" style="background: var(--canvas); border-radius: 16px; border: 1px solid var(--border); cursor: pointer;">
+                <!-- Head -->
+                <path d="M 110 16 C 96 16, 92 28, 94 42 C 95 50, 102 58, 110 60 C 118 58, 125 50, 126 42 C 128 28, 124 16, 110 16 Z" fill="#18201C" stroke="#384A41" stroke-width="1.2"/>
+                <!-- Diamond Trapezius Kite -->
+                <path id="svg_back_traps" d="M 103 54 C 107 52, 113 52, 117 54 L 144 72 C 132 82, 116 102, 110 114 C 104 102, 88 82, 76 72 Z" fill="#10B981" stroke="#34D399" stroke-width="1.2" onclick="inspectBodyMuscle('Trapezius & Upper Back', 'Scapular Pull-ups, Face Pulls')"/>
+                <!-- Rear Delts -->
+                <path id="svg_back_rdelts_l" d="M 74 72 C 60 76, 44 88, 43 100 C 46 108, 54 114, 58 116 C 63 104, 68 88, 74 76 Z" fill="#06B6D4" stroke="#38BDF8" stroke-width="1.2" onclick="inspectBodyMuscle('Rear Deltoids', 'Face Pulls, Inverted Rows')"/>
+                <path id="svg_back_rdelts_r" d="M 146 72 C 160 76, 176 88, 177 100 C 174 108, 166 114, 162 116 C 157 104, 152 88, 146 76 Z" fill="#06B6D4" stroke="#38BDF8" stroke-width="1.2" onclick="inspectBodyMuscle('Rear Deltoids', 'Face Pulls, Inverted Rows')"/>
+                <!-- Lat Wings V-Taper -->
+                <path id="svg_back_lats_l" d="M 72 84 C 58 108, 62 136, 75 160 C 88 160, 98 152, 106 142 C 104 122, 92 98, 78 84 Z" fill="#8B5CF6" stroke="#A78BFA" stroke-width="1.4" onclick="inspectBodyMuscle('Latissimus Dorsi (Lats)', 'Pull-ups, Front Lever, Australian Rows')"/>
+                <path id="svg_back_lats_r" d="M 148 84 C 162 108, 158 136, 145 160 C 132 160, 122 152, 114 142 C 116 122, 128 98, 142 84 Z" fill="#8B5CF6" stroke="#A78BFA" stroke-width="1.4" onclick="inspectBodyMuscle('Latissimus Dorsi (Lats)', 'Pull-ups, Front Lever, Australian Rows')"/>
+                <!-- Triceps Horseshoe -->
+                <path id="svg_back_triceps_l" d="M 44 106 C 39 122, 42 144, 48 156 C 54 154, 57 142, 57 122 Z" fill="#06B6D4" stroke="#38BDF8" stroke-width="1.2" onclick="inspectBodyMuscle('Triceps Horseshoe', 'Dips, Diamond Push-ups')"/>
+                <path id="svg_back_triceps_r" d="M 176 106 C 181 122, 178 144, 172 156 C 166 154, 163 142, 163 122 Z" fill="#06B6D4" stroke="#38BDF8" stroke-width="1.2" onclick="inspectBodyMuscle('Triceps Horseshoe', 'Dips, Diamond Push-ups')"/>
+                <!-- Gluteus Maximus -->
+                <path id="svg_back_glutes_l" d="M 76 186 C 68 202, 72 226, 92 232 C 104 234, 108 226, 109 190 Z" fill="#06B6D4" stroke="#38BDF8" stroke-width="1.2" onclick="inspectBodyMuscle('Gluteus Maximus', 'Deep Squats, Bulgarian Split Squats')"/>
+                <path id="svg_back_glutes_r" d="M 144 186 C 152 202, 148 226, 128 232 C 116 234, 112 226, 111 190 Z" fill="#06B6D4" stroke="#38BDF8" stroke-width="1.2" onclick="inspectBodyMuscle('Gluteus Maximus', 'Deep Squats, Bulgarian Split Squats')"/>
+                <!-- Hamstrings -->
+                <path id="svg_back_hams_l" d="M 82 234 C 74 250, 76 270, 84 282 C 92 284, 98 280, 104 274 C 104 256, 102 242, 98 234 Z" fill="#10B981" stroke="#34D399" stroke-width="1.2" onclick="inspectBodyMuscle('Hamstrings Complex', 'Nordic Curls, Single-Leg Deadlifts')"/>
+                <path id="svg_back_hams_r" d="M 138 234 C 146 250, 144 270, 136 282 C 128 284, 122 280, 116 274 C 116 256, 118 242, 122 234 Z" fill="#10B981" stroke="#34D399" stroke-width="1.2" onclick="inspectBodyMuscle('Hamstrings Complex', 'Nordic Curls, Single-Leg Deadlifts')"/>
+                <!-- Posterior Calves -->
+                <path id="svg_back_calves_l" d="M 82 292 C 73 310, 75 334, 84 356 C 90 356, 96 338, 96 318 C 96 304, 94 294, 92 292 Z" fill="#202824" stroke="#33423A" stroke-width="1.2" onclick="inspectBodyMuscle('Calves (Gastrocnemius)', 'Single-Leg Calf Raises')"/>
+                <path id="svg_back_calves_r" d="M 138 292 C 147 310, 145 334, 136 356 C 130 356, 124 338, 124 318 C 124 304, 126 294, 128 292 Z" fill="#202824" stroke="#33423A" stroke-width="1.2" onclick="inspectBodyMuscle('Calves (Gastrocnemius)', 'Single-Leg Calf Raises')"/>
+              </svg>
+            </div>
+          </div>
+
+          <!-- Muscle Inspector Box -->
+          <div id="leanMuscleInspector" style="margin-top: 10px; background: var(--canvas); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; display: none;">
+            <div style="font-size: 12px; font-weight: 800; color: var(--teal);" id="leanMuscleName">Muscle Group</div>
+            <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;" id="leanMuscleExercises">Target Calisthenics Exercises</div>
+          </div>
+        </div>
+
+        <!-- Weekly Routine Scheduler & Log Workout Action -->
+        <div class="glass-card" style="margin-bottom: 12px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+            <span style="font-size: 13px; font-weight: 800;">📅 Weekly Calisthenics Split</span>
+            <span style="font-size: 11px; color: var(--amber); font-weight: 700;">Active Cycle</span>
+          </div>
+          <div id="weeklyRoutineList" style="display: flex; flex-direction: column; gap: 6px;"></div>
+        </div>
+
+        <button class="btn btn-teal" style="width: 100%; min-height: 46px; font-size: 14px;" onclick="logWorkoutSession()">
+          ⚡ Log Calisthenics Workout (Auto-Sync to Timeline)
+        </button>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- TAB 3: REFLECT (ACTIVE RECALL, JOURNAL & VIRTUES) -->
+    <!-- ========================================== -->
+    <section id="tab-reflect" class="tab-content">
+      <!-- Benjamin Franklin 13-Virtue Ledger -->
+      <div class="glass-card" style="margin-bottom: 12px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+          <h3 style="font-size: 13px; font-weight: 800; display: flex; align-items: center; gap: 6px;">
+            <span>⚖️</span> Benjamin Franklin Virtue Ledger
+          </h3>
+          <span style="font-size: 11px; color: var(--amber); font-weight: 700;" id="virtuesScore">9/13 Upheld</span>
+        </div>
+        <p style="font-size: 11px; color: var(--text-muted); margin-bottom: 10px;">
+          Daily moral self-examination to foster integrity, discipline, and emotional balance.
+        </p>
+        <div id="virtueList" style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;"></div>
+      </div>
+
+      <!-- User-Friendly Active Recall Question Tabs -->
+      <div class="glass-card" style="margin-bottom: 12px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+          <h3 style="font-size: 13px; font-weight: 800; display: flex; align-items: center; gap: 6px;">
+            <span>🧠</span> Active Recall Deck
+          </h3>
+          <button class="btn btn-ghost" style="min-height: 28px; padding: 0 8px; font-size: 10px;" onclick="addCustomRecallQuestion()">
+            + Custom Question
+          </button>
+        </div>
+        <div id="recallTabsRow" style="display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: none;">
+          <button class="segmented-btn active" style="min-width: 140px; padding: 6px 10px; background: rgba(139,92,246,0.2); border: 1px solid var(--violet); color:#D8B4FE;" onclick="switchRecallTab(0)">Why should I learn this?</button>
+          <button class="segmented-btn" style="min-width: 140px; padding: 6px 10px;" onclick="switchRecallTab(1)">What did I master today?</button>
+          <button class="segmented-btn" style="min-width: 140px; padding: 6px 10px;" onclick="switchRecallTab(2)">How do I apply this?</button>
+        </div>
+        <div style="margin-top: 10px; background: var(--canvas); border: 1px solid var(--border); border-radius: 12px; padding: 12px;">
+          <div id="recallQuestionDisplay" style="font-size: 12px; font-weight: 800; color: #D8B4FE; margin-bottom: 6px;">
+            Why should I learn this?
+          </div>
+          <textarea id="recallAnswerArea" class="journal-textarea" style="min-height: 80px;" placeholder="Synthesize core insights in your own words..."></textarea>
+          <div style="display: flex; justify-content: flex-end; gap: 6px; margin-top: 8px;">
+            <button class="btn btn-ghost" style="min-height: 32px; font-size: 11px;" onclick="saveRecallNote('struggled')">Struggled</button>
+            <button class="btn btn-ghost" style="min-height: 32px; font-size: 11px;" onclick="saveRecallNote('solid')">Solid</button>
+            <button class="btn btn-primary" style="min-height: 32px; font-size: 11px;" onclick="saveRecallNote('mastered')">Mastered (+30 XP)</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Polished Journal Editor -->
+      <div class="glass-card">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+          <h3 style="font-size: 13px; font-weight: 800; display: flex; align-items: center; gap: 6px;">
+            <span>✍️</span> Evening Journal & Reflection
+          </h3>
+          <span style="font-size: 11px; color: var(--text-muted);">Line-Height 1.6</span>
+        </div>
+        <textarea id="eveningJournalText" class="journal-textarea" placeholder="Reflect on today's breakthroughs, setbacks, and tomorrow's focus..."></textarea>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 10px;">
+          <div style="display: flex; gap: 6px;">
+            <button class="btn btn-ghost" style="min-height: 36px; padding: 0 10px;" onclick="showToast('Mood: High Energy ⚡')">⚡</button>
+            <button class="btn btn-ghost" style="min-height: 36px; padding: 0 10px;" onclick="showToast('Mood: Peaceful 🌿')">🌿</button>
+            <button class="btn btn-ghost" style="min-height: 36px; padding: 0 10px;" onclick="showToast('Mood: Growing 🌱')">🌱</button>
+          </div>
+          <button class="btn btn-primary" style="min-height: 36px; padding: 0 16px;" onclick="saveJournalEntry()">
+            Save Entry (+20 XP)
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- TAB 4: INSIGHTS & RADAR BALANCE -->
+    <!-- ========================================== -->
+    <section id="tab-insights" class="tab-content">
+      <!-- 1. Pillar Balance Radar Chart (Spider Graph) -->
+      <div class="glass-card" style="margin-bottom: 12px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+          <h3 style="font-size: 13px; font-weight: 800; display: flex; align-items: center; gap: 6px;">
+            <span>🕸️</span> Pillar Balance Radar Chart
+          </h3>
+          <span style="font-size: 11px; color: var(--amber); font-weight: 700;">Energy Distribution</span>
+        </div>
+        <p style="font-size: 11px; color: var(--text-muted); margin-bottom: 10px;">
+          Exposes lifestyle blind spots across Learn, Build, Body, and Mind.
+        </p>
+
+        <!-- SVG Radar Spider Graph -->
+        <div style="background: #141A17; border: 1px solid var(--border); border-radius: 16px; padding: 12px; display: flex; justify-content: center;">
+          <svg width="220" height="220" viewBox="0 0 220 220">
+            <!-- Concentric Guideline Webs -->
+            <polygon points="110,30 190,110 110,190 30,110" fill="none" stroke="#28362F" stroke-width="1" />
+            <polygon points="110,60 160,110 110,160 60,110" fill="none" stroke="#28362F" stroke-width="1" />
+            <polygon points="110,85 135,110 110,135 85,110" fill="none" stroke="#28362F" stroke-width="1" />
+
+            <!-- Axis Crosshairs -->
+            <line x1="110" y1="20" x2="110" y2="200" stroke="#28362F" stroke-width="1" stroke-dasharray="2,2"/>
+            <line x1="20" y1="110" x2="200" y2="110" stroke="#28362F" stroke-width="1" stroke-dasharray="2,2"/>
+
+            <!-- Current Energy Balance Polygon (Learn 80%, Build 75%, Body 85%, Mind 90%) -->
+            <polygon points="110,46 170,110 110,178 38,110" fill="rgba(61, 125, 98, 0.4)" stroke="#87A96B" stroke-width="2" />
+            <!-- Vertex Dots -->
+            <circle cx="110" cy="46" r="4" fill="#87A96B" />
+            <circle cx="170" cy="110" r="4" fill="#E5A93C" />
+            <circle cx="110" cy="178" r="4" fill="#06B6D4" />
+            <circle cx="38" cy="110" r="4" fill="#8B5CF6" />
+
+            <!-- Axis Labels -->
+            <text x="110" y="16" text-anchor="middle" font-size="10" font-weight="800" fill="#87A96B">LEARN (80%)</text>
+            <text x="204" y="113" text-anchor="start" font-size="10" font-weight="800" fill="#E5A93C">BUILD</text>
+            <text x="110" y="214" text-anchor="middle" font-size="10" font-weight="800" fill="#06B6D4">BODY (85%)</text>
+            <text x="16" y="113" text-anchor="end" font-size="10" font-weight="800" fill="#8B5CF6">MIND</text>
+          </svg>
+        </div>
+      </div>
+
+      <!-- 2. 28-Day Multi-Heat Map Contribution Matrix -->
+      <div class="glass-card" style="margin-bottom: 12px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+          <h3 style="font-size: 13px; font-weight: 800; display: flex; align-items: center; gap: 6px;">
+            <span>📊</span> 28-Day Multi-Heat Map
+          </h3>
+          <span style="font-size: 11px; color: var(--emerald); font-weight: 700;">Score: 94%</span>
+        </div>
+        <div class="heatmap-grid" id="matrix28Grid"></div>
+      </div>
+
+      <!-- 3. Multi-Day Alarms & Reminders -->
+      <div class="glass-card" style="margin-bottom: 12px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+          <span style="font-size: 13px; font-weight: 800;">⏰ Multi-Day Alarms</span>
+          <button class="btn btn-ghost" style="min-height: 28px; padding: 0 8px; font-size: 10px;" onclick="openNewAlarmPrompt()">+ Add Alarm</button>
+        </div>
+        <div id="alarmsList" style="display: flex; flex-direction: column; gap: 6px;"></div>
+      </div>
+
+      <!-- 4. Data Safeguard & Auto-Backups -->
+      <div class="glass-card">
+        <span style="font-size: 13px; font-weight: 800; margin-bottom: 6px; display: block;">💾 Data Safeguard & JSON Backup</span>
+        <p style="font-size: 11px; color: var(--text-muted); margin-bottom: 10px;">
+          100% Offline-first. Export state or restore from previously saved backups.
+        </p>
+        <div style="display: flex; gap: 8px;">
+          <button class="btn btn-ghost" style="flex:1;" onclick="exportDataBackup()">📥 Export JSON</button>
+          <button class="btn btn-ghost" style="flex:1;" onclick="triggerImportFileInput()">📤 Import Backup</button>
+          <input type="file" id="importFileInput" accept=".json" style="display:none;" onchange="handleImportFile(event)">
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- GLOBAL SPEED DIAL FAB (+) & ACTION SHEET -->
+    <!-- ========================================== -->
+    <div id="actionSheetModal" class="modal-backdrop" onclick="closeActionSheet(event)">
+      <div class="modal-sheet" onclick="event.stopPropagation()">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+          <div style="font-size: 15px; font-weight: 800;">⚡ Quick Action Speed Dial</div>
+          <button class="btn btn-ghost" style="min-height: 32px; min-width: 32px; padding: 0;" onclick="closeActionSheet()">✕</button>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 8px;">
+          <button class="btn btn-ghost" style="justify-content: flex-start; min-height: 48px; gap: 12px;" onclick="quickAction('workout')">
+            <span style="font-size: 18px;">💪</span>
+            <div style="text-align: left;">
+              <div style="font-size: 13px; font-weight: 800;">Log Calisthenics Workout</div>
+              <div style="font-size: 10px; color: var(--text-muted);">Sync session directly to today's timeline</div>
+            </div>
+          </button>
+          <button class="btn btn-ghost" style="justify-content: flex-start; min-height: 48px; gap: 12px;" onclick="quickAction('timeblock')">
+            <span style="font-size: 18px;">⏳</span>
+            <div style="text-align: left;">
+              <div style="font-size: 13px; font-weight: 800;">Add Time Block</div>
+              <div style="font-size: 10px; color: var(--text-muted);">Schedule deep-work or recovery block</div>
+            </div>
+          </button>
+          <button class="btn btn-ghost" style="justify-content: flex-start; min-height: 48px; gap: 12px;" onclick="quickAction('friction')">
+            <span style="font-size: 18px;">🛡️</span>
+            <div style="text-align: left;">
+              <div style="font-size: 13px; font-weight: 800;">Friction Gate (30s Pause)</div>
+              <div style="font-size: 10px; color: var(--text-muted);">Urge Surfer breathing pacer & craving decay</div>
+            </div>
+          </button>
+          <button class="btn btn-ghost" style="justify-content: flex-start; min-height: 48px; gap: 12px;" onclick="quickAction('journal')">
+            <span style="font-size: 18px;">✍️</span>
+            <div style="text-align: left;">
+              <div style="font-size: 13px; font-weight: 800;">Quick Journal Entry</div>
+              <div style="font-size: 10px; color: var(--text-muted);">Reflect and capture insight</div>
+            </div>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 30-SECOND FRICTION GATE MODAL -->
+    <div id="frictionGateModal" class="modal-backdrop" onclick="closeFrictionModal(event)">
+      <div class="modal-sheet" style="text-align: center;" onclick="event.stopPropagation()">
+        <div style="font-size: 16px; font-weight: 800; color: var(--amber); margin-bottom: 4px;">🛡️ 30-Second Friction Shield</div>
+        <p style="font-size: 11px; color: var(--text-muted); margin-bottom: 16px;">
+          Dopamine impulses naturally crest and decay within 30 seconds. Breathe with the pacer.
+        </p>
+
+        <div style="position: relative; width: 120px; height: 120px; margin: 0 auto 16px;">
+          <svg style="transform: rotate(-90deg); width: 120px; height: 120px;">
+            <circle cx="60" cy="60" r="50" stroke="#28362F" stroke-width="8" fill="none"/>
+            <circle id="frictionCircleFill" cx="60" cy="60" r="50" stroke="var(--amber)" stroke-width="8" stroke-dasharray="314" stroke-dashoffset="0" fill="none" style="transition: stroke-dashoffset 1s linear;"/>
+          </svg>
+          <div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 900; font-size: 26px;">
+            <span id="frictionSeconds">30</span>
+            <span style="font-size: 9px; color: var(--text-muted); font-weight: 700;">SECONDS</span>
+          </div>
+        </div>
+
+        <input type="text" id="frictionReflectionInput" placeholder="What friction or craving am I facing right now?" style="width: 100%; background: var(--canvas); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; color: #fff; font-size: 12px; margin-bottom: 12px; outline:none;">
+
+        <div style="display: flex; gap: 8px;">
+          <button class="btn btn-ghost" style="flex:1;" onclick="closeFrictionModal()">Cancel</button>
+          <button id="frictionSurfedBtn" class="btn btn-amber" style="flex:1;" disabled onclick="completeFrictionSurf()">I Surfed the Urge (+10 🪙)</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Motivation Drawer Modal -->
+    <div id="motivationModal" class="modal-backdrop" onclick="closeMotivationModal(event)">
+      <div class="modal-sheet" onclick="event.stopPropagation()">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+          <div style="font-size: 15px; font-weight: 800;" id="modalPillarTitle">Pillar Motivation</div>
+          <button class="btn btn-ghost" style="min-height: 32px; min-width: 32px; padding: 0;" onclick="closeMotivationModal()">✕</button>
+        </div>
+        <div style="margin-bottom: 12px;">
+          <div style="font-size: 11px; font-weight: 700; color: var(--amber); margin-bottom: 4px;">🎯 Why I Want to Learn / Build This:</div>
+          <div style="font-size: 13px; line-height: 1.5; background: var(--canvas); padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border);" id="modalWhyText"></div>
+        </div>
+        <div style="margin-bottom: 16px;">
+          <div style="font-size: 11px; font-weight: 700; color: var(--teal); margin-bottom: 4px;">⚡ Key Life Benefits:</div>
+          <div style="font-size: 13px; line-height: 1.5; background: var(--canvas); padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border);" id="modalBenefitsText"></div>
+        </div>
+        <button class="btn btn-primary" style="width: 100%;" onclick="closeMotivationModal()">Understood</button>
+      </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="globalToast" class="toast">
+      <span>⚡</span>
+      <span id="toastText">Action completed</span>
+    </div>
+
+    <!-- Fixed Bottom 5-Tab Navigation -->
+    <nav class="bottom-nav">
+      <div class="nav-inner">
+        <!-- Tab 1: Today -->
+        <button class="nav-btn active" id="navBtn-today" onclick="switchTab('today')" aria-label="Today Hub">
+          <div class="nav-icon-wrap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+              <path d="M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2z"/>
+            </svg>
+          </div>
+          <span class="nav-label">Today</span>
+        </button>
+
+        <!-- Tab 2: Growth (Contains Mind Map & Body Hub!) -->
+        <button class="nav-btn" id="navBtn-growth" onclick="switchTab('growth')" aria-label="Growth & Learning Hub">
+          <div class="nav-icon-wrap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+              <path d="M12 22v-7M7 11c0-4 5-8 5-8s5 4 5 8a5 5 0 01-10 0z"/>
+            </svg>
+          </div>
+          <span class="nav-label">Growth</span>
+        </button>
+
+        <!-- Center Floating Speed Dial (+) -->
+        <div class="fab-wrap">
+          <button class="fab-btn" onclick="openActionSheet()" aria-label="Quick Actions">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+              <path d="M12 5v14M5 12h14"/>
+            </svg>
+          </button>
+        </div>
+
+        <!-- Tab 3: Reflect -->
+        <button class="nav-btn" id="navBtn-reflect" onclick="switchTab('reflect')" aria-label="Reflect Hub">
+          <div class="nav-icon-wrap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+              <path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z"/>
+            </svg>
+          </div>
+          <span class="nav-label">Reflect</span>
+        </button>
+
+        <!-- Tab 4: Insights -->
+        <button class="nav-btn" id="navBtn-insights" onclick="switchTab('insights')" aria-label="Insights & Radar">
+          <div class="nav-icon-wrap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+              <path d="M18 20V10M12 20V4M6 20v-6"/>
+            </svg>
+          </div>
+          <span class="nav-label">Insights</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- Vanilla JS Engine -->
+  <script>
+    const STORAGE_KEY = 'selfcare_hero_os_production_v2';
+
+    const DEFAULT_STATE = {
+      coins: 165,
+      xp: 460,
+      resetDayActive: false,
+      todayTasks: [
+        { id: 't1', title: 'Deep Work: Architecture Blueprint', category: 'deep-work', scheduledTime: '08:00', durationMinutes: 60, completed: true, inTimeline: true },
+        { id: 't2', title: '15m Active Recovery & Hydration', category: 'buffer', scheduledTime: '09:00', durationMinutes: 15, completed: true, inTimeline: true },
+        { id: 't3', title: 'Calisthenics: Push Day Session', category: 'fitness', scheduledTime: '10:00', durationMinutes: 45, completed: false, inTimeline: true },
+        { id: 't4', title: 'Review Feynman Active Recall Deck', category: 'deep-work', scheduledTime: '14:00', durationMinutes: 30, completed: false, inTimeline: true }
+      ],
+      unscheduledTasks: [
+        { id: 'u1', title: 'Cold Shower & Wim Hof Breathing' },
+        { id: 'u2', title: 'Read 1 Chapter of Antifragile' },
+        { id: 'u3', title: 'Weekly Financial Reconciliation' }
+      ],
+      virtues: {
+        temperance: true, silence: true, order: false, resolution: true,
+        frugality: true, industry: true, sincerity: false, justice: true,
+        moderation: true, cleanliness: true, tranquility: true, chastity: false, humility: false
+      },
+      alarms: [
+        { id: 'a1', label: 'Morning Hydration & Sunlight', times: ['07:00'], intervalDays: 1, enabled: true },
+        { id: 'a2', label: 'Push Routine Notification', times: ['17:30'], intervalDays: 2, enabled: true },
+        { id: 'a3', label: 'Evening Digital Curfew', times: ['21:30'], intervalDays: 1, enabled: true }
+      ]
+    };
+
+    let appState = loadState();
+
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) return JSON.parse(saved);
+      } catch (e) {
+        console.warn('Failed to load state', e);
+      }
+      return JSON.parse(JSON.stringify(DEFAULT_STATE));
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+        updateHeaderStats();
+      } catch (e) {
+        console.warn('Failed to save state', e);
+      }
+    }
+
+    function updateHeaderStats() {
+      document.getElementById('userCoinsVal').innerText = appState.coins;
+      document.getElementById('userXpVal').innerText = appState.xp + ' XP';
+      document.getElementById('unscheduledCount').innerText = appState.unscheduledTasks.length;
+    }
+
+    // Tab Switching
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
+      document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.remove('active'));
+
+      const activeSection = document.getElementById('tab-' + tabId);
+      const activeNavBtn = document.getElementById('navBtn-' + tabId);
+
+      if (activeSection) activeSection.classList.add('active');
+      if (activeNavBtn) activeNavBtn.classList.add('active');
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // Growth Section Toggle (Mind Map Tree vs Lean Body Hub)
+    function switchGrowthSection(sub) {
+      const treeView = document.getElementById('growthTreeSubView');
+      const bodyView = document.getElementById('growthBodySubView');
+      const segTree = document.getElementById('growthSegTree');
+      const segBody = document.getElementById('growthSegBody');
+
+      if (sub === 'tree') {
+        treeView.style.display = 'block';
+        bodyView.style.display = 'none';
+        segTree.classList.add('active');
+        segBody.classList.remove('active');
+      } else {
+        treeView.style.display = 'none';
+        bodyView.style.display = 'block';
+        segTree.classList.remove('active');
+        segBody.classList.add('active');
+      }
+    }
+
+    // Emergency "Reset Day" Mode
+    function toggleResetDayMode() {
+      appState.resetDayActive = !appState.resetDayActive;
+      const btn = document.getElementById('resetDayBtn');
+      if (appState.resetDayActive) {
+        btn.innerText = '🛡️ Reset Day: ON';
+        btn.style.color = '#34D399';
+        btn.style.borderColor = '#34D399';
+        showToast('Reset Day Activated: Baseline hydration, movement & rest shield.');
+      } else {
+        btn.innerText = '🛡️ Reset Day: OFF';
+        btn.style.color = 'var(--amber)';
+        btn.style.borderColor = 'rgba(229,169,60,0.3)';
+        showToast('Reset Day Deactivated: Standard schedule restored.');
+      }
+      saveState();
+    }
+
+    // Brain Dump & Task Breakdown Helper
+    function addBrainDumpTask() {
+      const input = document.getElementById('brainDumpInput');
+      const val = input.value.trim();
+      if (!val) return;
+      appState.unscheduledTasks.unshift({ id: 'u_' + Date.now(), title: val });
+      input.value = '';
+      saveState();
+      renderUnscheduledTasks();
+      showToast('Quick Capture added to Task Pool');
+    }
+
+    function breakdownCurrentBrainDump() {
+      const input = document.getElementById('brainDumpInput');
+      const val = input.value.trim() || 'Focus Project';
+      // Splits into 3 micro steps
+      appState.unscheduledTasks.unshift(
+        { id: 'u_b1_' + Date.now(), title: `${val} (1/3: Outline & Gather Materials, 15m)` },
+        { id: 'u_b2_' + Date.now(), title: `${val} (2/3: Core Deep Focus Block, 15m)` },
+        { id: 'u_b3_' + Date.now(), title: `${val} (3/3: Review & Synthesis, 15m)` }
+      );
+      input.value = '';
+      saveState();
+      renderUnscheduledTasks();
+      toggleTaskPoolDrawer();
+      showToast(`⚡ Split "${val}" into 3x 15m micro-tasks`);
+    }
+
+    // Timeline Rendering
+    function renderTimeline() {
+      const container = document.getElementById('timelineGridContainer');
+      container.innerHTML = '';
+
+      for (let h = 6; h <= 23; h++) {
+        const slotEl = document.createElement('div');
+        slotEl.className = 'timeline-hour-slot';
+
+        const labelEl = document.createElement('div');
+        labelEl.className = 'timeline-time-label';
+        labelEl.innerText = formatTime(h);
+        slotEl.appendChild(labelEl);
+
+        const dropZone = document.createElement('div');
+        dropZone.className = 'timeline-drop-zone';
+
+        const hourStr = String(h).padStart(2, '0');
+        const tasksInSlot = appState.todayTasks.filter(t => t.scheduledTime && t.scheduledTime.startsWith(hourStr));
+
+        tasksInSlot.forEach(task => {
+          const block = document.createElement('div');
+          block.className = `timeline-block ${task.category || 'deep-work'} ${task.completed ? 'completed' : ''}`;
+          block.innerHTML = `
+            <div style="flex: 1;">
+              <div style="display: flex; align-items: center; justify-content: space-between;">
+                <div style="display: flex; align-items: center; gap: 8px;">
+                  <input type="checkbox" ${task.completed ? 'checked' : ''} onchange="toggleTaskComplete('${task.id}')" style="accent-color: var(--sage-primary); width: 16px; height: 16px; cursor: pointer;">
+                  <span style="font-size: 13px; font-weight: 700; ${task.completed ? 'text-decoration: line-through; color: var(--text-muted);' : ''}">${task.title}</span>
+                </div>
+                <span style="font-size: 10px; font-weight: 800; color: var(--amber);">${task.scheduledTime}</span>
+              </div>
+              <div class="duration-slider-wrap">
+                <span>⏱️ Duration:</span>
+                <input type="range" min="15" max="120" step="15" value="${task.durationMinutes}" class="duration-slider" onchange="adjustTaskDuration('${task.id}', this.value)">
+                <span id="durVal-${task.id}">${task.durationMinutes}m</span>
+              </div>
+            </div>
+          `;
+          dropZone.appendChild(block);
+        });
+
+        slotEl.appendChild(dropZone);
+        container.appendChild(slotEl);
+      }
+    }
+
+    function formatTime(hour) {
+      if (hour === 12) return '12:00 PM';
+      if (hour > 12) return `${hour - 12}:00 PM`;
+      return `${hour}:00 AM`;
+    }
+
+    function toggleTaskComplete(id) {
+      const task = appState.todayTasks.find(t => t.id === id);
+      if (task) {
+        task.completed = !task.completed;
+        if (task.completed) {
+          appState.xp += 25;
+          appState.coins += 5;
+          showToast('Completed: ' + task.title + ' (+25 XP, +5 🪙)');
+        }
+        saveState();
+        renderTimeline();
+      }
+    }
+
+    function adjustTaskDuration(id, minutes) {
+      const task = appState.todayTasks.find(t => t.id === id);
+      if (task) {
+        task.durationMinutes = parseInt(minutes, 10);
+        const label = document.getElementById('durVal-' + id);
+        if (label) label.innerText = minutes + 'm';
+        saveState();
+      }
+    }
+
+    function toggleTaskPoolDrawer() {
+      const drawer = document.getElementById('taskPoolDrawer');
+      drawer.style.display = drawer.style.display === 'none' ? 'block' : 'none';
+      renderUnscheduledTasks();
+    }
+
+    function renderUnscheduledTasks() {
+      const list = document.getElementById('unscheduledList');
+      list.innerHTML = '';
+      appState.unscheduledTasks.forEach(task => {
+        const item = document.createElement('div');
+        item.style.cssText = 'background: var(--canvas); border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; display: flex; justify-content: space-between; align-items: center; font-size: 12px;';
+        item.innerHTML = `
+          <span>${task.title}</span>
+          <button class="btn btn-ghost" style="min-height: 28px; padding: 0 8px; font-size: 10px;" onclick="scheduleUnscheduledTask('${task.id}')">Assign ⏳</button>
+        `;
+        list.appendChild(item);
+      });
+      updateHeaderStats();
+    }
+
+    function scheduleUnscheduledTask(id) {
+      const idx = appState.unscheduledTasks.findIndex(u => u.id === id);
+      if (idx !== -1) {
+        const [task] = appState.unscheduledTasks.splice(idx, 1);
+        appState.todayTasks.push({
+          id: 't_' + Date.now(),
+          title: task.title,
+          category: 'deep-work',
+          scheduledTime: '11:00',
+          durationMinutes: 45,
+          completed: false,
+          inTimeline: true
+        });
+        saveState();
+        renderUnscheduledTasks();
+        renderTimeline();
+        showToast('Moved to Timeline at 11:00 AM');
+      }
+    }
+
+    // Body Muscle Inspector
+    function inspectBodyMuscle(name, exercises) {
+      const box = document.getElementById('leanMuscleInspector');
+      document.getElementById('leanMuscleName').innerText = name;
+      document.getElementById('leanMuscleExercises').innerText = 'Calisthenics Targets: ' + exercises;
+      box.style.display = 'block';
+    }
+
+    function renderWeeklyRoutine() {
+      const routines = [
+        { day: 'Monday', focus: 'Push (Pecs, Deltoids, Triceps)', sets: '12 sets' },
+        { day: 'Tuesday', focus: 'Pull (Pull-ups, Lats, Biceps)', sets: '14 sets' },
+        { day: 'Wednesday', focus: 'Legs & Core (Pistols, L-Sit)', sets: '12 sets' },
+        { day: 'Thursday', focus: 'Rest & Somatic Recovery', sets: 'Flow' },
+        { day: 'Friday', focus: 'Full Body Strength & Levers', sets: '15 sets' },
+        { day: 'Saturday', focus: 'Handstand & Balance Skills', sets: 'Skill' },
+        { day: 'Sunday', focus: 'Deep Restoration', sets: 'Rest' }
+      ];
+
+      const container = document.getElementById('weeklyRoutineList');
+      container.innerHTML = '';
+      routines.forEach(r => {
+        const item = document.createElement('div');
+        item.style.cssText = 'background: var(--canvas); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center;';
+        item.innerHTML = `
+          <div>
+            <div style="font-size: 12px; font-weight: 800; color: var(--text-main);">${r.day}</div>
+            <div style="font-size: 11px; color: var(--text-muted);">${r.focus}</div>
+          </div>
+          <span style="font-size: 10px; font-weight: 700; color: var(--teal); background: rgba(6, 182, 212, 0.15); padding: 4px 8px; border-radius: 8px;">${r.sets}</span>
+        `;
+        container.appendChild(item);
+      });
+    }
+
+    function logWorkoutSession() {
+      appState.todayTasks.push({
+        id: 't_w_' + Date.now(),
+        title: 'Calisthenics: Push Session Completed',
+        category: 'fitness',
+        scheduledTime: '16:00',
+        durationMinutes: 45,
+        completed: true,
+        inTimeline: true
+      });
+      appState.xp += 50;
+      appState.coins += 15;
+      saveState();
+      renderTimeline();
+      showToast('Workout Logged & Synced to Timeline (+50 XP, +15 🪙)');
+    }
+
+    function updateSkillLevel(cardId, val) {
+      document.getElementById('skillLvlVal' + cardId).innerText = `Level ${val}/10`;
+      saveState();
+    }
+
+    function openMotivationDrawer(title, why, benefits) {
+      document.getElementById('modalPillarTitle').innerText = title;
+      document.getElementById('modalWhyText').innerText = why;
+      document.getElementById('modalBenefitsText').innerText = benefits;
+      document.getElementById('motivationModal').classList.add('open');
+    }
+
+    function closeMotivationModal() {
+      document.getElementById('motivationModal').classList.remove('open');
+    }
+
+    // Virtues & Active Recall
+    const FRANKLIN_VIRTUES = [
+      { key: 'temperance', name: 'Temperance', desc: 'Eat not to dullness.' },
+      { key: 'silence', name: 'Silence', desc: 'Speak only what may benefit others.' },
+      { key: 'order', name: 'Order', desc: 'Let all things have their places.' },
+      { key: 'resolution', name: 'Resolution', desc: 'Resolve to perform what you ought.' },
+      { key: 'frugality', name: 'Frugality', desc: 'Waste nothing.' },
+      { key: 'industry', name: 'Industry', desc: 'Lose no time; be always employ’d.' },
+      { key: 'sincerity', name: 'Sincerity', desc: 'Use no hurtful deceit.' },
+      { key: 'justice', name: 'Justice', desc: 'Wrong none by doing injuries.' },
+      { key: 'moderation', name: 'Moderation', desc: 'Avoid extremes.' },
+      { key: 'cleanliness', name: 'Cleanliness', desc: 'Tolerate no uncleanliness.' },
+      { key: 'tranquility', name: 'Tranquility', desc: 'Be not disturbed at trifles.' },
+      { key: 'chastity', name: 'Chastity', desc: 'Maintain moral clarity.' },
+      { key: 'humility', name: 'Humility', desc: 'Imitate Socrates.' }
+    ];
+
+    function renderVirtues() {
+      const container = document.getElementById('virtueList');
+      container.innerHTML = '';
+      let count = 0;
+      FRANKLIN_VIRTUES.forEach(v => {
+        const isChecked = appState.virtues[v.key];
+        if (isChecked) count++;
+        const item = document.createElement('div');
+        item.style.cssText = `background: var(--canvas); border: 1px solid ${isChecked ? 'rgba(52, 211, 153, 0.4)' : 'var(--border)'}; border-radius: 10px; padding: 8px 10px; display: flex; align-items: center; gap: 8px; cursor: pointer;`;
+        item.onclick = () => toggleVirtue(v.key);
+        item.innerHTML = `
+          <input type="checkbox" ${isChecked ? 'checked' : ''} style="accent-color: var(--amber); width: 15px; height: 15px;">
+          <div style="font-size: 11px; font-weight: 800; ${isChecked ? 'color: var(--amber);' : 'color: var(--text-muted);'}">${v.name}</div>
+        `;
+        container.appendChild(item);
+      });
+      document.getElementById('virtuesScore').innerText = `${count}/13 Upheld`;
+    }
+
+    function toggleVirtue(k) {
+      appState.virtues[k] = !appState.virtues[k];
+      if (appState.virtues[k]) appState.xp += 10;
+      saveState();
+      renderVirtues();
+    }
+
+    const recallPrompts = [
+      'Why should I learn this?',
+      'What did I master today?',
+      'How do I apply this in real life?'
+    ];
+
+    function switchRecallTab(idx) {
+      document.getElementById('recallQuestionDisplay').innerText = recallPrompts[idx] || 'Custom Reflection Question';
+    }
+
+    function addCustomRecallQuestion() {
+      const q = prompt('Enter custom active recall prompt:');
+      if (q) {
+        recallPrompts.push(q);
+        const tabsRow = document.getElementById('recallTabsRow');
+        const btn = document.createElement('button');
+        btn.className = 'segmented-btn';
+        btn.innerText = q;
+        btn.onclick = () => switchRecallTab(recallPrompts.length - 1);
+        tabsRow.appendChild(btn);
+        switchRecallTab(recallPrompts.length - 1);
+      }
+    }
+
+    function saveRecallNote(rating) {
+      const text = document.getElementById('recallAnswerArea').value.trim();
+      if (!text) {
+        showToast('Please type a reflection before saving');
+        return;
+      }
+      appState.xp += (rating === 'mastered' ? 30 : 15);
+      saveState();
+      document.getElementById('recallAnswerArea').value = '';
+      showToast(`Saved reflection: ${rating.toUpperCase()} (+XP)`);
+    }
+
+    function saveJournalEntry() {
+      const text = document.getElementById('eveningJournalText').value.trim();
+      if (!text) return;
+      appState.xp += 20;
+      saveState();
+      document.getElementById('eveningJournalText').value = '';
+      showToast('Journal Entry Recorded! (+20 XP)');
+    }
+
+    function render28DayMatrix() {
+      const grid = document.getElementById('matrix28Grid');
+      grid.innerHTML = '';
+      for (let i = 28; i >= 1; i--) {
+        const cell = document.createElement('div');
+        cell.className = 'heatmap-day-cell';
+        cell.innerText = i;
+        const intensity = (i * 7) % 10;
+        if (intensity > 6) {
+          cell.style.background = 'var(--emerald)';
+          cell.style.color = '#121413';
+        } else if (intensity > 3) {
+          cell.style.background = 'var(--teal)';
+          cell.style.color = '#121413';
+        } else if (intensity > 1) {
+          cell.style.background = 'var(--sage-dark)';
+          cell.style.color = '#FFF';
+        }
+        grid.appendChild(cell);
+      }
+    }
+
+    function renderAlarms() {
+      const container = document.getElementById('alarmsList');
+      container.innerHTML = '';
+      appState.alarms.forEach(a => {
+        const item = document.createElement('div');
+        item.style.cssText = 'background: var(--canvas); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center;';
+        item.innerHTML = `
+          <div>
+            <div style="font-size: 13px; font-weight: 800;">${a.label}</div>
+            <div style="font-size: 10px; color: var(--text-muted);">${a.times.join(', ')} • Every ${a.intervalDays} day(s)</div>
+          </div>
+          <input type="checkbox" ${a.enabled ? 'checked' : ''} onchange="toggleAlarm('${a.id}')" style="accent-color: var(--amber); width: 18px; height: 18px; cursor: pointer;">
+        `;
+        container.appendChild(item);
+      });
+    }
+
+    function toggleAlarm(id) {
+      const al = appState.alarms.find(a => a.id === id);
+      if (al) {
+        al.enabled = !al.enabled;
+        saveState();
+        showToast(`Alarm ${al.enabled ? 'Active' : 'Muted'}`);
+      }
+    }
+
+    function openNewAlarmPrompt() {
+      const label = prompt('Alarm Label (e.g. Movement Break):');
+      const time = prompt('Alert Time (HH:MM e.g. 15:00):');
+      if (label && time) {
+        appState.alarms.push({ id: 'a_' + Date.now(), label, times: [time], intervalDays: 1, enabled: true });
+        saveState();
+        renderAlarms();
+        showToast('Alarm added');
+      }
+    }
+
+    function exportDataBackup() {
+      const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(appState, null, 2));
+      const downloadAnchor = document.createElement('a');
+      downloadAnchor.setAttribute("href", dataStr);
+      downloadAnchor.setAttribute("download", `selfcare_hero_backup_${new Date().toISOString().slice(0,10)}.json`);
+      document.body.appendChild(downloadAnchor);
+      downloadAnchor.click();
+      downloadAnchor.remove();
+      showToast('Exported JSON Backup');
+    }
+
+    function triggerImportFileInput() {
+      document.getElementById('importFileInput').click();
+    }
+
+    function handleImportFile(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          appState = JSON.parse(e.target.result);
+          saveState();
+          initApp();
+          showToast('Backup restored successfully!');
+        } catch (err) {
+          showToast('Failed to parse backup');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function openActionSheet() {
+      document.getElementById('actionSheetModal').classList.add('open');
+    }
+
+    function closeActionSheet() {
+      document.getElementById('actionSheetModal').classList.remove('open');
+    }
+
+    function quickAction(action) {
+      closeActionSheet();
+      if (action === 'workout') {
+        switchTab('growth');
+        switchGrowthSection('body');
+        logWorkoutSession();
+      } else if (action === 'timeblock') {
+        switchTab('today');
+        const title = prompt('New Time Block Title:');
+        if (title) {
+          appState.todayTasks.push({
+            id: 't_' + Date.now(),
+            title,
+            category: 'deep-work',
+            scheduledTime: '13:00',
+            durationMinutes: 45,
+            completed: false,
+            inTimeline: true
+          });
+          saveState();
+          renderTimeline();
+          showToast('Scheduled on Timeline');
+        }
+      } else if (action === 'journal') {
+        switchTab('reflect');
+        document.getElementById('eveningJournalText').focus();
+      } else if (action === 'friction') {
+        openFrictionModal();
+      }
+    }
+
+    let frictionTimer = null;
+    let frictionSecondsLeft = 30;
+
+    function openFrictionModal() {
+      frictionSecondsLeft = 30;
+      document.getElementById('frictionSeconds').innerText = frictionSecondsLeft;
+      document.getElementById('frictionCircleFill').style.strokeDashoffset = '0';
+      document.getElementById('frictionSurfedBtn').disabled = true;
+      document.getElementById('frictionGateModal').classList.add('open');
+
+      if (frictionTimer) clearInterval(frictionTimer);
+      frictionTimer = setInterval(() => {
+        frictionSecondsLeft--;
+        document.getElementById('frictionSeconds').innerText = frictionSecondsLeft;
+        const offset = 314 - (314 * (30 - frictionSecondsLeft) / 30);
+        document.getElementById('frictionCircleFill').style.strokeDashoffset = offset;
+        if (frictionSecondsLeft <= 0) {
+          clearInterval(frictionTimer);
+          document.getElementById('frictionSurfedBtn').disabled = false;
+        }
+      }, 1000);
+    }
+
+    function closeFrictionModal() {
+      if (frictionTimer) clearInterval(frictionTimer);
+      document.getElementById('frictionGateModal').classList.remove('open');
+    }
+
+    function completeFrictionSurf() {
+      closeFrictionModal();
+      appState.coins += 10;
+      appState.xp += 30;
+      saveState();
+      showToast('Urge Surfed! +10 🪙 and +30 XP awarded');
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('globalToast');
+      document.getElementById('toastText').innerText = msg;
+      toast.classList.add('show');
+      setTimeout(() => { toast.classList.remove('show'); }, 2400);
+    }
+
+    function initApp() {
+      updateHeaderStats();
+      renderTimeline();
+      renderWeeklyRoutine();
+      renderVirtues();
+      render28DayMatrix();
+      renderAlarms();
+      const options = { weekday: 'long', month: 'short', day: 'numeric' };
+      document.getElementById('currentDateSubtitle').innerText = new Date().toLocaleDateString(undefined, options);
+    }
+
+    window.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>

@@ -369,5 +369,75 @@ describe('LOW-RESOURCE NATIVE KOTLIN PARITY, SECURITY & CONTRACT AUDIT', () => {
     assert.ok(relationTests.includes('deleteNodeSubtreeAndCascade'), 'Missing subtree cascade test');
     assert.ok(relationTests.includes('convertExplorationToGoalIdempotent'), 'Missing idempotent exploration conversion test');
   });
+
+  test('Room DAO, cipher guard, EcosystemCascade Models contract, atomic ViewModel ripples, and >=48dp hitboxes hold', () => {
+    const daoSrc = readText('native/app/src/main/java/com/selfcarehero/nativeapp/data/SanctuaryDao.kt');
+    assert.equal(
+      /if\s*\(\s*ecosystemFeed\.isNotEmpty\(\)\s*\)\s*clearEcosystemFeed\(\)/.test(daoSrc),
+      false,
+      'SanctuaryDao.replaceAllAtomically must clearEcosystemFeed unconditionally'
+    );
+    assert.ok(/\bclearEcosystemFeed\(\)/.test(daoSrc), 'SanctuaryDao must call clearEcosystemFeed()');
+
+    const repoSrc = readText('native/app/src/main/java/com/selfcarehero/nativeapp/data/SanctuaryRepository.kt');
+    assert.ok(
+      repoSrc.includes('startsWith("enc_v1:")'),
+      'SanctuaryRepository.loadEncryptedCompanionStore must not return raw enc_v1 ciphertext on decrypt failure'
+    );
+
+    const ecoSrc = readText('native/app/src/main/java/com/selfcarehero/nativeapp/domain/EcosystemCascadeAndUndoEngine.kt');
+    const xpSrc = readText('native/app/src/main/java/com/selfcarehero/nativeapp/domain/XpAndStreakEngine.kt');
+    const testSynergySrc = readText('native/app/src/test/java/com/selfcarehero/nativeapp/WholeAppSynergyAndOverhaulTest.kt');
+    for (const staleSym of [
+      '.completedDate',
+      'm.completed',
+      'CompoundingDataPoint',
+      '.linkedEntityId',
+      '.domainId',
+      '.history',
+      '?.prompt',
+      'minimumStepDescription',
+      'standardStepDescription',
+      'it.status == "completed"',
+    ]) {
+      assert.equal(ecoSrc.includes(staleSym), false, `EcosystemCascadeAndUndoEngine references stale field ${staleSym}`);
+    }
+    assert.equal(
+      /minimumStepDescription|standardStepDescription/.test(testSynergySrc),
+      false,
+      'WholeAppSynergyAndOverhaulTest must use minimumTitle/standardTitle'
+    );
+    assert.ok(xpSrc.includes('fun recordHabitDelta('), 'XpAndStreakEngine must define recordHabitDelta');
+
+    const vm = readText('native/app/src/main/java/com/selfcarehero/nativeapp/ui/SanctuaryViewModel.kt');
+    assert.ok(vm.includes('private fun updateStateWithRipple('), 'SanctuaryViewModel must centralize atomic mutex ripples via updateStateWithRipple');
+    assert.equal(
+      /EcosystemCascadeAndUndoEngine\.\w+\(\s*state\s*=\s*appState\.value/.test(vm),
+      false,
+      'SanctuaryViewModel must not compute cascades on stale appState.value outside updateState mutex'
+    );
+
+    const mainSrc = readText('native/app/src/main/java/com/selfcarehero/nativeapp/MainActivity.kt');
+    for (const hubKey of ['"workout"', '"reading"', '"roadmap"', '"system"', '"wellbeing"', '"impact"', '"breath"', '"recall"']) {
+      assert.ok(mainSrc.includes(hubKey), `MainActivity EcosystemFeedModal routing missing ${hubKey}`);
+    }
+
+    const feedSheetSrc = readText('native/app/src/main/java/com/selfcarehero/nativeapp/ui/components/EcosystemFeedSheet.kt');
+    assert.ok(feedSheetSrc.includes('"breath" to "Breath"'), 'EcosystemFeedSheet missing Breath filter chip');
+    assert.equal(/heightIn\(min\s*=\s*(?:36|44)\.dp\)/.test(feedSheetSrc), false, 'EcosystemFeedSheet buttons must be >=48dp');
+
+    const themePanelSrc = readText('native/app/src/main/java/com/selfcarehero/nativeapp/ui/components/ThemeAndSafeguardsPanels.kt');
+    assert.ok(themePanelSrc.includes('import androidx.compose.foundation.layout.sizeIn'), 'ThemeAndSafeguardsPanels must import sizeIn');
+
+    for (const uiRel of walkFiles('native/app/src/main/java/com/selfcarehero/nativeapp/ui', '.kt')) {
+      const uiSrc = readText(uiRel);
+      if (/\bsizeIn\s*\(/.test(uiSrc)) {
+        assert.ok(uiSrc.includes('import androidx.compose.foundation.layout.sizeIn'), `${uiRel} uses sizeIn without import`);
+      }
+      if (/\bheightIn\s*\(/.test(uiSrc)) {
+        assert.ok(uiSrc.includes('import androidx.compose.foundation.layout.heightIn'), `${uiRel} uses heightIn without import`);
+      }
+    }
+  });
 });
 

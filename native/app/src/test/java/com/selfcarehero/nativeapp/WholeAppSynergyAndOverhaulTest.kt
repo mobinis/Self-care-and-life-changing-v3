@@ -371,7 +371,7 @@ class WholeAppSynergyAndOverhaulTest {
         assertTrue(focusCascade.nextState.ecosystemFeed.orEmpty().any { it.sourceHub == "focus" })
 
         // 4. Low-energy day adaptation
-        val tb1 = TimeBlockTask(id = "b1", title = "Light reading", date = today, category = "study", scheduledTime = "14:00", minimumStepDescription = "Read 1 page", standardStepDescription = "Read 20 pages", completed = false)
+        val tb1 = TimeBlockTask(id = "b1", title = "Light reading", date = today, category = "study", scheduledTime = "14:00", minimumTitle = "Read 1 page", standardTitle = "Read 20 pages", completed = false)
         val tb2 = TimeBlockTask(id = "b2", title = "Heavy gym", date = today, category = "body", scheduledTime = "16:00", completed = true)
         val stateWithBlocks = initial.copy(timeBlocks = listOf(tb1, tb2))
         val adapted = EcosystemCascadeAndUndoEngine.applyLowEnergyDayAdaptation(
@@ -383,5 +383,43 @@ class WholeAppSynergyAndOverhaulTest {
         assertTrue(adapted.mvdModeEnabled == true)
         val adaptedB1 = adapted.timeBlocks.orEmpty().first { it.id == "b1" }
         assertEquals("Read 1 page", adaptedB1.title)
+        val restored = EcosystemCascadeAndUndoEngine.applyLowEnergyDayAdaptation(
+            state = adapted,
+            enableLowEnergy = false,
+            nowMs = nowMs + 2500,
+            todayStr = today
+        )
+        assertEquals("Read 20 pages", restored.timeBlocks.orEmpty().first { it.id == "b1" }.title)
+    }
+
+    @Test
+    fun habitDeltaBreathRecallAndEveningDigestWorkCleanlyWithModels() {
+        val today = "2026-12-14"
+        val nowMs = 1_770_000_000_000L
+        val habitNode = NodeItem(id = "h_water", p = "root", n = "Hydrate", k = "count", g = 4)
+        val base = AppState(
+            nodes = listOf(habitNode),
+            roadmapSteps = listOf(
+                RoadmapStep(id = "rs_done", goalId = "g1", title = "Finish outline", isCompleted = true, updatedAt = nowMs)
+            )
+        )
+
+        val plusTwo = EcosystemCascadeAndUndoEngine.applyHabitDeltaCascade(base, "h_water", delta = 2, nowMs = nowMs, todayStr = today)
+        assertEquals(2, plusTwo.nextState.ev.filter { it.n == "h_water" && it.d == today }.sumOf { it.c })
+        assertTrue(plusTwo.ripple.xpDelta >= 10)
+
+        val minusOne = EcosystemCascadeAndUndoEngine.applyHabitDeltaCascade(plusTwo.nextState, "h_water", delta = -1, nowMs = nowMs + 100, todayStr = today)
+        assertEquals(1, minusOne.nextState.ev.filter { it.n == "h_water" && it.d == today }.sumOf { it.c })
+
+        val breath = EcosystemCascadeAndUndoEngine.applyBreathPacerCascade(minusOne.nextState, cycleCount = 1, xpReward = 10, nowMs = nowMs + 200, todayStr = today)
+        assertEquals("breath", breath.ripple.sourceHub)
+        assertTrue(breath.nextState.ev.any { it.n == "breath_pacer" && it.x == 10 })
+
+        val recall = EcosystemCascadeAndUndoEngine.applyRecallReviewedCascade(breath.nextState, topicId = "missing_id", score = 5, topicTitleOverride = "Chunking", nowMs = nowMs + 300, todayStr = today)
+        assertEquals("recall", recall.ripple.sourceHub)
+        assertTrue(recall.ripple.summary.contains("Chunking"))
+
+        val digest = EcosystemCascadeAndUndoEngine.buildEveningReflectionDigest(recall.nextState, todayStr = today)
+        assertTrue(digest.contains("Today's Ecosystem Highlights ($today)"))
     }
 }

@@ -663,18 +663,69 @@ private fun SanctuaryAppRoot(
                 onUndoRipple = { rippleId -> viewModel.undoEcosystemRipple(rippleId) },
                 onNavigateToHub = { hubName ->
                     viewModel.setEcosystemFeedOpen(false)
-                    val hub = GrowthHub.entries.firstOrNull { it.name.equals(hubName, ignoreCase = true) || it.id.equals(hubName, ignoreCase = true) }
-                    if (hub != null) {
-                        viewModel.selectGrowthHub(hub)
-                        navigateTo(SanctuaryRoute.GROWTH, hub)
-                    } else if (hubName.equals("today", ignoreCase = true)) {
-                        navigateTo(SanctuaryRoute.TODAY)
-                    } else if (hubName.equals("time_block", ignoreCase = true) || hubName.equals("timeblocking", ignoreCase = true)) {
-                        navigateTo(SanctuaryRoute.TIME_BLOCK)
-                    } else if (hubName.equals("reflect", ignoreCase = true)) {
-                        navigateTo(SanctuaryRoute.REFLECT)
-                    } else if (hubName.equals("insights", ignoreCase = true)) {
-                        navigateTo(SanctuaryRoute.INSIGHTS)
+                    when (hubName.lowercase()) {
+                        "workout", "body" -> {
+                            viewModel.selectGrowthHub(GrowthHub.BODY)
+                            navigateTo(SanctuaryRoute.GROWTH, GrowthHub.BODY)
+                        }
+                        "reading", "library", "study" -> {
+                            viewModel.selectGrowthHub(GrowthHub.LIBRARY)
+                            navigateTo(SanctuaryRoute.GROWTH, GrowthHub.LIBRARY)
+                        }
+                        "roadmap" -> {
+                            viewModel.selectGrowthHub(GrowthHub.ROADMAP)
+                            navigateTo(SanctuaryRoute.GROWTH, GrowthHub.ROADMAP)
+                        }
+                        "system", "systems" -> {
+                            viewModel.selectGrowthHub(GrowthHub.SYSTEMS)
+                            navigateTo(SanctuaryRoute.GROWTH, GrowthHub.SYSTEMS)
+                        }
+                        "recall" -> {
+                            viewModel.selectGrowthHub(GrowthHub.RECALL)
+                            navigateTo(SanctuaryRoute.GROWTH, GrowthHub.RECALL)
+                        }
+                        "compounding" -> {
+                            viewModel.selectGrowthHub(GrowthHub.COMPOUNDING)
+                            navigateTo(SanctuaryRoute.GROWTH, GrowthHub.COMPOUNDING)
+                        }
+                        "targets", "lab", "progression" -> {
+                            viewModel.openProgressionLabTab("targets")
+                            navigateTo(SanctuaryRoute.GROWTH, GrowthHub.LAB)
+                        }
+                        "wellbeing", "digital" -> {
+                            viewModel.openProgressionLabTab("digital")
+                            navigateTo(SanctuaryRoute.GROWTH, GrowthHub.LAB)
+                        }
+                        "impact", "relationship", "relationships" -> {
+                            viewModel.openProgressionLabTab("impact")
+                            navigateTo(SanctuaryRoute.GROWTH, GrowthHub.LAB)
+                        }
+                        "focus", "time_block", "time_blocking", "timeblocking" -> {
+                            navigateTo(SanctuaryRoute.TIME_BLOCK)
+                        }
+                        "habit", "habits", "today" -> {
+                            navigateTo(SanctuaryRoute.TODAY)
+                        }
+                        "breath", "urge" -> {
+                            viewModel.setBreathPacerOpen(true)
+                        }
+                        "reflect" -> {
+                            navigateTo(SanctuaryRoute.REFLECT)
+                        }
+                        "insights" -> {
+                            navigateTo(SanctuaryRoute.INSIGHTS)
+                        }
+                        else -> {
+                            val hub = GrowthHub.entries.firstOrNull {
+                                it.name.equals(hubName, ignoreCase = true) || it.id.equals(hubName, ignoreCase = true)
+                            }
+                            if (hub != null) {
+                                viewModel.selectGrowthHub(hub)
+                                navigateTo(SanctuaryRoute.GROWTH, hub)
+                            } else {
+                                navigateTo(SanctuaryRoute.TODAY)
+                            }
+                        }
                     }
                 }
             )
@@ -689,93 +740,117 @@ private fun SanctuaryAppRoot(
                     shape = RoundedCornerShape(style.cardCorner),
                     color = style.surfaceRaised,
                     border = BorderStroke(1.dp, style.lineStrong),
-                    tonalElevation = 0.dp
+                    tonalElevation = 0.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 640.dp)
+                        .imePadding()
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .imePadding()
-                            .verticalScroll(rememberScrollState())
-                            .padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Text("SAF Backup & Restore", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = style.text)
-                        Text(
-                            "Export encrypted .scb ZIP archives (AES-256-GCM + 600k PBKDF2) or portable JSON (v20–v25).",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = style.text2
-                        )
-                        OutlinedTextField(
-                            value = hubPassphrase,
-                            onValueChange = { hubPassphrase = it },
-                            label = { Text("Passphrase (min 6 chars for .scb)") },
-                            visualTransformation = PasswordVisualTransformation(),
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            CairnPrimaryButton(
-                                onClick = {
-                                    createEncryptedBackupLauncher.launch("cairn-backup-${DateTimeUtils.todayStr()}.scb")
-                                },
-                                enabled = hubPassphrase.length >= 6,
-                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                            ) { Text("Export .scb") }
-                            CairnSecondaryButton(
-                                onClick = {
-                                    openEncryptedBackupLauncher.launch(arrayOf("application/octet-stream", "*/*"))
-                                },
-                                enabled = hubPassphrase.isNotEmpty(),
-                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                            ) { Text("Import .scb") }
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 18.dp, vertical = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text("SAF Backup & Restore", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = style.text)
+                            Text(
+                                "Export encrypted .scb ZIP archives (AES-256-GCM + 600k PBKDF2) or portable JSON (v20–v25).",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = style.text2
+                            )
                         }
                         HorizontalDivider(color = style.line)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            CairnSecondaryButton(
-                                onClick = {
-                                    createBackupLauncher.launch("cairn-backup-${DateTimeUtils.todayStr()}.json")
-                                },
-                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                            ) { Text("Export JSON") }
-                            CairnSecondaryButton(
-                                onClick = {
-                                    openBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
-                                },
-                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                            ) { Text("Import JSON") }
-                        }
-                        if (preImportRestoreMs != null) {
-                            CairnSecondaryButton(
-                                onClick = { viewModel.restoreLastPreImportSnapshot() },
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                            ) { Text("Restore Pre-Import Snapshot") }
-                        }
-                        if (preview != null) {
-                            val p = preview!!
-                            Surface(
-                                shape = RoundedCornerShape(style.controlCorner),
-                                color = style.surfaceSunken,
-                                border = BorderStroke(1.dp, style.line),
-                                tonalElevation = 0.dp
-                            ) {
-                                Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    if (!p.valid) {
-                                        Text("Invalid backup: ${p.error}", color = style.danger, style = MaterialTheme.typography.bodySmall)
-                                    } else {
-                                        Text("Ready: ${p.sourceFormat}", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall, color = style.text)
-                                        p.inventoryDiff.take(4).forEach { diff ->
-                                            Text("${diff.label}: ${diff.current} -> ${diff.incoming}", style = MaterialTheme.typography.labelSmall, color = style.text2)
-                                        }
-                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            CairnPrimaryButton(onClick = { viewModel.commitPendingImport() }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Commit") }
-                                            CairnSecondaryButton(onClick = { viewModel.dismissPendingImport() }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Cancel") }
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f, fill = false)
+                                .verticalScroll(rememberScrollState())
+                                .padding(horizontal = 18.dp, vertical = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            OutlinedTextField(
+                                value = hubPassphrase,
+                                onValueChange = { hubPassphrase = it },
+                                label = { Text("Passphrase (min 6 chars for .scb)") },
+                                visualTransformation = PasswordVisualTransformation(),
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                CairnPrimaryButton(
+                                    onClick = {
+                                        createEncryptedBackupLauncher.launch("cairn-backup-${DateTimeUtils.todayStr()}.scb")
+                                    },
+                                    enabled = hubPassphrase.length >= 6,
+                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                ) { Text("Export .scb") }
+                                CairnSecondaryButton(
+                                    onClick = {
+                                        openEncryptedBackupLauncher.launch(arrayOf("application/octet-stream", "*/*"))
+                                    },
+                                    enabled = hubPassphrase.isNotEmpty(),
+                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                ) { Text("Import .scb") }
+                            }
+                            HorizontalDivider(color = style.line)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                CairnSecondaryButton(
+                                    onClick = {
+                                        createBackupLauncher.launch("cairn-backup-${DateTimeUtils.todayStr()}.json")
+                                    },
+                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                ) { Text("Export JSON") }
+                                CairnSecondaryButton(
+                                    onClick = {
+                                        openBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+                                    },
+                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                ) { Text("Import JSON") }
+                            }
+                            if (preImportRestoreMs != null) {
+                                CairnSecondaryButton(
+                                    onClick = { viewModel.restoreLastPreImportSnapshot() },
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                ) { Text("Restore Pre-Import Snapshot") }
+                            }
+                            if (preview != null) {
+                                val p = preview!!
+                                Surface(
+                                    shape = RoundedCornerShape(style.controlCorner),
+                                    color = style.surfaceSunken,
+                                    border = BorderStroke(1.dp, style.line),
+                                    tonalElevation = 0.dp
+                                ) {
+                                    Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        if (!p.valid) {
+                                            Text("Invalid backup: ${p.error}", color = style.danger, style = MaterialTheme.typography.bodySmall)
+                                        } else {
+                                            Text("Ready: ${p.sourceFormat}", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall, color = style.text)
+                                            p.inventoryDiff.take(4).forEach { diff ->
+                                                Text("${diff.label}: ${diff.current} -> ${diff.incoming}", style = MaterialTheme.typography.labelSmall, color = style.text2)
+                                            }
+                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                CairnPrimaryButton(onClick = { viewModel.commitPendingImport() }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Commit") }
+                                                CairnSecondaryButton(onClick = { viewModel.dismissPendingImport() }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Cancel") }
+                                            }
                                         }
                                     }
                                 }
                             }
                         }
-                        CairnSecondaryButton(onClick = { viewModel.setBackupHubOpen(false) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                            Text("Close")
+                        HorizontalDivider(color = style.line)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 18.dp, vertical = 12.dp)
+                        ) {
+                            CairnSecondaryButton(
+                                onClick = { viewModel.setBackupHubOpen(false) },
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            ) {
+                                Text("Close")
+                            }
                         }
                     }
                 }

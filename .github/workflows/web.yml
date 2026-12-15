@@ -5,36 +5,54 @@ on:
   push:
     branches:
       - main
+      - master
     paths-ignore:
-      - "native/**"
       - "docs/**"
   pull_request:
     paths-ignore:
-      - "native/**"
       - "docs/**"
 
 jobs:
   verify-web:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Node.js 20
+      - name: Set up Node.js 22
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
-          cache: "npm"
+          node-version: "22"
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Set up Bun (matches bun.lock)
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies cleanly from bun.lock
+        run: |
+          bun install --frozen-lockfile
+          npm install --no-save --no-package-lock tsx
 
       - name: Verify Protected Alarm & Native Checksums
         run: npm run verify:alarm-lock
 
-      - name: Run Unit & Invariant Tests
-        run: npm test
+      - name: Start local status server & run Unit, Parity & Reality Audit Tests
+        run: |
+          set -euo pipefail
+          node server.js >/tmp/cairn-ci-server.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill $SERVER_PID 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:3000/api/apk-status >/dev/null; then
+              break
+            fi
+            sleep 0.5
+          done
+          curl -sf http://localhost:3000/api/apk-status >/dev/null
+          npm test
 
       - name: TypeScript Typecheck
         run: npm run lint

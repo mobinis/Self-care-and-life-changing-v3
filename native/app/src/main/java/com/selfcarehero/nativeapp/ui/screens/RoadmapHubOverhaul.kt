@@ -1101,7 +1101,7 @@ private fun RoadmapTimelineCalendarCard(
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     week.forEach { d ->
                         if (d == null) {
-                            Spacer(Modifier.weight(1f).height(40.dp))
+                            Spacer(Modifier.weight(1f).height(48.dp))
                         } else {
                             val dStr = ym.atDay(d).toString()
                             val hasMilestone = dStr in scheduledDates
@@ -1109,7 +1109,7 @@ private fun RoadmapTimelineCalendarCard(
                             Surface(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(40.dp)
+                                    .heightIn(min = 48.dp)
                                     .clip(RoundedCornerShape(style.smallCorner))
                                     .clickable { selectedCalendarDate = if (isSelected) null else dStr }
                                     .semantics {
@@ -1147,7 +1147,7 @@ private fun RoadmapTimelineCalendarCard(
                             }
                         }
                     }
-                    repeat(7 - week.size) { Spacer(Modifier.weight(1f).height(40.dp)) }
+                    repeat(7 - week.size) { Spacer(Modifier.weight(1f).height(48.dp)) }
                 }
             }
         }

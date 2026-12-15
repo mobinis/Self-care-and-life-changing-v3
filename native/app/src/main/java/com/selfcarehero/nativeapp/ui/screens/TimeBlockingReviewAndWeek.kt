@@ -1894,10 +1894,9 @@ fun TimeBlockingReviewTabSection(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(24.dp)
-                        .clip(RoundedCornerShape(style.smallCorner))
+                        .heightIn(min = 48.dp)
                 ) {
-                    allocationSegments.forEach { seg ->
+                    allocationSegments.forEachIndexed { idx, seg ->
                         val segColor = when (seg.kind) {
                             "sleep" -> style.lineStrong
                             "free" -> style.surfaceSunken
@@ -1906,10 +1905,25 @@ fun TimeBlockingReviewTabSection(
                         Box(
                             modifier = Modifier
                                 .weight(max(1, seg.minutes).toFloat())
-                                .height(24.dp)
-                                .background(segColor)
-                                .clickable { selectedSegment = seg }
-                        )
+                                .heightIn(min = 48.dp)
+                                .clickable { selectedSegment = seg },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(26.dp)
+                                    .clip(
+                                        RoundedCornerShape(
+                                            topStart = if (idx == 0) style.smallCorner else 0.dp,
+                                            bottomStart = if (idx == 0) style.smallCorner else 0.dp,
+                                            topEnd = if (idx == allocationSegments.lastIndex) style.smallCorner else 0.dp,
+                                            bottomEnd = if (idx == allocationSegments.lastIndex) style.smallCorner else 0.dp
+                                        )
+                                    )
+                                    .background(segColor)
+                            )
+                        }
                     }
                 }
                 if (approxLogs.isNotEmpty()) {
@@ -2306,7 +2320,7 @@ fun TimeBlockingWeekTabSection(
                             Surface(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(34.dp)
+                                    .heightIn(min = 48.dp)
                                     .clip(RoundedCornerShape(style.smallCorner))
                                     .clickable { inspectedCellDate = cell.date },
                                 shape = RoundedCornerShape(style.smallCorner),

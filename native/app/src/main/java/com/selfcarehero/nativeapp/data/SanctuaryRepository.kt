@@ -265,7 +265,7 @@ class SanctuaryRepository(
         return try {
             atRestCipher.decrypt(entity.payloadJson)
         } catch (_: Exception) {
-            entity.payloadJson
+            if (entity.payloadJson.startsWith("enc_v1:")) null else entity.payloadJson
         }
     }
 

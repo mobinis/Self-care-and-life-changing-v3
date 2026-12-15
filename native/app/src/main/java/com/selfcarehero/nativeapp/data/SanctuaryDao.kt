@@ -262,7 +262,7 @@ interface SanctuaryDao {
         clearJournalEntries()
         clearFrictionLogs()
         if (companionStores.isNotEmpty()) clearCompanionStores()
-        if (ecosystemFeed.isNotEmpty()) clearEcosystemFeed()
+        clearEcosystemFeed()
 
         upsertVault(vault)
         if (nodes.isNotEmpty()) insertNodes(nodes)

@@ -2010,7 +2010,7 @@ private fun LibraryBooksAndVideosHubSection(
                                         }
                                         IconButton(
                                             onClick = { viewModel.removeBookChapter(book.id, ch.id) },
-                                            modifier = Modifier.sizeIn(minWidth = 44.dp, minHeight = 44.dp)
+                                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                                         ) {
                                             Icon(
                                                 CairnIcons.Trash2,
@@ -2513,7 +2513,7 @@ private fun LibraryBooksAndVideosHubSection(
                                     }
                                     IconButton(
                                         onClick = { draftChapters = draftChapters.filterNot { it.id == ch.id } },
-                                        modifier = Modifier.sizeIn(minWidth = 40.dp, minHeight = 40.dp)
+                                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                                     ) {
                                         Icon(CairnIcons.Trash2, contentDescription = "Remove ${ch.title}", tint = style.danger, modifier = Modifier.size(16.dp))
                                     }
@@ -2806,7 +2806,7 @@ private fun ExplorationsHubSection(
                         ) {
                             Column(modifier = Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Row(
-                                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable {
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable {
                                         val nextQs = item.researchQuestions.map {
                                             if (it.id == rq.id) it.copy(resolved = !it.resolved) else it
                                         }
@@ -2896,7 +2896,7 @@ private fun ExplorationsHubSection(
                     Text("SUBTASKS ($subtaskDoneCount/${item.subtasks.size})", style = CairnSectionKicker, color = style.text2)
                     item.subtasks.forEach { st ->
                         Row(
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable {
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable {
                                 val nextSubs = item.subtasks.map {
                                     if (it.id == st.id) it.copy(completed = !it.completed) else it
                                 }

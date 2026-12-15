@@ -50,11 +50,41 @@ object EcosystemCascadeAndUndoEngine {
     ): CascadeResult {
         val habitNode = state.nodes.firstOrNull { it.id == habitId }
         val habitName = habitNode?.n ?: "Habit"
-        val stateAfterHabit = XpAndStreakEngine.toggleHabit(state, habitId, customXp = customXp)
+        val wasDoneBefore = state.ev.any { it.n == habitId && it.d == todayStr }
+        val stateAfterHabit = XpAndStreakEngine.toggleHabit(
+            state = state,
+            habitId = habitId,
+            customXp = customXp,
+            todayStr = todayStr,
+            nowMs = nowMs
+        )
 
         val affected = mutableListOf("habits")
         var bonusXp = 0
         var bonusCoins = 0
+
+        if (wasDoneBefore) {
+            val rippleId = "rip_${nowMs}_${habitId.take(8)}"
+            val ripple = EcosystemRippleEvent(
+                id = rippleId,
+                dateStr = todayStr,
+                timestampMs = nowMs,
+                sourceHub = "habit",
+                actionTitle = "Habit: $habitName",
+                summary = "Unchecked '$habitName' for today",
+                affectedHubs = affected,
+                xpDelta = 0,
+                coinsDelta = 0,
+                isUndone = false,
+                metadata = mapOf("habitId" to habitId, "unchecked" to "true")
+            )
+            return CascadeResult(
+                nextState = stateAfterHabit.copy(
+                    ecosystemFeed = listOf(ripple) + (stateAfterHabit.ecosystemFeed.orEmpty()).take(99)
+                ),
+                ripple = ripple
+            )
+        }
 
         // Cascade to Measurable Targets linked to this habit
         val updatedTargets = stateAfterHabit.measurableTargets.map { target ->
@@ -63,35 +93,50 @@ object EcosystemCascadeAndUndoEngine {
                 bonusXp += 10
                 val nextProg = target.currentProgress + 1.0
                 val updatedMilestones = target.milestones.map { m ->
-                    if (!m.completed && nextProg >= m.targetValue) {
+                    val milestoneVal = m.targetValue
+                    if (!m.isCompleted && milestoneVal != null && nextProg >= milestoneVal) {
                         bonusXp += 25
                         bonusCoins += 5
-                        m.copy(completed = true, completedDate = todayStr)
+                        m.copy(isCompleted = true, completedAt = nowMs)
                     } else m
                 }
+                val nextStatus = if (target.isReductionTarget != true && nextProg >= target.targetValue) {
+                    "completed"
+                } else target.status
                 target.copy(
                     currentProgress = nextProg,
                     milestones = updatedMilestones,
+                    status = nextStatus,
+                    lastLoggedAt = nowMs,
                     updatedAt = nowMs
                 )
             } else target
         }
 
-        // Cascade to Compounding Metrics
+        // Cascade to Compounding Metrics matching this habit
         val updatedCompounding = stateAfterHabit.compoundingMetrics.orEmpty().map { comp ->
-            if (comp.linkedEntityId == habitId || comp.domainId == habitNode?.nature) {
+            val matches = comp.id == habitId ||
+                comp.goalId.equals(habitId, ignoreCase = true) ||
+                (habitName.isNotBlank() && comp.goalId.contains(habitName, ignoreCase = true))
+            if (matches) {
                 affected.add("compounding")
+                val nextVal = comp.currentValue + 1.0
                 comp.copy(
-                    currentValue = comp.currentValue + 1.0,
-                    history = comp.history + CompoundingDataPoint(date = todayStr, value = comp.currentValue + 1.0)
+                    currentValue = nextVal,
+                    cumulativeHistory = comp.cumulativeHistory + CumulativeHistoryPoint(
+                        date = todayStr,
+                        delta = 1.0,
+                        value = nextVal
+                    )
                 )
             } else comp
         }
 
         val totalXpDelta = customXp + bonusXp
-        val totalCoinsDelta = (if (bonusCoins > 0) bonusCoins else 0)
+        val baseToggleCoins = 2
+        val totalCoinsDelta = baseToggleCoins + bonusCoins
         val rippleId = "rip_${nowMs}_${habitId.take(8)}"
-        val summary = "Toggled '$habitName' (+${totalXpDelta} XP" +
+        val summary = "Completed '$habitName' (+$totalXpDelta XP" +
             (if (affected.contains("targets")) ", updated linked targets" else "") + ")"
 
         val ripple = EcosystemRippleEvent(
@@ -111,7 +156,7 @@ object EcosystemCascadeAndUndoEngine {
         val finalState = stateAfterHabit.copy(
             measurableTargets = updatedTargets,
             compoundingMetrics = updatedCompounding,
-            coins = stateAfterHabit.coins + totalCoinsDelta,
+            coins = stateAfterHabit.coins + bonusCoins,
             ecosystemFeed = listOf(ripple) + (stateAfterHabit.ecosystemFeed.orEmpty()).take(99)
         )
 
@@ -122,17 +167,51 @@ object EcosystemCascadeAndUndoEngine {
         state: AppState,
         habitId: String,
         delta: Int,
+        xpDeltaOverride: Int? = null,
         nowMs: Long = System.currentTimeMillis(),
         todayStr: String = DateTimeUtils.todayStr()
     ): CascadeResult {
         val habitNode = state.nodes.firstOrNull { it.id == habitId }
         val habitName = habitNode?.n ?: "Habit"
-        val stateAfterHabit = XpAndStreakEngine.recordHabitDelta(state, habitId, delta = delta, todayStr = todayStr, timestamp = nowMs)
+        val resolvedXp = xpDeltaOverride ?: if (delta > 0) max(5, delta * 10) else 0
+        val coinsEarned = if (delta > 0) 1 else 0
+        val stateAfterHabit = XpAndStreakEngine.recordHabitDelta(
+            state = state,
+            habitId = habitId,
+            delta = delta,
+            xpDelta = resolvedXp,
+            todayStr = todayStr,
+            timestamp = nowMs
+        )
 
         val affected = mutableListOf("habits")
-        val xpDelta = max(5, delta * 10)
+        val updatedTargets = if (delta > 0) {
+            stateAfterHabit.measurableTargets.map { target ->
+                if (target.linkedSkillId == habitId || target.tagIds.contains(habitId)) {
+                    affected.add("targets")
+                    val nextProg = target.currentProgress + delta.toDouble()
+                    val updatedMilestones = target.milestones.map { m ->
+                        val milestoneVal = m.targetValue
+                        if (!m.isCompleted && milestoneVal != null && nextProg >= milestoneVal) {
+                            m.copy(isCompleted = true, completedAt = nowMs)
+                        } else m
+                    }
+                    target.copy(
+                        currentProgress = nextProg,
+                        milestones = updatedMilestones,
+                        lastLoggedAt = nowMs,
+                        updatedAt = nowMs
+                    )
+                } else target
+            }
+        } else stateAfterHabit.measurableTargets
+
         val rippleId = "rip_${nowMs}_${habitId.take(8)}"
-        val summary = "Logged +$delta for '$habitName' (+$xpDelta XP)"
+        val summary = if (delta >= 0) {
+            "Logged +$delta for '$habitName' (+$resolvedXp XP)"
+        } else {
+            "Adjusted $delta for '$habitName'"
+        }
 
         val ripple = EcosystemRippleEvent(
             id = rippleId,
@@ -141,15 +220,16 @@ object EcosystemCascadeAndUndoEngine {
             sourceHub = "habit",
             actionTitle = "Habit Delta: $habitName",
             summary = summary,
-            affectedHubs = affected,
-            xpDelta = xpDelta,
-            coinsDelta = 1,
+            affectedHubs = affected.distinct(),
+            xpDelta = max(0, resolvedXp),
+            coinsDelta = coinsEarned,
             isUndone = false,
             metadata = mapOf("habitId" to habitId, "delta" to delta.toString())
         )
 
         val finalState = stateAfterHabit.copy(
-            coins = stateAfterHabit.coins + 1,
+            measurableTargets = updatedTargets,
+            coins = stateAfterHabit.coins + coinsEarned,
             ecosystemFeed = listOf(ripple) + (stateAfterHabit.ecosystemFeed.orEmpty()).take(99)
         )
 
@@ -173,20 +253,58 @@ object EcosystemCascadeAndUndoEngine {
         val coinsDelta = if (level == "stretch") 3 else 1
         val affected = mutableListOf("systems", "progression")
 
-        val completionEvent = EventRecord(
-            t = nowMs,
-            d = todayStr,
-            n = "sys_$systemId",
-            c = 1,
-            x = xpDelta
+        val extraEvents = mutableListOf(
+            EventRecord(
+                t = nowMs,
+                d = todayStr,
+                n = "sys_$systemId",
+                c = 1,
+                x = xpDelta
+            )
         )
 
-        // If system is linked to a target, update it
+        // Sync first linked practice for this tier so LifeSystemEngine status updates cleanly
+        if (sys != null) {
+            val actionSpec = when (level) {
+                "stretch" -> sys.stretch
+                "standard" -> sys.standard
+                else -> sys.minimum
+            }
+            val candidateIds = actionSpec?.linkedPracticeIds?.takeIf { it.isNotEmpty() } ?: sys.practiceIds
+            val practiceId = candidateIds.firstOrNull { it.isNotBlank() }
+            if (practiceId != null) {
+                val targetVal = (actionSpec?.targetValue ?: 1).coerceAtLeast(1)
+                val currentVal = LifeSystemEngine.getEventValueForPractice(state.ev, practiceId, todayStr)
+                if (currentVal < targetVal) {
+                    affected.add("habits")
+                    extraEvents.add(
+                        EventRecord(
+                            t = nowMs + 1,
+                            d = todayStr,
+                            n = practiceId,
+                            c = targetVal - currentVal,
+                            x = 0
+                        )
+                    )
+                }
+            }
+        }
+
+        // If system is linked to targets, update them
         val updatedTargets = state.measurableTargets.map { target ->
             if (sys?.linkedTargetIds?.contains(target.id) == true) {
                 affected.add("targets")
+                val nextProg = target.currentProgress + 1.0
+                val updatedMilestones = target.milestones.map { m ->
+                    val milestoneVal = m.targetValue
+                    if (!m.isCompleted && milestoneVal != null && nextProg >= milestoneVal) {
+                        m.copy(isCompleted = true, completedAt = nowMs)
+                    } else m
+                }
                 target.copy(
-                    currentProgress = target.currentProgress + 1.0,
+                    currentProgress = nextProg,
+                    milestones = updatedMilestones,
+                    lastLoggedAt = nowMs,
                     updatedAt = nowMs
                 )
             } else target
@@ -210,7 +328,7 @@ object EcosystemCascadeAndUndoEngine {
         )
 
         val finalState = state.copy(
-            ev = state.ev + completionEvent,
+            ev = state.ev + extraEvents,
             measurableTargets = updatedTargets,
             coins = state.coins + coinsDelta,
             ecosystemFeed = listOf(ripple) + (state.ecosystemFeed.orEmpty()).take(99)
@@ -240,19 +358,19 @@ object EcosystemCascadeAndUndoEngine {
             if (tb.id == blockId || (blockId == null && tb.title.equals(title, ignoreCase = true) && tb.date == todayStr)) {
                 affected.add("time_blocking")
                 sourceHubTag = when (tb.category) {
-                    "body", "fitness" -> "workout"
-                    "study", "learn" -> "reading"
+                    "body", "fitness", "health" -> "workout"
+                    "study", "learn", "reading" -> "reading"
                     else -> "focus"
                 }
                 tb.copy(
                     completed = true,
                     actualDurationMinutes = tb.actualDurationMinutes + effectiveMins,
-                    outcome = outcome
+                    outcome = outcome,
+                    status = "done"
                 )
             } else tb
         }
 
-        // Add EventRecord for XP
         val event = EventRecord(
             t = nowMs,
             d = todayStr,
@@ -293,21 +411,34 @@ object EcosystemCascadeAndUndoEngine {
         state: AppState,
         topicId: String,
         score: Int, // 1..5
+        topicTitleOverride: String? = null,
+        xpDeltaOverride: Int? = null,
+        coinsDeltaOverride: Int? = null,
+        emitEventRecord: Boolean = true,
         nowMs: Long = System.currentTimeMillis(),
         todayStr: String = DateTimeUtils.todayStr()
     ): CascadeResult {
-        val topic = state.activeRecallPrompts?.firstOrNull { it.id == topicId }
-        val topicTitle = topic?.prompt ?: "Retrieval Practice"
-        val xpDelta = max(10, score * 5)
+        val learnedTopic = state.learnedItems.orEmpty().firstOrNull { it.id == topicId }
+        val promptTopic = state.activeRecallPrompts?.firstOrNull { it.id == topicId }
+        val topicTitle = topicTitleOverride?.takeIf { it.isNotBlank() }
+            ?: learnedTopic?.title?.takeIf { it.isNotBlank() }
+            ?: promptTopic?.question?.takeIf { it.isNotBlank() }
+            ?: "Retrieval Practice"
+        val xpDelta = xpDeltaOverride ?: max(10, score * 5)
+        val coinsDelta = coinsDeltaOverride ?: if (score >= 4) 2 else 1
         val affected = listOf("recall", "progression")
 
-        val event = EventRecord(
-            t = nowMs,
-            d = todayStr,
-            n = "recall_$topicId",
-            c = 1,
-            x = xpDelta
-        )
+        val extraEv = if (emitEventRecord) {
+            listOf(
+                EventRecord(
+                    t = nowMs,
+                    d = todayStr,
+                    n = "recall_$topicId",
+                    c = 1,
+                    x = xpDelta
+                )
+            )
+        } else emptyList()
 
         val rippleId = "rip_${nowMs}_recall"
         val summary = "Feynman retrieval practice on '$topicTitle' (score $score/5, +$xpDelta XP)"
@@ -321,14 +452,14 @@ object EcosystemCascadeAndUndoEngine {
             summary = summary,
             affectedHubs = affected,
             xpDelta = xpDelta,
-            coinsDelta = if (score >= 4) 2 else 1,
+            coinsDelta = coinsDelta,
             isUndone = false,
             metadata = mapOf("topicId" to topicId, "score" to score.toString())
         )
 
         val finalState = state.copy(
-            ev = state.ev + event,
-            coins = state.coins + (if (score >= 4) 2 else 1),
+            ev = state.ev + extraEv,
+            coins = state.coins + coinsDelta,
             ecosystemFeed = listOf(ripple) + (state.ecosystemFeed.orEmpty()).take(99)
         )
 
@@ -338,22 +469,24 @@ object EcosystemCascadeAndUndoEngine {
     fun applyBreathPacerCascade(
         state: AppState,
         cycleCount: Int = 1,
+        xpReward: Int? = null,
         nowMs: Long = System.currentTimeMillis(),
         todayStr: String = DateTimeUtils.todayStr()
     ): CascadeResult {
-        val xpDelta = cycleCount * 15
+        val safeCycles = max(1, cycleCount)
+        val safeXp = (xpReward ?: (safeCycles * BreathSessionEngine.DEFAULT_BREATH_XP)).coerceIn(1, 50)
         val affected = listOf("mind", "progression")
 
         val event = EventRecord(
             t = nowMs,
             d = todayStr,
-            n = "breath_pacer",
-            c = cycleCount,
-            x = xpDelta
+            n = BreathSessionEngine.BREATH_EVENT_ID,
+            c = safeCycles,
+            x = safeXp
         )
 
         val rippleId = "rip_${nowMs}_breath"
-        val summary = "Completed breath calming cycle (+$xpDelta XP)"
+        val summary = "Completed breath calming cycle (+$safeXp XP)"
 
         val ripple = EcosystemRippleEvent(
             id = rippleId,
@@ -363,10 +496,10 @@ object EcosystemCascadeAndUndoEngine {
             actionTitle = "Mind: Breath Pacer",
             summary = summary,
             affectedHubs = affected,
-            xpDelta = xpDelta,
+            xpDelta = safeXp,
             coinsDelta = 1,
             isUndone = false,
-            metadata = mapOf("cycles" to cycleCount.toString())
+            metadata = mapOf("cycles" to safeCycles.toString())
         )
 
         val finalState = state.copy(
@@ -386,10 +519,13 @@ object EcosystemCascadeAndUndoEngine {
     ): AppState {
         val updatedBlocks = state.timeBlocks.orEmpty().map { b ->
             if (b.date == todayStr && !b.completed) {
-                if (enableLowEnergy && !b.minimumStepDescription.isNullOrBlank()) {
-                    b.copy(title = b.minimumStepDescription)
-                } else if (!enableLowEnergy && !b.standardStepDescription.isNullOrBlank()) {
-                    b.copy(title = b.standardStepDescription)
+                if (enableLowEnergy && !b.minimumTitle.isNullOrBlank()) {
+                    b.copy(
+                        standardTitle = b.standardTitle ?: b.title,
+                        title = b.minimumTitle
+                    )
+                } else if (!enableLowEnergy && !b.standardTitle.isNullOrBlank()) {
+                    b.copy(title = b.standardTitle)
                 } else b
             } else b
         }
@@ -421,7 +557,7 @@ object EcosystemCascadeAndUndoEngine {
             sourceHub = sourceHub,
             actionTitle = actionTitle,
             summary = summary,
-            affectedHubs = affectedHubs,
+            affectedHubs = affectedHubs.distinct(),
             xpDelta = xpDelta,
             coinsDelta = coinsDelta,
             isUndone = false
@@ -454,7 +590,10 @@ object EcosystemCascadeAndUndoEngine {
             .map { "${it.pagesRead} pages of '${it.bookTitle}'" }
 
         val todaySteps = state.roadmapSteps
-            .filter { it.completedDate == todayStr && it.status == "completed" }
+            .filter {
+                it.isCompleted && it.updatedAt > 0L &&
+                    DateTimeUtils.formatEpochToLocalDate(it.updatedAt) == todayStr
+            }
             .map { it.title }
 
         val deeds = state.impactDeeds
@@ -481,7 +620,9 @@ object EcosystemCascadeAndUndoEngine {
             if (deeds.isNotEmpty()) {
                 append("\n• Good Deeds & Touchpoints: ${deeds.joinToString(", ")}")
             }
-            if (completedBlocks.isEmpty() && completedHabits.isEmpty() && todayWorkouts.isEmpty() && todayReadings.isEmpty()) {
+            if (completedBlocks.isEmpty() && completedHabits.isEmpty() && todayWorkouts.isEmpty() &&
+                todayReadings.isEmpty() && todaySteps.isEmpty() && deeds.isEmpty()
+            ) {
                 append("\n• Showed up with presence and mindful commitment.")
             }
         }

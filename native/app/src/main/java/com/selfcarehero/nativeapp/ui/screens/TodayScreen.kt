@@ -452,8 +452,8 @@ fun TodayScreen(
                         val feedCount = appState.ecosystemFeed?.size ?: 0
                         CairnSecondaryButton(
                             onClick = { viewModel.setEcosystemFeedOpen(true) },
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                            modifier = Modifier.heightIn(min = 36.dp)
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier.heightIn(min = 48.dp)
                         ) {
                             Icon(
                                 CairnIcons.Activity,
