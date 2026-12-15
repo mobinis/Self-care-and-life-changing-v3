@@ -6,7 +6,7 @@ on:
       upload_to_gofile:
         description: "Upload built Cairn Debug APK to Gofile.io mirror"
         required: false
-        default: true
+        default: false
         type: boolean
   push:
     branches:
@@ -23,17 +23,23 @@ on:
       - "package.json"
       - ".github/workflows/native.yml"
 
+concurrency:
+  group: native-ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-native-apk:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: write
     defaults:
       run:
         working-directory: native
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Verify repo boundaries & Android version parity
         working-directory: .
@@ -62,7 +68,7 @@ jobs:
           echo "APP_VERSION_CODE=$VER_CODE" >> "$GITHUB_ENV"
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
@@ -103,28 +109,24 @@ jobs:
           sdkmanager --sdk_root="$SDK_ROOT" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
 
       - name: Setup Gradle cache
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
         with:
-          gradle-home-cache-cleanup: true
+          cache-cleanup: on-success
 
       - name: Make Gradle wrapper executable (AI Studio ZIP upload safe)
         run: chmod +x gradlew
 
-      - name: Run native unit tests (OOM-proof single-worker)
+      - name: Test, Lint, and Assemble Debug APK (Single-Daemon OOM-Safe)
         run: |
-          ./gradlew :app:testDebugUnitTest --no-daemon --max-workers=1 --stacktrace \
-            -Dorg.gradle.jvmargs="-Xmx2560m -XX:MaxMetaspaceSize=768m -XX:+UseG1GC -Dfile.encoding=UTF-8" \
-            -Dkotlin.daemon.jvmargs="-Xmx2048m -XX:MaxMetaspaceSize=512m -XX:+UseG1GC -Dfile.encoding=UTF-8"
-
-      - name: Run Android lint (OOM-proof single-worker)
-        run: |
-          ./gradlew :app:lintDebug -Pandroid.lint.checkTestSources=false --no-daemon --max-workers=1 \
+          ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug \
+            -Pandroid.lint.checkTestSources=false \
+            --no-daemon --max-workers=1 --stacktrace \
             -Dorg.gradle.jvmargs="-Xmx2560m -XX:MaxMetaspaceSize=768m -XX:+UseG1GC -Dfile.encoding=UTF-8" \
             -Dkotlin.daemon.jvmargs="-Xmx2048m -XX:MaxMetaspaceSize=512m -XX:+UseG1GC -Dfile.encoding=UTF-8"
 
       - name: Upload test & lint failure reports
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Cairn-Native-Failure-Reports
           path: |
@@ -132,12 +134,6 @@ jobs:
             native/app/build/reports/lint-results-debug.*
           if-no-files-found: ignore
           retention-days: 7
-
-      - name: Assemble native Debug APK
-        run: |
-          ./gradlew :app:assembleDebug --no-daemon --max-workers=1 --stacktrace \
-            -Dorg.gradle.jvmargs="-Xmx2560m -XX:MaxMetaspaceSize=768m -XX:+UseG1GC -Dfile.encoding=UTF-8" \
-            -Dkotlin.daemon.jvmargs="-Xmx2048m -XX:MaxMetaspaceSize=512m -XX:+UseG1GC -Dfile.encoding=UTF-8"
 
       - name: Optional signed Release APK (when GitHub Release Keystore secret is configured)
         id: release_apk
@@ -171,6 +167,7 @@ jobs:
           cp "$REL_SRC" "dist/${REL_NAME}"
           (cd dist && sha256sum "$REL_NAME" > "${REL_NAME}.sha256")
           echo "has_release=true" >> "$GITHUB_OUTPUT"
+          echo "release_name=${REL_NAME}" >> "$GITHUB_OUTPUT"
           echo "release_path=native/dist/${REL_NAME}" >> "$GITHUB_OUTPUT"
           rm -f "${RUNNER_TEMP}/cairn-release.keystore"
 
@@ -237,15 +234,59 @@ jobs:
             echo "- **Package:** \`io.github.mobinis.cairn\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload APK workflow artifact(s)
-        uses: actions/upload-artifact@v4
+      - name: Upload direct Debug APK artifact (uncompressed)
+        uses: actions/upload-artifact@v7
         with:
-          name: Cairn-Native-v${{ env.APP_VERSION }}-apks
-          path: |
-            native/dist/Cairn-v*.apk
-            native/dist/Cairn-v*.apk.sha256
+          name: ${{ steps.package_apk.outputs.apk_name }}
+          path: ${{ steps.package_apk.outputs.apk_path }}
+          archive: false
           if-no-files-found: error
           retention-days: 30
+
+      - name: Upload direct Release APK artifact (uncompressed, if signed)
+        if: ${{ steps.release_apk.outputs.has_release == 'true' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.release_apk.outputs.release_name }}
+          path: ${{ steps.release_apk.outputs.release_path }}
+          archive: false
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish direct APK to GitHub Release (no .zip required)
+        if: ${{ github.event_name != 'pull_request' }}
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APK_NAME: ${{ steps.package_apk.outputs.apk_name }}
+          APK_PATH: ${{ steps.package_apk.outputs.apk_path }}
+          APK_SHA256: ${{ steps.package_apk.outputs.apk_sha256 }}
+          HAS_RELEASE: ${{ steps.release_apk.outputs.has_release }}
+          RELEASE_NAME: ${{ steps.release_apk.outputs.release_name }}
+          RELEASE_PATH: ${{ steps.release_apk.outputs.release_path }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="latest-apk"
+          NOTES="Automated verified Cairn v${APP_VERSION} (versionCode ${APP_VERSION_CODE}) build #${{ github.run_number }} (${{ github.sha }}). Debug APK SHA-256: ${APK_SHA256}"
+          FILES=("${APK_PATH}" "${APK_PATH}.sha256")
+          if [ "${HAS_RELEASE}" = "true" ] && [ -f "${RELEASE_PATH}" ]; then
+            FILES+=("${RELEASE_PATH}" "${RELEASE_PATH}.sha256")
+          fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${FILES[@]}" --clobber
+            gh release edit "$TAG" --title "Cairn v${APP_VERSION} Latest APK (Build #${{ github.run_number }})" --notes "$NOTES" --prerelease
+          else
+            gh release create "$TAG" "${FILES[@]}" --target "${{ github.sha }}" --title "Cairn v${APP_VERSION} Latest APK (Build #${{ github.run_number }})" --notes "$NOTES" --prerelease
+          fi
+          DIRECT_URL="https://github.com/${{ github.repository }}/releases/download/${TAG}/${APK_NAME}"
+          {
+            echo "- **Direct APK Download (No .zip):** [${APK_NAME}](${DIRECT_URL})"
+            if [ "${HAS_RELEASE}" = "true" ]; then
+              echo "- **Direct Release APK Download:** [${RELEASE_NAME}](https://github.com/${{ github.repository }}/releases/download/${TAG}/${RELEASE_NAME})"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "Direct APK URL: ${DIRECT_URL}"
 
       - name: Optional Gofile.io mirror upload
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.upload_to_gofile == true }}

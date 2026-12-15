@@ -1274,3 +1274,17 @@ Historical note preserved from deleted `build_apk_tmp/LEGACY_README.md` (`430` B
 - **Bundle Hygiene Cleanup:** Removed restored stale ZIPs and dead duplicate files (`app/src/main/assets/web/bloomquest-release.zip`, `app/src/main/assets/web/downloads/`, `app/applet/`, `bloomquest-dist-web.zip`, `build_apk_tmp/`, `extracted_prompt/`, `src/components/habits/FrictionGateModal.tsx`, `src/components/pwa/`).
 - **Verified Checks:** `kotlinc 2.0.21` frontend `0` errors across all main sources (`1,315` core `.class` files emitted), `JUnitCore` `279/279 PASS` (`34/39` suites), `verify:alarm-lock` `7/7 PASS`, `npm test` `462/462 PASS` (`56` suites). Full Gradle/KSP/Robolectric/Lint/APK build remains off-host in `.github/workflows/native.yml`.
 
+---
+
+## Session 2026-12-15 UTC (Pass 2) — Direct `.apk` Release Publishing, Workflow Optimization, Repo Cleanup & Deep Root Memory
+
+- **Observed CI Baseline (Run #65, `2422a4a4`):** `Native Android CI (Cairn v3.6.0)` passed completely in 9m 53s (`:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug` -> `Cairn-v3.6.0-debug.apk`, `28,342,638` B, SHA-256 `a4bac7f93ec7e1c68e1f6c5cadf8081bc55e98e849bccd84ac5a3b98cc56e6cb`), but wrapped workflow artifacts in `Cairn-Native-v3.6.0-apks.zip` and emitted 3 deprecation warnings (Node 20 actions, `setup-java@v4`, and `gradle-home-cache-cleanup`).
+- **Workflow Optimization & Direct `.apk` Delivery:**
+  - `.github/workflows/native.yml`: Added `concurrency` (`cancel-in-progress: true`), `permissions: contents: write`, upgraded actions to Node 24-native `actions/checkout@v7`, `actions/setup-java@v6`, `gradle/actions/setup-gradle@v6` (`cache-cleanup: on-success`), `actions/upload-artifact@v7`, merged `:app:testDebugUnitTest :app:lintDebug :app:assembleDebug` into a single Gradle daemon invocation (eliminating 2 cold daemon starts), configured `upload-artifact@v7` with `archive: false` for uncompressed direct `.apk` artifact upload, and added automatic `gh release` publishing to tag `latest-apk` with the raw `.apk` direct download URL in `$GITHUB_STEP_SUMMARY`.
+  - `.github/workflows/web.yml`: Added `concurrency` cancellation and upgraded to `actions/checkout@v7` and `actions/setup-node@v7`.
+  - Deleted `.github/workflows/build-apk.yml` (disabled legacy dummy stub) and updated `.gitignore`.
+- **Repo Bloat & Trash Removed (~96 MB freed):**
+  - Deleted `android/` (51 MB obsolete Capacitor wrapper), `capacitor.config.ts`, `dev-dist/`, `tmp/build_real_apk.sh`, 6 orphaned root verification PNGs (`tb_screen.png`, `theme_toggled.png`, `verification-*.png`), stale root `BloomQuest-Restored-Checkpoint.apk.sha256`, 41 MB of unreferenced duplicate assets inside `app/src/main/assets/web/assets/` (`aistudio/` + stale `index-*.js`/`css` hashes while preserving `index.html`-referenced bundles so reality audit tests remain 100% green), and 9 stale legacy zips/hashes in `public/downloads/` outside `server.js` `ALLOWED_DOWNLOAD_FILES`.
+- **Deep Root Memory Updated:**
+  - Added **Section 15: Verified GitHub Actions APK Build & CI Playbook** into `AI_CORE_OPERATING_RULES.md`, and updated `AI_WORKFLOW.md`, `AI_FILE_OWNERSHIP_MAP.md`, `AI_PROTECTED_BOUNDARIES.md`, `AI_CURRENT_STATE.md`, `AI_TEST_EVIDENCE.md`.
+

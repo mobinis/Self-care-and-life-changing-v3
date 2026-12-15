@@ -19,16 +19,16 @@ Status: **Protected Boundaries Register** (`PROTECTED` — untouched during repo
 - **Web Canonical Types & Dual-Layer Persistence:** `src/types/index.ts` (`AppState`), `src/services/storagePersistence.ts` (`STORAGE_VERSION = 25` under `DEC-020`, IndexedDB `SelfCareHeroHardwareDB` + Capacitor/LocalStorage mirror), `src/utils/cloudCryptoBackup.ts`.
 - **Canonical Progress Event Log (`state.ev`):** `EventRecord[]` ownership on `AppState.ev` must never be bypassed or altered.
 - **Isolated Plugin Namespace (`DEC-021`):** `cairn_plugins_v1` (`filesDir/cairn_plugins_v1` on Native; `cairn_plugins_v1::` on Web) must remain strictly separate from Room v4 tables, `STORAGE_VERSION = 25` host vault, PIN hashes, and alarm stores.
-- **Native Room Database & Migrations:** `native/app/src/main/java/com/selfcarehero/nativeapp/data/*` (`AppDatabase` v4 `selfcare_hero_sanctuary.db`, `MIGRATION_1_2`, `MIGRATION_2_3`, `MIGRATION_3_4`, `SanctuaryDao`, `SanctuaryRepository`, `Entities.kt`, `AlarmInstanceMapper.kt`), `native/app/schemas/*` (`2.json`, `3.json`, `4.json`).
+- **Native Room Database & Migrations:** `native/app/src/main/java/com/selfcarehero/nativeapp/data/*` (`AppDatabase` v5 `selfcare_hero_sanctuary.db`, `MIGRATION_1_2`..`MIGRATION_4_5`, `SanctuaryDao`, `SanctuaryRepository`, `Entities.kt`, `AlarmInstanceMapper.kt`), `native/app/schemas/*` (`2.json`, `3.json`, `4.json`, `5.json`).
 - **Encrypted Storage, PIN & Backups:** `AndroidKeystoreJournalCipher.kt` (alias `selfcare_hero_journal_aes_v1`), `SettingsDataStore.kt` (`selfcare_hero_settings`), `PinSecurityAndBackupEngine.kt` (`PBKDF2WithHmacSHA256` 210k PIN + `PinAttemptLimiter`, `BackupEngine.STORAGE_VERSION = 25`), `EncryptedBackupAndCopilotEngine.kt` (`.scb` AES-256-GCM 600k PBKDF2), `BackupSafManager.kt`, `backup_rules.xml`, `data_extraction_rules.xml`.
 
 ---
 
-## 3. Protected Build Identity, Tests, CI & Frozen Legacy Roots
+## 3. Protected Build Identity, Tests, CI & Minimal Legacy Paths
 
-- **App Identity (`native/app/build.gradle.kts`):** `applicationId = "io.github.mobinis.cairn"`, `namespace = "com.selfcarehero.nativeapp"`, `versionCode = 36`, `versionName = "3.5.0"`, `minSdk = 26`, `compileSdk = 36`, `targetSdk = 36`, `native/debug-only.keystore`.
-- **Tests, Scripts & CI:** `tests/*.test.ts`, `tests/audit/expensive-device-reality-audit.test.ts`, `native/app/src/test/**`, `.github/workflows/{web,native,build-apk}.yml`, `scripts/verify-alarm-lock.mjs`. (`scripts/package_deliverables.py` stopped writing to `app/` under `OPEN-002`; `scripts/build_native_signed_apk.sh` enforces `.local-signing/cairn-release.keystore` without auto-regeneration under `OPEN-001` Option B.)
-- **Frozen / Local-Only Paths:** `app/` skeleton + local `app/google-services.json`, `android/`, root Gradle/Capacitor config (`OPEN-003`), `.local-signing/` permanent keystore & credentials (gitignored, never commit), `public/downloads/`, `public/assets/aistudio/**`.
+- **App Identity (`native/app/build.gradle.kts`):** `applicationId = "io.github.mobinis.cairn"`, `namespace = "com.selfcarehero.nativeapp"`, `versionCode = 37`, `versionName = "3.6.0"`, `minSdk = 26`, `compileSdk = 36`, `targetSdk = 36`, `native/debug-only.keystore`.
+- **Tests, Scripts & CI:** `tests/*.test.ts`, `tests/audit/expensive-device-reality-audit.test.ts`, `native/app/src/test/**`, `.github/workflows/{native.yml,web.yml}`, `scripts/verify-alarm-lock.mjs`. (`scripts/build_native_signed_apk.sh` enforces `.local-signing/cairn-release.keystore` without auto-regeneration under `OPEN-001` Option B.)
+- **Minimal / Local-Only Paths:** `app/` trimmed skeleton (`6.4 MB`) + local `app/google-services.json`, `.local-signing/` permanent keystore & credentials (gitignored, never commit), `public/downloads/`, `public/assets/aistudio/**`. (`android/`, `capacitor.config.ts`, `build-apk.yml`, `dev-dist/`, and stale archives removed `2026-12-15`.)
 
 ---
 

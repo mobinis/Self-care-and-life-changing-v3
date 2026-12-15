@@ -70,18 +70,15 @@ Chunk: (1/2/3/4)  Last commit: <hash>
 
 ## 5. Building and testing
 
-- Run the Gradle build (`assembleDebug`) and unit tests (`testDebugUnitTest`) after each meaningful group of files. Fix failures before moving on. Never leave `native/` broken.
-- **No premature APK uploads/links:** Do NOT upload APKs or give download links after steps or chunks. Wait until all chunks are done, say `"ready for the APK, say the word"`, and only build/verify/upload the signed release APK (two tested links + size + SHA-256) when the user replies `"give me the APK"`.
-- **Compiling here in AI Studio is the main path** (`ANDROID_HOME=/opt/android-sdk`, `./native/gradlew testDebugUnitTest assembleDebug`). If a fresh container lacks `/opt/android-sdk` or JDK 17, install `openjdk-17-jdk-headless` and Android SDK 35 (`platforms;android-35`, `build-tools;35.0.0`, `platform-tools`). GitHub Actions (`.github/workflows/native.yml`) is kept as a backup only.
+- Before pushing or syncing to GitHub, verify Kotlin changes with `kotlinc 2.0.21` + JUnit suites locally and run Web verification (`npm run verify:alarm-lock && npm test && npm run lint && npm run build`). Never leave `native/` broken.
+- **Official APK pipeline:** `.github/workflows/native.yml` runs OOM-safe single-worker `:app:testDebugUnitTest :app:lintDebug :app:assembleDebug` on JDK 17 + Android SDK 36, verifies `aapt2`/`zipalign`/`apksigner` + Room v5 schema, and publishes the raw `.apk` directly via `actions/upload-artifact@v7` (`archive: false`) and the `latest-apk` GitHub Release (no `.zip` extraction required on Samsung Galaxy M31s). See **Section 15 of `AI_CORE_OPERATING_RULES.md`** before modifying any CI/Gradle file.
 - Test/debug builds use `native/debug-only.keystore`; the **release** key stays outside the repo / is not shared in chat when finalized.
-- Remove install-confirmation waiting gates: finish Chunk 2, then Chunk 3, then Chunk 4 in small verified steps.
 
 ## 6. Git safety (always)
 
 - Never push to `main` (the one exception is AI Studio's own sync, under the AI Studio mode rules below). Never force push. Never rewrite history. No mass deletes or renames.
 - Do not touch the backup `backup-before-native-rewrite` (branch or tag).
-- The old React + WebView app stays working until the user confirms the native app is good (see `HANDOFF.md`).
-- Never commit release keystores, passwords, tokens, `local.properties`, build output, or APKs. Check `.gitignore` first. Share APKs as GitHub Release assets or build artifacts.
+- Never commit release keystores, passwords, tokens, `local.properties`, build output, or APKs. Check `.gitignore` first. Share APKs via GitHub Release `latest-apk` or single-file uncompressed build artifacts.
 
 ## 7. Talking to the user
 
@@ -102,13 +99,11 @@ Chunk: (1/2/3/4)  Last commit: <hash>
 
 Pushed code that builds, a session log, an updated chunk table, ticked items in `docs/PARITY.md`, an APK or a download path the user can test, and a clear first step for the next session.
 
-## 10. AI Studio mode (no git; local APK compile is primary)
+## 10. AI Studio mode (no git; clean native + CI verification)
 
-Repo: https://github.com/mobinis/Self-care-and-life-changing-v3. AI Studio's GitHub sync pushes the workspace to `main`. In AI Studio you cannot run git or make branches. Safety comes from **a backup branch plus a separate folder**.
+Repo: https://github.com/mobinis/Self-care-and-life-changing-v3. AI Studio's GitHub sync pushes the workspace to `main`.
 
-- **Backup first (first session only).** Ask the user to create it on GitHub and wait for their OK: open the repo in the phone browser, tap the branch button (it says `main`), type `backup-before-native-rewrite`, then tap "Create branch from main".
-- **Separate folder.** Put all native code in `native/`, docs in `docs/`, workflows in `.github/workflows/`. Do not edit `app/`, `android/`, `src/`, `package.json` or the existing `build-apk.yml`. The only allowed change to old code is the small data export button in `HANDOFF.md` Chunk 2 (not needed because `src/` already has JSON export).
-- **Compile here (main path) — hold APK uploads until requested.** Compile `native/` directly in AI Studio using JDK 17, Android SDK 35 (`/opt/android-sdk`), and `./gradlew testDebugUnitTest assembleDebug` after each group of files so the build stays green. Do NOT upload or share any APK or download link after steps or chunks. When Chunks 2–4 are all done and every `docs/PARITY.md` item is implemented or has a written skip reason, tell the user `"ready for the APK, say the word"`. Only when the user says `"give me the APK"`, build the signed release APK, verify with `apksigner verify`, `aapt2 dump badging`, and `zipalign -c`, and provide two tested direct download links with exact byte size and SHA-256.
-- **Honest status words.** Use `"written, not compiled"` before building, `"built"` only after running the build + checks here and showing the result, and `"tested on a phone"` only after user confirmation.
-- **End of session.** Write the session log in `docs/sessions/`, update the chunk table in `HANDOFF.md`, then remind the user to press **Sync** in the GitHub tab and check that it says "in sync". Unsynced work is lost work. Keep updates to 5 lines or fewer.
-- **Old claims are unverified.** Earlier AI Studio sessions claimed everything was built and verified without working results. Always report exact compile/test counts honestly.
+- **Directory boundaries:** All native Kotlin/Compose code lives in `native/`, workflows in `.github/workflows/{native.yml,web.yml}` (`build-apk.yml` & `android/` permanently removed), and Web parity in `src/`.
+- **Verification before GitHub sync:** Run `kotlinc` + JUnit checks for any modified Kotlin files, plus `npm run verify:alarm-lock && npm test && npm run lint && npm run build`. Full Gradle/Robolectric/Lint/APK assembly executes automatically in `.github/workflows/native.yml` (follow Section 15 of `AI_CORE_OPERATING_RULES.md`).
+- **Honest status words:** Report `"verified via kotlinc/JUnit"` locally, `"built & verified in CI"` when GitHub Actions passes, and `"tested on phone"` only after real Samsung Galaxy M31s confirmation.
+- **End of session:** Update continuity ledgers (`AI_CURRENT_STATE.md`, `AI_CHANGE_LEDGER.md`, `AI_TEST_EVIDENCE.md`), remind the user to press **Sync** in GitHub tab, and wait for the green `Native Android CI` run Summary for the direct `.apk` link.

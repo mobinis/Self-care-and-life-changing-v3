@@ -156,3 +156,17 @@ Last Audited: 2026-12-12 UTC (Exhaustive Audit Sections 0–20 + Post-Fix Verifi
 | Remaining Android/Room/Robolectric/Lint/APK (`5` suites + `:app:lintDebug` + `:app:assembleDebug`) | `RoomMigrationContractTest`, `PluginHostRobolectricTest`, `Chunk3UiAndWidgetContractTest`, `AdaptiveReminderAndAlarmMathTest`, `SkeletonSanityTest`, Gradle APK | **`CI-GATED` (`.github/workflows/native.yml`)** | Full AGP/KSP/Robolectric exceeds `4 GiB / 0 swap` container RAM; `RoomMigrationContractTest.kt` repaired to include `MIGRATION_4_5` & test `v5` schema tables |
 | Physical Samsung Galaxy M31s QA | Hardware verification | **`NOT RUN`** | No physical device / adb available |
 
+---
+
+## 13. Verified Checks — GitHub Actions Run #65 & Post-Cleanup Direct-APK Upgrade (`2026-12-15 UTC`)
+
+| Command / Check | Scope | Result | Evidence / Notes |
+|---|---|---|---|
+| GitHub Actions `Native Android CI` #65 (`2422a4a4`) | `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, `aapt2`/`zipalign`/`apksigner` | **`PASS` (`9m 53s`)** | Produced `Cairn-v3.6.0-debug.apk` (`28,342,638` B, SHA-256 `a4bac7f93ec7e1c68e1f6c5cadf8081bc55e98e849bccd84ac5a3b98cc56e6cb`, `io.github.mobinis.cairn` `v3.6.0 (37)`); upgraded workflow afterward for zero deprecation warnings & direct `.apk` Release asset (`latest-apk`) |
+| Workflow YAML Parse Check | `.github/workflows/native.yml`, `.github/workflows/web.yml` | **`PASS`** | Valid YAML; zero `build-apk.yml`; Node 24 actions (`@v7`/`@v6`) + `cache-cleanup: on-success` |
+| `npm run verify:alarm-lock` | 7 protected Web alarm/bridge/media files | **`PASS` (`7 / 7`)** | Exact baseline SHA-256 matched after repo cleanup |
+| `npm run lint` & `lint_applet` | Full Web TypeScript typecheck | **`PASS` (`0` errors)** | Clean exit `0` |
+| `npm test` | Full Web unit, parity & device reality audit (`56` suites) | **`PASS` (`462 / 462`)** | `app/` audit tests pass cleanly after ~96 MB bloat cleanup (`android/` + duplicate `app/src/main/assets/web/assets/` removed) |
+| `compile_applet` | Vite production Web PWA bundle | **`PASS`** | Compiled cleanly after final edits |
+| Physical Samsung Galaxy M31s QA | Hardware verification | **`NOT RUN`** | No physical device / adb available |
+

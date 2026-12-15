@@ -584,3 +584,38 @@ Journal entries must be:
 Never rewrite history to make an incomplete task appear complete. If a previous entry was wrong, preserve the original entry and add a correction explaining what was wrong and why.
 
 A task cannot be considered complete until the implementation and its complete durable journal are both complete.
+
+---
+
+## 15. Verified GitHub Actions APK Build & CI Playbook (Deep Root Memory)
+
+*Verified green in GitHub Actions Run #65 (`2422a4a4`, 2026-12-15) and hardened for one-shot zero-troubleshooting future runs.*
+
+Every session touching `native/` or `.github/workflows/` MUST preserve these non-negotiable rules so GitHub builds a verified `.apk` on the **first try**:
+
+1. **Pre-Sync Native Compile & Contract Gate (Always Run Locally Before Pushing):**
+   - Never rely solely on edits by eye or Web checks when changing Kotlin/Compose files.
+   - Verify imports and data-class constructors across `SanctuaryViewModel.kt`, `domain/`, `plugins/`, and `ui/` using `kotlinc 2.0.21` + Compose `2.0.21` plugin + JUnit suites (zero unresolved references, zero type inference errors).
+   - Ensure `native/app/build.gradle.kts` `versionName` equals `package.json` `version` (`3.6.0`), `applicationId` stays `"io.github.mobinis.cairn"`, and **`native/local.properties` NEVER exists** on disk.
+2. **SDK Setup & Permissions in `.github/workflows/native.yml`:**
+   - Do NOT use `android-actions/setup-android` (broken permissions / read-only root bug). Keep the manual writable SDK setup: pick writable `$SDK_ROOT` (`$ANDROID_HOME` or `$HOME/android-sdk`), export `ANDROID_HOME`, `ANDROID_SDK_ROOT`, and `PATH` (`cmdline-tools/latest/bin`, `platform-tools`) to `$GITHUB_ENV` / `$GITHUB_PATH`, guard `yes | sdkmanager --licenses` with `set +o pipefail`, and install `platform-tools`, `platforms;android-36`, `build-tools;36.0.0`.
+   - Keep `chmod +x gradlew` before running Gradle (ZIP sync uploads strip executable bits).
+3. **OOM-Proof Single-Worker Gradle Ceilings (Never Break These Numbers):**
+   - GitHub `ubuntu-latest` runners have ~7 GB RAM total; combined Gradle + Kotlin + test fork defaults either exhaust 7 GB or hit Robolectric 512 MB OOM.
+   - Keep `native/gradle.properties` & `.github/workflows/native.yml` aligned at:
+     - `--no-daemon --max-workers=1`
+     - `org.gradle.jvmargs=-Xmx2560m -XX:MaxMetaspaceSize=768m -XX:+UseG1GC -Dfile.encoding=UTF-8`
+     - `kotlin.daemon.jvmargs=-Xmx2048m -XX:MaxMetaspaceSize=512m -XX:+UseG1GC -Dfile.encoding=UTF-8`
+     - `native/app/build.gradle.kts` `testOptions.unitTests.all { maxHeapSize = "1536m" }`
+   - Run `:app:testDebugUnitTest :app:lintDebug :app:assembleDebug` in **one** single-daemon `./gradlew` command (`-Pandroid.lint.checkTestSources=false`) to reuse warm Kotlin/R8 caches without redundant daemon restarts.
+   - **NEVER** set `continue-on-error: true` on `:app:testDebugUnitTest` or `:app:lintDebug`; always fail fast and attach `Cairn-Native-Failure-Reports` on `if: failure()`.
+4. **Action Versions & Zero Deprecation Warnings:**
+   - Keep GitHub Actions on Node 24-compatible major versions: `actions/checkout@v7`, `actions/setup-java@v6`, `actions/setup-node@v7`, `gradle/actions/setup-gradle@v6` (`cache-cleanup: on-success` — NEVER deprecated `gradle-home-cache-cleanup`), `actions/upload-artifact@v7`, and `oven-sh/setup-bun@v2`.
+   - Use `concurrency` (`cancel-in-progress: true`) in both `native.yml` and `web.yml`. Keep obsolete `.github/workflows/build-apk.yml` deleted.
+5. **Direct `.apk` Delivery Without `.zip` Extraction:**
+   - `actions/upload-artifact` wraps multi-file folders in `.zip` by default. To give phone users a **direct one-tap `.apk`**, `native.yml` MUST keep BOTH:
+     1. **`actions/upload-artifact@v7` with `archive: false`** pointing at the single APK file (`native/dist/Cairn-v${APP_VERSION}-debug.apk` and optionally release APK).
+     2. **`gh release` rolling prerelease (`tag: latest-apk`)** (`permissions: contents: write`) attaching `Cairn-v${APP_VERSION}-debug.apk` + `.sha256` and printing the direct HTTPS URL (`https://github.com/<owner>/<repo>/releases/download/latest-apk/Cairn-v${APP_VERSION}-debug.apk`) in `$GITHUB_STEP_SUMMARY` so Samsung Galaxy M31s browsers download the raw `.apk` directly without unzipping.
+6. **Clean APK Verification Gate Before Publishing:**
+   - Verify with `aapt2 dump badging`, `zipalign -c -v 4`, `apksigner verify --print-certs`, zero `index.html`/`assets/web`/`capacitor` inside the APK, and Room `5.json` present.
+
