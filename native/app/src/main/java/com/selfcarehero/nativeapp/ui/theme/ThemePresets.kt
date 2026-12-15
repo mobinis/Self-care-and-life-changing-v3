@@ -134,6 +134,17 @@ fun parseHexColorOrNull(hex: String?): Color? {
     }
 }
 
+fun resolveTagChipColors(
+    hex: String?,
+    fallbackBg: Color,
+    fallbackFg: Color
+): Pair<Color, Color> {
+    val bg = parseHexColorOrNull(hex) ?: return fallbackBg to fallbackFg
+    val lum = bg.luminance()
+    val fg = if (lum > 0.45f) InkEmberLightText else InkEmberLightOnPrimary
+    return bg to fg
+}
+
 fun mapTier4FontPackToPresetId(fontPack: PluginFontPack?): String? {
     if (fontPack == null) return null
     val body = fontPack.bodyFont.trim().lowercase()

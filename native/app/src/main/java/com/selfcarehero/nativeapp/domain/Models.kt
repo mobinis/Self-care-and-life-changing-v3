@@ -1555,7 +1555,24 @@ data class AppState(
     // Unified companion stores (backward-compatible optional fields; Room stays v4)
     val journalCompanionStore: JournalCompanionStoreSnapshot? = null,
     val videoProgressStore: VideoProgressStoreSnapshot? = null,
-    val cloudAiSessionBackup: CloudAiHubSessionState? = null
+    val cloudAiSessionBackup: CloudAiHubSessionState? = null,
+    // Ecosystem activity feed & ripple history
+    val ecosystemFeed: List<EcosystemRippleEvent>? = null
+)
+
+@Serializable
+data class EcosystemRippleEvent(
+    val id: String = "",
+    val dateStr: String = "",
+    val timestampMs: Long = 0L,
+    val sourceHub: String = "",
+    val actionTitle: String = "",
+    val summary: String = "",
+    val affectedHubs: List<String> = emptyList(),
+    val xpDelta: Int = 0,
+    val coinsDelta: Int = 0,
+    val isUndone: Boolean = false,
+    val metadata: Map<String, String> = emptyMap()
 )
 
 @Serializable

@@ -178,6 +178,9 @@ object JournalHubEngine {
             "exploration" -> state.explorationItems.orEmpty().firstOrNull { it.id == link.targetId }?.title
             "lesson" -> state.learnedItems.orEmpty().firstOrNull { it.id == link.targetId }?.title
             "virtue" -> VirtueEngine.FRANKLIN_VIRTUES.firstOrNull { it.key == link.targetId }?.name
+            "roadmap" -> state.roadmapGoals.firstOrNull { it.id == link.targetId }?.title
+            "target" -> state.measurableTargets.firstOrNull { it.id == link.targetId }?.title
+            "workout" -> state.workoutSessions.firstOrNull { it.id == link.targetId }?.let { "${it.routineName} (${it.date})" }
             else -> null
         }
         return if (!liveLabel.isNullOrBlank()) {

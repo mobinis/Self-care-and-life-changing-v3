@@ -229,6 +229,22 @@ class SanctuaryRepository(
             )
         }
 
+        val feedEntities = migrated.ecosystemFeed.orEmpty().map { f ->
+            EcosystemFeedEntity(
+                id = f.id,
+                dateStr = f.dateStr,
+                timestampMs = f.timestampMs,
+                sourceHub = f.sourceHub,
+                actionTitle = f.actionTitle,
+                summary = f.summary,
+                affectedHubsCsv = f.affectedHubs.joinToString(","),
+                xpDelta = f.xpDelta,
+                coinsDelta = f.coinsDelta,
+                isUndone = f.isUndone,
+                jsonPayload = SanctuaryJson.encodeToString(f)
+            )
+        }
+
         dao.replaceAllAtomically(
             vault = vault,
             nodes = nodes,
@@ -238,9 +254,34 @@ class SanctuaryRepository(
             futurePlans = horizonPlans,
             learnedItems = learned,
             journalEntries = journals,
-            frictionLogs = frictions
+            frictionLogs = frictions,
+            ecosystemFeed = feedEntities
         )
         settingsStore.syncFromAppState(migrated, importSource = importSource, nowMs = nowMs)
+    }
+
+    suspend fun loadEncryptedCompanionStore(key: String): String? {
+        val entity = dao.getCompanionStoreSync(key) ?: return null
+        return try {
+            atRestCipher.decrypt(entity.payloadJson)
+        } catch (_: Exception) {
+            entity.payloadJson
+        }
+    }
+
+    suspend fun saveEncryptedCompanionStore(key: String, rawJson: String, nowMs: Long = System.currentTimeMillis()) {
+        val encrypted = atRestCipher.encrypt(rawJson)
+        dao.upsertCompanionStore(
+            CompanionStoreEntity(
+                storeKey = key,
+                payloadJson = encrypted,
+                updatedAtMs = nowMs
+            )
+        )
+    }
+
+    suspend fun deleteCompanionStore(key: String) {
+        dao.deleteCompanionStore(key)
     }
 
     suspend fun toggleHabitById(habitId: String, customXp: Int = 15): AppState {

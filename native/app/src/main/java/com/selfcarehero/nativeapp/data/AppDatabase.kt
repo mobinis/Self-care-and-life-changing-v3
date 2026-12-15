@@ -19,9 +19,11 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         FrictionLogEntity::class,
         StateVaultEntity::class,
         AlarmInstanceEntity::class,
-        AlarmEventEntity::class
+        AlarmEventEntity::class,
+        CompanionStoreEntity::class,
+        EcosystemFeedEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -67,6 +69,19 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_4_5: Migration = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `companion_stores` (`storeKey` TEXT NOT NULL, `payloadJson` TEXT NOT NULL, `updatedAtMs` INTEGER NOT NULL, PRIMARY KEY(`storeKey`))"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `ecosystem_feed` (`id` TEXT NOT NULL, `dateStr` TEXT NOT NULL, `timestampMs` INTEGER NOT NULL, `sourceHub` TEXT NOT NULL, `actionTitle` TEXT NOT NULL, `summary` TEXT NOT NULL, `affectedHubsCsv` TEXT NOT NULL, `xpDelta` INTEGER NOT NULL, `coinsDelta` INTEGER NOT NULL, `isUndone` INTEGER NOT NULL, `jsonPayload` TEXT NOT NULL, PRIMARY KEY(`id`))"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_ecosystem_feed_dateStr` ON `ecosystem_feed` (`dateStr`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_ecosystem_feed_timestampMs` ON `ecosystem_feed` (`timestampMs`)")
+            }
+        }
+
         fun getInstance(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -74,7 +89,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     DB_NAME
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                     .build()
                     .also { INSTANCE = it }
             }
@@ -86,7 +101,7 @@ abstract class AppDatabase : RoomDatabase() {
                 AppDatabase::class.java,
                 dbName
             )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                 .build()
         }
     }

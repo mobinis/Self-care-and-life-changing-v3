@@ -49,6 +49,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.selfcarehero.nativeapp.domain.CrossHubSynergyEngine
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.FutureHorizonPlan
 import com.selfcarehero.nativeapp.domain.NodeItem
@@ -421,26 +422,50 @@ fun TodayScreen(
                         )
                     }
                     Spacer(Modifier.width(10.dp))
-                    CairnSunkenBox(
-                        cornerRadius = style.controlCorner,
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                        fillMaxWidth = false
+                    Column(
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        CairnSunkenBox(
+                            cornerRadius = style.controlCorner,
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                            fillMaxWidth = false
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Icon(
+                                    CairnIcons.Flame,
+                                    contentDescription = "Streak",
+                                    tint = style.ember,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = "${appState.dailyThreeStreak.cur}d",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontFamily = CairnMonoFamily),
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = style.emberText
+                                )
+                            }
+                        }
+                        val feedCount = appState.ecosystemFeed?.size ?: 0
+                        CairnSecondaryButton(
+                            onClick = { viewModel.setEcosystemFeedOpen(true) },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                            modifier = Modifier.heightIn(min = 36.dp)
                         ) {
                             Icon(
-                                CairnIcons.Flame,
-                                contentDescription = "Streak",
-                                tint = style.ember,
-                                modifier = Modifier.size(16.dp)
+                                CairnIcons.Activity,
+                                contentDescription = "Ecosystem Feed",
+                                modifier = Modifier.size(13.dp),
+                                tint = style.emberText
                             )
+                            Spacer(Modifier.width(4.dp))
                             Text(
-                                text = "${appState.dailyThreeStreak.cur}d",
-                                style = MaterialTheme.typography.labelLarge.copy(fontFamily = CairnMonoFamily),
-                                fontWeight = FontWeight.SemiBold,
-                                color = style.emberText
+                                text = if (feedCount > 0) "Feed ($feedCount)" else "Feed",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = style.text
                             )
                         }
                     }
@@ -1187,6 +1212,84 @@ fun TodayScreen(
                             tint = style.text2,
                             modifier = Modifier.size(16.dp)
                         )
+                    }
+                }
+            }
+        }
+
+        // 4b. Cross-Hub Daily Priorities (live feed from Calisthenics, Library, Roadmap, Relationships, and Recall)
+        item(key = "cross-hub-actions") {
+            val crossHubActions = remember(appState, today) {
+                CrossHubSynergyEngine.computeTodayCrossHubActions(appState, today)
+            }
+            if (crossHubActions.isNotEmpty()) {
+                var expandCrossHub by rememberSaveable(cmd.lowEnergyMode) { mutableStateOf(!cmd.lowEnergyMode) }
+                SanctuarySectionCard(
+                    title = "CROSS-HUB PRIORITIES (${crossHubActions.size})",
+                    actionLabel = if (expandCrossHub) "Collapse" else "Show",
+                    onAction = { expandCrossHub = !expandCrossHub }
+                ) {
+                    if (!expandCrossHub) {
+                        Text(
+                            text = "Low-energy mode active — ${crossHubActions.first().title} is ready whenever you want it.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = style.text2
+                        )
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            crossHubActions.forEach { act ->
+                                CairnSunkenBox(contentPadding = PaddingValues(12.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.weight(1f).padding(end = 10.dp),
+                                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                                        ) {
+                                            Text(
+                                                text = act.categoryLabel,
+                                                style = CairnSectionKicker.copy(fontFamily = CairnMonoFamily),
+                                                color = style.emberText
+                                            )
+                                            Text(
+                                                text = act.title,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.Medium,
+                                                color = style.text,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = act.subtitle,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = style.text2,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        CairnSecondaryButton(
+                                            onClick = {
+                                                when (act.routeKind) {
+                                                    "workout_split" -> onNavigateGrowth(GrowthHub.BODY)
+                                                    "reading" -> onNavigateGrowth(GrowthHub.LIBRARY)
+                                                    "roadmap" -> onNavigateGrowth(GrowthHub.ROADMAP)
+                                                    "relationship" -> {
+                                                        viewModel.openProgressionLabTab("impact")
+                                                        onNavigate(SanctuaryRoute.GROWTH)
+                                                    }
+                                                    "recall" -> onNavigateGrowth(GrowthHub.RECALL)
+                                                }
+                                            },
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                                        ) {
+                                            Text(act.actionLabel, style = MaterialTheme.typography.labelMedium)
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }

@@ -171,4 +171,67 @@ class AlarmEventAndDiagnosticTest {
         assertEquals(expectedIndices, executedSql.drop(1).map { it.trim() })
         assertFalse(actualCreateSql.contains("DEFAULT "))
     }
+
+    @Test
+    fun migration4To5SqlMatchesExportedRoomSchemaV5() {
+        val executedSql = mutableListOf<String>()
+        val recordingDb = Proxy.newProxyInstance(
+            SupportSQLiteDatabase::class.java.classLoader,
+            arrayOf(SupportSQLiteDatabase::class.java)
+        ) { _, method, args ->
+            when (method.name) {
+                "execSQL" -> {
+                    val sql = args?.get(0)?.toString().orEmpty()
+                    executedSql.add(sql)
+                    Unit
+                }
+                else -> when (method.returnType) {
+                    Boolean::class.javaPrimitiveType -> false
+                    Int::class.javaPrimitiveType -> 0
+                    Long::class.javaPrimitiveType -> 0L
+                    else -> null
+                }
+            }
+        } as SupportSQLiteDatabase
+        AppDatabase.MIGRATION_4_5.migrate(recordingDb)
+
+        assertEquals(4, AppDatabase.MIGRATION_4_5.startVersion)
+        assertEquals(5, AppDatabase.MIGRATION_4_5.endVersion)
+        assertEquals(4, executedSql.size)
+
+        val schemaFile = listOf(
+            File("schemas/com.selfcarehero.nativeapp.data.AppDatabase/5.json"),
+            File("app/schemas/com.selfcarehero.nativeapp.data.AppDatabase/5.json"),
+            File("native/app/schemas/com.selfcarehero.nativeapp.data.AppDatabase/5.json")
+        ).first { it.exists() }
+        val schemaRoot = SanctuaryJson.parseToJsonElement(schemaFile.readText()).jsonObject
+        val dbObj = schemaRoot["database"]!!.jsonObject
+        assertEquals(5, dbObj["version"]!!.jsonPrimitive.content.toInt())
+
+        val companionSchema = dbObj["entities"]!!.jsonArray
+            .map { it.jsonObject }
+            .first { it["tableName"]!!.jsonPrimitive.content == "companion_stores" }
+        val feedSchema = dbObj["entities"]!!.jsonArray
+            .map { it.jsonObject }
+            .first { it["tableName"]!!.jsonPrimitive.content == "ecosystem_feed" }
+
+        val expectedCompanionSql = companionSchema["createSql"]!!.jsonPrimitive.content
+            .replace("\${TABLE_NAME}", "companion_stores")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+        val expectedFeedSql = feedSchema["createSql"]!!.jsonPrimitive.content
+            .replace("\${TABLE_NAME}", "ecosystem_feed")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+
+        assertEquals(expectedCompanionSql, executedSql[0].replace(Regex("\\s+"), " ").trim())
+        assertEquals(expectedFeedSql, executedSql[1].replace(Regex("\\s+"), " ").trim())
+
+        val expectedFeedIndices = feedSchema["indices"]!!.jsonArray.map {
+            it.jsonObject["createSql"]!!.jsonPrimitive.content
+                .replace("\${TABLE_NAME}", "ecosystem_feed")
+                .trim()
+        }
+        assertEquals(expectedFeedIndices, executedSql.drop(2).map { it.trim() })
+    }
 }

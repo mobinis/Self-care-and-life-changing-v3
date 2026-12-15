@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
@@ -63,6 +64,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -72,7 +74,10 @@ import com.selfcarehero.nativeapp.domain.AnalyticsAndReviewEngine
 import com.selfcarehero.nativeapp.domain.AppState
 import com.selfcarehero.nativeapp.domain.BookChapter
 import com.selfcarehero.nativeapp.domain.BookResourceItem
+import com.selfcarehero.nativeapp.domain.CompoundingMetric
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
+import com.selfcarehero.nativeapp.domain.ExplorationItem
+import com.selfcarehero.nativeapp.domain.ExplorationSubtask
 import com.selfcarehero.nativeapp.domain.GrowthScienceEngine
 import com.selfcarehero.nativeapp.domain.JournalEntityLink
 import com.selfcarehero.nativeapp.domain.JournalEntryType
@@ -80,7 +85,8 @@ import com.selfcarehero.nativeapp.domain.LibraryResourceEngine
 import com.selfcarehero.nativeapp.domain.MeasurableTarget
 import com.selfcarehero.nativeapp.domain.NodeItem
 import com.selfcarehero.nativeapp.domain.RelationshipEngine
-import com.selfcarehero.nativeapp.domain.RoadmapGoal
+import com.selfcarehero.nativeapp.domain.ResearchQuestion
+import com.selfcarehero.nativeapp.domain.SavedResource
 import com.selfcarehero.nativeapp.domain.SpacedRepetitionEngine
 import com.selfcarehero.nativeapp.domain.TransformationDomain
 import com.selfcarehero.nativeapp.domain.XpAndStreakEngine
@@ -101,7 +107,6 @@ import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
 import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
-import java.time.YearMonth
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -123,8 +128,6 @@ fun GrowthScreen(
     val prog = remember(appState.ev) { XpAndStreakEngine.computeProgression(appState.ev) }
     val radar = remember(appState) { AnalyticsAndReviewEngine.computeMultiAxisPillarRadar(appState, days = 30) }
 
-    var showWellbeingModal by remember { mutableStateOf(false) }
-    var showImpactModal by remember { mutableStateOf(false) }
     var showSpecialistHubs by rememberSaveable { mutableStateOf(false) }
     var skillEditorTarget by remember { mutableStateOf<Pair<NodeItem?, String>?>(null) }
 
@@ -309,7 +312,10 @@ fun GrowthScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         CairnSecondaryButton(
-                            onClick = { showWellbeingModal = true },
+                            onClick = {
+                                viewModel.openProgressionLabTab("digital")
+                                showSpecialistHubs = false
+                            },
                             modifier = Modifier.weight(1f),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
                         ) {
@@ -323,7 +329,10 @@ fun GrowthScreen(
                             )
                         }
                         CairnSecondaryButton(
-                            onClick = { showImpactModal = true },
+                            onClick = {
+                                viewModel.openProgressionLabTab("impact")
+                                showSpecialistHubs = false
+                            },
                             modifier = Modifier.weight(1f),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
                         ) {
@@ -407,7 +416,11 @@ fun GrowthScreen(
                     viewModel = viewModel,
                     onNavigate = onNavigate
                 )
-                GrowthHub.ROADMAP -> RoadmapHubSection(appState = appState, viewModel = viewModel)
+                GrowthHub.ROADMAP -> RoadmapHubOverhaulSection(
+                    appState = appState,
+                    viewModel = viewModel,
+                    onNavigate = onNavigate
+                )
                 GrowthHub.MINDMAP -> MindMapOrbitalCanvasSection(
                     appState = appState,
                     viewModel = viewModel,
@@ -422,7 +435,11 @@ fun GrowthScreen(
                     viewModel = viewModel,
                     onNavigate = onNavigate
                 )
-                GrowthHub.LAB -> ProgressionLabHubSection(appState = appState, viewModel = viewModel)
+                GrowthHub.LAB -> ProgressionLabOverhaulSection(
+                    appState = appState,
+                    viewModel = viewModel,
+                    onNavigate = onNavigate
+                )
                 GrowthHub.RECALL -> FeynmanRecallHubSection(
                     appState = appState,
                     viewModel = viewModel,
@@ -487,25 +504,6 @@ fun GrowthScreen(
             pillars = appState.nodes.filter { it.p == "0" },
             onDismiss = { skillEditorTarget = null },
             onSave = { updated -> viewModel.upsertNodeItem(updated) }
-        )
-    }
-
-    if (showWellbeingModal) {
-        DigitalWellbeingModal(
-            appState = appState,
-            onDismiss = { showWellbeingModal = false },
-            onAddApp = { name, ceiling, risk -> viewModel.addScreenTimeApp(name, ceiling, risk) },
-            onLogSession = { appName, mins, intentional -> viewModel.logScreenTimeSession(appName, mins, intentional) }
-        )
-    }
-
-    if (showImpactModal) {
-        ImpactAndRelationshipsModal(
-            appState = appState,
-            onDismiss = { showImpactModal = false },
-            onAddContact = { name, type, cadence, ch -> viewModel.addRelationshipContact(name, type, cadence, ch) },
-            onCheckIn = { id -> viewModel.checkInRelationshipContact(id) },
-            onLogDeed = { title, target -> viewModel.logImpactOrGoodDeed(title, target) }
         )
     }
 }
@@ -869,6 +867,35 @@ private fun DomainsSkillsHubSection(
                                         color = style.emberText
                                     )
                                 }
+                                val linkedRoadmapCount = appState.roadmapGoals.count { it.linkedSkillId == kid.id }
+                                val linkedTargetsCount = appState.measurableTargets.count { it.linkedSkillId == kid.id }
+                                if (linkedRoadmapCount > 0 || linkedTargetsCount > 0) {
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        if (linkedRoadmapCount > 0) {
+                                            CairnSecondaryButton(
+                                                onClick = { viewModel.selectGrowthHub(GrowthHub.ROADMAP) },
+                                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                                            ) {
+                                                Icon(CairnIcons.Compass, contentDescription = null, modifier = Modifier.size(13.dp))
+                                                Spacer(Modifier.width(4.dp))
+                                                Text("Roadmap ($linkedRoadmapCount)", style = MaterialTheme.typography.labelSmall)
+                                            }
+                                        }
+                                        if (linkedTargetsCount > 0) {
+                                            CairnSecondaryButton(
+                                                onClick = { viewModel.selectGrowthHub(GrowthHub.LAB) },
+                                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                                            ) {
+                                                Icon(CairnIcons.Target, contentDescription = null, modifier = Modifier.size(13.dp))
+                                                Spacer(Modifier.width(4.dp))
+                                                Text("Targets ($linkedTargetsCount)", style = MaterialTheme.typography.labelSmall)
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -1224,366 +1251,7 @@ private fun AddLearnedCardDialog(
     }
 }
 
-// === HUB 3: ROADMAP (LIST + CALENDAR) ===
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun RoadmapHubSection(
-    appState: AppState,
-    viewModel: SanctuaryViewModel
-) {
-    val style = LocalSanctuaryStyle.current
-    var viewMode by rememberSaveable { mutableStateOf("list") } // list | calendar
-    var showGoalDialog by remember { mutableStateOf(false) }
-    var stepTargetGoalId by remember { mutableStateOf<String?>(null) }
-    var newStepTitle by remember { mutableStateOf("") }
-    var newStepDate by remember { mutableStateOf("") }
-    var stepError by remember { mutableStateOf<String?>(null) }
-
-    SanctuarySectionCard(
-        title = "FUTURE LEARNING ROADMAP",
-        actionLabel = "+ Goal",
-        onAction = { showGoalDialog = true }
-    ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            CairnSelectChip(
-                label = "Goals List",
-                selected = viewMode == "list",
-                onClick = { viewMode = "list" },
-                isEmberHighlight = true
-            )
-            CairnSelectChip(
-                label = "Calendar Grid",
-                selected = viewMode == "calendar",
-                onClick = { viewMode = "calendar" },
-                isEmberHighlight = true
-            )
-        }
-
-        if (viewMode == "calendar") {
-            val ym = remember { YearMonth.now() }
-            var selectedCalendarDate by rememberSaveable { mutableStateOf<String?>(null) }
-            val scheduledDates = remember(appState.roadmapGoals, appState.roadmapSteps) {
-                (appState.roadmapGoals.mapNotNull { it.targetCompletionDate } + appState.roadmapSteps.mapNotNull { it.plannedDate }).toSet()
-            }
-            Text(
-                "${ym.month.name} ${ym.year} Milestones",
-                fontWeight = FontWeight.SemiBold,
-                style = MaterialTheme.typography.labelLarge,
-                color = style.text
-            )
-            val daysInMonth = ym.lengthOfMonth()
-            val leadingBlanks = ym.atDay(1).dayOfWeek.value - 1
-            val paddedCells: List<Int?> = List(leadingBlanks) { null } + (1..daysInMonth).toList()
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                listOf("M", "T", "W", "T", "F", "S", "S").forEach { wd ->
-                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                        Text(
-                            text = wd,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontFamily = CairnMonoFamily,
-                            fontWeight = FontWeight.SemiBold,
-                            color = style.text2
-                        )
-                    }
-                }
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                paddedCells.chunked(7).forEach { week ->
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        week.forEach { d ->
-                            if (d == null) {
-                                Spacer(Modifier.weight(1f).height(40.dp))
-                            } else {
-                                val dStr = ym.atDay(d).toString()
-                                val hasMilestone = dStr in scheduledDates
-                                val isSelected = selectedCalendarDate == dStr
-                                Surface(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(40.dp)
-                                        .clip(RoundedCornerShape(style.smallCorner))
-                                        .clickable {
-                                            selectedCalendarDate = if (isSelected) null else dStr
-                                        }
-                                        .semantics {
-                                            contentDescription = "$dStr${if (hasMilestone) ", milestone scheduled" else ""}"
-                                        },
-                                    shape = RoundedCornerShape(style.smallCorner),
-                                    color = when {
-                                        isSelected -> style.primary
-                                        hasMilestone -> style.emberSoft
-                                        else -> style.surfaceSunken
-                                    },
-                                    border = BorderStroke(
-                                        width = if (isSelected) 1.5.dp else 1.dp,
-                                        color = when {
-                                            isSelected -> style.primary
-                                            hasMilestone -> style.ember.copy(alpha = 0.5f)
-                                            else -> style.line
-                                        }
-                                    ),
-                                    tonalElevation = 0.dp
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Text(
-                                            if (hasMilestone) "$d•" else "$d",
-                                            fontSize = 11.sp,
-                                            fontFamily = CairnMonoFamily,
-                                            fontWeight = if (hasMilestone || isSelected) FontWeight.Bold else FontWeight.Normal,
-                                            color = when {
-                                                isSelected -> style.onPrimary
-                                                hasMilestone -> style.emberText
-                                                else -> style.text2
-                                            }
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                        repeat(7 - week.size) { Spacer(Modifier.weight(1f).height(40.dp)) }
-                    }
-                }
-            }
-            selectedCalendarDate?.let { pickedDate ->
-                val dayGoals = appState.roadmapGoals.filter { it.targetCompletionDate == pickedDate }
-                val daySteps = appState.roadmapSteps.filter { it.plannedDate == pickedDate }
-                CairnSunkenBox(borderColor = style.ember.copy(alpha = 0.35f)) {
-                    Text(
-                        text = "Scheduled for $pickedDate",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = style.emberText
-                    )
-                    if (dayGoals.isEmpty() && daySteps.isEmpty()) {
-                        Text("No roadmap targets or steps on this date.", style = MaterialTheme.typography.bodySmall, color = style.text2)
-                    } else {
-                        dayGoals.forEach { g ->
-                            Text("Goal: ${g.title}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = style.text)
-                        }
-                        daySteps.forEach { st ->
-                            Text("Step: ${st.title}${if (st.isCompleted) " (done)" else ""}", style = MaterialTheme.typography.bodySmall, color = style.text2)
-                        }
-                    }
-                }
-            }
-        } else {
-            if (appState.roadmapGoals.isEmpty()) {
-                Text(
-                    "No roadmap goals yet. Tap + Goal to map your next arc.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = style.text2
-                )
-            }
-            var confirmDeleteGoalId by remember { mutableStateOf<String?>(null) }
-            appState.roadmapGoals.forEach { goal ->
-                val steps = appState.roadmapSteps.filter { it.goalId == goal.id }.sortedBy { it.order }
-                val doneCount = steps.count { it.isCompleted }
-                CairnSunkenBox {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(CairnIcons.Compass, contentDescription = null, tint = style.emberText, modifier = Modifier.size(16.dp))
-                                Text(goal.title, fontWeight = FontWeight.SemiBold, color = style.text)
-                            }
-                            Text(
-                                "${goal.priority.uppercase()} • ${goal.status.uppercase()} • $doneCount/${steps.size} steps${goal.targetCompletionDate?.let { " • Due $it" } ?: ""}",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontFamily = CairnMonoFamily,
-                                color = style.text2
-                            )
-                        }
-                        if (confirmDeleteGoalId == goal.id) {
-                            CairnSecondaryButton(
-                                onClick = {
-                                    viewModel.deleteRoadmapGoal(goal.id)
-                                    confirmDeleteGoalId = null
-                                },
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                            ) { Text("Confirm", color = style.danger, style = MaterialTheme.typography.labelSmall) }
-                        } else {
-                            IconButton(
-                                onClick = { confirmDeleteGoalId = goal.id },
-                                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                            ) {
-                                Icon(CairnIcons.Trash2, contentDescription = "Delete Goal", modifier = Modifier.size(18.dp), tint = style.danger)
-                            }
-                        }
-                    }
-                    if (goal.description.isNotBlank()) {
-                        Text(goal.description, style = MaterialTheme.typography.bodySmall, color = style.text2)
-                    }
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("planned", "in_progress", "paused", "completed").forEach { st ->
-                            CairnSelectChip(
-                                label = st.replace('_', ' '),
-                                selected = goal.status == st,
-                                onClick = { viewModel.updateRoadmapGoalStatus(goal.id, st) },
-                                isEmberHighlight = true
-                            )
-                        }
-                    }
-                    steps.forEach { st ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { viewModel.toggleRoadmapStep(st.id) },
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                                Checkbox(
-                                    checked = st.isCompleted,
-                                    onCheckedChange = { viewModel.toggleRoadmapStep(st.id) },
-                                    colors = CheckboxDefaults.colors(
-                                        checkedColor = style.primary,
-                                        checkmarkColor = style.onPrimary,
-                                        uncheckedColor = style.text2
-                                    )
-                                )
-                                Text(
-                                    st.title,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = style.text,
-                                    textDecoration = if (st.isCompleted) TextDecoration.LineThrough else null
-                                )
-                            }
-                            IconButton(
-                                onClick = { viewModel.deleteRoadmapStep(st.id) },
-                                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                            ) {
-                                Icon(CairnIcons.Trash2, contentDescription = "Remove Step", tint = style.text2, modifier = Modifier.size(16.dp))
-                            }
-                        }
-                    }
-                    if (stepTargetGoalId == goal.id) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            OutlinedTextField(
-                                value = newStepTitle,
-                                onValueChange = {
-                                    newStepTitle = it
-                                    if (stepError != null) stepError = null
-                                },
-                                label = { Text("Step Title") },
-                                isError = stepError != null,
-                                singleLine = true,
-                                modifier = Modifier.weight(1f)
-                            )
-                            CairnPrimaryButton(
-                                onClick = {
-                                    if (newStepTitle.isBlank()) {
-                                        stepError = "Enter a step title."
-                                    } else {
-                                        viewModel.addRoadmapStep(goal.id, newStepTitle.trim(), newStepDate.takeIf { it.isNotBlank() })
-                                        newStepTitle = ""
-                                        newStepDate = ""
-                                        stepError = null
-                                        stepTargetGoalId = null
-                                    }
-                                }
-                            ) { Text("Add") }
-                        }
-                        if (stepError != null) {
-                            Text(stepError!!, color = style.danger, style = MaterialTheme.typography.labelSmall)
-                        }
-                    } else {
-                        CairnSecondaryButton(
-                            onClick = {
-                                stepTargetGoalId = goal.id
-                                stepError = null
-                            }
-                        ) { Text("+ Add Step") }
-                    }
-                }
-            }
-        }
-    }
-
-    if (showGoalDialog) {
-        var title by remember { mutableStateOf("") }
-        var desc by remember { mutableStateOf("") }
-        var deadline by remember { mutableStateOf("") }
-        var priority by remember { mutableStateOf("high") }
-        var titleError by remember { mutableStateOf<String?>(null) }
-        Dialog(onDismissRequest = { showGoalDialog = false }) {
-            Surface(
-                shape = RoundedCornerShape(style.cardCorner),
-                color = style.surface,
-                border = BorderStroke(1.dp, style.lineStrong),
-                tonalElevation = 0.dp
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text(
-                        "New Roadmap Goal",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = style.text,
-                        modifier = Modifier.semantics { heading() }
-                    )
-                    OutlinedTextField(
-                        value = title,
-                        onValueChange = {
-                            title = it
-                            if (titleError != null) titleError = null
-                        },
-                        label = { Text("Goal Title") },
-                        isError = titleError != null,
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    if (titleError != null) {
-                        Text(titleError!!, color = style.danger, style = MaterialTheme.typography.labelSmall)
-                    }
-                    OutlinedTextField(value = desc, onValueChange = { desc = it }, label = { Text("Description / Outcome") }, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = deadline, onValueChange = { deadline = it }, label = { Text("Target Date YYYY-MM-DD") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("low", "medium", "high").forEach { p ->
-                            CairnSelectChip(
-                                label = p.uppercase(),
-                                selected = priority == p,
-                                onClick = { priority = p },
-                                isEmberHighlight = true
-                            )
-                        }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        CairnSecondaryButton(onClick = { showGoalDialog = false }, modifier = Modifier.weight(1f)) { Text("Cancel") }
-                        CairnPrimaryButton(
-                            onClick = {
-                                if (title.isBlank()) {
-                                    titleError = "Enter a goal title."
-                                } else {
-                                    val now = System.currentTimeMillis()
-                                    viewModel.saveRoadmapGoal(
-                                        RoadmapGoal(
-                                            id = "rg_$now",
-                                            title = title.trim(),
-                                            description = desc.trim(),
-                                            targetCompletionDate = deadline.trim().takeIf { it.isNotEmpty() },
-                                            priority = priority,
-                                            status = "planned",
-                                            createdAt = now,
-                                            updatedAt = now
-                                        )
-                                    )
-                                    showGoalDialog = false
-                                }
-                            },
-                            modifier = Modifier.weight(1f)
-                        ) { Text("Create") }
-                    }
-                }
-            }
-        }
-    }
-}
+// RoadmapHubSection replaced by RoadmapHubOverhaulSection in RoadmapHubOverhaul.kt
 
 // === HUB 6: TRANSFORMATION STUDIO (14 CANONICAL DOMAINS + CYCLES) ===
 @OptIn(ExperimentalLayoutApi::class)
@@ -1666,8 +1334,11 @@ private fun TransformationStudioHubSection(
                             fontWeight = FontWeight.SemiBold,
                             color = style.text
                         )
+                        val elapsedDays = DateTimeUtils.daysBetween(cyc.startDate, DateTimeUtils.todayStr()).coerceAtLeast(0)
+                        val totalDays = (cyc.customDays ?: 30).coerceAtLeast(1)
+                        val cyclePct = ((elapsedDays.toDouble() / totalDays.toDouble()) * 100.0).roundToInt().coerceIn(0, 100)
                         Text(
-                            "${cyc.startDate} -> ${cyc.endDate} · ${cyc.domainIds.size} focus domains",
+                            "${cyc.startDate} -> ${cyc.endDate} · ${cyc.domainIds.size} focus domains · Day ${elapsedDays.coerceAtMost(totalDays)}/$totalDays ($cyclePct%)",
                             style = MaterialTheme.typography.labelSmall,
                             fontFamily = CairnMonoFamily,
                             color = style.text2
@@ -1681,8 +1352,31 @@ private fun TransformationStudioHubSection(
             }
         }
 
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            CairnSecondaryButton(
+                onClick = { viewModel.selectGrowthHub(GrowthHub.ROADMAP) },
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+            ) {
+                Icon(CairnIcons.Compass, contentDescription = null, modifier = Modifier.size(14.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Open Roadmap (${appState.roadmapGoals.size})", style = MaterialTheme.typography.labelSmall)
+            }
+            CairnSecondaryButton(
+                onClick = { viewModel.selectGrowthHub(GrowthHub.LAB) },
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+            ) {
+                Icon(CairnIcons.Target, contentDescription = null, modifier = Modifier.size(14.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Progression Targets (${appState.measurableTargets.size})", style = MaterialTheme.typography.labelSmall)
+            }
+        }
+
         domains.forEach { domain ->
             val measured = domain.baseline.status == "measured"
+            val domainGoalsCount = appState.roadmapGoals.count { it.domainId == domain.id || it.domainId == domain.key }
+            val domainTargetsCount = appState.measurableTargets.count {
+                it.category.equals(domain.key, true) || it.category.equals(domain.name, true)
+            }
             CairnSunkenBox(
                 modifier = Modifier.heightIn(min = 48.dp).clickable { editingDomain = domain }
             ) {
@@ -1711,6 +1405,14 @@ private fun TransformationStudioHubSection(
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
+                        if (domainGoalsCount > 0 || domainTargetsCount > 0) {
+                            Text(
+                                "$domainGoalsCount roadmap goals · $domainTargetsCount targets",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontFamily = CairnMonoFamily,
+                                color = style.emberText
+                            )
+                        }
                     }
                     Text(
                         text = if (measured) "Measured" else "Baseline open",
@@ -1743,6 +1445,10 @@ private fun TransformationStudioHubSection(
                         },
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                     ) { Text("Extract Lesson", style = MaterialTheme.typography.labelSmall) }
+                    CairnSecondaryButton(
+                        onClick = { viewModel.selectGrowthHub(GrowthHub.LAB) },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                    ) { Text("Track Target", style = MaterialTheme.typography.labelSmall) }
                 }
             }
         }
@@ -1907,197 +1613,7 @@ private fun TransformationStudioHubSection(
     }
 }
 
-// === HUB 7: PROGRESSION LAB ===
-@Composable
-private fun ProgressionLabHubSection(
-    appState: AppState,
-    viewModel: SanctuaryViewModel
-) {
-    val style = LocalSanctuaryStyle.current
-    var showCreateDialog by remember { mutableStateOf(false) }
-    var logTarget by remember { mutableStateOf<MeasurableTarget?>(null) }
-
-    SanctuarySectionCard(
-        title = "GOALS & MEASURABLE TARGETS",
-        actionLabel = "+ Target",
-        onAction = { showCreateDialog = true }
-    ) {
-        if (appState.measurableTargets.isEmpty()) {
-            Text(
-                "No measurable targets yet. Track pages, hours, reps, or streaks.",
-                style = MaterialTheme.typography.bodySmall,
-                color = style.text2
-            )
-        }
-        appState.measurableTargets.forEach { t ->
-            val pct = (t.currentProgress / max(1.0, t.targetValue)).toFloat().coerceIn(0f, 1f)
-            CairnSunkenBox {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = CairnIcons.forEmojiOrKey(t.icon),
-                                contentDescription = null,
-                                tint = style.emberText,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(t.title, fontWeight = FontWeight.SemiBold, color = style.text)
-                        }
-                        Text(
-                            "${t.currentProgress.roundToInt()} / ${t.targetValue.roundToInt()} ${t.unit} (${(pct * 100).roundToInt()}%)",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontFamily = CairnMonoFamily,
-                            color = style.text2
-                        )
-                    }
-                    CairnPrimaryButton(
-                        onClick = { logTarget = t },
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                    ) {
-                        Text("+ Log", fontSize = 11.sp)
-                    }
-                }
-                LinearProgressIndicator(
-                    progress = { pct },
-                    color = style.ember,
-                    trackColor = style.lineStrong,
-                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp))
-                )
-            }
-        }
-
-        if (appState.activityRecords.isNotEmpty()) {
-            HorizontalDivider(color = style.line)
-            Text("RECENT ACTIVITY LOGS", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = style.text2)
-            appState.activityRecords.take(5).forEach { act ->
-                Text("• ${act.date}: ${act.title}", style = MaterialTheme.typography.labelSmall, color = style.text2)
-            }
-        }
-    }
-
-    if (showCreateDialog) {
-        var title by remember { mutableStateOf("") }
-        var unit by remember { mutableStateOf("hours") }
-        var valStr by remember { mutableStateOf("20") }
-        var titleError by remember { mutableStateOf<String?>(null) }
-        Dialog(onDismissRequest = { showCreateDialog = false }) {
-            Surface(
-                shape = RoundedCornerShape(style.cardCorner),
-                color = style.surface,
-                border = BorderStroke(1.dp, style.lineStrong),
-                tonalElevation = 0.dp
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text(
-                        "New Progression Target",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = style.text,
-                        modifier = Modifier.semantics { heading() }
-                    )
-                    OutlinedTextField(
-                        value = title,
-                        onValueChange = {
-                            title = it
-                            if (titleError != null) titleError = null
-                        },
-                        label = { Text("Target Title") },
-                        isError = titleError != null,
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    if (titleError != null) {
-                        Text(titleError!!, color = style.danger, style = MaterialTheme.typography.labelSmall)
-                    }
-                    OutlinedTextField(value = unit, onValueChange = { unit = it }, label = { Text("Unit (hours, pages, reps)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(value = valStr, onValueChange = { valStr = it }, label = { Text("Target Value") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        CairnSecondaryButton(onClick = { showCreateDialog = false }, modifier = Modifier.weight(1f)) { Text("Cancel") }
-                        CairnPrimaryButton(
-                            onClick = {
-                                if (title.isBlank()) {
-                                    titleError = "Enter a target title."
-                                } else {
-                                    viewModel.addMeasurableTarget(title.trim(), "growth", unit.ifBlank { "units" }, valStr.toDoubleOrNull() ?: 10.0)
-                                    showCreateDialog = false
-                                }
-                            },
-                            modifier = Modifier.weight(1f)
-                        ) { Text("Create") }
-                    }
-                }
-            }
-        }
-    }
-
-    if (logTarget != null) {
-        val target = logTarget!!
-        var deltaStr by remember { mutableStateOf("1") }
-        var note by remember { mutableStateOf("") }
-        var deltaError by remember { mutableStateOf<String?>(null) }
-        Dialog(onDismissRequest = { logTarget = null }) {
-            Surface(
-                shape = RoundedCornerShape(style.cardCorner),
-                color = style.surface,
-                border = BorderStroke(1.dp, style.lineStrong),
-                tonalElevation = 0.dp
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text(
-                        "Log Progress: ${target.title}",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = style.text,
-                        modifier = Modifier.semantics { heading() }
-                    )
-                    OutlinedTextField(
-                        value = deltaStr,
-                        onValueChange = {
-                            deltaStr = it
-                            if (deltaError != null) deltaError = null
-                        },
-                        label = { Text("Amount (${target.unit})") },
-                        isError = deltaError != null,
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    if (deltaError != null) {
-                        Text(deltaError!!, color = style.danger, style = MaterialTheme.typography.labelSmall)
-                    }
-                    OutlinedTextField(value = note, onValueChange = { note = it }, label = { Text("Note (optional)") }, modifier = Modifier.fillMaxWidth())
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        CairnSecondaryButton(onClick = { logTarget = null }, modifier = Modifier.weight(1f)) { Text("Cancel") }
-                        CairnPrimaryButton(
-                            onClick = {
-                                val delta = deltaStr.toDoubleOrNull()
-                                if (delta == null || delta <= 0.0) {
-                                    deltaError = "Enter a positive number."
-                                } else {
-                                    viewModel.logMeasurableTargetProgress(target.id, delta, note.takeIf { it.isNotBlank() })
-                                    logTarget = null
-                                }
-                            },
-                            modifier = Modifier.weight(1f)
-                        ) { Text("Save") }
-                    }
-                }
-            }
-        }
-    }
-}
+// ProgressionLabHubSection replaced by ProgressionLabOverhaulSection in ProgressionLabOverhaul.kt
 
 // === HUB 9: LIBRARY (BOOKS & MASTERCLASS VIDEOS) ===
 @OptIn(ExperimentalLayoutApi::class)
@@ -2113,6 +1629,7 @@ private fun LibraryBooksAndVideosHubSection(
     var filter by rememberSaveable { mutableStateOf("all") } // all | books | videos
     var query by rememberSaveable { mutableStateOf("") }
     var expandedBookId by rememberSaveable { mutableStateOf<String?>(null) }
+    var expandedVideoId by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmRemoveSamples by remember { mutableStateOf(false) }
     var logReadingBook by remember { mutableStateOf<BookResourceItem?>(null) }
     var addChapterForBook by remember { mutableStateOf<BookResourceItem?>(null) }
@@ -2373,7 +1890,61 @@ private fun LibraryBooksAndVideosHubSection(
                         }
                     }
                     if (isExpanded) {
+                        val bookSessions = appState.readingSessions.filter { it.bookId == book.id }
+                        val avgPagesPerSession = if (bookSessions.isNotEmpty()) {
+                            (bookSessions.sumOf { it.pagesRead }.toDouble() / bookSessions.size).roundToInt()
+                        } else 0
+                        val quotes = book.favoriteQuotes.orEmpty()
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            if (bookSessions.isNotEmpty()) {
+                                Text(
+                                    text = "Reading pace: ${bookSessions.size} sessions logged · ~$avgPagesPerSession pages/session",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontFamily = CairnMonoFamily,
+                                    color = style.emberText
+                                )
+                            }
+                            if (quotes.isNotEmpty()) {
+                                Text(
+                                    text = "FAVORITE QUOTES (${quotes.size})",
+                                    style = CairnSectionKicker,
+                                    color = style.text2
+                                )
+                                quotes.forEach { quoteText ->
+                                    Surface(
+                                        shape = RoundedCornerShape(style.smallCorner),
+                                        color = style.surface,
+                                        border = BorderStroke(1.dp, style.line),
+                                        tonalElevation = 0.dp
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth().padding(8.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                "“$quoteText”",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = style.text,
+                                                modifier = Modifier.weight(1f).padding(end = 8.dp)
+                                            )
+                                            CairnSecondaryButton(
+                                                onClick = {
+                                                    viewModel.addLearnedItem(
+                                                        title = "Quote: ${book.title}",
+                                                        takeaway = quoteText,
+                                                        pillarId = "learn",
+                                                        category = "Book Quote",
+                                                        prompt = "Which insight from '${book.title}' does this quote reinforce?",
+                                                        answer = quoteText
+                                                    )
+                                                },
+                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                                            ) { Text("Save Card", style = MaterialTheme.typography.labelSmall) }
+                                        }
+                                    }
+                                }
+                            }
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -2465,6 +2036,7 @@ private fun LibraryBooksAndVideosHubSection(
                 val isCompleted = vProgress?.completed == true
                 val isSampleVideo = LibraryResourceEngine.isSeededSampleVideo(vid)
                 val urlValid = LibraryResourceEngine.validateHttpUrl(vid.url, allowEmpty = false).ok
+                val isNotesOpen = expandedVideoId == vid.id
                 CairnSunkenBox {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -2565,6 +2137,12 @@ private fun LibraryBooksAndVideosHubSection(
                             Text("Extract Lesson", style = MaterialTheme.typography.labelSmall)
                         }
                         CairnSecondaryButton(
+                            onClick = { expandedVideoId = if (isNotesOpen) null else vid.id },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Text(if (isNotesOpen) "Hide Notes" else if (!vid.userNotes.isNullOrBlank()) "Study Notes (Saved)" else "Study Notes", style = MaterialTheme.typography.labelSmall)
+                        }
+                        CairnSecondaryButton(
                             onClick = {
                                 viewModel.openJournalWithLink(
                                     JournalEntityLink("video", vid.id, vid.title),
@@ -2592,6 +2170,34 @@ private fun LibraryBooksAndVideosHubSection(
                                 ) {
                                     Icon(CairnIcons.Trash2, contentDescription = "Delete ${vid.title}", tint = style.danger, modifier = Modifier.size(18.dp))
                                 }
+                            }
+                        }
+                    }
+                    if (isNotesOpen) {
+                        var draftNotes by remember(vid.id, vid.userNotes) { mutableStateOf(vid.userNotes.orEmpty()) }
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            OutlinedTextField(
+                                value = draftNotes,
+                                onValueChange = { draftNotes = it },
+                                label = { Text("Lecture Study Notes") },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                CairnPrimaryButton(
+                                    onClick = { viewModel.saveVideoStudyNote(vid.id, draftNotes) },
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                                ) { Text("Save Notes", style = MaterialTheme.typography.labelSmall) }
+                                CairnSecondaryButton(
+                                    onClick = {
+                                        viewModel.saveVideoStudyNote(vid.id, draftNotes)
+                                        viewModel.openJournalWithLink(
+                                            JournalEntityLink("video", vid.id, vid.title),
+                                            JournalEntryType.STUDY_NOTE.id
+                                        )
+                                        onNavigate(SanctuaryRoute.REFLECT)
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                                ) { Text("Reflect in Journal", style = MaterialTheme.typography.labelSmall) }
                             }
                         }
                     }
@@ -3030,7 +2636,11 @@ private fun ExplorationsHubSection(
     onNavigate: (SanctuaryRoute) -> Unit = {}
 ) {
     val style = LocalSanctuaryStyle.current
+    val context = LocalContext.current
+    val today = remember { DateTimeUtils.todayStr() }
     var showAdd by remember { mutableStateOf(false) }
+    var expandedExpIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var scheduleExpItem by remember { mutableStateOf<ExplorationItem?>(null) }
     val list = appState.explorationItems.orEmpty()
     val expScience = remember(list) { GrowthScienceEngine.computeExplorationScience(list) }
 
@@ -3054,7 +2664,7 @@ private fun ExplorationsHubSection(
         }
         if (list.isEmpty()) {
             Text(
-                "Capture dream projects, skills, or trips — convert any idea into a goal in 1 tap.",
+                "Capture dream projects, skills, or trips — research questions, break down steps, and convert into a goal or target.",
                 style = MaterialTheme.typography.bodySmall,
                 color = style.text2
             )
@@ -3062,6 +2672,9 @@ private fun ExplorationsHubSection(
         var confirmDeleteExpId by remember { mutableStateOf<String?>(null) }
         list.forEach { item ->
             val converted = item.status == "converted_to_goal"
+            val isExpanded = item.id in expandedExpIds
+            val resolvedCount = item.researchQuestions.count { it.resolved }
+            val subtaskDoneCount = item.subtasks.count { it.completed }
             CairnSunkenBox {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -3079,6 +2692,19 @@ private fun ExplorationsHubSection(
                         if (item.motivation.isNotBlank()) {
                             Text(item.motivation, style = MaterialTheme.typography.labelSmall, color = style.text2)
                         }
+                        val metaBits = buildList {
+                            item.location?.takeIf { it.isNotBlank() }?.let { add(it) }
+                            item.timeEstimateMinutes?.let { add("${it}m") }
+                            item.estimatedCost?.let { add("${it.roundToInt()} cost") }
+                            add("${resolvedCount}/${item.researchQuestions.size} Qs")
+                            add("${subtaskDoneCount}/${item.subtasks.size} steps")
+                        }
+                        Text(
+                            metaBits.joinToString(" · "),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontFamily = CairnMonoFamily,
+                            color = style.text2
+                        )
                     }
                     if (converted) {
                         Row(
@@ -3087,24 +2713,56 @@ private fun ExplorationsHubSection(
                         ) {
                             Icon(CairnIcons.Check, contentDescription = null, tint = style.ok, modifier = Modifier.size(14.dp))
                             Text(
-                                text = "Goal",
+                                text = "Converted",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontFamily = CairnMonoFamily,
                                 color = style.ok
                             )
                         }
                     } else {
-                        CairnPrimaryButton(
-                            onClick = { viewModel.convertExplorationToGoal(item.id) },
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                        CairnSecondaryButton(
+                            onClick = {
+                                expandedExpIds = if (isExpanded) expandedExpIds - item.id else expandedExpIds + item.id
+                            },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                         ) {
-                            Icon(CairnIcons.Zap, contentDescription = null, modifier = Modifier.size(14.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Make Goal", fontSize = 11.sp)
+                            Text(if (isExpanded) "Collapse" else "Workspace", style = MaterialTheme.typography.labelSmall)
                         }
                     }
                 }
+                if (converted) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        CairnSecondaryButton(
+                            onClick = {
+                                expandedExpIds = if (isExpanded) expandedExpIds - item.id else expandedExpIds + item.id
+                            },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        ) { Text(if (isExpanded) "Hide Workspace" else "Open Workspace", style = MaterialTheme.typography.labelSmall) }
+                    }
+                }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (!converted) {
+                        CairnPrimaryButton(
+                            onClick = { viewModel.convertExplorationToKind(item.id, "roadmap_goal") },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Icon(CairnIcons.Compass, contentDescription = null, modifier = Modifier.size(13.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("To Roadmap", fontSize = 11.sp)
+                        }
+                        CairnSecondaryButton(
+                            onClick = { viewModel.convertExplorationToKind(item.id, "progression_target") },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        ) { Text("To Target", style = MaterialTheme.typography.labelSmall) }
+                        CairnSecondaryButton(
+                            onClick = { viewModel.convertExplorationToGoal(item.id) },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        ) { Text("Connected Goal", style = MaterialTheme.typography.labelSmall) }
+                    }
+                    CairnSecondaryButton(
+                        onClick = { scheduleExpItem = item },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                    ) { Text("Schedule", style = MaterialTheme.typography.labelSmall) }
                     CairnSecondaryButton(
                         onClick = {
                             viewModel.openJournalWithLink(
@@ -3114,20 +2772,7 @@ private fun ExplorationsHubSection(
                             onNavigate(SanctuaryRoute.REFLECT)
                         },
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                    ) { Text("Explore in Journal", style = MaterialTheme.typography.labelSmall) }
-                    CairnSecondaryButton(
-                        onClick = {
-                            viewModel.addLearnedItem(
-                                title = item.title,
-                                takeaway = item.motivation.ifBlank { item.description }.ifBlank { "Curiosity note captured from Exploration Hub." },
-                                pillarId = "learn",
-                                category = "Exploration",
-                                prompt = "What open question does '${item.title}' answer?",
-                                answer = item.description.ifBlank { item.motivation }
-                            )
-                        },
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                    ) { Text("Save Insight", style = MaterialTheme.typography.labelSmall) }
+                    ) { Text("Journal", style = MaterialTheme.typography.labelSmall) }
                     if (confirmDeleteExpId == item.id) {
                         CairnSecondaryButton(
                             onClick = {
@@ -3145,14 +2790,274 @@ private fun ExplorationsHubSection(
                         }
                     }
                 }
+
+                if (isExpanded) {
+                    HorizontalDivider(color = style.line)
+                    // 1. Research Questions
+                    var newQ by remember(item.id) { mutableStateOf("") }
+                    Text("RESEARCH QUESTIONS (${resolvedCount}/${item.researchQuestions.size})", style = CairnSectionKicker, color = style.text2)
+                    item.researchQuestions.forEach { rq ->
+                        var answerDraft by remember(rq.id, rq.answer) { mutableStateOf(rq.answer.orEmpty()) }
+                        Surface(
+                            shape = RoundedCornerShape(style.smallCorner),
+                            color = style.surface,
+                            border = BorderStroke(1.dp, style.line),
+                            tonalElevation = 0.dp
+                        ) {
+                            Column(modifier = Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable {
+                                        val nextQs = item.researchQuestions.map {
+                                            if (it.id == rq.id) it.copy(resolved = !it.resolved) else it
+                                        }
+                                        viewModel.updateExplorationItem(item.copy(researchQuestions = nextQs))
+                                    },
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Checkbox(
+                                        checked = rq.resolved,
+                                        onCheckedChange = { checked ->
+                                            val nextQs = item.researchQuestions.map {
+                                                if (it.id == rq.id) it.copy(resolved = checked) else it
+                                            }
+                                            viewModel.updateExplorationItem(item.copy(researchQuestions = nextQs))
+                                        }
+                                    )
+                                    Text(
+                                        rq.question,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.Medium,
+                                        color = if (rq.resolved) style.ok else style.text,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                                OutlinedTextField(
+                                    value = answerDraft,
+                                    onValueChange = { answerDraft = it },
+                                    label = { Text("Findings / Answer") },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    CairnSecondaryButton(
+                                        onClick = {
+                                            val nextQs = item.researchQuestions.map {
+                                                if (it.id == rq.id) it.copy(answer = answerDraft.trim(), resolved = answerDraft.isNotBlank() || it.resolved) else it
+                                            }
+                                            viewModel.updateExplorationItem(item.copy(researchQuestions = nextQs))
+                                        },
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                                    ) { Text("Save Answer", style = MaterialTheme.typography.labelSmall) }
+                                    if (answerDraft.isNotBlank()) {
+                                        CairnSecondaryButton(
+                                            onClick = {
+                                                viewModel.addLearnedItem(
+                                                    title = "${item.title}: ${rq.question}",
+                                                    takeaway = answerDraft.trim(),
+                                                    pillarId = "learn",
+                                                    category = "Exploration",
+                                                    prompt = rq.question,
+                                                    answer = answerDraft.trim()
+                                                )
+                                            },
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                                        ) { Text("Save as SM-2 Card", style = MaterialTheme.typography.labelSmall) }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(
+                            value = newQ,
+                            onValueChange = { newQ = it },
+                            label = { Text("Add Research Question") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        CairnSecondaryButton(
+                            onClick = {
+                                if (newQ.isNotBlank()) {
+                                    val nextQs = item.researchQuestions + ResearchQuestion(
+                                        id = "rq_${System.currentTimeMillis()}",
+                                        question = newQ.trim(),
+                                        resolved = false
+                                    )
+                                    viewModel.updateExplorationItem(item.copy(researchQuestions = nextQs))
+                                    newQ = ""
+                                }
+                            },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
+                        ) { Text("+ Q") }
+                    }
+
+                    // 2. Subtasks Checklist
+                    var newStep by remember(item.id) { mutableStateOf("") }
+                    Text("SUBTASKS ($subtaskDoneCount/${item.subtasks.size})", style = CairnSectionKicker, color = style.text2)
+                    item.subtasks.forEach { st ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable {
+                                val nextSubs = item.subtasks.map {
+                                    if (it.id == st.id) it.copy(completed = !it.completed) else it
+                                }
+                                viewModel.updateExplorationItem(item.copy(subtasks = nextSubs))
+                            },
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Checkbox(
+                                checked = st.completed,
+                                onCheckedChange = { checked ->
+                                    val nextSubs = item.subtasks.map {
+                                        if (it.id == st.id) it.copy(completed = checked) else it
+                                    }
+                                    viewModel.updateExplorationItem(item.copy(subtasks = nextSubs))
+                                }
+                            )
+                            Text(
+                                st.title,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (st.completed) style.text2 else style.text,
+                                textDecoration = if (st.completed) TextDecoration.LineThrough else null,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(
+                            value = newStep,
+                            onValueChange = { newStep = it },
+                            label = { Text("Add Step / Subtask") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        CairnSecondaryButton(
+                            onClick = {
+                                if (newStep.isNotBlank()) {
+                                    val nextSubs = item.subtasks + ExplorationSubtask(
+                                        id = "sub_${System.currentTimeMillis()}",
+                                        title = newStep.trim(),
+                                        completed = false
+                                    )
+                                    viewModel.updateExplorationItem(item.copy(subtasks = nextSubs))
+                                    newStep = ""
+                                }
+                            },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
+                        ) { Text("+ Step") }
+                    }
+
+                    // 3. Saved Resources
+                    var resTitle by remember(item.id) { mutableStateOf("") }
+                    var resUrl by remember(item.id) { mutableStateOf("") }
+                    var resError by remember(item.id) { mutableStateOf<String?>(null) }
+                    Text("SAVED RESOURCES (${item.savedResources.size})", style = CairnSectionKicker, color = style.text2)
+                    item.savedResources.forEach { sr ->
+                        val urlOk = !sr.url.isNullOrBlank() && LibraryResourceEngine.validateHttpUrl(sr.url, allowEmpty = false).ok
+                        Row(
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = sr.title.ifBlank { sr.url.orEmpty() },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = style.text,
+                                modifier = Modifier.weight(1f).padding(end = 8.dp)
+                            )
+                            if (urlOk) {
+                                CairnSecondaryButton(
+                                    onClick = {
+                                        runCatching {
+                                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(sr.url)))
+                                        }.onFailure {
+                                            viewModel.showToast("Could not open link on this device.")
+                                        }
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                                ) { Text("Open", style = MaterialTheme.typography.labelSmall) }
+                            }
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        OutlinedTextField(
+                            value = resTitle,
+                            onValueChange = {
+                                resTitle = it
+                                if (resError != null) resError = null
+                            },
+                            label = { Text("Resource Title") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = resUrl,
+                            onValueChange = {
+                                resUrl = it
+                                if (resError != null) resError = null
+                            },
+                            label = { Text("https://...") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    if (resError != null) {
+                        Text(resError!!, color = style.danger, style = MaterialTheme.typography.labelSmall)
+                    }
+                    CairnSecondaryButton(
+                        onClick = {
+                            val check = LibraryResourceEngine.validateHttpUrl(resUrl, allowEmpty = true)
+                            if (resTitle.isBlank()) {
+                                resError = "Enter a resource title."
+                            } else if (!check.ok) {
+                                resError = check.error
+                            } else {
+                                val nextRes = item.savedResources + SavedResource(
+                                    title = resTitle.trim(),
+                                    url = check.normalizedUrl.takeIf { it.isNotBlank() }
+                                )
+                                viewModel.updateExplorationItem(item.copy(savedResources = nextRes))
+                                resTitle = ""
+                                resUrl = ""
+                            }
+                        },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                    ) { Text("+ Add Resource", style = MaterialTheme.typography.labelSmall) }
+                }
             }
         }
+    }
+
+    if (scheduleExpItem != null) {
+        val exp = scheduleExpItem!!
+        ScheduleEntityBlockDialog(
+            title = exp.title,
+            defaultDate = exp.desiredDate ?: exp.deadline ?: today,
+            defaultTime = "10:00",
+            defaultDurationMinutes = exp.timeEstimateMinutes ?: 30,
+            onDismiss = { scheduleExpItem = null },
+            onConfirm = { dateStr, timeStr, dur, withReminder ->
+                viewModel.scheduleEntityTimeBlockAndReminder(
+                    title = "Explore: ${exp.title}",
+                    category = "learning",
+                    dateStr = dateStr,
+                    startTime = timeStr,
+                    durationMinutes = dur,
+                    linkedEntityType = "exploration",
+                    linkedEntityId = exp.id,
+                    createReminder = withReminder
+                )
+                scheduleExpItem = null
+            }
+        )
     }
 
     if (showAdd) {
         var title by remember { mutableStateOf("") }
         var desc by remember { mutableStateOf("") }
         var why by remember { mutableStateOf("") }
+        var location by remember { mutableStateOf("") }
+        var minsStr by remember { mutableStateOf("") }
         var titleError by remember { mutableStateOf<String?>(null) }
         Dialog(onDismissRequest = { showAdd = false }) {
             Surface(
@@ -3188,6 +3093,17 @@ private fun ExplorationsHubSection(
                     }
                     OutlinedTextField(value = desc, onValueChange = { desc = it }, label = { Text("Description") }, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = why, onValueChange = { why = it }, label = { Text("Why It Excites You") }, modifier = Modifier.fillMaxWidth())
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(value = location, onValueChange = { location = it }, label = { Text("Location (opt.)") }, singleLine = true, modifier = Modifier.weight(1f))
+                        OutlinedTextField(
+                            value = minsStr,
+                            onValueChange = { minsStr = it.filter(Char::isDigit) },
+                            label = { Text("Est. Minutes") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         CairnSecondaryButton(onClick = { showAdd = false }, modifier = Modifier.weight(1f)) { Text("Cancel") }
                         CairnPrimaryButton(
@@ -3195,7 +3111,13 @@ private fun ExplorationsHubSection(
                                 if (title.isBlank()) {
                                     titleError = "Enter an exploration idea."
                                 } else {
-                                    viewModel.addExploration(title.trim(), desc.trim(), why.trim())
+                                    viewModel.addExploration(
+                                        title = title.trim(),
+                                        description = desc.trim(),
+                                        motivation = why.trim(),
+                                        location = location.trim().takeIf { it.isNotBlank() },
+                                        timeEstimateMinutes = minsStr.toIntOrNull()
+                                    )
                                     showAdd = false
                                 }
                             },
@@ -3219,6 +3141,8 @@ private fun CompoundingHubSection(
 ) {
     val style = LocalSanctuaryStyle.current
     var showAdd by remember { mutableStateOf(false) }
+    var customLogMetric by remember { mutableStateOf<CompoundingMetric?>(null) }
+    var selectedPointByMetric by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
 
     SanctuarySectionCard(
         title = "COMPOUNDING LONG-TERM TRAJECTORIES",
@@ -3232,7 +3156,7 @@ private fun CompoundingHubSection(
                 color = style.emberText
             )
             Text(
-                text = "Small daily progress builds steadily over 30 to 66 active days.",
+                text = "Small daily progress builds steadily over 30 to 66 active days. Auto-syncs with linked Targets, Workouts & Reading.",
                 style = MaterialTheme.typography.labelSmall,
                 color = style.text2
             )
@@ -3282,11 +3206,11 @@ private fun CompoundingHubSection(
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         CairnSecondaryButton(
                             onClick = { viewModel.logCompoundingDelta(m.id, 1.0) },
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
                         ) { Text("+1") }
                         CairnPrimaryButton(
                             onClick = { viewModel.logCompoundingDelta(m.id, 5.0) },
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
                         ) { Text("+5") }
                     }
                 }
@@ -3322,11 +3246,35 @@ private fun CompoundingHubSection(
                         }
                         drawPath(path = linePath, color = lineColor, style = Stroke(width = 3f, cap = StrokeCap.Round))
                     }
+                    val recentPts = pts.takeLast(5)
+                    val selectedIdx = selectedPointByMetric[m.id] ?: (recentPts.size - 1)
+                    val safeIdx = selectedIdx.coerceIn(0, recentPts.size - 1)
+                    val inspected = recentPts[safeIdx]
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        recentPts.forEachIndexed { idx, p ->
+                            CairnSelectChip(
+                                label = p.date.takeLast(5),
+                                selected = idx == safeIdx,
+                                onClick = { selectedPointByMetric = selectedPointByMetric + (m.id to idx) },
+                                isEmberHighlight = true
+                            )
+                        }
+                    }
+                    Text(
+                        text = "${inspected.date}: +${inspected.delta.roundToInt()} ${m.unit} -> Total ${inspected.value.roundToInt()} ${m.unit}",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontFamily = CairnMonoFamily,
+                        color = style.text2
+                    )
                 }
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
+                    CairnSecondaryButton(
+                        onClick = { customLogMetric = m },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                    ) { Text("+ Custom Log", style = MaterialTheme.typography.labelSmall) }
                     CairnSecondaryButton(
                         onClick = {
                             viewModel.openJournalWithLink(
@@ -3352,6 +3300,76 @@ private fun CompoundingHubSection(
                         ) {
                             Icon(CairnIcons.Trash2, contentDescription = "Delete $goalDisplayTitle", tint = style.danger, modifier = Modifier.size(18.dp))
                         }
+                    }
+                }
+            }
+        }
+    }
+
+    if (customLogMetric != null) {
+        val metric = customLogMetric!!
+        var deltaStr by remember { mutableStateOf("10") }
+        var dateStr by remember { mutableStateOf(today) }
+        var formError by remember { mutableStateOf<String?>(null) }
+        Dialog(onDismissRequest = { customLogMetric = null }) {
+            Surface(
+                shape = RoundedCornerShape(style.cardCorner),
+                color = style.surface,
+                border = BorderStroke(1.dp, style.lineStrong),
+                tonalElevation = 0.dp
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        "Log Compounding Entry",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text,
+                        modifier = Modifier.semantics { heading() }
+                    )
+                    Text(
+                        "${metric.goalId} (${metric.unit})",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = style.text2
+                    )
+                    OutlinedTextField(
+                        value = deltaStr,
+                        onValueChange = {
+                            deltaStr = it
+                            if (formError != null) formError = null
+                        },
+                        label = { Text("Amount to add (${metric.unit})") },
+                        isError = formError != null,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = dateStr,
+                        onValueChange = { dateStr = it },
+                        label = { Text("Entry Date (YYYY-MM-DD)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (formError != null) {
+                        Text(formError!!, color = style.danger, style = MaterialTheme.typography.labelSmall)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        CairnSecondaryButton(onClick = { customLogMetric = null }, modifier = Modifier.weight(1f)) { Text("Cancel") }
+                        CairnPrimaryButton(
+                            onClick = {
+                                val parsed = deltaStr.trim().toDoubleOrNull()
+                                if (parsed == null || parsed <= 0.0) {
+                                    formError = "Enter a positive value greater than 0."
+                                } else {
+                                    viewModel.logCompoundingDelta(metric.id, parsed, dateStr.trim().takeIf { it.isNotBlank() })
+                                    customLogMetric = null
+                                }
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Log") }
                     }
                 }
             }

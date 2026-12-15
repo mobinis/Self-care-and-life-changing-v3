@@ -48,12 +48,16 @@ import com.selfcarehero.nativeapp.domain.ConnectedTask
 import com.selfcarehero.nativeapp.domain.ConsecutiveBlockSegmentInput
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.LifeSystem
+import com.selfcarehero.nativeapp.domain.MeasurableTarget
 import com.selfcarehero.nativeapp.domain.NodeItem
+import com.selfcarehero.nativeapp.domain.RelationshipContact
 import com.selfcarehero.nativeapp.domain.RescheduleTarget
+import com.selfcarehero.nativeapp.domain.RoadmapStep
 import com.selfcarehero.nativeapp.domain.TimeBlockLifecycleEngine
 import com.selfcarehero.nativeapp.domain.TimeBlockTask
 import com.selfcarehero.nativeapp.domain.TimeBlockingEngine
 import com.selfcarehero.nativeapp.domain.UnplannedTimeLog
+import com.selfcarehero.nativeapp.domain.WorkoutRoutineTemplate
 import com.selfcarehero.nativeapp.ui.components.CairnIcons
 import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
 import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
@@ -77,6 +81,10 @@ fun CreateOrEditTimeBlockDialog(
     categories: List<CategoryTag>,
     allTasks: List<TimeBlockTask> = emptyList(),
     systems: List<LifeSystem> = emptyList(),
+    roadmapSteps: List<RoadmapStep> = emptyList(),
+    measurableTargets: List<MeasurableTarget> = emptyList(),
+    workoutTemplates: List<WorkoutRoutineTemplate> = emptyList(),
+    relationshipContacts: List<RelationshipContact> = emptyList(),
     onDismiss: () -> Unit,
     onSave: (TimeBlockTask) -> Unit,
     onStartBlock: ((String) -> Unit)? = null,
@@ -153,6 +161,9 @@ fun CreateOrEditTimeBlockDialog(
     }
     var notes by rememberSaveable(blockKey) { mutableStateOf(initialBlock?.notes ?: "") }
     var linkedSystemId by rememberSaveable(blockKey) { mutableStateOf(initialBlock?.linkedSystemId ?: "") }
+    var linkedEntityType by rememberSaveable(blockKey) { mutableStateOf(initialBlock?.linkedEntityType ?: "") }
+    var linkedEntityId by rememberSaveable(blockKey) { mutableStateOf(initialBlock?.linkedEntityId ?: "") }
+    var showImportActionPicker by rememberSaveable(blockKey) { mutableStateOf(false) }
     var reminderEnabled by rememberSaveable(blockKey) { mutableStateOf(initialBlock?.reminderEnabled ?: true) }
     var hardAlarmEnabled by rememberSaveable(blockKey) { mutableStateOf(initialBlock?.hardAlarmEnabled ?: false) }
     var validationError by remember(blockKey) { mutableStateOf<String?>(null) }
@@ -263,6 +274,115 @@ fun CreateOrEditTimeBlockDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+
+                val importableSteps = remember(roadmapSteps) { roadmapSteps.filter { !it.isCompleted }.take(4) }
+                val importableTargets = remember(measurableTargets) { measurableTargets.filter { it.status == "active" && it.isReductionTarget != true }.take(4) }
+                val importableWorkouts = remember(workoutTemplates) { workoutTemplates.take(3) }
+                val importableContacts = remember(relationshipContacts) { relationshipContacts.take(3) }
+                val hasImportables = importableSteps.isNotEmpty() || importableTargets.isNotEmpty() || importableWorkouts.isNotEmpty() || importableContacts.isNotEmpty()
+                if (initialBlock == null && hasImportables) {
+                    CairnSunkenBox(contentPadding = PaddingValues(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    "Import Planned Action (Syncs on Complete)",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = style.text
+                                )
+                                if (linkedEntityType.isNotBlank() && linkedEntityId.isNotBlank()) {
+                                    Text(
+                                        "Linked: $linkedEntityType · auto-updates hub when done",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = style.emberText
+                                    )
+                                }
+                            }
+                            CairnSecondaryButton(
+                                onClick = { showImportActionPicker = !showImportActionPicker },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                            ) {
+                                Text(if (showImportActionPicker) "Hide" else "Browse", style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                        if (showImportActionPicker) {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                importableSteps.forEach { st ->
+                                    CairnSelectChip(
+                                        label = "Step: ${st.title.take(26)}",
+                                        selected = linkedEntityType == "roadmap_step" && linkedEntityId == st.id,
+                                        onClick = {
+                                            title = st.title
+                                            durationStr = (st.durationMinutes ?: 30).toString()
+                                            category = categories.firstOrNull { it.id == "learning" }?.id ?: category
+                                            linkedEntityType = "roadmap_step"
+                                            linkedEntityId = st.id
+                                            validationError = null
+                                        },
+                                        isEmberHighlight = true
+                                    )
+                                }
+                                importableTargets.forEach { tgt ->
+                                    CairnSelectChip(
+                                        label = "Target: ${tgt.title.take(24)}",
+                                        selected = linkedEntityType == "target" && linkedEntityId == tgt.id,
+                                        onClick = {
+                                            title = tgt.title
+                                            durationStr = "25"
+                                            linkedEntityType = "target"
+                                            linkedEntityId = tgt.id
+                                            validationError = null
+                                        },
+                                        isEmberHighlight = true
+                                    )
+                                }
+                                importableWorkouts.forEach { wt ->
+                                    CairnSelectChip(
+                                        label = "Workout: ${wt.name.take(22)}",
+                                        selected = linkedEntityType == "workout_template" && linkedEntityId == wt.id,
+                                        onClick = {
+                                            title = wt.name
+                                            durationStr = wt.estimatedMinutes.coerceIn(10, 120).toString()
+                                            category = categories.firstOrNull { it.id == "health" }?.id ?: category
+                                            linkedEntityType = "workout_template"
+                                            linkedEntityId = wt.id
+                                            validationError = null
+                                        },
+                                        isEmberHighlight = true
+                                    )
+                                }
+                                importableContacts.forEach { rel ->
+                                    CairnSelectChip(
+                                        label = "Check-in: ${rel.name}",
+                                        selected = linkedEntityType == "relationship" && linkedEntityId == rel.id,
+                                        onClick = {
+                                            title = "Check in with ${rel.name}"
+                                            durationStr = "15"
+                                            linkedEntityType = "relationship"
+                                            linkedEntityId = rel.id
+                                            validationError = null
+                                        },
+                                        isEmberHighlight = true
+                                    )
+                                }
+                                if (linkedEntityId.isNotBlank()) {
+                                    CairnSelectChip(
+                                        label = "Clear Link",
+                                        selected = false,
+                                        onClick = {
+                                            linkedEntityType = ""
+                                            linkedEntityId = ""
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
 
                 Text("Placement", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
@@ -822,6 +942,8 @@ fun CreateOrEditTimeBlockDialog(
                                 inTimeline = inTimeline,
                                 notes = notes.trim().takeIf { it.isNotEmpty() },
                                 linkedSystemId = linkedSystemId.takeIf { it.isNotBlank() },
+                                linkedEntityType = linkedEntityType.ifBlank { null },
+                                linkedEntityId = linkedEntityId.ifBlank { null },
                                 tags = nextTags.takeIf { it.isNotEmpty() },
                                 reminderEnabled = reminderEnabled,
                                 hardAlarmEnabled = hardAlarmEnabled,

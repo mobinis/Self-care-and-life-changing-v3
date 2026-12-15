@@ -437,8 +437,14 @@ fun RemindersScreen(
                                                 color = if (isActive) style.text else style.text2
                                             )
                                         }
+                                        val sourceTag = when {
+                                            rm.id.startsWith("rm_rg_") -> "Roadmap · "
+                                            rm.id.startsWith("rm_tgt_") -> "Target · "
+                                            rm.id.startsWith("rm_sched_") -> "Scheduled · "
+                                            else -> ""
+                                        }
                                         Text(
-                                            "${rm.tm} • ${if (isActive) "Active" else "Paused"} • ${if (isHardAlert) "Full-Screen Alarm" else "Notification"}${rm.pillsCount?.let { " • $it left" } ?: ""}",
+                                            "$sourceTag${rm.tm} • ${if (isActive) "Active" else "Paused"} • ${if (isHardAlert) "Full-Screen Alarm" else "Notification"}${rm.pillsCount?.let { " • $it left" } ?: ""}",
                                             style = MaterialTheme.typography.labelSmall,
                                             fontFamily = CairnMonoFamily,
                                             color = style.text2

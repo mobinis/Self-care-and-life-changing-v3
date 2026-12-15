@@ -373,6 +373,15 @@ fun ReflectScreen(
                             appState.learnedItems.orEmpty().take(4).forEach {
                                 add(JournalEntityLink("lesson", it.id, "Lesson: ${it.title}"))
                             }
+                            appState.roadmapGoals.take(4).forEach {
+                                add(JournalEntityLink("roadmap", it.id, "Roadmap: ${it.title}"))
+                            }
+                            appState.measurableTargets.filter { it.status == "active" }.take(4).forEach {
+                                add(JournalEntityLink("target", it.id, "Target: ${it.title}"))
+                            }
+                            appState.workoutSessions.take(3).forEach {
+                                add(JournalEntityLink("workout", it.id, "Workout: ${it.routineName}"))
+                            }
                             appState.nodes.take(6).forEach {
                                 add(JournalEntityLink("habit", it.id, "Habit: ${it.n}"))
                             }
@@ -381,18 +390,10 @@ fun ReflectScreen(
 
                     SanctuarySectionCard(
                         title = if (editingEntryId != null) "EDIT JOURNAL ENTRY" else "JOURNAL EDITOR",
-                        actionLabel = "Insert Accomplishments",
+                        actionLabel = "Gather Today's Highlights",
                         onAction = {
-                            val habitsToday = appState.ev.filter { it.d == today }.mapNotNull { ev ->
-                                appState.nodes.firstOrNull { it.id == ev.n }?.n
-                            }.distinct()
-                            val blocksDone = appState.timeBlocks.orEmpty().filter { it.date == today && (it.completed || it.outcome == "completed") }.map { it.title }
-                            val snippet = buildString {
-                                append("Today's Wins ($today):")
-                                if (habitsToday.isNotEmpty()) append("\n• Habits: ${habitsToday.joinToString(", ")}")
-                                if (blocksDone.isNotEmpty()) append("\n• Focus Blocks: ${blocksDone.joinToString(", ")}")
-                            }
-                            entryText = if (entryText.isBlank()) snippet else "$entryText\n\n$snippet"
+                            val digest = viewModel.buildEveningReflectionDigest()
+                            entryText = if (entryText.isBlank()) digest else "$entryText\n\n$digest"
                             bodyFieldValue = TextFieldValue(entryText, TextRange(entryText.length))
                             entryError = null
                         }
@@ -419,7 +420,7 @@ fun ReflectScreen(
                             modifier = Modifier.fillMaxWidth()
                         )
                         Text(
-                            text = "NAME THE FEELING (LIEBERMAN, 2007)",
+                            text = "NAME THE FEELING",
                             style = CairnSectionKicker,
                             color = style.emberText
                         )
@@ -512,7 +513,7 @@ fun ReflectScreen(
                         if (thoughtMatches.isNotEmpty()) {
                             CairnSunkenBox(borderColor = style.ember.copy(alpha = 0.45f)) {
                                 Text(
-                                    text = "CBT THOUGHT PATTERN CHECK (BECK & BURNS)",
+                                    text = "THOUGHT PATTERN CHECK",
                                     style = CairnSectionKicker,
                                     color = style.emberText
                                 )
@@ -567,7 +568,7 @@ fun ReflectScreen(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                linkCandidates.take(8).forEach { cand ->
+                                linkCandidates.take(12).forEach { cand ->
                                     val isLinked = selectedLinks.any { it.targetType == cand.targetType && it.targetId == cand.targetId }
                                     CairnSelectChip(
                                         label = cand.labelSnapshot,
@@ -812,6 +813,18 @@ fun ReflectScreen(
                                                                 }
                                                                 "lesson" -> {
                                                                     viewModel.selectGrowthHub(GrowthHub.THINGS_LEARNED)
+                                                                    onNavigate(SanctuaryRoute.GROWTH)
+                                                                }
+                                                                "roadmap" -> {
+                                                                    viewModel.selectGrowthHub(GrowthHub.ROADMAP)
+                                                                    onNavigate(SanctuaryRoute.GROWTH)
+                                                                }
+                                                                "target" -> {
+                                                                    viewModel.openProgressionLabTab("targets")
+                                                                    onNavigate(SanctuaryRoute.GROWTH)
+                                                                }
+                                                                "workout" -> {
+                                                                    viewModel.selectGrowthHub(GrowthHub.BODY)
                                                                     onNavigate(SanctuaryRoute.GROWTH)
                                                                 }
                                                                 "timeblock" -> onNavigate(SanctuaryRoute.TIME_BLOCK)
@@ -1102,21 +1115,23 @@ fun ReflectScreen(
 
     if (reviewPinGateFor != null) {
         Dialog(onDismissRequest = { reviewPinGateFor = null }) {
-            PinLockGateScreen(
-                title = "Unlock Review Synthesis",
-                subtitle = "Enter PIN to access your protected reviews",
-                storedHash = appState.pinHash,
-                lockoutState = lockoutState,
-                biometricEnabled = biometricEnabled,
-                onAttemptPin = { viewModel.verifyPinWithRateLimit(it) },
-                onUnlocked = {
-                    val target = reviewPinGateFor
-                    reviewPinGateFor = null
-                    viewModel.markUnlocked()
-                    reviewWizardType = target
-                },
-                onDismiss = { reviewPinGateFor = null }
-            )
+            Column(modifier = Modifier.fillMaxWidth().imePadding()) {
+                PinLockGateScreen(
+                    title = "Unlock Review Synthesis",
+                    subtitle = "Enter PIN to access your protected reviews",
+                    storedHash = appState.pinHash,
+                    lockoutState = lockoutState,
+                    biometricEnabled = biometricEnabled,
+                    onAttemptPin = { viewModel.verifyPinWithRateLimit(it) },
+                    onUnlocked = {
+                        val target = reviewPinGateFor
+                        reviewPinGateFor = null
+                        viewModel.markUnlocked()
+                        reviewWizardType = target
+                    },
+                    onDismiss = { reviewPinGateFor = null }
+                )
+            }
         }
     }
 

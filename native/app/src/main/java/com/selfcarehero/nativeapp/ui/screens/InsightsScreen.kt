@@ -70,6 +70,7 @@ import com.selfcarehero.nativeapp.domain.AnalyticsAndReviewEngine
 import com.selfcarehero.nativeapp.domain.BuiltInSoundPreset
 import com.selfcarehero.nativeapp.domain.CategoryAllocationSlice
 import com.selfcarehero.nativeapp.domain.ComparativeAnalyticsSummary
+import com.selfcarehero.nativeapp.domain.CrossHubSynergyEngine
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.EnergyAllocationBreakdown
 import com.selfcarehero.nativeapp.domain.HabitMoodTrendPoint
@@ -417,6 +418,49 @@ fun InsightsScreen(
         when (subTab) {
             // TAB 1: RADAR BALANCE (4-Axis Polar w/ 70% dashed benchmark + outer vertex labels)
             "radar" -> {
+                item(key = "insights_ecosystem_timeline") {
+                    val feed = appState.ecosystemFeed.orEmpty()
+                    CairnCard {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(
+                                    CairnIcons.Activity,
+                                    contentDescription = null,
+                                    tint = style.emberText,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Column {
+                                    Text(
+                                        text = "Ecosystem Timeline & Synergies",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = style.text
+                                    )
+                                    Text(
+                                        text = if (feed.isEmpty()) "Cross-hub cascades record automatic XP and balance updates here." else "${feed.size} ecosystem ripples logged across 13 hubs",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = style.text2
+                                    )
+                                }
+                            }
+                            CairnSecondaryButton(
+                                onClick = { viewModel.setEcosystemFeedOpen(true) },
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                            ) {
+                                Text("Feed", style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+                    }
+                }
+
                 item(key = "insights_radar_balance") {
                     val (axes, eqIndex) = polar7Report
                     val weakest = axes.minByOrNull { it.score }
@@ -1136,6 +1180,42 @@ fun InsightsScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(style.listSpacing)) {
                         TargetVelocityProjectionsCard(projections = targetProjections)
                         CompoundingCurvesCard(appState = appState)
+                    }
+                }
+
+                item(key = "insights_cross_domain_correlations") {
+                    val correlations = remember(appState, today) {
+                        CrossHubSynergyEngine.computeCrossDomainCorrelations(appState, today)
+                    }
+                    SanctuarySectionCard(title = "CROSS-DOMAIN PATTERNS & CORRELATIONS") {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            correlations.forEach { cor ->
+                                CairnSunkenBox(
+                                    borderColor = if (cor.isPositive) style.ok.copy(alpha = 0.4f) else style.warn.copy(alpha = 0.45f),
+                                    contentPadding = PaddingValues(12.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = cor.title,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = style.text,
+                                            modifier = Modifier.weight(1f).padding(end = 8.dp)
+                                        )
+                                        CairnTagBadge(text = cor.metricBadge, isEmber = cor.isPositive)
+                                    }
+                                    Text(
+                                        text = cor.summary,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = style.text2
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
 

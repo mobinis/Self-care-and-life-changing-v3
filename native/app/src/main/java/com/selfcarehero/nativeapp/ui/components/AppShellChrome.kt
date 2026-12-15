@@ -603,7 +603,10 @@ private fun BottomNavTabItem(
 @Composable
 fun FloatingToastBanner(
     message: String?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    canUndo: Boolean = false,
+    onUndo: (() -> Unit)? = null,
+    onDismiss: (() -> Unit)? = null
 ) {
     val style = LocalSanctuaryStyle.current
     AnimatedVisibility(visible = !message.isNullOrBlank(), modifier = modifier) {
@@ -618,7 +621,7 @@ fun FloatingToastBanner(
             border = BorderStroke(1.dp, style.lineStrong)
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                modifier = Modifier.padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -628,9 +631,66 @@ fun FloatingToastBanner(
                     fontWeight = FontWeight.Medium,
                     color = style.text,
                     maxLines = 3,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
                 )
+
+                if (canUndo && onUndo != null) {
+                    Surface(
+                        shape = RoundedCornerShape(style.controlCorner),
+                        color = style.ember,
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(style.controlCorner))
+                            .clickable { onUndo() }
+                            .semantics {
+                                role = Role.Button
+                                contentDescription = "Undo recent change"
+                            }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                CairnIcons.RefreshCw,
+                                contentDescription = null,
+                                tint = style.onEmber,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = "Undo",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = style.onEmber
+                            )
+                        }
+                    }
+                }
+
+                if (onDismiss != null) {
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .clickable { onDismiss() }
+                            .semantics {
+                                role = Role.Button
+                                contentDescription = "Dismiss notification"
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            CairnIcons.X,
+                            contentDescription = null,
+                            tint = style.text2,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
             }
         }
     }
 }
+

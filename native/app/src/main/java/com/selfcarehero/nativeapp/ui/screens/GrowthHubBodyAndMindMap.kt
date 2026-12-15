@@ -1,5 +1,7 @@
 package com.selfcarehero.nativeapp.ui.screens
 
+import android.media.AudioManager
+import android.media.ToneGenerator
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -77,7 +79,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.selfcarehero.nativeapp.domain.AppState
+import com.selfcarehero.nativeapp.domain.CrossHubSynergyEngine
+import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.ExerciseItem
+import com.selfcarehero.nativeapp.domain.MeasurableTarget
+import com.selfcarehero.nativeapp.domain.NodeItem
 import com.selfcarehero.nativeapp.domain.WeeklyStimulusZone
 import com.selfcarehero.nativeapp.domain.WorkoutExerciseLog
 import com.selfcarehero.nativeapp.domain.WorkoutRoutineExercise
@@ -106,6 +112,14 @@ import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.roundToInt
 
+private fun playSafeCueTone() {
+    runCatching {
+        val tone = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 55)
+        tone.startTone(ToneGenerator.TONE_PROP_BEEP, 140)
+        tone.release()
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CalisthenicsWorkoutHubSection(
@@ -113,13 +127,18 @@ fun CalisthenicsWorkoutHubSection(
     viewModel: SanctuaryViewModel
 ) {
     val style = LocalSanctuaryStyle.current
+    val today = remember { DateTimeUtils.todayStr() }
     var workoutTab by rememberSaveable { mutableStateOf("heatmap") } // heatmap | split | routines | exercises | history
     var patternFilter by rememberSaveable { mutableStateOf("all") }
     var exerciseQuery by remember { mutableStateOf("") }
     var activeTemplateForPlayer by remember { mutableStateOf<WorkoutRoutineTemplate?>(null) }
     var showPlayer by remember { mutableStateOf(false) }
     var showCustomExerciseDialog by remember { mutableStateOf(false) }
+    var editExerciseTarget by remember { mutableStateOf<ExerciseItem?>(null) }
     var showTemplateDialog by remember { mutableStateOf(false) }
+    var editTemplateTarget by remember { mutableStateOf<WorkoutRoutineTemplate?>(null) }
+    var expandedCueExerciseIds by remember { mutableStateOf(emptySet<String>()) }
+    var confirmDeleteTemplateId by remember { mutableStateOf<String?>(null) }
 
     val defaultSplit = remember {
         listOf(
@@ -152,6 +171,17 @@ fun CalisthenicsWorkoutHubSection(
     val totalSessions = appState.workoutSessions.size
     val totalReps = appState.workoutSessions.sumOf { it.totalVolumeReps }
     val totalMinutes = appState.workoutSessions.sumOf { it.durationMinutes }
+    val totalPrs = remember(appState.exerciseLibrary) {
+        appState.exerciseLibrary.count { it.personalBest != null }
+    }
+    val todayDayKey = remember(today) {
+        DateTimeUtils.parseDateISO(today).dayOfWeek.name.take(3).lowercase().replaceFirstChar { it.uppercase() }
+    }
+    val todaySplitPattern = remember(weeklySplit.toList(), todayDayKey) {
+        weeklySplit.firstOrNull { it.first.equals(todayDayKey, ignoreCase = true) }?.second ?: "push"
+    }
+    val targetsById = remember(appState.measurableTargets) { appState.measurableTargets.associateBy { it.id } }
+    val skillsById = remember(appState.nodes) { appState.nodes.associateBy { it.id } }
 
     val patternVolumes = remember(appState.workoutSessions) {
         val patterns = listOf("push", "pull", "legs", "core", "cardio", "mobility")
@@ -164,17 +194,136 @@ fun CalisthenicsWorkoutHubSection(
         }
     }
 
+    val balanceReport = remember(appState.workoutSessions) {
+        WorkoutScienceEngine.evaluateWeeklyMuscleBalance(appState.workoutSessions)
+    }
+
+    fun launchSplitPattern(pattern: String) {
+        val matchingTemplate = appState.workoutTemplates.firstOrNull { tpl ->
+            tpl.movementPatterns.any { it.equals(pattern, ignoreCase = true) } ||
+                tpl.name.contains(pattern, ignoreCase = true)
+        }
+        if (matchingTemplate != null) {
+            activeTemplateForPlayer = matchingTemplate
+        } else {
+            val matchingExercises = appState.exerciseLibrary.filter { it.pattern.equals(pattern, ignoreCase = true) }
+                .ifEmpty { appState.exerciseLibrary.take(3) }
+            activeTemplateForPlayer = WorkoutRoutineTemplate(
+                id = "split_$pattern",
+                name = "${pattern.replaceFirstChar { it.uppercase() }} Split Session",
+                description = "Auto-built from your $todayDayKey $pattern split",
+                movementPatterns = listOf(pattern),
+                estimatedMinutes = 25,
+                exercises = matchingExercises.take(4).map { ex ->
+                    WorkoutRoutineExercise(
+                        exerciseId = ex.id,
+                        sets = ex.defaultSets,
+                        targetReps = ex.defaultReps,
+                        targetWeightKg = ex.defaultWeightKg,
+                        restSeconds = ex.defaultRestSeconds
+                    )
+                }
+            )
+        }
+        showPlayer = true
+    }
+
     SanctuarySectionCard(
         title = "BODYWEIGHT WORKOUTS & STRENGTH",
         actionLabel = "Quick Start",
         onAction = { activeTemplateForPlayer = null; showPlayer = true }
     ) {
-        Text(
-            "$totalSessions sessions • $totalReps total reps • ${totalMinutes}m logged",
-            style = MaterialTheme.typography.labelSmall,
-            fontFamily = CairnMonoFamily,
-            color = style.text2
-        )
+        // 2x2 KPI Strip
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            CairnSunkenBox(modifier = Modifier.weight(1f), contentPadding = PaddingValues(10.dp)) {
+                Text("WORKOUTS DONE", style = CairnSectionKicker, color = style.text2)
+                Text(
+                    text = "$totalSessions sessions",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontFamily = CairnMonoFamily,
+                    fontWeight = FontWeight.Bold,
+                    color = style.emberText
+                )
+            }
+            CairnSunkenBox(modifier = Modifier.weight(1f), contentPadding = PaddingValues(10.dp)) {
+                Text("TOTAL REPS", style = CairnSectionKicker, color = style.text2)
+                Text(
+                    text = "$totalReps reps",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontFamily = CairnMonoFamily,
+                    fontWeight = FontWeight.Bold,
+                    color = style.text
+                )
+            }
+        }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            CairnSunkenBox(modifier = Modifier.weight(1f), contentPadding = PaddingValues(10.dp)) {
+                Text("ACTIVE TIME", style = CairnSectionKicker, color = style.text2)
+                Text(
+                    text = "${totalMinutes}m logged",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontFamily = CairnMonoFamily,
+                    fontWeight = FontWeight.Bold,
+                    color = style.text
+                )
+            }
+            CairnSunkenBox(modifier = Modifier.weight(1f), contentPadding = PaddingValues(10.dp)) {
+                Text("PERSONAL RECORDS", style = CairnSectionKicker, color = style.text2)
+                Text(
+                    text = "$totalPrs moves PR'd",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontFamily = CairnMonoFamily,
+                    fontWeight = FontWeight.Bold,
+                    color = style.ok
+                )
+            }
+        }
+
+        // Today's Target Split Banner
+        CairnSunkenBox(borderColor = style.ember.copy(alpha = 0.45f)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                    Text(
+                        text = "TODAY'S SPLIT ($todayDayKey)",
+                        style = CairnSectionKicker,
+                        color = style.emberText
+                    )
+                    Text(
+                        text = if (todaySplitPattern == "rest") {
+                            "Active Recovery & Rest Day"
+                        } else {
+                            "${todaySplitPattern.replaceFirstChar { it.uppercase() }} Training Focus"
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text
+                    )
+                    Text(
+                        text = balanceReport.whoSummary,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = style.text2
+                    )
+                }
+                CairnPrimaryButton(
+                    onClick = {
+                        if (todaySplitPattern == "rest") launchSplitPattern("mobility")
+                        else launchSplitPattern(todaySplitPattern)
+                    },
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                ) {
+                    Text(
+                        text = if (todaySplitPattern == "rest") "Mobility" else "Start Split",
+                        fontSize = 11.sp,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             CairnPrimaryButton(
                 onClick = {
@@ -188,7 +337,10 @@ fun CalisthenicsWorkoutHubSection(
                 Text("Quick Workout", maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             CairnSecondaryButton(
-                onClick = { showTemplateDialog = true },
+                onClick = {
+                    editTemplateTarget = null
+                    showTemplateDialog = true
+                },
                 modifier = Modifier.weight(1f)
             ) {
                 Icon(CairnIcons.Plus, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -223,10 +375,6 @@ fun CalisthenicsWorkoutHubSection(
                         }
                 )
             }
-        }
-
-        val balanceReport = remember(appState.workoutSessions) {
-            WorkoutScienceEngine.evaluateWeeklyMuscleBalance(appState.workoutSessions)
         }
 
         when (workoutTab) {
@@ -319,13 +467,27 @@ fun CalisthenicsWorkoutHubSection(
             "split" -> {
                 val options = listOf("push", "pull", "legs", "core", "cardio", "mobility", "rest")
                 weeklySplit.forEachIndexed { idx, (day, currentPat) ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(day, fontWeight = FontWeight.SemiBold, color = style.text, modifier = Modifier.width(42.dp))
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.weight(1f)) {
+                    CairnSunkenBox(contentPadding = PaddingValues(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = day,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (day.equals(todayDayKey, true)) style.emberText else style.text
+                            )
+                            if (currentPat != "rest") {
+                                CairnSecondaryButton(
+                                    onClick = { launchSplitPattern(currentPat) },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                ) { Text("Start $currentPat", style = MaterialTheme.typography.labelSmall) }
+                            } else {
+                                CairnTagBadge(text = "Rest Day")
+                            }
+                        }
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             options.forEach { opt ->
                                 CairnSelectChip(
                                     label = opt,
@@ -346,6 +508,8 @@ fun CalisthenicsWorkoutHubSection(
                     Text("No saved workout templates yet.", style = MaterialTheme.typography.bodySmall, color = style.text2)
                 }
                 appState.workoutTemplates.forEach { tpl ->
+                    val linkedTarget = tpl.linkedTargetId?.let { targetsById[it] }
+                    val linkedSkill = tpl.linkedSkillId?.let { skillsById[it] }
                     CairnSunkenBox {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -353,7 +517,7 @@ fun CalisthenicsWorkoutHubSection(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                                Text("${tpl.icon} ${tpl.name}", fontWeight = FontWeight.SemiBold, color = style.text)
+                                Text(tpl.name, fontWeight = FontWeight.SemiBold, color = style.text)
                                 Text(
                                     "${tpl.exercises.size} exercises • ~${tpl.estimatedMinutes}m",
                                     style = MaterialTheme.typography.labelSmall,
@@ -363,14 +527,49 @@ fun CalisthenicsWorkoutHubSection(
                             }
                             CairnPrimaryButton(
                                 onClick = { activeTemplateForPlayer = tpl; showPlayer = true },
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                             ) { Text("Start", fontSize = 11.sp) }
+                        }
+                        if (tpl.description.isNotBlank()) {
+                            Text(tpl.description, style = MaterialTheme.typography.bodySmall, color = style.text2)
+                        }
+                        if (linkedTarget != null || linkedSkill != null || !tpl.warmupNotes.isNullOrBlank()) {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                if (linkedTarget != null) {
+                                    CairnTagBadge(text = "Target: ${linkedTarget.title}", isEmber = true)
+                                }
+                                if (linkedSkill != null) {
+                                    CairnTagBadge(text = "Skill: ${linkedSkill.n}")
+                                }
+                                if (!tpl.warmupNotes.isNullOrBlank()) {
+                                    CairnTagBadge(text = "Warmup: ${tpl.warmupNotes}")
+                                }
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            CairnSecondaryButton(
+                                onClick = {
+                                    editTemplateTarget = tpl
+                                    showTemplateDialog = true
+                                },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                            ) { Text("Edit Routine", style = MaterialTheme.typography.labelSmall) }
                             if (tpl.isCustom == true) {
-                                IconButton(
-                                    onClick = { viewModel.deleteWorkoutTemplate(tpl.id) },
-                                    modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                                ) {
-                                    Icon(CairnIcons.Trash2, contentDescription = "Delete Routine", tint = style.danger, modifier = Modifier.size(18.dp))
+                                if (confirmDeleteTemplateId == tpl.id) {
+                                    CairnSecondaryButton(
+                                        onClick = {
+                                            viewModel.deleteWorkoutTemplate(tpl.id)
+                                            confirmDeleteTemplateId = null
+                                        },
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                    ) { Text("Confirm Delete", color = style.danger, style = MaterialTheme.typography.labelSmall) }
+                                } else {
+                                    IconButton(
+                                        onClick = { confirmDeleteTemplateId = tpl.id },
+                                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                    ) {
+                                        Icon(CairnIcons.Trash2, contentDescription = "Delete Routine ${tpl.name}", tint = style.danger, modifier = Modifier.size(18.dp))
+                                    }
                                 }
                             }
                         }
@@ -416,14 +615,58 @@ fun CalisthenicsWorkoutHubSection(
                     )
                 }
                 filtered.take(25).forEach { ex ->
+                    val cuesExpanded = ex.id in expandedCueExerciseIds
                     CairnSunkenBox {
-                        Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text("${ex.icon} ${ex.name}", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall, color = style.text)
+                        Row(
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                Text(ex.name, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall, color = style.text)
+                                Text(
+                                    "Primary: ${ex.primaryMuscle} (${ex.equipment})${ex.defaultWeightKg?.let { " • Default ${it} kg" } ?: ""}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = style.text2
+                                )
+                            }
                             CairnTagBadge(text = "${ex.pattern.uppercase()} • ${ex.defaultSets}x${ex.defaultReps}", isEmber = true)
                         }
-                        Text("Primary: ${ex.primaryMuscle} (${ex.equipment})", style = MaterialTheme.typography.labelSmall, color = style.text2)
+                        if (ex.personalBest != null) {
+                            val pb = ex.personalBest
+                            val pbSummary = buildList {
+                                pb.maxReps?.let { add("$it reps") }
+                                pb.maxWeightKg?.let { add("$it kg") }
+                            }.joinToString(" · ")
+                            if (pbSummary.isNotBlank()) {
+                                CairnTagBadge(text = "PR: $pbSummary", tint = style.ok, border = style.ok.copy(alpha = 0.4f))
+                            }
+                        }
                         if (ex.formCues.isNotEmpty()) {
-                            Text("Cue: ${ex.formCues.first()}", style = MaterialTheme.typography.labelSmall, color = style.text)
+                            Text(
+                                text = "Form Cue: ${ex.formCues.first()}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = style.text
+                            )
+                            if (cuesExpanded && ex.formCues.size > 1) {
+                                ex.formCues.drop(1).forEach { cue ->
+                                    Text("• $cue", style = MaterialTheme.typography.labelSmall, color = style.text2)
+                                }
+                            }
+                        }
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            if (ex.formCues.size > 1) {
+                                CairnSecondaryButton(
+                                    onClick = {
+                                        expandedCueExerciseIds = if (cuesExpanded) expandedCueExerciseIds - ex.id else expandedCueExerciseIds + ex.id
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                ) { Text(if (cuesExpanded) "Hide Cues" else "All Cues (${ex.formCues.size})", style = MaterialTheme.typography.labelSmall) }
+                            }
+                            CairnSecondaryButton(
+                                onClick = { editExerciseTarget = ex },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                            ) { Text("Edit Cues / Weight", style = MaterialTheme.typography.labelSmall) }
                         }
                     }
                 }
@@ -444,13 +687,23 @@ fun CalisthenicsWorkoutHubSection(
                                     Text(sess.routineName, fontWeight = FontWeight.SemiBold, color = style.text)
                                 }
                                 Text(
-                                    "${sess.date} • ${sess.durationMinutes}m • ${sess.totalVolumeReps} reps",
+                                    "${sess.date} • ${sess.durationMinutes}m • ${sess.totalVolumeReps} reps${if (sess.totalVolumeKg > 0.0) " • ${sess.totalVolumeKg.roundToInt()} kg vol" else ""}${sess.overallRpe?.let { " • RPE $it" } ?: ""}",
                                     style = MaterialTheme.typography.labelSmall,
                                     fontFamily = CairnMonoFamily,
                                     color = style.text2
                                 )
                             }
                             CairnTagBadge(text = "+${sess.xpEarned} XP", isEmber = true)
+                        }
+                        if (!sess.newPersonalBests.isNullOrEmpty()) {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                sess.newPersonalBests.forEach { pr ->
+                                    CairnTagBadge(text = "New PR: $pr", tint = style.ok, border = style.ok.copy(alpha = 0.45f))
+                                }
+                            }
+                        }
+                        if (!sess.notes.isNullOrBlank()) {
+                            Text(sess.notes, style = MaterialTheme.typography.labelSmall, color = style.text2)
                         }
                     }
                 }
@@ -462,11 +715,18 @@ fun CalisthenicsWorkoutHubSection(
         WorkoutPlayerDialog(
             template = activeTemplateForPlayer,
             exerciseLibrary = appState.exerciseLibrary,
-            prepDefault = appState.workoutTimerConfig?.preparationSeconds ?: 10,
+            prepDefault = appState.workoutTimerConfig?.preparationSeconds ?: 15,
             restDefault = appState.workoutTimerConfig?.restSeconds ?: 45,
             onDismiss = { showPlayer = false },
             onSaveSession = { name, mins, logs, notes, overallRpe ->
-                viewModel.saveWorkoutSession(name, mins, logs, notes, overallRpe)
+                viewModel.saveWorkoutSession(
+                    routineName = name,
+                    durationMinutes = mins,
+                    exercises = logs,
+                    notes = notes,
+                    overallRpe = overallRpe,
+                    routineId = activeTemplateForPlayer?.id
+                )
                 showPlayer = false
             }
         )
@@ -475,23 +735,56 @@ fun CalisthenicsWorkoutHubSection(
     if (showCustomExerciseDialog) {
         CustomExerciseDialog(
             onDismiss = { showCustomExerciseDialog = false },
-            onSave = { name, pat, muscle, eq, sets, reps ->
-                viewModel.addCustomExercise(name, pat, muscle, eq, sets, reps)
+            onSave = { name, pat, muscle, eq, sets, reps, cues, weightKg ->
+                viewModel.addCustomExercise(name, pat, muscle, eq, sets, reps, cues, weightKg)
+            }
+        )
+    }
+
+    if (editExerciseTarget != null) {
+        EditExerciseCuesDialog(
+            exercise = editExerciseTarget!!,
+            onDismiss = { editExerciseTarget = null },
+            onSave = { updated ->
+                viewModel.updateExerciseItem(updated)
+                editExerciseTarget = null
             }
         )
     }
 
     if (showTemplateDialog) {
         WorkoutTemplateDialog(
+            initial = editTemplateTarget,
             exercises = appState.exerciseLibrary,
-            onDismiss = { showTemplateDialog = false },
-            onSave = { name, desc, mins, picked ->
-                viewModel.addWorkoutTemplate(name, desc, mins, picked)
+            targets = appState.measurableTargets.filter { it.status == "active" },
+            skills = appState.nodes.filter { it.p != "0" && it.isArchived != true },
+            onDismiss = { showTemplateDialog = false; editTemplateTarget = null },
+            onSave = { name, desc, mins, picked, targetId, skillId, warmup, cooldown ->
+                val existing = editTemplateTarget
+                if (existing != null) {
+                    viewModel.updateWorkoutTemplate(
+                        existing.copy(
+                            name = name.trim(),
+                            description = desc.trim(),
+                            estimatedMinutes = mins,
+                            exercises = picked,
+                            linkedTargetId = targetId,
+                            linkedSkillId = skillId,
+                            warmupNotes = warmup,
+                            cooldownNotes = cooldown
+                        )
+                    )
+                } else {
+                    viewModel.addWorkoutTemplate(name, desc, mins, picked, targetId, skillId, warmup, cooldown)
+                }
+                showTemplateDialog = false
+                editTemplateTarget = null
             }
         )
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun WorkoutPlayerDialog(
     template: WorkoutRoutineTemplate?,
@@ -503,11 +796,18 @@ fun WorkoutPlayerDialog(
 ) {
     val style = LocalSanctuaryStyle.current
     val haptic = LocalHapticFeedback.current
+    val today = remember { DateTimeUtils.todayStr() }
+
     var routineName by remember { mutableStateOf(template?.name ?: "Calisthenics Strength Session") }
-    var phase by remember { mutableStateOf("prep") }
+    var phase by remember { mutableStateOf("prep") } // prep | work | rest | complete
     var timerRunning by remember { mutableStateOf(false) }
-    var remainingSeconds by remember { mutableIntStateOf(prepDefault.coerceIn(3, 60)) }
+    var soundEnabled by remember { mutableStateOf(true) }
+    var remainingSeconds by remember { mutableIntStateOf(prepDefault.coerceIn(5, 60)) }
     var elapsedTotalSeconds by remember { mutableIntStateOf(0) }
+    var selectedExIdx by remember { mutableIntStateOf(0) }
+    var showFormCues by remember { mutableStateOf(true) }
+    var showAddExercisePicker by remember { mutableStateOf(false) }
+    var showFinishConfirm by remember { mutableStateOf(false) }
     var overallRpe by remember { mutableFloatStateOf(7.5f) }
     var notes by remember { mutableStateOf("") }
 
@@ -521,7 +821,7 @@ fun WorkoutPlayerDialog(
                         exerciseName = ex?.name ?: tex.exerciseId,
                         pattern = ex?.pattern ?: "push",
                         icon = ex?.icon ?: "💪",
-                        sets = (1..tex.sets).map { s -> WorkoutSet(s, tex.targetReps, ex?.defaultWeightKg ?: 0.0, false) }
+                        sets = (1..tex.sets).map { s -> WorkoutSet(s, tex.targetReps, tex.targetWeightKg ?: ex?.defaultWeightKg ?: 0.0, false) }
                     )
                 }
             } else {
@@ -547,6 +847,7 @@ fun WorkoutPlayerDialog(
                 remainingSeconds--
             } else {
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                if (soundEnabled) playSafeCueTone()
                 when (phase) {
                     "prep" -> {
                         phase = "work"
@@ -565,6 +866,13 @@ fun WorkoutPlayerDialog(
         }
     }
 
+    val safeIdx = selectedExIdx.coerceIn(0, max(0, exerciseLogs.size - 1))
+    val currentLog = exerciseLogs.getOrNull(safeIdx)
+    val libraryExercise = currentLog?.let { l -> exerciseLibrary.firstOrNull { it.id == l.exerciseId } }
+    val totalSetsCount = exerciseLogs.sumOf { it.sets.size }
+    val completedSetsCount = exerciseLogs.sumOf { log -> log.sets.count { it.isCompleted } }
+    val elapsedLabel = "%02d:%02d".format(elapsedTotalSeconds / 60, elapsedTotalSeconds % 60)
+
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             shape = RoundedCornerShape(style.cardCorner),
@@ -577,100 +885,418 @@ fun WorkoutPlayerDialog(
                     .fillMaxWidth()
                     .imePadding()
                     .verticalScroll(rememberScrollState())
-                    .padding(18.dp),
+                    .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text(
-                    "Live Interval Workout Player",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = style.text,
-                    modifier = Modifier.semantics { heading() }
-                )
-                OutlinedTextField(value = routineName, onValueChange = { routineName = it }, label = { Text("Session Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                // Sticky-style Header: Elapsed time + Sets progress + Sound toggle
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Live Workout Player",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = style.text,
+                            modifier = Modifier.semantics { heading() }
+                        )
+                        Text(
+                            text = "$elapsedLabel · Sets $completedSetsCount/$totalSetsCount · ${phase.uppercase()}",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontFamily = CairnMonoFamily,
+                            color = style.emberText
+                        )
+                    }
+                    IconButton(
+                        onClick = { soundEnabled = !soundEnabled },
+                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (soundEnabled) CairnIcons.Volume2 else CairnIcons.VolumeX,
+                            contentDescription = if (soundEnabled) "Mute timer cues" else "Enable timer cues",
+                            tint = if (soundEnabled) style.emberText else style.text3,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
 
+                OutlinedTextField(
+                    value = routineName,
+                    onValueChange = { routineName = it },
+                    label = { Text("Session Name") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                // Interactive Prep / Work / Rest Timer Banner
                 Surface(
                     shape = RoundedCornerShape(style.controlCorner),
                     color = style.emberSoft,
                     border = BorderStroke(1.dp, style.ember.copy(alpha = 0.45f)),
                     tonalElevation = 0.dp
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier.fillMaxWidth().padding(12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Column {
-                            Text(
-                                "PHASE: ${phase.uppercase()}",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = style.emberText
-                            )
-                            Text(
-                                "${remainingSeconds}s",
-                                fontSize = 28.sp,
-                                fontFamily = CairnMonoFamily,
-                                fontWeight = FontWeight.Bold,
-                                color = style.text
-                            )
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            CairnPrimaryButton(onClick = { timerRunning = !timerRunning }) {
-                                Icon(if (timerRunning) CairnIcons.Pause else CairnIcons.Play, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text(if (timerRunning) "Pause" else "Pacer")
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                Text(
+                                    text = when (phase) {
+                                        "prep" -> "PREPARE FOR SET"
+                                        "rest" -> "REST RECOVERY"
+                                        else -> "WORK SET"
+                                    },
+                                    style = CairnSectionKicker,
+                                    color = style.emberText
+                                )
+                                Text(
+                                    text = "${remainingSeconds}s",
+                                    fontSize = 26.sp,
+                                    fontFamily = CairnMonoFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    color = style.text
+                                )
                             }
-                            CairnSecondaryButton(
-                                onClick = {
-                                    phase = when (phase) {
-                                        "prep" -> "work"
-                                        "work" -> "rest"
-                                        else -> "work"
-                                    }
-                                    remainingSeconds = if (phase == "rest") restDefault else 45
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                CairnPrimaryButton(onClick = { timerRunning = !timerRunning }) {
+                                    Icon(if (timerRunning) CairnIcons.Pause else CairnIcons.Play, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(if (timerRunning) "Pause" else "Start")
                                 }
-                            ) { Text("Skip") }
+                                CairnSecondaryButton(
+                                    onClick = {
+                                        phase = if (phase == "rest") "work" else "rest"
+                                        remainingSeconds = if (phase == "rest") restDefault.coerceIn(10, 180) else 45
+                                    }
+                                ) { Text(if (phase == "rest") "Skip Rest" else "Rest") }
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                            CairnSecondaryButton(
+                                onClick = { remainingSeconds = max(3, remainingSeconds - 15) },
+                                modifier = Modifier.weight(1f),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+                            ) { Text("-15s", style = MaterialTheme.typography.labelSmall) }
+                            CairnSecondaryButton(
+                                onClick = { remainingSeconds += 15 },
+                                modifier = Modifier.weight(1f),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+                            ) { Text("+15s", style = MaterialTheme.typography.labelSmall) }
+                            CairnSecondaryButton(
+                                onClick = { remainingSeconds += 30 },
+                                modifier = Modifier.weight(1f),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+                            ) { Text("+30s", style = MaterialTheme.typography.labelSmall) }
                         }
                     }
                 }
 
-                exerciseLogs.forEachIndexed { exIdx, log ->
+                // Horizontal Exercise Stepper + Mid-Workout Add
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    exerciseLogs.forEachIndexed { idx, log ->
+                        val doneInEx = log.sets.count { it.isCompleted }
+                        CairnSelectChip(
+                            label = "${idx + 1}. ${log.exerciseName} ($doneInEx/${log.sets.size})",
+                            selected = idx == safeIdx,
+                            onClick = { selectedExIdx = idx },
+                            isEmberHighlight = true
+                        )
+                    }
+                    CairnSecondaryButton(
+                        onClick = { showAddExercisePicker = !showAddExercisePicker },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                    ) { Text("+ Add Exercise", style = MaterialTheme.typography.labelSmall) }
+                }
+
+                if (showAddExercisePicker) {
                     CairnSunkenBox {
-                        Text("${log.icon} ${log.exerciseName}", fontWeight = FontWeight.SemiBold, color = style.text)
-                        log.sets.forEachIndexed { setIdx, st ->
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                                Checkbox(
-                                    checked = st.isCompleted,
-                                    onCheckedChange = { checked ->
-                                        val updatedSets = log.sets.toMutableList()
-                                        updatedSets[setIdx] = st.copy(isCompleted = checked)
-                                        exerciseLogs[exIdx] = log.copy(sets = updatedSets)
-                                    },
-                                    colors = CheckboxDefaults.colors(
-                                        checkedColor = style.primary,
-                                        checkmarkColor = style.onPrimary,
-                                        uncheckedColor = style.text2
-                                    )
+                        Text("ADD EXERCISE TO SESSION", style = CairnSectionKicker, color = style.text2)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            exerciseLibrary.take(10).forEach { ex ->
+                                CairnSelectChip(
+                                    label = ex.name,
+                                    selected = false,
+                                    onClick = {
+                                        exerciseLogs.add(
+                                            WorkoutExerciseLog(
+                                                exerciseId = ex.id,
+                                                exerciseName = ex.name,
+                                                pattern = ex.pattern,
+                                                icon = ex.icon,
+                                                sets = (1..ex.defaultSets).map { s ->
+                                                    WorkoutSet(s, ex.defaultReps, ex.defaultWeightKg ?: 0.0, false)
+                                                }
+                                            )
+                                        )
+                                        selectedExIdx = exerciseLogs.lastIndex
+                                        showAddExercisePicker = false
+                                    }
                                 )
-                                Text("Set ${st.setNumber}", style = MaterialTheme.typography.labelSmall, fontFamily = CairnMonoFamily, color = style.text2, modifier = Modifier.width(44.dp))
-                                CairnSecondaryButton(
-                                    onClick = {
-                                        val updatedSets = log.sets.toMutableList()
-                                        updatedSets[setIdx] = st.copy(reps = max(1, st.reps - 1))
-                                        exerciseLogs[exIdx] = log.copy(sets = updatedSets)
+                            }
+                        }
+                    }
+                }
+
+                // Active Exercise Card (360dp spacious 2-row sets)
+                if (currentLog != null) {
+                    CairnSunkenBox {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = currentLog.exerciseName,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = style.text
+                                )
+                                val pb = libraryExercise?.personalBest
+                                Text(
+                                    text = if (pb != null) {
+                                        "PR to beat: ${pb.maxReps ?: 0} reps${pb.maxWeightKg?.let { " · ${it} kg" } ?: ""}"
+                                    } else {
+                                        "First recorded PR benchmark — log clean reps!"
                                     },
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                                ) { Text("-", modifier = Modifier.semantics { contentDescription = "Decrease reps for ${log.exerciseName} set ${st.setNumber}" }) }
-                                Text("${st.reps}r", fontWeight = FontWeight.Bold, fontFamily = CairnMonoFamily, style = MaterialTheme.typography.bodySmall, color = style.text)
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontFamily = CairnMonoFamily,
+                                    color = style.emberText
+                                )
+                            }
+                            if (libraryExercise?.formCues?.isNotEmpty() == true) {
                                 CairnSecondaryButton(
-                                    onClick = {
-                                        val updatedSets = log.sets.toMutableList()
-                                        updatedSets[setIdx] = st.copy(reps = st.reps + 1)
-                                        exerciseLogs[exIdx] = log.copy(sets = updatedSets)
-                                    },
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                                ) { Text("+", modifier = Modifier.semantics { contentDescription = "Increase reps for ${log.exerciseName} set ${st.setNumber}" }) }
+                                    onClick = { showFormCues = !showFormCues },
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+                                ) { Text(if (showFormCues) "Hide Cues" else "Form Cues", style = MaterialTheme.typography.labelSmall) }
+                            }
+                        }
+
+                        if (showFormCues && libraryExercise?.formCues?.isNotEmpty() == true) {
+                            Surface(
+                                shape = RoundedCornerShape(style.smallCorner),
+                                color = style.surface,
+                                border = BorderStroke(1.dp, style.line),
+                                tonalElevation = 0.dp
+                            ) {
+                                Column(modifier = Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text("BIOMECHANICAL FORM CUES", style = CairnSectionKicker, color = style.text2)
+                                    libraryExercise.formCues.forEach { cue ->
+                                        Text("• $cue", style = MaterialTheme.typography.labelSmall, color = style.text)
+                                    }
+                                }
+                            }
+                        }
+
+                        // Spacious 2-Row Per-Set Cards (prevents 360dp overlap between Weight + and Log!)
+                        currentLog.sets.forEachIndexed { setIdx, st ->
+                            Surface(
+                                shape = RoundedCornerShape(style.smallCorner),
+                                color = if (st.isCompleted) style.emberSoft else style.surface,
+                                border = BorderStroke(1.dp, if (st.isCompleted) style.ember.copy(alpha = 0.45f) else style.line),
+                                tonalElevation = 0.dp
+                            ) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    // Row 1: Set number + 1-tap Log button + Remove
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "SET #${st.setNumber}",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontFamily = CairnMonoFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (st.isCompleted) style.emberText else style.text
+                                        )
+                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            if (currentLog.sets.size > 1) {
+                                                IconButton(
+                                                    onClick = {
+                                                        val updatedSets = currentLog.sets.filterIndexed { i, _ -> i != setIdx }
+                                                            .mapIndexed { i, item -> item.copy(setNumber = i + 1) }
+                                                        exerciseLogs[safeIdx] = currentLog.copy(sets = updatedSets)
+                                                    },
+                                                    modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                                ) {
+                                                    Icon(CairnIcons.Trash2, contentDescription = "Remove set ${st.setNumber}", tint = style.danger, modifier = Modifier.size(16.dp))
+                                                }
+                                            }
+                                            if (st.isCompleted) {
+                                                CairnPrimaryButton(
+                                                    onClick = {
+                                                        val updatedSets = currentLog.sets.toMutableList()
+                                                        updatedSets[setIdx] = st.copy(isCompleted = false, completedAt = null)
+                                                        exerciseLogs[safeIdx] = currentLog.copy(sets = updatedSets)
+                                                    },
+                                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                                                ) {
+                                                    Icon(CairnIcons.Check, contentDescription = null, modifier = Modifier.size(14.dp))
+                                                    Spacer(Modifier.width(4.dp))
+                                                    Text("Logged", fontSize = 11.sp)
+                                                }
+                                            } else {
+                                                CairnSecondaryButton(
+                                                    onClick = {
+                                                        val updatedSets = currentLog.sets.toMutableList()
+                                                        updatedSets[setIdx] = st.copy(isCompleted = true, completedAt = System.currentTimeMillis())
+                                                        exerciseLogs[safeIdx] = currentLog.copy(sets = updatedSets)
+                                                        phase = "rest"
+                                                        remainingSeconds = restDefault.coerceIn(10, 180)
+                                                        timerRunning = true
+                                                    },
+                                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                                                ) { Text("Log Set", fontSize = 11.sp) }
+                                            }
+                                        }
+                                    }
+
+                                    // Row 2: Full-width Reps stepper + Weight kg stepper
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        // Reps stepper
+                                        Row(
+                                            modifier = Modifier.weight(1f),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            CairnSecondaryButton(
+                                                onClick = {
+                                                    val updatedSets = currentLog.sets.toMutableList()
+                                                    updatedSets[setIdx] = st.copy(reps = max(1, st.reps - 1))
+                                                    exerciseLogs[safeIdx] = currentLog.copy(sets = updatedSets)
+                                                },
+                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                                                modifier = Modifier.sizeIn(minWidth = 44.dp, minHeight = 44.dp)
+                                            ) { Text("-", modifier = Modifier.semantics { contentDescription = "Decrease reps for ${currentLog.exerciseName} set ${st.setNumber}" }) }
+                                            Text(
+                                                text = "${st.reps}r",
+                                                fontWeight = FontWeight.Bold,
+                                                fontFamily = CairnMonoFamily,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = style.text
+                                            )
+                                            CairnSecondaryButton(
+                                                onClick = {
+                                                    val updatedSets = currentLog.sets.toMutableList()
+                                                    updatedSets[setIdx] = st.copy(reps = st.reps + 1)
+                                                    exerciseLogs[safeIdx] = currentLog.copy(sets = updatedSets)
+                                                },
+                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                                                modifier = Modifier.sizeIn(minWidth = 44.dp, minHeight = 44.dp)
+                                            ) { Text("+", modifier = Modifier.semantics { contentDescription = "Increase reps for ${currentLog.exerciseName} set ${st.setNumber}" }) }
+                                        }
+
+                                        // Weight kg stepper
+                                        Row(
+                                            modifier = Modifier.weight(1f),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            CairnSecondaryButton(
+                                                onClick = {
+                                                    val updatedSets = currentLog.sets.toMutableList()
+                                                    updatedSets[setIdx] = st.copy(weightKg = max(0.0, st.weightKg - 2.5))
+                                                    exerciseLogs[safeIdx] = currentLog.copy(sets = updatedSets)
+                                                },
+                                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
+                                                modifier = Modifier.sizeIn(minWidth = 44.dp, minHeight = 44.dp)
+                                            ) { Text("-2.5") }
+                                            Text(
+                                                text = "${st.weightKg.let { if (it % 1.0 == 0.0) it.toInt().toString() else it.toString() }}kg",
+                                                fontWeight = FontWeight.Bold,
+                                                fontFamily = CairnMonoFamily,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = style.text2
+                                            )
+                                            CairnSecondaryButton(
+                                                onClick = {
+                                                    val updatedSets = currentLog.sets.toMutableList()
+                                                    updatedSets[setIdx] = st.copy(weightKg = st.weightKg + 2.5)
+                                                    exerciseLogs[safeIdx] = currentLog.copy(sets = updatedSets)
+                                                },
+                                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
+                                                modifier = Modifier.sizeIn(minWidth = 44.dp, minHeight = 44.dp)
+                                            ) { Text("+2.5") }
+                                        }
+                                    }
+
+                                    // Row 3: Quick per-set RPE chips with readable effort guidance
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text("RPE:", style = MaterialTheme.typography.labelSmall, color = style.text2)
+                                        listOf(
+                                            6.0 to "6 (4+ left)",
+                                            7.0 to "7 (3 left)",
+                                            8.0 to "8 (2 left)",
+                                            9.0 to "9 (1 left)",
+                                            10.0 to "10 (Max)"
+                                        ).forEach { (r, labelStr) ->
+                                            CairnSelectChip(
+                                                label = labelStr,
+                                                selected = st.rpe == r,
+                                                onClick = {
+                                                    val updatedSets = currentLog.sets.toMutableList()
+                                                    updatedSets[setIdx] = st.copy(rpe = r)
+                                                    exerciseLogs[safeIdx] = currentLog.copy(sets = updatedSets)
+                                                },
+                                                isEmberHighlight = true
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                            CairnSecondaryButton(
+                                onClick = {
+                                    val lastSet = currentLog.sets.lastOrNull()
+                                    val nextSet = WorkoutSet(
+                                        setNumber = currentLog.sets.size + 1,
+                                        reps = lastSet?.reps ?: 10,
+                                        weightKg = lastSet?.weightKg ?: 0.0,
+                                        isCompleted = false
+                                    )
+                                    exerciseLogs[safeIdx] = currentLog.copy(sets = currentLog.sets + nextSet)
+                                },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                            ) { Text("+ Add Set", style = MaterialTheme.typography.labelSmall) }
+                            Spacer(Modifier.weight(1f))
+                            if (safeIdx > 0) {
+                                CairnSecondaryButton(
+                                    onClick = { selectedExIdx = safeIdx - 1 },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                ) { Text("< Prev", style = MaterialTheme.typography.labelSmall) }
+                            }
+                            if (safeIdx < exerciseLogs.lastIndex) {
+                                CairnSecondaryButton(
+                                    onClick = { selectedExIdx = safeIdx + 1 },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                ) { Text("Next >", style = MaterialTheme.typography.labelSmall) }
                             }
                         }
                     }
@@ -695,18 +1321,78 @@ fun WorkoutPlayerDialog(
                     Text(rpeGuide.guidance, style = MaterialTheme.typography.labelSmall, color = style.text2)
                 }
 
-                OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Workout Notes / PR feeling") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(
+                    value = notes,
+                    onValueChange = { notes = it },
+                    label = { Text("Workout Notes / PR feeling") },
+                    modifier = Modifier.fillMaxWidth()
+                )
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     CairnSecondaryButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Cancel") }
                     CairnPrimaryButton(
-                        onClick = {
-                            phase = "complete"
-                            val mins = max(5, elapsedTotalSeconds / 60)
-                            onSaveSession(routineName, mins, exerciseLogs.toList(), notes.takeIf { it.isNotBlank() }, rpeStep)
-                        },
+                        onClick = { showFinishConfirm = true },
                         modifier = Modifier.weight(1f)
-                    ) { Text("Finish & Save") }
+                    ) { Text("Finish & Review") }
+                }
+            }
+        }
+    }
+
+    if (showFinishConfirm) {
+        val rpeStep = ((overallRpe * 2f).roundToInt() / 2.0).coerceIn(5.0, 10.0)
+        val preview = remember(exerciseLogs.toList()) {
+            CrossHubSynergyEngine.evaluateWorkoutPersonalBests(exerciseLibrary, exerciseLogs.toList(), today)
+        }
+        Dialog(onDismissRequest = { showFinishConfirm = false }) {
+            Surface(
+                shape = RoundedCornerShape(style.cardCorner),
+                color = style.surface,
+                border = BorderStroke(1.dp, style.lineStrong),
+                tonalElevation = 0.dp
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "Session Summary",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text,
+                        modifier = Modifier.semantics { heading() }
+                    )
+                    Text(
+                        text = "${preview.totalReps} completed reps · ${preview.totalVolumeKg.roundToInt()} kg volume · RPE $rpeStep",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontFamily = CairnMonoFamily,
+                        color = style.text
+                    )
+                    if (preview.newPrSummaries.isNotEmpty()) {
+                        CairnSunkenBox(borderColor = style.ok.copy(alpha = 0.55f)) {
+                            Text("NEW PERSONAL RECORDS!", style = CairnSectionKicker, color = style.ok)
+                            preview.newPrSummaries.forEach { pr ->
+                                Text("• $pr", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = style.text)
+                            }
+                        }
+                    }
+                    Text(
+                        text = "Saving will auto-update linked Progression Targets, Compounding curves, Time Blocks, and XP.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = style.text2
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        CairnSecondaryButton(onClick = { showFinishConfirm = false }, modifier = Modifier.weight(1f)) { Text("Keep Training") }
+                        CairnPrimaryButton(
+                            onClick = {
+                                phase = "complete"
+                                val mins = max(5, elapsedTotalSeconds / 60)
+                                showFinishConfirm = false
+                                onSaveSession(routineName, mins, exerciseLogs.toList(), notes.takeIf { it.isNotBlank() }, rpeStep)
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Confirm & Save") }
+                    }
                 }
             }
         }
@@ -717,7 +1403,16 @@ fun WorkoutPlayerDialog(
 @Composable
 fun CustomExerciseDialog(
     onDismiss: () -> Unit,
-    onSave: (name: String, pattern: String, primaryMuscle: String, equipment: String, sets: Int, reps: Int) -> Unit
+    onSave: (
+        name: String,
+        pattern: String,
+        primaryMuscle: String,
+        equipment: String,
+        sets: Int,
+        reps: Int,
+        formCues: List<String>,
+        defaultWeightKg: Double?
+    ) -> Unit
 ) {
     val style = LocalSanctuaryStyle.current
     var name by rememberSaveable { mutableStateOf("") }
@@ -727,6 +1422,8 @@ fun CustomExerciseDialog(
     var equipment by rememberSaveable { mutableStateOf("Bodyweight") }
     var setsStr by rememberSaveable { mutableStateOf("3") }
     var repsStr by rememberSaveable { mutableStateOf("10") }
+    var weightStr by rememberSaveable { mutableStateOf("") }
+    var cuesText by rememberSaveable { mutableStateOf("") }
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
@@ -777,7 +1474,15 @@ fun CustomExerciseDialog(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(value = setsStr, onValueChange = { setsStr = it.filter(Char::isDigit) }, label = { Text("Sets") }, singleLine = true, modifier = Modifier.weight(1f))
                     OutlinedTextField(value = repsStr, onValueChange = { repsStr = it.filter(Char::isDigit) }, label = { Text("Reps") }, singleLine = true, modifier = Modifier.weight(1f))
+                    OutlinedTextField(value = weightStr, onValueChange = { weightStr = it }, label = { Text("Kg (opt)") }, singleLine = true, modifier = Modifier.weight(1f))
                 }
+                OutlinedTextField(
+                    value = cuesText,
+                    onValueChange = { cuesText = it },
+                    label = { Text("Form Cues (one per line, optional)") },
+                    minLines = 2,
+                    modifier = Modifier.fillMaxWidth()
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     CairnSecondaryButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Cancel") }
                     CairnPrimaryButton(
@@ -785,7 +1490,17 @@ fun CustomExerciseDialog(
                             if (name.isBlank()) {
                                 nameError = "Enter an exercise name."
                             } else {
-                                onSave(name, pattern, muscle, equipment, setsStr.toIntOrNull() ?: 3, repsStr.toIntOrNull() ?: 10)
+                                val cues = cuesText.lines().map { it.trim() }.filter { it.isNotEmpty() }
+                                onSave(
+                                    name,
+                                    pattern,
+                                    muscle,
+                                    equipment,
+                                    setsStr.toIntOrNull() ?: 3,
+                                    repsStr.toIntOrNull() ?: 10,
+                                    cues,
+                                    weightStr.toDoubleOrNull()
+                                )
                                 onDismiss()
                             }
                         },
@@ -798,17 +1513,101 @@ fun CustomExerciseDialog(
 }
 
 @Composable
-fun WorkoutTemplateDialog(
-    exercises: List<ExerciseItem>,
+private fun EditExerciseCuesDialog(
+    exercise: ExerciseItem,
     onDismiss: () -> Unit,
-    onSave: (name: String, description: String, estimatedMinutes: Int, items: List<WorkoutRoutineExercise>) -> Unit
+    onSave: (ExerciseItem) -> Unit
 ) {
     val style = LocalSanctuaryStyle.current
-    var name by rememberSaveable { mutableStateOf("") }
-    var desc by rememberSaveable { mutableStateOf("") }
-    var minsStr by rememberSaveable { mutableStateOf("30") }
+    var cuesText by remember { mutableStateOf(exercise.formCues.joinToString("\n")) }
+    var weightStr by remember { mutableStateOf(exercise.defaultWeightKg?.toString() ?: "") }
+    var setsStr by remember { mutableStateOf(exercise.defaultSets.toString()) }
+    var repsStr by remember { mutableStateOf(exercise.defaultReps.toString()) }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(style.cardCorner),
+            color = style.surface,
+            border = BorderStroke(1.dp, style.lineStrong),
+            tonalElevation = 0.dp
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "Edit ${exercise.name}",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = style.text,
+                    modifier = Modifier.semantics { heading() }
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = setsStr, onValueChange = { setsStr = it.filter(Char::isDigit) }, label = { Text("Default Sets") }, singleLine = true, modifier = Modifier.weight(1f))
+                    OutlinedTextField(value = repsStr, onValueChange = { repsStr = it.filter(Char::isDigit) }, label = { Text("Default Reps") }, singleLine = true, modifier = Modifier.weight(1f))
+                    OutlinedTextField(value = weightStr, onValueChange = { weightStr = it }, label = { Text("Weight kg") }, singleLine = true, modifier = Modifier.weight(1f))
+                }
+                OutlinedTextField(
+                    value = cuesText,
+                    onValueChange = { cuesText = it },
+                    label = { Text("Biomechanical Form Cues (one per line)") },
+                    minLines = 3,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    CairnSecondaryButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Cancel") }
+                    CairnPrimaryButton(
+                        onClick = {
+                            onSave(
+                                exercise.copy(
+                                    defaultSets = (setsStr.toIntOrNull() ?: exercise.defaultSets).coerceAtLeast(1),
+                                    defaultReps = (repsStr.toIntOrNull() ?: exercise.defaultReps).coerceAtLeast(1),
+                                    defaultWeightKg = weightStr.toDoubleOrNull(),
+                                    formCues = cuesText.lines().map { it.trim() }.filter { it.isNotEmpty() }
+                                )
+                            )
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Save") }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun WorkoutTemplateDialog(
+    initial: WorkoutRoutineTemplate? = null,
+    exercises: List<ExerciseItem>,
+    targets: List<MeasurableTarget> = emptyList(),
+    skills: List<NodeItem> = emptyList(),
+    onDismiss: () -> Unit,
+    onSave: (
+        name: String,
+        description: String,
+        estimatedMinutes: Int,
+        items: List<WorkoutRoutineExercise>,
+        linkedTargetId: String?,
+        linkedSkillId: String?,
+        warmupNotes: String?,
+        cooldownNotes: String?
+    ) -> Unit
+) {
+    val style = LocalSanctuaryStyle.current
+    var name by rememberSaveable { mutableStateOf(initial?.name ?: "") }
+    var desc by rememberSaveable { mutableStateOf(initial?.description ?: "") }
+    var minsStr by rememberSaveable { mutableStateOf((initial?.estimatedMinutes ?: 30).toString()) }
+    var warmup by rememberSaveable { mutableStateOf(initial?.warmupNotes ?: "") }
+    var cooldown by rememberSaveable { mutableStateOf(initial?.cooldownNotes ?: "") }
+    var linkedTargetId by rememberSaveable { mutableStateOf(initial?.linkedTargetId) }
+    var linkedSkillId by rememberSaveable { mutableStateOf(initial?.linkedSkillId) }
     var formError by remember { mutableStateOf<String?>(null) }
-    val selectedIds = remember { mutableStateListOf<String>() }
+    val selectedIds = remember {
+        mutableStateListOf<String>().apply {
+            initial?.exercises?.forEach { add(it.exerciseId) }
+        }
+    }
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
@@ -826,7 +1625,7 @@ fun WorkoutTemplateDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    "Create Workout Routine",
+                    if (initial == null) "Create Workout Routine" else "Edit Workout Routine",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = style.text,
@@ -845,8 +1644,41 @@ fun WorkoutTemplateDialog(
                 )
                 OutlinedTextField(value = desc, onValueChange = { desc = it }, label = { Text("Description") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = minsStr, onValueChange = { minsStr = it.filter(Char::isDigit) }, label = { Text("Estimated Minutes") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = warmup, onValueChange = { warmup = it }, label = { Text("Warm-up Notes (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = cooldown, onValueChange = { cooldown = it }, label = { Text("Cool-down Notes (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+
+                if (targets.isNotEmpty()) {
+                    Text("LINK PROGRESSION TARGET", style = CairnSectionKicker, color = style.text2)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        CairnSelectChip(label = "Auto", selected = linkedTargetId == null, onClick = { linkedTargetId = null })
+                        targets.take(5).forEach { t ->
+                            CairnSelectChip(
+                                label = t.title,
+                                selected = linkedTargetId == t.id,
+                                onClick = { linkedTargetId = t.id },
+                                isEmberHighlight = true
+                            )
+                        }
+                    }
+                }
+
+                if (skills.isNotEmpty()) {
+                    Text("LINK SKILL NODE", style = CairnSectionKicker, color = style.text2)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        CairnSelectChip(label = "None", selected = linkedSkillId == null, onClick = { linkedSkillId = null })
+                        skills.take(5).forEach { sk ->
+                            CairnSelectChip(
+                                label = sk.n,
+                                selected = linkedSkillId == sk.id,
+                                onClick = { linkedSkillId = sk.id },
+                                isEmberHighlight = true
+                            )
+                        }
+                    }
+                }
+
                 Text("Select Exercises", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text)
-                exercises.take(15).forEach { ex ->
+                exercises.take(20).forEach { ex ->
                     val checked = ex.id in selectedIds
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -870,7 +1702,7 @@ fun WorkoutTemplateDialog(
                                 uncheckedColor = style.text2
                             )
                         )
-                        Text("${ex.icon} ${ex.name} (${ex.pattern})", style = MaterialTheme.typography.bodySmall, color = style.text)
+                        Text("${ex.name} (${ex.pattern})", style = MaterialTheme.typography.bodySmall, color = style.text)
                     }
                 }
                 formError?.let { err ->
@@ -885,25 +1717,37 @@ fun WorkoutTemplateDialog(
                                 selectedIds.isEmpty() -> formError = "Select at least one exercise."
                                 else -> {
                                     val mapped = selectedIds.map { id ->
+                                        val existingItem = initial?.exercises?.firstOrNull { it.exerciseId == id }
                                         val ex = exercises.firstOrNull { it.id == id }
-                                        WorkoutRoutineExercise(
+                                        existingItem ?: WorkoutRoutineExercise(
                                             exerciseId = id,
                                             sets = ex?.defaultSets ?: 3,
-                                            targetReps = ex?.defaultReps ?: 10
+                                            targetReps = ex?.defaultReps ?: 10,
+                                            targetWeightKg = ex?.defaultWeightKg
                                         )
                                     }
-                                    onSave(name, desc, minsStr.toIntOrNull() ?: 30, mapped)
+                                    onSave(
+                                        name,
+                                        desc,
+                                        minsStr.toIntOrNull() ?: 30,
+                                        mapped,
+                                        linkedTargetId,
+                                        linkedSkillId,
+                                        warmup.trim().takeIf { it.isNotBlank() },
+                                        cooldown.trim().takeIf { it.isNotBlank() }
+                                    )
                                     onDismiss()
                                 }
                             }
                         },
                         modifier = Modifier.weight(1f)
-                    ) { Text("Create") }
+                    ) { Text(if (initial == null) "Create" else "Save") }
                 }
             }
         }
     }
 }
+
 
 private enum class BodyMapViewOrientation(val label: String) {
     FRONT("Front"),

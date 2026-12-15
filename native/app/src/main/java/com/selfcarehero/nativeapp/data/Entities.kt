@@ -195,3 +195,32 @@ data class AlarmEventEntity(
     val detail: String = ""
 )
 
+@Entity(tableName = "companion_stores")
+data class CompanionStoreEntity(
+    @PrimaryKey val storeKey: String,
+    val payloadJson: String,
+    val updatedAtMs: Long
+)
+
+@Entity(
+    tableName = "ecosystem_feed",
+    indices = [
+        Index("dateStr"),
+        Index("timestampMs")
+    ]
+)
+data class EcosystemFeedEntity(
+    @PrimaryKey val id: String,
+    val dateStr: String,
+    val timestampMs: Long,
+    val sourceHub: String,
+    val actionTitle: String,
+    val summary: String,
+    val affectedHubsCsv: String,
+    val xpDelta: Int,
+    val coinsDelta: Int,
+    val isUndone: Boolean,
+    val jsonPayload: String
+)
+
+

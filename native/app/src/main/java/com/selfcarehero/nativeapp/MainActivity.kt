@@ -67,6 +67,7 @@ import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
 import com.selfcarehero.nativeapp.ui.components.BreathPacerModal
 import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
 import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
+import com.selfcarehero.nativeapp.ui.components.EcosystemFeedModal
 import com.selfcarehero.nativeapp.ui.components.FloatingToastBanner
 import com.selfcarehero.nativeapp.ui.components.FocusSessionModal
 import com.selfcarehero.nativeapp.ui.components.OfflineCopilotDialog
@@ -152,6 +153,8 @@ private fun SanctuaryAppRoot(
     val isUnlocked by viewModel.isUnlocked.collectAsState()
     val selectedGrowthHub by viewModel.selectedGrowthHub.collectAsState()
     val toastMessage by viewModel.toastMessage.collectAsState()
+    val activeRippleToast by viewModel.activeRippleToast.collectAsState()
+    val showEcosystemFeed by viewModel.showEcosystemFeed.collectAsState()
     val showActionSheet by viewModel.showActionSheet.collectAsState()
     val showQuickAdd by viewModel.showQuickAdd.collectAsState()
     val showBreathPacer by viewModel.showBreathPacer.collectAsState()
@@ -529,8 +532,18 @@ private fun SanctuaryAppRoot(
                     }
                 }
 
+                val effectiveToastMessage = activeRippleToast?.message ?: toastMessage
                 FloatingToastBanner(
-                    message = toastMessage,
+                    message = effectiveToastMessage,
+                    canUndo = activeRippleToast?.canUndo == true,
+                    onUndo = {
+                        activeRippleToast?.rippleId?.let { rId ->
+                            viewModel.undoEcosystemRipple(rId)
+                        }
+                    },
+                    onDismiss = {
+                        viewModel.dismissActiveRippleToast()
+                    },
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .padding(top = 8.dp, start = 16.dp, end = 16.dp)
@@ -638,6 +651,30 @@ private fun SanctuaryAppRoot(
                         CopilotBriefingTarget.GROWTH_RECALL -> navigateTo(SanctuaryRoute.GROWTH, GrowthHub.RECALL)
                         CopilotBriefingTarget.TIME_BLOCK -> navigateTo(SanctuaryRoute.TIME_BLOCK)
                         CopilotBriefingTarget.REFLECT -> navigateTo(SanctuaryRoute.REFLECT)
+                    }
+                }
+            )
+        }
+
+        if (showEcosystemFeed) {
+            EcosystemFeedModal(
+                feed = appState.ecosystemFeed.orEmpty(),
+                onDismiss = { viewModel.setEcosystemFeedOpen(false) },
+                onUndoRipple = { rippleId -> viewModel.undoEcosystemRipple(rippleId) },
+                onNavigateToHub = { hubName ->
+                    viewModel.setEcosystemFeedOpen(false)
+                    val hub = GrowthHub.entries.firstOrNull { it.name.equals(hubName, ignoreCase = true) || it.id.equals(hubName, ignoreCase = true) }
+                    if (hub != null) {
+                        viewModel.selectGrowthHub(hub)
+                        navigateTo(SanctuaryRoute.GROWTH, hub)
+                    } else if (hubName.equals("today", ignoreCase = true)) {
+                        navigateTo(SanctuaryRoute.TODAY)
+                    } else if (hubName.equals("time_block", ignoreCase = true) || hubName.equals("timeblocking", ignoreCase = true)) {
+                        navigateTo(SanctuaryRoute.TIME_BLOCK)
+                    } else if (hubName.equals("reflect", ignoreCase = true)) {
+                        navigateTo(SanctuaryRoute.REFLECT)
+                    } else if (hubName.equals("insights", ignoreCase = true)) {
+                        navigateTo(SanctuaryRoute.INSIGHTS)
                     }
                 }
             )

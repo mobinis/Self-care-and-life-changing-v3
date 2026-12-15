@@ -156,7 +156,7 @@ describe('Phase 1 Native-Aligned Plugin Platform & Visual Builder Contract Parit
       path.join(ROOT, 'native/app/src/main/java/com/selfcarehero/nativeapp/data/AppDatabase.kt'),
       'utf8'
     );
-    assert.match(dbSrc, /version\s*=\s*4/);
+    assert.match(dbSrc, /version\s*=\s*(?:4|5)/);
   });
 
   it('2. Sample .bloomplugin packages (Tier 1 & Tier 2) are byte-identical across native, samples, and public assets and validate cleanly', () => {

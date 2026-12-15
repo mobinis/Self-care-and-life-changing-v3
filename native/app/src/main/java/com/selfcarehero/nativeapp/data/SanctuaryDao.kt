@@ -173,6 +173,47 @@ interface SanctuaryDao {
     @Query("DELETE FROM alarm_events WHERE alarmId = :alarmId")
     suspend fun deleteAlarmEventsByAlarmId(alarmId: String)
 
+    // === Companion Stores (Encrypted at rest) ===
+    @Query("SELECT * FROM companion_stores WHERE storeKey = :storeKey LIMIT 1")
+    suspend fun getCompanionStoreSync(storeKey: String): CompanionStoreEntity?
+
+    @Query("SELECT * FROM companion_stores")
+    suspend fun getAllCompanionStoresSync(): List<CompanionStoreEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertCompanionStore(item: CompanionStoreEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertCompanionStores(items: List<CompanionStoreEntity>)
+
+    @Query("DELETE FROM companion_stores WHERE storeKey = :storeKey")
+    suspend fun deleteCompanionStore(storeKey: String)
+
+    @Query("DELETE FROM companion_stores")
+    suspend fun clearCompanionStores()
+
+    // === Ecosystem Feed ===
+    @Query("SELECT * FROM ecosystem_feed ORDER BY timestampMs DESC, id DESC LIMIT :limit")
+    fun observeEcosystemFeed(limit: Int = 100): Flow<List<EcosystemFeedEntity>>
+
+    @Query("SELECT * FROM ecosystem_feed ORDER BY timestampMs DESC, id DESC")
+    suspend fun getAllEcosystemFeedSync(): List<EcosystemFeedEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertEcosystemFeed(items: List<EcosystemFeedEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertEcosystemFeedItem(item: EcosystemFeedEntity)
+
+    @Query("UPDATE ecosystem_feed SET isUndone = 1 WHERE id = :id")
+    suspend fun markEcosystemFeedItemUndone(id: String)
+
+    @Query("DELETE FROM ecosystem_feed WHERE id = :id")
+    suspend fun deleteEcosystemFeedItem(id: String)
+
+    @Query("DELETE FROM ecosystem_feed")
+    suspend fun clearEcosystemFeed()
+
     // === Clear Helpers for Full Atomic Replace ===
     @Query("DELETE FROM skill_nodes")
     suspend fun clearNodes()
@@ -208,7 +249,9 @@ interface SanctuaryDao {
         futurePlans: List<FuturePlanEntity>,
         learnedItems: List<LearnedItemEntity>,
         journalEntries: List<JournalEntryEntity>,
-        frictionLogs: List<FrictionLogEntity>
+        frictionLogs: List<FrictionLogEntity>,
+        companionStores: List<CompanionStoreEntity> = emptyList(),
+        ecosystemFeed: List<EcosystemFeedEntity> = emptyList()
     ) {
         clearNodes()
         clearEvents()
@@ -218,6 +261,8 @@ interface SanctuaryDao {
         clearLearnedItems()
         clearJournalEntries()
         clearFrictionLogs()
+        if (companionStores.isNotEmpty()) clearCompanionStores()
+        if (ecosystemFeed.isNotEmpty()) clearEcosystemFeed()
 
         upsertVault(vault)
         if (nodes.isNotEmpty()) insertNodes(nodes)
@@ -228,5 +273,7 @@ interface SanctuaryDao {
         if (learnedItems.isNotEmpty()) insertLearnedItems(learnedItems)
         if (journalEntries.isNotEmpty()) insertJournalEntries(journalEntries)
         if (frictionLogs.isNotEmpty()) insertFrictionLogs(frictionLogs)
+        if (companionStores.isNotEmpty()) insertCompanionStores(companionStores)
+        if (ecosystemFeed.isNotEmpty()) insertEcosystemFeed(ecosystemFeed)
     }
 }

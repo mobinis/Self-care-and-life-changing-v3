@@ -342,7 +342,7 @@ describe('LOW-RESOURCE NATIVE KOTLIN PARITY, SECURITY & CONTRACT AUDIT', () => {
 
     const vm = readText('native/app/src/main/java/com/selfcarehero/nativeapp/ui/SanctuaryViewModel.kt');
     assert.ok(vm.includes('stateMutationMutex'), 'SanctuaryViewModel.kt must guard state mutations with Mutex');
-    assert.ok(vm.includes('EntityRelationEngine'), 'SanctuaryViewModel.kt must delegate cascades to EntityRelationEngine');
+    assert.ok(vm.includes('EntityRelationEngine') || vm.includes('EcosystemCascadeAndUndoEngine'), 'SanctuaryViewModel.kt must delegate cascades');
     for (const deadFn of ['fun deleteNodeItem', 'fun toggleTimeBlockingAutoBuffer', 'fun applyMissedTimeBlockDecision', 'fun setActiveRoutine']) {
       assert.equal(vm.includes(deadFn), false, `Dead ViewModel method ${deadFn} must remain removed`);
     }
