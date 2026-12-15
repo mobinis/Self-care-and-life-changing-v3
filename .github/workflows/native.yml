@@ -67,6 +67,12 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      - name: Clean conflicting preinstalled cmdline-tools
+        shell: bash
+        run: |
+          rm -rf ${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools/latest
+          rm -rf ${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}/cmdline-tools/latest
+
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
 
