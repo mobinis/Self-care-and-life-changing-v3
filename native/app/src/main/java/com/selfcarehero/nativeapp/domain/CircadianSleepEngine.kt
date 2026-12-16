@@ -162,4 +162,130 @@ object CircadianSleepEngine {
             )
         }
     }
+
+    data class SkyHorizonBand(
+        val id: String,
+        val label: String,
+        val shortLabel: String,
+        val startMinute: Int,
+        val endMinute: Int,
+        val startTime: String,
+        val endTime: String,
+        val recommendedEnergy: String, // "high" | "medium" | "low" | "recovery"
+        val scienceCue: String
+    )
+
+    fun buildSkyHorizonBands(config: CircadianConfig = CircadianConfig()): List<SkyHorizonBand> {
+        val w = computeCircadianWindows(
+            wakeTime = config.wakeTimeStr,
+            bedTime = config.bedTimeStr,
+            caffeineCutoffHoursBeforeSleep = config.caffeineCutoffHoursBeforeSleep,
+            screenCurfewHoursBeforeSleep = config.screenCurfewHoursBeforeSleep
+        )
+        val startDay = w.wakeMins.coerceIn(300, 540)
+        val peakStart = w.cortisolPeakStart.coerceAtLeast(startDay + 15)
+        val peakEnd = w.cortisolPeakEnd.coerceAtLeast(peakStart + 60)
+        val dipStart = w.postPrandialDipStart.coerceAtLeast(peakEnd + 30)
+        val dipEnd = w.postPrandialDipEnd.coerceAtLeast(dipStart + 45)
+        val windDown = w.melatoninStartMins.coerceAtLeast(dipEnd + 60)
+        val bedEnd = if (w.bedMins > windDown) w.bedMins else 23 * 60 + 30
+
+        return listOf(
+            SkyHorizonBand(
+                id = "dawn",
+                label = "Dawn Ramp & Morning Light",
+                shortLabel = "Dawn",
+                startMinute = startDay,
+                endMinute = peakStart,
+                startTime = formatMinutes(startDay),
+                endTime = formatMinutes(peakStart),
+                recommendedEnergy = "recovery",
+                scienceCue = "Outdoor sunlight and hydration anchor circadian phase clarity."
+            ),
+            SkyHorizonBand(
+                id = "peak",
+                label = "Peak Cortisol & Analytical Window",
+                shortLabel = "Peak",
+                startMinute = peakStart,
+                endMinute = peakEnd,
+                startTime = formatMinutes(peakStart),
+                endTime = formatMinutes(peakEnd),
+                recommendedEnergy = "high",
+                scienceCue = "Best biological window for hard analytical work and complex creation."
+            ),
+            SkyHorizonBand(
+                id = "flow",
+                label = "Solar Flow & Collaboration",
+                shortLabel = "Flow",
+                startMinute = peakEnd,
+                endMinute = dipStart,
+                startTime = formatMinutes(peakEnd),
+                endTime = formatMinutes(dipStart),
+                recommendedEnergy = "medium",
+                scienceCue = "Steady alertness ideal for skill drills, coding, or teamwork."
+            ),
+            SkyHorizonBand(
+                id = "dip",
+                label = "Afternoon Thermal Dip",
+                shortLabel = "Dip",
+                startMinute = dipStart,
+                endMinute = dipEnd,
+                startTime = formatMinutes(dipStart),
+                endTime = formatMinutes(dipEnd),
+                recommendedEnergy = "low",
+                scienceCue = "Natural core alertness dip — ideal for light admin, walks, or rest."
+            ),
+            SkyHorizonBand(
+                id = "dusk",
+                label = "Evening Steady & Adenosine Gate",
+                shortLabel = "Dusk",
+                startMinute = dipEnd,
+                endMinute = windDown,
+                startTime = formatMinutes(dipEnd),
+                endTime = formatMinutes(windDown),
+                recommendedEnergy = "medium",
+                scienceCue = "Secondary alertness wave; finish deliberate work before wind-down."
+            ),
+            SkyHorizonBand(
+                id = "night",
+                label = "Melatonin Gate & Shutdown",
+                shortLabel = "Night",
+                startMinute = windDown,
+                endMinute = bedEnd,
+                startTime = formatMinutes(windDown),
+                endTime = formatMinutes(bedEnd),
+                recommendedEnergy = "recovery",
+                scienceCue = "Dim light, shutdown review, and gentle reading prepare deep sleep."
+            )
+        )
+    }
+
+    fun computeCircadianFitPercent(
+        tasks: List<TimeBlockTask>,
+        config: CircadianConfig = CircadianConfig()
+    ): Int {
+        val scheduled = tasks.filter { it.inTimeline && it.scheduledTime.isNotBlank() }
+        if (scheduled.isEmpty()) return 100
+        val bands = buildSkyHorizonBands(config)
+        var aligned = 0
+        for (tb in scheduled) {
+            val mins = parseTimeToMinutes(tb.scheduledTime)
+            val band = bands.firstOrNull { mins in it.startMinute until it.endMinute }
+            val desired = when {
+                tb.category in setOf("deep-work", "creative", "urgent", "work") -> "high"
+                tb.category in setOf("recovery", "buffer", "mindfulness", "rest") -> "recovery"
+                tb.category in setOf("admin", "shallow-work") -> "low"
+                else -> "medium"
+            }
+            val fits = band == null ||
+                band.recommendedEnergy == desired ||
+                (desired == "high" && band.recommendedEnergy == "medium") ||
+                (desired == "medium" && band.recommendedEnergy in setOf("high", "medium", "low")) ||
+                (desired == "low" && band.recommendedEnergy in setOf("low", "recovery", "medium")) ||
+                (desired == "recovery" && band.recommendedEnergy in setOf("recovery", "low"))
+            if (fits) aligned++
+        }
+        return ((aligned.toDouble() / scheduled.size.toDouble()) * 100.0).toInt().coerceIn(0, 100)
+    }
 }
+

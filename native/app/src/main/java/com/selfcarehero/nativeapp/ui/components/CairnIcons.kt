@@ -1,6 +1,5 @@
 package com.selfcarehero.nativeapp.ui.components
 
-import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin

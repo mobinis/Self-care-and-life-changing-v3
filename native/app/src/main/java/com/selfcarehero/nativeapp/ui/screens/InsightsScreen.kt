@@ -62,13 +62,14 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.selfcarehero.nativeapp.domain.AnalyticsAndReviewEngine
 import com.selfcarehero.nativeapp.domain.BuiltInSoundPreset
 import com.selfcarehero.nativeapp.domain.CategoryAllocationSlice
+import com.selfcarehero.nativeapp.domain.CircadianConfig
+import com.selfcarehero.nativeapp.domain.CircadianSleepEngine
 import com.selfcarehero.nativeapp.domain.ComparativeAnalyticsSummary
 import com.selfcarehero.nativeapp.domain.CrossHubSynergyEngine
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
@@ -1068,9 +1069,15 @@ fun InsightsScreen(
                 }
 
                 item(key = "insights_planned_vs_actual") {
+                    val skyFitPct = remember(appState.timeBlocks, appState.circadianConfig) {
+                        CircadianSleepEngine.computeCircadianFitPercent(
+                            tasks = appState.timeBlocks.orEmpty(),
+                            config = appState.circadianConfig ?: CircadianConfig()
+                        )
+                    }
                     SanctuarySectionCard(title = "PLANNED VS ACTUAL EXECUTION (${horizonDays}d)") {
                         Text(
-                            text = "Total Planned: ${execution.totalPlannedMinutes}m · Actual Completed: ${execution.totalActualMinutes}m (${execution.completionRatePercent}%)",
+                            text = "Total Planned: ${execution.totalPlannedMinutes}m · Actual Completed: ${execution.totalActualMinutes}m (${execution.completionRatePercent}%) · Sky Fit: $skyFitPct%",
                             style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
                             color = style.text2
                         )

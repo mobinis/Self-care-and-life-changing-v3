@@ -1,10 +1,8 @@
 package com.selfcarehero.nativeapp
 
-import com.selfcarehero.nativeapp.domain.AppState
 import com.selfcarehero.nativeapp.domain.EventRecord
 import com.selfcarehero.nativeapp.domain.LifeSystem
 import com.selfcarehero.nativeapp.domain.LifeSystemEngine
-import com.selfcarehero.nativeapp.domain.NodeItem
 import com.selfcarehero.nativeapp.domain.QuickPlacement
 import com.selfcarehero.nativeapp.domain.SeedDataFactory
 import com.selfcarehero.nativeapp.domain.SystemActionLevel

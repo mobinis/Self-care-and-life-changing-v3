@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -82,6 +81,18 @@ import com.selfcarehero.nativeapp.ui.theme.InkEmberLightEmberText
 import com.selfcarehero.nativeapp.ui.theme.InkEmberLightPrimary
 import com.selfcarehero.nativeapp.ui.theme.InkEmberLightSurface
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
+import com.selfcarehero.nativeapp.ui.theme.NordicDarkBg
+import com.selfcarehero.nativeapp.ui.theme.NordicDarkEmber
+import com.selfcarehero.nativeapp.ui.theme.NordicDarkSurface
+import com.selfcarehero.nativeapp.ui.theme.NordicLightBg
+import com.selfcarehero.nativeapp.ui.theme.NordicLightEmber
+import com.selfcarehero.nativeapp.ui.theme.NordicLightSurface
+import com.selfcarehero.nativeapp.ui.theme.SolarisDarkBg
+import com.selfcarehero.nativeapp.ui.theme.SolarisDarkEmber
+import com.selfcarehero.nativeapp.ui.theme.SolarisDarkSurface
+import com.selfcarehero.nativeapp.ui.theme.SolarisLightBg
+import com.selfcarehero.nativeapp.ui.theme.SolarisLightEmber
+import com.selfcarehero.nativeapp.ui.theme.SolarisLightSurface
 import com.selfcarehero.nativeapp.ui.theme.ThemeSwatchAmber
 import com.selfcarehero.nativeapp.ui.theme.ThemeSwatchCobalt
 import com.selfcarehero.nativeapp.ui.theme.ThemeSwatchForest
@@ -187,6 +198,24 @@ fun ThemePersonalizationPanel(
             previewBg = if (isDarkMode) CompactDarkBg else CompactLightBg,
             previewSurface = if (isDarkMode) CompactDarkSurface else CompactLightSurface,
             previewMarker = if (isDarkMode) InkEmberDarkEmber else InkEmberLightEmberText
+        ),
+        PresetCardMeta(
+            id = "nordic_slate",
+            title = "Nordic Slate",
+            subtitle = "Cool mineral slate canvas with focused cobalt signal contrast.",
+            markerHex = if (isDarkMode) "#60A5FA" else "#2563EB",
+            previewBg = if (isDarkMode) NordicDarkBg else NordicLightBg,
+            previewSurface = if (isDarkMode) NordicDarkSurface else NordicLightSurface,
+            previewMarker = if (isDarkMode) NordicDarkEmber else NordicLightEmber
+        ),
+        PresetCardMeta(
+            id = "solaris_warmth",
+            title = "Solaris Warmth",
+            subtitle = "Sunlit parchment paper with warm terracotta glow for reflective sessions.",
+            markerHex = if (isDarkMode) "#F59E0B" else "#D97706",
+            previewBg = if (isDarkMode) SolarisDarkBg else SolarisLightBg,
+            previewSurface = if (isDarkMode) SolarisDarkSurface else SolarisLightSurface,
+            previewMarker = if (isDarkMode) SolarisDarkEmber else SolarisLightEmber
         )
     )
 
@@ -628,6 +657,8 @@ fun ThemePersonalizationPanel(
                         when (normalizeStylePresetId(it)) {
                             "editorial_paper" -> "Editorial Paper"
                             "compact_grid" -> "Compact Grid"
+                            "nordic_slate" -> "Nordic Slate"
+                            "solaris_warmth" -> "Solaris Warmth"
                             else -> "Ink & Ember"
                         }
                     } ?: "Global Default"

@@ -6,7 +6,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
@@ -175,7 +174,7 @@ object PinSecurity {
         return MessageDigest.isEqual(legacyExpected, legacyActual)
     }
 
-    private fun bytesToHex(bytes: ByteArray): String = bytes.joinToString("") { "%02x".format(it) }
+    internal fun bytesToHex(bytes: ByteArray): String = bytes.joinToString("") { "%02x".format(it) }
 
     private fun hexToBytesOrNull(hex: String): ByteArray? {
         if (hex.isEmpty() || hex.length % 2 != 0) return null
@@ -1019,4 +1018,56 @@ object SeedDataFactory {
             systems = initialLifeSystems(clock)
         )
     }
+}
+
+object CompanionStorageContract {
+    const val PREFS_NAME: String = "cairn_companion_hub_v1"
+    const val KEY_JOURNAL_HUB: String = "journal_hub_json"
+    const val KEY_VIDEO_PROGRESS: String = "video_progress_json"
+    const val KEY_CLOUD_AI_HUB: String = "cloud_ai_hub_json"
+
+    val ALL_COMPANION_KEYS: List<String> = listOf(
+        KEY_JOURNAL_HUB,
+        KEY_VIDEO_PROGRESS,
+        KEY_CLOUD_AI_HUB
+    )
+}
+
+data class ExtractedCompanionStores(
+    val journalStore: JournalCompanionStoreSnapshot?,
+    val videoProgressMap: Map<String, VideoPlaybackProgress>?,
+    val cloudAiSession: CloudAiHubSessionState?
+)
+
+object CompanionStateBackupBridge {
+    fun attachCompanionStores(
+        state: AppState,
+        journalStore: JournalCompanionStoreSnapshot,
+        videoProgressMap: Map<String, VideoPlaybackProgress>,
+        cloudAiSession: CloudAiHubSessionState
+    ): AppState {
+        val cleanJournal = if (journalStore.metadataById.isEmpty() && journalStore.activeDraft == null) {
+            null
+        } else {
+            journalStore
+        }
+        val cleanVideos = if (videoProgressMap.isEmpty()) {
+            null
+        } else {
+            VideoProgressStoreSnapshot(items = videoProgressMap)
+        }
+        val defaultCloud = CloudAiHubSessionState()
+        val hasCloudData = cloudAiSession != defaultCloud
+        return state.copy(
+            journalCompanionStore = cleanJournal,
+            videoProgressStore = cleanVideos,
+            cloudAiSessionBackup = if (hasCloudData) cloudAiSession else null
+        )
+    }
+
+    fun extractCompanionStores(state: AppState): ExtractedCompanionStores = ExtractedCompanionStores(
+        journalStore = state.journalCompanionStore,
+        videoProgressMap = state.videoProgressStore?.items,
+        cloudAiSession = state.cloudAiSessionBackup
+    )
 }

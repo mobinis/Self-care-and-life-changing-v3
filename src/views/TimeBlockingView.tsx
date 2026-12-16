@@ -1,0 +1,1160 @@
+import React, { useMemo, useState } from 'react';
+import {
+  ArrowRight,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Coffee,
+  Filter,
+  Inbox,
+  Pause,
+  Play,
+  Plus,
+  Shield,
+  SlidersHorizontal,
+  Sparkles,
+  Sunrise,
+  Sunset,
+  Trash2,
+  Zap,
+} from 'lucide-react';
+import { FocusTimerRing, SolarDialSvg, bandCssColor } from '../components/SvgVisuals';
+import {
+  addDays,
+  buildSkyHorizonBands,
+  calculateEndTime,
+  computeCircadianFitPct,
+  findTimelineGaps,
+  formatMinutes,
+  getWeekDates,
+  parseTimeToMinutes,
+  resolveCurrentSkyPhase,
+  todayStr,
+} from '../engines/scienceAndSky';
+import { useAppStore } from '../store/AppStore';
+import type {
+  BlockScopeVariant,
+  PlanCanvasModeId,
+  TimeBlockEnergy,
+  TimeBlockTask,
+  TimeBlockingModeId,
+} from '../types';
+
+const CATEGORY_OPTIONS = [
+  { id: 'all', label: 'All' },
+  { id: 'deep-work', label: 'Deep Craft' },
+  { id: 'learning', label: 'Learning' },
+  { id: 'health', label: 'Vitality' },
+  { id: 'systems', label: 'Systems' },
+  { id: 'relationships', label: 'Care' },
+  { id: 'rest', label: 'Rest' },
+];
+
+export const TimeBlockingView: React.FC<{
+  mode: TimeBlockingModeId;
+  onChangeMode: (m: TimeBlockingModeId) => void;
+}> = ({ mode, onChangeMode }) => {
+  const {
+    state,
+    toggleLowEnergyMode,
+    createTimeBlock,
+    autoSlotBlock,
+    updateBlock,
+    deleteBlock,
+    switchBlockScope,
+    splitBlock,
+    toggleBlockComplete,
+    startFocusTimer,
+    pauseResumeFocusTimer,
+    toggleTimerRestMode,
+    stepDownActiveTimer,
+    extendActiveTimer,
+    finishActiveTimer,
+    logUnplannedTime,
+    performDailyShutdown,
+    updateCircadianConfig,
+    showToast,
+  } = useAppStore();
+
+  const today = todayStr();
+  const [selectedDate, setSelectedDate] = useState(today);
+  const [canvasMode, setCanvasMode] = useState<PlanCanvasModeId>('sky_stream');
+  const [categoryFilter, setCategoryFilter] = useState('all');
+  const [showFilters, setShowFilters] = useState(false);
+  const [showSkySettings, setShowSkySettings] = useState(false);
+
+  // Quick-add / slot dialog
+  const [quickSlotOpen, setQuickSlotOpen] = useState(false);
+  const [newTitle, setNewTitle] = useState('');
+  const [newTime, setNewTime] = useState('');
+  const [newDuration, setNewDuration] = useState(45);
+  const [newEnergy, setNewEnergy] = useState<TimeBlockEnergy>('deep');
+  const [newCat, setNewCat] = useState('deep-work');
+  const [selectedDialBlockId, setSelectedDialBlockId] = useState<string | null>(null);
+
+  // Review / Unplanned state
+  const [pastTitle, setPastTitle] = useState('');
+  const [pastMins, setPastMins] = useState(25);
+  const [pastOutcome, setPastOutcome] = useState<'productive' | 'recovery' | 'interruption'>('productive');
+  const [shutdownNote, setShutdownNote] = useState(state.dayNotes[selectedDate] ?? '');
+  const [rollover, setRollover] = useState(true);
+
+  const now = new Date();
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+  const skyBands = useMemo(() => buildSkyHorizonBands(state.circadianConfig), [state.circadianConfig]);
+  const { band: liveBand } = resolveCurrentSkyPhase(nowMinutes, state.circadianConfig);
+
+  const dayBlocks = useMemo(() => {
+    return state.timeBlocks
+      .filter((b) => b.date === selectedDate && (categoryFilter === 'all' || b.category === categoryFilter))
+      .sort((a, b) => a.scheduledTime.localeCompare(b.scheduledTime));
+  }, [state.timeBlocks, selectedDate, categoryFilter]);
+
+  const timelineBlocks = useMemo(() => dayBlocks.filter((b) => b.inTimeline), [dayBlocks]);
+  const poolBlocks = useMemo(
+    () => state.timeBlocks.filter((b) => !b.inTimeline && !b.completed),
+    [state.timeBlocks]
+  );
+
+  const skyFitPct = useMemo(
+    () => computeCircadianFitPct(timelineBlocks, state.circadianConfig),
+    [timelineBlocks, state.circadianConfig]
+  );
+
+  const gaps = useMemo(
+    () => findTimelineGaps(state.timeBlocks, selectedDate, state.circadianConfig, 20),
+    [state.timeBlocks, selectedDate, state.circadianConfig]
+  );
+
+  const completedCount = timelineBlocks.filter((b) => b.completed).length;
+  const plannedMins = timelineBlocks.reduce((s, b) => s + b.estimatedDurationMinutes, 0);
+  const actualDoneMins = timelineBlocks
+    .filter((b) => b.completed)
+    .reduce((s, b) => s + (b.actualDurationMinutes || b.estimatedDurationMinutes), 0);
+
+  const focalBlock: TimeBlockTask | undefined = useMemo(() => {
+    if (state.activeTimer) {
+      const active = state.timeBlocks.find((b) => b.id === state.activeTimer?.blockId);
+      if (active) return active;
+    }
+    const open = timelineBlocks.filter((b) => !b.completed && b.status !== 'skipped');
+    const ongoing = open.find((b) => {
+      const s = parseTimeToMinutes(b.scheduledTime);
+      return nowMinutes >= s && nowMinutes < s + b.estimatedDurationMinutes;
+    });
+    return ongoing ?? open[0];
+  }, [timelineBlocks, state.activeTimer, state.timeBlocks, nowMinutes]);
+
+  const nextAfterFocal = useMemo(
+    () => timelineBlocks.find((b) => !b.completed && b.id !== focalBlock?.id),
+    [timelineBlocks, focalBlock]
+  );
+
+  const openSlotCreator = (prefillTime: string, energy: TimeBlockEnergy) => {
+    setNewTime(prefillTime);
+    setNewEnergy(energy);
+    setNewCat(energy === 'deep' ? 'deep-work' : energy === 'calm' ? 'health' : 'systems');
+    setQuickSlotOpen(true);
+  };
+
+  const handleSaveSlot = () => {
+    if (!newTitle.trim()) return;
+    createTimeBlock({
+      title: newTitle,
+      date: selectedDate,
+      scheduledTime: newTime || undefined,
+      durationMinutes: newDuration,
+      category: newCat,
+      energy: newEnergy,
+      inTimeline: true,
+    });
+    setNewTitle('');
+    setNewTime('');
+    setQuickSlotOpen(false);
+  };
+
+  const nudgeMinutes = (blk: TimeBlockTask, delta: number) => {
+    const nextDur = Math.max(10, Math.min(180, blk.estimatedDurationMinutes + delta));
+    updateBlock(blk.id, {
+      estimatedDurationMinutes: nextDur,
+      actualDurationMinutes: nextDur,
+      plannedEndTime: blk.scheduledTime ? calculateEndTime(blk.scheduledTime, nextDur) : undefined,
+    });
+    showToast(`Adjusted '${blk.title}' to ${nextDur}m`);
+  };
+
+  const shiftBlockLater = (blk: TimeBlockTask, deltaMins: number) => {
+    const base = blk.scheduledTime ? parseTimeToMinutes(blk.scheduledTime) : nowMinutes;
+    const nextStart = formatMinutes(base + deltaMins);
+    updateBlock(blk.id, {
+      scheduledTime: nextStart,
+      plannedEndTime: calculateEndTime(nextStart, blk.estimatedDurationMinutes),
+    });
+    showToast(`Shifted '${blk.title}' to ${nextStart}`);
+  };
+
+  const isLowEnergy = state.lowEnergyMode || state.mvdModeEnabled;
+
+  return (
+    <div className="space-y-3">
+      {/* 1. Native Mode Switcher Card: [ Now | Plan | Review ] + Date Stepper */}
+      <section className="cairn-card space-y-2.5 !p-3">
+        <div className="grid grid-cols-3 gap-1 rounded-[var(--radius-ctrl)] bg-[var(--surface-sunken)] p-1">
+          {(
+            [
+              { id: 'now', label: 'Now' },
+              { id: 'plan', label: 'Plan' },
+              { id: 'review', label: 'Review' },
+            ] as const
+          ).map((tab) => {
+            const active = mode === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => onChangeMode(tab.id)}
+                className={`min-h-[42px] rounded-[calc(var(--radius-ctrl)-3px)] text-xs font-semibold transition-colors ${
+                  active
+                    ? 'bg-[var(--primary)] text-[var(--on-primary)]'
+                    : 'text-[var(--text-2)] hover:text-[var(--text)]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-[11px] text-[var(--text-2)]">
+            {mode === 'now'
+              ? 'One focal action inside your live sky window'
+              : mode === 'plan'
+              ? 'Live Sky Horizon · Shape blocks around real energy'
+              : 'Honest Review · Planned vs actual execution'}
+          </p>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => openSlotCreator('', liveBand.recommendedEnergy)}
+              className="inline-flex min-h-[34px] items-center gap-1 rounded-[var(--radius-ctrl)] bg-[var(--ember)] px-2.5 text-[11px] font-semibold text-[var(--on-ember)]"
+            >
+              <Plus className="h-3.5 w-3.5" /> Add Block
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowSkySettings((s) => !s)}
+              aria-label="Sky horizon settings"
+              className={`flex h-[34px] w-[34px] items-center justify-center rounded-[var(--radius-ctrl)] border ${
+                showSkySettings
+                  ? 'border-[var(--ember)] bg-[var(--ember-soft)] text-[var(--ember-text)]'
+                  : 'border-[var(--line)] bg-[var(--surface-sunken)] text-[var(--text-2)]'
+              }`}
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Date Stepper & Metrics Row */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--line)] pt-2">
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setSelectedDate((d) => addDays(d, -1))}
+              aria-label="Previous day"
+              className="flex h-9 w-9 items-center justify-center rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)]"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <div className="px-1.5">
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs font-semibold text-[var(--text)]">
+                  {selectedDate === today ? 'Today' : selectedDate}
+                </span>
+                {selectedDate === today && (
+                  <span className="rounded bg-[var(--ember-soft)] px-1.5 py-0.5 font-mono-num text-[10px] font-bold text-[var(--ember-text)]">
+                    LIVE
+                  </span>
+                )}
+              </div>
+              <p className="font-mono-num text-[10px] text-[var(--text-3)]">{selectedDate}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSelectedDate((d) => addDays(d, 1))}
+              aria-label="Next day"
+              className="flex h-9 w-9 items-center justify-center rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)]"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+            {selectedDate !== today && (
+              <button
+                type="button"
+                onClick={() => setSelectedDate(today)}
+                className="ml-1 rounded-[var(--radius-ctrl)] border border-[var(--line)] px-2 py-1 text-[10px] font-semibold text-[var(--ember-text)]"
+              >
+                Today
+              </button>
+            )}
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <span className="font-mono-num text-[11px] font-semibold text-[var(--text-2)]">
+              {completedCount}/{timelineBlocks.length} · Fit {skyFitPct}%
+            </span>
+            <button
+              type="button"
+              onClick={toggleLowEnergyMode}
+              className={`inline-flex min-h-[32px] items-center gap-1 rounded-[var(--radius-ctrl)] border px-2 text-[11px] font-semibold ${
+                isLowEnergy
+                  ? 'border-[var(--ember)] bg-[var(--ember-soft)] text-[var(--ember-text)]'
+                  : 'border-[var(--line)] bg-[var(--surface-sunken)] text-[var(--text-2)]'
+              }`}
+            >
+              <Zap className="h-3 w-3" /> Low-Energy
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowFilters((f) => !f)}
+              className={`inline-flex min-h-[32px] items-center gap-1 rounded-[var(--radius-ctrl)] border px-2 text-[11px] font-semibold ${
+                showFilters || categoryFilter !== 'all'
+                  ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--on-primary)]'
+                  : 'border-[var(--line)] bg-[var(--surface-sunken)] text-[var(--text-2)]'
+              }`}
+            >
+              <Filter className="h-3 w-3" />
+            </button>
+          </div>
+        </div>
+
+        {/* Category Filter Strip */}
+        {(showFilters || categoryFilter !== 'all') && (
+          <div className="flex flex-wrap gap-1.5 border-t border-[var(--line)] pt-2">
+            {CATEGORY_OPTIONS.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => setCategoryFilter(c.id)}
+                className={`rounded-[var(--radius-ctrl)] border px-2.5 py-1 text-[11px] font-semibold ${
+                  categoryFilter === c.id
+                    ? 'border-[var(--ember)] bg-[var(--ember-soft)] text-[var(--ember-text)]'
+                    : 'border-[var(--line)] bg-[var(--surface-sunken)] text-[var(--text-2)]'
+                }`}
+              >
+                {c.label}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* Circadian Wake/Sleep Settings Drawer */}
+        {showSkySettings && (
+          <div className="cairn-sunken grid grid-cols-2 gap-2 p-2.5 text-xs">
+            <label className="space-y-1">
+              <span className="flex items-center gap-1 text-[11px] text-[var(--text-2)]">
+                <Sunrise className="h-3 w-3 text-[var(--ember-text)]" /> Wake Anchor
+              </span>
+              <input
+                type="time"
+                value={state.circadianConfig.wakeTimeStr}
+                onChange={(e) => updateCircadianConfig({ wakeTimeStr: e.target.value })}
+                className="min-h-[36px] w-full rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface)] px-2 font-mono-num text-xs"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="flex items-center gap-1 text-[11px] text-[var(--text-2)]">
+                <Sunset className="h-3 w-3 text-[var(--ember-text)]" /> Sleep Gate
+              </span>
+              <input
+                type="time"
+                value={state.circadianConfig.bedTimeStr}
+                onChange={(e) => updateCircadianConfig({ bedTimeStr: e.target.value })}
+                className="min-h-[36px] w-full rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface)] px-2 font-mono-num text-xs"
+              />
+            </label>
+          </div>
+        )}
+      </section>
+
+      {/* Inline Slot Creator Card */}
+      {quickSlotOpen && (
+        <section className="cairn-card space-y-2.5 border-[var(--ember)]/50 bg-[var(--surface-raised)]">
+          <div className="flex items-center justify-between">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--ember-text)]">
+              Place on Sky Calendar
+            </h3>
+            <button
+              type="button"
+              onClick={() => setQuickSlotOpen(false)}
+              className="text-xs font-semibold text-[var(--text-2)]"
+            >
+              Cancel
+            </button>
+          </div>
+          <input
+            type="text"
+            autoFocus
+            value={newTitle}
+            onChange={(e) => setNewTitle(e.target.value)}
+            placeholder="Block name (e.g., Write proposal, Mobility sprint)"
+            className="min-h-[42px] w-full rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-3 text-sm"
+          />
+          <div className="grid grid-cols-3 gap-2">
+            <input
+              type="time"
+              value={newTime}
+              onChange={(e) => setNewTime(e.target.value)}
+              placeholder="Auto"
+              className="min-h-[38px] rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2 font-mono-num text-xs"
+            />
+            <select
+              value={newDuration}
+              onChange={(e) => setNewDuration(Number(e.target.value))}
+              className="min-h-[38px] rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2 text-xs"
+            >
+              {[15, 25, 30, 45, 60, 90].map((m) => (
+                <option key={m} value={m}>
+                  {m} min
+                </option>
+              ))}
+            </select>
+            <select
+              value={newEnergy}
+              onChange={(e) => setNewEnergy(e.target.value as TimeBlockEnergy)}
+              className="min-h-[38px] rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2 text-xs"
+            >
+              <option value="deep">Deep</option>
+              <option value="steady">Steady</option>
+              <option value="calm">Calm</option>
+            </select>
+          </div>
+          <button
+            type="button"
+            onClick={handleSaveSlot}
+            className="flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-[var(--radius-ctrl)] bg-[var(--ember)] text-xs font-semibold text-[var(--on-ember)]"
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            {newTime ? `Schedule at ${newTime}` : 'Auto-Slot Best Sky Window'}
+          </button>
+        </section>
+      )}
+
+      {/* ==================== MODE 1: NOW (CALM SINGLE-BLOCK FOCUS) ==================== */}
+      {mode === 'now' && (
+        <div className="space-y-3">
+          {/* Active Sky Atmosphere Focal Card */}
+          <section
+            style={{
+              background: `linear-gradient(155deg, ${bandCssColor(liveBand.id)} 0%, var(--surface) 62%)`,
+            }}
+            className="cairn-card space-y-3.5 border-[var(--line-strong)]"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="inline-block h-2.5 w-2.5 animate-pulse rounded-full bg-[var(--ember)]" />
+                <span className="font-mono-num text-[11px] font-bold uppercase tracking-wider text-[var(--ember-text)]">
+                  {liveBand.shortLabel} · {formatMinutes(nowMinutes)}
+                </span>
+              </div>
+              <span className="rounded-md border border-[var(--line)] bg-[var(--surface)]/80 px-2 py-0.5 font-mono-num text-[10px] font-semibold text-[var(--text-2)]">
+                {liveBand.startTime}–{liveBand.endTime}
+              </span>
+            </div>
+
+            {state.activeTimer ? (
+              <div className="flex flex-col items-center gap-3 py-1">
+                <div className="text-center">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ember-text)]">
+                    Active Focus Session
+                  </p>
+                  <h2 className="font-display text-lg font-bold text-[var(--text)]">
+                    {state.activeTimer.title}
+                  </h2>
+                </div>
+                <FocusTimerRing
+                  remainingSeconds={state.activeTimer.remainingSeconds}
+                  plannedMinutes={state.activeTimer.plannedMinutes}
+                  phase={state.activeTimer.phase}
+                />
+                {state.activeTimer.woopObstacle && (
+                  <p className="cairn-sunken w-full px-3 py-2 text-center text-[11px] text-[var(--text-2)]">
+                    If <span className="font-semibold text-[var(--text)]">{state.activeTimer.woopObstacle}</span> →{' '}
+                    <span className="font-semibold text-[var(--ember-text)]">{state.activeTimer.woopPlan}</span>
+                  </p>
+                )}
+                <div className="grid w-full grid-cols-4 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={pauseResumeFocusTimer}
+                    className="flex min-h-[42px] items-center justify-center gap-1 rounded-[var(--radius-ctrl)] bg-[var(--primary)] text-xs font-semibold text-[var(--on-primary)]"
+                  >
+                    {state.activeTimer.phase === 'paused' ? (
+                      <>
+                        <Play className="h-3.5 w-3.5" /> Resume
+                      </>
+                    ) : (
+                      <>
+                        <Pause className="h-3.5 w-3.5" /> Pause
+                      </>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => extendActiveTimer(5)}
+                    className="min-h-[42px] rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface)] font-mono-num text-xs font-semibold"
+                  >
+                    +5m
+                  </button>
+                  <button
+                    type="button"
+                    onClick={toggleTimerRestMode}
+                    className="flex min-h-[42px] items-center justify-center gap-1 rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface)] text-xs font-semibold"
+                  >
+                    <Coffee className="h-3.5 w-3.5" /> Rest
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => finishActiveTimer('completed')}
+                    className="flex min-h-[42px] items-center justify-center gap-1 rounded-[var(--radius-ctrl)] bg-[var(--ember)] text-xs font-semibold text-[var(--on-ember)]"
+                  >
+                    <Check className="h-3.5 w-3.5" /> Done
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={stepDownActiveTimer}
+                  className="text-[11px] font-semibold text-[var(--text-2)] underline"
+                >
+                  Low-energy? Step down to minimum sprint
+                </button>
+              </div>
+            ) : focalBlock ? (
+              <div className="space-y-3">
+                <div>
+                  <p className="font-mono-num text-xs font-semibold text-[var(--text-2)]">
+                    {focalBlock.scheduledTime || 'Open'}–{focalBlock.plannedEndTime || '--:--'} ·{' '}
+                    {focalBlock.estimatedDurationMinutes}m ({focalBlock.scopeVariant})
+                  </p>
+                  <h2 className="font-display mt-0.5 text-lg font-bold text-[var(--text)]">
+                    {focalBlock.title}
+                  </h2>
+                  <p className="mt-1 text-xs text-[var(--text-2)]">{liveBand.scienceCue}</p>
+                </div>
+
+                {/* Scope selector (Minimum / Standard / Stretch) */}
+                <div className="grid grid-cols-3 gap-1.5">
+                  {(['minimum', 'standard', 'stretch'] as BlockScopeVariant[]).map((scope) => (
+                    <button
+                      key={scope}
+                      type="button"
+                      onClick={() => switchBlockScope(focalBlock.id, scope)}
+                      className={`min-h-[36px] rounded-[var(--radius-ctrl)] border text-[11px] font-semibold capitalize ${
+                        focalBlock.scopeVariant === scope
+                          ? 'border-[var(--ember)] bg-[var(--ember-soft)] text-[var(--ember-text)]'
+                          : 'border-[var(--line)] bg-[var(--surface)]/80 text-[var(--text-2)]'
+                      }`}
+                    >
+                      {scope}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => startFocusTimer(focalBlock.id)}
+                    className="flex min-h-[46px] items-center justify-center gap-2 rounded-[var(--radius-ctrl)] bg-[var(--ember)] text-xs font-semibold text-[var(--on-ember)]"
+                  >
+                    <Play className="h-4 w-4" /> Start Focus Timer
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => toggleBlockComplete(focalBlock.id)}
+                    className="flex min-h-[46px] items-center justify-center gap-2 rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface)] text-xs font-semibold text-[var(--text)]"
+                  >
+                    <Check className="h-4 w-4 text-[var(--ok)]" /> Mark Complete
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--line)] pt-2 text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() => shiftBlockLater(focalBlock, 15)}
+                    className="font-semibold text-[var(--text-2)] hover:text-[var(--text)]"
+                  >
+                    Slip +15m
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => splitBlock(focalBlock.id)}
+                    className="font-semibold text-[var(--text-2)] hover:text-[var(--text)]"
+                  >
+                    Split into 2 halves
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onChangeMode('plan')}
+                    className="font-semibold text-[var(--ember-text)]"
+                  >
+                    View Full Sky Stream →
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-2.5 py-2 text-center">
+                <p className="text-sm font-semibold text-[var(--text)]">Your horizon is clear right now</p>
+                <p className="text-xs text-[var(--text-2)]">{liveBand.scienceCue}</p>
+                <button
+                  type="button"
+                  onClick={() => openSlotCreator(formatMinutes(nowMinutes), liveBand.recommendedEnergy)}
+                  className="inline-flex min-h-[42px] items-center gap-1.5 rounded-[var(--radius-ctrl)] bg-[var(--primary)] px-4 text-xs font-semibold text-[var(--on-primary)]"
+                >
+                  <Plus className="h-4 w-4" /> Block Current Window
+                </button>
+              </div>
+            )}
+          </section>
+
+          {/* Up Next & Buffer Status */}
+          {nextAfterFocal && (
+            <section className="cairn-card flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-3)]">Up Next</p>
+                <p className="truncate text-sm font-semibold text-[var(--text)]">{nextAfterFocal.title}</p>
+                <p className="font-mono-num text-[11px] text-[var(--text-2)]">
+                  {nextAfterFocal.scheduledTime} · {nextAfterFocal.estimatedDurationMinutes}m
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => startFocusTimer(nextAfterFocal.id)}
+                className="flex h-10 shrink-0 items-center gap-1 rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface-sunken)] px-3 text-xs font-semibold"
+              >
+                <Play className="h-3.5 w-3.5 text-[var(--ember-text)]" /> Start
+              </button>
+            </section>
+          )}
+
+          {poolBlocks.length > 0 && (
+            <section className="cairn-card space-y-2">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-bold text-[var(--text)]">Inbox Pool ({poolBlocks.length})</p>
+                <button
+                  type="button"
+                  onClick={() => onChangeMode('plan')}
+                  className="text-[11px] font-semibold text-[var(--ember-text)]"
+                >
+                  Schedule in Plan →
+                </button>
+              </div>
+              {poolBlocks.slice(0, 2).map((p) => (
+                <div key={p.id} className="cairn-sunken flex items-center justify-between gap-2 px-3 py-2">
+                  <span className="truncate text-xs font-medium text-[var(--text)]">{p.title}</span>
+                  <button
+                    type="button"
+                    onClick={() => autoSlotBlock(p.id, selectedDate)}
+                    className="shrink-0 rounded-[var(--radius-ctrl)] bg-[var(--ember)] px-2.5 py-1 text-[11px] font-semibold text-[var(--on-ember)]"
+                  >
+                    Best Sky Fit
+                  </button>
+                </div>
+              ))}
+            </section>
+          )}
+        </div>
+      )}
+
+      {/* ==================== MODE 2: PLAN (SKY STREAM | SOLAR DIAL | WEEK) ==================== */}
+      {mode === 'plan' && (
+        <div className="space-y-3">
+          {/* Canvas Style Switcher: Sky Stream | Solar Dial | Week */}
+          <div className="grid grid-cols-3 gap-1 rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface)] p-1">
+            {(
+              [
+                { id: 'sky_stream', label: 'Sky Stream' },
+                { id: 'solar_dial', label: 'Solar Dial' },
+                { id: 'week', label: 'Week Horizon' },
+              ] as const
+            ).map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => setCanvasMode(c.id)}
+                className={`min-h-[38px] rounded-[calc(var(--radius-ctrl)-3px)] text-xs font-semibold ${
+                  canvasMode === c.id
+                    ? 'bg-[var(--ember)] text-[var(--on-ember)]'
+                    : 'text-[var(--text-2)]'
+                }`}
+              >
+                {c.label}
+              </button>
+            ))}
+          </div>
+
+          {/* CANVAS 1: CONTINUOUS SKY GRADIENT TIMELINE */}
+          {canvasMode === 'sky_stream' && (
+            <section className="cairn-card space-y-2.5 overflow-hidden !p-2.5">
+              <div className="flex items-center justify-between px-1">
+                <div>
+                  <h3 className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-2)]">
+                    Live Sky Gradient Timeline
+                  </h3>
+                  <p className="text-[11px] text-[var(--text-3)]">
+                    Blocks sit inside natural Dawn → Peak → Dip → Dusk energy chapters
+                  </p>
+                </div>
+                <span className="rounded-md bg-[var(--ember-soft)] px-2 py-0.5 font-mono-num text-[11px] font-bold text-[var(--ember-text)]">
+                  Sky Fit {skyFitPct}%
+                </span>
+              </div>
+
+              {/* Continuous Atmospheric Sky Chapters */}
+              <div className="space-y-2">
+                {skyBands.map((band) => {
+                  const isLiveBand =
+                    selectedDate === today && nowMinutes >= band.startMinute && nowMinutes < band.endMinute;
+                  const bandBlocks = timelineBlocks.filter((b) => {
+                    const m = parseTimeToMinutes(b.scheduledTime);
+                    return m >= band.startMinute && m < band.endMinute;
+                  });
+                  const bandGaps = gaps.filter(
+                    (g) => g.startMinute >= band.startMinute && g.startMinute < band.endMinute
+                  );
+
+                  return (
+                    <div
+                      key={band.id}
+                      style={{
+                        background: `linear-gradient(135deg, ${bandCssColor(band.id)} 0%, var(--surface) 88%)`,
+                      }}
+                      className={`rounded-[var(--radius-ctrl)] border p-2.5 transition-colors ${
+                        isLiveBand ? 'border-[var(--ember)]' : 'border-[var(--line)]'
+                      }`}
+                    >
+                      {/* Sky Chapter Header */}
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            {isLiveBand && (
+                              <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-[var(--ember)]" />
+                            )}
+                            <span className="text-xs font-bold text-[var(--text)]">{band.label}</span>
+                          </div>
+                          <p className="font-mono-num text-[10px] text-[var(--text-2)]">
+                            {band.startTime}–{band.endTime} · Best for {band.recommendedEnergy} work
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => openSlotCreator(band.startTime, band.recommendedEnergy)}
+                          className="shrink-0 rounded-md border border-[var(--line-strong)] bg-[var(--surface)]/85 px-2 py-1 text-[10px] font-semibold text-[var(--text)]"
+                        >
+                          + Slot
+                        </button>
+                      </div>
+
+                      {/* Live NOW Line inside Active Sky Band */}
+                      {isLiveBand && (
+                        <div className="my-2 flex items-center gap-2">
+                          <span className="rounded bg-[var(--ember)] px-1.5 py-0.5 font-mono-num text-[10px] font-bold text-[var(--on-ember)]">
+                            NOW {formatMinutes(nowMinutes)}
+                          </span>
+                          <div className="h-[2px] flex-1 bg-[var(--ember)]" />
+                        </div>
+                      )}
+
+                      {/* Scheduled Blocks inside this Sky Chapter */}
+                      <div className="mt-2 space-y-2">
+                        {bandBlocks.map((blk) => {
+                          const energyMatched = blk.energy === band.recommendedEnergy;
+                          return (
+                            <div
+                              key={blk.id}
+                              className={`rounded-[var(--radius-ctrl)] border bg-[var(--surface)] p-2.5 shadow-2xs ${
+                                blk.completed
+                                  ? 'border-[var(--ok)]/40 opacity-75'
+                                  : blk.status === 'inProgress'
+                                  ? 'border-[var(--ember)]'
+                                  : 'border-[var(--line-strong)]'
+                              }`}
+                            >
+                              <div className="flex items-start justify-between gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => toggleBlockComplete(blk.id)}
+                                  className="flex min-w-0 flex-1 items-start gap-2 text-left"
+                                >
+                                  <span
+                                    className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${
+                                      blk.completed
+                                        ? 'border-[var(--ok)] bg-[var(--ok)] text-white'
+                                        : 'border-[var(--line-strong)] bg-[var(--surface-sunken)]'
+                                    }`}
+                                  >
+                                    {blk.completed && <Check className="h-3.5 w-3.5" />}
+                                  </span>
+                                  <div className="min-w-0">
+                                    <p
+                                      className={`text-xs font-semibold ${
+                                        blk.completed ? 'line-through text-[var(--text-3)]' : 'text-[var(--text)]'
+                                      }`}
+                                    >
+                                      {blk.title}
+                                    </p>
+                                    <div className="mt-0.5 flex flex-wrap items-center gap-1.5 font-mono-num text-[10px] text-[var(--text-2)]">
+                                      <span>
+                                        {blk.scheduledTime}–{blk.plannedEndTime} ({blk.estimatedDurationMinutes}m)
+                                      </span>
+                                      <span
+                                        className={`rounded px-1.5 py-0.2 font-semibold ${
+                                          energyMatched
+                                            ? 'bg-[var(--ok-soft)] text-[var(--ok)]'
+                                            : 'bg-[var(--warn-soft)] text-[var(--warn)]'
+                                        }`}
+                                      >
+                                        {energyMatched ? 'Sky Fit' : `${blk.energy} block`}
+                                      </span>
+                                    </div>
+                                  </div>
+                                </button>
+
+                                <div className="flex shrink-0 items-center gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => startFocusTimer(blk.id)}
+                                    aria-label="Start focus timer"
+                                    className="flex h-8 w-8 items-center justify-center rounded-md bg-[var(--ember-soft)] text-[var(--ember-text)]"
+                                  >
+                                    <Play className="h-3.5 w-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => deleteBlock(blk.id)}
+                                    aria-label="Remove block"
+                                    className="flex h-8 w-8 items-center justify-center rounded-md text-[var(--text-3)] hover:text-[var(--danger)]"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </button>
+                                </div>
+                              </div>
+
+                              {/* Inline tactile resize & scope bar */}
+                              <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 border-t border-[var(--line)] pt-1.5 text-[10px]">
+                                <div className="flex items-center gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => nudgeMinutes(blk, -15)}
+                                    className="rounded border border-[var(--line)] bg-[var(--surface-sunken)] px-1.5 py-0.5 font-mono-num font-semibold"
+                                  >
+                                    -15m
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => nudgeMinutes(blk, 15)}
+                                    className="rounded border border-[var(--line)] bg-[var(--surface-sunken)] px-1.5 py-0.5 font-mono-num font-semibold"
+                                  >
+                                    +15m
+                                  </button>
+                                  {!energyMatched && (
+                                    <button
+                                      type="button"
+                                      onClick={() => autoSlotBlock(blk.id, selectedDate)}
+                                      className="rounded bg-[var(--ember-soft)] px-1.5 py-0.5 font-semibold text-[var(--ember-text)]"
+                                    >
+                                      Fit to Sky
+                                    </button>
+                                  )}
+                                </div>
+                                {blk.bufferMinutes && blk.bufferMinutes > 0 && (
+                                  <span className="inline-flex items-center gap-1 font-mono-num text-[var(--ok)]">
+                                    <Shield className="h-2.5 w-2.5" /> +{blk.bufferMinutes}m cushion
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+
+                        {/* Open Sky Gap Action Slots */}
+                        {bandGaps.slice(0, 1).map((gap) => (
+                          <button
+                            key={gap.startTime}
+                            type="button"
+                            onClick={() => openSlotCreator(gap.startTime, band.recommendedEnergy)}
+                            className="flex min-h-[34px] w-full items-center justify-between rounded-[var(--radius-ctrl)] border border-dashed border-[var(--line-strong)] bg-[var(--surface)]/55 px-2.5 py-1 text-[11px] text-[var(--text-2)] hover:border-[var(--ember)] hover:text-[var(--text)]"
+                          >
+                            <span>+ Place block in open window</span>
+                            <span className="font-mono-num font-semibold">
+                              {gap.startTime} ({gap.durationMinutes}m free)
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {/* CANVAS 2: 24-HOUR SOLAR DIAL */}
+          {canvasMode === 'solar_dial' && (
+            <section className="cairn-card space-y-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-2)]">
+                    24-Hour Circadian Solar Dial
+                  </h3>
+                  <p className="text-[11px] text-[var(--text-3)]">
+                    Tap any scheduled arc to inspect or launch focus
+                  </p>
+                </div>
+                <span className="font-mono-num text-xs font-bold text-[var(--ember-text)]">
+                  Fit {skyFitPct}%
+                </span>
+              </div>
+              <SolarDialSvg
+                bands={skyBands}
+                blocks={timelineBlocks}
+                nowMinutes={nowMinutes}
+                selectedBlockId={selectedDialBlockId}
+                onSelectBlock={(b) => setSelectedDialBlockId(b.id)}
+              />
+            </section>
+          )}
+
+          {/* CANVAS 3: 7-DAY WEEK HORIZON */}
+          {canvasMode === 'week' && (
+            <section className="cairn-card space-y-2.5">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-2)]">
+                7-Day Sky Balance
+              </h3>
+              <div className="space-y-1.5">
+                {getWeekDates(selectedDate).map((d) => {
+                  const blocksForDay = state.timeBlocks.filter((b) => b.date === d && b.inTimeline);
+                  const doneForDay = blocksForDay.filter((b) => b.completed).length;
+                  const fitForDay = computeCircadianFitPct(blocksForDay, state.circadianConfig);
+                  const hrs =
+                    Math.round((blocksForDay.reduce((s, b) => s + b.estimatedDurationMinutes, 0) / 60) * 10) / 10;
+                  const isSel = d === selectedDate;
+                  return (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => {
+                        setSelectedDate(d);
+                        setCanvasMode('sky_stream');
+                      }}
+                      className={`flex min-h-[44px] w-full items-center justify-between rounded-[var(--radius-ctrl)] border px-3 py-2 text-left text-xs ${
+                        isSel
+                          ? 'border-[var(--ember)] bg-[var(--ember-soft)]'
+                          : 'border-[var(--line)] bg-[var(--surface-sunken)]'
+                      }`}
+                    >
+                      <div>
+                        <span className="font-mono-num font-bold text-[var(--text)]">
+                          {d === today ? `${d} · Today` : d}
+                        </span>
+                        <p className="font-mono-num text-[10px] text-[var(--text-2)]">
+                          {doneForDay}/{blocksForDay.length} blocks · {hrs}h planned
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono-num text-[11px] font-semibold text-[var(--ember-text)]">
+                          Fit {fitForDay}%
+                        </span>
+                        <ArrowRight className="h-3.5 w-3.5 text-[var(--text-3)]" />
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {/* UNSCHEDULED INBOX POOL */}
+          <section className="cairn-card space-y-2.5">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-1.5">
+                <Inbox className="h-4 w-4 text-[var(--ember-text)]" />
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-2)]">
+                  Unscheduled Inbox Pool ({poolBlocks.length})
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  createTimeBlock({
+                    title: `Quick Block ${poolBlocks.length + 1}`,
+                    date: selectedDate,
+                    durationMinutes: 30,
+                    category: 'systems',
+                    energy: 'steady',
+                    inTimeline: false,
+                  });
+                }}
+                className="text-[11px] font-semibold text-[var(--ember-text)]"
+              >
+                + Add to Pool
+              </button>
+            </div>
+
+            {poolBlocks.length === 0 ? (
+              <p className="text-xs text-[var(--text-2)]">
+                Inbox pool is clear. Items queued from Growth or Quick Capture appear here ready to auto-fit.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {poolBlocks.map((item) => (
+                  <div
+                    key={item.id}
+                    className="cairn-sunken flex items-center justify-between gap-2 px-3 py-2"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-semibold text-[var(--text)]">{item.title}</p>
+                      <p className="font-mono-num text-[10px] text-[var(--text-2)]">
+                        {item.estimatedDurationMinutes}m · {item.energy} focus
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => autoSlotBlock(item.id, selectedDate)}
+                      className="shrink-0 rounded-[var(--radius-ctrl)] bg-[var(--ember)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--on-ember)]"
+                    >
+                      Best Sky Fit
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+
+      {/* ==================== MODE 3: REVIEW (PLANNED VS ACTUAL & SHUTDOWN) ==================== */}
+      {mode === 'review' && (
+        <div className="space-y-3">
+          <section className="cairn-card space-y-3">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-2)]">
+              Planned vs Actual Execution
+            </h3>
+            <div className="grid grid-cols-3 gap-2">
+              <div className="cairn-sunken p-2.5 text-center">
+                <p className="font-mono-num text-base font-bold text-[var(--text)]">
+                  {Math.round((plannedMins / 60) * 10) / 10}h
+                </p>
+                <p className="text-[10px] text-[var(--text-2)]">Planned</p>
+              </div>
+              <div className="cairn-sunken p-2.5 text-center">
+                <p className="font-mono-num text-base font-bold text-[var(--ok)]">
+                  {Math.round((actualDoneMins / 60) * 10) / 10}h
+                </p>
+                <p className="text-[10px] text-[var(--text-2)]">Completed</p>
+              </div>
+              <div className="cairn-sunken p-2.5 text-center">
+                <p className="font-mono-num text-base font-bold text-[var(--ember-text)]">
+                  {skyFitPct}%
+                </p>
+                <p className="text-[10px] text-[var(--text-2)]">Sky Fit</p>
+              </div>
+            </div>
+          </section>
+
+          {/* Log Past / Unplanned Time */}
+          <section className="cairn-card space-y-2.5">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-2)]">
+              Log Unplanned or Past Time
+            </h3>
+            <input
+              type="text"
+              value={pastTitle}
+              onChange={(e) => setPastTitle(e.target.value)}
+              placeholder="What happened outside the plan?"
+              className="min-h-[40px] w-full rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-3 text-xs"
+            />
+            <div className="grid grid-cols-3 gap-2">
+              <input
+                type="number"
+                value={pastMins}
+                onChange={(e) => setPastMins(Math.max(5, Number(e.target.value)))}
+                className="min-h-[38px] rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2 font-mono-num text-xs"
+              />
+              <select
+                value={pastOutcome}
+                onChange={(e) => setPastOutcome(e.target.value as typeof pastOutcome)}
+                className="col-span-2 min-h-[38px] rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2 text-xs"
+              >
+                <option value="productive">Productive Work</option>
+                <option value="recovery">Rest / Recovery</option>
+                <option value="interruption">Interruption</option>
+              </select>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                if (!pastTitle.trim()) return;
+                logUnplannedTime({
+                  date: selectedDate,
+                  title: pastTitle.trim(),
+                  startTime: formatMinutes(nowMinutes),
+                  durationMinutes: pastMins,
+                  category: 'systems',
+                  outcome: pastOutcome,
+                });
+                setPastTitle('');
+              }}
+              className="min-h-[40px] w-full rounded-[var(--radius-ctrl)] bg-[var(--primary)] text-xs font-semibold text-[var(--on-primary)]"
+            >
+              Log Unplanned Entry
+            </button>
+
+            {state.unplannedTimeLogs.filter((u) => u.date === selectedDate).length > 0 && (
+              <div className="space-y-1.5 pt-1">
+                {state.unplannedTimeLogs
+                  .filter((u) => u.date === selectedDate)
+                  .map((u) => (
+                    <div key={u.id} className="cairn-sunken flex items-center justify-between px-3 py-1.5 text-xs">
+                      <span>{u.title}</span>
+                      <span className="font-mono-num text-[var(--text-2)]">
+                        {u.durationMinutes}m · {u.outcome}
+                      </span>
+                    </div>
+                  ))}
+              </div>
+            )}
+          </section>
+
+          {/* Daily Shutdown & Rollover */}
+          <section className="cairn-card space-y-2.5">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-2)]">
+              Daily Shutdown & Rollover
+            </h3>
+            <textarea
+              value={shutdownNote}
+              onChange={(e) => setShutdownNote(e.target.value)}
+              rows={2}
+              placeholder="One honest takeaway before closing the day (saved to Reflect Journal)..."
+              className="w-full rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] p-2.5 text-xs"
+            />
+            <label className="flex items-center gap-2 text-xs text-[var(--text-2)]">
+              <input
+                type="checkbox"
+                checked={rollover}
+                onChange={(e) => setRollover(e.target.checked)}
+              />
+              Roll unfinished blocks from {selectedDate} to tomorrow cleanly
+            </label>
+            <button
+              type="button"
+              onClick={() => performDailyShutdown(selectedDate, rollover, shutdownNote)}
+              className="min-h-[44px] w-full rounded-[var(--radius-ctrl)] bg-[var(--ember)] text-xs font-semibold text-[var(--on-ember)]"
+            >
+              Complete Evening Shutdown
+            </button>
+          </section>
+        </div>
+      )}
+    </div>
+  );
+};

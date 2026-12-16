@@ -45,10 +45,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -1008,7 +1006,10 @@ fun TimeBlockingPlanSection(
     onCombineAdjacent: (String, String) -> Unit = { _, _ -> },
     onSwitchVariant: (String, String) -> Unit = { _, _ -> },
     onPauseOrRetirePlan: (String, String) -> Unit = { _, _ -> },
-    onSplitBlock: (String) -> Unit = {}
+    onSplitBlock: (String) -> Unit = {},
+    onAutoSlotToSky: (String) -> Unit = {},
+    circadianConfig: com.selfcarehero.nativeapp.domain.CircadianConfig = com.selfcarehero.nativeapp.domain.CircadianConfig(),
+    circadianFitPct: Int? = null
 ) {
     val style = LocalSanctuaryStyle.current
     val systemMap = remember(appState.systems) { appState.systems.orEmpty().associateBy { it.id } }
@@ -1109,7 +1110,9 @@ fun TimeBlockingPlanSection(
                 onDuplicateBlock = onDuplicateBlock,
                 onCombineAdjacent = onCombineAdjacent,
                 onSwitchVariant = onSwitchVariant,
-                onSplitBlock = onSplitBlock
+                onSplitBlock = onSplitBlock,
+                circadianConfig = circadianConfig,
+                circadianFitPct = circadianFitPct
             )
         } else {
             val remainingHours = formatMinsShort(timeline.counts.remainingPlannedMinutes)
@@ -1260,6 +1263,14 @@ fun TimeBlockingPlanSection(
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             CairnPrimaryButton(
+                                onClick = { onAutoSlotToSky(block.id) },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                            ) {
+                                Icon(CairnIcons.Sparkles, contentDescription = null, modifier = Modifier.size(14.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Best Sky Fit", style = MaterialTheme.typography.labelSmall)
+                            }
+                            CairnSecondaryButton(
                                 onClick = {
                                     onRescheduleBlock(
                                         block.id,
@@ -1267,11 +1278,7 @@ fun TimeBlockingPlanSection(
                                     )
                                 },
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                            ) {
-                                Icon(CairnIcons.Sparkles, contentDescription = null, modifier = Modifier.size(14.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("Place in Day", style = MaterialTheme.typography.labelSmall)
-                            }
+                            ) { Text("Next Open", style = MaterialTheme.typography.labelSmall) }
                             CairnSecondaryButton(
                                 onClick = { onStartBlock(block.id) },
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)

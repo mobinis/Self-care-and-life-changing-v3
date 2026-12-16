@@ -601,6 +601,65 @@ object TimeBlockingEngine {
         }
     }
 
+    fun autoSlotBestSkyWindow(
+        tasks: List<TimeBlockTask>,
+        dateStr: String,
+        durationMinutes: Int,
+        category: String,
+        config: CircadianConfig = CircadianConfig()
+    ): Pair<String, String> {
+        val dur = durationMinutes.coerceIn(10, 240)
+        val dayBlocks = tasks
+            .filter { it.inTimeline && it.date == dateStr && it.scheduledTime.isNotBlank() }
+            .map { tb ->
+                val startM = DateTimeUtils.parseTimeMinutes(tb.scheduledTime)
+                val endM = tb.plannedEndTime?.takeIf { it.isNotBlank() }?.let { DateTimeUtils.parseTimeMinutes(it) }
+                    ?: (startM + max(15, tb.estimatedDurationMinutes))
+                ConnectedTimeBlock(
+                    id = tb.id,
+                    date = tb.date,
+                    startTime = tb.scheduledTime,
+                    endTime = DateTimeUtils.formatMinutesToTime(endM),
+                    estimatedDurationMinutes = tb.estimatedDurationMinutes,
+                    title = tb.title,
+                    category = tb.category
+                )
+            }
+        val gaps = findTimelineGaps(dayBlocks, startHour = 6, endHour = 23)
+        val desiredEnergy = when {
+            category in setOf("deep-work", "creative", "urgent", "work") -> "high"
+            category in setOf("recovery", "buffer", "mindfulness", "rest") -> "recovery"
+            category in setOf("admin", "shallow-work") -> "low"
+            else -> "medium"
+        }
+        val bands = CircadianSleepEngine.buildSkyHorizonBands(config)
+
+        val candidates = mutableListOf<Triple<String, String, Int>>()
+        for (gap in gaps) {
+            if (gap.durationMinutes < dur) continue
+            val gapStart = DateTimeUtils.parseTimeMinutes(gap.startTime)
+            val gapEnd = DateTimeUtils.parseTimeMinutes(gap.endTime)
+            for (band in bands) {
+                val winStart = max(gapStart, band.startMinute)
+                val winEnd = min(gapEnd, band.endMinute)
+                if (winEnd - winStart < dur) continue
+                val score = when {
+                    band.recommendedEnergy == desiredEnergy -> 100
+                    desiredEnergy == "high" && band.recommendedEnergy == "medium" -> 78
+                    desiredEnergy == "low" && band.recommendedEnergy in setOf("low", "recovery") -> 90
+                    desiredEnergy == "recovery" && band.recommendedEnergy in setOf("recovery", "low") -> 88
+                    band.id == "night" && desiredEnergy == "high" -> 20
+                    else -> 55
+                }
+                candidates.add(Triple(DateTimeUtils.formatMinutesToTime(winStart), band.shortLabel, score))
+            }
+        }
+        val best = candidates.maxByOrNull { it.third }
+        if (best != null) return best.first to best.second
+        val fallback = gaps.firstOrNull { it.durationMinutes >= dur }?.startTime ?: "09:00"
+        return fallback to "Next Open"
+    }
+
     private val DAY_NAMES = listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
 
     fun computeWeekWorkload(tasks: List<TimeBlockTask>, weekDates: List<LocalDate>): WeekWorkloadSummary {

@@ -1,10 +1,8 @@
 package com.selfcarehero.nativeapp.domain
 
 import java.time.LocalDate
-import java.time.temporal.ChronoUnit
 import kotlin.math.exp
 import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.roundToInt
 
 enum class AutomaticityPhase(val label: String) {

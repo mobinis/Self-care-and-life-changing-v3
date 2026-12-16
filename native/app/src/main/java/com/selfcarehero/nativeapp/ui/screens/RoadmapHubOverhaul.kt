@@ -51,7 +51,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -60,7 +59,6 @@ import com.selfcarehero.nativeapp.domain.CrossHubSynergyEngine
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.JournalEntityLink
 import com.selfcarehero.nativeapp.domain.JournalEntryType
-import com.selfcarehero.nativeapp.domain.RelationshipEngine
 import com.selfcarehero.nativeapp.domain.RoadmapGoal
 import com.selfcarehero.nativeapp.domain.RoadmapStep
 import com.selfcarehero.nativeapp.domain.RoadmapTag

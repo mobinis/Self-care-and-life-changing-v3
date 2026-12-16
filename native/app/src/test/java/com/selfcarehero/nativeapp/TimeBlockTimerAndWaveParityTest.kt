@@ -7,7 +7,6 @@ import com.selfcarehero.nativeapp.domain.TimeBlockTimerEngine
 import com.selfcarehero.nativeapp.domain.TimeBlockingAnalytics
 import com.selfcarehero.nativeapp.domain.UnplannedTimeLog
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -19,29 +18,204 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 class TimeBlockTimerAndWaveParityTest {
 
-    private fun resolveNativeAppDir(): File {
-        val candidates = listOf(
-            File("native/app"),
-            File("."),
-            File("app"),
-            File("../app")
-        )
-        return candidates.firstOrNull {
-            File(it, "src/main/AndroidManifest.xml").exists() &&
-                File(it, "src/main/java/com/selfcarehero/nativeapp/MainActivity.kt").exists()
-        } ?: error("Unable to locate native/app from ${File("").absolutePath}")
-    }
-
-    private fun resolveRepoRoot(): File {
-        val candidates = listOf(File("."), File(".."), File("../.."))
-        return candidates.firstOrNull { File(it, "tests/fixtures/timeblocking-contract-v25.json").exists() }
-            ?: resolveNativeAppDir().canonicalFile.parentFile?.parentFile
-            ?: File(".")
-    }
+    private val contractFixtureV25Json: String = """
+        {
+          "todayStr": "2026-12-04",
+          "nowMinutes": 600,
+          "nowEpochMs": 1764842400000,
+          "states": {
+            "timer_active": {
+              "session": {
+                "sessionId": "ts_active",
+                "linkedBlockId": "fx_current_1",
+                "title": "Deep Design Sprint",
+                "category": "deep-work",
+                "phase": "work",
+                "startedAtEpochMs": 1764841800000,
+                "phaseStartedAtEpochMs": 1764841800000,
+                "targetWorkSeconds": 1800,
+                "targetRestSeconds": 300,
+                "accumulatedWorkSeconds": 0,
+                "accumulatedPausedSeconds": 0,
+                "accumulatedRestSeconds": 0
+              }
+            },
+            "timer_paused": {
+              "session": {
+                "sessionId": "ts_paused",
+                "linkedBlockId": "fx_current_1",
+                "title": "Deep Design Sprint",
+                "category": "deep-work",
+                "phase": "paused",
+                "startedAtEpochMs": 1764841200000,
+                "phaseStartedAtEpochMs": 1764842160000,
+                "targetWorkSeconds": 1800,
+                "targetRestSeconds": 300,
+                "accumulatedWorkSeconds": 720,
+                "accumulatedPausedSeconds": 0,
+                "accumulatedRestSeconds": 0
+              }
+            },
+            "timer_rest": {
+              "session": {
+                "sessionId": "ts_rest",
+                "linkedBlockId": "fx_current_1",
+                "title": "Deep Design Sprint",
+                "category": "deep-work",
+                "phase": "short_rest",
+                "startedAtEpochMs": 1764841000000,
+                "phaseStartedAtEpochMs": 1764842220000,
+                "targetWorkSeconds": 1800,
+                "targetRestSeconds": 300,
+                "accumulatedWorkSeconds": 1800,
+                "accumulatedPausedSeconds": 0,
+                "accumulatedRestSeconds": 0
+              }
+            },
+            "current": {
+              "tasks": [
+                {
+                  "id": "fx_current_1",
+                  "title": "Deep Design Sprint",
+                  "category": "deep-work",
+                  "date": "2026-12-04",
+                  "scheduledTime": "09:30",
+                  "estimatedDurationMinutes": 60,
+                  "inTimeline": true,
+                  "completed": false,
+                  "status": "scheduled",
+                  "minimumTitle": "Outline Design",
+                  "minimumDurationMinutes": 15
+                }
+              ]
+            },
+            "next": {
+              "tasks": [
+                {
+                  "id": "fx_next_1",
+                  "title": "Architecture Review",
+                  "category": "deep-work",
+                  "date": "2026-12-04",
+                  "scheduledTime": "11:00",
+                  "estimatedDurationMinutes": 45,
+                  "inTimeline": true,
+                  "completed": false,
+                  "status": "scheduled",
+                  "minimumTitle": "Quick Review",
+                  "minimumDurationMinutes": 15
+                }
+              ]
+            },
+            "later": {
+              "tasks": [
+                {
+                  "id": "fx_later_1",
+                  "title": "Evening Study",
+                  "category": "learning",
+                  "date": "2026-12-04",
+                  "scheduledTime": "16:00",
+                  "estimatedDurationMinutes": 45,
+                  "inTimeline": true,
+                  "completed": false,
+                  "status": "scheduled"
+                }
+              ]
+            },
+            "buffer_protected": {
+              "tasks": [
+                {
+                  "id": "fx_buf_prot",
+                  "title": "Recovery Breath & Walk",
+                  "category": "health",
+                  "date": "2026-12-04",
+                  "scheduledTime": "12:00",
+                  "estimatedDurationMinutes": 30,
+                  "inTimeline": true,
+                  "completed": false,
+                  "status": "scheduled",
+                  "origin": "recovery",
+                  "isProtected": true
+                }
+              ]
+            },
+            "buffer_flexible": {
+              "tasks": [
+                {
+                  "id": "fx_buf_flex",
+                  "title": "Inbox Triage Buffer",
+                  "category": "admin",
+                  "date": "2026-12-04",
+                  "scheduledTime": "13:30",
+                  "estimatedDurationMinutes": 30,
+                  "inTimeline": true,
+                  "completed": false,
+                  "status": "scheduled",
+                  "isFlexible": true
+                }
+              ]
+            },
+            "flexible_window": {
+              "tasks": [
+                {
+                  "id": "fx_flex_win",
+                  "title": "Reading Window",
+                  "category": "learning",
+                  "date": "2026-12-04",
+                  "scheduledTime": "14:30",
+                  "estimatedDurationMinutes": 30,
+                  "inTimeline": true,
+                  "completed": false,
+                  "status": "scheduled",
+                  "isFlexible": true
+                }
+              ]
+            },
+            "offline_validation": {
+              "invalidPastLogDrafts": [
+                { "title": "", "timePrecision": "exact", "startTime": "08:00", "endTime": "08:30", "durationMinutes": 30 },
+                { "title": "Bad range", "timePrecision": "exact", "startTime": "09:00", "endTime": "08:30", "durationMinutes": 30 },
+                { "title": "Zero duration", "timePrecision": "approximate", "startTime": "", "endTime": "", "durationMinutes": 0 }
+              ]
+            },
+            "past_exact": {
+              "pastLogs": [
+                {
+                  "id": "pl_exact_1",
+                  "title": "Morning Focus",
+                  "category": "deep-work",
+                  "date": "2026-12-04",
+                  "timePrecision": "exact",
+                  "startTime": "07:00",
+                  "endTime": "08:00",
+                  "durationMinutes": 60,
+                  "outcome": "completed",
+                  "frictionTags": ["Context switching"],
+                  "nextAdjustment": "Reserve 30m afternoon buffer",
+                  "energyBefore": "steady",
+                  "energyAfter": "high"
+                }
+              ]
+            },
+            "past_approximate": {
+              "pastLogs": [
+                {
+                  "id": "pl_approx_1",
+                  "title": "Quick Walk",
+                  "category": "health",
+                  "date": "2026-12-04",
+                  "timePrecision": "approximate",
+                  "durationMinutes": 20,
+                  "outcome": "partial",
+                  "frictionTags": ["Context switching"]
+                }
+              ]
+            }
+          }
+        }
+    """.trimIndent()
 
     @Test
     fun timerEngineTracksWorkRestPauseOvertimeInterruptionsRestartRecoveryAndFinalize() {
@@ -113,10 +287,7 @@ class TimeBlockTimerAndWaveParityTest {
 
     @Test
     fun contractFixtureV25WaveDialBuffersMidnightSplitRecoveryAndPastValidationMatchParity() {
-        val repoRoot = resolveRepoRoot()
-        val fixtureFile = File(repoRoot, "tests/fixtures/timeblocking-contract-v25.json")
-        assertTrue("Expected timeblocking-contract-v25.json", fixtureFile.exists())
-        val fixture = Json.parseToJsonElement(fixtureFile.readText()).jsonObject
+        val fixture = Json.parseToJsonElement(contractFixtureV25Json).jsonObject
 
         val todayStr = fixture["todayStr"]!!.jsonPrimitive.content
         val nowMinutes = fixture["nowMinutes"]!!.jsonPrimitive.int

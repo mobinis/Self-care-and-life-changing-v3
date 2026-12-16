@@ -16,7 +16,6 @@ import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
-import androidx.core.os.UserManagerCompat
 import com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy
 import com.selfcarehero.nativeapp.domain.AlarmPresetWavSynthesizer
 import com.selfcarehero.nativeapp.domain.AlarmRingingPolicy

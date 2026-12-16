@@ -56,6 +56,8 @@ import androidx.compose.ui.unit.sp
 import com.selfcarehero.nativeapp.domain.ActiveTimeBlockTimerSession
 import com.selfcarehero.nativeapp.domain.CanonicalBlockState
 import com.selfcarehero.nativeapp.domain.CategoryTag
+import com.selfcarehero.nativeapp.domain.CircadianConfig
+import com.selfcarehero.nativeapp.domain.CircadianSleepEngine
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.TimeBlockLifecycleEngine
 import com.selfcarehero.nativeapp.domain.TimeBlockTask
@@ -112,7 +114,9 @@ fun EnergyWaveHorizonTimeline(
     onDuplicateBlock: (blockId: String) -> Unit,
     onCombineAdjacent: (firstId: String, secondId: String) -> Unit,
     onSwitchVariant: (blockId: String, variant: String) -> Unit,
-    onSplitBlock: (blockId: String) -> Unit = {}
+    onSplitBlock: (blockId: String) -> Unit = {},
+    circadianConfig: CircadianConfig = CircadianConfig(),
+    circadianFitPct: Int? = null
 ) {
     val style = LocalSanctuaryStyle.current
     val collapsedPeriods = remember(projection.selectedDate) { mutableStateMapOf<String, Boolean>() }
@@ -128,6 +132,34 @@ fun EnergyWaveHorizonTimeline(
         )
     }
 
+    val skyBands = remember(circadianConfig) {
+        CircadianSleepEngine.buildSkyHorizonBands(circadianConfig)
+    }
+    val circadianStatus = remember(projection.currentMinuteInDay, circadianConfig) {
+        CircadianSleepEngine.evaluateCircadianStatus(projection.currentMinuteInDay, circadianConfig)
+    }
+    val computedFitPct = remember(projection.timeline.timelineEntries, circadianConfig, circadianFitPct) {
+        circadianFitPct ?: CircadianSleepEngine.computeCircadianFitPercent(
+            projection.timeline.timelineEntries.map { it.block },
+            circadianConfig
+        )
+    }
+
+    val entriesByBandId = remember(projection.timeline.timelineEntries, skyBands) {
+        val grouped = skyBands.associate { it.id to mutableListOf<TimelineAgendaEntry>() }
+        val fallbackNight = grouped["night"] ?: grouped.values.lastOrNull()
+        val firstDawn = skyBands.firstOrNull()
+        projection.timeline.timelineEntries.forEach { entry ->
+            val startMin = entry.derived.startMinute
+            val matchedBand = skyBands.firstOrNull { band ->
+                startMin in band.startMinute until band.endMinute
+            } ?: if (firstDawn != null && startMin < firstDawn.startMinute) firstDawn else null
+            val targetList = matchedBand?.let { grouped[it.id] } ?: fallbackNight
+            targetList?.add(entry)
+        }
+        grouped
+    }
+
     val containerModifier = if (ambientGradientEnabled) {
         Modifier
             .fillMaxWidth()
@@ -135,18 +167,21 @@ fun EnergyWaveHorizonTimeline(
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        style.emberSoft.copy(alpha = 0.35f),
-                        style.surface,
-                        style.surfaceSunken.copy(alpha = 0.55f)
+                        style.skyDawn.copy(alpha = 0.28f),
+                        style.skyPeak.copy(alpha = 0.22f),
+                        style.skyDip.copy(alpha = 0.18f),
+                        style.skyDusk.copy(alpha = 0.22f),
+                        style.skyNight.copy(alpha = 0.28f)
                     )
                 )
             )
+            .padding(2.dp)
     } else {
         Modifier.fillMaxWidth()
     }
 
     SanctuarySectionCard(
-        title = "HORIZON WAVE · ${DateTimeUtils.getDayLabel(projection.selectedDate).uppercase()}",
+        title = "SKY HORIZON · ${DateTimeUtils.getDayLabel(projection.selectedDate).uppercase()}",
         actionLabel = "+ Add Block",
         onAction = onOpenCreateNew
     ) {
@@ -168,19 +203,27 @@ fun EnergyWaveHorizonTimeline(
                                 .clip(CircleShape)
                                 .background(style.ember.copy(alpha = pulseAlpha))
                         )
-                        Text(
-                            text = "Now ${DateTimeUtils.formatMinutesToTime(projection.currentMinuteInDay)}",
-                            style = MaterialTheme.typography.labelLarge.copy(fontFamily = CairnMonoFamily),
-                            fontWeight = FontWeight.SemiBold,
-                            color = style.emberText
-                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                            Text(
+                                text = "Now ${DateTimeUtils.formatMinutesToTime(projection.currentMinuteInDay)} · ${circadianStatus.label}",
+                                style = MaterialTheme.typography.labelMedium.copy(fontFamily = CairnMonoFamily),
+                                fontWeight = FontWeight.SemiBold,
+                                color = style.emberText,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = projection.activeCountdownLabel ?: "Open horizon",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = style.text2,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
-                    Text(
-                        text = projection.activeCountdownLabel ?: "Open horizon",
-                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
-                        color = style.text2,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                    CairnTagBadge(
+                        text = "Fit $computedFitPct%",
+                        isEmber = computedFitPct >= 75
                     )
                 }
             }
@@ -222,7 +265,222 @@ fun EnergyWaveHorizonTimeline(
                 }
             }
 
-            if (projection.timeline.timelineEntries.isEmpty()) {
+            if (circadianConfig.enabled) {
+                skyBands.forEach { band ->
+                    val bandBg = when (band.id) {
+                        "dawn" -> style.skyDawn
+                        "peak" -> style.skyPeak
+                        "flow" -> style.skyFlow
+                        "dip" -> style.skyDip
+                        "dusk" -> style.skyDusk
+                        else -> style.skyNight
+                    }
+                    val bandEntries = entriesByBandId[band.id].orEmpty()
+                    val chapterMins = bandEntries.sumOf { it.derived.durationMinutes }
+                    val isCurrentBand = projection.timeline.isToday &&
+                        (projection.currentMinuteInDay in band.startMinute until band.endMinute ||
+                            (band.id == "night" && (projection.currentMinuteInDay >= band.startMinute || projection.currentMinuteInDay < skyBands.first().startMinute)))
+                    val isCollapsed = collapsedPeriods[band.id] ?: (bandEntries.isEmpty() && !isCurrentBand)
+
+                    Surface(
+                        shape = RoundedCornerShape(style.controlCorner),
+                        color = style.surface,
+                        border = BorderStroke(
+                            width = if (isCurrentBand) 1.5.dp else 1.dp,
+                            color = if (isCurrentBand) style.ember else style.line
+                        ),
+                        tonalElevation = 0.dp,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(
+                                    Brush.horizontalGradient(
+                                        colors = listOf(
+                                            bandBg.copy(alpha = if (ambientGradientEnabled) 0.55f else 0.25f),
+                                            style.surface.copy(alpha = 0.92f)
+                                        )
+                                    )
+                                )
+                                .padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .clip(RoundedCornerShape(style.smallCorner))
+                                    .clickable { collapsedPeriods[band.id] = !isCollapsed }
+                                    .semantics { heading() },
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text(
+                                            text = "${band.shortLabel} · ${band.startTime}–${band.endTime}",
+                                            style = MaterialTheme.typography.labelLarge.copy(fontFamily = CairnMonoFamily),
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (isCurrentBand) style.emberText else style.text
+                                        )
+                                        if (isCurrentBand) {
+                                            CairnTagBadge(text = "LIVE", isEmber = true)
+                                        }
+                                    }
+                                    Text(
+                                        text = if (bandEntries.isNotEmpty()) {
+                                            "${band.label} · ${bandEntries.size} block(s) · ${chapterMins}m"
+                                        } else {
+                                            band.scienceCue
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = style.text2,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    CairnSecondaryButton(
+                                        onClick = { onCreateAtSlot(band.startTime) },
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                                    ) {
+                                        Text("+ Slot", style = MaterialTheme.typography.labelSmall)
+                                    }
+                                    Icon(
+                                        if (isCollapsed) CairnIcons.ChevronDown else CairnIcons.ChevronUp,
+                                        contentDescription = if (isCollapsed) "Expand ${band.label}" else "Collapse ${band.label}",
+                                        tint = style.text2,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
+
+                            if (isCurrentBand) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(8.dp)
+                                            .clip(CircleShape)
+                                            .background(style.ember.copy(alpha = pulseAlpha))
+                                    )
+                                    Text(
+                                        text = "NOW ${DateTimeUtils.formatMinutesToTime(projection.currentMinuteInDay)}",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                                        fontWeight = FontWeight.Bold,
+                                        color = style.emberText
+                                    )
+                                    HorizontalDivider(
+                                        thickness = 1.dp,
+                                        color = style.ember.copy(alpha = 0.55f),
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                            }
+
+                            if (!isCollapsed) {
+                                if (bandEntries.isEmpty()) {
+                                    Surface(
+                                        shape = RoundedCornerShape(style.smallCorner),
+                                        color = style.surface.copy(alpha = 0.85f),
+                                        border = BorderStroke(1.dp, style.line),
+                                        tonalElevation = 0.dp,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 48.dp)
+                                            .clickable { onCreateAtSlot(band.startTime) }
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = "Open ${band.shortLabel.lowercase()} horizon (${band.recommendedEnergy} energy)",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = style.text2
+                                            )
+                                            Text(
+                                                text = "+ Place at ${band.startTime}",
+                                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = style.emberText
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    bandEntries.forEachIndexed { idx, entry ->
+                                        if (entry.gapBeforeMinutes >= 15 && entry.gapStartTime != null) {
+                                            Surface(
+                                                shape = RoundedCornerShape(style.smallCorner),
+                                                color = style.surface,
+                                                border = BorderStroke(1.dp, style.line),
+                                                tonalElevation = 0.dp,
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .heightIn(min = 48.dp)
+                                                    .clickable { onCreateAtSlot(entry.gapStartTime) }
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Text(
+                                                        text = "${entry.gapStartTime} · ${entry.gapBeforeMinutes}m open space",
+                                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                                                        color = style.text2
+                                                    )
+                                                    Text(
+                                                        text = "+ Fill",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        fontWeight = FontWeight.Medium,
+                                                        color = style.emberText
+                                                    )
+                                                }
+                                            }
+                                        }
+
+                                        val nextEntry = bandEntries.getOrNull(idx + 1)
+                                        WaveBlockCard(
+                                            entry = entry,
+                                            category = categoryMap[entry.block.category],
+                                            nextEntry = nextEntry,
+                                            onStartBlock = { onStartBlock(entry.block.id) },
+                                            onPauseBlock = { onPauseBlock(entry.block.id) },
+                                            onResumeBlock = { onResumeBlock(entry.block.id) },
+                                            onStartFocus = { onStartFocus(entry.block) },
+                                            onEditBlock = { onEditBlock(entry.block) },
+                                            onResizeBlock = { delta ->
+                                                val nextDur = (entry.derived.durationMinutes + delta).coerceIn(5, 480)
+                                                onResizeBlock(entry.block.id, nextDur)
+                                            },
+                                            onDuplicateBlock = { onDuplicateBlock(entry.block.id) },
+                                            onCombineWithNext = nextEntry?.let { nxt -> { onCombineAdjacent(entry.block.id, nxt.block.id) } },
+                                            onSwitchVariant = { variant -> onSwitchVariant(entry.block.id, variant) },
+                                            onSplitBlock = { onSplitBlock(entry.block.id) }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            } else if (projection.timeline.timelineEntries.isEmpty()) {
                 Text(
                     text = "Your horizon is open on ${DateTimeUtils.getDayLabel(projection.selectedDate)}. Schedule a timed block or place a flexible window.",
                     style = MaterialTheme.typography.bodySmall,

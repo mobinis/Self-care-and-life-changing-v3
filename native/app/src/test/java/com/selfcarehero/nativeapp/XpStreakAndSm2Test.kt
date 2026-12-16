@@ -4,7 +4,6 @@ import com.selfcarehero.nativeapp.domain.AppState
 import com.selfcarehero.nativeapp.domain.DailyThreeStreakInfo
 import com.selfcarehero.nativeapp.domain.EventRecord
 import com.selfcarehero.nativeapp.domain.LearnedItem
-import com.selfcarehero.nativeapp.domain.NodeItem
 import com.selfcarehero.nativeapp.domain.SM2Algorithm
 import com.selfcarehero.nativeapp.domain.SM2ReviewInput
 import com.selfcarehero.nativeapp.domain.SM2State

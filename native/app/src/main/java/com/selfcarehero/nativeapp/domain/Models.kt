@@ -1,22 +1,10 @@
 package com.selfcarehero.nativeapp.domain
 
-import kotlinx.serialization.KSerializer
-import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.descriptors.SerialDescriptor
-import kotlinx.serialization.encoding.Decoder
-import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.doubleOrNull
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.longOrNull
 
 val SanctuaryJson: Json = Json {
     ignoreUnknownKeys = true
@@ -758,7 +746,8 @@ data class CompoundingMetric(
     val baselineValue: Double = 0.0,
     val targetValue: Double = 0.0,
     val currentValue: Double = 0.0,
-    val cumulativeHistory: List<CumulativeHistoryPoint> = emptyList()
+    val cumulativeHistory: List<CumulativeHistoryPoint> = emptyList(),
+    val linkedHabitId: String? = null
 )
 
 @Serializable
@@ -1290,7 +1279,11 @@ data class DomainBaseline(
     val currentValue: JsonElement? = null,
     val targetValue: JsonElement? = null,
     val qualitativeNotes: String? = null,
-    val lastAssessedDate: String? = null
+    val lastAssessedDate: String? = null,
+    val currentScore: Int = 5,
+    val targetScore: Int = 8,
+    val ifThenCue: String? = null,
+    val woopObstacle: String? = null
 )
 
 @Serializable

@@ -13,7 +13,6 @@ import com.selfcarehero.nativeapp.domain.JournalFolder
 import com.selfcarehero.nativeapp.domain.JournalHubEngine
 import com.selfcarehero.nativeapp.domain.JournalHubMetadata
 import com.selfcarehero.nativeapp.domain.LibraryResourceEngine
-import com.selfcarehero.nativeapp.domain.RoadmapGoal
 import com.selfcarehero.nativeapp.domain.VideoPlaybackProgress
 import com.selfcarehero.nativeapp.domain.VideoProgressStoreSnapshot
 import com.selfcarehero.nativeapp.domain.VideoResourceItem

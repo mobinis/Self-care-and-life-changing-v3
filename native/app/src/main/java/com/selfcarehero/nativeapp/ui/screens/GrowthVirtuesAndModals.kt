@@ -10,15 +10,9 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -36,16 +30,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import com.selfcarehero.nativeapp.domain.AppState
-import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.JournalEntityLink
 import com.selfcarehero.nativeapp.domain.JournalEntryType
 import com.selfcarehero.nativeapp.domain.VirtueEngine
@@ -60,244 +50,6 @@ import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
 import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
-
-@Composable
-internal fun DigitalWellbeingModal(
-    appState: AppState,
-    onDismiss: () -> Unit,
-    onAddApp: (name: String, ceilingMinutes: Int, isRisk: Boolean) -> Unit,
-    onLogSession: (appName: String, durationMinutes: Int, isIntentional: Boolean) -> Unit
-) {
-    val style = LocalSanctuaryStyle.current
-    var appName by remember { mutableStateOf("") }
-    var ceilingStr by remember { mutableStateOf("30") }
-    var isRisk by remember { mutableStateOf(true) }
-    var minsStr by remember { mutableStateOf("15") }
-    var intentional by remember { mutableStateOf(false) }
-    var appError by remember { mutableStateOf<String?>(null) }
-
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = RoundedCornerShape(style.cardCorner),
-            color = style.surface,
-            border = BorderStroke(1.dp, style.lineStrong),
-            tonalElevation = 0.dp
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth().imePadding().padding(18.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text(
-                    "Digital Wellbeing Guardrails",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = style.text,
-                    modifier = Modifier.semantics { heading() }
-                )
-                OutlinedTextField(
-                    value = appName,
-                    onValueChange = {
-                        appName = it
-                        if (appError != null) appError = null
-                    },
-                    label = { Text("App Name (e.g. YouTube, Social)") },
-                    isError = appError != null,
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                if (appError != null) {
-                    Text(appError!!, color = style.danger, style = MaterialTheme.typography.labelSmall)
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(value = ceilingStr, onValueChange = { ceilingStr = it.filter(Char::isDigit) }, label = { Text("Ceiling (m)") }, singleLine = true, modifier = Modifier.weight(1f))
-                    OutlinedTextField(value = minsStr, onValueChange = { minsStr = it.filter(Char::isDigit) }, label = { Text("Session (m)") }, singleLine = true, modifier = Modifier.weight(1f))
-                }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) {
-                    Checkbox(
-                        checked = isRisk,
-                        onCheckedChange = { isRisk = it },
-                        colors = CheckboxDefaults.colors(checkedColor = style.primary, checkmarkColor = style.onPrimary, uncheckedColor = style.text2)
-                    )
-                    Text("Doomscroll Risk", style = MaterialTheme.typography.labelSmall, color = style.text)
-                    Checkbox(
-                        checked = intentional,
-                        onCheckedChange = { intentional = it },
-                        colors = CheckboxDefaults.colors(checkedColor = style.primary, checkmarkColor = style.onPrimary, uncheckedColor = style.text2)
-                    )
-                    Text("Intentional Use", style = MaterialTheme.typography.labelSmall, color = style.text)
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CairnSecondaryButton(
-                        onClick = {
-                            if (appName.isBlank()) {
-                                appError = "Enter an app name."
-                            } else {
-                                onAddApp(appName.trim(), ceilingStr.toIntOrNull() ?: 30, isRisk)
-                                appError = null
-                            }
-                        },
-                        modifier = Modifier.weight(1f)
-                    ) { Text("Track App") }
-                    CairnPrimaryButton(
-                        onClick = {
-                            if (appName.isBlank()) {
-                                appError = "Enter an app name."
-                            } else {
-                                onLogSession(appName.trim(), minsStr.toIntOrNull() ?: 15, intentional)
-                                appError = null
-                            }
-                        },
-                        modifier = Modifier.weight(1f)
-                    ) { Text("Log Session") }
-                }
-                HorizontalDivider(color = style.line)
-                appState.screenTimeApps.forEach { app ->
-                    val todayMins = appState.screenTimeSessions.filter { it.appName.equals(app.name, true) && it.date == DateTimeUtils.todayStr() }.sumOf { it.durationMinutes }
-                    Text(
-                        "• ${app.name}: ${todayMins}/${app.dailyCeilingMinutes}m today",
-                        style = MaterialTheme.typography.bodySmall,
-                        fontFamily = CairnMonoFamily,
-                        color = style.text2
-                    )
-                }
-                CairnSecondaryButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text("Close") }
-            }
-        }
-    }
-}
-
-@Composable
-internal fun ImpactAndRelationshipsModal(
-    appState: AppState,
-    onDismiss: () -> Unit,
-    onAddContact: (name: String, relType: String, cadenceDays: Int, channel: String) -> Unit,
-    onCheckIn: (contactId: String) -> Unit,
-    onLogDeed: (title: String, target: String) -> Unit
-) {
-    val style = LocalSanctuaryStyle.current
-    var contactName by remember { mutableStateOf("") }
-    var cadenceStr by remember { mutableStateOf("7") }
-    var deedTitle by remember { mutableStateOf("") }
-    var actionError by remember { mutableStateOf<String?>(null) }
-
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = RoundedCornerShape(style.cardCorner),
-            color = style.surface,
-            border = BorderStroke(1.dp, style.lineStrong),
-            tonalElevation = 0.dp
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth().imePadding().padding(18.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text(
-                    "Relationships & Daily Impact",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = style.text,
-                    modifier = Modifier.semantics { heading() }
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(
-                        value = deedTitle,
-                        onValueChange = {
-                            deedTitle = it
-                            if (actionError != null) actionError = null
-                        },
-                        label = { Text("Log Kindness / Good Deed") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                    CairnPrimaryButton(
-                        onClick = {
-                            if (deedTitle.isBlank()) {
-                                actionError = "Enter a good deed before logging."
-                            } else {
-                                onLogDeed(deedTitle.trim(), "community")
-                                deedTitle = ""
-                                actionError = null
-                            }
-                        }
-                    ) { Text("Log") }
-                }
-                HorizontalDivider(color = style.line)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(
-                        value = contactName,
-                        onValueChange = {
-                            contactName = it
-                            if (actionError != null) actionError = null
-                        },
-                        label = { Text("Add Contact") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                    OutlinedTextField(
-                        value = cadenceStr,
-                        onValueChange = { cadenceStr = it.filter(Char::isDigit) },
-                        label = { Text("Days") },
-                        singleLine = true,
-                        modifier = Modifier.width(68.dp)
-                    )
-                    CairnPrimaryButton(
-                        onClick = {
-                            if (contactName.isBlank()) {
-                                actionError = "Enter a contact name before adding."
-                            } else {
-                                onAddContact(contactName.trim(), "friend", cadenceStr.toIntOrNull() ?: 7, "call")
-                                contactName = ""
-                                actionError = null
-                            }
-                        }
-                    ) { Text("+") }
-                }
-                if (actionError != null) {
-                    Text(actionError!!, color = style.danger, style = MaterialTheme.typography.labelSmall)
-                }
-                appState.relationshipContacts.forEach { c ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = CairnIcons.forEmojiOrKey(c.avatarEmoji),
-                                    contentDescription = null,
-                                    tint = style.emberText,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Text(c.name, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall, color = style.text)
-                            }
-                            Text(
-                                "Every ${c.targetCadenceDays}d • Last: ${c.lastCheckInDate.ifBlank { "Never" }}",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontFamily = CairnMonoFamily,
-                                color = style.text2
-                            )
-                        }
-                        CairnSecondaryButton(
-                            onClick = { onCheckIn(c.id) },
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                        ) {
-                            Text("Check In", fontSize = 11.sp)
-                        }
-                    }
-                }
-                CairnSecondaryButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text("Close") }
-            }
-        }
-    }
-}
 
 internal fun iconForVirtue(key: VirtueIconKey): ImageVector = when (key) {
     VirtueIconKey.UTENSILS -> CairnIcons.Utensils

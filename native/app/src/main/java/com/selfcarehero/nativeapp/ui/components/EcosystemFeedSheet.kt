@@ -45,7 +45,6 @@ import androidx.compose.ui.window.Dialog
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.EcosystemRippleEvent
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
-import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 
 @OptIn(ExperimentalLayoutApi::class)

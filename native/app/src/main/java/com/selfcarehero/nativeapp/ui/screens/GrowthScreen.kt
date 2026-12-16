@@ -82,7 +82,6 @@ import com.selfcarehero.nativeapp.domain.GrowthScienceEngine
 import com.selfcarehero.nativeapp.domain.JournalEntityLink
 import com.selfcarehero.nativeapp.domain.JournalEntryType
 import com.selfcarehero.nativeapp.domain.LibraryResourceEngine
-import com.selfcarehero.nativeapp.domain.MeasurableTarget
 import com.selfcarehero.nativeapp.domain.NodeItem
 import com.selfcarehero.nativeapp.domain.RelationshipEngine
 import com.selfcarehero.nativeapp.domain.ResearchQuestion
@@ -97,13 +96,11 @@ import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
 import com.selfcarehero.nativeapp.ui.components.BoundIsolatedHostSlotSection
 import com.selfcarehero.nativeapp.ui.components.CairnCard
 import com.selfcarehero.nativeapp.ui.components.CairnIcons
-import com.selfcarehero.nativeapp.ui.components.CairnKickerHeader
 import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
 import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
 import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
 import com.selfcarehero.nativeapp.ui.components.CairnSlider
 import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
-import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
 import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
@@ -427,7 +424,8 @@ fun GrowthScreen(
                     onAddSkillForPillar = { pillarId -> skillEditorTarget = null to pillarId },
                     isStateLoading = isStateLoading,
                     stateLoadError = stateLoadError,
-                    onOpenBackups = { viewModel.setBackupHubOpen(true) }
+                    onOpenBackups = { viewModel.setBackupHubOpen(true) },
+                    onNavigate = onNavigate
                 )
                 GrowthHub.BODY -> CalisthenicsWorkoutHubSection(appState = appState, viewModel = viewModel)
                 GrowthHub.STUDIO -> TransformationStudioHubSection(
@@ -1251,8 +1249,6 @@ private fun AddLearnedCardDialog(
     }
 }
 
-// RoadmapHubSection replaced by RoadmapHubOverhaulSection in RoadmapHubOverhaul.kt
-
 // === HUB 6: TRANSFORMATION STUDIO (14 CANONICAL DOMAINS + CYCLES) ===
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -1344,10 +1340,16 @@ private fun TransformationStudioHubSection(
                             color = style.text2
                         )
                     }
-                    CairnPrimaryButton(
-                        onClick = { viewModel.completeTransformationCycle(cyc.id, "Completed with momentum") },
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                    ) { Text("Complete", fontSize = 11.sp) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        CairnSecondaryButton(
+                            onClick = { viewModel.generateTransformationCycleBundle(cyc.id) },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        ) { Text("Bundle", fontSize = 11.sp) }
+                        CairnPrimaryButton(
+                            onClick = { viewModel.completeTransformationCycle(cyc.id, "Completed with momentum") },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        ) { Text("Complete", fontSize = 11.sp) }
+                    }
                 }
             }
         }
@@ -1405,6 +1407,16 @@ private fun TransformationStudioHubSection(
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
+                        val cueSummary = domain.baseline.ifThenCue?.takeIf { it.isNotBlank() }
+                        if (cueSummary != null) {
+                            Text(
+                                "If-Then: $cueSummary",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = style.text2,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                         if (domainGoalsCount > 0 || domainTargetsCount > 0) {
                             Text(
                                 "$domainGoalsCount roadmap goals · $domainTargetsCount targets",
@@ -1414,12 +1426,21 @@ private fun TransformationStudioHubSection(
                             )
                         }
                     }
-                    Text(
-                        text = if (measured) "Measured" else "Baseline open",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontFamily = CairnMonoFamily,
-                        color = if (measured) style.emberText else style.text2
-                    )
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(
+                            text = "${domain.baseline.currentScore}->${domain.baseline.targetScore}/10",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontFamily = CairnMonoFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            color = style.emberText
+                        )
+                        Text(
+                            text = if (measured) "Measured" else "Baseline",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontFamily = CairnMonoFamily,
+                            color = if (measured) style.ok else style.text2
+                        )
+                    }
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     CairnSecondaryButton(
@@ -1460,6 +1481,10 @@ private fun TransformationStudioHubSection(
         var outcome by remember { mutableStateOf(d.desiredOutcome) }
         var status by remember { mutableStateOf(d.baseline.status) }
         var notes by remember { mutableStateOf(d.baseline.qualitativeNotes ?: "") }
+        var currentScore by remember { mutableIntStateOf(d.baseline.currentScore.coerceIn(0, 10)) }
+        var targetScore by remember { mutableIntStateOf(d.baseline.targetScore.coerceIn(0, 10)) }
+        var woopObstacle by remember { mutableStateOf(d.baseline.woopObstacle ?: "") }
+        var ifThenCue by remember { mutableStateOf(d.baseline.ifThenCue ?: "") }
         Dialog(onDismissRequest = { editingDomain = null }) {
             Surface(
                 shape = RoundedCornerShape(style.cardCorner),
@@ -1499,8 +1524,34 @@ private fun TransformationStudioHubSection(
                             )
                         }
                     }
+                    Text(
+                        "Current Baseline: $currentScore/10 · 90-Day Target: $targetScore/10",
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                        color = style.emberText
+                    )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        listOf(2, 4, 6, 8, 10).forEach { sVal ->
+                            CairnSelectChip(
+                                label = "Now $sVal",
+                                selected = currentScore == sVal,
+                                onClick = { currentScore = sVal; status = "measured" }
+                            )
+                        }
+                    }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        listOf(6, 7, 8, 9, 10).forEach { tVal ->
+                            CairnSelectChip(
+                                label = "Goal $tVal",
+                                selected = targetScore == tVal,
+                                onClick = { targetScore = tVal },
+                                isEmberHighlight = true
+                            )
+                        }
+                    }
                     OutlinedTextField(value = vision, onValueChange = { vision = it }, label = { Text("Vision") }, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = outcome, onValueChange = { outcome = it }, label = { Text("Desired Outcome") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = woopObstacle, onValueChange = { woopObstacle = it }, label = { Text("Main Inner Obstacle") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = ifThenCue, onValueChange = { ifThenCue = it }, label = { Text("If-Then Cue (When X happens -> I will Y)") }, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Baseline Notes") }, modifier = Modifier.fillMaxWidth())
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         CairnSecondaryButton(onClick = { editingDomain = null }, modifier = Modifier.weight(1f)) { Text("Cancel") }
@@ -1510,7 +1561,15 @@ private fun TransformationStudioHubSection(
                                     d.copy(
                                         vision = vision,
                                         desiredOutcome = outcome,
-                                        baseline = d.baseline.copy(status = status, qualitativeNotes = notes, lastAssessedDate = DateTimeUtils.todayStr()),
+                                        baseline = d.baseline.copy(
+                                            status = status,
+                                            qualitativeNotes = notes,
+                                            currentScore = currentScore,
+                                            targetScore = targetScore,
+                                            woopObstacle = woopObstacle.trim().ifBlank { null },
+                                            ifThenCue = ifThenCue.trim().ifBlank { null },
+                                            lastAssessedDate = DateTimeUtils.todayStr()
+                                        ),
                                         updatedAt = System.currentTimeMillis()
                                     )
                                 )
@@ -1612,8 +1671,6 @@ private fun TransformationStudioHubSection(
         }
     }
 }
-
-// ProgressionLabHubSection replaced by ProgressionLabOverhaulSection in ProgressionLabOverhaul.kt
 
 // === HUB 9: LIBRARY (BOOKS & MASTERCLASS VIDEOS) ===
 @OptIn(ExperimentalLayoutApi::class)
@@ -2760,6 +2817,13 @@ private fun ExplorationsHubSection(
                         ) { Text("Connected Goal", style = MaterialTheme.typography.labelSmall) }
                     }
                     CairnSecondaryButton(
+                        onClick = {
+                            viewModel.launchExplorationMicroPilot(item.id)
+                            onNavigate(SanctuaryRoute.TIME_BLOCKING)
+                        },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                    ) { Text("Launch 7d Pilot", style = MaterialTheme.typography.labelSmall) }
+                    CairnSecondaryButton(
                         onClick = { scheduleExpItem = item },
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                     ) { Text("Schedule", style = MaterialTheme.typography.labelSmall) }
@@ -3275,6 +3339,18 @@ private fun CompoundingHubSection(
                         onClick = { customLogMetric = m },
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                     ) { Text("+ Custom Log", style = MaterialTheme.typography.labelSmall) }
+                    val activeHabits = appState.nodes.take(3)
+                    if (activeHabits.isNotEmpty()) {
+                        val linkedHabit = activeHabits.firstOrNull { it.id == m.linkedHabitId }
+                        CairnSecondaryButton(
+                            onClick = {
+                                val nextIdx = if (linkedHabit == null) 0 else (activeHabits.indexOfFirst { it.id == linkedHabit.id } + 1)
+                                val nextHabitId = if (nextIdx >= activeHabits.size) null else activeHabits[nextIdx].id
+                                viewModel.linkCompoundingMetricToHabit(m.id, nextHabitId)
+                            },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        ) { Text(linkedHabit?.let { "Linked: ${it.l.take(12)}" } ?: "Link Habit", style = MaterialTheme.typography.labelSmall) }
+                    }
                     CairnSecondaryButton(
                         onClick = {
                             viewModel.openJournalWithLink(

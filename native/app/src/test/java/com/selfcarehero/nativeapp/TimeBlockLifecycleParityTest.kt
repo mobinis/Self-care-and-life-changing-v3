@@ -16,7 +16,6 @@ import com.selfcarehero.nativeapp.domain.TimeBlockingAnalytics
 import com.selfcarehero.nativeapp.domain.TimeBlockingEngine
 import com.selfcarehero.nativeapp.domain.TimeBlockingMode
 import com.selfcarehero.nativeapp.domain.TimeBlockingState
-import com.selfcarehero.nativeapp.domain.UnplannedTimeLog
 import kotlinx.serialization.encodeToString
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

@@ -5,7 +5,6 @@ import android.security.keystore.KeyProperties
 import com.selfcarehero.nativeapp.domain.AesGcmJournalEnvelope
 import com.selfcarehero.nativeapp.domain.JournalTextCipher
 import java.security.KeyStore
-import java.security.SecureRandom
 import java.util.Base64
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator

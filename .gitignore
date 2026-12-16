@@ -1,27 +1,36 @@
-node_modules/
+# Native Android / Gradle / IDE build outputs
+.gradle/
 build/
 dist/
-coverage/
-.DS_Store
-*.log
-.env*
-!.env.example
-.gradle/
+captures/
+.cxx/
+.idea/
+*.iml
 local.properties
+native/local.properties
+native/dist/
+
+# Artifacts & secrets
 *.apk
+*.aab
+*.ap_
+*.dex
 *.keystore
+*.jks
 .local-signing/
 debug.keystore*
-.github/
+.env*
 
-# Explicitly ensure Google Services configuration is included for CI builds
-!app/google-services.json
-!google-services.json
-!public/assets/aistudio/google-services*.json
-
-# Explicitly include GitHub Actions workflows and deterministic debug-only keystore
+# Keep deterministic CI debug keystore and GitHub Actions workflow tracked
+!native/debug-only.keystore
 !.github/
 !.github/workflows/
 !.github/workflows/native.yml
-!.github/workflows/web.yml
-!native/debug-only.keystore
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.log
+*.swp
+*~
+.aistudio/

@@ -8,7 +8,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,7 +51,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
@@ -75,7 +73,6 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.selfcarehero.nativeapp.domain.AppState
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
@@ -84,7 +81,11 @@ import com.selfcarehero.nativeapp.domain.MindMapLayoutPoint
 import com.selfcarehero.nativeapp.domain.MindMapTreeBranch
 import com.selfcarehero.nativeapp.domain.MindMapViewMode
 import com.selfcarehero.nativeapp.domain.NodeItem
+import com.selfcarehero.nativeapp.domain.TimeBlockLifecycleEngine
+import com.selfcarehero.nativeapp.domain.TimeBlockTask
+import com.selfcarehero.nativeapp.ui.SanctuaryRoute
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
+import com.selfcarehero.nativeapp.ui.saveTimeBlock
 import com.selfcarehero.nativeapp.ui.components.CairnCard
 import com.selfcarehero.nativeapp.ui.components.CairnIcons
 import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
@@ -119,7 +120,8 @@ fun MindMapOrbitalCanvasSection(
     onAddSkillForPillar: (String) -> Unit,
     isStateLoading: Boolean = false,
     stateLoadError: String? = null,
-    onOpenBackups: () -> Unit = { viewModel.setBackupHubOpen(true) }
+    onOpenBackups: () -> Unit = { viewModel.setBackupHubOpen(true) },
+    onNavigate: (SanctuaryRoute) -> Unit = {}
 ) {
     val style = LocalSanctuaryStyle.current
     val today = remember { DateTimeUtils.todayStr() }
@@ -975,6 +977,52 @@ fun MindMapOrbitalCanvasSection(
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                         ) {
                             Text(if (focusedBranchId == selectedNode.id) "Unfocus" else "Focus Branch", style = MaterialTheme.typography.labelSmall)
+                        }
+                        if (selectedNode.p != "0" && selectedNode.nature != "habit") {
+                            CairnSecondaryButton(
+                                onClick = {
+                                    viewModel.upsertNodeItem(selectedNode.copy(nature = "habit"))
+                                    viewModel.showToast("Promoted '${selectedNode.n}' to Daily Practice")
+                                },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                            ) {
+                                Text("Promote to Practice", style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                        CairnSecondaryButton(
+                            onClick = {
+                                val nextSlot = TimeBlockLifecycleEngine.findNextFreeTimeSlot(
+                                    tasks = appState.timeBlocks?.tasks.orEmpty(),
+                                    selectedDate = today,
+                                    durationMinutes = 30,
+                                    todayStr = today,
+                                    nowMinutes = DateTimeUtils.parseTimeMinutes(DateTimeUtils.nowTimeStr())
+                                )
+                                val slotStart = nextSlot?.startTime ?: "09:00"
+                                val slotEnd = DateTimeUtils.calculateEndTime(slotStart, 30)
+                                viewModel.saveTimeBlock(
+                                    TimeBlockTask(
+                                        id = "mm_${selectedNode.id}_${System.currentTimeMillis()}",
+                                        title = "Practice: ${selectedNode.n}",
+                                        category = "learning",
+                                        estimatedDurationMinutes = 30,
+                                        actualDurationMinutes = 30,
+                                        scheduledTime = slotStart,
+                                        plannedEndTime = slotEnd,
+                                        date = today,
+                                        inTimeline = true,
+                                        linkedEntityType = "node",
+                                        linkedEntityId = selectedNode.id
+                                    )
+                                )
+                                viewModel.showToast("Scheduled '${selectedNode.n}' at $slotStart")
+                                onNavigate(SanctuaryRoute.TIME_BLOCK)
+                            },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Icon(CairnIcons.Calendar, contentDescription = null, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Schedule on Sky", style = MaterialTheme.typography.labelSmall)
                         }
                     }
                     CairnSecondaryButton(

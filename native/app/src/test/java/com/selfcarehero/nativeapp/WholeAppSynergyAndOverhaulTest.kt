@@ -22,12 +22,10 @@ import com.selfcarehero.nativeapp.domain.TimeBlockingEngine
 import com.selfcarehero.nativeapp.domain.WorkoutExerciseLog
 import com.selfcarehero.nativeapp.domain.WorkoutRoutineExercise
 import com.selfcarehero.nativeapp.domain.EcosystemCascadeAndUndoEngine
-import com.selfcarehero.nativeapp.domain.EcosystemRippleEvent
 import com.selfcarehero.nativeapp.domain.WorkoutRoutineTemplate
 import com.selfcarehero.nativeapp.domain.WorkoutSet
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File

@@ -68,7 +68,13 @@ data class SanctuaryStyleConfig(
     val heat1: Color = HeatLight1,
     val heat2: Color = HeatLight2,
     val heat3: Color = HeatLight3,
-    val heat4: Color = HeatLight4
+    val heat4: Color = HeatLight4,
+    val skyDawn: Color = SkyHorizonDawnLight,
+    val skyPeak: Color = SkyHorizonPeakLight,
+    val skyFlow: Color = SkyHorizonFlowLight,
+    val skyDip: Color = SkyHorizonDipLight,
+    val skyDusk: Color = SkyHorizonDuskLight,
+    val skyNight: Color = SkyHorizonNightLight
 ) {
     val cardCorner: Dp get() = (12f * borderRadiusFactor).dp
     val controlCorner: Dp get() = (10f * borderRadiusFactor).dp
@@ -103,6 +109,8 @@ fun normalizeStylePresetId(raw: String?): String {
     return when (raw?.trim()?.lowercase()) {
         "editorial_paper", "clean_minimal", "deep_editorial" -> "editorial_paper"
         "compact_grid", "compact_productivity" -> "compact_grid"
+        "nordic_slate", "nordic" -> "nordic_slate"
+        "solaris_warmth", "solaris" -> "solaris_warmth"
         else -> "ink_ember_default"
     }
 }
@@ -207,55 +215,90 @@ fun buildScreenStyleConfig(
         val bg = when (preset) {
             "editorial_paper" -> EditorialDarkBg
             "compact_grid" -> CompactDarkBg
+            "nordic_slate" -> NordicDarkBg
+            "solaris_warmth" -> SolarisDarkBg
             else -> InkEmberDarkBg
         }
         val surface = when (preset) {
             "editorial_paper" -> EditorialDarkSurface
             "compact_grid" -> CompactDarkSurface
+            "nordic_slate" -> NordicDarkSurface
+            "solaris_warmth" -> SolarisDarkSurface
             else -> InkEmberDarkSurface
         }
         val surfaceRaised = when (preset) {
             "editorial_paper" -> EditorialDarkSurfaceRaised
             "compact_grid" -> CompactDarkSurfaceRaised
+            "nordic_slate" -> NordicDarkSurfaceRaised
+            "solaris_warmth" -> SolarisDarkSurfaceRaised
             else -> InkEmberDarkSurfaceRaised
         }
         val surfaceSunken = when (preset) {
             "editorial_paper" -> EditorialDarkSunken
             "compact_grid" -> CompactDarkSunken
+            "nordic_slate" -> NordicDarkSunken
+            "solaris_warmth" -> SolarisDarkSunken
             else -> InkEmberDarkSunken
         }
         val line = when (preset) {
             "editorial_paper" -> EditorialDarkLine
             "compact_grid" -> CompactDarkLine
+            "nordic_slate" -> NordicDarkLine
+            "solaris_warmth" -> SolarisDarkLine
             else -> InkEmberDarkLine
         }
         val lineStrong = when (preset) {
             "editorial_paper" -> EditorialDarkLineStrong
             "compact_grid" -> CompactDarkLineStrong
+            "nordic_slate" -> NordicDarkLineStrong
+            "solaris_warmth" -> SolarisDarkLineStrong
             else -> InkEmberDarkLineStrong
         }
         val outline = when (preset) {
             "editorial_paper" -> EditorialDarkOutline
             "compact_grid" -> CompactDarkOutline
+            "nordic_slate" -> NordicDarkOutline
+            "solaris_warmth" -> SolarisDarkOutline
             else -> InkEmberDarkOutline
         }
         val text = when (preset) {
             "editorial_paper" -> EditorialDarkText
             "compact_grid" -> CompactDarkText
+            "nordic_slate" -> NordicDarkText
+            "solaris_warmth" -> SolarisDarkText
             else -> InkEmberDarkText
         }
         val text2 = when (preset) {
             "editorial_paper" -> EditorialDarkText2
             "compact_grid" -> CompactDarkText2
+            "nordic_slate" -> NordicDarkText2
+            "solaris_warmth" -> SolarisDarkText2
             else -> InkEmberDarkText2
         }
         val text3 = when (preset) {
             "editorial_paper" -> EditorialDarkText3
             "compact_grid" -> CompactDarkText3
+            "nordic_slate" -> NordicDarkText3
+            "solaris_warmth" -> SolarisDarkText3
             else -> InkEmberDarkText3
         }
-        val primary = if (preset == "editorial_paper") EditorialDarkPrimary else InkEmberDarkPrimary
-        val ember = parseHexColorOrNull(tier4Palette?.ember) ?: customAccent ?: InkEmberDarkEmber
+        val primary = when (preset) {
+            "editorial_paper" -> EditorialDarkPrimary
+            "nordic_slate" -> NordicDarkText
+            "solaris_warmth" -> SolarisDarkText
+            else -> InkEmberDarkPrimary
+        }
+        val defaultEmber = when (preset) {
+            "nordic_slate" -> NordicDarkEmber
+            "solaris_warmth" -> SolarisDarkEmber
+            else -> InkEmberDarkEmber
+        }
+        val defaultEmberText = when (preset) {
+            "nordic_slate" -> NordicDarkEmberText
+            "solaris_warmth" -> SolarisDarkEmberText
+            else -> InkEmberDarkEmberText
+        }
+        val ember = parseHexColorOrNull(tier4Palette?.ember) ?: customAccent ?: defaultEmber
         val onEmber = if (tier4Palette != null || customAccent != null) {
             if (ember.luminance() > 0.42f) InkEmberDarkOnPrimary else InkEmberLightOnPrimary
         } else {
@@ -264,7 +307,7 @@ fun buildScreenStyleConfig(
         val emberText = parseHexColorOrNull(tier4Palette?.emberText) ?: if (customAccent != null) {
             if (customAccent.luminance() < 0.32f) lerp(customAccent, InkEmberDarkText, 0.55f) else customAccent
         } else {
-            InkEmberDarkEmberText
+            defaultEmberText
         }
         val resolvedBg = parseHexColorOrNull(tier4Palette?.bg) ?: bg
         val resolvedSurface = parseHexColorOrNull(tier4Palette?.surface) ?: surface
@@ -279,10 +322,11 @@ fun buildScreenStyleConfig(
             lerp(resolvedSurface, ember, 0.16f)
         } else if (customAccent != null) {
             lerp(resolvedSurface, customAccent, 0.16f)
-        } else if (preset == "editorial_paper") {
-            EditorialDarkEmberSoft
-        } else {
-            InkEmberDarkEmberSoft
+        } else when (preset) {
+            "editorial_paper" -> EditorialDarkEmberSoft
+            "nordic_slate" -> NordicDarkEmberSoft
+            "solaris_warmth" -> SolarisDarkEmberSoft
+            else -> InkEmberDarkEmberSoft
         }
 
         return SanctuaryStyleConfig(
@@ -332,60 +376,96 @@ fun buildScreenStyleConfig(
             heat1 = HeatDark1,
             heat2 = HeatDark2,
             heat3 = HeatDark3,
-            heat4 = HeatDark4
+            heat4 = HeatDark4,
+            skyDawn = SkyHorizonDawnDark,
+            skyPeak = SkyHorizonPeakDark,
+            skyFlow = SkyHorizonFlowDark,
+            skyDip = SkyHorizonDipDark,
+            skyDusk = SkyHorizonDuskDark,
+            skyNight = SkyHorizonNightDark
         )
     } else {
         val bg = when (preset) {
             "editorial_paper" -> EditorialLightBg
             "compact_grid" -> CompactLightBg
+            "nordic_slate" -> NordicLightBg
+            "solaris_warmth" -> SolarisLightBg
             else -> InkEmberLightBg
         }
         val surface = when (preset) {
             "editorial_paper" -> EditorialLightSurface
             "compact_grid" -> CompactLightSurface
+            "nordic_slate" -> NordicLightSurface
+            "solaris_warmth" -> SolarisLightSurface
             else -> InkEmberLightSurface
         }
         val surfaceRaised = when (preset) {
             "editorial_paper" -> EditorialLightSurfaceRaised
             "compact_grid" -> CompactLightSurfaceRaised
+            "nordic_slate" -> NordicLightSurfaceRaised
+            "solaris_warmth" -> SolarisLightSurfaceRaised
             else -> InkEmberLightSurfaceRaised
         }
         val surfaceSunken = when (preset) {
             "editorial_paper" -> EditorialLightSunken
             "compact_grid" -> CompactLightSunken
+            "nordic_slate" -> NordicLightSunken
+            "solaris_warmth" -> SolarisLightSunken
             else -> InkEmberLightSunken
         }
         val line = when (preset) {
             "editorial_paper" -> EditorialLightLine
             "compact_grid" -> CompactLightLine
+            "nordic_slate" -> NordicLightLine
+            "solaris_warmth" -> SolarisLightLine
             else -> InkEmberLightLine
         }
         val lineStrong = when (preset) {
             "editorial_paper" -> EditorialLightLineStrong
             "compact_grid" -> CompactLightLineStrong
+            "nordic_slate" -> NordicLightLineStrong
+            "solaris_warmth" -> SolarisLightLineStrong
             else -> InkEmberLightLineStrong
         }
         val outline = when (preset) {
             "editorial_paper" -> EditorialLightOutline
             "compact_grid" -> CompactLightOutline
+            "nordic_slate" -> NordicLightOutline
+            "solaris_warmth" -> SolarisLightOutline
             else -> InkEmberLightOutline
         }
         val text = when (preset) {
             "editorial_paper" -> EditorialLightText
             "compact_grid" -> CompactLightText
+            "nordic_slate" -> NordicLightText
+            "solaris_warmth" -> SolarisLightText
             else -> InkEmberLightText
         }
         val text2 = when (preset) {
             "editorial_paper" -> EditorialLightText2
             "compact_grid" -> CompactLightText2
+            "nordic_slate" -> NordicLightText2
+            "solaris_warmth" -> SolarisLightText2
             else -> InkEmberLightText2
         }
         val text3 = when (preset) {
             "editorial_paper" -> EditorialLightText3
             "compact_grid" -> CompactLightText3
+            "nordic_slate" -> NordicLightText3
+            "solaris_warmth" -> SolarisLightText3
             else -> InkEmberLightText3
         }
-        val ember = parseHexColorOrNull(tier4Palette?.ember) ?: customAccent ?: InkEmberLightEmber
+        val defaultEmber = when (preset) {
+            "nordic_slate" -> NordicLightEmber
+            "solaris_warmth" -> SolarisLightEmber
+            else -> InkEmberLightEmber
+        }
+        val defaultEmberText = when (preset) {
+            "nordic_slate" -> NordicLightEmberText
+            "solaris_warmth" -> SolarisLightEmberText
+            else -> InkEmberLightEmberText
+        }
+        val ember = parseHexColorOrNull(tier4Palette?.ember) ?: customAccent ?: defaultEmber
         val onEmber = if (tier4Palette != null || customAccent != null) {
             if (ember.luminance() > 0.42f) InkEmberDarkOnPrimary else InkEmberLightOnPrimary
         } else {
@@ -394,7 +474,7 @@ fun buildScreenStyleConfig(
         val emberText = parseHexColorOrNull(tier4Palette?.emberText) ?: if (customAccent != null) {
             if (customAccent.luminance() > 0.45f) lerp(customAccent, InkEmberLightText, 0.28f) else customAccent
         } else {
-            InkEmberLightEmberText
+            defaultEmberText
         }
         val resolvedBg = parseHexColorOrNull(tier4Palette?.bg) ?: bg
         val resolvedSurface = parseHexColorOrNull(tier4Palette?.surface) ?: surface
@@ -403,14 +483,20 @@ fun buildScreenStyleConfig(
         val resolvedLine = parseHexColorOrNull(tier4Palette?.line) ?: line
         val resolvedText = parseHexColorOrNull(tier4Palette?.text) ?: text
         val resolvedText2 = parseHexColorOrNull(tier4Palette?.text2) ?: text2
-        val resolvedPrimary = parseHexColorOrNull(tier4Palette?.primary) ?: InkEmberLightPrimary
+        val resolvedPrimary = parseHexColorOrNull(tier4Palette?.primary) ?: when (preset) {
+            "nordic_slate" -> NordicLightText
+            "solaris_warmth" -> SolarisLightText
+            else -> InkEmberLightPrimary
+        }
         val resolvedOnPrimary = parseHexColorOrNull(tier4Palette?.onPrimary) ?: InkEmberLightOnPrimary
         val emberSoft = if (tier4Palette != null) {
             lerp(resolvedSurface, ember, 0.12f)
         } else if (customAccent != null) {
             lerp(resolvedSurface, customAccent, 0.12f)
-        } else {
-            InkEmberLightEmberSoft
+        } else when (preset) {
+            "nordic_slate" -> NordicLightEmberSoft
+            "solaris_warmth" -> SolarisLightEmberSoft
+            else -> InkEmberLightEmberSoft
         }
 
         return SanctuaryStyleConfig(
@@ -460,7 +546,13 @@ fun buildScreenStyleConfig(
             heat1 = HeatLight1,
             heat2 = HeatLight2,
             heat3 = HeatLight3,
-            heat4 = HeatLight4
+            heat4 = HeatLight4,
+            skyDawn = SkyHorizonDawnLight,
+            skyPeak = SkyHorizonPeakLight,
+            skyFlow = SkyHorizonFlowLight,
+            skyDip = SkyHorizonDipLight,
+            skyDusk = SkyHorizonDuskLight,
+            skyNight = SkyHorizonNightLight
         )
     }
 }

@@ -91,9 +91,9 @@ object EncryptedBackupCodec {
             algorithm = "AES-GCM-256",
             kdf = "PBKDF2-SHA256",
             iterations = PBKDF2_ITERATIONS,
-            saltHex = bytesToHex(salt),
-            ivHex = bytesToHex(iv),
-            ciphertextHex = bytesToHex(ciphertext),
+            saltHex = PinSecurity.bytesToHex(salt),
+            ivHex = PinSecurity.bytesToHex(iv),
+            ciphertextHex = PinSecurity.bytesToHex(ciphertext),
             timestamp = nowMs,
             label = label,
             checksum = shaHex16,
@@ -311,9 +311,6 @@ object EncryptedBackupCodec {
         return SecretKeySpec(bytes, "AES")
     }
 
-    private fun bytesToHex(bytes: ByteArray): String =
-        bytes.joinToString("") { "%02x".format(it) }
-
     private fun hexToBytes(hex: String): ByteArray {
         val len = hex.length
         require(len % 2 == 0) { "Invalid hex string length" }
@@ -409,6 +406,69 @@ object OfflineCopilotEngine {
             }
             else -> {
                 analyzeStateForBriefing(state, todayStr).let { "${it.headline}: ${it.summary}" }
+            }
+        }
+    }
+}
+
+enum class CopilotBriefingTarget {
+    BREATH_PACER,
+    TODAY,
+    GROWTH_RECALL,
+    TIME_BLOCK,
+    REFLECT
+}
+
+data class CopilotBriefingActionPlan(
+    val target: CopilotBriefingTarget,
+    val routeId: String,
+    val growthHubId: String? = null
+)
+
+object CopilotRoutingEngine {
+    fun resolveBriefingDestination(rec: CopilotRecommendation): CopilotBriefingActionPlan {
+        val actionType = rec.suggestedActionType.trim().lowercase()
+        val label = rec.suggestedActionLabel.trim().lowercase()
+        return when (actionType) {
+            "urge_surf" -> CopilotBriefingActionPlan(
+                target = CopilotBriefingTarget.BREATH_PACER,
+                routeId = "urge"
+            )
+            "log_habit" -> CopilotBriefingActionPlan(
+                target = CopilotBriefingTarget.TODAY,
+                routeId = "today"
+            )
+            "review_sm2" -> CopilotBriefingActionPlan(
+                target = CopilotBriefingTarget.GROWTH_RECALL,
+                routeId = "growth",
+                growthHubId = "recall"
+            )
+            "create_time_block" -> CopilotBriefingActionPlan(
+                target = CopilotBriefingTarget.TIME_BLOCK,
+                routeId = "timeblocking"
+            )
+            else -> when {
+                label.contains("breath") || label.contains("urge") -> CopilotBriefingActionPlan(
+                    target = CopilotBriefingTarget.BREATH_PACER,
+                    routeId = "urge"
+                )
+                label.contains("review") || label.contains("recall") -> CopilotBriefingActionPlan(
+                    target = CopilotBriefingTarget.GROWTH_RECALL,
+                    routeId = "growth",
+                    growthHubId = "recall"
+                )
+                label.contains("log ") -> CopilotBriefingActionPlan(
+                    target = CopilotBriefingTarget.TODAY,
+                    routeId = "today"
+                )
+                label.contains("schedule") || label.contains("time") || label.contains("plan") -> CopilotBriefingActionPlan(
+                    target = CopilotBriefingTarget.TIME_BLOCK,
+                    routeId = "timeblocking"
+                )
+                else -> CopilotBriefingActionPlan(
+                    target = CopilotBriefingTarget.REFLECT,
+                    routeId = "reflect"
+                )
             }
         }
     }

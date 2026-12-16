@@ -3,8 +3,6 @@ package com.selfcarehero.nativeapp.data
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
-import com.selfcarehero.nativeapp.domain.AlarmInstanceRecord
-import com.selfcarehero.nativeapp.domain.AlarmInstanceState
 
 @Entity(
     tableName = "skill_nodes",

@@ -348,22 +348,12 @@ object XpAndStreakEngine {
         actualDurationMinutes: Int,
         outcome: String = "completed",
         userNotes: String? = null
-    ): PlannedVsActualComparison {
-        val diff = actualDurationMinutes - plannedDurationMinutes
-        val diffLabel = when {
-            diff < 0 -> "${kotlin.math.abs(diff)}m under planned duration"
-            diff > 0 -> "${diff}m over planned duration"
-            else -> "On schedule"
-        }
-        return PlannedVsActualComparison(
-            plannedDurationMinutes = plannedDurationMinutes,
-            actualDurationMinutes = actualDurationMinutes,
-            differenceMinutes = diff,
-            differenceLabel = diffLabel,
-            outcome = outcome.ifBlank { "completed" },
-            notes = if (!userNotes.isNullOrBlank()) userNotes.trim() else "None"
-        )
-    }
+    ): PlannedVsActualComparison = FocusSessionEngine.computePlannedVsActualComparison(
+        plannedDurationMinutes = plannedDurationMinutes,
+        actualDurationMinutes = actualDurationMinutes,
+        outcome = outcome,
+        userNotes = userNotes
+    )
 
     fun evaluateFocusOutcome(
         elapsedSeconds: Int,

@@ -7,9 +7,7 @@ import com.selfcarehero.nativeapp.plugins.BuilderDropPlacement
 import com.selfcarehero.nativeapp.plugins.BuilderHostContributionDecl
 import com.selfcarehero.nativeapp.plugins.BuilderOutlineOp
 import com.selfcarehero.nativeapp.plugins.BuilderRouteDef
-import com.selfcarehero.nativeapp.plugins.DeleteImpactReport
 import com.selfcarehero.nativeapp.plugins.DeterministicRuleDistiller
-import com.selfcarehero.nativeapp.plugins.DraftLoadIntoBuilderResult
 import com.selfcarehero.nativeapp.plugins.EditorCanvasMode
 import com.selfcarehero.nativeapp.plugins.ExportContextOptions
 import com.selfcarehero.nativeapp.plugins.HostCommandBroker
@@ -46,7 +44,6 @@ import com.selfcarehero.nativeapp.plugins.PluginPlatformJson
 import com.selfcarehero.nativeapp.plugins.PluginQuotas
 import com.selfcarehero.nativeapp.plugins.PluginRecordItem
 import com.selfcarehero.nativeapp.plugins.PluginScreenPhase
-import com.selfcarehero.nativeapp.plugins.PluginScreenRouteDef
 import com.selfcarehero.nativeapp.plugins.PluginScreenStateMachine
 import com.selfcarehero.nativeapp.plugins.PluginSlotId
 import com.selfcarehero.nativeapp.plugins.PluginSlotRenderer
@@ -87,10 +84,135 @@ import java.util.zip.ZipOutputStream
 
 class PluginPlatformContractTest {
 
-    private fun resolveWorkspaceRoot(): File {
-        val candidates = listOf(File("."), File(".."), File("../.."))
-        return candidates.firstOrNull { File(it, "docs/plugin-context").exists() }
-            ?: error("Unable to locate workspace root from ${File(".").absolutePath}")
+    private fun writePackageEntriesToDir(entries: Map<String, ByteArray>, rootDir: File) {
+        entries.forEach { (relPath, bytes) ->
+            val target = File(rootDir, relPath)
+            target.parentFile?.mkdirs()
+            target.writeBytes(bytes)
+        }
+    }
+
+    private fun buildSampleS2DailyCalmEntries(): Map<String, ByteArray> {
+        val raw = linkedMapOf(
+            "manifest.json" to """
+                {
+                  "formatVersion": 1,
+                  "pluginId": "org.cairn.daily-calm-checkin",
+                  "version": "1.0.0",
+                  "displayName": "Daily Calm Check-in",
+                  "description": "Self-contained S2 fixture for contract testing.",
+                  "author": { "name": "Cairn Contributors", "source": "local", "contact": "offline" },
+                  "hostCompatibility": { "pluginApi": ">=1.0.0 <2.0.0", "minimumHostVersion": "3.5.0" },
+                  "entrypoints": { "screens": ["daily_calm_screen"], "commands": ["form_checkin", "delete_checkin"] },
+                  "slots": ["today_quick_action", "approved.plugin.detail"],
+                  "logicalRoute": "plugin://org.cairn.daily-calm-checkin/main",
+                  "capabilities": ["plugin.metadata", "plugin.storage", "plugin.themeTokens", "plugin.localComputation"],
+                  "hostDataRead": [],
+                  "hostDataWrite": [],
+                  "storage": { "namespace": "org.cairn.daily-calm-checkin", "schemaVersion": 1, "migrationVersion": 1, "quotaBytes": 65536, "retention": "user-controlled" },
+                  "network": { "allowed": false },
+                  "alarms": { "allowed": false },
+                  "notifications": { "allowed": false },
+                  "backgroundWork": { "allowed": false },
+                  "assets": ["assets/icon.svg"],
+                  "accessibility": { "status": "wcag-aa", "hostEnforcedSemantics": true },
+                  "localization": { "defaultLocale": "en", "status": "en-only" },
+                  "integrity": { "algorithm": "sha256", "checksumsFile": "checksums.sha256", "manifestHashRequired": true, "filesHashRequired": true },
+                  "provenance": { "generatedBy": "cairn-contract-test", "generatedAt": "2026-12-07T00:00:00Z", "sourcePrompt": "s2_fixture", "humanReviewed": false },
+                  "humanReviewStatus": "DEVELOPMENT / UNSIGNED / HUMAN REVIEW REQUIRED",
+                  "tier": 1
+                }
+            """.trimIndent().toByteArray(Charsets.UTF_8),
+            "graph/screens.json" to """
+                {
+                  "schemaVersion": 1,
+                  "screens": [
+                    {
+                      "id": "daily_calm_screen",
+                      "slot": "approved.plugin.detail",
+                      "logicalRoute": "plugin://org.cairn.daily-calm-checkin/main",
+                      "title": "Daily Calm Check-in",
+                      "subtitle": "Offline local check-in",
+                      "themeTokens": { "surface": "surface", "primary": "primary" },
+                      "limits": { "maxNodes": 20, "maxDepth": 4, "maxTextLength": 500, "maxListItems": 50, "timeoutMs": 2000 },
+                      "layout": { "minTouchTargetDp": 48, "supportsLargeText": true, "supportsReducedMotion": true },
+                      "states": { "empty": { "title": "Empty", "message": "No check-ins saved yet." } },
+                      "nodes": [
+                        { "id": "card_intro", "type": "ui.card", "title": "Check-In", "body": "Pause for one steady breath.", "themeToken": "surface", "requiredCapabilities": ["plugin.metadata"], "minTouchTargetDp": 48 },
+                        { "id": "state", "type": "form.enum", "label": "Mood", "required": true, "minTouchTargetDp": 48, "options": [{ "value": "calm", "label": "Calm" }, { "value": "steady", "label": "Steady" }] },
+                        { "id": "note", "type": "form.text", "label": "Note", "required": false, "placeholder": "Short note", "minTouchTargetDp": 48 },
+                        { "id": "btn_save", "type": "ui.button", "label": "Save Check-in", "command": "form_checkin", "requiredCapabilities": ["plugin.storage"], "minTouchTargetDp": 48 },
+                        {
+                          "id": "list_checkins",
+                          "type": "ui.list",
+                          "label": "History",
+                          "source": "plugin.records.checkins",
+                          "emptyStateRef": "empty",
+                          "requiredCapabilities": ["plugin.storage"],
+                          "minTouchTargetDp": 48,
+                          "itemTemplate": {
+                            "primaryTextField": "state",
+                            "secondaryTextField": "note",
+                            "itemActionButton": { "id": "btn_delete", "type": "ui.button", "label": "Delete", "command": "delete_checkin", "minTouchTargetDp": 48, "requiresExplicitConfirmation": true }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+            """.trimIndent().toByteArray(Charsets.UTF_8),
+            "graph/workflows.json" to """
+                {
+                  "schemaVersion": 1,
+                  "workflows": [
+                    {
+                      "graphId": "wf_checkin",
+                      "trigger": { "type": "command", "command": "form_checkin" },
+                      "limits": { "maxNodes": 10, "maxLoopIterations": 10, "timeoutMs": 2000, "allowRecursion": false },
+                      "capabilitiesUsed": ["plugin.storage"],
+                      "nodes": [
+                        { "id": "w1", "type": "write.record", "namespace": "org.cairn.daily-calm-checkin", "collection": "checkins", "hostWrites": 0 }
+                      ]
+                    },
+                    {
+                      "graphId": "wf_delete",
+                      "trigger": { "type": "command", "command": "delete_checkin" },
+                      "limits": { "maxNodes": 10, "maxLoopIterations": 10, "timeoutMs": 2000, "allowRecursion": false },
+                      "capabilitiesUsed": ["plugin.storage"],
+                      "nodes": [
+                        { "id": "d1", "type": "delete.record", "namespace": "org.cairn.daily-calm-checkin", "collection": "checkins", "hostWrites": 0 }
+                      ]
+                    }
+                  ]
+                }
+            """.trimIndent().toByteArray(Charsets.UTF_8),
+            "graph/selectors.json" to """
+                {
+                  "schemaVersion": 1,
+                  "hostSelectors": [],
+                  "pluginLocalSelectors": [
+                    { "id": "plugin.records.checkins", "namespace": "org.cairn.daily-calm-checkin", "maxItems": 50, "redactsHostData": true, "readsHostTables": false }
+                  ]
+                }
+            """.trimIndent().toByteArray(Charsets.UTF_8),
+            "graph/commands.json" to """
+                {
+                  "schemaVersion": 1,
+                  "hostCommands": [],
+                  "pluginCommands": [
+                    { "id": "form_checkin", "workflowRef": "wf_checkin", "allowedNamespace": "org.cairn.daily-calm-checkin", "requiresCapabilities": ["plugin.storage"], "offlineCapable": true },
+                    { "id": "delete_checkin", "workflowRef": "wf_delete", "allowedNamespace": "org.cairn.daily-calm-checkin", "requiresExplicitConfirmation": true, "requiresCapabilities": ["plugin.storage"], "offlineCapable": true }
+                  ]
+                }
+            """.trimIndent().toByteArray(Charsets.UTF_8),
+            "docs/README.md" to "# Daily Calm Check-in\nOffline S2 plugin fixture.\n".toByteArray(Charsets.UTF_8),
+            "docs/PRIVACY.md" to "# Privacy\nAll data stays local inside plugin namespace.\n".toByteArray(Charsets.UTF_8),
+            "assets/icon.svg" to "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"12\" r=\"9\"/></svg>".toByteArray(Charsets.UTF_8),
+            "SIGNATURE_STATUS.txt" to "DEVELOPMENT / UNSIGNED / HUMAN REVIEW REQUIRED\n".toByteArray(Charsets.UTF_8)
+        )
+        val checksums = raw.keys.sorted().joinToString("\n") { rel -> "${sha256(raw[rel]!!)}  $rel" } + "\n"
+        raw["checksums.sha256"] = checksums.toByteArray(Charsets.UTF_8)
+        return raw
     }
 
     private fun resolveNativeAppDir(): File {
@@ -903,10 +1025,11 @@ class PluginPlatformContractTest {
         try {
             val zipDir = File(tempRoot, "zip_store")
             val folderDir = File(tempRoot, "folder_store")
-            val unpackedDir = File(resolveWorkspaceRoot(), "docs/plugin-context/DAILY_CALM_CHECKIN_PACKAGE")
+            val unpackedDir = File(tempRoot, "unpacked_sample")
             val assetZip = File(resolveNativeAppDir(), "src/main/assets/sample_plugins/daily-calm-checkin.bloomplugin").readBytes()
 
             val zipEntries = PluginImporter.readZipEntriesSafe(assetZip).getOrThrow()
+            writePackageEntriesToDir(zipEntries, unpackedDir)
             val folderEntries = PluginImporter.readFolderEntriesSafe(unpackedDir).getOrThrow()
             assertEquals(zipEntries.keys, folderEntries.keys)
             zipEntries.forEach { (k, v) -> assertArrayEquals("Mismatch on entry $k", v, folderEntries[k]) }
@@ -975,18 +1098,11 @@ class PluginPlatformContractTest {
             assertTrue("Expected INVALID_PLUGIN_ID for $badId", badRep.issues.any { it.code == "INVALID_PLUGIN_ID" })
         }
 
-        // Verify all 15 generated docs/plugin-context files match live native Kotlin generator
-        val contextDir = File(resolveWorkspaceRoot(), "docs/plugin-context")
+        // Verify all 15 generated plugin-context files & HOST_COMPATIBILITY_PROFILE.json from live native Kotlin generator
         val generated = PluginContextPackGenerator.generateFilesMap()
         assertEquals(15, generated.size)
-        generated.forEach { (filename, expectedContent) ->
-            val diskFile = File(contextDir, filename)
-            assertTrue("Missing generated context file: $filename", diskFile.exists())
-            assertEquals("Stale context file $filename — regenerate from native Kotlin source", expectedContent, diskFile.readText(Charsets.UTF_8))
-        }
-
-        // Verify HOST_COMPATIBILITY_PROFILE.json parses cleanly with S1 contract fields
-        val profileOnDisk = File(contextDir, "HOST_COMPATIBILITY_PROFILE.json").readText()
+        val profileOnDisk = generated["HOST_COMPATIBILITY_PROFILE.json"]
+            ?: error("Missing generated HOST_COMPATIBILITY_PROFILE.json")
         val parsed = Json.parseToJsonElement(profileOnDisk).jsonObject
         assertNotNull(parsed["availableCapabilities"])
         assertNotNull(parsed["deniedCapabilities"])
@@ -1050,18 +1166,16 @@ class PluginPlatformContractTest {
     // 32. Phase 2b Master Plan S2 package validation, ZIP/folder equivalence, and interpreter execution
     @Test
     fun `32 S2 daily-calm-checkin-1_0_0 folder and ZIP validate, normalize identically, and execute cleanly`() {
-        val root = resolveWorkspaceRoot()
-        val s2Folder = File(root, "daily-calm-checkin-1.0.0")
-        val s2ZipFile = File(root, "daily-calm-checkin-1.0.0.bloomplugin")
-        assertTrue("S2 folder daily-calm-checkin-1.0.0 must exist", s2Folder.isDirectory)
-        assertTrue("S2 ZIP daily-calm-checkin-1.0.0.bloomplugin must exist", s2ZipFile.isFile)
-
+        val s2Entries = buildSampleS2DailyCalmEntries()
         val tempRoot = Files.createTempDirectory("cairn_s2_parity_").toFile()
         try {
+            val s2Folder = File(tempRoot, "s2_folder")
+            writePackageEntriesToDir(s2Entries, s2Folder)
+            val s2ZipBytes = PluginImporter.writeDeterministicZip(s2Entries)
             val storeFolder = IsolatedPluginStore(File(tempRoot, "s_folder"))
             val storeZip = IsolatedPluginStore(File(tempRoot, "s_zip"))
             val (recF, repF) = PluginPackageImporter.importFolderIntoStore(storeFolder, s2Folder, nowEpochMs = 1_765_000_000_000L)
-            val (recZ, repZ) = PluginPackageImporter.importZipIntoStore(storeZip, s2ZipFile.readBytes(), nowEpochMs = 1_765_000_000_000L)
+            val (recZ, repZ) = PluginPackageImporter.importZipIntoStore(storeZip, s2ZipBytes, nowEpochMs = 1_765_000_000_000L)
 
             assertTrue("S2 folder validation issues: ${repF.issues}", repF.valid)
             assertTrue("S2 ZIP validation issues: ${repZ.issues}", repZ.valid)
@@ -1137,8 +1251,7 @@ class PluginPlatformContractTest {
     // 33. Phase 2b S2 checksums.sha256 rejection cases
     @Test
     fun `33 S2 checksums sha256 tampering, missing file, malformed line, and unhashed file are rejected`() {
-        val s2Folder = File(resolveWorkspaceRoot(), "daily-calm-checkin-1.0.0")
-        val baseEntries = PluginArchiveValidator.validateFolderTree(s2Folder).getOrThrow()
+        val baseEntries = buildSampleS2DailyCalmEntries()
 
         // 1. Tamper a file without updating checksums.sha256
         val tampered = baseEntries.toMutableMap().apply {
@@ -1170,8 +1283,7 @@ class PluginPlatformContractTest {
     // 34. Phase 2b S2 fail-closed manifest, graph, accessibility, SVG & asset size rejections
     @Test
     fun `34 S2 fail-closed rules reject allowRecursion, hostSelectors, small touch target, unknown fields, and unsafe or oversized assets`() {
-        val s2Folder = File(resolveWorkspaceRoot(), "daily-calm-checkin-1.0.0")
-        val base = PluginArchiveValidator.validateFolderTree(s2Folder).getOrThrow()
+        val base = buildSampleS2DailyCalmEntries()
 
         fun withUpdatedChecksums(modified: MutableMap<String, ByteArray>): Map<String, ByteArray> {
             val lines = modified.keys.filter { it != "checksums.sha256" }.sorted().joinToString("\n") { rel ->
@@ -1244,11 +1356,10 @@ class PluginPlatformContractTest {
     // 35. Phase 1 & 2 conflict boundary check: canonical samples/plugins/ validates cleanly AND synthetic legacy underscore/host.* fixture is rejected
     @Test
     fun `35 canonical samples_plugins daily_calm validates cleanly and synthetic legacy sample fails validation`() {
-        val sampleDir = File(resolveWorkspaceRoot(), "samples/plugins/daily-calm-checkin")
-        assertTrue("Canonical web sample folder must exist", sampleDir.isDirectory)
-        val (_, rep) = PluginPackageImporter.importFolderIntoStore(
+        val sampleBytes = File(resolveNativeAppDir(), "src/main/assets/sample_plugins/daily-calm-checkin.bloomplugin").readBytes()
+        val (_, rep) = PluginPackageImporter.importZipIntoStore(
             IsolatedPluginStore(Files.createTempDirectory("cairn_canonical_sample_").toFile()),
-            sampleDir
+            sampleBytes
         )
         assertTrue("Canonical daily-calm-checkin sample must pass validation: ${rep.issues}", rep.valid)
 
@@ -1845,13 +1956,14 @@ class PluginPlatformContractTest {
     // 45. Phase 2f S10 PluginTestRunner offline conformance suite on S2 folder & .bloomplugin ZIP
     @Test
     fun `45 PluginTestRunner passes all S2 daily-calm-checkin fixture checks with zero host writes and zero network calls`() {
-        val root = resolveWorkspaceRoot()
-        val s2Folder = File(root, "daily-calm-checkin-1.0.0")
-        val s2Zip = File(root, "daily-calm-checkin-1.0.0.bloomplugin")
+        val s2Entries = buildSampleS2DailyCalmEntries()
         val tempDir = Files.createTempDirectory("cairn_s10_runner_").toFile()
         try {
+            val s2Folder = File(tempDir, "s2_folder")
+            writePackageEntriesToDir(s2Entries, s2Folder)
+            val s2ZipBytes = PluginImporter.writeDeterministicZip(s2Entries)
             val folderEntries = PluginArchiveValidator.validateFolderTree(s2Folder).getOrThrow()
-            val zipEntries = PluginArchiveValidator.validateZipArchive(s2Zip.readBytes()).getOrThrow()
+            val zipEntries = PluginArchiveValidator.validateZipArchive(s2ZipBytes).getOrThrow()
 
             val folderReport = PluginTestRunner.runSuiteFromPackageEntries(folderEntries, File(tempDir, "folder_suite"))
             assertTrue("S2 folder fixture checks failed: ${folderReport.results}", folderReport.passed)
@@ -1871,8 +1983,8 @@ class PluginPlatformContractTest {
     // 46. Phase 4-7 S1 HostCompatibilityProfile reflects discovered/removed lifecycle, Tier-2 hubs, & verificationState
     @Test
     fun `46 context pack HOST_COMPATIBILITY_PROFILE reflects discovered removed and Phase 4 verificationState`() {
-        val contextDir = File(resolveWorkspaceRoot(), "docs/plugin-context")
-        val json = File(contextDir, "HOST_COMPATIBILITY_PROFILE.json").readText(Charsets.UTF_8)
+        val json = PluginContextPackGenerator.generateFilesMap()["HOST_COMPATIBILITY_PROFILE.json"]
+            ?: error("Missing generated HOST_COMPATIBILITY_PROFILE.json")
         assertTrue(json.contains("\"discovered\""))
         assertTrue(json.contains("\"removed\""))
         assertTrue(json.contains("\"container\""))
@@ -2060,9 +2172,8 @@ class PluginPlatformContractTest {
         assertTrue(v1Preview.generatedSha256Sums.containsKey("manifest.json"))
         assertTrue(v1Preview.generatedSha256Sums.containsKey("document.json"))
 
-        // 2. S2 draft from real daily-calm-checkin-1.0.0 without checksums.sha256 or SIGNATURE_STATUS.txt
-        val s2Folder = File(resolveWorkspaceRoot(), "daily-calm-checkin-1.0.0")
-        val s2DiskEntries = PluginArchiveValidator.validateFolderTree(s2Folder).getOrThrow()
+        // 2. S2 draft from self-contained S2 fixture without checksums.sha256 or SIGNATURE_STATUS.txt
+        val s2DiskEntries = buildSampleS2DailyCalmEntries()
             .filterKeys { it != "checksums.sha256" && it != "SIGNATURE_STATUS.txt" }
             .toMutableMap()
         val spoofedS2Manifest = String(s2DiskEntries["manifest.json"]!!, Charsets.UTF_8)

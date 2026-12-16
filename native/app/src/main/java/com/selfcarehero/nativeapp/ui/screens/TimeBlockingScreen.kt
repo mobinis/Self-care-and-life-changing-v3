@@ -4,7 +4,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -24,7 +23,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -679,19 +677,8 @@ fun TimeBlockingScreen(
             }
 
             TimeBlockingMode.PLAN -> {
-                if (circadianConfig.enabled) {
-                    item {
-                        CairnCard(
-                            color = if (circadianStatus.phase == CircadianPhase.CAFFEINE_CUTOFF) style.emberSoft else style.surfaceSunken
-                        ) {
-                            Text(
-                                "CIRCADIAN PHASE (${circadianStatus.currentTimeStr}) · ${circadianStatus.label}",
-                                style = CairnSectionKicker.copy(fontFamily = CairnMonoFamily),
-                                color = style.emberText
-                            )
-                            Text(circadianStatus.recommendation, style = MaterialTheme.typography.bodySmall, color = style.text2)
-                        }
-                    }
+                val circadianFitPct = remember(timelineTasks, circadianConfig) {
+                    CircadianSleepEngine.computeCircadianFitPercent(timelineTasks, circadianConfig)
                 }
 
                 if (cognitiveLoad.ericssonCeilingExceeded || cognitiveLoad.lowBufferWarning) {
@@ -775,6 +762,9 @@ fun TimeBlockingScreen(
                             onSwitchVariant = { id, v -> viewModel.switchBlockScopeVariant(id, v) },
                             onPauseOrRetirePlan = { id, action -> viewModel.pauseOrRetireTimeBlock(id, action) },
                             onSplitBlock = { id -> viewModel.splitTimeBlock(id) },
+                            onAutoSlotToSky = { id -> viewModel.autoSlotTimeBlockToSkyWindow(id, selectedDate) },
+                            circadianConfig = circadianConfig,
+                            circadianFitPct = circadianFitPct,
                             visualViewsContent = {
                                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     FlowRow(
@@ -783,11 +773,12 @@ fun TimeBlockingScreen(
                                         verticalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
                                         listOf(
-                                            "grid" to "Hourly Grid",
+                                            "grid" to "Day Sky",
                                             "stream" to "Stream",
                                             "stack" to "Stack",
                                             "cards" to "Cards",
                                             "3day" to "3-Day",
+                                            "week" to "Week",
                                             "month" to "Month",
                                             "schedule" to "Schedule"
                                         ).forEach { (id, label) ->
@@ -866,7 +857,7 @@ fun TimeBlockingScreen(
                                                 }
                                             }
                                         }
-                                        "3day", "month", "schedule" -> CalendarSubViewSection(
+                                        "3day", "week", "month", "schedule" -> CalendarSubViewSection(
                                             subView = timelineStyle,
                                             selectedDate = selectedDate,
                                             tasks = tbState.tasks,
