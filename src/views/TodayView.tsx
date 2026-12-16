@@ -1,21 +1,24 @@
 import React, { useMemo, useState } from 'react';
 import {
-  ArrowRight,
   BookMarked,
   Brain,
   Calendar,
   Check,
+  Clock,
   Flame,
   Play,
   Plus,
+  Shield,
   Sparkles,
   Timer,
   Wind,
 } from 'lucide-react';
 import { bandCssColor } from '../components/SvgVisuals';
 import {
+  calculateEndTime,
   computeCircadianFitPct,
   computeProgression,
+  formatMinutes,
   parseTimeToMinutes,
   resolveCurrentSkyPhase,
   todayStr,
@@ -34,9 +37,13 @@ export const TodayView: React.FC<{
     addHabit,
     toggleBlockComplete,
     startFocusTimer,
+    updateBlock,
+    autoSlotBlock,
+    createTimeBlock,
     logLifeSystemAction,
     toggleFutureHorizonPlan,
     runOfflinePlugin,
+    showToast,
   } = useAppStore();
 
   const [addingHabit, setAddingHabit] = useState(false);
@@ -247,72 +254,353 @@ export const TodayView: React.FC<{
         </section>
       )}
 
-      {/* 4. Immediate Context Agenda (Focal Sky Block) */}
+      {/* 4. Unified Agenda (Option D) */}
       <section
         style={{
-          background: `linear-gradient(145deg, ${bandCssColor(band.id)} 0%, var(--surface) 75%)`,
+          background: `linear-gradient(145deg, ${bandCssColor(band.id)} 0%, var(--surface) 80%)`,
         }}
-        className="cairn-card space-y-2.5"
+        className="cairn-card space-y-3.5"
       >
         <div className="flex items-center justify-between">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ember-text)]">
-              Sky Calendar · {band.shortLabel}
+              Sky Agenda · {band.shortLabel} ({skyFit}% fit)
             </p>
-            <h3 className="text-sm font-semibold text-[var(--text)]">Immediate Context Agenda</h3>
+            <h3 className="text-sm font-semibold text-[var(--text)]">Unified Day Schedule</h3>
           </div>
           <button
             type="button"
             onClick={() => onNavigate('timeblocking', undefined, 'plan')}
             className="text-xs font-semibold text-[var(--ember-text)]"
           >
-            Sky Stream →
+            Horizon Plan →
           </button>
         </div>
 
-        {focalBlock ? (
-          <div className="rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface)]/92 p-3">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <p className="font-mono-num text-[11px] font-semibold text-[var(--text-2)]">
-                  {focalBlock.scheduledTime}–{focalBlock.plannedEndTime} · {focalBlock.estimatedDurationMinutes}m
-                </p>
-                <p className="mt-0.5 text-sm font-semibold text-[var(--text)]">{focalBlock.title}</p>
+        {/* 4A. Context-Aware "Next Best Step" Recommendation Card */}
+        {(() => {
+          const activeBlock = state.activeTimer
+            ? state.timeBlocks.find((b) => b.id === state.activeTimer?.blockId)
+            : null;
+          const openBlocks = todayBlocks.filter((b) => !b.completed);
+          const overdueBlock = openBlocks.find((b) => {
+            const endMin = parseTimeToMinutes(b.scheduledTime) + b.estimatedDurationMinutes;
+            return nowMinutes > endMin;
+          });
+          const unscheduledPool = state.timeBlocks.filter((b) => !b.inTimeline && !b.completed);
+
+          let recTitle = 'Plan Next Focus';
+          let recSub = 'Your schedule is clear. Place a high-energy focus block.';
+          let recBadge = 'HORIZON CLEAR';
+          let recAction = () => onNavigate('timeblocking', undefined, 'plan');
+          let recBtnLabel = '+ Add Focus Block';
+
+          if (activeBlock) {
+            recTitle = `In Progress: ${activeBlock.title}`;
+            recSub = `Active timer running (${formatMinutes(activeBlock.estimatedDurationMinutes)} total). Protect your focus.`;
+            recBadge = 'ACTIVE NOW';
+            recAction = () => onNavigate('timeblocking', undefined, 'now');
+            recBtnLabel = 'Open Focus Timer';
+          } else if (overdueBlock) {
+            recTitle = `Recovery Cushion: ${overdueBlock.title}`;
+            recSub = 'Slip happens naturally. Add a 15m transition buffer or slide to next open slot.';
+            recBadge = 'RECOVERY';
+            recAction = () => {
+              const newStart = formatMinutes(nowMinutes + 5);
+              updateBlock(overdueBlock.id, {
+                scheduledTime: newStart,
+                plannedEndTime: calculateEndTime(newStart, overdueBlock.estimatedDurationMinutes),
+              });
+              showToast('Adjusted block forward 15m buffer');
+            };
+            recBtnLabel = 'Slide +15m Cushion';
+          } else if (focalBlock) {
+            recTitle = `Next Best Step: ${focalBlock.title}`;
+            recSub = `Scheduled at ${focalBlock.scheduledTime} (${focalBlock.estimatedDurationMinutes}m). Ready to engage.`;
+            recBadge = 'UP NEXT';
+            recAction = () => {
+              startFocusTimer(focalBlock.id);
+              onNavigate('timeblocking', undefined, 'now');
+            };
+            recBtnLabel = 'Start Focus';
+          } else if (unscheduledPool.length > 0) {
+            const firstPool = unscheduledPool[0];
+            recTitle = `Unscheduled: ${firstPool.title}`;
+            recSub = 'Flexible task available in pool. Auto-slot into next free horizon space.';
+            recBadge = 'INBOX POOL';
+            recAction = () => {
+              autoSlotBlock(firstPool.id, today);
+              showToast('Auto-slotted into next free slot');
+            };
+            recBtnLabel = 'Slot into Next Gap';
+          } else if (todayBlocks.length > 0 && openBlocks.length === 0) {
+            recTitle = 'All Scheduled Blocks Complete';
+            recSub = 'Day rhythm fulfilled. Take a rest transition or review your reflections.';
+            recBadge = 'DAY FULFILLED';
+            recAction = () => onNavigate('reflect');
+            recBtnLabel = 'Daily Reflection';
+          }
+
+          return (
+            <div className="rounded-[var(--radius-ctrl)] border border-[var(--ember)]/45 bg-[var(--surface)]/95 p-3 shadow-xs">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <Sparkles className="h-3.5 w-3.5 shrink-0 text-[var(--ember-text)]" />
+                    <span className="rounded bg-[var(--ember-soft)] px-1.5 py-0.5 text-[9px] font-bold text-[var(--ember-text)]">
+                      {recBadge}
+                    </span>
+                  </div>
+                  <h4 className="mt-1 text-sm font-semibold text-[var(--text)]">{recTitle}</h4>
+                  <p className="mt-0.5 text-xs text-[var(--text-2)]">{recSub}</p>
+                </div>
               </div>
-              <span className="rounded bg-[var(--ember-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--ember-text)]">
-                {focalBlock.energy}
-              </span>
+              <div className="mt-3 flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={recAction}
+                  className="flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-[var(--radius-ctrl)] bg-[var(--ember)] px-3 text-xs font-semibold text-[var(--on-ember)] transition-opacity hover:opacity-95"
+                >
+                  <Play className="h-3.5 w-3.5" />
+                  {recBtnLabel}
+                </button>
+                {overdueBlock && (
+                  <button
+                    type="button"
+                    onClick={() => toggleBlockComplete(overdueBlock.id)}
+                    className="flex min-h-[44px] items-center justify-center gap-1 rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface-sunken)] px-3 text-xs font-semibold"
+                  >
+                    <Check className="h-3.5 w-3.5 text-[var(--ok)]" />
+                    Mark Done
+                  </button>
+                )}
+              </div>
             </div>
-            <div className="mt-2.5 grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  startFocusTimer(focalBlock.id);
-                  onNavigate('timeblocking', undefined, 'now');
-                }}
-                className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-[var(--radius-ctrl)] bg-[var(--ember)] text-xs font-semibold text-[var(--on-ember)]"
-              >
-                <Play className="h-3.5 w-3.5" /> Start Focus
-              </button>
-              <button
-                type="button"
-                onClick={() => toggleBlockComplete(focalBlock.id)}
-                className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface-sunken)] text-xs font-semibold"
-              >
-                <Check className="h-3.5 w-3.5 text-[var(--ok)]" /> Complete
-              </button>
-            </div>
-          </div>
-        ) : (
+          );
+        })()}
+
+        {/* 4B. Morning / Afternoon / Evening Grouped Agenda Stream */}
+        <div className="space-y-3">
+          {[
+            { id: 'morning', label: 'Morning Agenda', startMin: 360, endMin: 720, defaultSlot: '09:00' },
+            { id: 'afternoon', label: 'Afternoon Agenda', startMin: 720, endMin: 1080, defaultSlot: '14:00' },
+            { id: 'evening', label: 'Evening & Night', startMin: 1080, endMin: 1440, defaultSlot: '19:00' },
+          ].map((period) => {
+            const periodBlocks = todayBlocks.filter((b) => {
+              const m = parseTimeToMinutes(b.scheduledTime);
+              return m >= period.startMin && m < period.endMin;
+            });
+            const periodMins = periodBlocks.reduce((s, b) => s + b.estimatedDurationMinutes, 0);
+
+            return (
+              <div key={period.id} className="space-y-1.5">
+                <div className="flex items-center justify-between px-1">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-2)]">
+                    {period.label} · {periodBlocks.length} ({formatMinutes(periodMins)})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      createTimeBlock({
+                        title: 'Focus Block',
+                        date: today,
+                        scheduledTime: period.defaultSlot,
+                        durationMinutes: 45,
+                        category: 'deep-work',
+                        energy: 'deep',
+                        inTimeline: true,
+                      });
+                      showToast(`Added block at ${period.defaultSlot}`);
+                    }}
+                    className="text-[10px] font-semibold text-[var(--ember-text)]"
+                  >
+                    + Place at {period.defaultSlot}
+                  </button>
+                </div>
+
+                {periodBlocks.length === 0 ? (
+                  <div className="flex min-h-[44px] items-center justify-between rounded-[var(--radius-ctrl)] border border-dashed border-[var(--line)] bg-[var(--surface)]/60 px-3 py-2 text-xs text-[var(--text-3)]">
+                    <span>Open horizon · No blocks scheduled</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        createTimeBlock({
+                          title: 'New Block',
+                          date: today,
+                          scheduledTime: period.defaultSlot,
+                          durationMinutes: 30,
+                          category: 'deep-work',
+                          energy: 'deep',
+                          inTimeline: true,
+                        });
+                      }}
+                      className="text-[11px] font-semibold text-[var(--ember-text)]"
+                    >
+                      + Schedule
+                    </button>
+                  </div>
+                ) : (
+                  <div className="space-y-1.5">
+                    {periodBlocks.map((blk, idx) => {
+                      const prevBlk = periodBlocks[idx - 1];
+                      const startM = parseTimeToMinutes(blk.scheduledTime);
+                      const prevEndM = prevBlk
+                        ? parseTimeToMinutes(prevBlk.scheduledTime) + prevBlk.estimatedDurationMinutes
+                        : null;
+                      const hasBufferGap = prevEndM !== null && startM - prevEndM >= 15;
+
+                      return (
+                        <React.Fragment key={blk.id}>
+                          {/* Auto-cushion transition buffer */}
+                          {hasBufferGap && (
+                            <div className="flex items-center justify-between rounded-md border border-[var(--line)] bg-[var(--surface-sunken)] px-2.5 py-1.5 text-[11px] text-[var(--text-2)]">
+                              <span className="flex items-center gap-1.5">
+                                <Shield className="h-3 w-3 text-[var(--ok)]" />
+                                {formatMinutes(prevEndM!)}–{formatMinutes(startM)} · Transition cushion ({startM - prevEndM!}m)
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  createTimeBlock({
+                                    title: 'Rest & Recover',
+                                    date: today,
+                                    scheduledTime: formatMinutes(prevEndM!),
+                                    durationMinutes: startM - prevEndM!,
+                                    category: 'rest',
+                                    energy: 'calm',
+                                    inTimeline: true,
+                                  });
+                                }}
+                                className="text-[10px] font-semibold text-[var(--ember-text)]"
+                              >
+                                + Fill
+                              </button>
+                            </div>
+                          )}
+
+                          {/* Block Item Card */}
+                          <div
+                            className={`rounded-[var(--radius-ctrl)] border p-2.5 transition-colors ${
+                              blk.completed
+                                ? 'border-[var(--line)] bg-[var(--surface)]/70 opacity-75'
+                                : 'border-[var(--line-strong)] bg-[var(--surface)]'
+                            }`}
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1.5">
+                                  <span
+                                    className={`inline-block h-2 w-2 rounded-full ${
+                                      blk.completed
+                                        ? 'bg-[var(--ok)]'
+                                        : blk.category === 'deep-work'
+                                        ? 'bg-[var(--ember)]'
+                                        : 'bg-[var(--line-strong)]'
+                                    }`}
+                                  />
+                                  <span className="font-mono-num text-[11px] font-semibold text-[var(--text-2)]">
+                                    {blk.scheduledTime}–{blk.plannedEndTime} · {blk.estimatedDurationMinutes}m
+                                  </span>
+                                  {blk.completed && (
+                                    <span className="rounded bg-[var(--ok-soft)] px-1.5 py-0.2 text-[9px] font-bold text-[var(--ok)]">
+                                      DONE
+                                    </span>
+                                  )}
+                                </div>
+                                <h4
+                                  className={`mt-0.5 text-xs font-semibold ${
+                                    blk.completed ? 'line-through text-[var(--text-3)]' : 'text-[var(--text)]'
+                                  }`}
+                                >
+                                  {blk.title}
+                                </h4>
+                              </div>
+
+                              <div className="flex items-center gap-1 shrink-0">
+                                {!blk.completed && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      startFocusTimer(blk.id);
+                                      onNavigate('timeblocking', undefined, 'now');
+                                    }}
+                                    className="flex min-h-[36px] items-center gap-1 rounded-md bg-[var(--ember)] px-2.5 text-[11px] font-semibold text-[var(--on-ember)]"
+                                  >
+                                    <Play className="h-3 w-3" /> Start
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => toggleBlockComplete(blk.id)}
+                                  className="flex min-h-[36px] min-w-[36px] items-center justify-center rounded-md border border-[var(--line-strong)] bg-[var(--surface-sunken)] text-xs font-semibold"
+                                  title={blk.completed ? 'Mark open' : 'Mark completed'}
+                                >
+                                  <Check
+                                    className={`h-3.5 w-3.5 ${
+                                      blk.completed ? 'text-[var(--ok)]' : 'text-[var(--text-3)]'
+                                    }`}
+                                  />
+                                </button>
+                                {!blk.completed && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const nextStart = formatMinutes(parseTimeToMinutes(blk.scheduledTime) + 30);
+                                      updateBlock(blk.id, {
+                                        scheduledTime: nextStart,
+                                        plannedEndTime: calculateEndTime(nextStart, blk.estimatedDurationMinutes),
+                                      });
+                                      showToast('Slid block +30m');
+                                    }}
+                                    className="flex min-h-[36px] items-center rounded-md border border-[var(--line)] bg-[var(--surface-sunken)] px-2 text-[10px] font-semibold text-[var(--text-2)] hover:text-[var(--text)]"
+                                    title="Slide +30m"
+                                  >
+                                    +30m
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        </React.Fragment>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {/* 4C. Day Balance & Quick Add Row */}
+        <div className="flex items-center gap-2 pt-1">
           <button
             type="button"
             onClick={() => onNavigate('timeblocking', undefined, 'plan')}
-            className="flex min-h-[44px] w-full items-center justify-between rounded-[var(--radius-ctrl)] border border-dashed border-[var(--line-strong)] bg-[var(--surface)]/80 px-3 text-xs font-semibold text-[var(--text-2)]"
+            className="flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface-sunken)] text-xs font-semibold text-[var(--text)]"
           >
-            <span>Open Sky Calendar to schedule your next block</span>
-            <ArrowRight className="h-4 w-4" />
+            <Clock className="h-3.5 w-3.5 text-[var(--ember-text)]" />
+            Open Full Horizon Plan
           </button>
-        )}
+          <button
+            type="button"
+            onClick={() => {
+              createTimeBlock({
+                title: 'New Focus Block',
+                date: today,
+                scheduledTime: formatMinutes(Math.max(540, nowMinutes + 10)),
+                durationMinutes: 45,
+                category: 'deep-work',
+                energy: 'deep',
+                inTimeline: true,
+              });
+              showToast('Added focus block to today');
+            }}
+            className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-[var(--radius-ctrl)] bg-[var(--surface)] border border-[var(--line-strong)] px-3 text-xs font-semibold text-[var(--text)]"
+          >
+            <Plus className="h-3.5 w-3.5 text-[var(--ember-text)]" />
+            Add Block
+          </button>
+        </div>
       </section>
 
       {/* 5. Daily Practices / Habits Card */}

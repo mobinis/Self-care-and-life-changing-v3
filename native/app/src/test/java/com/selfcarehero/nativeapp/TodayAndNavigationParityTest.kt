@@ -355,4 +355,130 @@ class TodayAndNavigationParityTest {
         assertEquals(1, after.quickStats.completedBlocks)
         assertEquals(0, after.quickStats.openBlocks)
     }
+
+    @Test
+    fun nextBestStepComputesAccurateRecommendationsAcrossAllFivePhases() {
+        // Phase 1: Active Timer
+        val activeTimerState = AppState(
+            timeBlocks = listOf(
+                TimeBlockTask(
+                    id = "active_1",
+                    title = "Deep Synthesis",
+                    date = today,
+                    scheduledTime = "10:00",
+                    estimatedDurationMinutes = 45,
+                    inTimeline = true
+                )
+            ),
+            activeTimeBlockTimer = com.selfcarehero.nativeapp.domain.ActiveTimeBlockTimerSession(
+                blockId = "active_1",
+                baseEstimatedMinutes = 45,
+                startedEpochMs = nowMs - (15 * 60 * 1000L),
+                isRunning = true
+            )
+        )
+        val cmdActive = TodayNavigationEngine.buildTodayCommandCenterState(
+            state = activeTimerState,
+            todayStr = today,
+            nowMinutes = now1015,
+            nowMs = nowMs
+        )
+        assertEquals("Deep Synthesis", cmdActive.nextBestStep.targetBlock?.title)
+        assertEquals("In Progress", cmdActive.nextBestStep.badge)
+        assertEquals("focus", cmdActive.nextBestStep.actionType)
+
+        // Phase 2: Slip / Overdue Recovery (10:15 now, block scheduled at 08:00–08:30 not completed)
+        val overdueState = AppState(
+            timeBlocks = listOf(
+                TimeBlockTask(
+                    id = "overdue_1",
+                    title = "Morning Writing",
+                    date = today,
+                    scheduledTime = "08:00",
+                    estimatedDurationMinutes = 30,
+                    inTimeline = true,
+                    completed = false
+                )
+            )
+        )
+        val cmdOverdue = TodayNavigationEngine.buildTodayCommandCenterState(
+            state = overdueState,
+            todayStr = today,
+            nowMinutes = now1015,
+            nowMs = nowMs
+        )
+        assertEquals("overdue_1", cmdOverdue.nextBestStep.targetBlock?.id)
+        assertEquals("Recover 15m", cmdOverdue.nextBestStep.badge)
+        assertEquals("recover15m", cmdOverdue.nextBestStep.actionType)
+
+        // Phase 3: Upcoming Focus (10:15 now, block scheduled at 10:30–11:00)
+        val upcomingState = AppState(
+            timeBlocks = listOf(
+                TimeBlockTask(
+                    id = "upcoming_1",
+                    title = "Algorithmic Design",
+                    date = today,
+                    scheduledTime = "10:30",
+                    estimatedDurationMinutes = 30,
+                    inTimeline = true,
+                    completed = false
+                )
+            )
+        )
+        val cmdUpcoming = TodayNavigationEngine.buildTodayCommandCenterState(
+            state = upcomingState,
+            todayStr = today,
+            nowMinutes = now1015,
+            nowMs = nowMs
+        )
+        assertEquals("upcoming_1", cmdUpcoming.nextBestStep.targetBlock?.id)
+        assertEquals("Next Best", cmdUpcoming.nextBestStep.badge)
+        assertEquals("start", cmdUpcoming.nextBestStep.actionType)
+
+        // Phase 4: Unscheduled inbox item when timeline is clear
+        val unscheduledState = AppState(
+            timeBlocks = listOf(
+                TimeBlockTask(
+                    id = "pool_1",
+                    title = "Review Architecture Doc",
+                    date = today,
+                    inTimeline = false,
+                    completed = false
+                )
+            )
+        )
+        val cmdUnscheduled = TodayNavigationEngine.buildTodayCommandCenterState(
+            state = unscheduledState,
+            todayStr = today,
+            nowMinutes = now1015,
+            nowMs = nowMs
+        )
+        assertEquals("pool_1", cmdUnscheduled.nextBestStep.targetBlock?.id)
+        assertEquals("Unscheduled", cmdUnscheduled.nextBestStep.badge)
+        assertEquals("next_slot", cmdUnscheduled.nextBestStep.actionType)
+
+        // Phase 5: Day complete
+        val completedState = AppState(
+            timeBlocks = listOf(
+                TimeBlockTask(
+                    id = "done_1",
+                    title = "Daily Kickoff",
+                    date = today,
+                    scheduledTime = "09:00",
+                    estimatedDurationMinutes = 25,
+                    inTimeline = true,
+                    completed = true
+                )
+            )
+        )
+        val cmdDone = TodayNavigationEngine.buildTodayCommandCenterState(
+            state = completedState,
+            todayStr = today,
+            nowMinutes = now1015,
+            nowMs = nowMs
+        )
+        assertNull(cmdDone.nextBestStep.targetBlock)
+        assertEquals("Complete", cmdDone.nextBestStep.badge)
+        assertEquals("plan", cmdDone.nextBestStep.actionType)
+    }
 }

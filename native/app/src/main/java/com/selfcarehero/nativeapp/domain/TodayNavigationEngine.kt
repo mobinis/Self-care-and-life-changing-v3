@@ -75,7 +75,16 @@ data class TodayCommandCenterState(
     val activePillars: List<NodeItem>,
     val stateHeadline: String,
     val stateSubcopy: String,
-    val quickStats: TodayQuickStats
+    val quickStats: TodayQuickStats,
+    val nextBestStep: NextBestStepRecommendation? = null
+)
+
+data class NextBestStepRecommendation(
+    val title: String,
+    val subtitle: String,
+    val targetBlock: TimeBlockTask? = null,
+    val actionType: String = "focus",
+    val isEmberHighlight: Boolean = true
 )
 
 object TodayNavigationEngine {
@@ -479,6 +488,49 @@ object TodayNavigationEngine {
             dueRecallCount = dueRecallCount
         )
 
+        val nextBestStep: NextBestStepRecommendation = when {
+            nowBlock != null -> NextBestStepRecommendation(
+                title = if (nowBlock.derived.isPaused) "Resume: ${nowBlock.block.title}" else "In progress: ${nowBlock.block.title}",
+                subtitle = "Current window (${nowBlock.derived.timeRangeLabel}) · Focus on this stone first",
+                targetBlock = nowBlock.block,
+                actionType = if (nowBlock.derived.isPaused) "resume" else "focus",
+                isEmberHighlight = true
+            )
+            recoveryBlocks.isNotEmpty() -> NextBestStepRecommendation(
+                title = "Gentle catch-up: ${recoveryBlocks.first().block.title}",
+                subtitle = "Slipped earlier · Recover in 15m or drop into next open window",
+                targetBlock = recoveryBlocks.first().block,
+                actionType = "recover15m",
+                isEmberHighlight = false
+            )
+            nextBlock != null -> NextBestStepRecommendation(
+                title = "Next: ${nextBlock.block.title}",
+                subtitle = "Scheduled for ${nextBlock.block.scheduledTime} (${nextBlock.derived.durationMinutes}m)",
+                targetBlock = nextBlock.block,
+                actionType = "start",
+                isEmberHighlight = true
+            )
+            unscheduledBlocks.isNotEmpty() -> NextBestStepRecommendation(
+                title = "Place open stone: ${unscheduledBlocks.first().block.title}",
+                subtitle = "Unscheduled block ready · Auto-fit into next open window",
+                targetBlock = unscheduledBlocks.first().block,
+                actionType = "next_slot",
+                isEmberHighlight = false
+            )
+            scheduleStatus == TodayScheduleStatus.ALL_DONE -> NextBestStepRecommendation(
+                title = "Day schedule clear",
+                subtitle = "All planned blocks complete · Rest or take an optional wind-down walk",
+                actionType = "rest",
+                isEmberHighlight = false
+            )
+            else -> NextBestStepRecommendation(
+                title = "Plan today's first block",
+                subtitle = "Set a meaningful stone aligned with your peak energy window",
+                actionType = "plan",
+                isEmberHighlight = true
+            )
+        }
+
         return TodayCommandCenterState(
             todayStr = todayStr,
             lowEnergyMode = lowEnergyMode,
@@ -514,7 +566,8 @@ object TodayNavigationEngine {
                 mindMapNodes = mindMapNodes,
                 journalTodayCount = journalTodayCount,
                 pendingAlerts = pendingAlerts
-            )
+            ),
+            nextBestStep = nextBestStep
         )
     }
 
