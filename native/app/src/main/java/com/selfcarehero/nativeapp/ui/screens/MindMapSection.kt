@@ -51,9 +51,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
@@ -81,15 +85,18 @@ import com.selfcarehero.nativeapp.domain.MindMapLayoutPoint
 import com.selfcarehero.nativeapp.domain.MindMapTreeBranch
 import com.selfcarehero.nativeapp.domain.MindMapViewMode
 import com.selfcarehero.nativeapp.domain.NodeItem
+import com.selfcarehero.nativeapp.domain.RecallCaptureCategoryId
 import com.selfcarehero.nativeapp.domain.TimeBlockLifecycleEngine
 import com.selfcarehero.nativeapp.domain.TimeBlockTask
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
+import com.selfcarehero.nativeapp.ui.addCompoundingMetric
 import com.selfcarehero.nativeapp.ui.saveTimeBlock
 import com.selfcarehero.nativeapp.ui.components.CairnCard
 import com.selfcarehero.nativeapp.ui.components.CairnIcons
 import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
 import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
+import com.selfcarehero.nativeapp.ui.components.CairnSegmentBar
 import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
 import com.selfcarehero.nativeapp.ui.components.CairnSlider
 import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
@@ -108,13 +115,19 @@ import com.selfcarehero.nativeapp.ui.theme.InkEmberDarkEmber
 import com.selfcarehero.nativeapp.ui.theme.InkEmberDarkOk
 import com.selfcarehero.nativeapp.ui.theme.InkEmberDarkWarn
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
-import kotlin.math.hypot
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
 
+/**
+ * Brand-new Concept Architecture Studio rebuilt from scratch on Ink & Ember geometry.
+ * Collision-free split-spine Constellation, Top-Down Hierarchy Tree, and Structured Outline
+ * with branch collapse, search path illumination, integrative cross-links, and 1-tap promotion
+ * into Today's schedule, Recall deck, Compounding tracker, or Daily Habits.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun MindMapOrbitalCanvasSection(
+fun MindMapStudioSection(
     appState: AppState,
     viewModel: SanctuaryViewModel,
     onAddSkillForPillar: (String) -> Unit,
@@ -138,15 +151,14 @@ fun MindMapOrbitalCanvasSection(
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var includeArchived by rememberSaveable { mutableStateOf(false) }
 
-    var zoom by rememberSaveable { mutableFloatStateOf(1f) }
+    var zoom by rememberSaveable { mutableFloatStateOf(0.9f) }
     var panX by rememberSaveable { mutableFloatStateOf(0f) }
     var panY by rememberSaveable { mutableFloatStateOf(0f) }
     var selectedNodeId by rememberSaveable { mutableStateOf<String?>(null) }
     var collapsedBranchIds by rememberSaveable { mutableStateOf(listOf<String>()) }
     var recoveryEpoch by rememberSaveable { mutableIntStateOf(0) }
-    var canvasSizePx by remember { mutableStateOf(IntSize(960, 620)) }
+    var canvasSizePx by remember { mutableStateOf(IntSize(960, 720)) }
 
-    // Modal state stored as saveable IDs/flags so rotation preserves dialogs cleanly
     var showCreateRootDialog by rememberSaveable { mutableStateOf(false) }
     var addChildParentId by rememberSaveable { mutableStateOf<String?>(null) }
     var editDetailsNodeId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -154,6 +166,15 @@ fun MindMapOrbitalCanvasSection(
     var linkSourceNodeId by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmDeleteNodeId by rememberSaveable { mutableStateOf<String?>(null) }
     var showNodePickerDialog by rememberSaveable { mutableStateOf(false) }
+    var scheduleConceptNodeId by rememberSaveable { mutableStateOf<String?>(null) }
+
+    fun toggleCollapseBranch(nodeId: String) {
+        collapsedBranchIds = if (nodeId in collapsedBranchIds) {
+            collapsedBranchIds - nodeId
+        } else {
+            collapsedBranchIds + nodeId
+        }
+    }
 
     // 1. Loading state
     if (isStateLoading && stateLoadError == null) {
@@ -161,20 +182,20 @@ fun MindMapOrbitalCanvasSection(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 14.dp)
+                    .padding(vertical = 16.dp)
                     .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 CircularProgressIndicator(modifier = Modifier.size(28.dp), color = style.ember, strokeWidth = 2.5.dp)
                 Text(
-                    text = "Loading Mind Map...",
+                    text = "Loading Concept Architecture...",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = style.text
                 )
                 Text(
-                    text = "Organizing pillars, skill branches, and node connections.",
+                    text = "Arranging pillars, branches, and concept links.",
                     style = MaterialTheme.typography.bodySmall,
                     color = style.text2
                 )
@@ -233,6 +254,10 @@ fun MindMapOrbitalCanvasSection(
             .filter { it.p == "0" && (includeArchived || it.isArchived != true) }
             .sortedWith(compareBy<NodeItem> { it.order ?: Int.MAX_VALUE }.thenBy { it.n.lowercase() })
     }
+    val collapsedSet = remember(collapsedBranchIds) { collapsedBranchIds.toSet() }
+    val doneTodayIds = remember(appState.ev, today) {
+        appState.ev.filter { it.d == today && it.c > 0 }.map { it.n }.toSet()
+    }
 
     val layoutBundleResult = remember(
         appState.nodes,
@@ -241,17 +266,21 @@ fun MindMapOrbitalCanvasSection(
         pillarFilter,
         focusedBranchId,
         searchQuery,
+        selectedNodeId,
+        collapsedSet,
         includeArchived,
         recoveryEpoch
     ) {
         runCatching {
-            val layout = MindMapEngine.computeOrbitalLayout(
+            val layout = MindMapEngine.computeConstellationLayout(
                 nodes = appState.nodes,
                 habitStacks = appState.habitStacks,
                 viewMode = viewMode,
                 rootPillarId = pillarFilter,
                 focusedBranchId = focusedBranchId,
                 searchQuery = searchQuery,
+                selectedNodeId = selectedNodeId,
+                collapsedBranchIds = collapsedSet,
                 includeArchived = includeArchived
             )
             val outline = MindMapEngine.buildOutlineTree(
@@ -266,7 +295,7 @@ fun MindMapOrbitalCanvasSection(
     }
 
     if (layoutBundleResult.isFailure) {
-        val err = layoutBundleResult.exceptionOrNull()?.message ?: "Unable to render Mind Map graph cleanly."
+        val err = layoutBundleResult.exceptionOrNull()?.message ?: "Unable to arrange Mind Map layout cleanly."
         CairnCard(borderColor = style.danger) {
             Column(
                 modifier = Modifier
@@ -288,13 +317,14 @@ fun MindMapOrbitalCanvasSection(
                             pillarFilter = "all"
                             focusedBranchId = null
                             searchQuery = ""
-                            zoom = 1f
+                            collapsedBranchIds = emptyList()
+                            zoom = 0.9f
                             panX = 0f
                             panY = 0f
                             recoveryEpoch++
                         }
                     ) {
-                        Text("Reset Map View", style = MaterialTheme.typography.labelLarge)
+                        Text("Reset View", style = MaterialTheme.typography.labelLarge)
                     }
                     if (undoStack.isNotEmpty()) {
                         CairnSecondaryButton(onClick = { viewModel.undoLastMindMapChange() }) {
@@ -316,7 +346,7 @@ fun MindMapOrbitalCanvasSection(
         focusedBranchId?.let { fid -> appState.nodes.firstOrNull { it.id == fid } }
     }
 
-    // Auto-reset focus if focused node was deleted/archived away
+    // Auto-reset focus if focused branch disappears
     LaunchedEffect(focusedBranchId, appState.nodes, includeArchived) {
         val fid = focusedBranchId
         if (fid != null && appState.nodes.none { it.id == fid && (includeArchived || it.isArchived != true) }) {
@@ -324,36 +354,52 @@ fun MindMapOrbitalCanvasSection(
         }
     }
 
-    fun resolveNodeColor(point: MindMapLayoutPoint): Color {
-        return resolveMindMapPillarColor(point.pillarId, point.hexColor, isDarkSurface)
+    fun fitMapToViewport() {
+        val fit = MindMapEngine.computeFitToView(
+            points = layoutResult.nodes,
+            viewportWidthPx = canvasSizePx.width.toFloat().coerceAtLeast(360f),
+            viewportHeightPx = canvasSizePx.height.toFloat().coerceAtLeast(360f),
+            paddingPx = 56f
+        )
+        zoom = fit.zoom
+        panX = fit.panX
+        panY = fit.panY
     }
 
-    SanctuarySectionCard(
-        title = "MIND MAP & SKILL CONSTELLATION",
-        actionLabel = if (viewMode != MindMapViewMode.OUTLINE) "Fit View" else "+ Pillar",
-        onAction = {
-            if (viewMode != MindMapViewMode.OUTLINE) {
-                val fit = MindMapEngine.computeFitToView(
-                    points = layoutResult.nodes,
-                    viewportWidthPx = canvasSizePx.width.toFloat().coerceAtLeast(360f),
-                    viewportHeightPx = canvasSizePx.height.toFloat().coerceAtLeast(320f)
+    CairnCard {
+        // Architectural Studio Header
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = "Concept Architecture",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = style.text,
+                    modifier = Modifier.semantics { heading() }
                 )
-                zoom = fit.zoom
-                panX = fit.panX
-                panY = fit.panY
-            } else {
-                showCreateRootDialog = true
+                Text(
+                    text = "${stats.rootCount} pillars · ${stats.activeNodeCount} concepts · ${stats.relationshipCount} links · ${stats.doneTodayCount} practiced today",
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                    color = style.text2
+                )
+            }
+            if (undoStack.isNotEmpty()) {
+                CairnSecondaryButton(
+                    onClick = { viewModel.undoLastMindMapChange() },
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                ) {
+                    Icon(CairnIcons.Undo2, contentDescription = null, modifier = Modifier.size(15.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Undo (${undoStack.size})", style = MaterialTheme.typography.labelSmall)
+                }
             }
         }
-    ) {
-        // Summary strip
-        Text(
-            text = "${stats.rootCount} pillars • ${stats.activeNodeCount} nodes • ${stats.relationshipCount} links • ${stats.doneTodayCount} done today",
-            style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
-            color = style.text2
-        )
 
-        // Top action row (>= 48.dp touch targets)
+        // Primary Action Row
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -392,36 +438,11 @@ fun MindMapOrbitalCanvasSection(
             ) {
                 Icon(CairnIcons.Search, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(5.dp))
-                Text("Find / Select", style = MaterialTheme.typography.labelMedium)
-            }
-            if (undoStack.isNotEmpty()) {
-                CairnSecondaryButton(
-                    onClick = { viewModel.undoLastMindMapChange() },
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
-                ) {
-                    Icon(CairnIcons.Undo2, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(5.dp))
-                    Text("Undo (${undoStack.size})", style = MaterialTheme.typography.labelMedium)
-                }
-            }
-        }
-
-        // View mode switcher (>= 48.dp targets + tab semantics)
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            MindMapViewMode.entries.forEach { mode ->
-                CairnSelectChip(
-                    label = mode.label,
-                    selected = viewMode == mode,
-                    onClick = { viewModeId = mode.id },
-                    isEmberHighlight = true
-                )
+                Text("Find Node", style = MaterialTheme.typography.labelMedium)
             }
             if (stats.archivedCount > 0) {
                 CairnSelectChip(
-                    label = if (includeArchived) "Showing Archived (${stats.archivedCount})" else "Archived (${stats.archivedCount})",
+                    label = if (includeArchived) "Hiding Archived (${stats.archivedCount})" else "Show Archived (${stats.archivedCount})",
                     selected = includeArchived,
                     onClick = { includeArchived = !includeArchived },
                     isEmberHighlight = true
@@ -429,11 +450,27 @@ fun MindMapOrbitalCanvasSection(
             }
         }
 
-        // Search input
+        // Segmented 3-Mode Tab Bar (exposes Role.Tab + 48.dp touch height)
+        CairnSegmentBar(
+            items = listOf(
+                MindMapViewMode.CANVAS to "Constellation",
+                MindMapViewMode.RADIAL to "Hierarchy",
+                MindMapViewMode.OUTLINE to "Outline"
+            ),
+            selectedValue = viewMode,
+            onSelect = { nextMode ->
+                viewModeId = nextMode.id
+                zoom = 0.9f
+                panX = 0f
+                panY = 0f
+            }
+        )
+
+        // Search input (illuminates matching path & dims non-matching branches)
         OutlinedTextField(
             value = searchQuery,
             onValueChange = { searchQuery = it },
-            label = { Text("Search nodes, notes, anchors...") },
+            label = { Text("Search concepts, reasons, cues...") },
             singleLine = true,
             leadingIcon = { Icon(CairnIcons.Search, contentDescription = null, modifier = Modifier.size(18.dp), tint = style.text2) },
             trailingIcon = {
@@ -452,34 +489,41 @@ fun MindMapOrbitalCanvasSection(
             modifier = Modifier.fillMaxWidth()
         )
 
-        // Focus branch banner
+        // Subtree Focus Breadcrumb Banner
         if (focusedBranchNode != null) {
-            Surface(
-                shape = RoundedCornerShape(style.controlCorner),
-                color = style.okSoft,
-                border = BorderStroke(1.dp, statusPassColor.copy(alpha = 0.45f)),
-                tonalElevation = 0.dp
+            val trail = remember(focusedBranchNode.id, appState.nodes) {
+                MindMapEngine.buildParentBreadcrumb(appState.nodes, focusedBranchNode.id)
+            }
+            CairnSunkenBox(
+                borderColor = statusPassColor.copy(alpha = 0.45f),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
             ) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "Focused branch: ${focusedBranchNode.e} ${focusedBranchNode.n}",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = style.text,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Branch Focus · $trail",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = statusPassColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "${focusedBranchNode.e} ${focusedBranchNode.n}",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = style.text,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                     CairnSecondaryButton(
                         onClick = {
                             focusedBranchId = null
-                            zoom = 1f
+                            zoom = 0.9f
                             panX = 0f
                             panY = 0f
                         },
@@ -491,7 +535,7 @@ fun MindMapOrbitalCanvasSection(
             }
         }
 
-        // Root Pillar filter strip
+        // Pillar Filter Strip
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -503,7 +547,7 @@ fun MindMapOrbitalCanvasSection(
                 onClick = {
                     pillarFilter = "all"
                     focusedBranchId = null
-                    zoom = 1f
+                    zoom = 0.9f
                     panX = 0f
                     panY = 0f
                 },
@@ -517,7 +561,7 @@ fun MindMapOrbitalCanvasSection(
                     onClick = {
                         pillarFilter = pillar.id
                         focusedBranchId = null
-                        zoom = 1f
+                        zoom = 0.9f
                         panX = 0f
                         panY = 0f
                     },
@@ -526,18 +570,18 @@ fun MindMapOrbitalCanvasSection(
             }
         }
 
-        // First-use Empty or Filtered-Empty States
+        // Empty States vs Visual Canvas vs Structured Outline
         if (stats.activeNodeCount == 0 && !includeArchived) {
             CairnSunkenBox(contentPadding = PaddingValues(16.dp)) {
                 Text(
-                    text = "Your Mind Map is empty",
+                    text = "Your Concept Architecture is empty",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = style.text,
                     modifier = Modifier.semantics { heading() }
                 )
                 Text(
-                    text = "Create your first Root Pillar (such as Focus, Health, or Craft), then branch out skills, habits, and cross-node links.",
+                    text = "Create your first Root Pillar (such as Focus, Health, or Craft), then grow skills, habits, and cross-branch links.",
                     style = MaterialTheme.typography.bodySmall,
                     color = style.text2
                 )
@@ -551,14 +595,14 @@ fun MindMapOrbitalCanvasSection(
         } else if (outlineBranches.isEmpty()) {
             CairnSunkenBox(contentPadding = PaddingValues(16.dp)) {
                 Text(
-                    text = "No matching Mind Map nodes",
+                    text = "No matching concepts",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = style.text,
                     modifier = Modifier.semantics { heading() }
                 )
                 Text(
-                    text = if (searchQuery.isNotBlank()) "No nodes match \"$searchQuery\"." else "No active nodes in the selected pillar filter.",
+                    text = if (searchQuery.isNotBlank()) "No nodes match \"$searchQuery\"." else "No active nodes match this pillar filter.",
                     style = MaterialTheme.typography.bodySmall,
                     color = style.text2
                 )
@@ -573,9 +617,6 @@ fun MindMapOrbitalCanvasSection(
                 }
             }
         } else if (viewMode == MindMapViewMode.OUTLINE) {
-            val doneIds = remember(appState.ev, today) {
-                appState.ev.filter { it.d == today && it.c > 0 }.map { it.n }.toSet()
-            }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 outlineBranches.forEachIndexed { idx, branch ->
                     OutlineMindMapBranchRow(
@@ -583,16 +624,10 @@ fun MindMapOrbitalCanvasSection(
                         siblingIndex = idx,
                         siblingTotal = outlineBranches.size,
                         selectedNodeId = selectedNodeId,
-                        collapsedIds = collapsedBranchIds.toSet(),
-                        doneTodayIds = doneIds,
+                        collapsedIds = collapsedSet,
+                        doneTodayIds = doneTodayIds,
                         statusPassColor = statusPassColor,
-                        onToggleCollapse = { nodeId ->
-                            collapsedBranchIds = if (nodeId in collapsedBranchIds) {
-                                collapsedBranchIds - nodeId
-                            } else {
-                                collapsedBranchIds + nodeId
-                            }
-                        },
+                        onToggleCollapse = ::toggleCollapseBranch,
                         onSelect = { selectedNodeId = it },
                         onToggleDone = { viewModel.toggleHabit(it) },
                         onAddChild = { addChildParentId = it },
@@ -605,269 +640,437 @@ fun MindMapOrbitalCanvasSection(
                 }
             }
         } else {
-            // 2D Orbital Canvas & Radial Orbit with accessible non-gesture fallbacks & zero per-frame Paint allocation
+            // Concept Architecture 2D Spatial Canvas (Zero Polar Bubbles, Zero Per-Frame Allocations)
             if (layoutResult.isClippedForSafety) {
-                Surface(
-                    shape = RoundedCornerShape(style.smallCorner),
-                    color = style.warnSoft,
-                    border = BorderStroke(1.dp, statusWarnColor.copy(alpha = 0.5f)),
-                    tonalElevation = 0.dp
+                CairnSunkenBox(
+                    borderColor = statusWarnColor.copy(alpha = 0.45f),
+                    contentPadding = PaddingValues(10.dp)
                 ) {
                     Text(
-                        text = "Canvas safely shows ${layoutResult.nodes.size} of ${layoutResult.totalVisibleNodes} nodes. Filter by pillar, focus a branch, or use Outline Tree to see every branch.",
+                        text = "Showing ${layoutResult.nodes.size} of ${layoutResult.totalVisibleNodes} concepts cleanly. Filter by pillar, collapse branches, or use Outline to browse every node.",
                         style = MaterialTheme.typography.labelSmall,
-                        color = statusWarnColor,
-                        modifier = Modifier.padding(10.dp)
+                        color = statusWarnColor
                     )
                 }
             }
 
-            val bgColor = style.surfaceSunken
-            val ringColor = style.lineStrong.copy(alpha = 0.7f)
-            val selectionRingColor = style.text
-            val textColorInt = style.text.toArgb()
+            val canvasBg = style.surfaceSunken
+            val cardBg = style.surface
+            val cardRaisedBg = style.surfaceRaised
+            val borderDefault = style.lineStrong
+            val borderSelected = style.ember
+            val gridColor = style.line.copy(alpha = 0.55f)
+            val textPrimaryInt = style.text.toArgb()
+            val textSecondaryInt = style.text2.toArgb()
+            val onEmberInt = style.onEmber.toArgb()
+            val emberColor = style.ember
 
-            val emojiPaint = remember {
+            // Reusable Paint and Path objects allocated ONCE via remember {}
+            val curvePath = remember { Path() }
+            val titlePaint = remember {
                 Paint().apply {
-                    textAlign = Paint.Align.CENTER
+                    textAlign = Paint.Align.LEFT
                     isAntiAlias = true
+                    typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
                 }
             }
-            val labelPaint = remember {
+            val metaPaint = remember {
+                Paint().apply {
+                    textAlign = Paint.Align.LEFT
+                    isAntiAlias = true
+                    typeface = Typeface.create(Typeface.MONOSPACE, Typeface.NORMAL)
+                }
+            }
+            val badgePaint = remember {
                 Paint().apply {
                     textAlign = Paint.Align.CENTER
                     isAntiAlias = true
                     typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
                 }
             }
-            val dashEffect = remember { PathEffect.dashPathEffect(floatArrayOf(10f, 10f)) }
-            val relDashEffect = remember { PathEffect.dashPathEffect(floatArrayOf(14f, 8f)) }
+            val relDashEffect = remember { PathEffect.dashPathEffect(floatArrayOf(12f, 8f)) }
+            val canvasDesc = remember(layoutResult.nodes.size, layoutResult.edges.size, viewMode) {
+                "Interactive concept architecture canvas in ${viewMode.label} mode with ${layoutResult.nodes.size} concepts and ${layoutResult.edges.size} connections. Tap a card to inspect, double-tap to collapse or expand its branch, or drag to pan."
+            }
 
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(340.dp)
+                    .height(440.dp)
                     .onSizeChanged { canvasSizePx = it },
-                shape = RoundedCornerShape(style.controlCorner),
-                color = bgColor,
-                border = BorderStroke(1.dp, style.line),
+                shape = RoundedCornerShape(style.cardCorner),
+                color = canvasBg,
+                border = BorderStroke(1.dp, style.lineStrong),
                 tonalElevation = 0.dp
             ) {
-                Box(modifier = Modifier.fillMaxSize().background(bgColor)) {
+                Box(modifier = Modifier.fillMaxSize().background(canvasBg)) {
                     Canvas(
                         modifier = Modifier
                             .fillMaxSize()
+                            .semantics { contentDescription = canvasDesc }
                             .pointerInput(layoutResult.nodes) {
                                 detectTransformGestures { _, pan, gestureZoom, _ ->
-                                    zoom = (zoom * gestureZoom).coerceIn(0.42f, 2.5f)
+                                    zoom = (zoom * gestureZoom).coerceIn(0.42f, 2.2f)
                                     panX += pan.x
                                     panY += pan.y
                                 }
                             }
                             .pointerInput(layoutResult.nodes, zoom, panX, panY) {
-                                detectTapGestures { tapOffset ->
-                                    val cx = size.width / 2f + panX
-                                    val cy = size.height / 2f + panY
-                                    val hit = layoutResult.nodes.lastOrNull { pt ->
-                                        val sx = cx + pt.x * zoom
-                                        val sy = cy + pt.y * zoom
-                                        hypot(tapOffset.x - sx, tapOffset.y - sy) <= (pt.radius * zoom + 20f)
+                                detectTapGestures(
+                                    onTap = { tapOffset ->
+                                        val cx = size.width / 2f + panX
+                                        val cy = size.height / 2f + panY
+                                        val hit = layoutResult.nodes.lastOrNull { pt ->
+                                            val sx = cx + pt.x * zoom
+                                            val sy = cy + pt.y * zoom
+                                            val halfW = (pt.width * zoom) / 2f + 10f
+                                            val halfH = (pt.height * zoom) / 2f + 10f
+                                            abs(tapOffset.x - sx) <= halfW && abs(tapOffset.y - sy) <= halfH
+                                        }
+                                        if (hit?.nodeItem != null) {
+                                            selectedNodeId = hit.nodeItem.id
+                                        }
+                                    },
+                                    onDoubleTap = { tapOffset ->
+                                        val cx = size.width / 2f + panX
+                                        val cy = size.height / 2f + panY
+                                        val hit = layoutResult.nodes.lastOrNull { pt ->
+                                            val sx = cx + pt.x * zoom
+                                            val sy = cy + pt.y * zoom
+                                            val halfW = (pt.width * zoom) / 2f + 10f
+                                            val halfH = (pt.height * zoom) / 2f + 10f
+                                            abs(tapOffset.x - sx) <= halfW && abs(tapOffset.y - sy) <= halfH
+                                        }
+                                        if (hit?.nodeItem != null && hit.childCount > 0) {
+                                            toggleCollapseBranch(hit.nodeItem.id)
+                                        }
                                     }
-                                    if (hit?.nodeItem != null) {
-                                        selectedNodeId = hit.nodeItem.id
-                                    }
-                                }
+                                )
                             }
                     ) {
                         val cx = size.width / 2f + panX
                         val cy = size.height / 2f + panY
 
-                        listOf(95f, 175f, 265f).forEach { r ->
-                            drawCircle(
-                                color = ringColor,
-                                radius = r * zoom,
-                                center = Offset(cx, cy),
-                                style = Stroke(width = 1.5f, pathEffect = dashEffect)
-                            )
-                        }
-
-                        // Hierarchy edges
-                        layoutResult.edges.forEach { edge ->
-                            val edgeColor = if (edge.kind == "relationship") {
-                                relationshipAccent.copy(alpha = 0.85f)
-                            } else {
-                                resolveMindMapPillarColor(edge.colorKey, null, isDarkSurface).copy(alpha = 0.55f)
-                            }
+                        // Subtle architectural drafting dot/line grid
+                        val gridStep = (48f * zoom).coerceAtLeast(24f)
+                        val startGx = ((cx % gridStep) + gridStep) % gridStep
+                        val startGy = ((cy % gridStep) + gridStep) % gridStep
+                        var gx = startGx
+                        while (gx < size.width) {
                             drawLine(
-                                color = edgeColor,
-                                start = Offset(cx + edge.fromX * zoom, cy + edge.fromY * zoom),
-                                end = Offset(cx + edge.toX * zoom, cy + edge.toY * zoom),
-                                strokeWidth = if (edge.kind == "relationship") max(2f, 2.8f * zoom) else max(1.5f, 2.2f * zoom),
-                                pathEffect = if (edge.kind == "relationship") relDashEffect else null
+                                color = gridColor,
+                                start = Offset(gx, 0f),
+                                end = Offset(gx, size.height),
+                                strokeWidth = 0.75f
+                            )
+                            gx += gridStep
+                        }
+                        var gy = startGy
+                        while (gy < size.height) {
+                            drawLine(
+                                color = gridColor,
+                                start = Offset(0f, gy),
+                                end = Offset(size.width, gy),
+                                strokeWidth = 0.75f
+                            )
+                            gy += gridStep
+                        }
+
+                        // 1. Structural Hierarchy Cubic Bézier Splines
+                        layoutResult.edges.filter { it.kind == "hierarchy" }.forEach { edge ->
+                            val sx1 = cx + edge.fromX * zoom
+                            val sy1 = cy + edge.fromY * zoom
+                            val sx2 = cx + edge.toX * zoom
+                            val sy2 = cy + edge.toY * zoom
+                            val baseColor = resolveMindMapPillarColor(edge.colorKey, null, isDarkSurface)
+                            val edgeAlpha = when {
+                                edge.isDimmed -> 0.16f
+                                edge.isHighlighted -> 0.95f
+                                else -> 0.58f
+                            }
+                            curvePath.reset()
+                            curvePath.moveTo(sx1, sy1)
+                            if (viewMode == MindMapViewMode.RADIAL) {
+                                val midY = (sy1 + sy2) / 2f
+                                curvePath.cubicTo(sx1, midY, sx2, midY, sx2, sy2)
+                            } else {
+                                val midX = (sx1 + sx2) / 2f
+                                curvePath.cubicTo(midX, sy1, midX, sy2, sx2, sy2)
+                            }
+                            drawPath(
+                                path = curvePath,
+                                color = baseColor.copy(alpha = edgeAlpha),
+                                style = Stroke(
+                                    width = if (edge.isHighlighted) max(2.4f, 3.2f * zoom) else max(1.4f, 2f * zoom),
+                                    cap = StrokeCap.Round
+                                )
                             )
                         }
 
-                        labelPaint.color = textColorInt
+                        // 2. Integrative Cross-Links (Novak 1990) arched smoothly above cards
+                        layoutResult.edges.filter { it.kind == "relationship" }.forEach { edge ->
+                            val sx1 = cx + edge.fromX * zoom
+                            val sy1 = cy + edge.fromY * zoom
+                            val sx2 = cx + edge.toX * zoom
+                            val sy2 = cy + edge.toY * zoom
+                            val archLift = max(44f * zoom, abs(sx2 - sx1) * 0.24f)
+                            val ctrlY = minOf(sy1, sy2) - archLift
+                            val midX = (sx1 + sx2) / 2f
+                            val linkAlpha = when {
+                                edge.isDimmed -> 0.18f
+                                edge.isHighlighted -> 0.98f
+                                else -> 0.72f
+                            }
+                            curvePath.reset()
+                            curvePath.moveTo(sx1, sy1)
+                            curvePath.cubicTo(sx1, ctrlY, sx2, ctrlY, sx2, sy2)
+                            drawPath(
+                                path = curvePath,
+                                color = relationshipAccent.copy(alpha = linkAlpha),
+                                style = Stroke(
+                                    width = if (edge.isHighlighted) max(2.2f, 2.8f * zoom) else max(1.5f, 2f * zoom),
+                                    pathEffect = relDashEffect,
+                                    cap = StrokeCap.Round
+                                )
+                            )
+                            // Endpoint dot & concise proposition tag
+                            drawCircle(
+                                color = relationshipAccent.copy(alpha = linkAlpha),
+                                radius = max(3f, 4f * zoom),
+                                center = Offset(sx2, sy2)
+                            )
+                            if (edge.isHighlighted || zoom >= 0.78f) {
+                                val approxMidY = 0.25f * sy1 + 0.5f * ctrlY + 0.25f * sy2
+                                val pillLabel = edge.label.take(18)
+                                badgePaint.textSize = (11f * zoom).coerceIn(9f, 15f)
+                                badgePaint.color = if (edge.isHighlighted) onEmberInt else textPrimaryInt
+                                val pillW = badgePaint.measureText(pillLabel) + 18f * zoom
+                                val pillH = 20f * zoom
+                                drawRoundRect(
+                                    color = if (edge.isHighlighted) emberColor else cardBg,
+                                    topLeft = Offset(midX - pillW / 2f, approxMidY - pillH / 2f),
+                                    size = Size(pillW, pillH),
+                                    cornerRadius = CornerRadius(6f * zoom, 6f * zoom)
+                                )
+                                drawRoundRect(
+                                    color = relationshipAccent.copy(alpha = linkAlpha),
+                                    topLeft = Offset(midX - pillW / 2f, approxMidY - pillH / 2f),
+                                    size = Size(pillW, pillH),
+                                    cornerRadius = CornerRadius(6f * zoom, 6f * zoom),
+                                    style = Stroke(width = 1.2f)
+                                )
+                                drawContext.canvas.nativeCanvas.drawText(
+                                    pillLabel,
+                                    midX,
+                                    approxMidY + badgePaint.textSize * 0.35f,
+                                    badgePaint
+                                )
+                            }
+                        }
 
+                        // 3. Crisp Concept Architecture Cards
                         layoutResult.nodes.forEach { pt ->
                             val sx = cx + pt.x * zoom
                             val sy = cy + pt.y * zoom
-                            val r = pt.radius * zoom
+                            val cardW = pt.width * zoom
+                            val cardH = pt.height * zoom
+                            val left = sx - cardW / 2f
+                            val top = sy - cardH / 2f
+                            val corner = (if (pt.kind == "center") 14f else 10f) * zoom
+
                             val isSelected = selectedNodeId == pt.id
-                            val nodeColor = resolveNodeColor(pt)
                             val isArchivedNode = pt.nodeItem?.isArchived == true
+                            val isDoneToday = pt.id in doneTodayIds
+                            val accent = resolveMindMapPillarColor(pt.pillarId, pt.hexColor, isDarkSurface)
+                            val nodeAlpha = when {
+                                pt.isDimmed -> 0.28f
+                                isArchivedNode -> 0.55f
+                                else -> 1f
+                            }
 
-                            drawCircle(
-                                color = when {
-                                    isSelected -> nodeColor.copy(alpha = 0.82f)
-                                    isArchivedNode -> nodeColor.copy(alpha = 0.12f)
-                                    else -> nodeColor.copy(alpha = 0.24f)
-                                },
-                                radius = r,
-                                center = Offset(sx, sy)
+                            // Card surface
+                            val surfaceColor = when {
+                                isSelected -> cardRaisedBg
+                                pt.kind == "center" -> emberColor.copy(alpha = 0.14f)
+                                else -> cardBg
+                            }.copy(alpha = nodeAlpha)
+                            val strokeColor = when {
+                                isSelected -> borderSelected
+                                pt.isMatched -> accent
+                                pt.isOnSelectedPath -> accent.copy(alpha = 0.78f)
+                                else -> borderDefault.copy(alpha = nodeAlpha)
+                            }
+                            drawRoundRect(
+                                color = surfaceColor,
+                                topLeft = Offset(left, top),
+                                size = Size(cardW, cardH),
+                                cornerRadius = CornerRadius(corner, corner)
                             )
-                            drawCircle(
-                                color = if (isSelected) selectionRingColor else nodeColor,
-                                radius = r,
-                                center = Offset(sx, sy),
-                                style = Stroke(width = if (isSelected) 4.5f else 2f)
+                            drawRoundRect(
+                                color = strokeColor,
+                                topLeft = Offset(left, top),
+                                size = Size(cardW, cardH),
+                                cornerRadius = CornerRadius(corner, corner),
+                                style = Stroke(width = if (isSelected || pt.isMatched) 2.4f else 1.1f)
                             )
 
-                            emojiPaint.textSize = (r * 0.85f).coerceIn(14f, 42f)
+                            // Left Pillar Color Spine Indicator inside card
+                            val spineW = (4.5f * zoom).coerceAtLeast(3f)
+                            drawRoundRect(
+                                color = accent.copy(alpha = nodeAlpha),
+                                topLeft = Offset(left + 4f * zoom, top + 6f * zoom),
+                                size = Size(spineW, cardH - 12f * zoom),
+                                cornerRadius = CornerRadius(spineW / 2f, spineW / 2f)
+                            )
+
+                            // Bottom hairline Mastery progress bar (for concept cards)
+                            if (pt.nodeItem != null && pt.kind != "center") {
+                                val mastery = (pt.nodeItem.masteryLevel ?: 3).coerceIn(0, 10) / 10f
+                                val barY = top + cardH - (4.5f * zoom)
+                                val barLeft = left + 12f * zoom
+                                val barMaxW = cardW - 24f * zoom
+                                drawRoundRect(
+                                    color = gridColor,
+                                    topLeft = Offset(barLeft, barY),
+                                    size = Size(barMaxW, max(2f, 2.5f * zoom)),
+                                    cornerRadius = CornerRadius(2f, 2f)
+                                )
+                                if (mastery > 0f) {
+                                    drawRoundRect(
+                                        color = if (isDoneToday) statusPassColor else accent.copy(alpha = nodeAlpha),
+                                        topLeft = Offset(barLeft, barY),
+                                        size = Size(barMaxW * mastery, max(2f, 2.5f * zoom)),
+                                        cornerRadius = CornerRadius(2f, 2f)
+                                    )
+                                }
+                            }
+
+                            // Card Typography (always legible via zoom scaling)
+                            val textStartX = left + 14f * zoom
+                            val titleSize = (if (pt.kind == "pillar" || pt.kind == "center") 14f else 12.8f) * zoom
+                            titlePaint.textSize = titleSize.coerceIn(9.5f, 22f)
+                            titlePaint.color = style.text.copy(alpha = nodeAlpha).toArgb()
+
+                            val maxChars = when {
+                                zoom < 0.65f -> 15
+                                pt.kind == "center" -> 12
+                                else -> 20
+                            }
+                            val titleText = "${pt.emoji} ${pt.label}".let {
+                                if (it.length > maxChars) it.take(maxChars - 1) + "…" else it
+                            }
                             drawContext.canvas.nativeCanvas.drawText(
-                                pt.emoji,
-                                sx,
-                                sy + emojiPaint.textSize * 0.34f,
-                                emojiPaint
+                                titleText,
+                                textStartX,
+                                sy - (3f * zoom),
+                                titlePaint
                             )
 
-                            // Declutter dense outer labels cleanly unless zoomed in or selected
-                            val shouldDrawLabel = pt.depth <= 1 || isSelected || zoom >= 0.78f || layoutResult.nodes.size <= 24
-                            if (shouldDrawLabel) {
-                                labelPaint.textSize = (16f * zoom).coerceIn(12f, 24f)
+                            val metaSize = (10.5f * zoom).coerceIn(8f, 16f)
+                            metaPaint.textSize = metaSize
+                            metaPaint.color = if (isDoneToday) {
+                                statusPassColor.copy(alpha = nodeAlpha).toArgb()
+                            } else {
+                                textSecondaryInt
+                            }
+                            val subText = when {
+                                pt.kind == "center" -> "${rootPillars.size} pillars"
+                                pt.nodeItem == null -> ""
+                                pt.isCollapsed -> "+${pt.hiddenDescendantCount} hidden"
+                                isDoneToday -> "Done · Lv ${pt.nodeItem.masteryLevel ?: 3}"
+                                else -> "${pt.nodeItem.nature} · Lv ${pt.nodeItem.masteryLevel ?: 3}/10"
+                            }
+                            if (subText.isNotEmpty()) {
                                 drawContext.canvas.nativeCanvas.drawText(
-                                    pt.label.take(16),
-                                    sx,
-                                    sy + r + labelPaint.textSize + 4f,
-                                    labelPaint
+                                    subText,
+                                    textStartX,
+                                    sy + (15f * zoom),
+                                    metaPaint
+                                )
+                            }
+
+                            // Collapse / Hidden-descendant indicator badge on right edge
+                            if (pt.childCount > 0 && pt.kind != "center") {
+                                val indicator = if (pt.isCollapsed) "+${pt.hiddenDescendantCount}" else "${pt.childCount}"
+                                badgePaint.textSize = (10f * zoom).coerceIn(8f, 14f)
+                                badgePaint.color = if (pt.isCollapsed) onEmberInt else textPrimaryInt
+                                val bW = max(20f * zoom, badgePaint.measureText(indicator) + 8f * zoom)
+                                val bH = 16f * zoom
+                                val bX = left + cardW - bW - 6f * zoom
+                                val bY = top + 6f * zoom
+                                drawRoundRect(
+                                    color = if (pt.isCollapsed) emberColor else canvasBg,
+                                    topLeft = Offset(bX, bY),
+                                    size = Size(bW, bH),
+                                    cornerRadius = CornerRadius(4f * zoom, 4f * zoom)
+                                )
+                                drawContext.canvas.nativeCanvas.drawText(
+                                    indicator,
+                                    bX + bW / 2f,
+                                    bY + bH / 2f + badgePaint.textSize * 0.34f,
+                                    badgePaint
                                 )
                             }
                         }
                     }
-                }
-            }
 
-            // Accessible Non-Gesture Pan, Zoom & Fit Controls (>= 48.dp touch targets)
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(style.controlCorner),
-                    color = style.surfaceSunken,
-                    border = BorderStroke(1.dp, style.line),
-                    tonalElevation = 0.dp
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(
-                            onClick = { zoom = (zoom - 0.18f).coerceAtLeast(0.42f) },
-                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                        ) {
-                            Icon(CairnIcons.ZoomOut, contentDescription = "Zoom out", modifier = Modifier.size(18.dp), tint = style.text)
-                        }
-                        Text(
-                            text = "${(zoom * 100f).roundToInt()}%",
-                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
-                            fontWeight = FontWeight.SemiBold,
-                            color = style.text,
-                            modifier = Modifier.padding(horizontal = 4.dp)
-                        )
-                        IconButton(
-                            onClick = { zoom = (zoom + 0.18f).coerceAtMost(2.5f) },
-                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                        ) {
-                            Icon(CairnIcons.ZoomIn, contentDescription = "Zoom in", modifier = Modifier.size(18.dp), tint = style.text)
-                        }
-                        IconButton(
-                            onClick = {
-                                val fit = MindMapEngine.computeFitToView(
-                                    points = layoutResult.nodes,
-                                    viewportWidthPx = canvasSizePx.width.toFloat().coerceAtLeast(360f),
-                                    viewportHeightPx = canvasSizePx.height.toFloat().coerceAtLeast(320f)
-                                )
-                                zoom = fit.zoom
-                                panX = fit.panX
-                                panY = fit.panY
-                            },
-                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                        ) {
-                            Icon(CairnIcons.Maximize2, contentDescription = "Fit map to screen", modifier = Modifier.size(18.dp), tint = style.text)
-                        }
-                        if (selectedNodeId != null) {
+                    // Minimal Corner Viewport HUD (48.dp targets, no legacy D-pad)
+                    Surface(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(8.dp),
+                        shape = RoundedCornerShape(style.controlCorner),
+                        color = style.surface.copy(alpha = 0.92f),
+                        border = BorderStroke(1.dp, style.lineStrong),
+                        tonalElevation = 0.dp
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(
+                                onClick = { zoom = (zoom - 0.16f).coerceAtLeast(0.42f) },
+                                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                            ) {
+                                Icon(CairnIcons.ZoomOut, contentDescription = "Zoom out", modifier = Modifier.size(18.dp), tint = style.text)
+                            }
+                            Text(
+                                text = "${(zoom * 100f).roundToInt()}%",
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                                fontWeight = FontWeight.SemiBold,
+                                color = style.text
+                            )
+                            IconButton(
+                                onClick = { zoom = (zoom + 0.16f).coerceAtMost(2.2f) },
+                                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                            ) {
+                                Icon(CairnIcons.ZoomIn, contentDescription = "Zoom in", modifier = Modifier.size(18.dp), tint = style.text)
+                            }
+                            IconButton(
+                                onClick = { fitMapToViewport() },
+                                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                            ) {
+                                Icon(CairnIcons.Maximize2, contentDescription = "Fit concept map", modifier = Modifier.size(18.dp), tint = style.text)
+                            }
                             IconButton(
                                 onClick = {
-                                    val centered = MindMapEngine.computeCenterOnNode(layoutResult.nodes, selectedNodeId!!, zoom)
-                                    if (centered != null) {
-                                        zoom = centered.zoom
-                                        panX = centered.panX
-                                        panY = centered.panY
-                                    }
+                                    zoom = 0.9f
+                                    panX = 0f
+                                    panY = 0f
+                                    collapsedBranchIds = emptyList()
                                 },
                                 modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                             ) {
-                                Icon(CairnIcons.Crosshair, contentDescription = "Center on selected node", modifier = Modifier.size(18.dp), tint = style.emberText)
+                                Icon(CairnIcons.RefreshCw, contentDescription = "Reset viewport", modifier = Modifier.size(18.dp), tint = style.text2)
                             }
-                        }
-                        IconButton(
-                            onClick = { zoom = 1f; panX = 0f; panY = 0f },
-                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                        ) {
-                            Icon(CairnIcons.RefreshCw, contentDescription = "Reset zoom and pan", modifier = Modifier.size(18.dp), tint = style.text)
-                        }
-                    }
-                }
-
-                // Non-gesture directional pan controls
-                Surface(
-                    shape = RoundedCornerShape(style.controlCorner),
-                    color = style.surfaceSunken,
-                    border = BorderStroke(1.dp, style.line),
-                    tonalElevation = 0.dp
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(
-                            onClick = { panX += 56f },
-                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                        ) {
-                            Icon(CairnIcons.ChevronLeft, contentDescription = "Pan left", modifier = Modifier.size(18.dp), tint = style.text)
-                        }
-                        IconButton(
-                            onClick = { panY += 56f },
-                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                        ) {
-                            Icon(CairnIcons.ChevronUp, contentDescription = "Pan up", modifier = Modifier.size(18.dp), tint = style.text)
-                        }
-                        IconButton(
-                            onClick = { panY -= 56f },
-                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                        ) {
-                            Icon(CairnIcons.ChevronDown, contentDescription = "Pan down", modifier = Modifier.size(18.dp), tint = style.text)
-                        }
-                        IconButton(
-                            onClick = { panX -= 56f },
-                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                        ) {
-                            Icon(CairnIcons.ChevronRight, contentDescription = "Pan right", modifier = Modifier.size(18.dp), tint = style.text)
                         }
                     }
                 }
             }
         }
 
-        // Selected Node Inspector Card
+        // Docked Concept Inspector & 1-Tap Life Ecosystem Promoter
         if (selectedNode != null) {
             val isArchivedNode = selectedNode.isArchived == true
+            val isCollapsedNode = selectedNode.id in collapsedSet
+            val isDoneToday = selectedNode.id in doneTodayIds
             val parentBreadcrumb = remember(selectedNode.id, appState.nodes) {
                 MindMapEngine.buildParentBreadcrumb(appState.nodes, selectedNode.id)
             }
@@ -879,15 +1082,16 @@ fun MindMapOrbitalCanvasSection(
             }
 
             CairnSunkenBox(
-                borderColor = style.ember.copy(alpha = 0.5f),
+                borderColor = style.ember.copy(alpha = 0.55f),
                 contentPadding = PaddingValues(14.dp)
             ) {
+                // Header
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
                             text = "${selectedNode.e} ${selectedNode.n}",
                             fontWeight = FontWeight.SemiBold,
@@ -896,38 +1100,168 @@ fun MindMapOrbitalCanvasSection(
                             modifier = Modifier.semantics { heading() }
                         )
                         Text(
-                            text = "$parentBreadcrumb • ${selectedNode.nature} • ${selectedNode.importance} • $directDescendants nested" +
-                                if (isArchivedNode) " • Archived" else "",
+                            text = "$parentBreadcrumb · ${selectedNode.nature} · ${selectedNode.importance} · $directDescendants nested" +
+                                if (isArchivedNode) " · Archived" else "",
                             style = MaterialTheme.typography.labelSmall,
                             color = style.text2
                         )
                     }
-                    if (isArchivedNode) {
-                        CairnSecondaryButton(
-                            onClick = { viewModel.archiveMindMapSubtree(selectedNode.id, archived = false) },
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                        ) {
-                            Icon(CairnIcons.RefreshCw, contentDescription = null, modifier = Modifier.size(15.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Restore", style = MaterialTheme.typography.labelSmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (directDescendants > 0) {
+                            CairnSecondaryButton(
+                                onClick = { toggleCollapseBranch(selectedNode.id) },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                            ) {
+                                Text(if (isCollapsedNode) "Expand ($directDescendants)" else "Collapse", style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                        if (isArchivedNode) {
+                            CairnSecondaryButton(
+                                onClick = { viewModel.archiveMindMapSubtree(selectedNode.id, archived = false) },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                            ) {
+                                Text("Restore", style = MaterialTheme.typography.labelSmall)
+                            }
                         }
                     }
                 }
 
+                // Mastery Stepper + Quick Practice Log
+                if (selectedNode.p != "0" && !isArchivedNode) {
+                    val currentMastery = (selectedNode.masteryLevel ?: 3).coerceIn(0, 10)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                text = "Mastery",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = style.text2
+                            )
+                            IconButton(
+                                onClick = {
+                                    if (currentMastery > 0) {
+                                        viewModel.updateNodeMasteryAndMeta(selectedNode.id, currentMastery - 1)
+                                    }
+                                },
+                                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                            ) {
+                                Icon(CairnIcons.Minus, contentDescription = "Decrease mastery", modifier = Modifier.size(16.dp), tint = style.text)
+                            }
+                            Text(
+                                text = "$currentMastery / 10",
+                                style = MaterialTheme.typography.labelMedium.copy(fontFamily = CairnMonoFamily),
+                                fontWeight = FontWeight.SemiBold,
+                                color = style.text
+                            )
+                            IconButton(
+                                onClick = {
+                                    if (currentMastery < 10) {
+                                        viewModel.updateNodeMasteryAndMeta(selectedNode.id, currentMastery + 1)
+                                    }
+                                },
+                                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                            ) {
+                                Icon(CairnIcons.Plus, contentDescription = "Increase mastery", modifier = Modifier.size(16.dp), tint = style.text)
+                            }
+                        }
+                        CairnSecondaryButton(
+                            onClick = { viewModel.toggleHabit(selectedNode.id) },
+                            isActive = isDoneToday,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                        ) {
+                            Icon(CairnIcons.Check, contentDescription = null, modifier = Modifier.size(15.dp), tint = if (isDoneToday) statusPassColor else style.text)
+                            Spacer(Modifier.width(4.dp))
+                            Text(if (isDoneToday) "Practiced" else "Log Today", style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
+
+                // Concept Context
                 if (!selectedNode.whyLearn.isNullOrBlank()) {
-                    Text("Why: ${selectedNode.whyLearn}", style = MaterialTheme.typography.bodySmall, color = style.text)
+                    Text("Why it matters: ${selectedNode.whyLearn}", style = MaterialTheme.typography.bodySmall, color = style.text)
+                }
+                if (!selectedNode.ifThenAnchor.isNullOrBlank()) {
+                    Text("Cue trigger: ${selectedNode.ifThenAnchor}", style = MaterialTheme.typography.labelSmall, color = statusPassColor)
                 }
                 if (!selectedNode.note.isNullOrBlank()) {
                     Text("Note: ${selectedNode.note}", style = MaterialTheme.typography.bodySmall, color = style.text2)
                 }
-                if (!selectedNode.ifThenAnchor.isNullOrBlank()) {
-                    Text("Anchor: ${selectedNode.ifThenAnchor}", style = MaterialTheme.typography.labelSmall, color = statusPassColor)
-                }
                 if (!selectedNode.targetDeadline.isNullOrBlank()) {
-                    Text("Deadline: ${selectedNode.targetDeadline}", style = MaterialTheme.typography.labelSmall, color = style.danger)
+                    Text("Target date: ${selectedNode.targetDeadline}", style = MaterialTheme.typography.labelSmall, color = style.danger)
                 }
 
-                // Action buttons (>= 48.dp)
+                // 1-Tap Life Ecosystem Promoter
+                if (!isArchivedNode) {
+                    Text(
+                        text = "PROMOTE TO LIFE ECOSYSTEM",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text2
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        CairnSecondaryButton(
+                            onClick = { scheduleConceptNodeId = selectedNode.id },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Icon(CairnIcons.Calendar, contentDescription = null, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Schedule Block", style = MaterialTheme.typography.labelSmall)
+                        }
+                        CairnSecondaryButton(
+                            onClick = {
+                                val createdId = viewModel.quickCaptureFeynmanTopic(
+                                    title = selectedNode.n,
+                                    categoryId = RecallCaptureCategoryId.CONCEPT,
+                                    referenceAnswer = listOfNotNull(selectedNode.whyLearn, selectedNode.note).joinToString(" — "),
+                                    promptQuestion = selectedNode.ifThenAnchor ?: "Explain ${selectedNode.n} clearly from memory."
+                                )
+                                if (createdId != null) {
+                                    viewModel.showToast("Sent '${selectedNode.n}' to Feynman Recall")
+                                }
+                            },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Icon(CairnIcons.Lightbulb, contentDescription = null, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Send to Recall", style = MaterialTheme.typography.labelSmall)
+                        }
+                        CairnSecondaryButton(
+                            onClick = {
+                                viewModel.addCompoundingMetric(
+                                    goalTitle = selectedNode.n,
+                                    unit = "sessions",
+                                    targetValue = 30.0
+                                )
+                            },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Icon(CairnIcons.TrendingUp, contentDescription = null, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Track Compounding", style = MaterialTheme.typography.labelSmall)
+                        }
+                        if (selectedNode.p != "0" && selectedNode.nature != "habit") {
+                            CairnSecondaryButton(
+                                onClick = {
+                                    viewModel.upsertNodeItem(selectedNode.copy(nature = "habit"))
+                                    viewModel.showToast("Promoted '${selectedNode.n}' to Daily Practice")
+                                },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                            ) {
+                                Text("Make Habit", style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+                }
+
+                // Branch Architecture Controls
+                HorizontalDivider(color = style.line)
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -951,6 +1285,14 @@ fun MindMapOrbitalCanvasSection(
                             Text("Add Child", style = MaterialTheme.typography.labelSmall)
                         }
                         CairnSecondaryButton(
+                            onClick = { linkSourceNodeId = selectedNode.id },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Icon(CairnIcons.Link2, contentDescription = null, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Cross-Link", style = MaterialTheme.typography.labelSmall)
+                        }
+                        CairnSecondaryButton(
                             onClick = { moveNodeId = selectedNode.id },
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                         ) {
@@ -959,17 +1301,9 @@ fun MindMapOrbitalCanvasSection(
                             Text("Move", style = MaterialTheme.typography.labelSmall)
                         }
                         CairnSecondaryButton(
-                            onClick = { linkSourceNodeId = selectedNode.id },
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                        ) {
-                            Icon(CairnIcons.Link2, contentDescription = null, modifier = Modifier.size(15.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Link", style = MaterialTheme.typography.labelSmall)
-                        }
-                        CairnSecondaryButton(
                             onClick = {
                                 focusedBranchId = if (focusedBranchId == selectedNode.id) null else selectedNode.id
-                                zoom = 1f
+                                zoom = 0.9f
                                 panX = 0f
                                 panY = 0f
                             },
@@ -977,52 +1311,6 @@ fun MindMapOrbitalCanvasSection(
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                         ) {
                             Text(if (focusedBranchId == selectedNode.id) "Unfocus" else "Focus Branch", style = MaterialTheme.typography.labelSmall)
-                        }
-                        if (selectedNode.p != "0" && selectedNode.nature != "habit") {
-                            CairnSecondaryButton(
-                                onClick = {
-                                    viewModel.upsertNodeItem(selectedNode.copy(nature = "habit"))
-                                    viewModel.showToast("Promoted '${selectedNode.n}' to Daily Practice")
-                                },
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                            ) {
-                                Text("Promote to Practice", style = MaterialTheme.typography.labelSmall)
-                            }
-                        }
-                        CairnSecondaryButton(
-                            onClick = {
-                                val nextSlot = TimeBlockLifecycleEngine.findNextFreeTimeSlot(
-                                    tasks = appState.timeBlocks?.tasks.orEmpty(),
-                                    selectedDate = today,
-                                    durationMinutes = 30,
-                                    todayStr = today,
-                                    nowMinutes = DateTimeUtils.parseTimeMinutes(DateTimeUtils.nowTimeStr())
-                                )
-                                val slotStart = nextSlot?.startTime ?: "09:00"
-                                val slotEnd = DateTimeUtils.calculateEndTime(slotStart, 30)
-                                viewModel.saveTimeBlock(
-                                    TimeBlockTask(
-                                        id = "mm_${selectedNode.id}_${System.currentTimeMillis()}",
-                                        title = "Practice: ${selectedNode.n}",
-                                        category = "learning",
-                                        estimatedDurationMinutes = 30,
-                                        actualDurationMinutes = 30,
-                                        scheduledTime = slotStart,
-                                        plannedEndTime = slotEnd,
-                                        date = today,
-                                        inTimeline = true,
-                                        linkedEntityType = "node",
-                                        linkedEntityId = selectedNode.id
-                                    )
-                                )
-                                viewModel.showToast("Scheduled '${selectedNode.n}' at $slotStart")
-                                onNavigate(SanctuaryRoute.TIME_BLOCK)
-                            },
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                        ) {
-                            Icon(CairnIcons.Calendar, contentDescription = null, modifier = Modifier.size(15.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Schedule on Sky", style = MaterialTheme.typography.labelSmall)
                         }
                     }
                     CairnSecondaryButton(
@@ -1035,29 +1323,7 @@ fun MindMapOrbitalCanvasSection(
                     }
                 }
 
-                // Mastery slider for non-root skills
-                if (selectedNode.p != "0" && !isArchivedNode) {
-                    var masteryDraft by remember(selectedNode.id, selectedNode.masteryLevel) {
-                        mutableFloatStateOf((selectedNode.masteryLevel ?: 5).toFloat())
-                    }
-                    Text(
-                        text = "Mastery Level: ${masteryDraft.roundToInt()} / 10",
-                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
-                        fontWeight = FontWeight.SemiBold,
-                        color = style.text
-                    )
-                    CairnSlider(
-                        value = masteryDraft,
-                        onValueChange = { masteryDraft = it },
-                        onValueChangeFinished = {
-                            viewModel.updateNodeMasteryAndMeta(selectedNode.id, masteryDraft.roundToInt())
-                        },
-                        valueRange = 0f..10f,
-                        steps = 9
-                    )
-                }
-
-                // Relationships section
+                // Concept Cross-Links
                 HorizontalDivider(color = style.line)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1065,7 +1331,7 @@ fun MindMapOrbitalCanvasSection(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "NODE RELATIONSHIPS (${relationships.size})",
+                        text = "CROSS-LINKS (${relationships.size})",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = style.text2,
@@ -1082,7 +1348,7 @@ fun MindMapOrbitalCanvasSection(
                 }
                 if (relationships.isEmpty()) {
                     Text(
-                        text = "No cross-node connections yet. Connect this node to a supporting habit or prerequisite.",
+                        text = "Connect this concept across pillars to map prerequisites and reinforce transfer.",
                         style = MaterialTheme.typography.labelSmall,
                         color = style.text2
                     )
@@ -1108,26 +1374,14 @@ fun MindMapOrbitalCanvasSection(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Row(
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(arrow, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = relationshipAccent)
-                                        Icon(
-                                            imageVector = CairnIcons.forEmojiOrKey(other?.e),
-                                            contentDescription = null,
-                                            tint = style.emberText,
-                                            modifier = Modifier.size(14.dp)
-                                        )
-                                        Text(
-                                            text = other?.n ?: "Unknown",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = style.text,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
+                                    Text(
+                                        text = "$arrow ${other?.e.orEmpty()} ${other?.n ?: "Unknown"}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = style.text,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                     Text(
                                         text = rel.relationLabel,
                                         style = MaterialTheme.typography.labelSmall,
@@ -1145,7 +1399,7 @@ fun MindMapOrbitalCanvasSection(
                                 ) {
                                     Icon(
                                         CairnIcons.Trash2,
-                                        contentDescription = "Remove relationship with ${other?.n ?: "node"}",
+                                        contentDescription = "Remove link with ${other?.n ?: "concept"}",
                                         modifier = Modifier.size(16.dp),
                                         tint = style.danger
                                     )
@@ -1248,7 +1502,7 @@ fun MindMapOrbitalCanvasSection(
         )
     }
 
-    // Dialog 4: Move / Re-parent Node (with cycle guard)
+    // Dialog 4: Move / Reparent
     val resolvedMoveNode = moveNodeId?.let { mid -> appState.nodes.firstOrNull { it.id == mid } }
     if (resolvedMoveNode != null) {
         MoveMindMapNodeDialog(
@@ -1263,7 +1517,7 @@ fun MindMapOrbitalCanvasSection(
         )
     }
 
-    // Dialog 5: Create Relationship
+    // Dialog 5: Cross-Link Relationship
     val resolvedLinkSource = linkSourceNodeId?.let { sid -> appState.nodes.firstOrNull { it.id == sid } }
     if (resolvedLinkSource != null) {
         CreateNodeRelationshipDialog(
@@ -1278,7 +1532,7 @@ fun MindMapOrbitalCanvasSection(
         )
     }
 
-    // Dialog 6: Confirm Archive or Permanent Delete Subtree
+    // Dialog 6: Confirm Archive or Delete Subtree
     val resolvedDeleteNode = confirmDeleteNodeId?.let { did -> appState.nodes.firstOrNull { it.id == did } }
     if (resolvedDeleteNode != null) {
         val descCount = remember(resolvedDeleteNode.id, appState.nodes) {
@@ -1304,7 +1558,7 @@ fun MindMapOrbitalCanvasSection(
         )
     }
 
-    // Dialog 7: Accessible Node Picker
+    // Dialog 7: Accessible Node Finder
     if (showNodePickerDialog) {
         AccessibleMindMapNodePickerDialog(
             nodes = appState.nodes,
@@ -1319,6 +1573,38 @@ fun MindMapOrbitalCanvasSection(
                     panY = centered.panY
                 }
                 showNodePickerDialog = false
+            }
+        )
+    }
+
+    // Dialog 8: Schedule Concept Time Block
+    val resolvedScheduleNode = scheduleConceptNodeId?.let { sid -> appState.nodes.firstOrNull { it.id == sid } }
+    if (resolvedScheduleNode != null) {
+        ScheduleConceptBlockDialog(
+            node = resolvedScheduleNode,
+            todayStr = today,
+            existingTasks = appState.timeBlocks?.tasks.orEmpty(),
+            onDismiss = { scheduleConceptNodeId = null },
+            onSchedule = { startTime, durationMin, category ->
+                val endTime = DateTimeUtils.calculateEndTime(startTime, durationMin)
+                viewModel.saveTimeBlock(
+                    TimeBlockTask(
+                        id = "mm_${resolvedScheduleNode.id}_${System.currentTimeMillis()}",
+                        title = "Practice: ${resolvedScheduleNode.n}",
+                        category = category,
+                        estimatedDurationMinutes = durationMin,
+                        actualDurationMinutes = durationMin,
+                        scheduledTime = startTime,
+                        plannedEndTime = endTime,
+                        date = today,
+                        inTimeline = true,
+                        linkedEntityType = "node",
+                        linkedEntityId = resolvedScheduleNode.id
+                    )
+                )
+                viewModel.showToast("Scheduled '${resolvedScheduleNode.n}' at $startTime")
+                scheduleConceptNodeId = null
+                onNavigate(SanctuaryRoute.TIME_BLOCK)
             }
         )
     }
@@ -1351,7 +1637,7 @@ private fun OutlineMindMapBranchRow(
     val isRoot = node.p == "0"
     val isArchived = node.isArchived == true
     val isDoneToday = node.id in doneTodayIds
-    val indentDp = (branch.depth.coerceAtMost(4) * 10).dp
+    val indentDp = (branch.depth.coerceAtMost(4) * 12).dp
 
     Surface(
         shape = RoundedCornerShape(style.controlCorner),
@@ -1417,9 +1703,9 @@ private fun OutlineMindMapBranchRow(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "${node.nature} • Lv ${node.masteryLevel ?: 5}/10" +
-                            (if (branch.descendantCount > 0) " • ${branch.descendantCount} nested" else "") +
-                            (if (isArchived) " • Archived" else ""),
+                        text = "${node.nature} · Lv ${node.masteryLevel ?: 5}/10" +
+                            (if (branch.descendantCount > 0) " · ${branch.descendantCount} nested" else "") +
+                            (if (isArchived) " · Archived" else ""),
                         style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
                         color = style.text2
                     )
@@ -1511,6 +1797,111 @@ private fun OutlineMindMapBranchRow(
 }
 
 @Composable
+private fun ScheduleConceptBlockDialog(
+    node: NodeItem,
+    todayStr: String,
+    existingTasks: List<TimeBlockTask>,
+    onDismiss: () -> Unit,
+    onSchedule: (startTime: String, durationMinutes: Int, category: String) -> Unit
+) {
+    val style = LocalSanctuaryStyle.current
+    val suggestedSlot = remember(todayStr, existingTasks) {
+        TimeBlockLifecycleEngine.findNextFreeTimeSlot(
+            tasks = existingTasks,
+            selectedDate = todayStr,
+            durationMinutes = 30,
+            todayStr = todayStr,
+            nowMinutes = DateTimeUtils.parseTimeMinutes(DateTimeUtils.nowTimeStr())
+        )?.startTime ?: "09:00"
+    }
+    var startTime by rememberSaveable(node.id) { mutableStateOf(suggestedSlot) }
+    var duration by rememberSaveable(node.id) { mutableIntStateOf(30) }
+    var category by rememberSaveable(node.id) { mutableStateOf("learning") }
+    var timeError by rememberSaveable(node.id) { mutableStateOf<String?>(null) }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(style.cardCorner),
+            color = style.surface,
+            border = BorderStroke(1.dp, style.lineStrong),
+            tonalElevation = 0.dp
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .imePadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "Schedule ${node.e} ${node.n}",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = style.text,
+                    modifier = Modifier.semantics { heading() }
+                )
+                OutlinedTextField(
+                    value = startTime,
+                    onValueChange = {
+                        startTime = it
+                        timeError = null
+                    },
+                    label = { Text("Start time (HH:MM)") },
+                    isError = timeError != null,
+                    singleLine = true,
+                    shape = RoundedCornerShape(style.controlCorner),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (timeError != null) {
+                    Text(timeError!!, style = MaterialTheme.typography.labelSmall, color = style.danger)
+                }
+                Text("Duration", style = MaterialTheme.typography.labelSmall, color = style.text2)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    listOf(15, 30, 45, 60).forEach { mins ->
+                        CairnSelectChip(
+                            label = "${mins}m",
+                            selected = duration == mins,
+                            onClick = { duration = mins },
+                            isEmberHighlight = true
+                        )
+                    }
+                }
+                Text("Focus Category", style = MaterialTheme.typography.labelSmall, color = style.text2)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    listOf("learning" to "Study", "deep_work" to "Deep Work", "health" to "Practice").forEach { (id, label) ->
+                        CairnSelectChip(
+                            label = label,
+                            selected = category == id,
+                            onClick = { category = id },
+                            isEmberHighlight = true
+                        )
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    CairnSecondaryButton(onClick = onDismiss, modifier = Modifier.weight(1f)) {
+                        Text("Cancel", style = MaterialTheme.typography.labelLarge)
+                    }
+                    CairnPrimaryButton(
+                        onClick = {
+                            val clean = startTime.trim()
+                            if (!Regex("""^\d{2}:\d{2}$""").matches(clean)) {
+                                timeError = "Enter time as HH:MM (e.g. 09:30)"
+                            } else {
+                                onSchedule(clean, duration, category)
+                            }
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Schedule", style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun CreateRootPillarDialog(
     onDismiss: () -> Unit,
     onSave: (title: String, emoji: String, colorHex: String, description: String) -> Unit
@@ -1546,7 +1937,7 @@ private fun CreateRootPillarDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "New Mind Map Root Pillar",
+                    text = "New Root Pillar",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = style.text,
@@ -1585,7 +1976,7 @@ private fun CreateRootPillarDialog(
                     shape = RoundedCornerShape(style.controlCorner),
                     modifier = Modifier.fillMaxWidth()
                 )
-                Text("Pillar Accent", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = style.text2)
+                Text("Pillar Color", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = style.text2)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     paletteColors.forEachIndexed { idx, col ->
                         val active = idx == selectedColorIdx
@@ -1694,7 +2085,7 @@ private fun AddMindMapChildDialog(
                             title = it
                             errorMsg = null
                         },
-                        label = { Text("Node Title") },
+                        label = { Text("Concept Title") },
                         isError = errorMsg != null,
                         singleLine = true,
                         shape = RoundedCornerShape(style.controlCorner),
@@ -1733,7 +2124,7 @@ private fun AddMindMapChildDialog(
                 CairnSlider(value = mastery, onValueChange = { mastery = it }, valueRange = 0f..10f, steps = 9)
                 OutlinedTextField(value = whyLearn, onValueChange = { whyLearn = it }, label = { Text("Why this matters (optional)") }, shape = RoundedCornerShape(style.controlCorner), modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = note, onValueChange = { note = it }, label = { Text("Note (optional)") }, shape = RoundedCornerShape(style.controlCorner), modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = anchor, onValueChange = { anchor = it }, label = { Text("If-Then Anchor (optional)") }, shape = RoundedCornerShape(style.controlCorner), modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = anchor, onValueChange = { anchor = it }, label = { Text("If-Then Cue (optional)") }, shape = RoundedCornerShape(style.controlCorner), modifier = Modifier.fillMaxWidth())
 
                 if (parentNode.p == "0") {
                     CairnSecondaryButton(
@@ -1805,7 +2196,7 @@ private fun MoveMindMapNodeDialog(
                     modifier = Modifier.semantics { heading() }
                 )
                 Text(
-                    text = "Choose a new parent branch. Circular parent loops are automatically prevented, and your XP history stays intact.",
+                    text = "Choose a new parent branch. Your XP history stays intact and circular moves are blocked.",
                     style = MaterialTheme.typography.bodySmall,
                     color = style.text2
                 )
@@ -1822,7 +2213,7 @@ private fun MoveMindMapNodeDialog(
                         onClick = { onMove("0") },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Promote to Top-Level Pillar", style = MaterialTheme.typography.labelMedium)
+                        Text("Promote to Root Pillar", style = MaterialTheme.typography.labelMedium)
                     }
                 }
                 if (filteredTargets.isEmpty()) {
@@ -1901,7 +2292,7 @@ private fun CreateNodeRelationshipDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "Connect From ${sourceNode.e} ${sourceNode.n}",
+                    text = "Cross-Link From ${sourceNode.e} ${sourceNode.n}",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = style.text,
@@ -1928,7 +2319,7 @@ private fun CreateNodeRelationshipDialog(
                 OutlinedTextField(
                     value = targetSearch,
                     onValueChange = { targetSearch = it },
-                    label = { Text("Search target node...") },
+                    label = { Text("Search target concept...") },
                     singleLine = true,
                     shape = RoundedCornerShape(style.controlCorner),
                     modifier = Modifier.fillMaxWidth()
@@ -2005,9 +2396,9 @@ private fun ConfirmDeleteMindMapNodeDialog(
                 )
                 Text(
                     text = if (descendantCount > 0) {
-                        "This branch has $descendantCount nested child node(s). Archive keeps all XP history intact and can be restored anytime; Delete removes the nodes and links (with Undo)."
+                        "This branch contains $descendantCount nested node(s). Archive preserves XP history cleanly; Delete removes the branch (with Undo)."
                     } else {
-                        "Archive hides this node safely while keeping XP logs; Delete removes it from your Mind Map (with Undo)."
+                        "Archive preserves XP logs; Delete removes the node and its cross-links (with Undo)."
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = style.text2
@@ -2072,7 +2463,7 @@ private fun AccessibleMindMapNodePickerDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "Select Mind Map Node",
+                    text = "Find Concept Node",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = style.text,
@@ -2087,7 +2478,7 @@ private fun AccessibleMindMapNodePickerDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
                 if (matching.isEmpty()) {
-                    Text("No nodes match \"$query\".", style = MaterialTheme.typography.bodySmall, color = style.text2)
+                    Text("No concepts match \"$query\".", style = MaterialTheme.typography.bodySmall, color = style.text2)
                 } else {
                     matching.take(50).forEach { item ->
                         Surface(
@@ -2175,7 +2566,7 @@ fun SkillMetadataDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "${node.e} ${node.n} — Edit Node",
+                    text = "${node.e} ${node.n} — Edit Concept",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = style.text,
@@ -2236,10 +2627,10 @@ fun SkillMetadataDialog(
                     color = style.text
                 )
                 CairnSlider(value = mastery, onValueChange = { mastery = it }, valueRange = 0f..10f, steps = 9)
-                OutlinedTextField(value = deadline, onValueChange = { deadline = it }, label = { Text("Target Deadline YYYY-MM-DD") }, singleLine = true, shape = RoundedCornerShape(style.controlCorner), modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = whyLearn, onValueChange = { whyLearn = it }, label = { Text("Why Learn") }, shape = RoundedCornerShape(style.controlCorner), modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = deadline, onValueChange = { deadline = it }, label = { Text("Target Date YYYY-MM-DD") }, singleLine = true, shape = RoundedCornerShape(style.controlCorner), modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = whyLearn, onValueChange = { whyLearn = it }, label = { Text("Why It Matters") }, shape = RoundedCornerShape(style.controlCorner), modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = lifeBenefits, onValueChange = { lifeBenefits = it }, label = { Text("Life Benefits") }, shape = RoundedCornerShape(style.controlCorner), modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = anchor, onValueChange = { anchor = it }, label = { Text("If-Then Anchor Cue") }, shape = RoundedCornerShape(style.controlCorner), modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = anchor, onValueChange = { anchor = it }, label = { Text("If-Then Cue") }, shape = RoundedCornerShape(style.controlCorner), modifier = Modifier.fillMaxWidth())
 
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                     CairnSecondaryButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Cancel", style = MaterialTheme.typography.labelLarge) }

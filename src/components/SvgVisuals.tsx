@@ -4,7 +4,6 @@ import type {
   CircadianPhaseId,
   CompoundingMetric,
   EventRecord,
-  NodeItem,
   SkyHorizonBand,
   TimeBlockTask,
   TransformationDomain,
@@ -120,8 +119,17 @@ export const SolarDialSvg: React.FC<{
               stroke={color}
               strokeWidth={isSel ? 13 : 10}
               strokeLinecap="round"
-              className="cursor-pointer transition-all hover:opacity-85"
+              role="button"
+              tabIndex={0}
+              aria-label={`${blk.scheduledTime} ${blk.title} (${blk.estimatedDurationMinutes} minutes)`}
+              className="cursor-pointer transition-all hover:opacity-85 focus:outline-none"
               onClick={() => onSelectBlock?.(blk)}
+              onKeyDown={(ev) => {
+                if (ev.key === 'Enter' || ev.key === ' ') {
+                  ev.preventDefault();
+                  onSelectBlock?.(blk);
+                }
+              }}
             >
               <title>{`${blk.scheduledTime} · ${blk.title} (${blk.estimatedDurationMinutes}m)`}</title>
             </path>
@@ -181,151 +189,33 @@ export const SolarDialSvg: React.FC<{
   );
 };
 
-export const MindMapGraphSvg: React.FC<{
-  nodes: NodeItem[];
-  selectedNodeId: string | null;
-  onSelectNode: (id: string) => void;
-}> = ({ nodes, selectedNodeId, onSelectNode }) => {
-  const pillars = nodes.filter((n) => n.nature === 'pillar' && !n.archived);
-  const cx = 180;
-  const cy = 150;
-  const pillarR = 74;
-  const childR = 128;
-
-  const placedPillars = pillars.map((p, idx) => {
-    const angle = (Math.PI * 2 * idx) / Math.max(1, pillars.length) - Math.PI / 2;
-    return {
-      node: p,
-      angle,
-      x: cx + Math.cos(angle) * pillarR,
-      y: cy + Math.sin(angle) * pillarR,
-    };
-  });
-
-  const childPlacements: Array<{ node: NodeItem; x: number; y: number; px: number; py: number }> = [];
-  placedPillars.forEach((pp) => {
-    const kids = nodes.filter((n) => n.p === pp.node.id && !n.archived);
-    const spread = Math.min(0.65, kids.length * 0.28);
-    kids.forEach((kid, kIdx) => {
-      const offset = kids.length <= 1 ? 0 : -spread / 2 + (kIdx / (kids.length - 1)) * spread;
-      const a = pp.angle + offset;
-      childPlacements.push({
-        node: kid,
-        x: cx + Math.cos(a) * childR,
-        y: cy + Math.sin(a) * childR,
-        px: pp.x,
-        py: pp.y,
-      });
-    });
-  });
-
-  return (
-    <svg
-      viewBox="0 0 360 300"
-      className="h-64 w-full select-none rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)]"
-      role="img"
-      aria-label="Interactive Mind Map graph"
-    >
-      {/* Links from Center -> Pillars */}
-      {placedPillars.map((pp) => (
-        <line
-          key={`l_root_${pp.node.id}`}
-          x1={cx}
-          y1={cy}
-          x2={pp.x}
-          y2={pp.y}
-          stroke="var(--line-strong)"
-          strokeWidth={1.6}
-        />
-      ))}
-
-      {/* Links from Pillars -> Children */}
-      {childPlacements.map((cp) => (
-        <line
-          key={`l_${cp.node.id}`}
-          x1={cp.px}
-          y1={cp.py}
-          x2={cp.x}
-          y2={cp.y}
-          stroke={selectedNodeId === cp.node.id ? 'var(--ember)' : 'var(--line-strong)'}
-          strokeWidth={selectedNodeId === cp.node.id ? 2 : 1.2}
-          strokeDasharray={cp.node.nature === 'skill' ? '3 2' : undefined}
-        />
-      ))}
-
-      {/* Center Core Node */}
-      <g>
-        <circle cx={cx} cy={cy} r={22} fill="var(--primary)" />
-        <text x={cx} y={cy + 3} textAnchor="middle" fill="var(--on-primary)" fontSize="10" fontWeight="700">
-          Cairn
-        </text>
-      </g>
-
-      {/* Pillar Nodes */}
-      {placedPillars.map((pp) => {
-        const active = selectedNodeId === pp.node.id;
-        return (
-          <g key={pp.node.id} className="cursor-pointer" onClick={() => onSelectNode(pp.node.id)}>
-            <circle
-              cx={pp.x}
-              cy={pp.y}
-              r={active ? 19 : 17}
-              fill={active ? 'var(--ember-soft)' : 'var(--surface)'}
-              stroke={active ? 'var(--ember)' : 'var(--line-strong)'}
-              strokeWidth={active ? 2.2 : 1.3}
-            />
-            <text x={pp.x} y={pp.y + 3} textAnchor="middle" fontSize="12">
-              {pp.node.e}
-            </text>
-            <text
-              x={pp.x}
-              y={pp.y + 27}
-              textAnchor="middle"
-              fill={active ? 'var(--ember-text)' : 'var(--text)'}
-              fontSize="9"
-              fontWeight="600"
-            >
-              {pp.node.n.split(' ')[0]}
-            </text>
-          </g>
-        );
-      })}
-
-      {/* Child Habit & Skill Nodes */}
-      {childPlacements.map((cp) => {
-        const active = selectedNodeId === cp.node.id;
-        return (
-          <g key={cp.node.id} className="cursor-pointer" onClick={() => onSelectNode(cp.node.id)}>
-            <circle
-              cx={cp.x}
-              cy={cp.y}
-              r={active ? 14 : 11.5}
-              fill={active ? 'var(--ember)' : cp.node.nature === 'habit' ? 'var(--surface)' : 'var(--surface-raised)'}
-              stroke={active ? 'var(--ember)' : cp.node.nature === 'habit' ? 'var(--ok)' : 'var(--primary)'}
-              strokeWidth={active ? 2 : 1.3}
-            />
-            <text x={cp.x} y={cp.y + 3.5} textAnchor="middle" fontSize="10">
-              {cp.node.e}
-            </text>
-          </g>
-        );
-      })}
-    </svg>
-  );
-};
-
 export const UrgeWaveCanvas: React.FC<{
   secondsLeft: number;
   running: boolean;
 }> = ({ secondsLeft, running }) => {
   const [phase, setPhase] = useState(0);
+  const [reducedMotion, setReducedMotion] = useState(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      : false
+  );
 
   useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const sync = () => setReducedMotion(mq.matches);
+    sync();
+    mq.addEventListener?.('change', sync);
+    return () => mq.removeEventListener?.('change', sync);
+  }, []);
+
+  useEffect(() => {
+    if (!running || reducedMotion) return;
     const id = setInterval(() => {
-      setPhase((p) => p + (running ? 0.16 : 0.06));
+      setPhase((p) => p + 0.16);
     }, 50);
     return () => clearInterval(id);
-  }, [running]);
+  }, [running, reducedMotion]);
 
   const progress = (600 - secondsLeft) / 600;
   const amp = 16 * (0.7 + Math.sin(progress * Math.PI) * 0.65);
@@ -441,8 +331,17 @@ export const LifeWheelRadar: React.FC<{
         return (
           <g
             key={d.id}
-            className="cursor-pointer"
+            role="button"
+            tabIndex={0}
+            aria-label={`${d.name}: ${d.baseline.currentScore} of ${d.baseline.targetScore}`}
+            className="cursor-pointer focus:outline-none"
             onClick={() => onSelectDomain?.(d.id)}
+            onKeyDown={(ev) => {
+              if (ev.key === 'Enter' || ev.key === ' ') {
+                ev.preventDefault();
+                onSelectDomain?.(d.id);
+              }
+            }}
           >
             <circle
               cx={cur.x}
@@ -518,7 +417,7 @@ export const CompoundingCurveChart: React.FC<{ metric: CompoundingMetric }> = ({
       <path d={areaD} fill="var(--ember)" fillOpacity={0.14} />
       <path d={pathD} fill="none" stroke="var(--ember)" strokeWidth={2.2} strokeLinecap="round" />
       {coords.map((c, idx) => (
-        <circle key={idx} cx={c.x} cy={c.y} r={2.8} fill="var(--ember)" />
+        <circle key={`${c.date}_${idx}`} cx={c.x} cy={c.y} r={2.8} fill="var(--ember)" />
       ))}
     </svg>
   );

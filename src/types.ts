@@ -21,8 +21,8 @@ export type SanctuaryRouteId =
   | 'plugin_detail';
 
 export type GrowthHubId =
-  | 'domains'
   | 'systems'
+  | 'domains'
   | 'things_learned'
   | 'roadmap'
   | 'mindmap'
@@ -45,14 +45,25 @@ export type BlockStatus = 'planned' | 'inProgress' | 'paused' | 'completed' | 's
 export interface NodeItem {
   id: string;
   n: string; // name
-  e: string; // emoji or short icon marker
-  p: string; // parent id ('0'=root, 'body','mind','work','learn','rest','care' or nested parent node id)
+  e: string; // emoji or short marker
+  p: string; // parent id ('0' = root pillar, or parent node id)
   g: number; // daily goal count
-  nature: 'pillar' | 'habit' | 'skill';
+  nature: 'pillar' | 'habit' | 'skill' | 'technique' | 'concept' | 'course';
   masteryStage?: 'novice' | 'practitioner' | 'adept';
+  masteryLevel?: number; // 0..10
+  importance?: 'critical' | 'high' | 'medium' | 'low';
+  routineTime?: 'morning' | 'afternoon' | 'evening' | 'anytime';
   anchorCue?: string;
+  ifThenAnchor?: string;
+  whyLearn?: string;
+  lifeBenefits?: string;
+  note?: string;
+  targetDeadline?: string;
+  color?: string;
+  order?: number;
   isEssentialMvd?: boolean;
   archived?: boolean;
+  isArchived?: boolean;
 }
 
 export interface EventRecord {
@@ -70,6 +81,11 @@ export interface HabitStackLink {
   cueTime?: string;
   domainId?: string;
   createdAt: number;
+  // Mind Map integrative cross-link fields (synced with Native)
+  triggerHabitId?: string;
+  followUpHabitId?: string;
+  promptMessage?: string;
+  momentumBonusXp?: number;
 }
 
 export interface CircadianConfig {
@@ -101,6 +117,21 @@ export interface SkyHorizonBand {
   scienceCue: string;
 }
 
+export type BlockLinkedEntityType =
+  | 'habit'
+  | 'domain'
+  | 'cycle'
+  | 'target'
+  | 'exploration'
+  | 'system'
+  | 'recall'
+  | 'roadmap'
+  | 'reading'
+  | 'workout'
+  | 'relationship'
+  | 'virtue'
+  | 'node';
+
 export interface TimeBlockTask {
   id: string;
   title: string;
@@ -125,8 +156,9 @@ export interface TimeBlockTask {
   woopPlan?: string;
   notes?: string;
   outcome?: 'completed' | 'partly_done' | 'interrupted';
-  linkedEntityType?: 'habit' | 'domain' | 'cycle' | 'target' | 'exploration' | 'system' | 'recall' | 'roadmap';
+  linkedEntityType?: BlockLinkedEntityType;
   linkedEntityId?: string;
+  linkedSystemId?: string;
   reminderEnabled?: boolean;
   updatedAt?: number;
 }
@@ -177,9 +209,11 @@ export interface DomainBaseline {
 }
 
 export interface TransformationDomain {
-  id: string;
+  id: string; // canonical `domain_${key}`
   key: string;
   name: string;
+  icon: string;
+  accentHex: string;
   category: 'vitality' | 'competence' | 'relatedness';
   vision: string;
   desiredOutcome: string;
@@ -232,6 +266,7 @@ export interface ExplorationItem {
   priority: 'low' | 'medium' | 'high';
   estimatedMinutes: number;
   researchQuestions: { id: string; question: string; answer: string; resolved: boolean }[];
+  subtasks?: { id: string; title: string; done: boolean }[];
   microPilotStartDate?: string;
   linkedBlockId?: string;
   linkedGoalId?: string;
@@ -250,6 +285,7 @@ export interface MeasurableTarget {
   unit: string;
   currentValue: number;
   targetValue: number;
+  direction?: 'increase' | 'decrease'; // support reduction ceilings cleanly
   status: 'active' | 'completed';
   milestones: TargetMilestone[];
 }
@@ -268,6 +304,14 @@ export interface RoadmapGoal {
   why: string;
   status: 'active' | 'paused' | 'completed';
   milestones: RoadmapMilestone[];
+  notes?: { id: string; date: string; text: string }[];
+}
+
+export interface BookChapter {
+  id: string;
+  title: string;
+  summary: string;
+  read: boolean;
 }
 
 export interface BookResource {
@@ -279,16 +323,92 @@ export interface BookResource {
   domainKey: string;
   status: 'reading' | 'queued' | 'finished';
   keyTakeaway: string;
+  chapters: BookChapter[];
+  favorite?: boolean;
+  quotes?: string[];
+  userNotes?: string;
+}
+
+export interface VideoCourseItem {
+  id: string;
+  title: string;
+  instructor: string;
+  platform: string;
+  durationSeconds: number;
+  watchedSeconds: number;
+  completed: boolean;
+  favorite?: boolean;
+  userNotes?: string;
+  domainKey: string;
+}
+
+export interface ExercisePersonalBest {
+  maxReps?: number;
+  maxWeightKg?: number;
+  bestVolumeKg?: number;
+  lastPerformedDate?: string;
 }
 
 export interface CalisthenicsExercise {
   id: string;
   name: string;
   pattern: 'push' | 'pull' | 'legs' | 'core' | 'mobility';
+  equipment: string;
   currentLevel: number;
   targetReps: string;
+  defaultSets: number;
+  defaultReps: number;
+  defaultWeightKg?: number;
+  defaultRestSeconds: number;
+  formCues: string[];
   sessionsCompleted: number;
   lastLoggedDate?: string;
+  personalBest?: ExercisePersonalBest;
+}
+
+export interface WorkoutSetLog {
+  setNumber: number;
+  reps: number;
+  weightKg: number;
+  rpe?: number;
+  isCompleted: boolean;
+}
+
+export interface WorkoutExerciseLog {
+  exerciseId: string;
+  exerciseName: string;
+  pattern: CalisthenicsExercise['pattern'];
+  sets: WorkoutSetLog[];
+}
+
+export interface WorkoutRoutineTemplate {
+  id: string;
+  name: string;
+  description: string;
+  movementPatterns: CalisthenicsExercise['pattern'][];
+  estimatedMinutes: number;
+  exercises: {
+    exerciseId: string;
+    sets: number;
+    targetReps: number;
+    targetWeightKg?: number;
+    restSeconds: number;
+  }[];
+}
+
+export interface WorkoutSessionRecord {
+  id: string;
+  date: string;
+  timestamp: number;
+  routineName: string;
+  routineId?: string;
+  durationMinutes: number;
+  totalVolumeReps: number;
+  totalVolumeKg: number;
+  overallRpe: number;
+  exercises: WorkoutExerciseLog[];
+  newPersonalBests: string[];
+  notes?: string;
 }
 
 export interface ScreenTimeSession {
@@ -296,6 +416,7 @@ export interface ScreenTimeSession {
   date: string;
   appCategory: string;
   minutes: number;
+  dailyCeilingMinutes?: number;
   intentional: boolean;
 }
 
@@ -305,7 +426,17 @@ export interface RelationshipContact {
   circle: 'family' | 'close_friend' | 'mentor' | 'community';
   cadenceDays: number;
   lastContactDate: string;
+  preferredChannel?: 'call' | 'message' | 'in_person';
   note: string;
+  totalCheckIns?: number;
+}
+
+export interface GoodDeedRecord {
+  id: string;
+  date: string;
+  title: string;
+  recipient: string;
+  notes?: string;
 }
 
 export interface LearnedItem {
@@ -315,25 +446,62 @@ export interface LearnedItem {
   prompt: string;
   answer: string;
   pillarId: string;
+  category?: string;
+  sourceType?: 'concept' | 'bias' | 'communication' | 'selfhelp' | 'reading' | 'video' | 'experience';
   easeFactor: number;
   intervalDays: number;
   repetitions: number;
   nextReviewDate: string;
+  teachBackNote?: string;
+}
+
+export interface FeynmanAttempt {
+  id: string;
+  topicId: string;
+  topicTitle: string;
+  modeId: string;
+  explanationText: string;
+  confidence1to5: number;
+  difficulty: 'hard' | 'fuzzy' | 'good' | 'easy';
+  missingPieceNote: string;
+  date: string;
+  nextReviewDate: string;
+  timestamp: number;
+}
+
+export interface SystemReviewRecord {
+  date: string;
+  effectiveness1to5: number;
+  note: string;
 }
 
 export interface LifeSystem {
   id: string;
   name: string;
+  icon: string;
   domainKey: string;
   cadence: 'daily' | 'weekdays' | 'weekly';
   anchorCue: string;
+  purpose: string;
   minimumAction: string;
   standardAction: string;
   stretchAction: string;
   recoveryFallback: string;
+  lowEnergyPlan?: string;
+  badMoodPlan?: string;
+  timePressurePlan?: string;
+  travelFallback?: string;
+  interruptionPlan?: string;
+  status: 'active' | 'paused' | 'archived';
+  pausedReason?: string;
+  pausedNote?: string;
+  linkedHabitIds?: string[];
+  linkedTargetIds?: string[];
   lastLoggedDate?: string;
   lastLoggedLevel?: BlockScopeVariant;
   streakDays: number;
+  missCountWeek?: number;
+  reviewLogs?: SystemReviewRecord[];
 }
 
 export interface VirtueRecord {
@@ -349,7 +517,9 @@ export interface JournalEntry {
   type: 'daily_reflection' | 'cbt_reframe' | 'stoic_evening' | 'gratitude';
   t: string;
   tags: string[];
+  emotionLabels?: string[];
   linkedEntityLabels: string[];
+  folder?: 'active' | 'archived' | 'trash';
   timestamp: number;
 }
 
@@ -364,6 +534,17 @@ export interface UrgeRecord {
   timestamp: number;
 }
 
+export interface AntiGoalItem {
+  id: string;
+  name: string;
+  category: 'digital' | 'nutrition' | 'sleep' | 'spend' | 'focus';
+  triggerCue: string;
+  replacementAction: string;
+  cleanStreakDays: number;
+  lastCleanDate: string;
+  slipsToday: number;
+}
+
 export interface ReminderItem {
   id: string;
   title: string;
@@ -372,6 +553,23 @@ export interface ReminderItem {
   enabled: boolean;
   hardAlarm: boolean;
   category: string;
+  intervalDays?: number;
+  deliveryMode?: 'normal' | 'hard' | 'gentle';
+  snoozeMinutes?: number;
+}
+
+export interface QuietHoursConfig {
+  enabled: boolean;
+  startTime: string;
+  endTime: string;
+  channels: {
+    routines: boolean;
+    targets: boolean;
+    relationships: boolean;
+    screenCurfew: boolean;
+    caffeineCutoff: boolean;
+    learning: boolean;
+  };
 }
 
 export interface OfflinePluginItem {
@@ -384,10 +582,85 @@ export interface OfflinePluginItem {
   runsCount: number;
 }
 
+export interface RewardStoreItem {
+  id: string;
+  title: string;
+  description: string;
+  costCoins: number;
+  category: 'treat' | 'leisure' | 'rest_shield' | 'custom';
+  isShield?: boolean;
+  cooldownHours: number;
+  lastRedeemedAt?: number;
+}
+
+export interface RewardRedemptionEntry {
+  id: string;
+  rewardId: string;
+  rewardTitle: string;
+  costCoins: number;
+  date: string;
+  timestamp: number;
+}
+
+export interface WeeklyQuestItem {
+  id: string;
+  title: string;
+  description: string;
+  category: 'vitality' | 'focus' | 'learning' | 'resilience';
+  targetCount: number;
+  currentProgress: number;
+  rewardCoins: number;
+  rewardXp: number;
+  isCompleted: boolean;
+  isClaimed: boolean;
+  weekStartDate: string;
+}
+
+export interface HabitContract {
+  id: string;
+  targetHabitId: string;
+  targetHabitName: string;
+  stakedCoins: number;
+  startDate: string;
+  targetDays: number;
+  status: 'active' | 'won' | 'forfeited';
+  multiplierReward: number;
+  completedDates: string[];
+  protectedDates: string[];
+}
+
+export interface DailyXpPaceDay {
+  dateStr: string;
+  rawXpEarned: number;
+  awardedXp: number;
+  coinsEarned: number;
+  actionCounts: Record<string, number>;
+}
+
+export interface EcosystemRippleEvent {
+  id: string;
+  dateStr: string;
+  timestampMs: number;
+  sourceHub: string;
+  actionTitle: string;
+  summary: string;
+  affectedHubs: string[];
+  xpDelta: number;
+  coinsDelta: number;
+  isUndone: boolean;
+}
+
 export interface ThemePersonalization {
   presetId: ThemePresetId;
   density: LayoutDensityId;
   isDarkMode: boolean;
+}
+
+export interface MorningRoutinePlayerConfig {
+  id: string;
+  name: string;
+  lastCompletedDate?: string;
+  steps: { id: string; name: string; durationSeconds: number; linkedHabitId?: string }[];
 }
 
 export interface AppState {
@@ -396,9 +669,13 @@ export interface AppState {
   coreStatement: string;
   sprintTitle: string;
   coins: number;
+  restDayShields: number;
+  dailyXpSoftCap: number;
+  dailyXpHardCap: number;
   lowEnergyMode: boolean;
   mvdModeEnabled: boolean;
   pinLockEnabled: boolean;
+  lockReviews?: boolean;
   circadianConfig: CircadianConfig;
   themePersonalization: ThemePersonalization;
   nodes: NodeItem[];
@@ -415,15 +692,29 @@ export interface AppState {
   measurableTargets: MeasurableTarget[];
   roadmapGoals: RoadmapGoal[];
   bookResources: BookResource[];
+  videoResources: VideoCourseItem[];
   calisthenicsExercises: CalisthenicsExercise[];
+  workoutTemplates: WorkoutRoutineTemplate[];
+  workoutSessions: WorkoutSessionRecord[];
   screenTimeSessions: ScreenTimeSession[];
   relationshipContacts: RelationshipContact[];
+  goodDeeds: GoodDeedRecord[];
   learnedItems: LearnedItem[];
+  feynmanAttempts: FeynmanAttempt[];
   systems: LifeSystem[];
   virtueRecords: VirtueRecord[];
   jr: JournalEntry[];
   urges: UrgeRecord[];
+  antiGoals: AntiGoalItem[];
   reminders: ReminderItem[];
+  quietHours: QuietHoursConfig;
   plugins: OfflinePluginItem[];
+  rewardCatalog: RewardStoreItem[];
+  rewardHistory: RewardRedemptionEntry[];
+  weeklyQuests: WeeklyQuestItem[];
+  habitContracts: HabitContract[];
+  xpLimiterLedger: Record<string, DailyXpPaceDay>;
+  ecosystemFeed: EcosystemRippleEvent[];
+  morningRoutine: MorningRoutinePlayerConfig;
   dayNotes: Record<string, string>;
 }

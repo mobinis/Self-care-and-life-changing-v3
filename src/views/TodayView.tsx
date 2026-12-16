@@ -5,6 +5,7 @@ import {
   Calendar,
   Check,
   Clock,
+  Coins,
   Flame,
   Pause,
   Play,
@@ -12,9 +13,11 @@ import {
   Shield,
   SlidersHorizontal,
   Sparkles,
+  Sunrise,
   Wind,
 } from 'lucide-react';
 import { bandCssColor } from '../components/SvgVisuals';
+import { computeDailyPaceStatus } from '../engines/gamificationEngine';
 import {
   calculateEndTime,
   computeCircadianFitPct,
@@ -31,7 +34,8 @@ import type { GrowthHubId, SanctuaryRouteId, TimeBlockTask, TimeBlockingModeId }
 export const TodayView: React.FC<{
   onNavigate: (route: SanctuaryRouteId, hub?: GrowthHubId, tbMode?: TimeBlockingModeId) => void;
   onOpenBreathPacer: () => void;
-}> = ({ onNavigate, onOpenBreathPacer }) => {
+  onOpenRewardStore: () => void;
+}> = ({ onNavigate, onOpenBreathPacer, onOpenRewardStore }) => {
   const {
     state,
     toggleMvdMode,
@@ -48,6 +52,8 @@ export const TodayView: React.FC<{
     logLifeSystemAction,
     toggleFutureHorizonPlan,
     runOfflinePlugin,
+    completeMorningRoutine,
+    logAntiGoalCleanDay,
     showToast,
   } = useAppStore();
 
@@ -221,8 +227,12 @@ export const TodayView: React.FC<{
     showToast(`Adjusted '${blk.title}' to a gentle 15m start at ${nextStart}`);
   };
 
+  const pace = useMemo(() => computeDailyPaceStatus(state, today), [state, today]);
+  const pacePct = Math.min(100, Math.round((pace.awardedXpToday / Math.max(1, pace.hardCap)) * 100));
+  const morningDoneToday = state.morningRoutine?.lastCompletedDate === today;
+
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       {/* 1. MVD / Low-Energy Banner */}
       {isLowEnergy && (
         <section className="cairn-card flex items-center justify-between gap-3 border-[var(--ember)]/40 bg-[var(--ember-soft)]">
@@ -243,83 +253,77 @@ export const TodayView: React.FC<{
         </section>
       )}
 
-      {/* 2. Greeting & Summary Command Card (no duplicate timer strip) */}
-      <section className="cairn-card space-y-2.5">
-        <div className="flex items-start justify-between gap-3">
+      {/* 2. Greeting & Summary Command Card + Daily XP Pace Strip */}
+      <section className="cairn-card space-y-3">
+        <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 space-y-1">
             <div className="flex items-center gap-1.5 text-[var(--ember-text)]">
               <Calendar className="h-3.5 w-3.5" />
               <span className="text-xs font-semibold">{dateFmt}</span>
+              <span aria-hidden="true">·</span>
+              <span className="text-xs text-[var(--text-2)]">
+                {greeting} · Lv.{prog.level} {prog.rankTitle}
+              </span>
             </div>
-            <p className="text-[11px] text-[var(--text-2)]">
-              {greeting} · Lv.{prog.level} {prog.rankTitle}
-            </p>
             <h2 className="font-display text-lg font-semibold leading-snug text-[var(--text)]">
               {stateHeadline}
             </h2>
             <p className="text-xs text-[var(--text-2)]">{stateSubcopy}</p>
           </div>
 
-          <div className="flex shrink-0 flex-col items-end gap-1.5">
-            <div className="cairn-sunken flex items-center gap-1.5 px-2.5 py-1.5">
+          <div className="flex shrink-0 items-center gap-2">
+            <div className="cairn-sunken flex items-center gap-1.5 px-3 py-1.5">
               <Flame className="h-4 w-4 text-[var(--ember)]" />
               <span className="font-mono-num text-xs font-bold text-[var(--ember-text)]">{streakDays}d</span>
             </div>
-            <span className="font-mono-num text-[10px] font-semibold text-[var(--text-3)]">
-              {prog.totalXp} XP
-            </span>
+            <button
+              type="button"
+              onClick={onOpenRewardStore}
+              className="cairn-sunken flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[var(--text)] hover:border-[var(--ember)]"
+            >
+              <Coins className="h-3.5 w-3.5 text-[var(--ember)]" />
+              <span className="font-mono-num">{state.coins}</span>
+              <span className="text-[var(--text-3)]">· Rewards</span>
+            </button>
           </div>
+        </div>
+
+        {/* Daily XP Pace Limiter Bar */}
+        <div className="flex flex-wrap items-center gap-3 border-t border-[var(--line)] pt-2.5 text-xs">
+          <span className="font-semibold text-[var(--text-2)]">{pace.tierLabel}</span>
+          <div className="h-1.5 min-w-[120px] flex-1 overflow-hidden rounded-full bg-[var(--surface-sunken)]">
+            <div className="h-full bg-[var(--ember)]" style={{ width: `${pacePct}%` }} />
+          </div>
+          <span className="font-mono-num text-[11px] text-[var(--text-2)]">
+            {pace.awardedXpToday}/{pace.hardCap} XP today · {state.restDayShields}{' '}
+            {state.restDayShields === 1 ? 'shield' : 'shields'}
+          </span>
         </div>
       </section>
 
-      {/* 3. Today's Primary Life System Card */}
-      {primarySystem && (
-        <section className="cairn-card space-y-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-3)]">
-                Primary Life System · {primarySystem.streakDays}d streak
-              </p>
-              <h3 className="text-sm font-semibold text-[var(--text)]">{primarySystem.name}</h3>
-            </div>
-            <button
-              type="button"
-              onClick={() => onNavigate('growth', 'systems')}
-              className="whitespace-nowrap text-xs font-semibold text-[var(--ember-text)]"
-            >
-              All Systems →
-            </button>
-          </div>
-          <p className="text-[11px] text-[var(--text-2)]">Cue: {primarySystem.anchorCue}</p>
-          <div className="grid grid-cols-3 gap-1.5">
-            {(
-              [
-                { level: 'minimum', label: 'Minimum', sub: primarySystem.minimumAction },
-                { level: 'standard', label: 'Standard', sub: primarySystem.standardAction },
-                { level: 'stretch', label: 'Stretch', sub: primarySystem.stretchAction },
-              ] as const
-            ).map((opt) => {
-              const activeToday =
-                primarySystem.lastLoggedDate === today && primarySystem.lastLoggedLevel === opt.level;
-              return (
-                <button
-                  key={opt.level}
-                  type="button"
-                  onClick={() => logLifeSystemAction(primarySystem.id, opt.level)}
-                  className={`flex min-h-[48px] flex-col items-start justify-center rounded-[var(--radius-ctrl)] border p-2 text-left transition-colors ${
-                    activeToday
-                      ? 'border-[var(--ok)] bg-[var(--ok-soft)]'
-                      : 'border-[var(--line)] bg-[var(--surface-sunken)] hover:border-[var(--ember)]'
-                  }`}
-                >
-                  <span className="text-[11px] font-bold text-[var(--text)]">{opt.label}</span>
-                  <span className="line-clamp-1 text-[10px] text-[var(--text-2)]">{opt.sub}</span>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-      )}
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.95fr)]">
+        {/* LEFT COLUMN (Desktop): Morning Flow + Unified Agenda */}
+        <div className="space-y-4">
+          {state.morningRoutine && !morningDoneToday && (
+            <section className="cairn-card flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-start gap-2.5">
+                <Sunrise className="mt-0.5 h-4 w-4 shrink-0 text-[var(--ember-text)]" />
+                <div>
+                  <p className="text-xs font-semibold text-[var(--text)]">{state.morningRoutine.name}</p>
+                  <p className="text-[11px] text-[var(--text-2)]">
+                    {state.morningRoutine.steps.map((s) => s.name).join(' · ')}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={completeMorningRoutine}
+                className="min-h-[36px] shrink-0 rounded-[var(--radius-ctrl)] bg-[var(--primary)] px-3 text-xs font-semibold text-[var(--on-primary)]"
+              >
+                Complete Morning Flow
+              </button>
+            </section>
+          )}
 
       {/* 4. Unified Agenda (Option D) */}
       <section
@@ -483,7 +487,7 @@ export const TodayView: React.FC<{
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
                     <Sparkles className="h-3.5 w-3.5 shrink-0 text-[var(--ember-text)]" />
-                    <span className="rounded bg-[var(--ember-soft)] px-1.5 py-0.5 font-mono-num text-[9px] font-bold text-[var(--ember-text)]">
+                    <span className="font-mono-num text-[10px] font-bold uppercase tracking-wider text-[var(--ember-text)]">
                       {recBadge}
                     </span>
                   </div>
@@ -830,6 +834,57 @@ export const TodayView: React.FC<{
           </button>
         </div>
       </section>
+        </div>
+
+        {/* RIGHT COLUMN (Desktop): Primary Life System, Daily Practices, Anti-Goals & Hubs */}
+        <div className="space-y-4">
+          {primarySystem && (
+            <section className="cairn-card space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <p className="text-[11px] font-semibold text-[var(--text-2)]">
+                    Primary System · {primarySystem.streakDays}d streak
+                  </p>
+                  <h3 className="text-sm font-semibold text-[var(--text)]">{primarySystem.name}</h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('growth', 'systems')}
+                  className="whitespace-nowrap text-xs font-semibold text-[var(--ember-text)]"
+                >
+                  All Systems →
+                </button>
+              </div>
+              <p className="text-[11px] text-[var(--text-2)]">Cue: {primarySystem.anchorCue}</p>
+              <div className="grid grid-cols-3 gap-1.5">
+                {(
+                  [
+                    { level: 'minimum', label: 'Minimum', sub: primarySystem.minimumAction },
+                    { level: 'standard', label: 'Standard', sub: primarySystem.standardAction },
+                    { level: 'stretch', label: 'Stretch', sub: primarySystem.stretchAction },
+                  ] as const
+                ).map((opt) => {
+                  const activeToday =
+                    primarySystem.lastLoggedDate === today && primarySystem.lastLoggedLevel === opt.level;
+                  return (
+                    <button
+                      key={opt.level}
+                      type="button"
+                      onClick={() => logLifeSystemAction(primarySystem.id, opt.level)}
+                      className={`flex min-h-[48px] flex-col items-start justify-center rounded-[var(--radius-ctrl)] border p-2 text-left transition-colors ${
+                        activeToday
+                          ? 'border-[var(--ok)] bg-[var(--ok-soft)]'
+                          : 'border-[var(--line)] bg-[var(--surface-sunken)] hover:border-[var(--ember)]'
+                      }`}
+                    >
+                      <span className="text-[11px] font-bold text-[var(--text)]">{opt.label}</span>
+                      <span className="line-clamp-1 text-[10px] text-[var(--text-2)]">{opt.sub}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          )}
 
       {/* 5. Daily Practices / Habits Card */}
       <section className="cairn-card space-y-2.5">
@@ -1033,6 +1088,48 @@ export const TodayView: React.FC<{
           </button>
         </div>
       </section>
+
+      {/* Anti-Goal Guardrails Strip */}
+      {state.antiGoals.length > 0 && (
+        <section className="cairn-card space-y-2">
+          <div className="flex items-center justify-between">
+            <h3 className="text-xs font-semibold text-[var(--text-2)]">Protective Guardrails</h3>
+            <button
+              type="button"
+              onClick={() => onNavigate('urge')}
+              className="text-xs font-semibold text-[var(--ember-text)]"
+            >
+              Urge Surf →
+            </button>
+          </div>
+          {state.antiGoals.slice(0, 2).map((ag) => {
+            const keptToday = ag.lastCleanDate === today;
+            return (
+              <div key={ag.id} className="cairn-sunken flex items-center justify-between gap-2 px-3 py-2 text-xs">
+                <div className="min-w-0">
+                  <p className="truncate font-semibold text-[var(--text)]">{ag.name}</p>
+                  <p className="truncate text-[11px] text-[var(--text-2)]">
+                    {ag.cleanStreakDays}d clean · {ag.replacementAction}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => logAntiGoalCleanDay(ag.id)}
+                  className={`shrink-0 rounded-[var(--radius-ctrl)] px-2.5 py-1 text-[11px] font-semibold ${
+                    keptToday
+                      ? 'bg-[var(--ok-soft)] text-[var(--ok)]'
+                      : 'border border-[var(--line-strong)] bg-[var(--surface)] text-[var(--text)]'
+                  }`}
+                >
+                  {keptToday ? 'Kept Clean ✓' : 'Check Clean'}
+                </button>
+              </div>
+            );
+          })}
+        </section>
+      )}
+        </div>
+      </div>
     </div>
   );
 };

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   Check,
@@ -32,6 +32,7 @@ import {
   resolveCurrentSkyPhase,
   todayStr,
 } from '../engines/scienceAndSky';
+import { parseSafeNumberInput } from '../engines/stateSanitizer';
 import { useAppStore } from '../store/AppStore';
 import type {
   BlockScopeVariant,
@@ -103,6 +104,10 @@ export const TimeBlockingView: React.FC<{
   const [pastOutcome, setPastOutcome] = useState<'productive' | 'recovery' | 'interruption'>('productive');
   const [shutdownNote, setShutdownNote] = useState(state.dayNotes[selectedDate] ?? '');
   const [rollover, setRollover] = useState(true);
+
+  useEffect(() => {
+    setShutdownNote(state.dayNotes[selectedDate] ?? '');
+  }, [selectedDate, state.dayNotes]);
 
   const now = new Date();
   const nowMinutes = now.getHours() * 60 + now.getMinutes();
@@ -278,8 +283,8 @@ export const TimeBlockingView: React.FC<{
                   {selectedDate === today ? 'Today' : selectedDate}
                 </span>
                 {selectedDate === today && (
-                  <span className="rounded bg-[var(--ember-soft)] px-1.5 py-0.5 font-mono-num text-[10px] font-bold text-[var(--ember-text)]">
-                    LIVE
+                  <span className="font-mono-num text-[10px] font-bold uppercase tracking-wider text-[var(--ember-text)]">
+                    · Live
                   </span>
                 )}
               </div>
@@ -694,6 +699,9 @@ export const TimeBlockingView: React.FC<{
             ))}
           </div>
 
+          {/* Responsive 2-column desktop grid for Plan mode */}
+          <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,0.85fr)]">
+            <div className="space-y-3">
           {/* CANVAS 1: OPTION B HORIZON & PRIMARY AGENDA */}
           {canvasMode === 'sky_stream' && (
             <div className="space-y-3">
@@ -1238,7 +1246,9 @@ export const TimeBlockingView: React.FC<{
             </section>
           )}
 
-          {/* UNSCHEDULED INBOX POOL */}
+          </div>
+          {/* RIGHT SIDEBAR: UNSCHEDULED INBOX POOL & LIVE BAND */}
+          <div className="space-y-3">
           <section className="cairn-card space-y-2.5">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-1.5">
@@ -1294,11 +1304,14 @@ export const TimeBlockingView: React.FC<{
               </div>
             )}
           </section>
+          </div>
+          </div>
         </div>
       )}
 
       {/* ==================== MODE 3: REVIEW (PLANNED VS ACTUAL & SHUTDOWN) ==================== */}
       {mode === 'review' && (
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
         <div className="space-y-3">
           <section className="cairn-card space-y-3">
             <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-2)]">
@@ -1341,8 +1354,10 @@ export const TimeBlockingView: React.FC<{
             <div className="grid grid-cols-3 gap-2">
               <input
                 type="number"
+                min={5}
                 value={pastMins}
-                onChange={(e) => setPastMins(Math.max(5, Number(e.target.value)))}
+                onChange={(e) => setPastMins(parseSafeNumberInput(e.target.value, 5, 5, 480))}
+                aria-label="Duration in minutes"
                 className="min-h-[38px] rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2 font-mono-num text-xs"
               />
               <select
@@ -1390,7 +1405,8 @@ export const TimeBlockingView: React.FC<{
             )}
           </section>
 
-          {/* Daily Shutdown & Rollover */}
+          </div>
+          {/* Right Column: Daily Shutdown & Rollover */}
           <section className="cairn-card space-y-2.5">
             <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-2)]">
               Daily Shutdown & Rollover
@@ -1398,7 +1414,7 @@ export const TimeBlockingView: React.FC<{
             <textarea
               value={shutdownNote}
               onChange={(e) => setShutdownNote(e.target.value)}
-              rows={2}
+              rows={3}
               placeholder="One honest takeaway before closing the day (saved to Reflect Journal)..."
               className="w-full rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] p-2.5 text-xs"
             />

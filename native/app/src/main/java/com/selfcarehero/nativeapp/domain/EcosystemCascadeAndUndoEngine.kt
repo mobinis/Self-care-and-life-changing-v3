@@ -127,9 +127,10 @@ object EcosystemCascadeAndUndoEngine {
             } else target
         }
 
-        // Cascade to Compounding Metrics matching this habit
+        // Cascade to Compounding Metrics matching this habit (explicit linkedHabitId takes precedence)
         val updatedCompounding = stateAfterHabit.compoundingMetrics.orEmpty().map { comp ->
-            val matches = comp.id == habitId ||
+            val matches = comp.linkedHabitId == habitId ||
+                comp.id == habitId ||
                 comp.goalId.equals(habitId, ignoreCase = true) ||
                 (habitName.isNotBlank() && comp.goalId.contains(habitName, ignoreCase = true))
             if (matches) {
@@ -271,6 +272,33 @@ object EcosystemCascadeAndUndoEngine {
             }
         } else adjustedCoinsState.measurableTargets
 
+        val updatedCompounding = if (delta > 0) {
+            adjustedCoinsState.compoundingMetrics.orEmpty().map { comp ->
+                val matches = comp.linkedHabitId == habitId ||
+                    comp.id == habitId ||
+                    comp.goalId.equals(habitId, ignoreCase = true) ||
+                    (habitName.isNotBlank() && comp.goalId.contains(habitName, ignoreCase = true))
+                if (matches) {
+                    affected.add("compounding")
+                    val nextVal = comp.currentValue + delta.toDouble()
+                    comp.copy(
+                        currentValue = nextVal,
+                        cumulativeHistory = comp.cumulativeHistory + CumulativeHistoryPoint(
+                            date = todayStr,
+                            delta = delta.toDouble(),
+                            value = nextVal
+                        )
+                    )
+                } else comp
+            }
+        } else adjustedCoinsState.compoundingMetrics
+
+        val contractedState = if (delta > 0) {
+            GamificationAndRewardEngine.evaluateHabitContracts(adjustedCoinsState, todayStr)
+        } else {
+            adjustedCoinsState
+        }
+
         val rippleId = "rip_${nowMs}_${habitId.take(8)}"
         val summary = if (delta >= 0) {
             "Logged +$delta for '$habitName' (+$awardedXp XP${if (awardedCoins > 0) ", +$awardedCoins 🪙" else ""})"
@@ -292,9 +320,10 @@ object EcosystemCascadeAndUndoEngine {
             metadata = mapOf("habitId" to habitId, "delta" to delta.toString())
         )
 
-        val finalState = adjustedCoinsState.copy(
+        val finalState = contractedState.copy(
             measurableTargets = updatedTargets,
-            ecosystemFeed = listOf(ripple) + (adjustedCoinsState.ecosystemFeed.orEmpty()).take(99)
+            compoundingMetrics = updatedCompounding,
+            ecosystemFeed = listOf(ripple) + (contractedState.ecosystemFeed.orEmpty()).take(99)
         )
 
         return CascadeResult(finalState, ripple)

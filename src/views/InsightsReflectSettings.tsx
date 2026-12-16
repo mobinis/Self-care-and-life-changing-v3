@@ -1,12 +1,16 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Archive,
   Bell,
   BookMarked,
+  Coins,
   Database,
   Info,
   Palette,
   Puzzle,
   Shield,
+  Sparkles,
+  Trash2,
   User,
   Wind,
 } from 'lucide-react';
@@ -15,6 +19,11 @@ import {
   LifeWheelRadar,
   UrgeWaveCanvas,
 } from '../components/SvgVisuals';
+import {
+  LIEBERMAN_AFFECT_EMOTIONS,
+  detectCognitiveDistortions,
+} from '../engines/feynmanAndSm2Engine';
+import { computeDailyPaceStatus } from '../engines/gamificationEngine';
 import {
   addDays,
   computeCircadianFitPct,
@@ -33,12 +42,14 @@ import type {
 export const InsightsView: React.FC<{
   onNavigate: (route: SanctuaryRouteId) => void;
   onOpenBackupHub: () => void;
-}> = ({ onNavigate, onOpenBackupHub }) => {
+  onOpenRewardStore?: () => void;
+}> = ({ onNavigate, onOpenBackupHub, onOpenRewardStore }) => {
   const { state, setThemePersonalization } = useAppStore();
   const [subTab, setSubTab] = useState<'radar' | 'matrix' | 'analytics' | 'themes'>('radar');
   const today = todayStr();
 
   const prog = useMemo(() => computeProgression(state.ev), [state.ev]);
+  const pace = useMemo(() => computeDailyPaceStatus(state, today), [state, today]);
   const window14 = addDays(today, -13);
   const blocks14 = useMemo(
     () => state.timeBlocks.filter((b) => b.date >= window14 && b.inTimeline),
@@ -53,7 +64,7 @@ export const InsightsView: React.FC<{
   );
 
   const avgMood = useMemo(() => {
-    const recent = state.jr.slice(0, 7);
+    const recent = state.jr.filter((j) => (j.folder ?? 'active') === 'active').slice(0, 7);
     if (recent.length === 0) return 4.0;
     return Math.round((recent.reduce((s, j) => s + j.m, 0) / recent.length) * 10) / 10;
   }, [state.jr]);
@@ -84,40 +95,61 @@ export const InsightsView: React.FC<{
       </div>
 
       {/* KPI Ribbon */}
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <div className="cairn-card !p-3 text-center">
           <p className="font-mono-num text-lg font-bold text-[var(--ember-text)]">
             {executionRate}%
           </p>
-          <p className="text-[10px] font-semibold text-[var(--text-2)]">Block Follow-Through</p>
+          <p className="text-[11px] font-semibold text-[var(--text-2)]">Block Follow-Through</p>
         </div>
         <div className="cairn-card !p-3 text-center">
           <p className="font-mono-num text-lg font-bold text-[var(--text)]">{skyFit}%</p>
-          <p className="text-[10px] font-semibold text-[var(--text-2)]">Sky Alignment</p>
+          <p className="text-[11px] font-semibold text-[var(--text-2)]">Sky Alignment</p>
         </div>
         <div className="cairn-card !p-3 text-center">
           <p className="font-mono-num text-lg font-bold text-[var(--ok)]">Lv.{prog.level}</p>
-          <p className="text-[10px] font-semibold text-[var(--text-2)]">{prog.totalXp} XP</p>
+          <p className="text-[11px] font-semibold text-[var(--text-2)]">{prog.totalXp} XP</p>
         </div>
+        <button
+          type="button"
+          onClick={() => onOpenRewardStore?.()}
+          className="cairn-card !p-3 text-center transition-colors hover:border-[var(--ember)]"
+        >
+          <p className="font-mono-num flex items-center justify-center gap-1 text-lg font-bold text-[var(--ember-text)]">
+            <Coins className="h-4 w-4" />
+            {state.coins}
+          </p>
+          <p className="text-[11px] font-semibold text-[var(--text-2)]">
+            {pace.tierLabel} · Store
+          </p>
+        </button>
       </div>
 
       {subTab === 'radar' && (
         <section className="cairn-card space-y-3">
           <div className="flex items-center justify-between">
             <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-2)]">
-              Life Balance Radar
+              Life Balance Radar ({state.connectedDomains.length} Domains)
             </h3>
             <span className="font-mono-num text-xs text-[var(--text-3)]">Avg mood {avgMood}/5</span>
           </div>
           <LifeWheelRadar domains={state.connectedDomains} />
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-3 gap-2">
             <button
               type="button"
               onClick={() => onNavigate('reflect')}
               className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface-sunken)] text-xs font-semibold"
             >
               <BookMarked className="h-3.5 w-3.5 text-[var(--ember-text)]" />
-              Reflect ({state.jr.length})
+              Reflect ({state.jr.filter((j) => (j.folder ?? 'active') === 'active').length})
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenRewardStore?.()}
+              className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface-sunken)] text-xs font-semibold"
+            >
+              <Coins className="h-3.5 w-3.5 text-[var(--ember-text)]" />
+              Quests & Shop
             </button>
             <button
               type="button"
@@ -211,12 +243,17 @@ export const ReflectView: React.FC<{
   onNavigate: (route: SanctuaryRouteId) => void;
   onOpenBreathPacer: () => void;
 }> = ({ onNavigate, onOpenBreathPacer }) => {
-  const { state, saveJournalEntry } = useAppStore();
+  const { state, saveJournalEntry, updateJournalEntryFolder } = useAppStore();
   const [entryType, setEntryType] = useState<JournalEntry['type']>('daily_reflection');
   const [mood, setMood] = useState(4);
+  const [emotion, setEmotion] = useState<string>('Calm');
   const [text, setText] = useState('');
   const [thoughtAuto, setThoughtAuto] = useState('');
   const [thoughtBalanced, setThoughtBalanced] = useState('');
+  const [folderFilter, setFolderFilter] = useState<'active' | 'archived' | 'trash'>('active');
+
+  const combinedText = entryType === 'cbt_reframe' ? thoughtAuto : text;
+  const distortions = useMemo(() => detectCognitiveDistortions(combinedText), [combinedText]);
 
   const submit = () => {
     const content =
@@ -227,19 +264,26 @@ export const ReflectView: React.FC<{
     saveJournalEntry({
       d: todayStr(),
       m: mood,
+      emotionLabels: [emotion],
       type: entryType,
       t: content,
-      tags: [entryType],
+      tags: [entryType, ...distortions.map((d) => d.id)],
       linkedEntityLabels: [],
+      folder: 'active',
     });
     setText('');
     setThoughtAuto('');
     setThoughtBalanced('');
   };
 
+  const visibleEntries = useMemo(
+    () => state.jr.filter((e) => (e.folder ?? 'active') === folderFilter),
+    [state.jr, folderFilter]
+  );
+
   return (
-    <div className="space-y-3">
-      <section className="cairn-card space-y-2.5">
+    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <section className="cairn-card space-y-3">
         <div className="flex items-center justify-between">
           <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-2)]">
             New Reflection Entry
@@ -306,13 +350,34 @@ export const ReflectView: React.FC<{
           </div>
         </div>
 
+        {/* Affect Labeling Strip */}
+        <div className="space-y-1.5">
+          <span className="text-[11px] font-semibold text-[var(--text-2)]">Name the Emotion</span>
+          <div className="flex flex-wrap gap-1.5">
+            {LIEBERMAN_AFFECT_EMOTIONS.map((emo) => (
+              <button
+                key={emo}
+                type="button"
+                onClick={() => setEmotion(emo)}
+                className={`rounded-[var(--radius-ctrl)] border px-2.5 py-1 text-[11px] font-semibold ${
+                  emotion === emo
+                    ? 'border-[var(--ember)] bg-[var(--ember-soft)] text-[var(--ember-text)]'
+                    : 'border-[var(--line)] bg-[var(--surface-sunken)] text-[var(--text-2)]'
+                }`}
+              >
+                {emo}
+              </button>
+            ))}
+          </div>
+        </div>
+
         {entryType === 'cbt_reframe' ? (
           <div className="space-y-2">
             <input
               type="text"
               value={thoughtAuto}
               onChange={(e) => setThoughtAuto(e.target.value)}
-              placeholder="Unhelpful thought..."
+              placeholder="Unhelpful thought (e.g., I always fail whenever...)..."
               className="min-h-[40px] w-full rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-3 text-xs"
             />
             <input
@@ -327,10 +392,27 @@ export const ReflectView: React.FC<{
           <textarea
             value={text}
             onChange={(e) => setText(e.target.value)}
-            rows={3}
+            rows={4}
             placeholder="Write clearly without filter..."
             className="w-full rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] p-2.5 text-xs"
           />
+        )}
+
+        {/* Live Beck 8 Cognitive Distortion Check */}
+        {distortions.length > 0 && (
+          <div className="cairn-sunken space-y-1.5 border-[var(--warn)]/40 p-2.5 text-xs">
+            <p className="flex items-center gap-1 font-semibold text-[var(--warn)]">
+              <Sparkles className="h-3.5 w-3.5" /> Thought Trap Check
+            </p>
+            {distortions.map((d) => (
+              <div key={d.id} className="space-y-0.5 text-[11px]">
+                <p className="font-semibold text-[var(--text)]">
+                  {d.name} (&ldquo;{d.matchedPhrase}&rdquo;)
+                </p>
+                <p className="text-[var(--text-2)]">{d.socraticReframe}</p>
+              </div>
+            ))}
+          </div>
         )}
 
         <button
@@ -342,30 +424,87 @@ export const ReflectView: React.FC<{
         </button>
       </section>
 
-      <section className="space-y-2">
-        {state.jr.map((entry) => (
-          <article key={entry.id} className="cairn-card space-y-1">
-            <div className="flex items-center justify-between text-[11px] font-mono-num text-[var(--text-3)]">
-              <span>{entry.d} · {entry.type.replace('_', ' ')}</span>
-              <span>Mood {entry.m}/5</span>
-            </div>
-            <p className="text-xs leading-relaxed text-[var(--text)]">{entry.t}</p>
-          </article>
-        ))}
+      <section className="space-y-2.5">
+        <div className="grid grid-cols-3 gap-1 rounded-[var(--radius-ctrl)] bg-[var(--surface-sunken)] p-1">
+          {(['active', 'archived', 'trash'] as const).map((f) => (
+            <button
+              key={f}
+              type="button"
+              onClick={() => setFolderFilter(f)}
+              className={`min-h-[34px] rounded-[calc(var(--radius-ctrl)-3px)] text-xs font-semibold capitalize ${
+                folderFilter === f ? 'bg-[var(--primary)] text-[var(--on-primary)]' : 'text-[var(--text-2)]'
+              }`}
+            >
+              {f} ({state.jr.filter((e) => (e.folder ?? 'active') === f).length})
+            </button>
+          ))}
+        </div>
+
+        {visibleEntries.length === 0 ? (
+          <div className="cairn-card text-center text-xs text-[var(--text-2)]">
+            No entries in {folderFilter}.
+          </div>
+        ) : (
+          visibleEntries.map((entry) => (
+            <article key={entry.id} className="cairn-card space-y-1.5">
+              <div className="flex items-center justify-between gap-2 text-[11px] font-mono-num text-[var(--text-3)]">
+                <span>
+                  {entry.d} · {entry.type.replace('_', ' ')}
+                  {entry.emotionLabels?.[0] ? ` · ${entry.emotionLabels[0]}` : ''}
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <span>Mood {entry.m}/5</span>
+                  {folderFilter !== 'archived' && (
+                    <button
+                      type="button"
+                      onClick={() => updateJournalEntryFolder(entry.id, 'archived')}
+                      aria-label="Archive entry"
+                      className="text-[var(--text-3)] hover:text-[var(--text)]"
+                    >
+                      <Archive className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                  {folderFilter !== 'trash' ? (
+                    <button
+                      type="button"
+                      onClick={() => updateJournalEntryFolder(entry.id, 'trash')}
+                      aria-label="Move entry to trash"
+                      className="text-[var(--text-3)] hover:text-[var(--danger)]"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => updateJournalEntryFolder(entry.id, 'active')}
+                      className="text-[11px] font-semibold text-[var(--ember-text)]"
+                    >
+                      Restore
+                    </button>
+                  )}
+                </div>
+              </div>
+              <p className="text-xs leading-relaxed text-[var(--text)]">{entry.t}</p>
+            </article>
+          ))
+        )}
       </section>
     </div>
   );
 };
 
-/* ==================== 3. URGE SURFING SCREEN (Native Sine Wave + 10:00 Timer) ==================== */
+/* ==================== 3. URGE SURFING & ANTI-GOALS SCREEN ==================== */
 export const UrgeView: React.FC<{ onOpenBreathPacer: () => void }> = ({ onOpenBreathPacer }) => {
-  const { state, logUrgeWave } = useAppStore();
+  const { state, logUrgeWave, addAntiGoal, logAntiGoalCleanDay, logAntiGoalSlip } = useAppStore();
   const [secondsLeft, setSecondsLeft] = useState(600);
   const [running, setRunning] = useState(false);
   const [trigger, setTrigger] = useState('Late Evening Screen Trigger');
   const [pre, setPre] = useState(7);
   const [post, setPost] = useState(3);
   const [strategy, setStrategy] = useState('Box Breathing & Cold Water');
+  const [agTitle, setAgTitle] = useState('');
+  const [agReplacement, setAgReplacement] = useState('');
+  const today = todayStr();
 
   useEffect(() => {
     if (!running || secondsLeft <= 0) return;
@@ -374,119 +513,202 @@ export const UrgeView: React.FC<{ onOpenBreathPacer: () => void }> = ({ onOpenBr
   }, [running, secondsLeft]);
 
   return (
-    <div className="space-y-3">
-      <section className="cairn-card space-y-3 text-center">
-        <div className="flex items-center justify-between text-left">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-2)]">
-            Urge Surfing Wave Timer
-          </h3>
-          <button
-            type="button"
-            onClick={onOpenBreathPacer}
-            className="inline-flex items-center gap-1 rounded-[var(--radius-ctrl)] bg-[var(--ember-soft)] px-2.5 py-1 text-[11px] font-semibold text-[var(--ember-text)]"
-          >
-            <Wind className="h-3.5 w-3.5" /> Breath Pacer
-          </button>
-        </div>
+    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+      <div className="space-y-3">
+        <section className="cairn-card space-y-3 text-center">
+          <div className="flex items-center justify-between text-left">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-2)]">
+              Urge Surfing Wave Timer
+            </h3>
+            <button
+              type="button"
+              onClick={onOpenBreathPacer}
+              className="inline-flex items-center gap-1 rounded-[var(--radius-ctrl)] bg-[var(--ember-soft)] px-2.5 py-1 text-[11px] font-semibold text-[var(--ember-text)]"
+            >
+              <Wind className="h-3.5 w-3.5" /> Breath Pacer
+            </button>
+          </div>
 
-        <UrgeWaveCanvas secondsLeft={secondsLeft} running={running} />
+          <UrgeWaveCanvas secondsLeft={secondsLeft} running={running} />
 
-        <p className="font-mono-num text-3xl font-bold text-[var(--ember-text)]">
-          {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, '0')}
-        </p>
-
-        <div className="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            onClick={() => setRunning((r) => !r)}
-            className="min-h-[42px] rounded-[var(--radius-ctrl)] bg-[var(--primary)] text-xs font-semibold text-[var(--on-primary)]"
-          >
-            {running ? 'Pause Wave' : 'Ride 10m Wave'}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setRunning(false);
-              setSecondsLeft(600);
-            }}
-            className="min-h-[42px] rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] text-xs font-semibold"
-          >
-            Reset 10:00
-          </button>
-        </div>
-      </section>
-
-      <section className="cairn-card space-y-2.5">
-        <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--text-2)]">
-          Log Completed Wave
-        </h4>
-        <input
-          type="text"
-          value={trigger}
-          onChange={(e) => setTrigger(e.target.value)}
-          placeholder="Trigger..."
-          className="min-h-[38px] w-full rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2.5 text-xs"
-        />
-        <input
-          type="text"
-          value={strategy}
-          onChange={(e) => setStrategy(e.target.value)}
-          placeholder="Calming strategy..."
-          className="min-h-[38px] w-full rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2.5 text-xs"
-        />
-        <div className="grid grid-cols-2 gap-3 text-xs">
-          <label className="space-y-1">
-            <span>Pre intensity: {pre}/10</span>
-            <input
-              type="range"
-              min={1}
-              max={10}
-              value={pre}
-              onChange={(e) => setPre(Number(e.target.value))}
-              className="w-full accent-[var(--danger)]"
-            />
-          </label>
-          <label className="space-y-1">
-            <span>Post intensity: {post}/10</span>
-            <input
-              type="range"
-              min={1}
-              max={10}
-              value={post}
-              onChange={(e) => setPost(Number(e.target.value))}
-              className="w-full accent-[var(--ok)]"
-            />
-          </label>
-        </div>
-        <button
-          type="button"
-          onClick={() => logUrgeWave(trigger, pre, post, strategy)}
-          className="min-h-[40px] w-full rounded-[var(--radius-ctrl)] bg-[var(--ember)] text-xs font-semibold text-[var(--on-ember)]"
-        >
-          Log Surfed Wave (+15 XP)
-        </button>
-        {state.urges.length > 0 && (
-          <p className="font-mono-num text-[11px] text-[var(--text-2)]">
-            Logged waves: {state.urges.length} · Latest drop {state.urges[0].preIntensity} →{' '}
-            {state.urges[0].postIntensity}
+          <p className="font-mono-num text-3xl font-bold text-[var(--ember-text)]">
+            {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, '0')}
           </p>
-        )}
-      </section>
+
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => setRunning((r) => !r)}
+              className="min-h-[42px] rounded-[var(--radius-ctrl)] bg-[var(--primary)] text-xs font-semibold text-[var(--on-primary)]"
+            >
+              {running ? 'Pause Wave' : 'Ride 10m Wave'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setRunning(false);
+                setSecondsLeft(600);
+              }}
+              className="min-h-[42px] rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] text-xs font-semibold"
+            >
+              Reset 10:00
+            </button>
+          </div>
+        </section>
+
+        <section className="cairn-card space-y-2.5">
+          <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--text-2)]">
+            Log Completed Wave
+          </h4>
+          <input
+            type="text"
+            value={trigger}
+            onChange={(e) => setTrigger(e.target.value)}
+            placeholder="Trigger..."
+            className="min-h-[38px] w-full rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2.5 text-xs"
+          />
+          <input
+            type="text"
+            value={strategy}
+            onChange={(e) => setStrategy(e.target.value)}
+            placeholder="Calming strategy..."
+            className="min-h-[38px] w-full rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2.5 text-xs"
+          />
+          <div className="grid grid-cols-2 gap-3 text-xs">
+            <label className="space-y-1">
+              <span>Pre intensity: {pre}/10</span>
+              <input
+                type="range"
+                min={1}
+                max={10}
+                value={pre}
+                onChange={(e) => setPre(Number(e.target.value))}
+                className="w-full accent-[var(--danger)]"
+              />
+            </label>
+            <label className="space-y-1">
+              <span>Post intensity: {post}/10</span>
+              <input
+                type="range"
+                min={1}
+                max={10}
+                value={post}
+                onChange={(e) => setPost(Number(e.target.value))}
+                className="w-full accent-[var(--ok)]"
+              />
+            </label>
+          </div>
+          <button
+            type="button"
+            onClick={() => logUrgeWave(trigger, pre, post, strategy)}
+            className="min-h-[40px] w-full rounded-[var(--radius-ctrl)] bg-[var(--ember)] text-xs font-semibold text-[var(--on-ember)]"
+          >
+            Log Surfed Wave (+15 XP)
+          </button>
+          {state.urges.length > 0 && (
+            <p className="font-mono-num text-[11px] text-[var(--text-2)]">
+              Logged waves: {state.urges.length} · Latest drop {state.urges[0].preIntensity} →{' '}
+              {state.urges[0].postIntensity}
+            </p>
+          )}
+        </section>
+      </div>
+
+      {/* Anti-Goals & Replacement Guardrails */}
+      <div className="space-y-3">
+        <section className="cairn-card space-y-3">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-2)]">
+            Anti-Goals & Protective Boundaries
+          </h3>
+          {state.antiGoals.map((ag) => {
+            const cleanToday = ag.lastCleanDate === today;
+            return (
+              <div key={ag.id} className="cairn-sunken space-y-2 p-3 text-xs">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="font-semibold text-[var(--text)]">{ag.name}</p>
+                    <p className="text-[11px] text-[var(--text-2)]">
+                      Trigger: {ag.triggerCue} · Replace with: {ag.replacementAction}
+                    </p>
+                  </div>
+                  <span className="font-mono-num font-bold text-[var(--ember-text)]">
+                    {ag.cleanStreakDays}d clean
+                  </span>
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => logAntiGoalCleanDay(ag.id)}
+                    className={`min-h-[34px] flex-1 rounded-[var(--radius-ctrl)] text-xs font-semibold ${
+                      cleanToday
+                        ? 'bg-[var(--ok-soft)] text-[var(--ok)]'
+                        : 'bg-[var(--primary)] text-[var(--on-primary)]'
+                    }`}
+                  >
+                    {cleanToday ? 'Clean Day Logged ✓' : 'Mark Clean Today (+15 XP)'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => logAntiGoalSlip(ag.id)}
+                    className="min-h-[34px] rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface)] px-3 text-xs text-[var(--text-2)]"
+                  >
+                    Reset Gently
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+
+          <div className="space-y-2 border-t border-[var(--line)] pt-2.5">
+            <p className="text-xs font-semibold text-[var(--text-2)]">Add Anti-Goal Boundary</p>
+            <input
+              type="text"
+              value={agTitle}
+              onChange={(e) => setAgTitle(e.target.value)}
+              placeholder="Boundary (e.g., No screens after 22:30)..."
+              className="min-h-[36px] w-full rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2.5 text-xs"
+            />
+            <input
+              type="text"
+              value={agReplacement}
+              onChange={(e) => setAgReplacement(e.target.value)}
+              placeholder="Instead I will..."
+              className="min-h-[36px] w-full rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2.5 text-xs"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                addAntiGoal({
+                  name: agTitle,
+                  category: 'focus',
+                  triggerCue: 'Evening transition',
+                  replacementAction: agReplacement || '5m box breathing & book',
+                });
+                setAgTitle('');
+                setAgReplacement('');
+              }}
+              className="min-h-[36px] w-full rounded-[var(--radius-ctrl)] bg-[var(--primary)] text-xs font-semibold text-[var(--on-primary)]"
+            >
+              Add Anti-Goal
+            </button>
+          </div>
+        </section>
+      </div>
     </div>
   );
 };
 
-/* ==================== 4. ALARMS & REMINDERS SCREEN ==================== */
+/* ==================== 4. ALARMS, QUIET HOURS & REMINDERS SCREEN ==================== */
 export const RemindersView: React.FC = () => {
-  const { state, toggleReminder, addReminder } = useAppStore();
-  const [subTab, setSubTab] = useState<'schedules' | 'health'>('schedules');
+  const { state, toggleReminder, addReminder, updateQuietHours } = useAppStore();
+  const [subTab, setSubTab] = useState<'schedules' | 'quiet' | 'health'>('schedules');
   const [title, setTitle] = useState('');
   const [time, setTime] = useState('09:00');
   const [hardAlarm, setHardAlarm] = useState(false);
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-1 rounded-[var(--radius-ctrl)] bg-[var(--surface-sunken)] p-1">
+      <div className="grid grid-cols-3 gap-1 rounded-[var(--radius-ctrl)] bg-[var(--surface-sunken)] p-1">
         <button
           type="button"
           onClick={() => setSubTab('schedules')}
@@ -498,12 +720,21 @@ export const RemindersView: React.FC = () => {
         </button>
         <button
           type="button"
+          onClick={() => setSubTab('quiet')}
+          className={`min-h-[38px] rounded-[calc(var(--radius-ctrl)-3px)] text-xs font-semibold ${
+            subTab === 'quiet' ? 'bg-[var(--primary)] text-[var(--on-primary)]' : 'text-[var(--text-2)]'
+          }`}
+        >
+          Quiet Hours
+        </button>
+        <button
+          type="button"
           onClick={() => setSubTab('health')}
           className={`min-h-[38px] rounded-[calc(var(--radius-ctrl)-3px)] text-xs font-semibold ${
             subTab === 'health' ? 'bg-[var(--primary)] text-[var(--on-primary)]' : 'text-[var(--text-2)]'
           }`}
         >
-          Alarm Reliability
+          Reliability
         </button>
       </div>
 
@@ -513,7 +744,7 @@ export const RemindersView: React.FC = () => {
             <section key={rem.id} className="cairn-card flex items-center justify-between gap-2">
               <div>
                 <p className="font-mono-num text-xs font-bold text-[var(--ember-text)]">
-                  {rem.time} {rem.hardAlarm ? '· HARD ALARM' : '· Gentle Cue'}
+                  {rem.time} {rem.hardAlarm ? '· Exact Alarm' : '· Gentle Cue'}
                 </p>
                 <p className="text-sm font-semibold text-[var(--text)]">{rem.title}</p>
               </div>
@@ -570,6 +801,71 @@ export const RemindersView: React.FC = () => {
             </button>
           </section>
         </div>
+      ) : subTab === 'quiet' ? (
+        <section className="cairn-card space-y-3">
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="text-sm font-semibold">Quiet Hours & Channel Rules</h3>
+              <p className="text-xs text-[var(--text-2)]">Protect wind-down and deep sleep transitions</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => updateQuietHours({ enabled: !state.quietHours.enabled })}
+              className={`rounded-[var(--radius-ctrl)] px-3 py-1.5 text-xs font-semibold ${
+                state.quietHours.enabled
+                  ? 'bg-[var(--ok-soft)] text-[var(--ok)]'
+                  : 'bg-[var(--surface-sunken)] text-[var(--text-3)]'
+              }`}
+            >
+              {state.quietHours.enabled ? 'Enabled' : 'Disabled'}
+            </button>
+          </div>
+          <div className="grid grid-cols-2 gap-2 text-xs">
+            <label className="space-y-1">
+              <span className="font-semibold text-[var(--text-2)]">Start Time</span>
+              <input
+                type="time"
+                value={state.quietHours.startTime}
+                onChange={(e) => updateQuietHours({ startTime: e.target.value })}
+                className="min-h-[38px] w-full rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2.5 font-mono-num text-xs"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="font-semibold text-[var(--text-2)]">End Time</span>
+              <input
+                type="time"
+                value={state.quietHours.endTime}
+                onChange={(e) => updateQuietHours({ endTime: e.target.value })}
+                className="min-h-[38px] w-full rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2.5 font-mono-num text-xs"
+              />
+            </label>
+          </div>
+          <div className="grid grid-cols-2 gap-2 pt-1">
+            {(
+              [
+                { key: 'routines', label: 'Routine alerts' },
+                { key: 'targets', label: 'Target nudges' },
+                { key: 'relationships', label: 'Check-in reminders' },
+                { key: 'screenCurfew', label: 'Screen curfew' },
+                { key: 'caffeineCutoff', label: 'Caffeine cutoff' },
+                { key: 'learning', label: 'Recall reviews' },
+              ] as const
+            ).map((ch) => (
+              <label key={ch.key} className="cairn-sunken flex items-center justify-between px-3 py-2 text-xs">
+                <span className="font-semibold">{ch.label}</span>
+                <input
+                  type="checkbox"
+                  checked={state.quietHours.channels[ch.key]}
+                  onChange={(e) =>
+                    updateQuietHours({
+                      channels: { ...state.quietHours.channels, [ch.key]: e.target.checked },
+                    })
+                  }
+                />
+              </label>
+            ))}
+          </div>
+        </section>
       ) : (
         <section className="cairn-card space-y-2.5">
           <h3 className="text-sm font-semibold">Samsung Galaxy M31s Alarm Checklist</h3>
@@ -599,6 +895,11 @@ export const SettingsView: React.FC<{
   const [subTab, setSubTab] = useState<'profile' | 'resilience' | 'appearance' | 'notifications' | 'data' | 'about'>('appearance');
   const [nameDraft, setNameDraft] = useState(state.profileName);
   const [statementDraft, setStatementDraft] = useState(state.coreStatement);
+
+  useEffect(() => {
+    setNameDraft(state.profileName);
+    setStatementDraft(state.coreStatement);
+  }, [state.profileName, state.coreStatement]);
 
   const tabs: Array<{ id: typeof subTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
     { id: 'profile', label: 'Profile', icon: User },
@@ -899,7 +1200,7 @@ export const PluginsView: React.FC = () => {
           {p.steps.length > 0 && (
             <ul className="cairn-sunken list-disc space-y-0.5 py-2 pl-6 pr-3 text-[11px] text-[var(--text-2)]">
               {p.steps.map((s, idx) => (
-                <li key={idx}>{s}</li>
+                <li key={`${p.id}_step_${idx}`}>{s}</li>
               ))}
             </ul>
           )}

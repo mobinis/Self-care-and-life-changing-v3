@@ -75,7 +75,7 @@ class WholeAppPolishContractTest {
         assertTrue(growth.contains(".imePadding()"))
         assertTrue(growth.contains("FeynmanRecallHubSection("))
         assertTrue(growth.contains("LifeSystemsHubSection("))
-        assertTrue(growth.contains("MindMapOrbitalCanvasSection("))
+        assertTrue(growth.contains("MindMapStudioSection("))
     }
 
     @Test

@@ -1,23 +1,21 @@
 package com.selfcarehero.nativeapp.domain
 
-import kotlin.math.PI
-import kotlin.math.cos
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
-import kotlin.math.sin
 
 enum class MindMapViewMode(val id: String, val label: String) {
-    OUTLINE("outline", "Outline Tree"),
-    CANVAS("canvas", "2D Orbital Canvas"),
-    RADIAL("radial", "Radial Orbit");
+    OUTLINE("outline", "Structured Outline"),
+    CANVAS("canvas", "Constellation Map"),
+    RADIAL("radial", "Hierarchy Tree");
 
     companion object {
         fun fromId(raw: String?): MindMapViewMode {
             val normalized = raw?.trim()?.lowercase()
             return when (normalized) {
                 "tree", "outline" -> OUTLINE
-                "radial" -> RADIAL
+                "radial", "hierarchy" -> RADIAL
                 else -> CANVAS
             }
         }
@@ -53,7 +51,16 @@ data class MindMapLayoutPoint(
     val parentId: String? = null,
     val parentX: Float? = null,
     val parentY: Float? = null,
-    val nodeItem: NodeItem? = null
+    val nodeItem: NodeItem? = null,
+    val width: Float = 188f,
+    val height: Float = 64f,
+    val side: Int = 1, // -1 = left branch, 0 = spine root, 1 = right branch
+    val childCount: Int = 0,
+    val hiddenDescendantCount: Int = 0,
+    val isCollapsed: Boolean = false,
+    val isMatched: Boolean = false,
+    val isDimmed: Boolean = false,
+    val isOnSelectedPath: Boolean = false
 )
 
 data class MindMapEdge(
@@ -66,7 +73,10 @@ data class MindMapEdge(
     val toY: Float,
     val kind: String, // "hierarchy" | "relationship"
     val label: String = "",
-    val colorKey: String = "body"
+    val colorKey: String = "body",
+    val side: Int = 1,
+    val isHighlighted: Boolean = false,
+    val isDimmed: Boolean = false
 )
 
 data class MindMapLayoutResult(
@@ -112,16 +122,34 @@ data class MindMapStats(
     val doneTodayCount: Int
 )
 
+/**
+ * Pure domain & spatial layout engine for Cairn Concept Architecture Studio.
+ * Grounded in Novak's Concept Mapping (hierarchical propositions + integrative cross-links)
+ * and Miller's Chunking (progressive branch focus & collision-free card-tree layout).
+ * Zero Android dependencies so unit tests execute rapidly on JVM.
+ */
 object MindMapEngine {
 
     const val MAX_TITLE_LENGTH = 80
     const val MAX_CANVAS_NODES = 160
 
+    const val CENTER_CARD_W = 148f
+    const val CENTER_CARD_H = 60f
+    const val PILLAR_CARD_W = 204f
+    const val PILLAR_CARD_H = 70f
+    const val CHILD_CARD_W = 190f
+    const val CHILD_CARD_H = 64f
+    const val HORIZONTAL_LEVEL_GAP = 64f
+    const val VERTICAL_SIBLING_GAP = 18f
+    const val TOPDOWN_COL_GAP = 22f
+    const val TOPDOWN_ROW_GAP = 64f
+
     val DEFAULT_RELATION_LABELS = listOf(
         "Supports",
-        "Stacks into",
         "Prerequisite for",
-        "Reinforces"
+        "Reinforces",
+        "Stacks into",
+        "Balances"
     )
 
     val DEFAULT_ROOT_COLORS = listOf(
@@ -227,7 +255,7 @@ object MindMapEngine {
         val activeRoots = nodes.filter { it.p == "0" && !isArchived(it) }
         val maxOrder = activeRoots.maxOfOrNull { it.order ?: 0 } ?: 0
         val cleanTitle = title.trim()
-        val id = buildUniqueId(nodes, "pillar_${nowMs}_${kotlin.math.abs(cleanTitle.hashCode()) % 1000}")
+        val id = buildUniqueId(nodes, "pillar_${nowMs}_${abs(cleanTitle.hashCode()) % 1000}")
         val created = NodeItem(
             id = id,
             p = "0",
@@ -237,7 +265,8 @@ object MindMapEngine {
             g = 1,
             nature = "skill",
             importance = "high",
-            color = colorHex?.trim()?.takeIf { it.isNotEmpty() } ?: DEFAULT_ROOT_COLORS[activeRoots.size % DEFAULT_ROOT_COLORS.size],
+            color = colorHex?.trim()?.takeIf { it.isNotEmpty() }
+                ?: DEFAULT_ROOT_COLORS[activeRoots.size % DEFAULT_ROOT_COLORS.size],
             description = description?.trim()?.takeIf { it.isNotEmpty() },
             isCustom = true,
             isArchived = false,
@@ -269,7 +298,7 @@ object MindMapEngine {
         val siblings = nodes.filter { it.p == parentId && !isArchived(it) }
         val maxOrder = siblings.maxOfOrNull { it.order ?: 0 } ?: 0
         val cleanTitle = title.trim()
-        val id = buildUniqueId(nodes, "node_${nowMs}_${kotlin.math.abs(cleanTitle.hashCode()) % 1000}")
+        val id = buildUniqueId(nodes, "node_${nowMs}_${abs(cleanTitle.hashCode()) % 1000}")
         val safeNature = if (nature in SUPPORTED_NATURES) nature else "skill"
         val safeImportance = if (importance in SUPPORTED_IMPORTANCES) importance else "medium"
         val safeRoutine = if (routineTime in SUPPORTED_ROUTINE_TIMES) routineTime else "anytime"
@@ -646,13 +675,23 @@ object MindMapEngine {
         return roots.map { buildBranch(it, 0, emptySet()) }
     }
 
-    fun computeOrbitalLayout(
+    /**
+     * Brand-new Collision-Free Concept Architecture Layout Engine.
+     * Supports:
+     * 1. Balanced Split Constellation (MindMapViewMode.CANVAS): Central spine root with balanced Left & Right
+     *    subtree columns, or crisp Left-to-Right flow when focused on a single pillar/subtree.
+     * 2. Top-Down Hierarchy Tree (MindMapViewMode.RADIAL): Structured top-down differentiation (Novak 1990).
+     * Guarantees ZERO overlapping card boxes across any node count.
+     */
+    fun computeConstellationLayout(
         nodes: List<NodeItem>,
         habitStacks: List<HabitStackLink> = emptyList(),
         viewMode: MindMapViewMode = MindMapViewMode.CANVAS,
         rootPillarId: String = "all",
         focusedBranchId: String? = null,
         searchQuery: String = "",
+        selectedNodeId: String? = null,
+        collapsedBranchIds: Set<String> = emptySet(),
         includeArchived: Boolean = false,
         maxCanvasNodes: Int = MAX_CANVAS_NODES
     ): MindMapLayoutResult {
@@ -667,30 +706,29 @@ object MindMapEngine {
         }
 
         val query = searchQuery.trim().lowercase()
-        val matchedIds = if (query.isEmpty()) null else findMatchingNodeIds(scoped, query, includeArchived = true)
-        val visibleBranchIds = mutableSetOf<String>()
-        if (matchedIds != null) {
+        val matchedIds = if (query.isEmpty()) emptySet() else findMatchingNodeIds(scoped, query, includeArchived = true)
+        val illuminatedIds = mutableSetOf<String>()
+        if (matchedIds.isNotEmpty()) {
             matchedIds.forEach { id ->
-                visibleBranchIds.add(id)
-                visibleBranchIds.addAll(collectAncestorIds(scoped, id))
+                illuminatedIds.add(id)
+                illuminatedIds.addAll(collectAncestorIds(scoped, id))
             }
         }
-
-        val filtered = if (matchedIds != null) {
-            scoped.filter { it.id in visibleBranchIds || it.p in matchedIds }
+        val selectedPathIds = if (!selectedNodeId.isNullOrBlank()) {
+            collectAncestorIds(scoped, selectedNodeId) + selectedNodeId
         } else {
-            scoped
+            emptySet()
         }
 
-        val byId = filtered.associateBy { it.id }
-        val byParent = filtered.groupBy { it.p }.mapValues { (parentId, list) ->
+        val byId = scoped.associateBy { it.id }
+        val byParent = scoped.groupBy { it.p }.mapValues { (parentId, list) ->
             sortChildren(list, parentId)
         }
 
+        val safeCap = max(12, maxCanvasNodes)
         val outPoints = mutableListOf<MindMapLayoutPoint>()
         val outEdges = mutableListOf<MindMapEdge>()
         val visited = mutableSetOf<String>()
-        val safeCap = max(12, maxCanvasNodes)
         var totalVisibleCount = 0
         var clipped = false
 
@@ -704,212 +742,335 @@ object MindMapEngine {
             return true
         }
 
-        fun placeDescendants(
-            parentNode: NodeItem,
-            parentX: Float,
-            parentY: Float,
-            baseAngle: Double,
-            sectorSpan: Double,
-            pillarId: String,
-            depth: Int
-        ) {
-            val kids = byParent[parentNode.id].orEmpty().filter { it.id !in visited }
-            if (kids.isEmpty()) return
+        fun cardDimensions(isRootPillar: Boolean): Pair<Float, Float> {
+            return if (isRootPillar) PILLAR_CARD_W to PILLAR_CARD_H else CHILD_CARD_W to CHILD_CARD_H
+        }
 
-            val count = kids.size
-            val effectiveSpan = if (depth == 1 && sectorSpan >= PI * 1.9) {
-                PI * 2.0
+        fun countHiddenDescendants(nodeId: String): Int {
+            return collectDescendantIds(scoped, nodeId, includeArchived = true).size
+        }
+
+        fun visibleChildrenOf(nodeId: String, seen: Set<String>): List<NodeItem> {
+            if (nodeId in collapsedBranchIds) return emptyList()
+            val raw = byParent[nodeId].orEmpty().filter { it.id !in seen }
+            return if (query.isNotEmpty()) {
+                raw.filter { it.id in illuminatedIds || nodeId in matchedIds }
             } else {
-                min(PI * 1.45, max(sectorSpan, count * 0.28))
+                raw
             }
-            val fullCircle = effectiveSpan >= PI * 1.99
-            val step = when {
-                fullCircle -> effectiveSpan / count
-                count > 1 -> effectiveSpan / (count - 1)
-                else -> 0.0
-            }
-            val startAngle = if (fullCircle) -PI / 2.0 else baseAngle - effectiveSpan / 2.0
+        }
 
-            val crowdExpand = min(110f, max(0, count - 4) * 11f)
-            kids.forEachIndexed { idx, child ->
-                if (!visited.add(child.id)) return@forEachIndexed
-                val angle = if (count == 1 && !fullCircle) baseAngle else startAngle + idx * step
-                val ringBase = when {
-                    depth == 1 && fullCircle -> (if (viewMode == MindMapViewMode.RADIAL) 170f else 185f) + crowdExpand + (idx % 2) * 54f
-                    depth == 1 -> (if (viewMode == MindMapViewMode.RADIAL) 132f else 148f) + (crowdExpand * 0.65f) + (idx % 2) * 44f
-                    else -> 104f + min(52f, count * 8f) + (idx % 2) * 32f
+        fun isDimmedNode(nodeId: String): Boolean {
+            return query.isNotEmpty() && nodeId !in illuminatedIds
+        }
+
+        // Measure vertical or horizontal subtree span bottom-up with cycle protection
+        val spanCache = mutableMapOf<String, Float>()
+        fun measureSpan(node: NodeItem, depth: Int, isTopDown: Boolean, pathSeen: Set<String>): Float {
+            spanCache[node.id]?.let { return it }
+            val nextSeen = pathSeen + node.id
+            val (w, h) = cardDimensions(node.p == "0" || depth == 0)
+            val kids = visibleChildrenOf(node.id, nextSeen)
+            val span = if (kids.isEmpty()) {
+                if (isTopDown) w else h
+            } else {
+                val gap = if (isTopDown) TOPDOWN_COL_GAP else VERTICAL_SIBLING_GAP
+                val kidsSum = kids.sumOf { measureSpan(it, depth + 1, isTopDown, nextSeen).toDouble() }.toFloat() +
+                    gap * (kids.size - 1)
+                max(if (isTopDown) w else h, kidsSum)
+            }
+            spanCache[node.id] = span
+            return span
+        }
+
+        fun layoutHorizontalSubtree(
+            node: NodeItem,
+            centerX: Float,
+            centerY: Float,
+            side: Int, // +1 rightward, -1 leftward
+            depth: Int,
+            pillarId: String,
+            parentPoint: MindMapLayoutPoint?,
+            pathSeen: Set<String>
+        ) {
+            if (!visited.add(node.id)) return
+            val nextSeen = pathSeen + node.id
+            val (w, h) = cardDimensions(node.p == "0" || depth == 0)
+            val directKidsCount = byParent[node.id].orEmpty().size
+            val hiddenCount = if (node.id in collapsedBranchIds) countHiddenDescendants(node.id) else 0
+            val point = MindMapLayoutPoint(
+                id = node.id,
+                label = node.n,
+                emoji = node.e,
+                kind = if (node.p == "0" || depth == 0) "pillar" else "skill",
+                pillarId = pillarId,
+                x = centerX,
+                y = centerY,
+                radius = max(w, h) / 2f,
+                depth = depth,
+                colorKey = pillarId,
+                hexColor = node.color,
+                parentId = parentPoint?.id,
+                parentX = parentPoint?.x,
+                parentY = parentPoint?.y,
+                nodeItem = node,
+                width = w,
+                height = h,
+                side = side,
+                childCount = directKidsCount,
+                hiddenDescendantCount = hiddenCount,
+                isCollapsed = node.id in collapsedBranchIds,
+                isMatched = node.id in matchedIds,
+                isDimmed = isDimmedNode(node.id),
+                isOnSelectedPath = node.id in selectedPathIds
+            )
+            if (!tryAddPoint(point)) return
+
+            if (parentPoint != null) {
+                val fromX = if (parentPoint.side == 0) {
+                    parentPoint.x + (side * parentPoint.width / 2f)
+                } else {
+                    parentPoint.x + (side * parentPoint.width / 2f)
                 }
-                val mastery = (child.masteryLevel ?: 5).coerceIn(0, 10)
-                val dist = ringBase + (mastery * 1.4f)
-                val cx = parentX + (dist * cos(angle)).toFloat()
-                val cy = parentY + (dist * sin(angle)).toFloat()
-                val radius = max(16f, (24f - (depth - 1) * 3f) + mastery * 0.55f)
-
-                val added = tryAddPoint(
-                    MindMapLayoutPoint(
-                        id = child.id,
-                        label = child.n,
-                        emoji = child.e,
-                        kind = "skill",
-                        pillarId = pillarId,
-                        x = cx,
-                        y = cy,
-                        radius = radius,
-                        depth = depth,
+                val toX = centerX - (side * w / 2f)
+                val onPath = node.id in selectedPathIds && parentPoint.id in selectedPathIds
+                outEdges.add(
+                    MindMapEdge(
+                        id = "hier_${parentPoint.id}_${node.id}",
+                        fromId = parentPoint.id,
+                        toId = node.id,
+                        fromX = fromX,
+                        fromY = parentPoint.y,
+                        toX = toX,
+                        toY = centerY,
+                        kind = "hierarchy",
                         colorKey = pillarId,
-                        hexColor = child.color,
-                        parentId = parentNode.id,
-                        parentX = parentX,
-                        parentY = parentY,
-                        nodeItem = child
+                        side = side,
+                        isHighlighted = onPath || node.id in matchedIds,
+                        isDimmed = query.isNotEmpty() && node.id !in illuminatedIds
                     )
                 )
-                if (added) {
-                    outEdges.add(
-                        MindMapEdge(
-                            id = "hier_${parentNode.id}_${child.id}",
-                            fromId = parentNode.id,
-                            toId = child.id,
-                            fromX = parentX,
-                            fromY = parentY,
-                            toX = cx,
-                            toY = cy,
-                            kind = "hierarchy",
-                            colorKey = pillarId
-                        )
+            }
+
+            val kids = visibleChildrenOf(node.id, nextSeen)
+            if (kids.isEmpty()) return
+
+            val totalSpan = kids.sumOf { measureSpan(it, depth + 1, isTopDown = false, nextSeen).toDouble() }.toFloat() +
+                VERTICAL_SIBLING_GAP * (kids.size - 1)
+            var cursorY = centerY - totalSpan / 2f
+            kids.forEach { child ->
+                val childSpan = measureSpan(child, depth + 1, isTopDown = false, nextSeen)
+                val childY = cursorY + childSpan / 2f
+                val (cw, _) = cardDimensions(false)
+                val stepX = (w / 2f) + HORIZONTAL_LEVEL_GAP + (cw / 2f)
+                val childX = centerX + side * stepX
+                layoutHorizontalSubtree(child, childX, childY, side, depth + 1, pillarId, point, nextSeen)
+                cursorY += childSpan + VERTICAL_SIBLING_GAP
+            }
+        }
+
+        fun layoutTopDownSubtree(
+            node: NodeItem,
+            centerX: Float,
+            centerY: Float,
+            depth: Int,
+            pillarId: String,
+            parentPoint: MindMapLayoutPoint?,
+            pathSeen: Set<String>
+        ) {
+            if (!visited.add(node.id)) return
+            val nextSeen = pathSeen + node.id
+            val (w, h) = cardDimensions(node.p == "0" || depth == 0)
+            val directKidsCount = byParent[node.id].orEmpty().size
+            val hiddenCount = if (node.id in collapsedBranchIds) countHiddenDescendants(node.id) else 0
+            val point = MindMapLayoutPoint(
+                id = node.id,
+                label = node.n,
+                emoji = node.e,
+                kind = if (node.p == "0" || depth == 0) "pillar" else "skill",
+                pillarId = pillarId,
+                x = centerX,
+                y = centerY,
+                radius = max(w, h) / 2f,
+                depth = depth,
+                colorKey = pillarId,
+                hexColor = node.color,
+                parentId = parentPoint?.id,
+                parentX = parentPoint?.x,
+                parentY = parentPoint?.y,
+                nodeItem = node,
+                width = w,
+                height = h,
+                side = 0,
+                childCount = directKidsCount,
+                hiddenDescendantCount = hiddenCount,
+                isCollapsed = node.id in collapsedBranchIds,
+                isMatched = node.id in matchedIds,
+                isDimmed = isDimmedNode(node.id),
+                isOnSelectedPath = node.id in selectedPathIds
+            )
+            if (!tryAddPoint(point)) return
+
+            if (parentPoint != null) {
+                val fromY = parentPoint.y + (parentPoint.height / 2f)
+                val toY = centerY - (h / 2f)
+                val onPath = node.id in selectedPathIds && parentPoint.id in selectedPathIds
+                outEdges.add(
+                    MindMapEdge(
+                        id = "hier_${parentPoint.id}_${node.id}",
+                        fromId = parentPoint.id,
+                        toId = node.id,
+                        fromX = parentPoint.x,
+                        fromY = fromY,
+                        toX = centerX,
+                        toY = toY,
+                        kind = "hierarchy",
+                        colorKey = pillarId,
+                        side = 0,
+                        isHighlighted = onPath || node.id in matchedIds,
+                        isDimmed = query.isNotEmpty() && node.id !in illuminatedIds
                     )
-                    val subSpan = max(0.45, effectiveSpan / max(1, count) * 0.9)
-                    placeDescendants(child, cx, cy, angle, subSpan, pillarId, depth + 1)
-                }
+                )
+            }
+
+            val kids = visibleChildrenOf(node.id, nextSeen)
+            if (kids.isEmpty()) return
+
+            val totalSpan = kids.sumOf { measureSpan(it, depth + 1, isTopDown = true, nextSeen).toDouble() }.toFloat() +
+                TOPDOWN_COL_GAP * (kids.size - 1)
+            var cursorX = centerX - totalSpan / 2f
+            kids.forEach { child ->
+                val childSpan = measureSpan(child, depth + 1, isTopDown = true, nextSeen)
+                val childX = cursorX + childSpan / 2f
+                val (_, ch) = cardDimensions(false)
+                val childY = centerY + (h / 2f) + TOPDOWN_ROW_GAP + (ch / 2f)
+                layoutTopDownSubtree(child, childX, childY, depth + 1, pillarId, point, nextSeen)
+                cursorX += childSpan + TOPDOWN_COL_GAP
             }
         }
 
         val focusedBranch = focusedBranchId?.let { byId[it] }
+        val isTopDown = viewMode == MindMapViewMode.RADIAL
+
         if (focusedBranch != null) {
             val pillarId = resolveRootPillarId(scoped, focusedBranch.id)
-            visited.add(focusedBranch.id)
-            tryAddPoint(
-                MindMapLayoutPoint(
-                    id = focusedBranch.id,
-                    label = focusedBranch.n,
-                    emoji = focusedBranch.e,
-                    kind = if (focusedBranch.p == "0") "pillar" else "skill",
-                    pillarId = pillarId,
-                    x = 0f,
-                    y = 0f,
-                    radius = 38f,
-                    depth = 0,
-                    colorKey = pillarId,
-                    hexColor = focusedBranch.color,
-                    nodeItem = focusedBranch
-                )
-            )
-            placeDescendants(focusedBranch, 0f, 0f, 0.0, PI * 2.0, pillarId, 1)
+            if (isTopDown) {
+                layoutTopDownSubtree(focusedBranch, 0f, 0f, 0, pillarId, null, emptySet())
+            } else {
+                layoutHorizontalSubtree(focusedBranch, 0f, 0f, side = 1, depth = 0, pillarId = pillarId, parentPoint = null, pathSeen = emptySet())
+            }
         } else {
-            val roots = byParent["0"].orEmpty()
+            var roots = byParent["0"].orEmpty()
+            if (query.isNotEmpty()) {
+                roots = roots.filter { it.id in illuminatedIds || it.id in matchedIds }
+            }
             val singlePillar = if (rootPillarId != "all") roots.firstOrNull { it.id == rootPillarId } else null
 
             if (singlePillar != null) {
-                visited.add(singlePillar.id)
-                tryAddPoint(
-                    MindMapLayoutPoint(
-                        id = singlePillar.id,
-                        label = singlePillar.n,
-                        emoji = singlePillar.e,
-                        kind = "pillar",
-                        pillarId = singlePillar.id,
-                        x = 0f,
-                        y = 0f,
-                        radius = 38f,
-                        depth = 0,
-                        colorKey = singlePillar.id,
-                        hexColor = singlePillar.color,
-                        nodeItem = singlePillar
-                    )
-                )
-                placeDescendants(singlePillar, 0f, 0f, 0.0, PI * 2.0, singlePillar.id, 1)
+                if (isTopDown) {
+                    layoutTopDownSubtree(singlePillar, 0f, 0f, 0, singlePillar.id, null, emptySet())
+                } else {
+                    layoutHorizontalSubtree(singlePillar, 0f, 0f, side = 1, depth = 0, pillarId = singlePillar.id, parentPoint = null, pathSeen = emptySet())
+                }
             } else {
-                tryAddPoint(
-                    MindMapLayoutPoint(
-                        id = "sanctuary_core",
-                        label = "Cairn",
-                        emoji = "🪨",
-                        kind = "center",
-                        pillarId = "body",
-                        x = 0f,
-                        y = 0f,
-                        radius = 34f,
-                        depth = 0,
-                        colorKey = "body"
-                    )
+                val centerPoint = MindMapLayoutPoint(
+                    id = "cairn_architecture_root",
+                    label = "Cairn",
+                    emoji = "🪨",
+                    kind = "center",
+                    pillarId = "body",
+                    x = 0f,
+                    y = 0f,
+                    radius = CENTER_CARD_W / 2f,
+                    depth = 0,
+                    colorKey = "body",
+                    width = CENTER_CARD_W,
+                    height = CENTER_CARD_H,
+                    side = 0,
+                    childCount = roots.size,
+                    isOnSelectedPath = selectedNodeId != null
                 )
+                tryAddPoint(centerPoint)
 
-                val pCount = max(1, roots.size)
-                val pillarRadius = (if (viewMode == MindMapViewMode.RADIAL) 136f else 156f) + min(70f, max(0, pCount - 6) * 14f)
-                val step = (2.0 * PI) / pCount
-                val sectorSpan = min(PI * 0.48, (PI * 1.72) / pCount)
+                if (isTopDown) {
+                    val totalW = if (roots.isEmpty()) 0f else {
+                        roots.sumOf { measureSpan(it, 1, isTopDown = true, emptySet()).toDouble() }.toFloat() +
+                            TOPDOWN_COL_GAP * (roots.size - 1)
+                    }
+                    var cursorX = -totalW / 2f
+                    val rootY = (CENTER_CARD_H / 2f) + TOPDOWN_ROW_GAP + (PILLAR_CARD_H / 2f)
+                    roots.forEach { pillar ->
+                        val span = measureSpan(pillar, 1, isTopDown = true, emptySet())
+                        val px = cursorX + span / 2f
+                        layoutTopDownSubtree(pillar, px, rootY, depth = 1, pillarId = pillar.id, parentPoint = centerPoint, pathSeen = emptySet())
+                        cursorX += span + TOPDOWN_COL_GAP
+                    }
+                } else {
+                    // Balanced split-spine constellation: even pillars rightward, odd pillars leftward
+                    val rightRoots = mutableListOf<NodeItem>()
+                    val leftRoots = mutableListOf<NodeItem>()
+                    var rightLoad = 0f
+                    var leftLoad = 0f
+                    roots.forEach { pillar ->
+                        val span = measureSpan(pillar, 1, isTopDown = false, emptySet())
+                        if (rightLoad <= leftLoad) {
+                            rightRoots += pillar
+                            rightLoad += span + VERTICAL_SIBLING_GAP
+                        } else {
+                            leftRoots += pillar
+                            leftLoad += span + VERTICAL_SIBLING_GAP
+                        }
+                    }
 
-                roots.forEachIndexed { idx, pillar ->
-                    if (!visited.add(pillar.id)) return@forEachIndexed
-                    val angle = idx * step - PI / 2.0
-                    val px = (pillarRadius * cos(angle)).toFloat()
-                    val py = (pillarRadius * sin(angle)).toFloat()
-                    val added = tryAddPoint(
-                        MindMapLayoutPoint(
-                            id = pillar.id,
-                            label = pillar.n,
-                            emoji = pillar.e,
-                            kind = "pillar",
-                            pillarId = pillar.id,
-                            x = px,
-                            y = py,
-                            radius = 28f,
-                            depth = 1,
-                            colorKey = pillar.id,
-                            hexColor = pillar.color,
-                            parentId = "sanctuary_core",
-                            parentX = 0f,
-                            parentY = 0f,
-                            nodeItem = pillar
-                        )
-                    )
-                    if (added) {
-                        outEdges.add(
-                            MindMapEdge(
-                                id = "hier_core_${pillar.id}",
-                                fromId = "sanctuary_core",
-                                toId = pillar.id,
-                                fromX = 0f,
-                                fromY = 0f,
-                                toX = px,
-                                toY = py,
-                                kind = "hierarchy",
-                                colorKey = pillar.id
-                            )
-                        )
-                        placeDescendants(pillar, px, py, angle, sectorSpan, pillar.id, 1)
+                    val rightSpan = if (rightRoots.isEmpty()) 0f else {
+                        rightRoots.sumOf { measureSpan(it, 1, isTopDown = false, emptySet()).toDouble() }.toFloat() +
+                            VERTICAL_SIBLING_GAP * (rightRoots.size - 1)
+                    }
+                    var rCursorY = -rightSpan / 2f
+                    val rightPillarX = (CENTER_CARD_W / 2f) + HORIZONTAL_LEVEL_GAP + (PILLAR_CARD_W / 2f)
+                    rightRoots.forEach { pillar ->
+                        val span = measureSpan(pillar, 1, isTopDown = false, emptySet())
+                        val py = rCursorY + span / 2f
+                        layoutHorizontalSubtree(pillar, rightPillarX, py, side = 1, depth = 1, pillarId = pillar.id, parentPoint = centerPoint, pathSeen = emptySet())
+                        rCursorY += span + VERTICAL_SIBLING_GAP
+                    }
+
+                    val leftSpan = if (leftRoots.isEmpty()) 0f else {
+                        leftRoots.sumOf { measureSpan(it, 1, isTopDown = false, emptySet()).toDouble() }.toFloat() +
+                            VERTICAL_SIBLING_GAP * (leftRoots.size - 1)
+                    }
+                    var lCursorY = -leftSpan / 2f
+                    val leftPillarX = -((CENTER_CARD_W / 2f) + HORIZONTAL_LEVEL_GAP + (PILLAR_CARD_W / 2f))
+                    leftRoots.forEach { pillar ->
+                        val span = measureSpan(pillar, 1, isTopDown = false, emptySet())
+                        val py = lCursorY + span / 2f
+                        layoutHorizontalSubtree(pillar, leftPillarX, py, side = -1, depth = 1, pillarId = pillar.id, parentPoint = centerPoint, pathSeen = emptySet())
+                        lCursorY += span + VERTICAL_SIBLING_GAP
                     }
                 }
             }
         }
 
-        // Cross-node relationship edges between currently visible layout nodes
+        // Novak Cross-Links connecting concepts across separate branches
         val positionedById = outPoints.associateBy { it.id }
         habitStacks.forEach { link ->
             val src = positionedById[link.triggerHabitId] ?: return@forEach
             val dst = positionedById[link.followUpHabitId] ?: return@forEach
+            val srcSelected = selectedNodeId != null && (src.id == selectedNodeId || dst.id == selectedNodeId)
             outEdges.add(
                 MindMapEdge(
                     id = "rel_${link.triggerHabitId}_${link.followUpHabitId}",
                     fromId = src.id,
                     toId = dst.id,
                     fromX = src.x,
-                    fromY = src.y,
+                    fromY = src.y - (src.height / 2f),
                     toX = dst.x,
-                    toY = dst.y,
+                    toY = dst.y - (dst.height / 2f),
                     kind = "relationship",
                     label = link.promptMessage.ifBlank { "Supports" },
-                    colorKey = src.pillarId
+                    colorKey = src.pillarId,
+                    isHighlighted = srcSelected,
+                    isDimmed = query.isNotEmpty() && !srcSelected && (src.id !in illuminatedIds && dst.id !in illuminatedIds)
                 )
             )
         }
@@ -922,11 +1083,35 @@ object MindMapEngine {
         )
     }
 
+    /**
+     * Preserved entry signature delegating directly to the new collision-free
+     * Concept Architecture Constellation layout engine.
+     */
+    fun computeOrbitalLayout(
+        nodes: List<NodeItem>,
+        habitStacks: List<HabitStackLink> = emptyList(),
+        viewMode: MindMapViewMode = MindMapViewMode.CANVAS,
+        rootPillarId: String = "all",
+        focusedBranchId: String? = null,
+        searchQuery: String = "",
+        includeArchived: Boolean = false,
+        maxCanvasNodes: Int = MAX_CANVAS_NODES
+    ): MindMapLayoutResult = computeConstellationLayout(
+        nodes = nodes,
+        habitStacks = habitStacks,
+        viewMode = viewMode,
+        rootPillarId = rootPillarId,
+        focusedBranchId = focusedBranchId,
+        searchQuery = searchQuery,
+        includeArchived = includeArchived,
+        maxCanvasNodes = maxCanvasNodes
+    )
+
     fun computeFitToView(
         points: List<MindMapLayoutPoint>,
         viewportWidthPx: Float = 960f,
         viewportHeightPx: Float = 600f,
-        paddingPx: Float = 72f
+        paddingPx: Float = 64f
     ): MindMapViewportTransform {
         if (points.isEmpty()) {
             return MindMapViewportTransform(zoom = 1f, panX = 0f, panY = 0f)
@@ -937,15 +1122,16 @@ object MindMapEngine {
         var maxY = Float.NEGATIVE_INFINITY
 
         points.forEach { pt ->
-            val r = pt.radius + 16f
-            if (pt.x - r < minX) minX = pt.x - r
-            if (pt.x + r > maxX) maxX = pt.x + r
-            if (pt.y - r < minY) minY = pt.y - r
-            if (pt.y + r > maxY) maxY = pt.y + r
+            val halfW = max(pt.width / 2f, pt.radius)
+            val halfH = max(pt.height / 2f, pt.radius)
+            if (pt.x - halfW < minX) minX = pt.x - halfW
+            if (pt.x + halfW > maxX) maxX = pt.x + halfW
+            if (pt.y - halfH < minY) minY = pt.y - halfH
+            if (pt.y + halfH > maxY) maxY = pt.y + halfH
         }
 
-        val boxW = max(140f, maxX - minX + paddingPx * 2f)
-        val boxH = max(140f, maxY - minY + paddingPx * 2f)
+        val boxW = max(220f, maxX - minX + paddingPx * 2f)
+        val boxH = max(180f, maxY - minY + paddingPx * 2f)
         val rawZoom = min(viewportWidthPx / boxW, viewportHeightPx / boxH)
         val clampedZoom = rawZoom.coerceIn(0.42f, 1.8f)
         val roundedZoom = (clampedZoom * 100f).roundToInt() / 100f
@@ -962,10 +1148,10 @@ object MindMapEngine {
         points: List<MindMapLayoutPoint>,
         targetId: String,
         currentZoom: Float,
-        minZoom: Float = 0.9f
+        minZoom: Float = 0.85f
     ): MindMapViewportTransform? {
         val hit = points.firstOrNull { it.id == targetId } ?: return null
-        val nextZoom = max(minZoom, currentZoom).coerceIn(0.45f, 2.5f)
+        val nextZoom = max(minZoom, currentZoom).coerceIn(0.42f, 2.2f)
         val roundedZoom = (nextZoom * 100f).roundToInt() / 100f
         return MindMapViewportTransform(
             zoom = roundedZoom,

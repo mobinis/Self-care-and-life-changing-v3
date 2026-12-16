@@ -177,7 +177,7 @@ object TodayNavigationEngine {
         }
     }
 
-    private fun resolveGrowthHubMeta(growthHubId: String?): RouteScreenMeta {
+    fun resolveGrowthHubMeta(growthHubId: String?): RouteScreenMeta {
         val (title, subtitle, fallback) = when (growthHubId) {
             "domains" -> Triple(
                 "Domains & Skills",

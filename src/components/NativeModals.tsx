@@ -21,6 +21,7 @@ import {
 } from '../engines/scienceAndSky';
 import { useAppStore } from '../store/AppStore';
 import type { GrowthHubId, SanctuaryRouteId, TimeBlockEnergy } from '../types';
+import { useDialogEscape } from './useDialogA11y';
 
 export const SpeedDialAndCaptureModal: React.FC<{
   open: boolean;
@@ -39,6 +40,7 @@ export const SpeedDialAndCaptureModal: React.FC<{
   const [placeOnSky, setPlaceOnSky] = useState(true);
   const [horizonDate, setHorizonDate] = useState(todayStr());
 
+  useDialogEscape(open, onClose);
   if (!open) return null;
   const today = todayStr();
 
@@ -73,7 +75,15 @@ export const SpeedDialAndCaptureModal: React.FC<{
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-3 sm:items-center">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Quick Capture and Shortcuts"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-3 sm:items-center"
+    >
       <div className="cairn-card max-h-[88vh] w-full max-w-[400px] space-y-3.5 overflow-y-auto bg-[var(--surface-raised)] shadow-2xl">
         <div className="flex items-center justify-between">
           <div>
@@ -271,6 +281,8 @@ export const BreathPacerModal: React.FC<{ open: boolean; onClose: () => void }> 
     return () => clearInterval(id);
   }, [open, running]);
 
+  useDialogEscape(open, onClose);
+
   if (!open) return null;
 
   const phases =
@@ -306,7 +318,15 @@ export const BreathPacerModal: React.FC<{ open: boolean; onClose: () => void }> 
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Breath Pacer"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+    >
       <div className="cairn-card w-full max-w-[360px] space-y-4 bg-[var(--surface-raised)] text-center">
         <div className="flex items-center justify-between text-left">
           <div>
@@ -316,6 +336,7 @@ export const BreathPacerModal: React.FC<{ open: boolean; onClose: () => void }> 
           <button
             type="button"
             onClick={onClose}
+            aria-label="Close breath pacer"
             className="flex h-10 w-10 items-center justify-center rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)]"
           >
             <X className="h-4 w-4" />
@@ -374,6 +395,7 @@ export const OfflineAssistantModal: React.FC<{
   onNavigate: (route: SanctuaryRouteId, hub?: GrowthHubId) => void;
 }> = ({ open, onClose, onNavigate }) => {
   const { state, autoSlotBlock, toggleMvdMode } = useAppStore();
+  useDialogEscape(open, onClose);
   if (!open) return null;
 
   const today = todayStr();
@@ -390,7 +412,15 @@ export const OfflineAssistantModal: React.FC<{
   )[0];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Offline Assistant"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
+    >
       <div className="cairn-card max-h-[85vh] w-full max-w-[390px] space-y-3.5 overflow-y-auto bg-[var(--surface-raised)]">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -400,6 +430,7 @@ export const OfflineAssistantModal: React.FC<{
           <button
             type="button"
             onClick={onClose}
+            aria-label="Close offline assistant"
             className="flex h-10 w-10 items-center justify-center rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)]"
           >
             <X className="h-4 w-4" />
@@ -485,6 +516,7 @@ export const BackupHubModal: React.FC<{ open: boolean; onClose: () => void }> = 
   const [importDraft, setImportDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
 
+  useDialogEscape(open, onClose);
   if (!open) return null;
 
   const handleDownload = () => {
@@ -500,13 +532,22 @@ export const BackupHubModal: React.FC<{ open: boolean; onClose: () => void }> = 
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Export and Local Backups"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
+    >
       <div className="cairn-card w-full max-w-[390px] space-y-3 bg-[var(--surface-raised)]">
         <div className="flex items-center justify-between">
           <h3 className="font-display text-base font-bold">Export & Local Backups</h3>
           <button
             type="button"
             onClick={onClose}
+            aria-label="Close backup hub"
             className="flex h-10 w-10 items-center justify-center rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)]"
           >
             <X className="h-4 w-4" />

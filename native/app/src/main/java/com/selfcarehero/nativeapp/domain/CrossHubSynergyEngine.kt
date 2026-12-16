@@ -1,5 +1,6 @@
 package com.selfcarehero.nativeapp.domain
 
+import kotlinx.serialization.json.JsonPrimitive
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -936,13 +937,15 @@ object CrossHubSynergyEngine {
         todayStr: String,
         nowMs: Long
     ): CascadeMutationResult {
-        val entityId = block.linkedEntityId?.takeIf { it.isNotBlank() }
-            ?: return CascadeMutationResult(state, "")
         val type = block.linkedEntityType?.lowercase().orEmpty()
+        val entityId = block.linkedEntityId?.takeIf { it.isNotBlank() }
+            ?: block.linkedSystemId?.takeIf { it.isNotBlank() }
+            ?: return CascadeMutationResult(state, "")
+        val resolvedType = if (type.isBlank() && !block.linkedSystemId.isNullOrBlank()) "system" else type
         var current = state
         val triggered = mutableListOf<String>()
 
-        when (type) {
+        when (resolvedType) {
             "roadmap_step" -> {
                 val step = current.roadmapSteps.firstOrNull { it.id == entityId }
                 if (step != null && !step.isCompleted) {
@@ -1026,6 +1029,69 @@ object CrossHubSynergyEngine {
                         measurableTargets = nextTargets
                     )
                     triggered += "Workout: ${tpl.name}"
+                }
+            }
+            "system", "life_system" -> {
+                val sys = current.systems.orEmpty().firstOrNull { it.id == entityId }
+                if (sys != null) {
+                    val level = block.activeScopeVariant ?: "standard"
+                    val res = EcosystemCascadeAndUndoEngine.applyLifeSystemActionCascade(current, sys.id, level, nowMs, todayStr)
+                    current = res.nextState
+                    triggered += "System: ${sys.name}"
+                }
+            }
+            "reading", "book" -> {
+                val book = current.bookResources.firstOrNull { it.id == entityId }
+                if (book != null) {
+                    val mins = block.actualDurationMinutes.coerceAtLeast(10)
+                    val estPages = max(5, mins / 2)
+                    val res = applyReadingLoggedCascade(current, book.id, estPages, mins, null, todayStr, nowMs)
+                    current = res.nextState
+                    triggered += "Reading: ${book.title}"
+                }
+            }
+            "recall", "lesson", "feynman" -> {
+                val res = EcosystemCascadeAndUndoEngine.applyRecallReviewedCascade(
+                    state = current,
+                    topicId = entityId,
+                    score = 4,
+                    topicTitleOverride = block.title,
+                    nowMs = nowMs,
+                    todayStr = todayStr
+                )
+                current = res.nextState
+                triggered += "Recall: ${block.title}"
+            }
+            "virtue" -> {
+                val virtueKey = entityId.removePrefix("virtue_")
+                val records = current.virtueRecords.orEmpty()
+                val existingIdx = records.indexOfFirst { it.date == todayStr }
+                val updatedRecords = if (existingIdx >= 0) {
+                    records.mapIndexed { i, r ->
+                        if (i == existingIdx) r.copy(virtues = r.virtues + (virtueKey to true), timestamp = nowMs) else r
+                    }
+                } else {
+                    records + VirtueRecord(date = todayStr, virtues = mapOf(virtueKey to true), timestamp = nowMs)
+                }
+                current = current.copy(virtueRecords = updatedRecords)
+                triggered += "Virtue Check"
+            }
+            "domain" -> {
+                val domain = current.connectedDomains.orEmpty().firstOrNull {
+                    RelationshipEngine.domainsMatch(it.id, entityId) || it.key == entityId
+                }
+                if (domain != null) {
+                    val act = ActivityRecord(
+                        id = "act_dom_$nowMs",
+                        date = todayStr,
+                        timestamp = nowMs,
+                        title = block.title,
+                        domain = domain.key,
+                        durationMinutes = block.actualDurationMinutes.coerceAtLeast(10),
+                        notes = "Scheduled domain stone completed"
+                    )
+                    current = current.copy(activityRecords = listOf(act) + current.activityRecords)
+                    triggered += "Domain: ${domain.name}"
                 }
             }
         }
@@ -1293,7 +1359,9 @@ object CrossHubSynergyEngine {
         // 1. Active Workout Split
         val dayName = DateTimeUtils.parseDateISO(todayStr).dayOfWeek.name.take(3).lowercase()
             .replaceFirstChar { it.uppercase() }
-        val splitMap = state.userSettings?.get("workoutSplit")?.toString()?.removeSurrounding("\"")
+        val rawSplit = (state.userSettings?.get("workoutSplit") as? JsonPrimitive)?.content
+            ?: state.userSettings?.get("workoutSplit")?.toString()?.removeSurrounding("\"")
+        val splitMap = rawSplit
             ?.split(",")
             ?.mapNotNull { entry ->
                 val parts = entry.split(":")
@@ -1476,7 +1544,7 @@ object CrossHubSynergyEngine {
         onMatched: (String) -> Unit
     ): List<CompoundingMetric> {
         return metrics.map { m ->
-            val idMatch = m.goalId in sourceIds
+            val idMatch = m.goalId in sourceIds || (m.linkedHabitId != null && m.linkedHabitId in sourceIds)
             val keywordMatch = keywords.any { kw -> kw.isNotBlank() && m.goalId.contains(kw, ignoreCase = true) }
             val unitMatch = unitHint.isNotBlank() && m.unit.contains(unitHint, ignoreCase = true)
             if (idMatch || keywordMatch || unitMatch) {

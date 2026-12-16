@@ -839,8 +839,14 @@ fun TodayScreen(
                                 if (isPaused) {
                                     CairnPrimaryButton(
                                         onClick = {
-                                            if (runningTimer != null) viewModel.resumePersistedTimer()
-                                            if (activeId != null) viewModel.resumeTimeBlock(activeId)
+                                            if (runningTimer != null) {
+                                                viewModel.resumePersistedTimer()
+                                                if (activeId != null && runningTimer.linkedBlockId != activeId) {
+                                                    viewModel.resumeTimeBlock(activeId)
+                                                }
+                                            } else if (activeId != null) {
+                                                viewModel.resumeTimeBlock(activeId)
+                                            }
                                         },
                                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                                         modifier = Modifier.heightIn(min = 48.dp)
@@ -852,8 +858,14 @@ fun TodayScreen(
                                 } else {
                                     CairnSecondaryButton(
                                         onClick = {
-                                            if (runningTimer != null) viewModel.pausePersistedTimer()
-                                            if (activeId != null) viewModel.pauseTimeBlock(activeId)
+                                            if (runningTimer != null) {
+                                                viewModel.pausePersistedTimer()
+                                                if (activeId != null && runningTimer.linkedBlockId != activeId) {
+                                                    viewModel.pauseTimeBlock(activeId)
+                                                }
+                                            } else if (activeId != null) {
+                                                viewModel.pauseTimeBlock(activeId)
+                                            }
                                         },
                                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                                         modifier = Modifier.heightIn(min = 48.dp)
@@ -865,8 +877,14 @@ fun TodayScreen(
                                 }
                                 CairnPrimaryButton(
                                     onClick = {
-                                        if (runningTimer != null) viewModel.finishPersistedTimer()
-                                        if (activeId != null) viewModel.toggleCompleteTimeBlock(activeId)
+                                        if (runningTimer != null) {
+                                            viewModel.finishPersistedTimer()
+                                            if (activeId != null && runningTimer.linkedBlockId != activeId) {
+                                                viewModel.toggleCompleteTimeBlock(activeId)
+                                            }
+                                        } else if (activeId != null) {
+                                            viewModel.toggleCompleteTimeBlock(activeId)
+                                        }
                                     },
                                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                                     modifier = Modifier.heightIn(min = 48.dp)

@@ -233,6 +233,34 @@ class MindMapParityTest {
         assertFalse(uiText.contains("\"Sanctuary\""))
     }
 
+    @Test
+    fun `constellation layout guarantees zero card overlaps in split spine and top down modes`() {
+        val initial = seedHierarchy()
+        listOf(MindMapViewMode.CANVAS, MindMapViewMode.RADIAL).forEach { mode ->
+            val layout = MindMapEngine.computeConstellationLayout(
+                nodes = initial,
+                viewMode = mode
+            )
+            val boxes = layout.nodes
+            for (i in boxes.indices) {
+                for (j in (i + 1) until boxes.size) {
+                    val a = boxes[i]
+                    val b = boxes[j]
+                    val overlapX = kotlin.math.abs(a.x - b.x) < (a.width + b.width) / 2f - 0.5f
+                    val overlapY = kotlin.math.abs(a.y - b.y) < (a.height + b.height) / 2f - 0.5f
+                    assertFalse("Overlap detected between ${a.id} and ${b.id} in $mode", overlapX && overlapY)
+                }
+            }
+        }
+
+        val collapsed = MindMapEngine.computeConstellationLayout(
+            nodes = initial,
+            collapsedBranchIds = setOf("k_sys")
+        )
+        assertTrue(collapsed.nodes.none { it.id == "k_sub" || it.id == "k_deep" })
+        assertEquals(2, collapsed.nodes.first { it.id == "k_sys" }.hiddenDescendantCount)
+    }
+
     private fun findProjectRoot(): File {
         var dir = File(System.getProperty("user.dir") ?: ".").absoluteFile
         repeat(6) {

@@ -1,0 +1,73 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createSeedState } from '../../data/seedState';
+import {
+  parseSafeNumberInput,
+  sanitizeImportedSnapshot,
+  stripDangerousKeys,
+} from '../stateSanitizer';
+
+test('stripDangerousKeys neutralizes prototype pollution keys recursively', () => {
+  const malicious = JSON.parse(
+    '{"safe":"ok","__proto__":{"polluted":true},"nested":{"constructor":{"prototype":{"admin":true}},"value":42}}'
+  );
+  const cleaned = stripDangerousKeys(malicious) as Record<string, unknown>;
+
+  assert.equal((cleaned as Record<string, unknown>).safe, 'ok');
+  assert.equal(({} as Record<string, unknown>).polluted, undefined);
+  assert.equal(({} as Record<string, unknown>).admin, undefined);
+  assert.equal(Object.prototype.hasOwnProperty.call(cleaned, '__proto__'), false);
+  const nested = cleaned.nested as Record<string, unknown>;
+  assert.equal(nested.value, 42);
+  assert.equal(Object.prototype.hasOwnProperty.call(nested, 'constructor'), false);
+});
+
+test('sanitizeImportedSnapshot rejects non-object, empty, or malformed payloads', () => {
+  const seed = createSeedState();
+
+  const emptyRes = sanitizeImportedSnapshot('   ', seed);
+  assert.equal(emptyRes.ok, false);
+
+  const arrayRes = sanitizeImportedSnapshot('[1,2,3]', seed);
+  assert.equal(arrayRes.ok, false);
+
+  const missingNodesRes = sanitizeImportedSnapshot('{"coins":999}', seed);
+  assert.equal(missingNodesRes.ok, false);
+});
+
+test('sanitizeImportedSnapshot enforces strict schema validation on untrusted JSON', () => {
+  const seed = createSeedState();
+  const crafted = JSON.stringify({
+    nodes: seed.nodes,
+    ev: 'corrupted-not-an-array',
+    coins: -999,
+    dailyXpSoftCap: 999999,
+    themePersonalization: {
+      presetId: 'malicious_preset',
+      density: 'huge',
+      isDarkMode: 'yes',
+    },
+    __proto__: { evil: true },
+  });
+
+  const res = sanitizeImportedSnapshot(crafted, seed);
+  assert.equal(res.ok, true);
+  if (!res.ok) return;
+
+  assert.equal(Array.isArray(res.state.ev), true);
+  assert.equal(res.state.ev.length, seed.ev.length);
+  assert.equal(res.state.coins, 0);
+  assert.equal(res.state.dailyXpSoftCap, 600);
+  assert.equal(res.state.themePersonalization.presetId, seed.themePersonalization.presetId);
+  assert.equal(res.state.themePersonalization.density, seed.themePersonalization.density);
+  assert.equal(({} as Record<string, unknown>).evil, undefined);
+});
+
+test('parseSafeNumberInput guards empty, NaN, Infinity, and bounds safely', () => {
+  assert.equal(parseSafeNumberInput('', 10, 5, 100), 10);
+  assert.equal(parseSafeNumberInput('not-a-number', 15, 1, 50), 15);
+  assert.equal(parseSafeNumberInput(Number.NaN, 20, 5, 100), 20);
+  assert.equal(parseSafeNumberInput(2, 10, 5, 100), 5);
+  assert.equal(parseSafeNumberInput(999, 10, 5, 100), 100);
+  assert.equal(parseSafeNumberInput('42', 10, 5, 100), 42);
+});

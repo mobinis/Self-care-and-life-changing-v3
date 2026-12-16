@@ -1,5 +1,32 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { createSeedState } from '../data/seedState';
+import {
+  applyHabitLoggedCascade,
+  applyLifeSystemLoggedCascade,
+  applyTimeBlockCompletedCascade,
+  appendEcosystemRipple,
+  evaluateAndSaveWorkoutSession,
+} from '../engines/ecosystemCascadeEngine';
+import {
+  evaluateFeynmanCalibration,
+} from '../engines/feynmanAndSm2Engine';
+import {
+  advanceWeeklyQuests,
+  applyPacedReward,
+  claimWeeklyQuest,
+  createHabitContract,
+  redeemRewardStoreItem,
+  useRestDayShield,
+} from '../engines/gamificationEngine';
+import {
+  addChildNode as mmAddChildNode,
+  archiveNodeSubtree as mmArchiveNodeSubtree,
+  createMindMapRelationship as mmCreateRel,
+  createRootPillar as mmCreateRootPillar,
+  deleteNodeSubtree as mmDeleteSubtree,
+  moveNodeToParent as mmMoveNode,
+  reorderSibling as mmReorderSibling,
+} from '../engines/mindMapEngine';
 import {
   addDays,
   applySm2Review,
@@ -8,42 +35,94 @@ import {
   resolveDurationForScope,
   todayStr,
 } from '../engines/scienceAndSky';
+import {
+  parseSafeNumberInput,
+  sanitizeImportedSnapshot,
+} from '../engines/stateSanitizer';
 import type {
+  AntiGoalItem,
   AppState,
   BlockScopeVariant,
   BookResource,
-  CompoundingMetric,
+  CalisthenicsExercise,
+  FeynmanAttempt,
   JournalEntry,
   LayoutDensityId,
+  LifeSystem,
   MeasurableTarget,
   NodeItem,
   OfflinePluginItem,
+  QuietHoursConfig,
+  RewardStoreItem,
   RoadmapGoal,
   ThemePresetId,
   TimeBlockEnergy,
   TimeBlockTask,
   TransformationCycle,
   UnplannedTimeLog,
+  VideoCourseItem,
+  WorkoutExerciseLog,
+  WorkoutRoutineTemplate,
 } from '../types';
 
-const STORAGE_KEY = 'cairn_unified_state_v27';
+const STORAGE_KEY = 'cairn_unified_state_v28';
+
+interface MindMapSnapshot {
+  nodes: NodeItem[];
+  habitStacks: AppState['habitStacks'];
+  label: string;
+}
 
 interface AppContextValue {
   state: AppState;
   toast: string | null;
   dismissToast: () => void;
   showToast: (msg: string) => void;
+  mindMapUndoCount: number;
+  canUndoEcosystem: boolean;
+  undoEcosystemSnapshot: () => void;
   setThemePersonalization: (patch: Partial<AppState['themePersonalization']>) => void;
   updateCircadianConfig: (patch: Partial<AppState['circadianConfig']>) => void;
   toggleLowEnergyMode: () => void;
   toggleMvdMode: () => void;
-  updateProfileSettings: (patch: { profileName?: string; coreStatement?: string; sprintTitle?: string; pinLockEnabled?: boolean }) => void;
+  updateProfileSettings: (patch: {
+    profileName?: string;
+    coreStatement?: string;
+    sprintTitle?: string;
+    pinLockEnabled?: boolean;
+    lockReviews?: boolean;
+  }) => void;
+
+  // Habits & Practices
   logHabit: (habitId: string) => void;
   addHabit: (name: string, pillar: string, anchorCue?: string, isEssentialMvd?: boolean) => void;
+
+  // Mind Map Studio (Native-parity CRUD + Hierarchy + Cross-links + Undo)
   addMindMapNode: (name: string, parentId: string, nature: NodeItem['nature'], emoji?: string) => void;
+  createMindMapRootPillar: (title: string, emoji: string, colorHex: string, whyLearn?: string) => { ok: boolean; error?: string };
+  addMindMapChildNode: (
+    parentId: string,
+    title: string,
+    nature: NodeItem['nature'],
+    emoji: string,
+    opts?: { whyLearn?: string; ifThenAnchor?: string; importance?: NodeItem['importance']; dailyGoal?: number }
+  ) => { ok: boolean; error?: string };
+  updateMindMapNodeDetails: (
+    nodeId: string,
+    patch: Partial<Pick<NodeItem, 'n' | 'e' | 'nature' | 'masteryStage' | 'masteryLevel' | 'importance' | 'routineTime' | 'anchorCue' | 'ifThenAnchor' | 'whyLearn' | 'lifeBenefits' | 'note' | 'color' | 'g'>>
+  ) => void;
+  moveMindMapNode: (nodeId: string, newParentId: string) => { ok: boolean; error?: string };
+  reorderMindMapSibling: (nodeId: string, direction: 'up' | 'down') => void;
+  createMindMapRelationship: (sourceId: string, targetId: string, label: string) => { ok: boolean; error?: string };
+  removeMindMapRelationship: (linkId: string) => void;
+  archiveMindMapSubtree: (nodeId: string, archived: boolean) => void;
+  deleteMindMapSubtree: (nodeId: string) => void;
+  undoLastMindMapChange: () => void;
   promoteNodeToHabit: (nodeId: string) => void;
   addHabitStack: (anchorLabel: string, newBehavior: string, cueTime?: string, domainId?: string) => void;
   deleteHabitStack: (id: string) => void;
+
+  // Time Blocking & Focus Timer
   createTimeBlock: (input: {
     title: string;
     date: string;
@@ -56,6 +135,7 @@ interface AppContextValue {
     woopPlan?: string;
     linkedEntityType?: TimeBlockTask['linkedEntityType'];
     linkedEntityId?: string;
+    linkedSystemId?: string;
   }) => void;
   autoSlotBlock: (blockId: string, targetDate?: string) => void;
   updateBlock: (blockId: string, patch: Partial<TimeBlockTask>) => void;
@@ -75,6 +155,8 @@ interface AppContextValue {
   performDailyShutdown: (dateStr: string, rolloverToTomorrow: boolean, noteText: string) => void;
   addFutureHorizonPlan: (title: string, startDate: string, startTime?: string, location?: string) => void;
   toggleFutureHorizonPlan: (id: string) => void;
+
+  // Growth & Transformation Hubs
   updateDomainScorecard: (
     domainId: string,
     patch: {
@@ -102,24 +184,95 @@ interface AppContextValue {
   answerExplorationQuestion: (expId: string, qId: string, answer: string) => void;
   launchExplorationMicroPilot: (expId: string) => void;
   commitExplorationToTarget: (expId: string) => void;
-  addMeasurableTarget: (title: string, domainKey: string, unit: string, targetValue: number) => void;
+  addMeasurableTarget: (
+    title: string,
+    domainKey: string,
+    unit: string,
+    targetValue: number,
+    direction?: 'increase' | 'decrease'
+  ) => void;
   logTargetProgress: (targetId: string, delta: number) => void;
   toggleTargetMilestone: (targetId: string, milestoneId: string) => void;
   addRoadmapGoal: (title: string, domainId: string, horizon: RoadmapGoal['horizon'], why: string) => void;
   toggleRoadmapMilestone: (goalId: string, milestoneId: string) => void;
+
+  // Library (Books & Video Courses)
   logBookPages: (bookId: string, pagesReadDelta: number) => void;
-  addBookResource: (title: string, author: string, totalPages: number, domainKey: string) => void;
+  addBookResource: (title: string, author: string, totalPages: number, domainKey: string, takeaway?: string) => void;
+  toggleBookChapter: (bookId: string, chapterId: string) => void;
+  addBookChapter: (bookId: string, title: string, summary: string) => void;
+  toggleBookFavorite: (bookId: string) => void;
+  addBookQuote: (bookId: string, quote: string) => void;
+  updateVideoProgress: (videoId: string, watchedSeconds: number) => void;
+  addVideoCourse: (title: string, instructor: string, platform: string, durationMinutes: number, domainKey: string) => void;
+
+  // Body & Calisthenics Workout Hub
   logCalisthenicsSet: (exerciseId: string) => void;
+  completeWorkoutSession: (input: {
+    routineName: string;
+    routineId?: string;
+    durationMinutes: number;
+    overallRpe: number;
+    exercises: WorkoutExerciseLog[];
+    notes?: string;
+  }) => { prs: string[]; summary: string };
+  addExerciseItem: (input: {
+    name: string;
+    pattern: CalisthenicsExercise['pattern'];
+    equipment: string;
+    defaultSets: number;
+    defaultReps: number;
+    defaultWeightKg?: number;
+  }) => void;
+  addWorkoutTemplate: (input: Omit<WorkoutRoutineTemplate, 'id'>) => void;
+
+  // Digital Wellbeing & Relationships & Impact
   logScreenSession: (appCategory: string, minutes: number, intentional: boolean) => void;
-  logRelationshipTouchpoint: (contactId: string) => void;
+  logRelationshipTouchpoint: (contactId: string, channelUsed?: string, note?: string) => void;
+  addRelationshipContact: (name: string, circle: 'family' | 'close_friend' | 'mentor' | 'community', cadenceDays: number, note?: string) => void;
+  addGoodDeed: (title: string, recipient: string, notes?: string) => void;
+
+  // Recall & Feynman Studio
   reviewLearnedItem: (itemId: string, quality: number) => void;
-  addLearnedItem: (title: string, takeaway: string, prompt: string, answer: string, pillarId: string) => void;
+  addLearnedItem: (title: string, takeaway: string, prompt: string, answer: string, pillarId: string, category?: string) => void;
+  recordFeynmanAttempt: (input: {
+    topicId: string;
+    modeId: string;
+    explanationText: string;
+    confidence1to5: number;
+    difficulty: FeynmanAttempt['difficulty'];
+    missingPieceNote: string;
+  }) => ReturnType<typeof evaluateFeynmanCalibration>;
+
+  // Life Systems & Virtues
   logLifeSystemAction: (systemId: string, level: BlockScopeVariant) => void;
+  updateSystemStatus: (systemId: string, status: LifeSystem['status'], pausedReason?: string) => void;
+  reviewLifeSystem: (systemId: string, effectiveness1to5: number, note: string) => void;
   toggleVirtue: (key: string, date?: string) => void;
+  saveVirtueEveningReflection: (reflection: string, date?: string) => void;
+
+  // Journal, Urge Surfing, Anti-Goals, Reminders & Quiet Hours
   saveJournalEntry: (entry: Omit<JournalEntry, 'id' | 'timestamp'>) => void;
-  logUrgeWave: (trigger: string, pre: number, post: number, strategy: string) => void;
+  updateJournalEntryFolder: (entryId: string, folder: 'active' | 'archived' | 'trash') => void;
+  logUrgeWave: (trigger: string, pre: number, post: number, strategy: string, sensations?: string[]) => void;
+  addAntiGoal: (input: Omit<AntiGoalItem, 'id' | 'cleanStreakDays' | 'lastCleanDate' | 'slipsToday'>) => void;
+  logAntiGoalCleanDay: (id: string) => void;
+  logAntiGoalSlip: (id: string) => void;
   toggleReminder: (id: string) => void;
   addReminder: (title: string, time: string, category: string, hardAlarm: boolean) => void;
+  updateQuietHours: (patch: Partial<QuietHoursConfig>) => void;
+
+  // Gamification, Reward Store, Quests, Contracts, Routines
+  redeemReward: (rewardId: string) => boolean;
+  addCustomReward: (title: string, description: string, costCoins: number, category: RewardStoreItem['category'], cooldownHours: number) => void;
+  deleteCustomReward: (rewardId: string) => void;
+  activateRestDayShield: () => boolean;
+  claimQuest: (questId: string) => boolean;
+  createContract: (habitId: string, stakedCoins: number, targetDays: number) => boolean;
+  setDailyPaceCaps: (softCap: number, hardCap: number) => void;
+  completeMorningRoutine: () => void;
+
+  // Plugins & Backups
   togglePluginEnabled: (pluginId: string) => void;
   runOfflinePlugin: (pluginId: string) => void;
   addOfflinePlugin: (name: string, summary: string, slot: OfflinePluginItem['slot'], steps: string[]) => void;
@@ -131,44 +284,23 @@ interface AppContextValue {
 const AppContext = createContext<AppContextValue | null>(null);
 
 function loadPersistedState(): AppState {
+  const seed = createSeedState();
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return createSeedState();
-    const parsed = JSON.parse(raw) as Partial<AppState>;
-    const seed = createSeedState();
-    return {
-      ...seed,
-      ...parsed,
-      circadianConfig: { ...seed.circadianConfig, ...(parsed.circadianConfig ?? {}) },
-      themePersonalization: { ...seed.themePersonalization, ...(parsed.themePersonalization ?? {}) },
-    };
+    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('cairn_unified_state_v27');
+    if (!raw) return seed;
+    const res = sanitizeImportedSnapshot(raw, seed);
+    return res.ok ? res.state : seed;
   } catch {
-    return createSeedState();
+    return seed;
   }
-}
-
-function applyAutoCompoundingCredit(
-  metrics: CompoundingMetric[],
-  opts: { habitId?: string; category?: string; delta: number },
-  today: string
-): CompoundingMetric[] {
-  return metrics.map((m) => {
-    if (!m.autoCreditEnabled) return m;
-    const matchHabit = opts.habitId && m.linkedHabitId === opts.habitId;
-    const matchCat = opts.category && m.linkedCategory === opts.category;
-    if (!matchHabit && !matchCat) return m;
-    const nextVal = Math.round((m.currentValue + opts.delta) * 10) / 10;
-    return {
-      ...m,
-      currentValue: nextVal,
-      cumulativeHistory: [...m.cumulativeHistory, { date: today, delta: opts.delta, value: nextVal }],
-    };
-  });
 }
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [state, setState] = useState<AppState>(loadPersistedState);
   const [toast, setToast] = useState<string | null>(null);
+  const [mindMapUndoStack, setMindMapUndoStack] = useState<MindMapSnapshot[]>([]);
+  const ecosystemUndoRef = useRef<AppState[]>([]);
+  const [canUndoEcosystem, setCanUndoEcosystem] = useState(false);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -176,9 +308,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const dismissToast = useCallback(() => setToast(null), []);
 
+  const pushEcoSnapshot = useCallback((snapshot: AppState) => {
+    ecosystemUndoRef.current = [snapshot, ...ecosystemUndoRef.current].slice(0, 10);
+    setCanUndoEcosystem(true);
+  }, []);
+
+  const undoEcosystemSnapshot = useCallback(() => {
+    const [prevSnapshot, ...rest] = ecosystemUndoRef.current;
+    if (!prevSnapshot) {
+      showToast('Nothing recent to undo');
+      return;
+    }
+    ecosystemUndoRef.current = rest;
+    setCanUndoEcosystem(rest.length > 0);
+    setState(prevSnapshot);
+    showToast('Restored workspace before last cascade action');
+  }, [showToast]);
+
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(null), 3200);
+    const t = setTimeout(() => setToast(null), 3400);
     return () => clearTimeout(t);
   }, [toast]);
 
@@ -256,7 +405,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [showToast]);
 
   const updateProfileSettings = useCallback(
-    (patch: { profileName?: string; coreStatement?: string; sprintTitle?: string; pinLockEnabled?: boolean }) => {
+    (patch: { profileName?: string; coreStatement?: string; sprintTitle?: string; pinLockEnabled?: boolean; lockReviews?: boolean }) => {
       setState((prev) => ({ ...prev, ...patch }));
       showToast('Saved workspace profile settings');
     },
@@ -267,22 +416,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     (habitId: string) => {
       const today = todayStr();
       const now = Date.now();
+      let summaryMsg = 'Logged practice check-in';
       setState((prev) => {
-        const nextMetrics = applyAutoCompoundingCredit(
-          prev.compoundingMetrics,
-          { habitId, delta: 1 },
-          today
-        );
-        return {
-          ...prev,
-          coins: prev.coins + 3,
-          ev: [...prev.ev, { t: now, d: today, n: habitId, c: 1, x: 15 }],
-          compoundingMetrics: nextMetrics,
-        };
+        pushEcoSnapshot(prev);
+        const res = applyHabitLoggedCascade(prev, habitId, today, now);
+        summaryMsg = res.summary;
+        return res.nextState;
       });
-      showToast('Logged check-in (+15 XP)');
+      showToast(summaryMsg);
     },
-    [showToast]
+    [pushEcoSnapshot, showToast]
   );
 
   const addHabit = useCallback(
@@ -302,8 +445,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             g: 1,
             nature: 'habit',
             masteryStage: 'novice',
+            masteryLevel: 2,
             anchorCue: anchorCue?.trim() || undefined,
             isEssentialMvd,
+            order: prev.nodes.filter((n) => n.p === pillar).length,
           },
         ],
       }));
@@ -312,29 +457,198 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [showToast]
   );
 
+  // === MIND MAP STUDIO ACTIONS ===
   const addMindMapNode = useCallback(
     (name: string, parentId: string, nature: NodeItem['nature'], emoji = '✨') => {
       const clean = name.trim();
       if (!clean) return;
-      setState((prev) => ({
-        ...prev,
-        nodes: [
-          ...prev.nodes,
-          {
-            id: `node_${Date.now()}`,
-            n: clean,
-            e: emoji,
-            p: parentId,
-            g: 1,
-            nature,
-            masteryStage: 'novice',
-          },
-        ],
-      }));
+      setState((prev) => {
+        setMindMapUndoStack((u) => [{ nodes: prev.nodes, habitStacks: prev.habitStacks, label: `Add ${clean}` }, ...u].slice(0, 12));
+        return {
+          ...prev,
+          nodes: [
+            ...prev.nodes,
+            {
+              id: `node_${Date.now()}`,
+              n: clean,
+              e: emoji,
+              p: parentId,
+              g: 1,
+              nature,
+              masteryStage: 'novice',
+              masteryLevel: 1,
+              order: prev.nodes.filter((n) => n.p === parentId).length,
+            },
+          ],
+        };
+      });
       showToast(`Added '${clean}' to Mind Map`);
     },
     [showToast]
   );
+
+  const createMindMapRootPillar = useCallback(
+    (title: string, emoji: string, colorHex: string, whyLearn?: string): { ok: boolean; error?: string } => {
+      let out: { ok: boolean; error?: string } = { ok: true };
+      setState((prev) => {
+        const res = mmCreateRootPillar(prev.nodes, title, emoji, colorHex);
+        if (!res.validation.valid) {
+          out = { ok: false, error: res.validation.error };
+          return prev;
+        }
+        const nextNodes =
+          res.created && whyLearn?.trim()
+            ? res.nodes.map((n) => (n.id === res.created!.id ? { ...n, whyLearn: whyLearn.trim() } : n))
+            : res.nodes;
+        setMindMapUndoStack((u) => [{ nodes: prev.nodes, habitStacks: prev.habitStacks, label: `Create pillar ${title}` }, ...u].slice(0, 12));
+        showToast(`Created root pillar '${title.trim()}'`);
+        return { ...prev, nodes: nextNodes };
+      });
+      return out;
+    },
+    [showToast]
+  );
+
+  const addMindMapChildNode = useCallback(
+    (
+      parentId: string,
+      title: string,
+      nature: NodeItem['nature'],
+      emoji: string,
+      opts?: { whyLearn?: string; ifThenAnchor?: string; importance?: NodeItem['importance']; dailyGoal?: number }
+    ): { ok: boolean; error?: string } => {
+      let out: { ok: boolean; error?: string } = { ok: true };
+      setState((prev) => {
+        const res = mmAddChildNode(prev.nodes, {
+          parentId,
+          title,
+          nature,
+          emoji,
+          whyLearn: opts?.whyLearn,
+          ifThenAnchor: opts?.ifThenAnchor,
+          importance: opts?.importance,
+        });
+        if (!res.validation.valid) {
+          out = { ok: false, error: res.validation.error };
+          return prev;
+        }
+        setMindMapUndoStack((u) => [{ nodes: prev.nodes, habitStacks: prev.habitStacks, label: `Add child ${title}` }, ...u].slice(0, 12));
+        showToast(`Added '${title.trim()}'`);
+        return { ...prev, nodes: res.nodes };
+      });
+      return out;
+    },
+    [showToast]
+  );
+
+  const updateMindMapNodeDetails = useCallback(
+    (
+      nodeId: string,
+      patch: Partial<
+        Pick<
+          NodeItem,
+          'n' | 'e' | 'nature' | 'masteryStage' | 'masteryLevel' | 'importance' | 'routineTime' | 'anchorCue' | 'ifThenAnchor' | 'whyLearn' | 'lifeBenefits' | 'note' | 'color' | 'g'
+        >
+      >
+    ) => {
+      setState((prev) => {
+        setMindMapUndoStack((u) => [{ nodes: prev.nodes, habitStacks: prev.habitStacks, label: 'Edit concept' }, ...u].slice(0, 12));
+        return {
+          ...prev,
+          nodes: prev.nodes.map((n) => (n.id === nodeId ? { ...n, ...patch } : n)),
+        };
+      });
+      showToast('Updated concept details');
+    },
+    [showToast]
+  );
+
+  const moveMindMapNode = useCallback(
+    (nodeId: string, newParentId: string): { ok: boolean; error?: string } => {
+      let out: { ok: boolean; error?: string } = { ok: true };
+      setState((prev) => {
+        const res = mmMoveNode(prev.nodes, nodeId, newParentId);
+        if (!res.validation.valid) {
+          out = { ok: false, error: res.validation.error };
+          return prev;
+        }
+        setMindMapUndoStack((u) => [{ nodes: prev.nodes, habitStacks: prev.habitStacks, label: 'Reparent branch' }, ...u].slice(0, 12));
+        showToast('Reparented branch cleanly');
+        return { ...prev, nodes: res.nodes };
+      });
+      return out;
+    },
+    [showToast]
+  );
+
+  const reorderMindMapSibling = useCallback((nodeId: string, direction: 'up' | 'down') => {
+    setState((prev) => {
+      setMindMapUndoStack((u) => [{ nodes: prev.nodes, habitStacks: prev.habitStacks, label: 'Reorder sibling' }, ...u].slice(0, 12));
+      return { ...prev, nodes: mmReorderSibling(prev.nodes, nodeId, direction) };
+    });
+  }, []);
+
+  const createMindMapRelationship = useCallback(
+    (sourceId: string, targetId: string, label: string): { ok: boolean; error?: string } => {
+      let out: { ok: boolean; error?: string } = { ok: true };
+      setState((prev) => {
+        const res = mmCreateRel(prev.nodes, prev.habitStacks, sourceId, targetId, label);
+        if (!res.validation.valid) {
+          out = { ok: false, error: res.validation.error };
+          return prev;
+        }
+        setMindMapUndoStack((u) => [{ nodes: prev.nodes, habitStacks: prev.habitStacks, label: 'Add cross-link' }, ...u].slice(0, 12));
+        showToast('Connected concepts with cross-link');
+        return { ...prev, habitStacks: res.habitStacks };
+      });
+      return out;
+    },
+    [showToast]
+  );
+
+  const removeMindMapRelationship = useCallback(
+    (linkId: string) => {
+      setState((prev) => {
+        setMindMapUndoStack((u) => [{ nodes: prev.nodes, habitStacks: prev.habitStacks, label: 'Remove cross-link' }, ...u].slice(0, 12));
+        return { ...prev, habitStacks: prev.habitStacks.filter((l) => l.id !== linkId) };
+      });
+      showToast('Removed cross-link');
+    },
+    [showToast]
+  );
+
+  const archiveMindMapSubtree = useCallback(
+    (nodeId: string, archived: boolean) => {
+      setState((prev) => {
+        setMindMapUndoStack((u) => [{ nodes: prev.nodes, habitStacks: prev.habitStacks, label: archived ? 'Archive branch' : 'Restore branch' }, ...u].slice(0, 12));
+        return { ...prev, nodes: mmArchiveNodeSubtree(prev.nodes, nodeId, archived).nodes };
+      });
+      showToast(archived ? 'Archived branch subtree' : 'Restored branch');
+    },
+    [showToast]
+  );
+
+  const deleteMindMapSubtree = useCallback(
+    (nodeId: string) => {
+      setState((prev) => {
+        setMindMapUndoStack((u) => [{ nodes: prev.nodes, habitStacks: prev.habitStacks, label: 'Delete branch' }, ...u].slice(0, 12));
+        const res = mmDeleteSubtree(prev.nodes, prev.habitStacks, nodeId);
+        return { ...prev, nodes: res.nodes, habitStacks: res.habitStacks };
+      });
+      showToast('Removed concept branch (Undo available)');
+    },
+    [showToast]
+  );
+
+  const undoLastMindMapChange = useCallback(() => {
+    setMindMapUndoStack((u) => {
+      if (u.length === 0) return u;
+      const [latest, ...rest] = u;
+      setState((prev) => ({ ...prev, nodes: latest.nodes, habitStacks: latest.habitStacks }));
+      showToast(`Undid: ${latest.label}`);
+      return rest;
+    });
+  }, [showToast]);
 
   const promoteNodeToHabit = useCallback(
     (nodeId: string) => {
@@ -373,6 +687,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setState((prev) => ({ ...prev, habitStacks: prev.habitStacks.filter((s) => s.id !== id) }));
   }, []);
 
+  // === TIME BLOCKING ===
   const createTimeBlock = useCallback(
     (input: {
       title: string;
@@ -386,6 +701,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       woopPlan?: string;
       linkedEntityType?: TimeBlockTask['linkedEntityType'];
       linkedEntityId?: string;
+      linkedSystemId?: string;
     }) => {
       const cleanTitle = input.title.trim();
       if (!cleanTitle) return;
@@ -422,6 +738,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           woopPlan: input.woopPlan?.trim() || undefined,
           linkedEntityType: input.linkedEntityType,
           linkedEntityId: input.linkedEntityId,
+          linkedSystemId: input.linkedSystemId,
           updatedAt: Date.now(),
         };
         return { ...prev, timeBlocks: [...prev.timeBlocks, task] };
@@ -559,57 +876,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     (blockId: string) => {
       const today = todayStr();
       const now = Date.now();
+      let summaryMsg = 'Updated block';
       setState((prev) => {
         const blk = prev.timeBlocks.find((b) => b.id === blockId);
         if (!blk) return prev;
-        const nextCompleted = !blk.completed;
-        const nextBlocks = prev.timeBlocks.map((b) =>
-          b.id === blockId
-            ? {
-                ...b,
-                completed: nextCompleted,
-                status: nextCompleted ? ('completed' as const) : ('planned' as const),
-                outcome: nextCompleted ? ('completed' as const) : undefined,
-              }
-            : b
-        );
-        if (!nextCompleted) return { ...prev, timeBlocks: nextBlocks };
-
-        const hoursDelta = Math.round((blk.estimatedDurationMinutes / 60) * 10) / 10;
-        const nextMetrics = applyAutoCompoundingCredit(
-          prev.compoundingMetrics,
-          {
-            habitId: blk.linkedEntityType === 'habit' ? blk.linkedEntityId : undefined,
-            category: blk.category,
-            delta: blk.category === 'deep-work' ? hoursDelta : 1,
-          },
-          today
-        );
-        const nextTargets =
-          blk.linkedEntityType === 'target' && blk.linkedEntityId
-            ? prev.measurableTargets.map((t) =>
-                t.id === blk.linkedEntityId
-                  ? {
-                      ...t,
-                      currentValue: t.currentValue + 1,
-                      status: t.currentValue + 1 >= t.targetValue ? ('completed' as const) : t.status,
-                    }
-                  : t
-              )
-            : prev.measurableTargets;
-
-        showToast(`Completed '${blk.title}' (+20 XP)`);
-        return {
-          ...prev,
-          coins: prev.coins + 4,
-          ev: [...prev.ev, { t: now, d: today, n: blk.id, c: 1, x: 20 }],
-          timeBlocks: nextBlocks,
-          compoundingMetrics: nextMetrics,
-          measurableTargets: nextTargets,
-        };
+        if (blk.completed) {
+          summaryMsg = `Reopened '${blk.title}'`;
+          return {
+            ...prev,
+            timeBlocks: prev.timeBlocks.map((b) =>
+              b.id === blockId ? { ...b, completed: false, status: 'planned', outcome: undefined } : b
+            ),
+          };
+        }
+        pushEcoSnapshot(prev);
+        const res = applyTimeBlockCompletedCascade(prev, blockId, { outcome: 'completed', today, nowMs: now });
+        summaryMsg = res.summary;
+        return res.nextState;
       });
+      showToast(summaryMsg);
     },
-    [showToast]
+    [pushEcoSnapshot, showToast]
   );
 
   const startFocusTimer = useCallback(
@@ -708,46 +995,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     (outcome: 'completed' | 'partly_done' | 'interrupted', notes?: string) => {
       const today = todayStr();
       const now = Date.now();
+      let summaryMsg = 'Session logged';
       setState((prev) => {
         const timer = prev.activeTimer;
         if (!timer) return prev;
+        pushEcoSnapshot(prev);
         const actualMins = Math.max(1, Math.round(timer.elapsedSeconds / 60) || timer.plannedMinutes);
-        const xp = outcome === 'completed' ? 25 : outcome === 'partly_done' ? 15 : 8;
-        const blk = prev.timeBlocks.find((b) => b.id === timer.blockId);
-
-        const nextBlocks = prev.timeBlocks.map((b) =>
-          b.id === timer.blockId
-            ? {
-                ...b,
-                completed: outcome === 'completed',
-                status: outcome === 'completed' ? ('completed' as const) : ('planned' as const),
-                actualDurationMinutes: actualMins,
-                outcome,
-                notes: notes?.trim() ? notes.trim() : b.notes,
-              }
-            : b
-        );
-
-        const nextMetrics =
-          outcome !== 'interrupted' && blk
-            ? applyAutoCompoundingCredit(
-                prev.compoundingMetrics,
-                {
-                  habitId: blk.linkedEntityType === 'habit' ? blk.linkedEntityId : undefined,
-                  category: blk.category,
-                  delta: blk.category === 'deep-work' ? Math.round((actualMins / 60) * 10) / 10 : 1,
-                },
-                today
-              )
-            : prev.compoundingMetrics;
-
-        const nextTargets =
-          outcome === 'completed' && blk?.linkedEntityType === 'target' && blk.linkedEntityId
-            ? prev.measurableTargets.map((t) =>
-                t.id === blk.linkedEntityId ? { ...t, currentValue: t.currentValue + 1 } : t
-              )
-            : prev.measurableTargets;
-
+        const res = applyTimeBlockCompletedCascade(prev, timer.blockId, {
+          outcome,
+          actualMinutes: actualMins,
+          notes,
+          today,
+          nowMs: now,
+        });
+        summaryMsg = res.summary;
         const nextJournal =
           notes?.trim()
             ? [
@@ -759,26 +1020,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
                   t: `[Focus Check-In · ${timer.title} (${actualMins}m, ${outcome})]: ${notes.trim()}`,
                   tags: [timer.category, 'focus'],
                   linkedEntityLabels: [timer.title],
+                  folder: 'active' as const,
                   timestamp: now,
                 },
-                ...prev.jr,
+                ...res.nextState.jr,
               ]
-            : prev.jr;
-
-        showToast(`Session logged (${actualMins}m · +${xp} XP)`);
+            : res.nextState.jr;
         return {
-          ...prev,
-          coins: prev.coins + (outcome === 'completed' ? 5 : 2),
-          ev: [...prev.ev, { t: now, d: today, n: timer.blockId, c: 1, x: xp }],
-          timeBlocks: nextBlocks,
+          ...res.nextState,
           activeTimer: null,
-          compoundingMetrics: nextMetrics,
-          measurableTargets: nextTargets,
           jr: nextJournal,
         };
       });
+      showToast(summaryMsg);
     },
-    [showToast]
+    [pushEcoSnapshot, showToast]
   );
 
   const cancelActiveTimer = useCallback(() => {
@@ -811,9 +1067,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setState((prev) => {
         const rolled = prev.timeBlocks.map((b) => {
           if (b.date === dateStr && b.inTimeline && !b.completed && b.status !== 'skipped') {
-            return rolloverToTomorrow
-              ? { ...b, date: tomorrow }
-              : { ...b, inTimeline: false, scheduledTime: '' };
+            return rolloverToTomorrow ? { ...b, date: tomorrow } : { ...b, inTimeline: false, scheduledTime: '' };
           }
           return b;
         });
@@ -827,6 +1081,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
                 t: noteText.trim(),
                 tags: ['shutdown', 'review'],
                 linkedEntityLabels: ['Daily Shutdown'],
+                folder: 'active' as const,
                 timestamp: now,
               },
               ...prev.jr,
@@ -845,6 +1100,36 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [showToast]
   );
 
+  const addFutureHorizonPlan = useCallback(
+    (title: string, startDate: string, startTime?: string, location?: string) => {
+      if (!title.trim()) return;
+      setState((prev) => ({
+        ...prev,
+        futureHorizonPlans: [
+          ...prev.futureHorizonPlans,
+          {
+            id: `fhp_${Date.now()}`,
+            title: title.trim(),
+            startDate,
+            startTime: startTime?.trim() || undefined,
+            location: location?.trim() || undefined,
+            done: false,
+          },
+        ],
+      }));
+      showToast('Added future horizon plan');
+    },
+    [showToast]
+  );
+
+  const toggleFutureHorizonPlan = useCallback((id: string) => {
+    setState((prev) => ({
+      ...prev,
+      futureHorizonPlans: prev.futureHorizonPlans.map((p) => (p.id === id ? { ...p, done: !p.done } : p)),
+    }));
+  }, []);
+
+  // === GROWTH HUBS ===
   const updateDomainScorecard = useCallback(
     (
       domainId: string,
@@ -916,8 +1201,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setState((prev) => {
         const cyc = prev.transformationCycles.find((c) => c.id === cycleId);
         if (!cyc) return prev;
-        const primaryDomain =
-          prev.connectedDomains.find((d) => d.id === cyc.domainIds[0]) ?? prev.connectedDomains[0];
+        const primaryDomain = prev.connectedDomains.find((d) => d.id === cyc.domainIds[0]) ?? prev.connectedDomains[0];
         if (!primaryDomain) return prev;
 
         const targetId = `tgt_cyc_${Date.now()}`;
@@ -982,28 +1266,38 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     (cycleId: string, notes: string) => {
       const today = todayStr();
       const now = Date.now();
-      setState((prev) => ({
-        ...prev,
-        coins: prev.coins + 15,
-        ev: [...prev.ev, { t: now, d: today, n: cycleId, c: 1, x: 40 }],
-        transformationCycles: prev.transformationCycles.map((c) =>
-          c.id === cycleId ? { ...c, status: 'completed', reflectionNotes: notes.trim() } : c
-        ),
-        jr: [
-          {
-            id: `jr_cyc_${now}`,
-            d: today,
-            m: 5,
-            type: 'daily_reflection',
-            t: `Cycle Retrospective: ${notes.trim() || 'Completed focus cycle with steady execution.'}`,
-            tags: ['transformation', 'retrospective'],
-            linkedEntityLabels: ['Transformation Cycle'],
-            timestamp: now,
-          },
-          ...prev.jr,
-        ],
-      }));
-      showToast('Cycle completed & saved to Journal (+40 XP)');
+      setState((prev) => {
+        const rewarded = applyPacedReward(prev, {
+          actionKey: 'transformation_cycle',
+          rawXp: 40,
+          rawCoins: 15,
+          entityId: cycleId,
+          today,
+          nowMs: now,
+          isMilestoneExempt: true,
+        });
+        return {
+          ...rewarded.nextState,
+          transformationCycles: rewarded.nextState.transformationCycles.map((c) =>
+            c.id === cycleId ? { ...c, status: 'completed', reflectionNotes: notes.trim() } : c
+          ),
+          jr: [
+            {
+              id: `jr_cyc_${now}`,
+              d: today,
+              m: 5,
+              type: 'daily_reflection',
+              t: `Cycle Retrospective: ${notes.trim() || 'Completed focus cycle with steady execution.'}`,
+              tags: ['transformation', 'retrospective'],
+              linkedEntityLabels: ['Transformation Cycle'],
+              folder: 'active',
+              timestamp: now,
+            },
+            ...rewarded.nextState.jr,
+          ],
+        };
+      });
+      showToast('Cycle completed & saved to Journal (+40 XP · +15 coins)');
     },
     [showToast]
   );
@@ -1040,22 +1334,43 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [showToast]
   );
 
+  const linkCompoundingHabit = useCallback(
+    (metricId: string, habitId: string | undefined) => {
+      setState((prev) => ({
+        ...prev,
+        compoundingMetrics: prev.compoundingMetrics.map((m) =>
+          m.id === metricId ? { ...m, linkedHabitId: habitId || undefined } : m
+        ),
+      }));
+      showToast(habitId ? 'Linked compounding metric to habit auto-credit' : 'Unlinked habit');
+    },
+    [showToast]
+  );
+
   const logCompoundingDelta = useCallback(
     (metricId: string, delta: number) => {
       const today = todayStr();
-      setState((prev) => ({
-        ...prev,
-        ev: [...prev.ev, { t: Date.now(), d: today, n: metricId, c: 1, x: 10 }],
-        compoundingMetrics: prev.compoundingMetrics.map((m) => {
-          if (m.id !== metricId) return m;
-          const next = Math.max(0, Math.round((m.currentValue + delta) * 10) / 10);
-          return {
-            ...m,
-            currentValue: next,
-            cumulativeHistory: [...m.cumulativeHistory, { date: today, delta, value: next }],
-          };
-        }),
-      }));
+      setState((prev) => {
+        const rewarded = applyPacedReward(prev, {
+          actionKey: 'compounding_delta',
+          rawXp: 10,
+          rawCoins: 1,
+          entityId: metricId,
+          today,
+        });
+        return {
+          ...rewarded.nextState,
+          compoundingMetrics: rewarded.nextState.compoundingMetrics.map((m) => {
+            if (m.id !== metricId) return m;
+            const next = Math.max(0, Math.round((m.currentValue + delta) * 10) / 10);
+            return {
+              ...m,
+              currentValue: next,
+              cumulativeHistory: [...m.cumulativeHistory, { date: today, delta, value: next }],
+            };
+          }),
+        };
+      });
       showToast('Logged compounding increment (+10 XP)');
     },
     [showToast]
@@ -1158,6 +1473,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           unit: 'sessions',
           currentValue: 0,
           targetValue: 10,
+          direction: 'increase',
           status: 'active',
           milestones: [{ id: `ms_${Date.now()}`, title: 'Complete first 3 committed sessions', completed: false }],
         };
@@ -1175,7 +1491,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 
   const addMeasurableTarget = useCallback(
-    (title: string, domainKey: string, unit: string, targetValue: number) => {
+    (title: string, domainKey: string, unit: string, targetValue: number, direction: 'increase' | 'decrease' = 'increase') => {
       if (!title.trim()) return;
       setState((prev) => ({
         ...prev,
@@ -1187,6 +1503,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             unit: unit.trim() || 'units',
             currentValue: 0,
             targetValue: Math.max(1, targetValue),
+            direction,
             status: 'active',
             milestones: [],
           },
@@ -1201,19 +1518,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const logTargetProgress = useCallback(
     (targetId: string, delta: number) => {
       const today = todayStr();
-      setState((prev) => ({
-        ...prev,
-        ev: [...prev.ev, { t: Date.now(), d: today, n: targetId, c: 1, x: 15 }],
-        measurableTargets: prev.measurableTargets.map((t) => {
-          if (t.id !== targetId) return t;
-          const next = Math.max(0, t.currentValue + delta);
-          return {
-            ...t,
-            currentValue: next,
-            status: next >= t.targetValue ? 'completed' : 'active',
-          };
-        }),
-      }));
+      setState((prev) => {
+        const rewarded = applyPacedReward(prev, {
+          actionKey: 'target_progress',
+          rawXp: 15,
+          rawCoins: 2,
+          entityId: targetId,
+          today,
+        });
+        return {
+          ...rewarded.nextState,
+          measurableTargets: rewarded.nextState.measurableTargets.map((t) => {
+            if (t.id !== targetId) return t;
+            const next = Math.max(0, t.currentValue + delta);
+            const reached = t.direction === 'decrease' ? next <= t.targetValue : next >= t.targetValue;
+            return { ...t, currentValue: next, status: reached ? 'completed' : 'active' };
+          }),
+        };
+      });
       showToast('Target progress updated (+15 XP)');
     },
     [showToast]
@@ -1226,30 +1548,408 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         t.id === targetId
           ? {
               ...t,
-              milestones: t.milestones.map((m) =>
-                m.id === milestoneId ? { ...m, completed: !m.completed } : m
-              ),
+              milestones: t.milestones.map((m) => (m.id === milestoneId ? { ...m, completed: !m.completed } : m)),
             }
           : t
       ),
     }));
   }, []);
 
-  const reviewLearnedItem = useCallback(
-    (itemId: string, quality: number) => {
+  const addRoadmapGoal = useCallback(
+    (title: string, domainId: string, horizon: RoadmapGoal['horizon'], why: string) => {
+      if (!title.trim()) return;
+      const goal: RoadmapGoal = {
+        id: `rm_${Date.now()}`,
+        title: title.trim(),
+        domainId,
+        horizon,
+        why: why.trim() || 'Build steady long-term momentum.',
+        status: 'active',
+        milestones: [
+          { id: `rm_m1_${Date.now()}`, title: 'Complete first 7-day starter block', done: false },
+          { id: `rm_m2_${Date.now()}`, title: 'Review midpoint friction', done: false },
+        ],
+        notes: [],
+      };
+      setState((prev) => ({ ...prev, roadmapGoals: [goal, ...prev.roadmapGoals] }));
+      showToast(`Added Roadmap goal '${goal.title}'`);
+    },
+    [showToast]
+  );
+
+  const toggleRoadmapMilestone = useCallback(
+    (goalId: string, milestoneId: string) => {
+      setState((prev) => ({
+        ...prev,
+        roadmapGoals: prev.roadmapGoals.map((g) => {
+          if (g.id !== goalId) return g;
+          const nextMs = g.milestones.map((m) => (m.id === milestoneId ? { ...m, done: !m.done } : m));
+          const allDone = nextMs.length > 0 && nextMs.every((m) => m.done);
+          return { ...g, milestones: nextMs, status: allDone ? 'completed' : 'active' };
+        }),
+      }));
+      showToast('Updated roadmap milestone');
+    },
+    [showToast]
+  );
+
+  // === LIBRARY (BOOKS & VIDEOS) ===
+  const logBookPages = useCallback(
+    (bookId: string, pagesReadDelta: number) => {
+      const today = todayStr();
+      setState((prev) => {
+        const rewarded = applyPacedReward(prev, {
+          actionKey: 'reading_log',
+          rawXp: 15,
+          rawCoins: 2,
+          entityId: bookId,
+          today,
+        });
+        return {
+          ...rewarded.nextState,
+          bookResources: rewarded.nextState.bookResources.map((b) => {
+            if (b.id !== bookId) return b;
+            const nextPage = Math.min(b.totalPages, Math.max(0, b.currentPage + pagesReadDelta));
+            return { ...b, currentPage: nextPage, status: nextPage >= b.totalPages ? 'finished' : 'reading' };
+          }),
+          weeklyQuests: advanceWeeklyQuests(rewarded.nextState.weeklyQuests, 'learning', 1),
+        };
+      });
+      showToast(`Logged +${pagesReadDelta} pages (+15 XP)`);
+    },
+    [showToast]
+  );
+
+  const addBookResource = useCallback(
+    (title: string, author: string, totalPages: number, domainKey: string, takeaway = '') => {
+      if (!title.trim()) return;
+      const safePages = Math.round(parseSafeNumberInput(totalPages, 200, 1, 20_000));
+      const book: BookResource = {
+        id: `bk_${Date.now()}`,
+        title: title.trim(),
+        author: author.trim() || 'Independent',
+        totalPages: safePages,
+        currentPage: 0,
+        domainKey,
+        status: 'reading',
+        keyTakeaway: takeaway.trim(),
+        chapters: [],
+        quotes: [],
+      };
+      setState((prev) => ({ ...prev, bookResources: [book, ...prev.bookResources] }));
+      showToast(`Added '${book.title}' to Library`);
+    },
+    [showToast]
+  );
+
+  const toggleBookChapter = useCallback((bookId: string, chapterId: string) => {
+    setState((prev) => ({
+      ...prev,
+      bookResources: prev.bookResources.map((b) =>
+        b.id === bookId
+          ? { ...b, chapters: b.chapters.map((c) => (c.id === chapterId ? { ...c, read: !c.read } : c)) }
+          : b
+      ),
+    }));
+  }, []);
+
+  const addBookChapter = useCallback(
+    (bookId: string, title: string, summary: string) => {
+      if (!title.trim()) return;
+      setState((prev) => ({
+        ...prev,
+        bookResources: prev.bookResources.map((b) =>
+          b.id === bookId
+            ? {
+                ...b,
+                chapters: [
+                  ...b.chapters,
+                  { id: `ch_${Date.now()}`, title: title.trim(), summary: summary.trim(), read: false },
+                ],
+              }
+            : b
+        ),
+      }));
+      showToast('Added book chapter note');
+    },
+    [showToast]
+  );
+
+  const toggleBookFavorite = useCallback((bookId: string) => {
+    setState((prev) => ({
+      ...prev,
+      bookResources: prev.bookResources.map((b) => (b.id === bookId ? { ...b, favorite: !b.favorite } : b)),
+    }));
+  }, []);
+
+  const addBookQuote = useCallback(
+    (bookId: string, quote: string) => {
+      if (!quote.trim()) return;
+      setState((prev) => ({
+        ...prev,
+        bookResources: prev.bookResources.map((b) =>
+          b.id === bookId ? { ...b, quotes: [...(b.quotes ?? []), quote.trim()] } : b
+        ),
+      }));
+      showToast('Saved highlight quote');
+    },
+    [showToast]
+  );
+
+  const updateVideoProgress = useCallback(
+    (videoId: string, watchedSeconds: number) => {
       const today = todayStr();
       setState((prev) => ({
         ...prev,
-        ev: [...prev.ev, { t: Date.now(), d: today, n: itemId, c: 1, x: 12 }],
-        learnedItems: prev.learnedItems.map((i) => (i.id === itemId ? applySm2Review(i, quality, today) : i)),
+        ev: [...prev.ev, { t: Date.now(), d: today, n: videoId, c: 1, x: 10 }],
+        videoResources: prev.videoResources.map((v) => {
+          if (v.id !== videoId) return v;
+          const clamped = Math.max(0, Math.min(v.durationSeconds, watchedSeconds));
+          return { ...v, watchedSeconds: clamped, completed: clamped >= v.durationSeconds * 0.95 };
+        }),
       }));
+      showToast('Updated course watch progress (+10 XP)');
+    },
+    [showToast]
+  );
+
+  const addVideoCourse = useCallback(
+    (title: string, instructor: string, platform: string, durationMinutes: number, domainKey: string) => {
+      if (!title.trim()) return;
+      const safeMins = Math.round(parseSafeNumberInput(durationMinutes, 30, 1, 2400));
+      const vid: VideoCourseItem = {
+        id: `vid_${Date.now()}`,
+        title: title.trim(),
+        instructor: instructor.trim() || 'Independent',
+        platform: platform.trim() || 'Course',
+        durationSeconds: Math.max(60, safeMins * 60),
+        watchedSeconds: 0,
+        completed: false,
+        domainKey,
+      };
+      setState((prev) => ({ ...prev, videoResources: [vid, ...prev.videoResources] }));
+      showToast(`Added '${vid.title}' to Video Vault`);
+    },
+    [showToast]
+  );
+
+  // === BODY & CALISTHENICS ===
+  const logCalisthenicsSet = useCallback(
+    (exerciseId: string) => {
+      const today = todayStr();
+      setState((prev) => ({
+        ...prev,
+        ev: [...prev.ev, { t: Date.now(), d: today, n: exerciseId, c: 1, x: 15 }],
+        calisthenicsExercises: prev.calisthenicsExercises.map((ex) =>
+          ex.id === exerciseId ? { ...ex, sessionsCompleted: ex.sessionsCompleted + 1, lastLoggedDate: today } : ex
+        ),
+        weeklyQuests: advanceWeeklyQuests(prev.weeklyQuests, 'vitality', 1),
+      }));
+      showToast('Logged workout set (+15 XP)');
+    },
+    [showToast]
+  );
+
+  const completeWorkoutSession = useCallback(
+    (input: {
+      routineName: string;
+      routineId?: string;
+      durationMinutes: number;
+      overallRpe: number;
+      exercises: WorkoutExerciseLog[];
+      notes?: string;
+    }) => {
+      const today = todayStr();
+      const now = Date.now();
+      let resultOut = { prs: [] as string[], summary: 'Workout saved' };
+      setState((prev) => {
+        pushEcoSnapshot(prev);
+        const res = evaluateAndSaveWorkoutSession(prev, { ...input, today, nowMs: now });
+        resultOut = { prs: res.prs, summary: res.summary };
+        return res.nextState;
+      });
+      showToast(resultOut.summary);
+      return resultOut;
+    },
+    [pushEcoSnapshot, showToast]
+  );
+
+  const addExerciseItem = useCallback(
+    (input: {
+      name: string;
+      pattern: CalisthenicsExercise['pattern'];
+      equipment: string;
+      defaultSets: number;
+      defaultReps: number;
+      defaultWeightKg?: number;
+    }) => {
+      if (!input.name.trim()) return;
+      const ex: CalisthenicsExercise = {
+        id: `cal_${Date.now()}`,
+        name: input.name.trim(),
+        pattern: input.pattern,
+        equipment: input.equipment.trim() || 'Bodyweight',
+        currentLevel: 1,
+        targetReps: `${input.defaultSets} x ${input.defaultReps}`,
+        defaultSets: input.defaultSets,
+        defaultReps: input.defaultReps,
+        defaultWeightKg: input.defaultWeightKg,
+        defaultRestSeconds: 75,
+        formCues: ['Control full range cleanly'],
+        sessionsCompleted: 0,
+      };
+      setState((prev) => ({ ...prev, calisthenicsExercises: [...prev.calisthenicsExercises, ex] }));
+      showToast(`Added '${ex.name}' to exercise library`);
+    },
+    [showToast]
+  );
+
+  const addWorkoutTemplate = useCallback(
+    (input: Omit<WorkoutRoutineTemplate, 'id'>) => {
+      setState((prev) => ({
+        ...prev,
+        workoutTemplates: [{ ...input, id: `tpl_${Date.now()}` }, ...prev.workoutTemplates],
+      }));
+      showToast(`Saved routine '${input.name}'`);
+    },
+    [showToast]
+  );
+
+  // === DIGITAL & RELATIONSHIPS & IMPACT ===
+  const logScreenSession = useCallback(
+    (appCategory: string, minutes: number, intentional: boolean) => {
+      if (minutes <= 0) return;
+      const today = todayStr();
+      setState((prev) => ({
+        ...prev,
+        screenTimeSessions: [
+          { id: `st_${Date.now()}`, date: today, appCategory: appCategory.trim() || 'Phone Use', minutes, intentional },
+          ...prev.screenTimeSessions,
+        ],
+      }));
+      showToast(`Logged ${minutes}m digital wellbeing session`);
+    },
+    [showToast]
+  );
+
+  const logRelationshipTouchpoint = useCallback(
+    (contactId: string, channelUsed?: string, note?: string) => {
+      const today = todayStr();
+      setState((prev) => {
+        const contact = prev.relationshipContacts.find((c) => c.id === contactId);
+        const rewarded = applyPacedReward(prev, {
+          actionKey: 'relationship_checkin',
+          rawXp: 15,
+          rawCoins: 2,
+          entityId: contactId,
+          today,
+        });
+        return {
+          ...rewarded.nextState,
+          relationshipContacts: rewarded.nextState.relationshipContacts.map((c) =>
+            c.id === contactId
+              ? {
+                  ...c,
+                  lastContactDate: today,
+                  totalCheckIns: (c.totalCheckIns ?? 0) + 1,
+                  note: note?.trim() ? note.trim() : c.note,
+                }
+              : c
+          ),
+          goodDeeds: contact
+            ? [
+                {
+                  id: `gd_rel_${Date.now()}`,
+                  date: today,
+                  title: `Connected with ${contact.name}${channelUsed ? ` via ${channelUsed}` : ''}`,
+                  recipient: contact.name,
+                  notes: note?.trim(),
+                },
+                ...rewarded.nextState.goodDeeds,
+              ]
+            : rewarded.nextState.goodDeeds,
+        };
+      });
+      showToast('Logged relationship check-in (+15 XP · synced to Impact log)');
+    },
+    [showToast]
+  );
+
+  const addRelationshipContact = useCallback(
+    (name: string, circle: 'family' | 'close_friend' | 'mentor' | 'community', cadenceDays: number, note = '') => {
+      if (!name.trim()) return;
+      setState((prev) => ({
+        ...prev,
+        relationshipContacts: [
+          {
+            id: `rel_${Date.now()}`,
+            name: name.trim(),
+            circle,
+            cadenceDays: Math.max(1, cadenceDays),
+            lastContactDate: todayStr(),
+            preferredChannel: 'message',
+            note: note.trim(),
+            totalCheckIns: 0,
+          },
+          ...prev.relationshipContacts,
+        ],
+      }));
+      showToast(`Added '${name.trim()}' to Relationship Pulse`);
+    },
+    [showToast]
+  );
+
+  const addGoodDeed = useCallback(
+    (title: string, recipient: string, notes?: string) => {
+      if (!title.trim()) return;
+      const today = todayStr();
+      setState((prev) => {
+        const rewarded = applyPacedReward(prev, {
+          actionKey: 'good_deed',
+          rawXp: 15,
+          rawCoins: 3,
+          entityId: `gd_${Date.now()}`,
+          today,
+        });
+        return {
+          ...rewarded.nextState,
+          goodDeeds: [
+            { id: `gd_${Date.now()}`, date: today, title: title.trim(), recipient: recipient.trim() || 'Someone', notes: notes?.trim() },
+            ...rewarded.nextState.goodDeeds,
+          ],
+          weeklyQuests: advanceWeeklyQuests(rewarded.nextState.weeklyQuests, 'resilience', 1),
+        };
+      });
+      showToast('Kindness deed logged (+15 XP)');
+    },
+    [showToast]
+  );
+
+  // === RECALL & FEYNMAN STUDIO ===
+  const reviewLearnedItem = useCallback(
+    (itemId: string, quality: number) => {
+      const today = todayStr();
+      setState((prev) => {
+        const rewarded = applyPacedReward(prev, {
+          actionKey: 'recall_review',
+          rawXp: 12,
+          rawCoins: 2,
+          entityId: itemId,
+          today,
+        });
+        return {
+          ...rewarded.nextState,
+          learnedItems: rewarded.nextState.learnedItems.map((i) => (i.id === itemId ? applySm2Review(i, quality, today) : i)),
+          weeklyQuests: advanceWeeklyQuests(rewarded.nextState.weeklyQuests, 'learning', 1),
+        };
+      });
       showToast('Recall graded & next SM-2 interval scheduled (+12 XP)');
     },
     [showToast]
   );
 
   const addLearnedItem = useCallback(
-    (title: string, takeaway: string, prompt: string, answer: string, pillarId: string) => {
+    (title: string, takeaway: string, prompt: string, answer: string, pillarId: string, category = 'General') => {
       if (!title.trim()) return;
       setState((prev) => ({
         ...prev,
@@ -1261,6 +1961,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             prompt: prompt.trim() || `Explain ${title.trim()} simply`,
             answer: answer.trim(),
             pillarId,
+            category,
             easeFactor: 2.5,
             intervalDays: 1,
             repetitions: 0,
@@ -1269,30 +1970,121 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           ...prev.learnedItems,
         ],
       }));
-      showToast('Added card to Feynman Recall deck');
+      showToast('Added concept to Recall & Feynman vault');
     },
     [showToast]
   );
 
+  const recordFeynmanAttempt = useCallback(
+    (input: {
+      topicId: string;
+      modeId: string;
+      explanationText: string;
+      confidence1to5: number;
+      difficulty: FeynmanAttempt['difficulty'];
+      missingPieceNote: string;
+    }) => {
+      const today = todayStr();
+      const now = Date.now();
+      const cal = evaluateFeynmanCalibration(input.confidence1to5, input.difficulty, input.explanationText);
+      const nextReview = addDays(today, cal.intervalDays);
+
+      setState((prev) => {
+        const topic = prev.learnedItems.find((i) => i.id === input.topicId);
+        const sm2Qual = input.difficulty === 'hard' ? 2 : input.difficulty === 'fuzzy' ? 3 : input.difficulty === 'good' ? 4 : 5;
+        const rewarded = applyPacedReward(prev, {
+          actionKey: 'feynman_capture',
+          rawXp: 20,
+          rawCoins: 3,
+          entityId: input.topicId,
+          today,
+          nowMs: now,
+        });
+        const attempt: FeynmanAttempt = {
+          id: `fey_${now}`,
+          topicId: input.topicId,
+          topicTitle: topic?.title ?? 'Concept',
+          modeId: input.modeId,
+          explanationText: input.explanationText.trim(),
+          confidence1to5: input.confidence1to5,
+          difficulty: input.difficulty,
+          missingPieceNote: input.missingPieceNote.trim(),
+          date: today,
+          nextReviewDate: nextReview,
+          timestamp: now,
+        };
+        return {
+          ...rewarded.nextState,
+          feynmanAttempts: [attempt, ...rewarded.nextState.feynmanAttempts],
+          learnedItems: rewarded.nextState.learnedItems.map((i) =>
+            i.id === input.topicId ? applySm2Review(i, sm2Qual, today) : i
+          ),
+          weeklyQuests: advanceWeeklyQuests(rewarded.nextState.weeklyQuests, 'learning', 1),
+          ecosystemFeed: appendEcosystemRipple(rewarded.nextState.ecosystemFeed, {
+            dateStr: today,
+            sourceHub: 'Feynman Studio',
+            actionTitle: topic?.title ?? 'Feynman Explanation',
+            summary: `${cal.label} · Next review ${nextReview} (+${rewarded.awardedXp} XP)`,
+            affectedHubs: ['Feynman Studio', 'SM-2 Deck', 'Weekly Quests'],
+            xpDelta: rewarded.awardedXp,
+            coinsDelta: rewarded.awardedCoins,
+          }),
+        };
+      });
+      showToast(`${cal.label} — scheduled next recall for ${nextReview}`);
+      return cal;
+    },
+    [showToast]
+  );
+
+  // === LIFE SYSTEMS & VIRTUES ===
   const logLifeSystemAction = useCallback(
     (systemId: string, level: BlockScopeVariant) => {
       const today = todayStr();
-      const xp = level === 'stretch' ? 25 : level === 'standard' ? 15 : 10;
+      const now = Date.now();
+      let msg = 'Logged Life System';
+      setState((prev) => {
+        pushEcoSnapshot(prev);
+        const res = applyLifeSystemLoggedCascade(prev, systemId, level, today, now);
+        msg = res.summary;
+        return res.nextState;
+      });
+      showToast(msg);
+    },
+    [pushEcoSnapshot, showToast]
+  );
+
+  const updateSystemStatus = useCallback(
+    (systemId: string, status: LifeSystem['status'], pausedReason?: string) => {
       setState((prev) => ({
         ...prev,
-        ev: [...prev.ev, { t: Date.now(), d: today, n: systemId, c: 1, x: xp }],
-        systems: prev.systems.map((sys) =>
-          sys.id === systemId
-            ? {
-                ...sys,
-                lastLoggedDate: today,
-                lastLoggedLevel: level,
-                streakDays: sys.lastLoggedDate === today ? sys.streakDays : sys.streakDays + 1,
-              }
-            : sys
+        systems: prev.systems.map((s) =>
+          s.id === systemId ? { ...s, status, pausedReason: pausedReason ?? s.pausedReason } : s
         ),
       }));
-      showToast(`System logged at ${level} tier (+${xp} XP)`);
+      showToast(`System marked ${status}`);
+    },
+    [showToast]
+  );
+
+  const reviewLifeSystem = useCallback(
+    (systemId: string, effectiveness1to5: number, note: string) => {
+      const today = todayStr();
+      setState((prev) => ({
+        ...prev,
+        systems: prev.systems.map((s) =>
+          s.id === systemId
+            ? {
+                ...s,
+                reviewLogs: [
+                  { date: today, effectiveness1to5, note: note.trim() },
+                  ...(s.reviewLogs ?? []),
+                ],
+              }
+            : s
+        ),
+      }));
+      showToast('Saved weekly effectiveness review');
     },
     [showToast]
   );
@@ -1308,42 +2100,151 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   }, []);
 
+  const saveVirtueEveningReflection = useCallback(
+    (reflection: string, date = todayStr()) => {
+      setState((prev) => {
+        const exists = prev.virtueRecords.find((r) => r.date === date);
+        const updated = exists
+          ? prev.virtueRecords.map((r) => (r.date === date ? { ...r, eveningReflection: reflection.trim() } : r))
+          : [{ date, virtues: {}, eveningReflection: reflection.trim() }, ...prev.virtueRecords];
+        return {
+          ...prev,
+          virtueRecords: updated,
+          weeklyQuests: advanceWeeklyQuests(prev.weeklyQuests, 'resilience', 1),
+        };
+      });
+      showToast('Saved evening virtue reflection');
+    },
+    [showToast]
+  );
+
+  // === JOURNAL, URGE, ANTI-GOALS, REMINDERS ===
   const saveJournalEntry = useCallback(
     (entry: Omit<JournalEntry, 'id' | 'timestamp'>) => {
       if (!entry.t.trim()) return;
       const now = Date.now();
-      setState((prev) => ({
-        ...prev,
-        ev: [...prev.ev, { t: now, d: entry.d, n: 'journal_entry', c: 1, x: 15 }],
-        jr: [{ ...entry, id: `jr_${now}`, timestamp: now }, ...prev.jr],
-      }));
+      setState((prev) => {
+        const rewarded = applyPacedReward(prev, {
+          actionKey: 'journal_entry',
+          rawXp: 15,
+          rawCoins: 2,
+          entityId: 'journal_entry',
+          today: entry.d,
+          nowMs: now,
+        });
+        return {
+          ...rewarded.nextState,
+          jr: [{ ...entry, id: `jr_${now}`, folder: entry.folder ?? 'active', timestamp: now }, ...rewarded.nextState.jr],
+          weeklyQuests: advanceWeeklyQuests(rewarded.nextState.weeklyQuests, 'resilience', 1),
+        };
+      });
       showToast('Saved reflection entry (+15 XP)');
     },
     [showToast]
   );
 
+  const updateJournalEntryFolder = useCallback((entryId: string, folder: 'active' | 'archived' | 'trash') => {
+    setState((prev) => ({
+      ...prev,
+      jr: prev.jr.map((e) => (e.id === entryId ? { ...e, folder } : e)),
+    }));
+  }, []);
+
   const logUrgeWave = useCallback(
-    (trigger: string, pre: number, post: number, strategy: string) => {
+    (trigger: string, pre: number, post: number, strategy: string, sensations: string[] = []) => {
       const today = todayStr();
       const now = Date.now();
+      setState((prev) => {
+        const rewarded = applyPacedReward(prev, {
+          actionKey: 'urge_surf',
+          rawXp: 15,
+          rawCoins: 2,
+          entityId: 'urge_surf',
+          today,
+          nowMs: now,
+        });
+        return {
+          ...rewarded.nextState,
+          urges: [
+            {
+              id: `u_${now}`,
+              d: today,
+              trigger: trigger || 'Stress wave',
+              preIntensity: pre,
+              postIntensity: post,
+              sensations,
+              strategy,
+              timestamp: now,
+            },
+            ...rewarded.nextState.urges,
+          ],
+          weeklyQuests: advanceWeeklyQuests(rewarded.nextState.weeklyQuests, 'resilience', 1),
+        };
+      });
+      showToast('Urge wave surfed & logged (+15 XP)');
+    },
+    [showToast]
+  );
+
+  const addAntiGoal = useCallback(
+    (input: Omit<AntiGoalItem, 'id' | 'cleanStreakDays' | 'lastCleanDate' | 'slipsToday'>) => {
+      if (!input.name.trim()) return;
       setState((prev) => ({
         ...prev,
-        ev: [...prev.ev, { t: now, d: today, n: 'urge_surf', c: 1, x: 15 }],
-        urges: [
+        antiGoals: [
+          ...prev.antiGoals,
           {
-            id: `u_${now}`,
-            d: today,
-            trigger: trigger || 'Stress wave',
-            preIntensity: pre,
-            postIntensity: post,
-            sensations: [],
-            strategy,
-            timestamp: now,
+            ...input,
+            id: `ag_${Date.now()}`,
+            cleanStreakDays: 0,
+            lastCleanDate: todayStr(),
+            slipsToday: 0,
           },
-          ...prev.urges,
         ],
       }));
-      showToast('Urge wave surfed & logged (+15 XP)');
+      showToast(`Added boundary '${input.name.trim()}'`);
+    },
+    [showToast]
+  );
+
+  const logAntiGoalCleanDay = useCallback(
+    (id: string) => {
+      const today = todayStr();
+      setState((prev) => {
+        const rewarded = applyPacedReward(prev, {
+          actionKey: 'antigoal_clean_day',
+          rawXp: 15,
+          rawCoins: 2,
+          entityId: id,
+          today,
+        });
+        return {
+          ...rewarded.nextState,
+          antiGoals: rewarded.nextState.antiGoals.map((a) =>
+            a.id === id
+              ? {
+                  ...a,
+                  cleanStreakDays: a.lastCleanDate === today ? a.cleanStreakDays : a.cleanStreakDays + 1,
+                  lastCleanDate: today,
+                }
+              : a
+          ),
+        };
+      });
+      showToast('Clean day protected (+15 XP)');
+    },
+    [showToast]
+  );
+
+  const logAntiGoalSlip = useCallback(
+    (id: string) => {
+      setState((prev) => ({
+        ...prev,
+        antiGoals: prev.antiGoals.map((a) =>
+          a.id === id ? { ...a, cleanStreakDays: 0, slipsToday: a.slipsToday + 1 } : a
+        ),
+      }));
+      showToast('Reset cleanly without self-judgment — trigger noted');
     },
     [showToast]
   );
@@ -1370,6 +2271,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             enabled: true,
             hardAlarm,
             category: category || 'general',
+            deliveryMode: hardAlarm ? 'hard' : 'normal',
+            snoozeMinutes: 5,
           },
         ],
       }));
@@ -1378,200 +2281,161 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [showToast]
   );
 
-  const exportBackupJson = useCallback(() => JSON.stringify(state, null, 2), [state]);
-
-  const importBackupJson = useCallback((raw: string): { ok: boolean; error?: string } => {
-    try {
-      const parsed = JSON.parse(raw) as Partial<AppState>;
-      if (!parsed || !Array.isArray(parsed.nodes)) {
-        return { ok: false, error: 'Backup JSON must contain a valid Cairn state snapshot.' };
-      }
-      const seed = createSeedState();
-      setState({
-        ...seed,
-        ...parsed,
-        circadianConfig: { ...seed.circadianConfig, ...(parsed.circadianConfig ?? {}) },
-        themePersonalization: { ...seed.themePersonalization, ...(parsed.themePersonalization ?? {}) },
-      });
-      showToast('Imported workspace backup cleanly');
-      return { ok: true };
-    } catch {
-      return { ok: false, error: 'Invalid JSON format.' };
-    }
-  }, [showToast]);
-
-  const resetDemoState = useCallback(() => {
-    setState(createSeedState());
-    showToast('Reset workspace to clean initial seed');
-  }, [showToast]);
-
-  const linkCompoundingHabit = useCallback(
-    (metricId: string, habitId: string | undefined) => {
+  const updateQuietHours = useCallback(
+    (patch: Partial<QuietHoursConfig>) => {
       setState((prev) => ({
         ...prev,
-        compoundingMetrics: prev.compoundingMetrics.map((m) =>
-          m.id === metricId ? { ...m, linkedHabitId: habitId || undefined } : m
-        ),
+        quietHours: {
+          ...prev.quietHours,
+          ...patch,
+          channels: { ...prev.quietHours.channels, ...(patch.channels ?? {}) },
+        },
       }));
-      showToast(habitId ? 'Linked compounding metric to habit auto-credit' : 'Unlinked habit');
+      showToast('Updated quiet hours settings');
     },
     [showToast]
   );
 
-  const addFutureHorizonPlan = useCallback(
-    (title: string, startDate: string, startTime?: string, location?: string) => {
+  // === GAMIFICATION, REWARD STORE, QUESTS, CONTRACTS ===
+  const redeemReward = useCallback(
+    (rewardId: string): boolean => {
+      let ok = false;
+      let msg = '';
+      setState((prev) => {
+        const res = redeemRewardStoreItem(prev, rewardId);
+        ok = res.success;
+        msg = res.message;
+        return res.nextState;
+      });
+      showToast(msg);
+      return ok;
+    },
+    [showToast]
+  );
+
+  const addCustomReward = useCallback(
+    (title: string, description: string, costCoins: number, category: RewardStoreItem['category'], cooldownHours: number) => {
       if (!title.trim()) return;
+      const safeCost = Math.round(parseSafeNumberInput(costCoins, 25, 1, 100_000));
+      const safeCooldown = Math.round(parseSafeNumberInput(cooldownHours, 12, 0, 720));
       setState((prev) => ({
         ...prev,
-        futureHorizonPlans: [
-          ...prev.futureHorizonPlans,
+        rewardCatalog: [
+          ...prev.rewardCatalog,
           {
-            id: `fhp_${Date.now()}`,
+            id: `rw_${Date.now()}`,
             title: title.trim(),
-            startDate,
-            startTime: startTime?.trim() || undefined,
-            location: location?.trim() || undefined,
-            done: false,
+            description: description.trim() || 'Personal guilt-free reward',
+            costCoins: safeCost,
+            category,
+            cooldownHours: safeCooldown,
           },
         ],
       }));
-      showToast('Added future horizon plan');
+      showToast(`Added '${title.trim()}' to Reward Store`);
     },
     [showToast]
   );
 
-  const toggleFutureHorizonPlan = useCallback((id: string) => {
-    setState((prev) => ({
-      ...prev,
-      futureHorizonPlans: prev.futureHorizonPlans.map((p) => (p.id === id ? { ...p, done: !p.done } : p)),
-    }));
-  }, []);
-
-  const addRoadmapGoal = useCallback(
-    (title: string, domainId: string, horizon: RoadmapGoal['horizon'], why: string) => {
-      if (!title.trim()) return;
-      const goal: RoadmapGoal = {
-        id: `rm_${Date.now()}`,
-        title: title.trim(),
-        domainId,
-        horizon,
-        why: why.trim() || 'Build steady long-term momentum.',
-        status: 'active',
-        milestones: [
-          { id: `rm_m1_${Date.now()}`, title: 'Complete first 7-day starter block', done: false },
-          { id: `rm_m2_${Date.now()}`, title: 'Review midpoint friction', done: false },
-        ],
-      };
-      setState((prev) => ({ ...prev, roadmapGoals: [goal, ...prev.roadmapGoals] }));
-      showToast(`Added Roadmap goal '${goal.title}'`);
-    },
-    [showToast]
-  );
-
-  const toggleRoadmapMilestone = useCallback(
-    (goalId: string, milestoneId: string) => {
+  const deleteCustomReward = useCallback(
+    (rewardId: string) => {
       setState((prev) => ({
         ...prev,
-        roadmapGoals: prev.roadmapGoals.map((g) => {
-          if (g.id !== goalId) return g;
-          const nextMs = g.milestones.map((m) => (m.id === milestoneId ? { ...m, done: !m.done } : m));
-          const allDone = nextMs.length > 0 && nextMs.every((m) => m.done);
-          return { ...g, milestones: nextMs, status: allDone ? 'completed' : 'active' };
+        rewardCatalog: prev.rewardCatalog.filter((r) => r.id !== rewardId),
+      }));
+      showToast('Removed reward item');
+    },
+    [showToast]
+  );
+
+  const activateRestDayShield = useCallback((): boolean => {
+    let ok = false;
+    let msg = '';
+    setState((prev) => {
+      const res = useRestDayShield(prev);
+      ok = res.success;
+      msg = res.message;
+      return res.nextState;
+    });
+    showToast(msg);
+    return ok;
+  }, [showToast]);
+
+  const claimQuest = useCallback(
+    (questId: string): boolean => {
+      let ok = false;
+      let msg = '';
+      setState((prev) => {
+        const res = claimWeeklyQuest(prev, questId);
+        ok = res.success;
+        msg = res.message;
+        return res.nextState;
+      });
+      showToast(msg);
+      return ok;
+    },
+    [showToast]
+  );
+
+  const createContract = useCallback(
+    (habitId: string, stakedCoins: number, targetDays: number): boolean => {
+      let ok = false;
+      let msg = '';
+      setState((prev) => {
+        const habit = prev.nodes.find((n) => n.id === habitId);
+        const res = createHabitContract(prev, habitId, habit?.n ?? 'Habit', stakedCoins, targetDays);
+        ok = res.success;
+        msg = res.message;
+        return res.nextState;
+      });
+      showToast(msg);
+      return ok;
+    },
+    [showToast]
+  );
+
+  const setDailyPaceCaps = useCallback(
+    (softCap: number, hardCap: number) => {
+      const safeSoft = Math.round(parseSafeNumberInput(softCap, 150, 60, 600));
+      const safeHard = Math.round(parseSafeNumberInput(hardCap, 300, safeSoft + 50, 1200));
+      setState((prev) => ({ ...prev, dailyXpSoftCap: safeSoft, dailyXpHardCap: safeHard }));
+      showToast(`Pace caps updated: Soft ${safeSoft} XP / Hard ${safeHard} XP`);
+    },
+    [showToast]
+  );
+
+  const completeMorningRoutine = useCallback(() => {
+    const today = todayStr();
+    setState((prev) => {
+      const rewarded = applyPacedReward(prev, {
+        actionKey: 'routine_complete',
+        rawXp: 20,
+        rawCoins: 4,
+        entityId: prev.morningRoutine.id,
+        today,
+      });
+      return {
+        ...rewarded.nextState,
+        morningRoutine: {
+          ...rewarded.nextState.morningRoutine,
+          lastCompletedDate: today,
+        },
+        weeklyQuests: advanceWeeklyQuests(rewarded.nextState.weeklyQuests, 'vitality', 1),
+        ecosystemFeed: appendEcosystemRipple(rewarded.nextState.ecosystemFeed, {
+          dateStr: today,
+          sourceHub: 'Morning Routine',
+          actionTitle: prev.morningRoutine.name,
+          summary: `Completed guided start (+${rewarded.awardedXp} XP, +${rewarded.awardedCoins} coins)`,
+          affectedHubs: ['Today', 'Weekly Quests'],
+          xpDelta: rewarded.awardedXp,
+          coinsDelta: rewarded.awardedCoins,
         }),
-      }));
-      showToast('Updated roadmap milestone');
-    },
-    [showToast]
-  );
-
-  const logBookPages = useCallback(
-    (bookId: string, pagesReadDelta: number) => {
-      const today = todayStr();
-      setState((prev) => ({
-        ...prev,
-        ev: [...prev.ev, { t: Date.now(), d: today, n: bookId, c: 1, x: 10 }],
-        bookResources: prev.bookResources.map((b) => {
-          if (b.id !== bookId) return b;
-          const nextPage = Math.min(b.totalPages, Math.max(0, b.currentPage + pagesReadDelta));
-          return {
-            ...b,
-            currentPage: nextPage,
-            status: nextPage >= b.totalPages ? 'finished' : 'reading',
-          };
-        }),
-      }));
-      showToast(`Logged +${pagesReadDelta} pages (+10 XP)`);
-    },
-    [showToast]
-  );
-
-  const addBookResource = useCallback(
-    (title: string, author: string, totalPages: number, domainKey: string) => {
-      if (!title.trim()) return;
-      const book: BookResource = {
-        id: `bk_${Date.now()}`,
-        title: title.trim(),
-        author: author.trim() || 'Independent',
-        totalPages: Math.max(20, totalPages),
-        currentPage: 0,
-        domainKey,
-        status: 'reading',
-        keyTakeaway: '',
       };
-      setState((prev) => ({ ...prev, bookResources: [book, ...prev.bookResources] }));
-      showToast(`Added '${book.title}' to Library`);
-    },
-    [showToast]
-  );
+    });
+    showToast('Morning Grounding Flow complete (+20 XP)');
+  }, [showToast]);
 
-  const logCalisthenicsSet = useCallback(
-    (exerciseId: string) => {
-      const today = todayStr();
-      setState((prev) => ({
-        ...prev,
-        ev: [...prev.ev, { t: Date.now(), d: today, n: exerciseId, c: 1, x: 15 }],
-        calisthenicsExercises: prev.calisthenicsExercises.map((ex) =>
-          ex.id === exerciseId
-            ? { ...ex, sessionsCompleted: ex.sessionsCompleted + 1, lastLoggedDate: today }
-            : ex
-        ),
-      }));
-      showToast('Logged workout set (+15 XP)');
-    },
-    [showToast]
-  );
-
-  const logScreenSession = useCallback(
-    (appCategory: string, minutes: number, intentional: boolean) => {
-      if (minutes <= 0) return;
-      const today = todayStr();
-      setState((prev) => ({
-        ...prev,
-        screenTimeSessions: [
-          { id: `st_${Date.now()}`, date: today, appCategory: appCategory.trim() || 'Phone Use', minutes, intentional },
-          ...prev.screenTimeSessions,
-        ],
-      }));
-      showToast(`Logged ${minutes}m digital wellbeing session`);
-    },
-    [showToast]
-  );
-
-  const logRelationshipTouchpoint = useCallback(
-    (contactId: string) => {
-      const today = todayStr();
-      setState((prev) => ({
-        ...prev,
-        ev: [...prev.ev, { t: Date.now(), d: today, n: contactId, c: 1, x: 15 }],
-        relationshipContacts: prev.relationshipContacts.map((c) =>
-          c.id === contactId ? { ...c, lastContactDate: today } : c
-        ),
-      }));
-      showToast('Logged relationship check-in (+15 XP)');
-    },
-    [showToast]
-  );
-
+  // === PLUGINS & BACKUPS ===
   const togglePluginEnabled = useCallback((pluginId: string) => {
     setState((prev) => ({
       ...prev,
@@ -1615,6 +2479,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [showToast]
   );
 
+  const exportBackupJson = useCallback(() => JSON.stringify(state, null, 2), [state]);
+
+  const importBackupJson = useCallback(
+    (raw: string): { ok: boolean; error?: string } => {
+      const seed = createSeedState();
+      const res = sanitizeImportedSnapshot(raw, seed);
+      if (!res.ok) {
+        return { ok: false, error: res.error };
+      }
+      setState(res.state);
+      showToast('Imported workspace backup cleanly');
+      return { ok: true };
+    },
+    [showToast]
+  );
+
+  const resetDemoState = useCallback(() => {
+    ecosystemUndoRef.current = [];
+    setCanUndoEcosystem(false);
+    setMindMapUndoStack([]);
+    setState(createSeedState());
+    showToast('Reset workspace to clean initial seed');
+  }, [showToast]);
+
   return (
     <AppContext.Provider
       value={{
@@ -1622,6 +2510,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         toast,
         dismissToast,
         showToast,
+        mindMapUndoCount: mindMapUndoStack.length,
+        canUndoEcosystem,
+        undoEcosystemSnapshot,
         setThemePersonalization,
         updateCircadianConfig,
         toggleLowEnergyMode,
@@ -1630,6 +2521,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         logHabit,
         addHabit,
         addMindMapNode,
+        createMindMapRootPillar,
+        addMindMapChildNode,
+        updateMindMapNodeDetails,
+        moveMindMapNode,
+        reorderMindMapSibling,
+        createMindMapRelationship,
+        removeMindMapRelationship,
+        archiveMindMapSubtree,
+        deleteMindMapSubtree,
+        undoLastMindMapChange,
         promoteNodeToHabit,
         addHabitStack,
         deleteHabitStack,
@@ -1670,17 +2571,45 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         toggleRoadmapMilestone,
         logBookPages,
         addBookResource,
+        toggleBookChapter,
+        addBookChapter,
+        toggleBookFavorite,
+        addBookQuote,
+        updateVideoProgress,
+        addVideoCourse,
         logCalisthenicsSet,
+        completeWorkoutSession,
+        addExerciseItem,
+        addWorkoutTemplate,
         logScreenSession,
         logRelationshipTouchpoint,
+        addRelationshipContact,
+        addGoodDeed,
         reviewLearnedItem,
         addLearnedItem,
+        recordFeynmanAttempt,
         logLifeSystemAction,
+        updateSystemStatus,
+        reviewLifeSystem,
         toggleVirtue,
+        saveVirtueEveningReflection,
         saveJournalEntry,
+        updateJournalEntryFolder,
         logUrgeWave,
+        addAntiGoal,
+        logAntiGoalCleanDay,
+        logAntiGoalSlip,
         toggleReminder,
         addReminder,
+        updateQuietHours,
+        redeemReward,
+        addCustomReward,
+        deleteCustomReward,
+        activateRestDayShield,
+        claimQuest,
+        createContract,
+        setDailyPaceCaps,
+        completeMorningRoutine,
         togglePluginEnabled,
         runOfflinePlugin,
         addOfflinePlugin,

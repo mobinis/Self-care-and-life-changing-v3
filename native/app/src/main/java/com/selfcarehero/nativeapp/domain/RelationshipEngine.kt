@@ -282,6 +282,17 @@ object RelationshipEngine {
         }
     }
 
+    fun normalizeDomainKey(rawId: String?): String {
+        val clean = rawId.orEmpty().trim()
+        return clean.removePrefix("domain_").removePrefix("dom_")
+    }
+
+    fun domainsMatch(leftId: String?, rightId: String?): Boolean {
+        val a = normalizeDomainKey(leftId)
+        val b = normalizeDomainKey(rightId)
+        return a.isNotEmpty() && a == b
+    }
+
     fun detachTaskFromGoal(task: ConnectedTask, nowMs: Long = System.currentTimeMillis()): ConnectedTask {
         return task.copy(
             goalId = null,

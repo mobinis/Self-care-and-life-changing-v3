@@ -10,7 +10,7 @@
   --line-strong: #c9c6be;
   --text: #111111;
   --text-2: #5c5a55;
-  --text-3: #838079;
+  --text-3: #62605a;
   --primary: #151515;
   --on-primary: #ffffff;
   --ember: #e4572e;
@@ -50,7 +50,7 @@
   --line-strong: #363530;
   --text: #f1f0ec;
   --text-2: #a09d97;
-  --text-3: #76736d;
+  --text-3: #918e88;
   --primary: #f1f0ec;
   --on-primary: #111111;
   --ember: #ff7a45;
@@ -110,7 +110,7 @@
   --line-strong: #bcc7d4;
   --text: #0f172a;
   --text-2: #475569;
-  --text-3: #64748b;
+  --text-3: #4e5d73;
   --primary: #0f172a;
   --on-primary: #ffffff;
   --ember: #2563eb;
@@ -127,7 +127,7 @@
   --line-strong: #324461;
   --text: #f1f5f9;
   --text-2: #94a3b8;
-  --text-3: #64748b;
+  --text-3: #8ea0b8;
   --primary: #f1f5f9;
   --on-primary: #0f172a;
   --ember: #60a5fa;
@@ -145,7 +145,7 @@
   --line-strong: #d3c2a9;
   --text: #1c1611;
   --text-2: #625546;
-  --text-3: #8c7b68;
+  --text-3: #665849;
   --primary: #1c1611;
   --on-primary: #fffdf9;
   --ember: #c26b12;
@@ -163,7 +163,7 @@
   --line-strong: #45382d;
   --text: #f5efe6;
   --text-2: #b3a594;
-  --text-3: #827362;
+  --text-3: #a69685;
   --primary: #f5efe6;
   --on-primary: #120f0c;
   --ember: #f59e0b;
@@ -252,6 +252,16 @@ body {
   background-color: var(--surface-sunken);
   border: 1px solid var(--line);
   border-radius: calc(var(--radius-card) - 4px);
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[role="button"]:focus-visible {
+  outline: 2px solid var(--ember);
+  outline-offset: 2px;
 }
 
 @media (prefers-reduced-motion: reduce) {

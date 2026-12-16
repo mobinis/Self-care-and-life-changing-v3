@@ -89,6 +89,8 @@ import com.selfcarehero.nativeapp.domain.RelationshipEngine
 import com.selfcarehero.nativeapp.domain.ResearchQuestion
 import com.selfcarehero.nativeapp.domain.SavedResource
 import com.selfcarehero.nativeapp.domain.SpacedRepetitionEngine
+import com.selfcarehero.nativeapp.domain.TimeBlockingEngine
+import com.selfcarehero.nativeapp.domain.TodayNavigationEngine
 import com.selfcarehero.nativeapp.domain.TransformationCycle
 import com.selfcarehero.nativeapp.domain.TransformationDomain
 import com.selfcarehero.nativeapp.domain.XpAndStreakEngine
@@ -203,16 +205,17 @@ fun GrowthScreen(
                                 modifier = Modifier.size(20.dp)
                             )
                         }
+                        val hubMeta = remember(selectedHub) { TodayNavigationEngine.resolveGrowthHubMeta(selectedHub.id) }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Life Systems",
+                                text = hubMeta.title,
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 color = style.text,
                                 modifier = Modifier.semantics { heading() }
                             )
                             Text(
-                                text = "Repeatable methods, minimum actions, and recovery plans.",
+                                text = hubMeta.subtitle,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = style.text2
                             )
@@ -458,7 +461,7 @@ fun GrowthScreen(
                     viewModel = viewModel,
                     onNavigate = onNavigate
                 )
-                GrowthHub.MINDMAP -> MindMapOrbitalCanvasSection(
+                GrowthHub.MINDMAP -> MindMapStudioSection(
                     appState = appState,
                     viewModel = viewModel,
                     onAddSkillForPillar = { pillarId -> skillEditorTarget = null to pillarId },
@@ -1304,7 +1307,7 @@ private fun TransformationStudioHubSection(
         if (existing.isNotEmpty()) existing
         else RelationshipEngine.CANONICAL_DOMAIN_SEEDS.map { cfg ->
             TransformationDomain(
-                id = "dom_${cfg.key}",
+                id = "domain_${cfg.key}",
                 key = cfg.key,
                 name = cfg.name,
                 icon = cfg.icon,
@@ -1334,7 +1337,12 @@ private fun TransformationStudioHubSection(
 
     val activeCycles = remember(cycles) { cycles.filter { it.status == "active" } }
     val completedCyclesCount = remember(cycles) { cycles.count { it.status == "completed" } }
-    val activeCycleDomainIds = remember(activeCycles) { activeCycles.flatMap { it.domainIds }.toSet() }
+    val activeCycleDomainIds = remember(activeCycles, domains) {
+        val rawIds = activeCycles.flatMap { it.domainIds }.map { RelationshipEngine.normalizeDomainKey(it) }.toSet()
+        domains.filter { d ->
+            RelationshipEngine.normalizeDomainKey(d.id) in rawIds || d.key in rawIds
+        }.map { it.id }.toSet() + activeCycles.flatMap { it.domainIds }.toSet()
+    }
 
     var portfolioFilter by rememberSaveable { mutableStateOf("all") } // all | cycle | unmeasured | gap
     var editingDomain by remember { mutableStateOf<TransformationDomain?>(null) }
