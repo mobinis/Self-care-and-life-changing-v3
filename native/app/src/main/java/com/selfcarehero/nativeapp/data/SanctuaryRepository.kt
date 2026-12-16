@@ -407,18 +407,19 @@ class SanctuaryRepository(
         val current = getCurrentAppStateSync()
 
         if (actionTaken == "complete") {
-            val completionEvent = com.selfcarehero.nativeapp.domain.EventRecord(
-                t = now,
-                d = today,
-                n = taskId.ifBlank { "alarm_checkin" },
-                c = 1,
-                x = 20
+            val safeTaskId = taskId.ifBlank { "alarm_checkin" }
+            val outcome = com.selfcarehero.nativeapp.domain.GamificationAndRewardEngine.evaluateAndApplyReward(
+                state = current,
+                kind = com.selfcarehero.nativeapp.domain.RewardActionKind.ALARM_COMPLETE,
+                rawXp = 20,
+                rawCoins = 3,
+                eventNodeId = safeTaskId,
+                idempotencyKey = "alarm_complete_${safeTaskId}_$today",
+                todayStr = today,
+                nowMs = now,
+                emitEventRecord = true
             )
-            val updated = current.copy(
-                ev = current.ev + completionEvent,
-                coins = current.coins + 3
-            )
-            persistFullState(updated)
+            persistFullState(outcome.nextState)
         } else {
             val friction = FrictionLogEntry(
                 id = "fric_$now",

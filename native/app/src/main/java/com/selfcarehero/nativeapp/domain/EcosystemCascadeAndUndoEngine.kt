@@ -51,6 +51,9 @@ object EcosystemCascadeAndUndoEngine {
         val habitNode = state.nodes.firstOrNull { it.id == habitId }
         val habitName = habitNode?.n ?: "Habit"
         val wasDoneBefore = state.ev.any { it.n == habitId && it.d == todayStr }
+        val coinsBefore = state.coins
+        val xpBefore = state.ev.sumOf { it.x }
+
         val stateAfterHabit = XpAndStreakEngine.toggleHabit(
             state = state,
             habitId = habitId,
@@ -60,10 +63,19 @@ object EcosystemCascadeAndUndoEngine {
         )
 
         val affected = mutableListOf("habits")
-        var bonusXp = 0
-        var bonusCoins = 0
+        val bonusKey = "habit_bonus_${habitId}_$todayStr"
 
         if (wasDoneBefore) {
+            // Also reverse any target bonus awarded when this habit was checked today
+            val withoutBonusEv = stateAfterHabit.copy(
+                ev = stateAfterHabit.ev.filterNot { it.n == "target_bonus_$habitId" && it.d == todayStr }
+            )
+            val reversedBonus = GamificationAndRewardEngine.reverseAwardedAction(
+                state = withoutBonusEv,
+                kind = RewardActionKind.TARGET_PROGRESS,
+                idempotencyKey = bonusKey,
+                todayStr = todayStr
+            )
             val rippleId = "rip_${nowMs}_${habitId.take(8)}"
             val ripple = EcosystemRippleEvent(
                 id = rippleId,
@@ -79,14 +91,16 @@ object EcosystemCascadeAndUndoEngine {
                 metadata = mapOf("habitId" to habitId, "unchecked" to "true")
             )
             return CascadeResult(
-                nextState = stateAfterHabit.copy(
-                    ecosystemFeed = listOf(ripple) + (stateAfterHabit.ecosystemFeed.orEmpty()).take(99)
+                nextState = reversedBonus.copy(
+                    ecosystemFeed = listOf(ripple) + (reversedBonus.ecosystemFeed.orEmpty()).take(99)
                 ),
                 ripple = ripple
             )
         }
 
         // Cascade to Measurable Targets linked to this habit
+        var bonusXp = 0
+        var bonusCoins = 0
         val updatedTargets = stateAfterHabit.measurableTargets.map { target ->
             if (target.linkedSkillId == habitId || target.tagIds.contains(habitId)) {
                 affected.add("targets")
@@ -132,11 +146,31 @@ object EcosystemCascadeAndUndoEngine {
             } else comp
         }
 
-        val totalXpDelta = customXp + bonusXp
-        val baseToggleCoins = 2
-        val totalCoinsDelta = baseToggleCoins + bonusCoins
+        val stateBeforeBonus = stateAfterHabit.copy(
+            measurableTargets = updatedTargets,
+            compoundingMetrics = updatedCompounding
+        )
+        val afterBonus = if (bonusXp > 0 || bonusCoins > 0) {
+            GamificationAndRewardEngine.evaluateAndApplyReward(
+                state = stateBeforeBonus,
+                kind = RewardActionKind.TARGET_PROGRESS,
+                rawXp = bonusXp,
+                rawCoins = bonusCoins,
+                eventNodeId = "target_bonus_$habitId",
+                idempotencyKey = bonusKey,
+                todayStr = todayStr,
+                nowMs = nowMs + 1,
+                emitEventRecord = bonusXp > 0
+            ).nextState
+        } else {
+            stateBeforeBonus
+        }
+
+        val totalXpDelta = max(0, afterBonus.ev.sumOf { it.x } - xpBefore)
+        val totalCoinsDelta = max(0, afterBonus.coins - coinsBefore)
         val rippleId = "rip_${nowMs}_${habitId.take(8)}"
         val summary = "Completed '$habitName' (+$totalXpDelta XP" +
+            (if (totalCoinsDelta > 0) ", +$totalCoinsDelta 🪙" else "") +
             (if (affected.contains("targets")) ", updated linked targets" else "") + ")"
 
         val ripple = EcosystemRippleEvent(
@@ -153,11 +187,8 @@ object EcosystemCascadeAndUndoEngine {
             metadata = mapOf("habitId" to habitId)
         )
 
-        val finalState = stateAfterHabit.copy(
-            measurableTargets = updatedTargets,
-            compoundingMetrics = updatedCompounding,
-            coins = stateAfterHabit.coins + bonusCoins,
-            ecosystemFeed = listOf(ripple) + (stateAfterHabit.ecosystemFeed.orEmpty()).take(99)
+        val finalState = afterBonus.copy(
+            ecosystemFeed = listOf(ripple) + (afterBonus.ecosystemFeed.orEmpty()).take(99)
         )
 
         return CascadeResult(finalState, ripple)
@@ -173,20 +204,54 @@ object EcosystemCascadeAndUndoEngine {
     ): CascadeResult {
         val habitNode = state.nodes.firstOrNull { it.id == habitId }
         val habitName = habitNode?.n ?: "Habit"
-        val resolvedXp = xpDeltaOverride ?: if (delta > 0) max(5, delta * 10) else 0
-        val coinsEarned = if (delta > 0) 1 else 0
+        val requestedXp = xpDeltaOverride ?: if (delta > 0) max(5, delta * 10) else 0
+        val hadCountBefore = state.ev.filter { it.n == habitId && it.d == todayStr }.sumOf { max(1, it.c) }
+
+        val (stateWithLimiter, awardedXp, awardedCoins) = if (delta > 0) {
+            val outcome = GamificationAndRewardEngine.evaluateAndApplyReward(
+                state = state,
+                kind = RewardActionKind.HABIT_DELTA,
+                rawXp = requestedXp,
+                rawCoins = 1,
+                eventNodeId = habitId,
+                idempotencyKey = null,
+                todayStr = todayStr,
+                nowMs = nowMs,
+                emitEventRecord = false
+            )
+            val withQuests = GamificationAndRewardEngine.recordQuestProgress(
+                state = outcome.nextState,
+                questTypes = setOf("consistency"),
+                amount = 1,
+                todayStr = todayStr
+            )
+            Triple(withQuests, outcome.xpAwarded, outcome.coinsAwarded)
+        } else {
+            Triple(state, 0, 0)
+        }
+
         val stateAfterHabit = XpAndStreakEngine.recordHabitDelta(
-            state = state,
+            state = stateWithLimiter,
             habitId = habitId,
             delta = delta,
-            xpDelta = resolvedXp,
+            xpDelta = awardedXp,
             todayStr = todayStr,
             timestamp = nowMs
         )
 
+        val countAfter = stateAfterHabit.ev.filter { it.n == habitId && it.d == todayStr }.sumOf { max(1, it.c) }
+        val adjustedCoinsState = if (delta < 0 && hadCountBefore > 0 && countAfter == 0) {
+            GamificationAndRewardEngine.recordQuestProgress(
+                state = stateAfterHabit.copy(coins = max(0, stateAfterHabit.coins - 1)),
+                questTypes = setOf("consistency"),
+                amount = -1,
+                todayStr = todayStr
+            )
+        } else stateAfterHabit
+
         val affected = mutableListOf("habits")
         val updatedTargets = if (delta > 0) {
-            stateAfterHabit.measurableTargets.map { target ->
+            adjustedCoinsState.measurableTargets.map { target ->
                 if (target.linkedSkillId == habitId || target.tagIds.contains(habitId)) {
                     affected.add("targets")
                     val nextProg = target.currentProgress + delta.toDouble()
@@ -204,11 +269,11 @@ object EcosystemCascadeAndUndoEngine {
                     )
                 } else target
             }
-        } else stateAfterHabit.measurableTargets
+        } else adjustedCoinsState.measurableTargets
 
         val rippleId = "rip_${nowMs}_${habitId.take(8)}"
         val summary = if (delta >= 0) {
-            "Logged +$delta for '$habitName' (+$resolvedXp XP)"
+            "Logged +$delta for '$habitName' (+$awardedXp XP${if (awardedCoins > 0) ", +$awardedCoins 🪙" else ""})"
         } else {
             "Adjusted $delta for '$habitName'"
         }
@@ -221,16 +286,15 @@ object EcosystemCascadeAndUndoEngine {
             actionTitle = "Habit Delta: $habitName",
             summary = summary,
             affectedHubs = affected.distinct(),
-            xpDelta = max(0, resolvedXp),
-            coinsDelta = coinsEarned,
+            xpDelta = awardedXp,
+            coinsDelta = awardedCoins,
             isUndone = false,
             metadata = mapOf("habitId" to habitId, "delta" to delta.toString())
         )
 
-        val finalState = stateAfterHabit.copy(
+        val finalState = adjustedCoinsState.copy(
             measurableTargets = updatedTargets,
-            coins = stateAfterHabit.coins + coinsEarned,
-            ecosystemFeed = listOf(ripple) + (stateAfterHabit.ecosystemFeed.orEmpty()).take(99)
+            ecosystemFeed = listOf(ripple) + (adjustedCoinsState.ecosystemFeed.orEmpty()).take(99)
         )
 
         return CascadeResult(finalState, ripple)
@@ -245,23 +309,31 @@ object EcosystemCascadeAndUndoEngine {
     ): CascadeResult {
         val sys = state.systems.orEmpty().firstOrNull { it.id == systemId }
         val sysName = sys?.name ?: "System"
-        val xpDelta = when (level) {
-            "stretch" -> 35
-            "standard" -> 25
-            else -> 15
+        val levelRank = when (level) {
+            "stretch" -> 3
+            "standard" -> 2
+            else -> 1
         }
-        val coinsDelta = if (level == "stretch") 3 else 1
-        val affected = mutableListOf("systems", "progression")
-
-        val extraEvents = mutableListOf(
-            EventRecord(
-                t = nowMs,
-                d = todayStr,
-                n = "sys_$systemId",
-                c = 1,
-                x = xpDelta
-            )
+        val spec = GamificationAndRewardEngine.baseRewardFor(RewardActionKind.LIFE_SYSTEM_ACTION, levelRank)
+        val rewardOutcome = GamificationAndRewardEngine.evaluateAndApplyReward(
+            state = state,
+            kind = RewardActionKind.LIFE_SYSTEM_ACTION,
+            rawXp = spec.baseXp,
+            rawCoins = spec.baseCoins,
+            eventNodeId = "sys_$systemId",
+            idempotencyKey = "sys_act_${systemId}_${level}_$todayStr",
+            todayStr = todayStr,
+            nowMs = nowMs,
+            emitEventRecord = true
         )
+        val afterQuest = GamificationAndRewardEngine.recordQuestProgress(
+            state = rewardOutcome.nextState,
+            questTypes = setOf("consistency"),
+            amount = 1,
+            todayStr = todayStr
+        )
+        val affected = mutableListOf("systems", "progression")
+        val extraEvents = mutableListOf<EventRecord>()
 
         // Sync first linked practice for this tier so LifeSystemEngine status updates cleanly
         if (sys != null) {
@@ -274,7 +346,7 @@ object EcosystemCascadeAndUndoEngine {
             val practiceId = candidateIds.firstOrNull { it.isNotBlank() }
             if (practiceId != null) {
                 val targetVal = (actionSpec?.targetValue ?: 1).coerceAtLeast(1)
-                val currentVal = LifeSystemEngine.getEventValueForPractice(state.ev, practiceId, todayStr)
+                val currentVal = LifeSystemEngine.getEventValueForPractice(afterQuest.ev, practiceId, todayStr)
                 if (currentVal < targetVal) {
                     affected.add("habits")
                     extraEvents.add(
@@ -291,7 +363,7 @@ object EcosystemCascadeAndUndoEngine {
         }
 
         // If system is linked to targets, update them
-        val updatedTargets = state.measurableTargets.map { target ->
+        val updatedTargets = afterQuest.measurableTargets.map { target ->
             if (sys?.linkedTargetIds?.contains(target.id) == true) {
                 affected.add("targets")
                 val nextProg = target.currentProgress + 1.0
@@ -311,7 +383,8 @@ object EcosystemCascadeAndUndoEngine {
         }
 
         val rippleId = "rip_${nowMs}_${systemId.take(8)}"
-        val summary = "Completed $level action for '$sysName' (+$xpDelta XP)"
+        val suffix = GamificationAndRewardEngine.formatRewardSuffix(rewardOutcome)
+        val summary = "Completed $level action for '$sysName' $suffix"
 
         val ripple = EcosystemRippleEvent(
             id = rippleId,
@@ -321,17 +394,16 @@ object EcosystemCascadeAndUndoEngine {
             actionTitle = "System Action: $sysName",
             summary = summary,
             affectedHubs = affected.distinct(),
-            xpDelta = xpDelta,
-            coinsDelta = coinsDelta,
+            xpDelta = rewardOutcome.xpAwarded,
+            coinsDelta = rewardOutcome.coinsAwarded,
             isUndone = false,
             metadata = mapOf("systemId" to systemId, "level" to level)
         )
 
-        val finalState = state.copy(
-            ev = state.ev + extraEvents,
+        val finalState = afterQuest.copy(
+            ev = afterQuest.ev + extraEvents,
             measurableTargets = updatedTargets,
-            coins = state.coins + coinsDelta,
-            ecosystemFeed = listOf(ripple) + (state.ecosystemFeed.orEmpty()).take(99)
+            ecosystemFeed = listOf(ripple) + (afterQuest.ecosystemFeed.orEmpty()).take(99)
         )
 
         return CascadeResult(finalState, ripple)
@@ -348,13 +420,35 @@ object EcosystemCascadeAndUndoEngine {
         todayStr: String = DateTimeUtils.todayStr()
     ): CascadeResult {
         val effectiveMins = max(1, focusMinutes)
-        val xpDelta = max(10, effectiveMins)
-        val coinsDelta = max(1, effectiveMins / 15)
+        val focusRewards = FocusSessionEngine.calculateFocusRewards(
+            durationMinutes = effectiveMins,
+            outcome = FocusSessionOutcome.fromId(outcome)
+        )
+        val rewardOutcome = GamificationAndRewardEngine.evaluateAndApplyReward(
+            state = state,
+            kind = RewardActionKind.FOCUS_SESSION,
+            rawXp = focusRewards.xp,
+            rawCoins = focusRewards.coins,
+            eventNodeId = blockId ?: "focus_session",
+            idempotencyKey = blockId?.takeIf { it.isNotBlank() }?.let { "focus_blk_${it}_$todayStr" },
+            todayStr = todayStr,
+            nowMs = nowMs,
+            emitEventRecord = true
+        )
+        val afterQuest = if (outcome != "interrupted") {
+            GamificationAndRewardEngine.recordQuestProgress(
+                state = rewardOutcome.nextState,
+                questTypes = setOf("focus"),
+                amount = 1,
+                todayStr = todayStr
+            )
+        } else rewardOutcome.nextState
+
         val affected = mutableListOf("focus", "progression")
 
         // Update time blocks if blockId is linked
         var sourceHubTag = "focus"
-        val updatedBlocks = state.timeBlocks.orEmpty().map { tb ->
+        val updatedBlocks = afterQuest.timeBlocks.orEmpty().map { tb ->
             if (tb.id == blockId || (blockId == null && tb.title.equals(title, ignoreCase = true) && tb.date == todayStr)) {
                 affected.add("time_blocking")
                 sourceHubTag = when (tb.category) {
@@ -371,16 +465,8 @@ object EcosystemCascadeAndUndoEngine {
             } else tb
         }
 
-        val event = EventRecord(
-            t = nowMs,
-            d = todayStr,
-            n = blockId ?: "focus_session",
-            c = 1,
-            x = xpDelta
-        )
-
         val rippleId = "rip_${nowMs}_focus"
-        val summary = "Completed ${effectiveMins}m focus sprint '$title' (+$xpDelta XP)"
+        val summary = "Completed ${effectiveMins}m focus sprint '$title' ${GamificationAndRewardEngine.formatRewardSuffix(rewardOutcome)}"
 
         val ripple = EcosystemRippleEvent(
             id = rippleId,
@@ -390,18 +476,16 @@ object EcosystemCascadeAndUndoEngine {
             actionTitle = "Focus: $title",
             summary = summary,
             affectedHubs = affected.distinct(),
-            xpDelta = xpDelta,
-            coinsDelta = coinsDelta,
+            xpDelta = rewardOutcome.xpAwarded,
+            coinsDelta = rewardOutcome.coinsAwarded,
             isUndone = false,
             metadata = mapOf("blockId" to (blockId ?: ""), "minutes" to effectiveMins.toString())
         )
 
-        val finalState = state.copy(
+        val finalState = afterQuest.copy(
             timeBlocks = updatedBlocks,
-            ev = state.ev + event,
-            coins = state.coins + coinsDelta,
             activeTimeBlockTimer = null,
-            ecosystemFeed = listOf(ripple) + (state.ecosystemFeed.orEmpty()).take(99)
+            ecosystemFeed = listOf(ripple) + (afterQuest.ecosystemFeed.orEmpty()).take(99)
         )
 
         return CascadeResult(finalState, ripple)
@@ -424,24 +508,29 @@ object EcosystemCascadeAndUndoEngine {
             ?: learnedTopic?.title?.takeIf { it.isNotBlank() }
             ?: promptTopic?.question?.takeIf { it.isNotBlank() }
             ?: "Retrieval Practice"
-        val xpDelta = xpDeltaOverride ?: max(10, score * 5)
-        val coinsDelta = coinsDeltaOverride ?: if (score >= 4) 2 else 1
+        val rawXp = xpDeltaOverride ?: max(10, score * 5)
+        val rawCoins = coinsDeltaOverride ?: if (score >= 4) 2 else 1
+        val rewardOutcome = GamificationAndRewardEngine.evaluateAndApplyReward(
+            state = state,
+            kind = RewardActionKind.RECALL_REVIEW,
+            rawXp = rawXp,
+            rawCoins = rawCoins,
+            eventNodeId = "recall_$topicId",
+            idempotencyKey = "recall_${topicId}_$todayStr",
+            todayStr = todayStr,
+            nowMs = nowMs,
+            emitEventRecord = emitEventRecord
+        )
+        val afterQuest = GamificationAndRewardEngine.recordQuestProgress(
+            state = rewardOutcome.nextState,
+            questTypes = setOf("reflect"),
+            amount = 1,
+            todayStr = todayStr
+        )
         val affected = listOf("recall", "progression")
 
-        val extraEv = if (emitEventRecord) {
-            listOf(
-                EventRecord(
-                    t = nowMs,
-                    d = todayStr,
-                    n = "recall_$topicId",
-                    c = 1,
-                    x = xpDelta
-                )
-            )
-        } else emptyList()
-
         val rippleId = "rip_${nowMs}_recall"
-        val summary = "Feynman retrieval practice on '$topicTitle' (score $score/5, +$xpDelta XP)"
+        val summary = "Feynman retrieval practice on '$topicTitle' (score $score/5, ${GamificationAndRewardEngine.formatRewardSuffix(rewardOutcome)})"
 
         val ripple = EcosystemRippleEvent(
             id = rippleId,
@@ -451,16 +540,14 @@ object EcosystemCascadeAndUndoEngine {
             actionTitle = "Recall: $topicTitle",
             summary = summary,
             affectedHubs = affected,
-            xpDelta = xpDelta,
-            coinsDelta = coinsDelta,
+            xpDelta = rewardOutcome.xpAwarded,
+            coinsDelta = rewardOutcome.coinsAwarded,
             isUndone = false,
             metadata = mapOf("topicId" to topicId, "score" to score.toString())
         )
 
-        val finalState = state.copy(
-            ev = state.ev + extraEv,
-            coins = state.coins + coinsDelta,
-            ecosystemFeed = listOf(ripple) + (state.ecosystemFeed.orEmpty()).take(99)
+        val finalState = afterQuest.copy(
+            ecosystemFeed = listOf(ripple) + (afterQuest.ecosystemFeed.orEmpty()).take(99)
         )
 
         return CascadeResult(finalState, ripple)
@@ -475,18 +562,26 @@ object EcosystemCascadeAndUndoEngine {
     ): CascadeResult {
         val safeCycles = max(1, cycleCount)
         val safeXp = (xpReward ?: (safeCycles * BreathSessionEngine.DEFAULT_BREATH_XP)).coerceIn(1, 50)
+        val rewardOutcome = GamificationAndRewardEngine.evaluateAndApplyReward(
+            state = state,
+            kind = RewardActionKind.BREATH_PACER,
+            rawXp = safeXp,
+            rawCoins = 1,
+            eventNodeId = BreathSessionEngine.BREATH_EVENT_ID,
+            idempotencyKey = null,
+            todayStr = todayStr,
+            nowMs = nowMs,
+            emitEventRecord = true,
+            eventCount = safeCycles
+        )
         val affected = listOf("mind", "progression")
 
-        val event = EventRecord(
-            t = nowMs,
-            d = todayStr,
-            n = BreathSessionEngine.BREATH_EVENT_ID,
-            c = safeCycles,
-            x = safeXp
-        )
-
         val rippleId = "rip_${nowMs}_breath"
-        val summary = "Completed breath calming cycle (+$safeXp XP)"
+        val summary = if (rewardOutcome.xpAwarded > 0) {
+            "Completed breath calming cycle ${GamificationAndRewardEngine.formatRewardSuffix(rewardOutcome)}"
+        } else {
+            "Breath calming cycle saved — calm restored (${rewardOutcome.limitReason ?: "daily pace cap"})"
+        }
 
         val ripple = EcosystemRippleEvent(
             id = rippleId,
@@ -496,16 +591,14 @@ object EcosystemCascadeAndUndoEngine {
             actionTitle = "Mind: Breath Pacer",
             summary = summary,
             affectedHubs = affected,
-            xpDelta = safeXp,
-            coinsDelta = 1,
+            xpDelta = rewardOutcome.xpAwarded,
+            coinsDelta = rewardOutcome.coinsAwarded,
             isUndone = false,
             metadata = mapOf("cycles" to safeCycles.toString())
         )
 
-        val finalState = state.copy(
-            ev = state.ev + event,
-            coins = state.coins + 1,
-            ecosystemFeed = listOf(ripple) + (state.ecosystemFeed.orEmpty()).take(99)
+        val finalState = rewardOutcome.nextState.copy(
+            ecosystemFeed = listOf(ripple) + (rewardOutcome.nextState.ecosystemFeed.orEmpty()).take(99)
         )
 
         return CascadeResult(finalState, ripple)

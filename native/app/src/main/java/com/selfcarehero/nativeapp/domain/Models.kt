@@ -99,7 +99,38 @@ data class RewardItem(
     val title: String = "",
     val cost: Int = 0,
     val icon: String = "🎁",
-    val redeemedCount: Int? = null
+    val redeemedCount: Int? = null,
+    val description: String? = null,
+    val category: String? = "treat", // 'utility' | 'treat' | 'ritual' | 'milestone'
+    val effectKey: String? = null, // 'rest_shield' | null
+    val cooldownHours: Int? = null,
+    val lastRedeemedAtMs: Long? = null,
+    val isStarter: Boolean? = null
+)
+
+@Serializable
+data class RewardRedemptionEntry(
+    val id: String = "",
+    val rewardId: String = "",
+    val title: String = "",
+    val icon: String = "🎁",
+    val cost: Int = 0,
+    val category: String = "treat",
+    val redeemedAtMs: Long = 0L,
+    val dateStr: String = "",
+    val note: String? = null
+)
+
+@Serializable
+data class XpLimiterLedgerDay(
+    val dateStr: String = "",
+    val rawXpEarned: Int = 0,
+    val awardedXp: Int = 0,
+    val coinsEarned: Int = 0,
+    val actionCounts: Map<String, Int> = emptyMap(),
+    val awardedKeys: List<String> = emptyList(),
+    val awardedXpByKey: Map<String, Int> = emptyMap(),
+    val awardedCoinsByKey: Map<String, Int> = emptyMap()
 )
 
 @Serializable
@@ -1550,7 +1581,13 @@ data class AppState(
     val videoProgressStore: VideoProgressStoreSnapshot? = null,
     val cloudAiSessionBackup: CloudAiHubSessionState? = null,
     // Ecosystem activity feed & ripple history
-    val ecosystemFeed: List<EcosystemRippleEvent>? = null
+    val ecosystemFeed: List<EcosystemRippleEvent>? = null,
+    // Subtle gamification: XP/coin daily limiter ledger, store history & pacing settings
+    val rewardHistory: List<RewardRedemptionEntry>? = null,
+    val xpLimiterLedger: Map<String, XpLimiterLedgerDay>? = null,
+    val dailyXpSoftCap: Int? = null,
+    val dailyXpHardCap: Int? = null,
+    val starterRewardsInitialized: Boolean? = null
 )
 
 @Serializable

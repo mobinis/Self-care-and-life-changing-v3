@@ -42,6 +42,17 @@ data class TransformationScienceSummary(
     val sdtNeeds: SdtNeedsBalance
 )
 
+data class TransformationPortfolioInsight(
+    val avgCurrentScore: Double,
+    val avgTargetScore: Double,
+    val largestGapDomainId: String?,
+    val largestGapDomainKey: String?,
+    val largestGapDomainName: String?,
+    val largestGapPoints: Int,
+    val bottleneckArea: String,
+    val bottleneckHint: String
+)
+
 data class ExplorationScienceSummary(
     val totalCount: Int,
     val exploringCount: Int,
@@ -216,6 +227,65 @@ object GrowthScienceEngine {
                 competencePct = if (compTotal > 0) ((compReady.toDouble() / compTotal) * 100.0).roundToInt() else 0,
                 relatednessPct = if (relTotal > 0) ((relReady.toDouble() / relTotal) * 100.0).roundToInt() else 0
             )
+        )
+    }
+
+    fun computeTransformationPortfolioInsight(
+        domains: List<TransformationDomain>,
+        cycles: List<TransformationCycle>,
+        goals: List<ConnectedGoal>
+    ): TransformationPortfolioInsight {
+        if (domains.isEmpty()) {
+            return TransformationPortfolioInsight(
+                avgCurrentScore = 0.0,
+                avgTargetScore = 0.0,
+                largestGapDomainId = null,
+                largestGapDomainKey = null,
+                largestGapDomainName = null,
+                largestGapPoints = 0,
+                bottleneckArea = "Energy & Vitality",
+                bottleneckHint = "Assess your first life domain to spotlight your highest-leverage focus."
+            )
+        }
+        val science = computeTransformationScience(domains, cycles, goals)
+        val avgCurr = ((domains.sumOf { it.baseline.currentScore.coerceIn(0, 10) }.toDouble() / domains.size) * 10.0).roundToInt() / 10.0
+        val avgTgt = ((domains.sumOf { it.baseline.targetScore.coerceIn(0, 10) }.toDouble() / domains.size) * 10.0).roundToInt() / 10.0
+
+        val largestGap = domains.maxByOrNull {
+            (it.baseline.targetScore - it.baseline.currentScore).coerceAtLeast(0)
+        }
+        val gapPts = largestGap?.let { (it.baseline.targetScore - it.baseline.currentScore).coerceAtLeast(0) } ?: 0
+
+        val pillars = listOf(
+            "Energy & Vitality" to science.sdtNeeds.autonomyVitalityPct,
+            "Capability & Systems" to science.sdtNeeds.competencePct,
+            "Connection & Craft" to science.sdtNeeds.relatednessPct
+        )
+        val lowest = pillars.minByOrNull { it.second } ?: ("Energy & Vitality" to 0)
+        val spread = (pillars.maxOf { it.second } - lowest.second).coerceAtLeast(0)
+
+        val (area, hint) = when {
+            science.measuredDomains == 0 -> "Baseline Needed" to
+                "Tap any domain below to score where you stand today (1–10) and set a realistic 90-day target."
+            spread < 12 && lowest.second >= 60 -> "Balanced Portfolio" to
+                "Your foundational pillars are balanced (${lowest.second}%+ across pillars). Keep compounding your active cycle."
+            lowest.first == "Energy & Vitality" -> "Energy & Vitality" to
+                "Sleep, recovery, and physical energy govern follow-through everywhere else. Anchor one steady health stone."
+            lowest.first == "Connection & Craft" -> "Connection & Craft" to
+                "Relationships, character, or creative renewal lag behind execution. Schedule one restorative connection block."
+            else -> "Capability & Systems" to
+                "Clarify concrete systems, skills, or focus blocks so intent translates reliably into weekly action."
+        }
+
+        return TransformationPortfolioInsight(
+            avgCurrentScore = avgCurr,
+            avgTargetScore = avgTgt,
+            largestGapDomainId = largestGap?.id,
+            largestGapDomainKey = largestGap?.key,
+            largestGapDomainName = largestGap?.name,
+            largestGapPoints = gapPts,
+            bottleneckArea = area,
+            bottleneckHint = hint
         )
     }
 

@@ -393,13 +393,12 @@ export function computeTransformationScience(
       ? 'Preparation'
       : 'Contemplation';
 
-  // Michie COM-B diagnostic across workspace state
-  const lowestSdt =
+  const lowestPillar =
     sdt.vitalityPct <= sdt.competencePct && sdt.vitalityPct <= sdt.relatednessPct
-      ? 'Capability (Energy & Vitality)'
+      ? 'Energy & Vitality'
       : sdt.competencePct <= sdt.relatednessPct
-      ? 'Opportunity (Systems & Clarity)'
-      : 'Motivation (Meaning & Connection)';
+      ? 'Capability & Systems'
+      : 'Connection & Craft';
 
   return {
     totalDomains: domains.length,
@@ -409,7 +408,96 @@ export function computeTransformationScience(
     completedCycles,
     stageOfChange,
     sdt,
-    combPriority: lowestSdt,
+    combPriority: lowestPillar,
+  };
+}
+
+export interface TransformationPortfolioInsight {
+  avgCurrentScore: number;
+  avgTargetScore: number;
+  largestGapDomainId: string | null;
+  largestGapDomainKey: string | null;
+  largestGapDomainName: string | null;
+  largestGapPoints: number;
+  bottleneckArea: string;
+  bottleneckHint: string;
+}
+
+export function computeTransformationPortfolioInsight(
+  domains: TransformationDomain[],
+  cycles: TransformationCycle[],
+  targets: MeasurableTarget[]
+): TransformationPortfolioInsight {
+  if (domains.length === 0) {
+    return {
+      avgCurrentScore: 0,
+      avgTargetScore: 0,
+      largestGapDomainId: null,
+      largestGapDomainKey: null,
+      largestGapDomainName: null,
+      largestGapPoints: 0,
+      bottleneckArea: 'Energy & Vitality',
+      bottleneckHint: 'Assess your first life domain to spotlight your highest-leverage focus.',
+    };
+  }
+
+  const science = computeTransformationScience(domains, cycles, targets);
+  const avgCurrentScore =
+    Math.round((domains.reduce((s, d) => s + Math.min(10, Math.max(0, d.baseline.currentScore)), 0) / domains.length) * 10) /
+    10;
+  const avgTargetScore =
+    Math.round((domains.reduce((s, d) => s + Math.min(10, Math.max(0, d.baseline.targetScore)), 0) / domains.length) * 10) /
+    10;
+
+  let largestGapDomain = domains[0];
+  let largestGapPoints = Math.max(0, largestGapDomain.baseline.targetScore - largestGapDomain.baseline.currentScore);
+  for (const d of domains) {
+    const gap = Math.max(0, d.baseline.targetScore - d.baseline.currentScore);
+    if (gap > largestGapPoints) {
+      largestGapPoints = gap;
+      largestGapDomain = d;
+    }
+  }
+
+  const pillars = [
+    { name: 'Energy & Vitality', pct: science.sdt.vitalityPct },
+    { name: 'Capability & Systems', pct: science.sdt.competencePct },
+    { name: 'Connection & Craft', pct: science.sdt.relatednessPct },
+  ];
+  const sorted = [...pillars].sort((a, b) => a.pct - b.pct);
+  const lowest = sorted[0];
+  const highest = sorted[sorted.length - 1];
+  const spread = Math.max(0, highest.pct - lowest.pct);
+
+  let bottleneckArea = 'Capability & Systems';
+  let bottleneckHint =
+    'Clarify concrete systems, skills, or focus blocks so intent translates reliably into weekly action.';
+
+  if (science.measuredCount === 0) {
+    bottleneckArea = 'Baseline Needed';
+    bottleneckHint = 'Tap any domain below to score where you stand today (1–10) and set a realistic 90-day target.';
+  } else if (spread < 12 && lowest.pct >= 60) {
+    bottleneckArea = 'Balanced Portfolio';
+    bottleneckHint = `Your foundational pillars are balanced (${lowest.pct}%+ across pillars). Keep compounding your active cycle.`;
+  } else if (lowest.name === 'Energy & Vitality') {
+    bottleneckArea = 'Energy & Vitality';
+    bottleneckHint =
+      'Sleep, recovery, and physical energy govern follow-through everywhere else. Anchor one steady health stone.';
+  } else if (lowest.name === 'Connection & Craft') {
+    bottleneckArea = 'Connection & Craft';
+    bottleneckHint =
+      'Relationships, character, or creative renewal lag behind execution. Schedule one restorative connection block.';
+  }
+
+  return {
+    avgCurrentScore,
+    avgTargetScore,
+    largestGapDomainId: largestGapDomain?.id ?? null,
+    largestGapDomainKey: largestGapDomain?.key ?? null,
+    largestGapDomainName: largestGapDomain?.name ?? null,
+    largestGapPoints,
+    bottleneckArea,
+    bottleneckHint,
   };
 }
 

@@ -102,7 +102,8 @@ fun QuickActionSpeedDialSheet(
     onOpenBreathPacer: () -> Unit,
     onOpenFocusTimer: () -> Unit,
     onOpenCopilot: () -> Unit,
-    onOpenBackupHub: () -> Unit
+    onOpenBackupHub: () -> Unit,
+    onOpenRewardStore: () -> Unit = {}
 ) {
     val style = LocalSanctuaryStyle.current
 
@@ -177,7 +178,8 @@ fun QuickActionSpeedDialSheet(
                 QuickActionTile("Breath Pacer", "Cyclic sighing, coherence & box", CairnIcons.Wind) { onOpenBreathPacer() },
                 QuickActionTile("Urge Surfing", "Pause & wait out urges", CairnIcons.Waves) { onNavigate(SanctuaryRoute.URGE, null) },
                 QuickActionTile("Assistant & Cloud AI", "Local helper & server AI", CairnIcons.Bot) { onOpenCopilot() },
-                QuickActionTile("Reminders & Cues", "Open cue & alarm center", CairnIcons.Bell) { onOpenAlarmHealth() }
+                QuickActionTile("Reminders & Cues", "Open cue & alarm center", CairnIcons.Bell) { onOpenAlarmHealth() },
+                QuickActionTile("Reward Store", "Redeem coins & check daily pace", CairnIcons.Coins, isEmber = true) { onOpenRewardStore() }
             )
 
             Column(

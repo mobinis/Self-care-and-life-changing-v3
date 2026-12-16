@@ -1414,86 +1414,15 @@ fun RewardShopPanel(
     val appState by viewModel.appState.collectAsState()
 
     CairnCard(modifier = modifier) {
-        Text("CARROT COIN REWARD SHOP", style = CairnSectionKicker, color = style.text2)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                "Balance: ${appState.coins} 🪙",
-                style = MaterialTheme.typography.bodyMedium,
-                fontFamily = CairnMonoFamily,
-                fontWeight = FontWeight.SemiBold,
-                color = style.text
-            )
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(CairnIcons.ShieldCheck, contentDescription = null, tint = style.emberText, modifier = Modifier.size(18.dp))
-                Text(
-                    "Rest Shields: ${appState.restDayTokens}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontFamily = CairnMonoFamily,
-                    fontWeight = FontWeight.SemiBold,
-                    color = style.emberText
-                )
-            }
-        }
-        CairnPrimaryButton(
-            onClick = { viewModel.buyRestDayShield(15) },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Icon(CairnIcons.ShieldCheck, contentDescription = null, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(6.dp))
-            Text("Buy Rest-Day Shield Token (15 Coins)")
-        }
-        if (appState.rewardShop.isEmpty()) {
-            CairnSunkenBox {
-                Text("No custom rewards configured yet.", style = MaterialTheme.typography.bodySmall, color = style.text2)
-            }
-        } else {
-            appState.rewardShop.forEach { rw ->
-                CairnSunkenBox {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = CairnIcons.forEmojiOrKey(rw.icon),
-                                    contentDescription = null,
-                                    tint = style.emberText,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Text(
-                                    rw.title,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = style.text
-                                )
-                            }
-                            Text(
-                                "Redeemed ${rw.redeemedCount ?: 0} times",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontFamily = CairnMonoFamily,
-                                color = style.text2
-                            )
-                        }
-                        CairnSecondaryButton(onClick = { viewModel.redeemReward(rw.id) }) {
-                            Icon(CairnIcons.Coins, contentDescription = null, modifier = Modifier.size(14.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("${rw.cost}", fontFamily = CairnMonoFamily)
-                        }
-                    }
-                }
-            }
-        }
+        Text(
+            text = "REWARD STORE & DAILY PACING",
+            style = CairnSectionKicker,
+            color = style.text2,
+            modifier = Modifier.semantics { heading() }
+        )
+        RewardStoreBodyContent(
+            appState = appState,
+            viewModel = viewModel
+        )
     }
 }

@@ -141,4 +141,56 @@ class GrowthScienceAndVirtueTest {
         assertEquals(0, prunedBooks.size)
         assertEquals(0, prunedVideos.size)
     }
+
+    @Test
+    fun transformationPortfolioInsightIdentifiesLargestGapAndBottleneck() {
+        val emptyInsight = GrowthScienceEngine.computeTransformationPortfolioInsight(emptyList(), emptyList(), emptyList())
+        assertEquals(0.0, emptyInsight.avgCurrentScore, 0.01)
+        assertEquals("Energy & Vitality", emptyInsight.bottleneckArea)
+
+        val unmeasured = listOf(
+            TransformationDomain(
+                id = "d_health",
+                key = "health",
+                name = "Vitality",
+                baseline = DomainBaseline(currentScore = 4, targetScore = 8, status = "unmeasured")
+            ),
+            TransformationDomain(
+                id = "d_craft",
+                key = "career",
+                name = "Work & Craft",
+                baseline = DomainBaseline(currentScore = 6, targetScore = 9, status = "unmeasured")
+            )
+        )
+        val unmeasuredInsight = GrowthScienceEngine.computeTransformationPortfolioInsight(unmeasured, emptyList(), emptyList())
+        assertEquals("Baseline Needed", unmeasuredInsight.bottleneckArea)
+        assertEquals("d_health", unmeasuredInsight.largestGapDomainId)
+        assertEquals(4, unmeasuredInsight.largestGapPoints)
+
+        val imbalanced = listOf(
+            TransformationDomain(
+                id = "d_sleep",
+                key = "sleep",
+                name = "Rest & Sleep",
+                baseline = DomainBaseline(currentScore = 3, targetScore = 8, status = "unmeasured")
+            ),
+            TransformationDomain(
+                id = "d_finance",
+                key = "finance",
+                name = "Finance",
+                baseline = DomainBaseline(currentScore = 7, targetScore = 8, status = "measured")
+            ),
+            TransformationDomain(
+                id = "d_rel",
+                key = "relationships",
+                name = "Relationships",
+                baseline = DomainBaseline(currentScore = 7, targetScore = 8, status = "measured")
+            )
+        )
+        val bottleneckInsight = GrowthScienceEngine.computeTransformationPortfolioInsight(imbalanced, emptyList(), emptyList())
+        assertEquals("Energy & Vitality", bottleneckInsight.bottleneckArea)
+        assertEquals("d_sleep", bottleneckInsight.largestGapDomainId)
+        assertEquals(5, bottleneckInsight.largestGapPoints)
+        assertEquals(5.7, bottleneckInsight.avgCurrentScore, 0.1)
+    }
 }

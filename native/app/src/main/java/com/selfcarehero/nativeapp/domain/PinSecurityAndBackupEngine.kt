@@ -1015,7 +1015,12 @@ object SeedDataFactory {
             sprintGoal = buildJsonObject { put("title", JsonPrimitive("90-Day Mindful Health & Consistency Sprint")) },
             learnedItems = initialLearnedItems(clock),
             futureHorizonPlans = emptyList(),
-            systems = initialLifeSystems(clock)
+            systems = initialLifeSystems(clock),
+            rewardShop = GamificationAndRewardEngine.starterRewardsCatalog(),
+            weeklyQuests = GamificationAndRewardEngine.generateWeeklyQuests(
+                DateTimeUtils.currentWeekMondayStr(clock)
+            ),
+            starterRewardsInitialized = true
         )
     }
 }

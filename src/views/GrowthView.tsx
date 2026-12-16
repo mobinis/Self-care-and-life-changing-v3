@@ -16,6 +16,7 @@ import {
   FRANKLIN_VIRTUES,
   computeCompoundingAnalytics,
   computeExplorationAmbidexterity,
+  computeTransformationPortfolioInsight,
   computeTransformationScience,
   todayStr,
 } from '../engines/scienceAndSky';
@@ -102,6 +103,7 @@ export const GrowthView: React.FC<{
     logRelationshipTouchpoint,
     reviewLearnedItem,
     addLearnedItem,
+    saveJournalEntry,
     logLifeSystemAction,
     toggleVirtue,
     createTimeBlock,
@@ -119,6 +121,13 @@ export const GrowthView: React.FC<{
   );
   const selectedDomain =
     state.connectedDomains.find((d) => d.id === selectedDomainId) ?? state.connectedDomains[0];
+
+  const [domainFilter, setDomainFilter] = useState<'all' | 'cycle' | 'unmeasured' | 'largest_gap'>('all');
+  const [editingScorecardId, setEditingScorecardId] = useState<string | null>(null);
+  const [journalDomainId, setJournalDomainId] = useState<string | null>(null);
+  const [journalDraft, setJournalDraft] = useState('');
+  const [completingCycleId, setCompletingCycleId] = useState<string | null>(null);
+  const [cycleNotes, setCycleNotes] = useState('');
 
   const [cycleDays, setCycleDays] = useState<7 | 30 | 60 | 90>(30);
   const [cycleCue, setCycleCue] = useState('');
@@ -166,6 +175,16 @@ export const GrowthView: React.FC<{
   const trScience = useMemo(
     () =>
       computeTransformationScience(
+        state.connectedDomains,
+        state.transformationCycles,
+        state.measurableTargets
+      ),
+    [state.connectedDomains, state.transformationCycles, state.measurableTargets]
+  );
+
+  const portfolioInsight = useMemo(
+    () =>
+      computeTransformationPortfolioInsight(
         state.connectedDomains,
         state.transformationCycles,
         state.measurableTargets
@@ -295,126 +314,627 @@ export const GrowthView: React.FC<{
         )}
       </section>
 
-      {/* ==================== HUB: TRANSFORMATION STUDIO ==================== */}
-      {hub === 'studio' && (
-        <div className="space-y-3">
-          <section className="cairn-card space-y-2.5">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ember-text)]">
-                  Focus Cycles & Momentum
-                </p>
-                <h3 className="text-sm font-semibold">Transformation Studio</h3>
-              </div>
-              <span className="rounded bg-[var(--ember-soft)] px-2 py-0.5 font-mono-num text-[11px] font-bold text-[var(--ember-text)]">
-                {trScience.stageOfChange}
-              </span>
-            </div>
-            <p className="font-mono-num text-[11px] text-[var(--text-2)]">
-              Measured {trScience.measuredCount}/{trScience.totalDomains} · Energy {trScience.sdt.vitalityPct}% · Confidence{' '}
-              {trScience.sdt.competencePct}% · Care {trScience.sdt.relatednessPct}%
-            </p>
-            <p className="cairn-sunken px-3 py-2 text-xs text-[var(--text)]">
-              Highest-leverage focus: <span className="font-semibold text-[var(--ember-text)]">{trScience.combPriority}</span>
-            </p>
-          </section>
+      {/* ==================== HUB: TRANSFORMATION STUDIO (INTENTIONAL LIFE ARCHITECT) ==================== */}
+      {hub === 'studio' && (() => {
+        const activeCycle = state.transformationCycles.find((c) => c.status === 'active');
+        const activeDomainSet = new Set(activeCycle?.domainIds ?? []);
+        const largestGapDomain = state.connectedDomains.find(
+          (d) => d.id === portfolioInsight.largestGapDomainId
+        );
 
-          {/* Active Transformation Cycles with Bundle Generator */}
-          {state.transformationCycles.map((cyc) => (
-            <section key={cyc.id} className="cairn-card space-y-2 border-[var(--ember)]/40 bg-[var(--ember-soft)]/50">
-              <div className="flex items-start justify-between gap-2">
+        const filteredDomains = state.connectedDomains.filter((d) => {
+          if (domainFilter === 'cycle') return activeDomainSet.has(d.id);
+          if (domainFilter === 'unmeasured') return d.baseline.status !== 'measured';
+          if (domainFilter === 'largest_gap') return d.baseline.targetScore - d.baseline.currentScore >= 2;
+          return true;
+        });
+
+        const sortedDomains =
+          domainFilter === 'largest_gap'
+            ? [...filteredDomains].sort(
+                (a, b) =>
+                  b.baseline.targetScore - b.baseline.currentScore - (a.baseline.targetScore - a.baseline.currentScore)
+              )
+            : filteredDomains;
+
+        const cycleElapsedDays = activeCycle
+          ? Math.max(
+              1,
+              Math.min(
+                activeCycle.durationDays,
+                Math.floor(
+                  (new Date(`${today}T00:00:00`).getTime() - new Date(`${activeCycle.startDate}T00:00:00`).getTime()) /
+                    86_400_000
+                ) + 1
+              )
+            )
+          : 0;
+        const cyclePct = activeCycle
+          ? Math.min(100, Math.max(0, Math.round((cycleElapsedDays / activeCycle.durationDays) * 100)))
+          : 0;
+
+        return (
+          <div className="space-y-3">
+            {/* 1. Active Cycle Command Hero Card */}
+            {activeCycle ? (
+              <section className="cairn-card space-y-2.5 border-[var(--ember)]/45 bg-[var(--ember-soft)]/45">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-mono-num text-[10px] font-bold uppercase tracking-wider text-[var(--ember-text)]">
+                      Active {activeCycle.durationDays}-Day Cycle · Day {cycleElapsedDays}/{activeCycle.durationDays}
+                    </p>
+                    <h3 className="mt-0.5 text-base font-semibold text-[var(--text)]">{activeCycle.title}</h3>
+                    <p className="mt-0.5 text-xs text-[var(--text-2)]">{activeCycle.weeklyFocusCue}</p>
+                  </div>
+                  <span className="shrink-0 rounded bg-[var(--surface)] px-2 py-0.5 font-mono-num text-[11px] font-bold text-[var(--ember-text)]">
+                    {cyclePct}%
+                  </span>
+                </div>
+
+                <div className="h-2 w-full overflow-hidden rounded bg-[var(--surface)]">
+                  <div
+                    style={{ width: `${cyclePct}%` }}
+                    className="h-full bg-[var(--ember)] transition-[width] duration-300"
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-2)]">
+                  <span className="font-mono-num">
+                    {activeCycle.startDate} → {activeCycle.endDate}
+                  </span>
+                  <span>{activeCycle.domainIds.length} focus domains</span>
+                </div>
+
+                {completingCycleId === activeCycle.id ? (
+                  <div className="cairn-sunken space-y-2 p-2.5">
+                    <textarea
+                      value={cycleNotes}
+                      onChange={(e) => setCycleNotes(e.target.value)}
+                      rows={2}
+                      placeholder="What shifted in energy, clarity, or execution during this cycle?"
+                      className="w-full rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface)] p-2 text-xs"
+                    />
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          completeTransformationCycle(
+                            activeCycle.id,
+                            cycleNotes.trim() || 'Completed transformation cycle cleanly.'
+                          );
+                          setCycleNotes('');
+                          setCompletingCycleId(null);
+                        }}
+                        className="min-h-[38px] flex-1 rounded-[var(--radius-ctrl)] bg-[var(--ember)] text-xs font-semibold text-[var(--on-ember)]"
+                      >
+                        Save & Complete Cycle
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setCompletingCycleId(null)}
+                        className="min-h-[38px] rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface)] px-3 text-xs font-semibold"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 gap-2 pt-0.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        generateCycleActionBundle(activeCycle.id);
+                        onJumpToSkyCalendar();
+                      }}
+                      className="flex min-h-[42px] items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--radius-ctrl)] bg-[var(--ember)] px-3 text-xs font-semibold text-[var(--on-ember)]"
+                    >
+                      <CalendarClock className="h-3.5 w-3.5" /> Bundle to Schedule
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCompletingCycleId(activeCycle.id)}
+                      className="min-h-[42px] whitespace-nowrap rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface)] px-3 text-xs font-semibold"
+                    >
+                      Complete &amp; Reflect
+                    </button>
+                  </div>
+                )}
+              </section>
+            ) : (
+              <section className="cairn-card space-y-1.5">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--ember-text)]">
+                  Intentional Life Architect
+                </p>
+                <h3 className="text-sm font-semibold text-[var(--text)]">No Active Cycle Running</h3>
+                <p className="text-xs text-[var(--text-2)]">
+                  Pick 1–3 highest-leverage life domains below to launch a focused 7–90 day cycle.
+                </p>
+              </section>
+            )}
+
+            {/* 2. Whole-Life Balance & Leverage Card (14-Axis Radar + Pillars + Bottleneck Focus) */}
+            <section className="cairn-card space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <p className="font-mono-num text-[10px] font-bold text-[var(--ember-text)]">
-                    {cyc.durationDays}-DAY CYCLE · {cyc.status.toUpperCase()}
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-3)]">
+                    Whole-Life Balance ({state.connectedDomains.length} Domains)
                   </p>
-                  <h4 className="text-sm font-semibold text-[var(--text)]">{cyc.title}</h4>
-                  <p className="text-xs text-[var(--text-2)]">{cyc.weeklyFocusCue}</p>
+                  <h3 className="text-sm font-semibold text-[var(--text)]">
+                    Current vs. 90-Day Target Radar
+                  </h3>
+                </div>
+                <span className="rounded bg-[var(--ember-soft)] px-2 py-0.5 font-mono-num text-[11px] font-bold text-[var(--ember-text)]">
+                  {portfolioInsight.avgCurrentScore} → {portfolioInsight.avgTargetScore}/10 avg
+                </span>
+              </div>
+
+              <LifeWheelRadar
+                domains={state.connectedDomains}
+                selectedDomainId={selectedDomain?.id}
+                onSelectDomain={(id) => {
+                  setSelectedDomainId(id);
+                  setEditingScorecardId(id);
+                }}
+              />
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-[11px] text-[var(--text-2)]">
+                  <span>
+                    Assessed {trScience.measuredCount}/{trScience.totalDomains} domains · {trScience.stageOfChange}
+                  </span>
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  {[
+                    { label: 'Energy', pct: trScience.sdt.vitalityPct },
+                    { label: 'Capability', pct: trScience.sdt.competencePct },
+                    { label: 'Connection', pct: trScience.sdt.relatednessPct },
+                  ].map((p) => (
+                    <div key={p.label} className="cairn-sunken space-y-1 p-2">
+                      <div className="flex items-center justify-between text-[10px]">
+                        <span className="font-semibold text-[var(--text-2)]">{p.label}</span>
+                        <span className="font-mono-num font-bold text-[var(--text)]">{p.pct}%</span>
+                      </div>
+                      <div className="h-1.5 w-full overflow-hidden rounded bg-[var(--surface)]">
+                        <div style={{ width: `${p.pct}%` }} className="h-full bg-[var(--ember)]" />
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
-              {cyc.status === 'active' && (
-                <div className="grid grid-cols-2 gap-2 pt-1">
+
+              <div className="cairn-sunken flex items-start justify-between gap-3 p-3">
+                <div className="min-w-0 space-y-1">
+                  <p className="text-xs font-bold text-[var(--ember-text)]">
+                    Next leverage · {portfolioInsight.bottleneckArea}
+                  </p>
+                  <p className="text-xs text-[var(--text-2)]">{portfolioInsight.bottleneckHint}</p>
+                  {largestGapDomain && portfolioInsight.largestGapPoints > 0 && (
+                    <p className="font-mono-num text-[11px] font-semibold text-[var(--text)]">
+                      Largest score gap: {largestGapDomain.name} (+{portfolioInsight.largestGapPoints} pts)
+                    </p>
+                  )}
+                </div>
+                {largestGapDomain && (
                   <button
                     type="button"
                     onClick={() => {
-                      generateCycleActionBundle(cyc.id);
-                      onJumpToSkyCalendar();
+                      setSelectedDomainId(largestGapDomain.id);
+                      setEditingScorecardId(largestGapDomain.id);
                     }}
-                    className="flex min-h-[38px] items-center justify-center gap-1.5 rounded-[var(--radius-ctrl)] bg-[var(--ember)] text-xs font-semibold text-[var(--on-ember)]"
+                    className="min-h-[38px] shrink-0 whitespace-nowrap rounded-[var(--radius-ctrl)] bg-[var(--primary)] px-3 text-xs font-semibold text-[var(--on-primary)]"
                   >
-                    <CalendarClock className="h-3.5 w-3.5" /> Bundle to Sky
+                    Assess
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => completeTransformationCycle(cyc.id, 'Completed with momentum')}
-                    className="min-h-[38px] rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface)] text-xs font-semibold"
-                  >
-                    Complete Cycle
-                  </button>
-                </div>
-              )}
-            </section>
-          ))}
+                )}
+              </div>
 
-          {/* Launch New Focus Cycle */}
-          <section className="cairn-card space-y-2.5">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--text-2)]">
-              Start New Transformation Cycle
-            </h4>
-            <div className="flex flex-wrap gap-1.5">
-              {state.connectedDomains.map((d) => {
-                const picked = selectedCycleDomains.includes(d.id);
-                return (
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => onChangeHub('roadmap')}
+                  className="min-h-[40px] whitespace-nowrap rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface-sunken)] text-xs font-semibold"
+                >
+                  Open Roadmap ({state.roadmapGoals.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChangeHub('lab')}
+                  className="min-h-[40px] whitespace-nowrap rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface-sunken)] text-xs font-semibold"
+                >
+                  Progression Targets ({state.measurableTargets.length})
+                </button>
+              </div>
+            </section>
+
+            {/* 3. Domain Portfolio Filter & Actionable Cards */}
+            <section className="cairn-card space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-2)]">
+                  Domain Portfolio ({sortedDomains.length})
+                </h3>
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                {(
+                  [
+                    { id: 'all', label: `All (${state.connectedDomains.length})` },
+                    { id: 'cycle', label: `Cycle Focus (${activeDomainSet.size})` },
+                    {
+                      id: 'unmeasured',
+                      label: `Unmeasured (${state.connectedDomains.filter((d) => d.baseline.status !== 'measured').length})`,
+                    },
+                    { id: 'largest_gap', label: 'Largest Gap' },
+                  ] as const
+                ).map((f) => (
                   <button
-                    key={d.id}
+                    key={f.id}
                     type="button"
-                    onClick={() =>
-                      setSelectedCycleDomains((prev) =>
-                        picked ? prev.filter((id) => id !== d.id) : [...prev, d.id]
-                      )
-                    }
-                    className={`rounded-[var(--radius-ctrl)] border px-2.5 py-1 text-[11px] font-semibold ${
-                      picked
+                    onClick={() => setDomainFilter(f.id)}
+                    className={`min-h-[34px] rounded-[var(--radius-ctrl)] border px-2.5 text-[11px] font-semibold ${
+                      domainFilter === f.id
                         ? 'border-[var(--ember)] bg-[var(--ember-soft)] text-[var(--ember-text)]'
                         : 'border-[var(--line)] bg-[var(--surface-sunken)] text-[var(--text-2)]'
                     }`}
                   >
-                    {d.name.split(' ')[0]}
+                    {f.label}
                   </button>
-                );
-              })}
-            </div>
-            <div className="grid grid-cols-3 gap-2">
-              <select
-                value={cycleDays}
-                onChange={(e) => setCycleDays(Number(e.target.value) as 7 | 30 | 60 | 90)}
-                className="min-h-[38px] rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2 text-xs"
+                ))}
+              </div>
+
+              <div className="space-y-2.5">
+                {sortedDomains.map((domain) => {
+                  const curr = domain.baseline.currentScore;
+                  const tgt = domain.baseline.targetScore;
+                  const gap = Math.max(0, tgt - curr);
+                  const inCycle = activeDomainSet.has(domain.id);
+                  const isEditing = editingScorecardId === domain.id;
+                  const isJournaling = journalDomainId === domain.id;
+                  const domainGoalsCount = state.roadmapGoals.filter((g) => g.domainId === domain.id).length;
+                  const domainTargetsCount = state.measurableTargets.filter((t) => t.domainKey === domain.key).length;
+
+                  return (
+                    <div
+                      key={domain.id}
+                      className={`cairn-sunken space-y-2.5 p-3 ${
+                        inCycle ? 'border-[var(--ember)]/55' : ''
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <h4 className="text-sm font-semibold text-[var(--text)]">{domain.name}</h4>
+                            {inCycle && (
+                              <span className="rounded bg-[var(--ember-soft)] px-1.5 py-0.5 text-[9px] font-bold text-[var(--ember-text)]">
+                                CYCLE FOCUS
+                              </span>
+                            )}
+                            {domain.baseline.status !== 'measured' && (
+                              <span className="rounded border border-[var(--line)] bg-[var(--surface)] px-1.5 py-0.5 text-[9px] font-semibold text-[var(--text-2)]">
+                                UNMEASURED
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-0.5 text-xs text-[var(--text-2)]">
+                            {domain.vision || domain.desiredOutcome}
+                          </p>
+                        </div>
+
+                        <div className="shrink-0 text-right font-mono-num">
+                          <span className="text-sm font-bold text-[var(--ember-text)]">
+                            {curr} → {tgt}/10
+                          </span>
+                          {gap > 0 && <p className="text-[10px] text-[var(--text-2)]">+{gap} gap</p>}
+                        </div>
+                      </div>
+
+                      {/* Dual-layer Current vs Target Gap Bar */}
+                      <div className="relative h-1.5 w-full overflow-hidden rounded bg-[var(--surface)]">
+                        <div
+                          style={{ width: `${Math.min(100, tgt * 10)}%` }}
+                          className="absolute inset-y-0 left-0 bg-[var(--primary)]/20"
+                        />
+                        <div
+                          style={{ width: `${Math.min(100, curr * 10)}%` }}
+                          className={`absolute inset-y-0 left-0 ${
+                            inCycle || domain.baseline.status === 'measured'
+                              ? 'bg-[var(--ember)]'
+                              : 'bg-[var(--primary)]'
+                          }`}
+                        />
+                      </div>
+
+                      {(domain.baseline.woopObstacle || domain.baseline.ifThenCue) && (
+                        <div className="space-y-0.5 text-[11px]">
+                          {domain.baseline.woopObstacle && (
+                            <p className="truncate text-[var(--text-2)]">
+                              Obstacle: {domain.baseline.woopObstacle}
+                            </p>
+                          )}
+                          {domain.baseline.ifThenCue && (
+                            <p className="truncate text-[var(--ember-text)]">
+                              If-Then: {domain.baseline.ifThenCue}
+                            </p>
+                          )}
+                        </div>
+                      )}
+
+                      {(domainGoalsCount > 0 || domainTargetsCount > 0) && (
+                        <p className="font-mono-num text-[10px] font-semibold text-[var(--ember-text)]">
+                          {domainGoalsCount} roadmap goal{domainGoalsCount === 1 ? '' : 's'} · {domainTargetsCount} target
+                          {domainTargetsCount === 1 ? '' : 's'}
+                        </p>
+                      )}
+
+                      {/* Inline Scorecard Editor Drawer */}
+                      {isEditing && (
+                        <div className="space-y-2 rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface)] p-2.5 text-xs">
+                          <div className="grid grid-cols-2 gap-3">
+                            <label className="space-y-1">
+                              <span className="font-mono-num font-semibold text-[var(--text-2)]">
+                                Current: {curr}/10
+                              </span>
+                              <input
+                                type="range"
+                                min={0}
+                                max={10}
+                                value={curr}
+                                onChange={(e) =>
+                                  updateDomainScorecard(domain.id, {
+                                    ...domain.baseline,
+                                    vision: domain.vision,
+                                    desiredOutcome: domain.desiredOutcome,
+                                    currentScore: Number(e.target.value),
+                                  })
+                                }
+                                className="w-full accent-[var(--ember)]"
+                              />
+                            </label>
+                            <label className="space-y-1">
+                              <span className="font-mono-num font-semibold text-[var(--text-2)]">
+                                Target: {tgt}/10
+                              </span>
+                              <input
+                                type="range"
+                                min={1}
+                                max={10}
+                                value={tgt}
+                                onChange={(e) =>
+                                  updateDomainScorecard(domain.id, {
+                                    ...domain.baseline,
+                                    vision: domain.vision,
+                                    desiredOutcome: domain.desiredOutcome,
+                                    targetScore: Number(e.target.value),
+                                  })
+                                }
+                                className="w-full accent-[var(--primary)]"
+                              />
+                            </label>
+                          </div>
+                          <input
+                            type="text"
+                            value={domain.baseline.ifThenCue}
+                            onChange={(e) =>
+                              updateDomainScorecard(domain.id, {
+                                ...domain.baseline,
+                                vision: domain.vision,
+                                desiredOutcome: domain.desiredOutcome,
+                                ifThenCue: e.target.value,
+                              })
+                            }
+                            placeholder="If-Then execution cue..."
+                            className="min-h-[36px] w-full rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2.5 text-xs"
+                          />
+                          <input
+                            type="text"
+                            value={domain.baseline.woopObstacle}
+                            onChange={(e) =>
+                              updateDomainScorecard(domain.id, {
+                                ...domain.baseline,
+                                vision: domain.vision,
+                                desiredOutcome: domain.desiredOutcome,
+                                woopObstacle: e.target.value,
+                              })
+                            }
+                            placeholder="Primary inner obstacle..."
+                            className="min-h-[36px] w-full rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2.5 text-xs"
+                          />
+                        </div>
+                      )}
+
+                      {/* Inline Quick Journal Drawer */}
+                      {isJournaling && (
+                        <div className="space-y-2 rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface)] p-2.5">
+                          <textarea
+                            value={journalDraft}
+                            onChange={(e) => setJournalDraft(e.target.value)}
+                            rows={2}
+                            placeholder={`Capture an observation or intention for ${domain.name}...`}
+                            className="w-full rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] p-2 text-xs"
+                          />
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (!journalDraft.trim()) return;
+                                saveJournalEntry({
+                                  d: today,
+                                  m: 4,
+                                  type: 'daily_reflection',
+                                  t: journalDraft.trim(),
+                                  tags: ['transformation', domain.key],
+                                  linkedEntityLabels: [domain.name],
+                                });
+                                setJournalDraft('');
+                                setJournalDomainId(null);
+                              }}
+                              className="min-h-[36px] flex-1 rounded-[var(--radius-ctrl)] bg-[var(--ember)] text-xs font-semibold text-[var(--on-ember)]"
+                            >
+                              Save Note (+15 XP)
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setJournalDomainId(null)}
+                              className="min-h-[36px] rounded-[var(--radius-ctrl)] border border-[var(--line)] px-3 text-xs font-semibold"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="flex flex-wrap gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setEditingScorecardId(isEditing ? null : domain.id)}
+                          className="min-h-[36px] whitespace-nowrap rounded-[var(--radius-ctrl)] bg-[var(--primary)] px-3 text-[11px] font-semibold text-[var(--on-primary)]"
+                        >
+                          {isEditing ? 'Done' : 'Scorecard'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            createTimeBlock({
+                              title: `${domain.name}: Deliberate Practice`,
+                              date: today,
+                              durationMinutes: 30,
+                              category: domain.category === 'vitality' ? 'health' : 'learning',
+                              energy: domain.category === 'vitality' ? 'calm' : 'deep',
+                              inTimeline: true,
+                              woopObstacle: domain.baseline.woopObstacle,
+                              woopPlan: domain.baseline.ifThenCue,
+                              linkedEntityType: 'domain',
+                              linkedEntityId: domain.id,
+                            });
+                            onJumpToSkyCalendar();
+                          }}
+                          className="flex min-h-[36px] items-center gap-1 whitespace-nowrap rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface)] px-2.5 text-[11px] font-semibold"
+                        >
+                          <CalendarClock className="h-3 w-3 text-[var(--ember-text)]" /> Schedule 30m
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setJournalDomainId(isJournaling ? null : domain.id)}
+                          className="min-h-[36px] whitespace-nowrap rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface)] px-2.5 text-[11px] font-semibold"
+                        >
+                          Journal
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            addLearnedItem(
+                              `Domain Principle: ${domain.name}`,
+                              `${domain.desiredOutcome || domain.vision}`,
+                              `Why does ${domain.name} compound over this quarter?`,
+                              domain.whyItMatters || domain.vision,
+                              'learn'
+                            )
+                          }
+                          className="min-h-[36px] whitespace-nowrap rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface)] px-2.5 text-[11px] font-semibold"
+                        >
+                          Extract Lesson
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onChangeHub('lab')}
+                          className="min-h-[36px] whitespace-nowrap rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface)] px-2.5 text-[11px] font-semibold"
+                        >
+                          Track Target
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* 4. Launch New Transformation Cycle */}
+            <section className="cairn-card space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--text-2)]">
+                  Start New Transformation Cycle
+                </h4>
+                {largestGapDomain && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const top3 = [...state.connectedDomains]
+                        .sort(
+                          (a, b) =>
+                            b.baseline.targetScore -
+                            b.baseline.currentScore -
+                            (a.baseline.targetScore - a.baseline.currentScore)
+                        )
+                        .slice(0, 3)
+                        .map((d) => d.id);
+                      setSelectedCycleDomains(top3);
+                    }}
+                    className="whitespace-nowrap text-[11px] font-semibold text-[var(--ember-text)]"
+                  >
+                    Pick Top 3 Gaps
+                  </button>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {state.connectedDomains.map((d) => {
+                  const picked = selectedCycleDomains.includes(d.id);
+                  return (
+                    <button
+                      key={d.id}
+                      type="button"
+                      onClick={() =>
+                        setSelectedCycleDomains((prev) =>
+                          picked ? prev.filter((id) => id !== d.id) : [...prev, d.id]
+                        )
+                      }
+                      className={`rounded-[var(--radius-ctrl)] border px-2.5 py-1 text-[11px] font-semibold ${
+                        picked
+                          ? 'border-[var(--ember)] bg-[var(--ember-soft)] text-[var(--ember-text)]'
+                          : 'border-[var(--line)] bg-[var(--surface-sunken)] text-[var(--text-2)]'
+                      }`}
+                    >
+                      {d.name.split(' ')[0]}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <select
+                  value={cycleDays}
+                  onChange={(e) => setCycleDays(Number(e.target.value) as 7 | 30 | 60 | 90)}
+                  className="min-h-[38px] rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2 text-xs"
+                >
+                  <option value={7}>7 Days</option>
+                  <option value={30}>30 Days</option>
+                  <option value={60}>60 Days</option>
+                  <option value={90}>90 Days</option>
+                </select>
+                <input
+                  type="text"
+                  value={cycleCue}
+                  onChange={(e) => setCycleCue(e.target.value)}
+                  placeholder="Weekly focus cue..."
+                  className="col-span-2 min-h-[38px] rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2.5 text-xs"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  if (selectedCycleDomains.length === 0) return;
+                  startTransformationCycle(
+                    selectedCycleDomains,
+                    cycleDays,
+                    cycleCue || 'Protect first morning block daily'
+                  );
+                  setCycleCue('');
+                }}
+                className="min-h-[42px] w-full rounded-[var(--radius-ctrl)] bg-[var(--primary)] text-xs font-semibold text-[var(--on-primary)]"
               >
-                <option value={7}>7 Days</option>
-                <option value={30}>30 Days</option>
-                <option value={60}>60 Days</option>
-                <option value={90}>90 Days</option>
-              </select>
-              <input
-                type="text"
-                value={cycleCue}
-                onChange={(e) => setCycleCue(e.target.value)}
-                placeholder="Weekly focus cue..."
-                className="col-span-2 min-h-[38px] rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2.5 text-xs"
-              />
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                startTransformationCycle(selectedCycleDomains, cycleDays, cycleCue || 'Protect first morning block daily');
-                setCycleCue('');
-              }}
-              className="min-h-[40px] w-full rounded-[var(--radius-ctrl)] bg-[var(--primary)] text-xs font-semibold text-[var(--on-primary)]"
-            >
-              Launch {cycleDays}-Day Cycle
-            </button>
-          </section>
-        </div>
-      )}
+                Launch {cycleDays}-Day Cycle ({selectedCycleDomains.length} domains)
+              </button>
+            </section>
+          </div>
+        );
+      })()}
 
       {/* ==================== HUB: 14 LIFE DOMAINS & RADAR ==================== */}
       {hub === 'domains' && selectedDomain && (

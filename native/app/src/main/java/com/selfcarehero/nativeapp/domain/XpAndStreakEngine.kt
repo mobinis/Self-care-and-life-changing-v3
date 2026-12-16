@@ -140,37 +140,52 @@ object XpAndStreakEngine {
         nowMs: Long = System.currentTimeMillis()
     ): AppState {
         val isDone = state.ev.any { it.n == pillarId && it.d == todayStr }
+        val idempotencyKey = "pillar_${pillarId}_$todayStr"
         return if (isDone) {
-            state.copy(
+            val withoutEv = state.copy(
                 ev = state.ev.filterNot { it.n == pillarId && it.d == todayStr }
             )
+            GamificationAndRewardEngine.reverseAwardedAction(
+                state = withoutEv,
+                kind = RewardActionKind.PILLAR_CHECK,
+                idempotencyKey = idempotencyKey,
+                todayStr = todayStr,
+                fallbackCoinsToSubtract = 1
+            )
         } else {
-            val newEvent = EventRecord(t = nowMs, d = todayStr, n = pillarId, c = 1, x = 15)
-            val nextEv = state.ev + newEvent
+            val reward = GamificationAndRewardEngine.evaluateAndApplyReward(
+                state = state,
+                kind = RewardActionKind.PILLAR_CHECK,
+                rawXp = 15,
+                rawCoins = 1,
+                eventNodeId = pillarId,
+                idempotencyKey = idempotencyKey,
+                todayStr = todayStr,
+                nowMs = nowMs,
+                emitEventRecord = true
+            )
+            val nextEv = reward.nextState.ev
             val hasLearn = nextEv.any { it.n == "learn" && it.d == todayStr }
             val hasBuild = nextEv.any { it.n == "build" && it.d == todayStr }
             val hasBody = nextEv.any { it.n == "body" && it.d == todayStr }
 
-            val nextStreak = if (hasLearn && hasBuild && hasBody && state.dailyThreeStreak.lastCompletedDate != todayStr) {
-                val nextCur = state.dailyThreeStreak.cur + 1
-                state.dailyThreeStreak.copy(
+            val nextStreak = if (hasLearn && hasBuild && hasBody && reward.nextState.dailyThreeStreak.lastCompletedDate != todayStr) {
+                val nextCur = reward.nextState.dailyThreeStreak.cur + 1
+                reward.nextState.dailyThreeStreak.copy(
                     cur = nextCur,
-                    best = max(nextCur, state.dailyThreeStreak.best),
+                    best = max(nextCur, reward.nextState.dailyThreeStreak.best),
                     lastCompletedDate = todayStr
                 )
             } else {
-                state.dailyThreeStreak
+                reward.nextState.dailyThreeStreak
             }
-            state.copy(
-                ev = nextEv,
-                coins = state.coins + 1,
-                dailyThreeStreak = nextStreak
-            )
+            reward.nextState.copy(dailyThreeStreak = nextStreak)
         }
     }
 
     /**
-     * Toggle a daily habit symmetrically (uncheck removes today's event).
+     * Toggle a daily habit symmetrically (uncheck removes today's event, reverses awarded coins/XP,
+     * reverses contract day, and decrements active quest progress cleanly).
      */
     fun toggleHabit(
         state: AppState,
@@ -179,31 +194,58 @@ object XpAndStreakEngine {
         todayStr: String = DateTimeUtils.todayStr(),
         nowMs: Long = System.currentTimeMillis()
     ): AppState {
+        val idempotencyKey = "habit_${habitId}_$todayStr"
+        val vitalityIds = setOf("w", "m1", "m2", "c1", "c2")
+        val questTypes = buildSet {
+            add("consistency")
+            if (habitId in vitalityIds) add("vitality")
+        }
         val existingIdx = state.ev.indexOfFirst { it.n == habitId && it.d == todayStr }
         if (existingIdx >= 0) {
-            return state.copy(
+            val withoutEv = state.copy(
                 ev = state.ev.filterIndexed { index, _ -> index != existingIdx }
             )
+            val reversedReward = GamificationAndRewardEngine.reverseAwardedAction(
+                state = withoutEv,
+                kind = RewardActionKind.HABIT_CHECK,
+                idempotencyKey = idempotencyKey,
+                todayStr = todayStr,
+                fallbackCoinsToSubtract = 2
+            )
+            val reversedContract = GamificationAndRewardEngine.reverseHabitContractDay(
+                state = reversedReward,
+                habitId = habitId,
+                todayStr = todayStr
+            )
+            return GamificationAndRewardEngine.recordQuestProgress(
+                state = reversedContract,
+                questTypes = questTypes,
+                amount = -1,
+                todayStr = todayStr
+            )
         }
-        val newEvent = EventRecord(t = nowMs, d = todayStr, n = habitId, c = 1, x = customXp)
-        val vitalityIds = setOf("w", "m1", "m2", "c1", "c2")
-        val nextQuests = state.weeklyQuests.map { q ->
-            when (q.questType) {
-                "vitality" -> if (habitId in vitalityIds) {
-                    val np = q.currentProgress + 1
-                    q.copy(currentProgress = np, isCompleted = np >= q.targetCount)
-                } else q
-                "consistency" -> {
-                    val np = q.currentProgress + 1
-                    q.copy(currentProgress = np, isCompleted = np >= q.targetCount)
-                }
-                else -> q
-            }
-        }
-        return state.copy(
-            ev = state.ev + newEvent,
-            coins = state.coins + 2,
-            weeklyQuests = nextQuests
+        val reward = GamificationAndRewardEngine.evaluateAndApplyReward(
+            state = state,
+            kind = RewardActionKind.HABIT_CHECK,
+            rawXp = customXp,
+            rawCoins = 2,
+            eventNodeId = habitId,
+            idempotencyKey = idempotencyKey,
+            todayStr = todayStr,
+            nowMs = nowMs,
+            emitEventRecord = true
+        )
+        val withQuests = GamificationAndRewardEngine.recordQuestProgress(
+            state = reward.nextState,
+            questTypes = questTypes,
+            amount = 1,
+            todayStr = todayStr
+        )
+        return GamificationAndRewardEngine.recordHabitContractProgress(
+            state = withQuests,
+            habitId = habitId,
+            todayStr = todayStr,
+            nowMs = nowMs
         )
     }
 
@@ -327,20 +369,11 @@ object XpAndStreakEngine {
     // === Focus Session Engine (focusSessionEngine.ts) ===
 
     fun calculateFocusRewards(durationMinutes: Int, outcome: String): FocusRewards {
-        val baseMinutes = max(5, durationMinutes)
-        return when (outcome) {
-            "completed" -> {
-                val xp = min(60, (baseMinutes * 0.5).roundToInt() + 15)
-                val coins = min(10, max(3, (baseMinutes / 15.0).roundToInt()))
-                FocusRewards(xp = xp, coins = coins)
-            }
-            "partly_done" -> {
-                val xp = max(5, (baseMinutes * 0.3).roundToInt())
-                val coins = max(1, (baseMinutes / 30.0).roundToInt())
-                FocusRewards(xp = xp, coins = coins)
-            }
-            else -> FocusRewards(xp = 5, coins = 0)
-        }
+        val result = FocusSessionEngine.calculateFocusRewards(
+            durationMinutes = durationMinutes,
+            outcome = FocusSessionOutcome.fromId(outcome)
+        )
+        return FocusRewards(xp = result.xp, coins = result.coins)
     }
 
     fun computePlannedVsActualComparison(

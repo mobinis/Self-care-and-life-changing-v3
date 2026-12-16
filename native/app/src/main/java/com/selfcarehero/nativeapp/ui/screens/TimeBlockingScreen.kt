@@ -71,6 +71,44 @@ import com.selfcarehero.nativeapp.domain.TimeBlockingMode
 import com.selfcarehero.nativeapp.plugins.PluginSlotId
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
+import com.selfcarehero.nativeapp.ui.addCustomCategory
+import com.selfcarehero.nativeapp.ui.archiveCustomCategory
+import com.selfcarehero.nativeapp.ui.autoSlotTimeBlockToSkyWindow
+import com.selfcarehero.nativeapp.ui.combineAdjacentTimeBlocks
+import com.selfcarehero.nativeapp.ui.completeTimeBlockWithCheckIn
+import com.selfcarehero.nativeapp.ui.consumePendingCreateTimeBlockSlot
+import com.selfcarehero.nativeapp.ui.copyDayPlan
+import com.selfcarehero.nativeapp.ui.createRecoveryAdaptationBlock
+import com.selfcarehero.nativeapp.ui.deleteTimeBlock
+import com.selfcarehero.nativeapp.ui.deleteUnplannedTimeLog
+import com.selfcarehero.nativeapp.ui.dismissTimerRecoveredNotice
+import com.selfcarehero.nativeapp.ui.duplicateTimeBlock
+import com.selfcarehero.nativeapp.ui.extendPersistedTimer
+import com.selfcarehero.nativeapp.ui.finishPersistedTimer
+import com.selfcarehero.nativeapp.ui.openFocusSession
+import com.selfcarehero.nativeapp.ui.pauseOrRetireTimeBlock
+import com.selfcarehero.nativeapp.ui.pausePersistedTimer
+import com.selfcarehero.nativeapp.ui.pauseTimeBlock
+import com.selfcarehero.nativeapp.ui.performDailyShutdown
+import com.selfcarehero.nativeapp.ui.quickCreateTimeBlock
+import com.selfcarehero.nativeapp.ui.renameCustomCategory
+import com.selfcarehero.nativeapp.ui.rescheduleTimeBlock
+import com.selfcarehero.nativeapp.ui.resizeTimeBlock
+import com.selfcarehero.nativeapp.ui.resumePersistedTimer
+import com.selfcarehero.nativeapp.ui.resumeTimeBlock
+import com.selfcarehero.nativeapp.ui.resumeWorkFromRest
+import com.selfcarehero.nativeapp.ui.savePastTimeLog
+import com.selfcarehero.nativeapp.ui.saveTimeBlock
+import com.selfcarehero.nativeapp.ui.skipTimeBlock
+import com.selfcarehero.nativeapp.ui.splitConsecutiveRange
+import com.selfcarehero.nativeapp.ui.splitTimeBlock
+import com.selfcarehero.nativeapp.ui.startPersistedTimer
+import com.selfcarehero.nativeapp.ui.startPersistedTimerRest
+import com.selfcarehero.nativeapp.ui.startTimeBlock
+import com.selfcarehero.nativeapp.ui.switchBlockScopeVariant
+import com.selfcarehero.nativeapp.ui.syncWholeSessionDayNote
+import com.selfcarehero.nativeapp.ui.toggleCompleteTimeBlock
+import com.selfcarehero.nativeapp.ui.updateTimeBlockingSettings
 import com.selfcarehero.nativeapp.ui.components.BoundIsolatedHostSlotSection
 import com.selfcarehero.nativeapp.ui.components.CairnCard
 import com.selfcarehero.nativeapp.ui.components.CairnIcons
@@ -108,7 +146,12 @@ fun TimeBlockingScreen(
     var mainTab by rememberSaveable { mutableStateOf("now") }
     val activeMode = remember(mainTab) { TimeBlockLifecycleEngine.normalizeMode(mainTab) }
     var timelineStyle by rememberSaveable(appState.activeTimeBlockingViewStyle) {
-        mutableStateOf(appState.activeTimeBlockingViewStyle ?: "stream")
+        mutableStateOf(
+            when (appState.activeTimeBlockingViewStyle) {
+                "3day", "week", "month", "schedule", "stream" -> appState.activeTimeBlockingViewStyle!!
+                else -> "grid"
+            }
+        )
     }
     var categoryFilter by rememberSaveable { mutableStateOf("all") }
     var showCategoryFilterStrip by rememberSaveable { mutableStateOf(false) }
@@ -130,6 +173,15 @@ fun TimeBlockingScreen(
     var editingBlock by remember { mutableStateOf<TimeBlockTask?>(null) }
     var showBlockDialog by remember { mutableStateOf(false) }
     var createDefaultTime by remember { mutableStateOf("09:00") }
+    val pendingCreateSlot by viewModel.pendingCreateTimeBlockSlot.collectAsState()
+    LaunchedEffect(pendingCreateSlot) {
+        pendingCreateSlot?.let { slot ->
+            createDefaultTime = slot
+            editingBlock = null
+            showBlockDialog = true
+            viewModel.consumePendingCreateTimeBlockSlot()
+        }
+    }
     var checkInTarget by remember { mutableStateOf<TimeBlockTask?>(null) }
     var deletedUndoBlock by remember { mutableStateOf<TimeBlockTask?>(null) }
     var showSplitDialog by remember { mutableStateOf(false) }
@@ -330,66 +382,60 @@ fun TimeBlockingScreen(
             }
         }
 
-        // 1. Preview-parity Mode Header: [Now | Plan | Review] + Contextual CTAs + Collapsible Tools/Date Tier
+        // 1. Clean Unified Header: [Now | Plan | Review] + Single Subtitle + Contextual CTA + Compact Date/Filter Tier
         item {
             CairnCard(contentPadding = PaddingValues(12.dp)) {
-                Row(
+                CairnSunkenBox(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    contentPadding = PaddingValues(4.dp)
                 ) {
-                    CairnSunkenBox(
-                        modifier = Modifier.weight(1f),
-                        contentPadding = PaddingValues(4.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            TimeBlockingMode.entries.forEach { mode ->
-                                val isSelected = activeMode == mode
-                                Surface(
-                                    shape = RoundedCornerShape(style.smallCorner),
-                                    color = if (isSelected) style.primary else style.surfaceSunken,
-                                    tonalElevation = 0.dp,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .heightIn(min = 48.dp)
-                                        .clip(RoundedCornerShape(style.smallCorner))
-                                        .clickable { mainTab = mode.id }
-                                        .semantics {
-                                            role = Role.Tab
-                                            selected = isSelected
-                                        }
-                                ) {
-                                    Box(
-                                        contentAlignment = Alignment.Center,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp)
-                                    ) {
-                                        Text(
-                                            text = mode.label,
-                                            style = MaterialTheme.typography.labelLarge,
-                                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                            color = if (isSelected) style.onPrimary else style.text2,
-                                            maxLines = 1
-                                        )
+                        TimeBlockingMode.entries.forEach { mode ->
+                            val isSelected = activeMode == mode
+                            Surface(
+                                shape = RoundedCornerShape(style.smallCorner),
+                                color = if (isSelected) style.primary else style.surfaceSunken,
+                                tonalElevation = 0.dp,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .clip(RoundedCornerShape(style.smallCorner))
+                                    .clickable { mainTab = mode.id }
+                                    .semantics {
+                                        role = Role.Tab
+                                        selected = isSelected
                                     }
+                            ) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp)
+                                ) {
+                                    Text(
+                                        text = mode.label,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                        color = if (isSelected) style.onPrimary else style.text2,
+                                        maxLines = 1
+                                    )
                                 }
                             }
                         }
                     }
                 }
 
-                // Contextual Action CTAs matching Preview
+                // Single contextual subtitle + focused CTA
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     val modeSubtitle = when (activeMode) {
-                        TimeBlockingMode.NOW -> "Now-first Practice Rail · One focal action at a time"
-                        TimeBlockingMode.PLAN -> "Flexible Day Rail · Shape today without pressure"
-                        TimeBlockingMode.REVIEW -> "Honest Review Ledger · Planned vs. what actually happened"
+                        TimeBlockingMode.NOW -> "Now-first Practice Rail · One focal block at a time"
+                        TimeBlockingMode.PLAN -> "Flexible Day Rail · Horizon overview & open gaps"
+                        TimeBlockingMode.REVIEW -> "Honest Review Ledger · Planned vs. actual reality"
                     }
                     Text(
                         text = modeSubtitle,
@@ -411,7 +457,8 @@ fun TimeBlockingScreen(
                                         pastLogOriginBlockId = null
                                         showPastTimeDialog = true
                                     },
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                    modifier = Modifier.heightIn(min = 48.dp)
                                 ) {
                                     Icon(CairnIcons.Clock, contentDescription = null, modifier = Modifier.size(14.dp))
                                     Spacer(Modifier.width(4.dp))
@@ -428,37 +475,12 @@ fun TimeBlockingScreen(
                                 }
                             }
                             TimeBlockingMode.PLAN -> {
-                                Surface(
-                                    shape = RoundedCornerShape(style.smallCorner),
-                                    color = style.surfaceSunken,
-                                    border = BorderStroke(1.dp, style.ok.copy(alpha = 0.55f)),
-                                    tonalElevation = 0.dp,
-                                    modifier = Modifier
-                                        .heightIn(min = 48.dp)
-                                        .clickable {
-                                            currentMinutes = LocalTime.now().let { it.hour * 60 + it.minute }
-                                            viewModel.showToast("Clock synced & timeline sorted")
-                                        }
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                    ) {
-                                        Icon(CairnIcons.RefreshCw, contentDescription = "Sync Clock", tint = style.ok, modifier = Modifier.size(13.dp))
-                                        Text(
-                                            "Sync (${DateTimeUtils.formatMinutesToTime(currentMinutes)})",
-                                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = style.ok
-                                        )
-                                    }
-                                }
                                 CairnPrimaryButton(
                                     onClick = openCreateBlockModal,
                                     containerColor = style.ember,
                                     contentColor = style.onEmber,
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                    modifier = Modifier.heightIn(min = 48.dp)
                                 ) {
                                     Icon(CairnIcons.Plus, contentDescription = null, modifier = Modifier.size(15.dp))
                                     Spacer(Modifier.width(4.dp))
@@ -477,7 +499,7 @@ fun TimeBlockingScreen(
                     }
                 }
 
-                // Tier 2: Date Stepper + Filters + Low-Energy + Hours (always visible in Plan; collapsible via Tools in Now)
+                // Compact Date Stepper & Quiet Controls (visible in Plan, or via Tools in Now)
                 if (activeMode == TimeBlockingMode.PLAN || (activeMode == TimeBlockingMode.NOW && showToolsDrawer && !isLowEnergy)) {
                     HorizontalDivider(color = style.line)
 
@@ -507,7 +529,7 @@ fun TimeBlockingScreen(
                                     }
                                 }
                                 Text(
-                                    selectedDate,
+                                    text = "$selectedDate · ${metrics.completedTasks}/${metrics.scheduledTasks} done · ${metrics.estimatedHours}h",
                                     style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
                                     color = style.text2
                                 )
@@ -524,34 +546,11 @@ fun TimeBlockingScreen(
                             if (selectedDate != today) {
                                 CairnSecondaryButton(
                                     onClick = { selectedDate = today },
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
                                 ) { Text("Today", style = MaterialTheme.typography.labelSmall) }
                             }
-                            IconButton(
-                                onClick = { showScheduleSettings = true },
-                                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                            ) {
-                                Icon(CairnIcons.SlidersHorizontal, contentDescription = "Schedule Window & Tracking", tint = style.text2, modifier = Modifier.size(18.dp))
-                            }
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "${metrics.completedTasks}/${metrics.scheduledTasks} blocks · ${metrics.completedHours}/${metrics.estimatedHours}h planned",
-                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
-                            color = style.text2,
-                            modifier = Modifier.weight(1f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                             CairnSelectChip(
-                                label = if (isLowEnergy) "Low-Energy ON" else "Low-Energy",
+                                label = if (isLowEnergy) "Low-Energy" else "Gentle",
                                 selected = isLowEnergy,
                                 onClick = { viewModel.toggleLowEnergy() },
                                 icon = CairnIcons.Zap,
@@ -562,6 +561,12 @@ fun TimeBlockingScreen(
                                 selected = showCategoryFilterStrip || categoryFilter != "all",
                                 onClick = { showCategoryFilterStrip = !showCategoryFilterStrip }
                             )
+                            IconButton(
+                                onClick = { showScheduleSettings = true },
+                                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                            ) {
+                                Icon(CairnIcons.SlidersHorizontal, contentDescription = "Schedule Window & Tracking", tint = style.text2, modifier = Modifier.size(18.dp))
+                            }
                         }
                     }
 
@@ -765,6 +770,8 @@ fun TimeBlockingScreen(
                             onAutoSlotToSky = { id -> viewModel.autoSlotTimeBlockToSkyWindow(id, selectedDate) },
                             circadianConfig = circadianConfig,
                             circadianFitPct = circadianFitPct,
+                            scheduleStartHour = tbState.settings.startHour,
+                            scheduleEndHour = tbState.settings.endHour,
                             visualViewsContent = {
                                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     FlowRow(
@@ -773,14 +780,12 @@ fun TimeBlockingScreen(
                                         verticalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
                                         listOf(
-                                            "grid" to "Day Sky",
-                                            "stream" to "Stream",
-                                            "stack" to "Stack",
-                                            "cards" to "Cards",
+                                            "grid" to "24h Grid",
+                                            "stream" to "Chrono Stream",
                                             "3day" to "3-Day",
                                             "week" to "Week",
                                             "month" to "Month",
-                                            "schedule" to "Schedule"
+                                            "schedule" to "Agenda List"
                                         ).forEach { (id, label) ->
                                             CairnSelectChip(
                                                 label = label,

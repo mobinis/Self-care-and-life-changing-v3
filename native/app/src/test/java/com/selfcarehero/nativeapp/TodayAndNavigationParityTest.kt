@@ -371,10 +371,14 @@ class TodayAndNavigationParityTest {
                 )
             ),
             activeTimeBlockTimer = com.selfcarehero.nativeapp.domain.ActiveTimeBlockTimerSession(
-                blockId = "active_1",
-                baseEstimatedMinutes = 45,
-                startedEpochMs = nowMs - (15 * 60 * 1000L),
-                isRunning = true
+                sessionId = "tm_test_active",
+                linkedBlockId = "active_1",
+                title = "Deep Synthesis",
+                category = "deep-work",
+                phase = "work",
+                targetWorkSeconds = 45 * 60,
+                phaseStartedAtEpochMs = nowMs - (15 * 60 * 1000L),
+                startedAtEpochMs = nowMs - (15 * 60 * 1000L)
             )
         )
         val cmdActive = TodayNavigationEngine.buildTodayCommandCenterState(
@@ -386,6 +390,25 @@ class TodayAndNavigationParityTest {
         assertEquals("Deep Synthesis", cmdActive.nextBestStep.targetBlock?.title)
         assertEquals("In Progress", cmdActive.nextBestStep.badge)
         assertEquals("focus", cmdActive.nextBestStep.actionType)
+        assertTrue(cmdActive.nextBestStep.reason.isNotBlank())
+
+        // Paused Timer phase resolves to non-punitive resume recommendation
+        val pausedTimerState = activeTimerState.copy(
+            activeTimeBlockTimer = activeTimerState.activeTimeBlockTimer!!.copy(
+                phase = "paused",
+                prePausePhase = "work"
+            )
+        )
+        val cmdPaused = TodayNavigationEngine.buildTodayCommandCenterState(
+            state = pausedTimerState,
+            todayStr = today,
+            nowMinutes = now1015,
+            nowMs = nowMs
+        )
+        assertEquals("Deep Synthesis", cmdPaused.nextBestStep.targetBlock?.title)
+        assertEquals("Paused", cmdPaused.nextBestStep.badge)
+        assertEquals("resume", cmdPaused.nextBestStep.actionType)
+        assertTrue(cmdPaused.nextBestStep.reason.isNotBlank())
 
         // Phase 2: Slip / Overdue Recovery (10:15 now, block scheduled at 08:00–08:30 not completed)
         val overdueState = AppState(
@@ -410,6 +433,7 @@ class TodayAndNavigationParityTest {
         assertEquals("overdue_1", cmdOverdue.nextBestStep.targetBlock?.id)
         assertEquals("Recover 15m", cmdOverdue.nextBestStep.badge)
         assertEquals("recover15m", cmdOverdue.nextBestStep.actionType)
+        assertTrue(cmdOverdue.nextBestStep.reason.isNotBlank())
 
         // Phase 3: Upcoming Focus (10:15 now, block scheduled at 10:30–11:00)
         val upcomingState = AppState(
@@ -434,6 +458,7 @@ class TodayAndNavigationParityTest {
         assertEquals("upcoming_1", cmdUpcoming.nextBestStep.targetBlock?.id)
         assertEquals("Next Best", cmdUpcoming.nextBestStep.badge)
         assertEquals("start", cmdUpcoming.nextBestStep.actionType)
+        assertTrue(cmdUpcoming.nextBestStep.reason.isNotBlank())
 
         // Phase 4: Unscheduled inbox item when timeline is clear
         val unscheduledState = AppState(
@@ -456,6 +481,7 @@ class TodayAndNavigationParityTest {
         assertEquals("pool_1", cmdUnscheduled.nextBestStep.targetBlock?.id)
         assertEquals("Unscheduled", cmdUnscheduled.nextBestStep.badge)
         assertEquals("next_slot", cmdUnscheduled.nextBestStep.actionType)
+        assertTrue(cmdUnscheduled.nextBestStep.reason.isNotBlank())
 
         // Phase 5: Day complete
         val completedState = AppState(
@@ -480,5 +506,6 @@ class TodayAndNavigationParityTest {
         assertNull(cmdDone.nextBestStep.targetBlock)
         assertEquals("Complete", cmdDone.nextBestStep.badge)
         assertEquals("plan", cmdDone.nextBestStep.actionType)
+        assertTrue(cmdDone.nextBestStep.reason.isNotBlank())
     }
 }

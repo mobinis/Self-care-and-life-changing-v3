@@ -69,28 +69,6 @@ object CopilotRoutingEngine {
     }
 }
 
-object BreathSessionEngine {
-    const val BREATH_EVENT_ID: String = "breath_pacer"
-    const val DEFAULT_BREATH_XP: Int = 10
-
-    fun recordCompletedCycle(
-        state: AppState,
-        xpReward: Int = DEFAULT_BREATH_XP,
-        nowMs: Long = System.currentTimeMillis(),
-        todayStr: String = DateTimeUtils.todayStr()
-    ): AppState {
-        val safeXp = xpReward.coerceIn(1, 50)
-        val record = EventRecord(
-            t = nowMs,
-            d = todayStr,
-            n = BREATH_EVENT_ID,
-            c = 1,
-            x = safeXp
-        )
-        return state.copy(ev = state.ev + record)
-    }
-}
-
 object CompanionStorageContract {
     const val PREFS_NAME: String = "cairn_companion_hub_v1"
     const val KEY_JOURNAL_HUB: String = "journal_hub_json"

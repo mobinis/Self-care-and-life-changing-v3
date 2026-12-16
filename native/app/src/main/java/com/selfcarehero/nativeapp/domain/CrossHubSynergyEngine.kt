@@ -17,7 +17,9 @@ data class CascadeMutationResult(
     val nextState: AppState,
     val summaryToast: String,
     val triggeredLinks: List<String> = emptyList(),
-    val urgeRiskTriggered: Boolean = false
+    val urgeRiskTriggered: Boolean = false,
+    val xpDelta: Int = 0,
+    val coinsDelta: Int = 0
 )
 
 data class TargetStatusEvaluation(
@@ -180,11 +182,31 @@ object CrossHubSynergyEngine {
         nowMs: Long
     ): CascadeMutationResult {
         val eval = evaluateWorkoutPersonalBests(state.exerciseLibrary, exercises, todayStr)
-        val xp = max(25, durationMinutes + eval.totalReps / 4 + eval.newPrSummaries.size * 10)
-        val coins = 5 + eval.newPrSummaries.size * 2
+        val rawXp = max(25, durationMinutes + eval.totalReps / 4 + eval.newPrSummaries.size * 10)
+        val rawCoins = 5 + eval.newPrSummaries.size * 2
         val actId = "act_wo_$nowMs"
         val matchedTemplate = routineId?.let { id -> state.workoutTemplates.firstOrNull { it.id == id } }
             ?: state.workoutTemplates.firstOrNull { it.name.equals(routineName.trim(), ignoreCase = true) }
+
+        val rewardOutcome = GamificationAndRewardEngine.evaluateAndApplyReward(
+            state = state,
+            kind = RewardActionKind.WORKOUT_COMPLETE,
+            rawXp = rawXp,
+            rawCoins = rawCoins,
+            eventNodeId = "workout_$nowMs",
+            idempotencyKey = null,
+            todayStr = todayStr,
+            nowMs = nowMs,
+            emitEventRecord = true
+        )
+        val xp = rewardOutcome.xpAwarded
+        val coins = rewardOutcome.coinsAwarded
+        var current = GamificationAndRewardEngine.recordQuestProgress(
+            state = rewardOutcome.nextState,
+            questTypes = setOf("vitality", "consistency"),
+            amount = 1,
+            todayStr = todayStr
+        )
 
         val session = WorkoutSessionRecord(
             id = "wo_$nowMs",
@@ -226,7 +248,7 @@ object CrossHubSynergyEngine {
         }
 
         // Update linked MeasurableTargets
-        val nextTargets = state.measurableTargets.map { target ->
+        val nextTargets = current.measurableTargets.map { target ->
             val directMatch = matchedTemplate?.linkedTargetId == target.id
             val semanticFitnessMatch = target.status == "active" &&
                 (target.category.equals("fitness", true) || target.category.equals("body", true)) &&
@@ -247,7 +269,7 @@ object CrossHubSynergyEngine {
 
         // Update linked or strength/rep CompoundingMetrics
         val nextCompounding = advanceMatchingCompoundingMetrics(
-            metrics = state.compoundingMetrics.orEmpty(),
+            metrics = current.compoundingMetrics.orEmpty(),
             sourceIds = listOfNotNull(matchedTemplate?.id, matchedTemplate?.linkedTargetId, matchedTemplate?.linkedSkillId),
             keywords = listOf("rep", "push", "pull", "workout", "strength", routineName.lowercase()),
             unitHint = "rep",
@@ -257,7 +279,7 @@ object CrossHubSynergyEngine {
         ) { name -> triggered += "Compounding: $name" }
 
         // Complete matching today TimeBlockTask
-        val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(state)
+        val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(current)
         var syncedBlockTitle: String? = null
         val updatedBlocks = tbState.tasks.map { tb ->
             val isLinked = tb.date == todayStr && !tb.completed && (
@@ -276,18 +298,27 @@ object CrossHubSynergyEngine {
                 )
             } else tb
         }
-        val stateWithTb = if (syncedBlockTitle != null) {
+        current = if (syncedBlockTitle != null) {
             triggered += "Block: $syncedBlockTitle"
-            TimeBlockingEngine.syncTimeBlockingToAppState(tbState.copy(tasks = updatedBlocks), state, nowMs)
-        } else state
+            TimeBlockingEngine.syncTimeBlockingToAppState(tbState.copy(tasks = updatedBlocks), current, nowMs)
+        } else current
 
-        // Mark linked Skill node practiced today
-        val linkedSkill = matchedTemplate?.linkedSkillId?.let { sid -> state.nodes.firstOrNull { it.id == sid } }
-        val extraEv = buildList {
-            add(EventRecord(t = nowMs, d = todayStr, n = "workout_$nowMs", c = 1, x = xp))
-            if (linkedSkill != null) {
-                triggered += "Skill: ${linkedSkill.n}"
-                add(EventRecord(t = nowMs + 1, d = todayStr, n = linkedSkill.id, c = 1, x = 10))
+        // Mark linked Skill node practiced today (guarded to avoid duplicate skill XP same day)
+        val linkedSkill = matchedTemplate?.linkedSkillId?.let { sid -> current.nodes.firstOrNull { it.id == sid } }
+        if (linkedSkill != null) {
+            triggered += "Skill: ${linkedSkill.n}"
+            if (current.ev.none { it.n == linkedSkill.id && it.d == todayStr }) {
+                current = GamificationAndRewardEngine.evaluateAndApplyReward(
+                    state = current,
+                    kind = RewardActionKind.HABIT_CHECK,
+                    rawXp = 10,
+                    rawCoins = 0,
+                    eventNodeId = linkedSkill.id,
+                    idempotencyKey = "habit_${linkedSkill.id}_$todayStr",
+                    todayStr = todayStr,
+                    nowMs = nowMs + 1,
+                    emitEventRecord = true
+                ).nextState
             }
         }
 
@@ -295,17 +326,17 @@ object CrossHubSynergyEngine {
         val cascadeNote = if (triggered.isNotEmpty()) " • Synced ${triggered.distinct().take(2).joinToString(", ")}" else ""
 
         return CascadeMutationResult(
-            nextState = stateWithTb.copy(
+            nextState = current.copy(
                 exerciseLibrary = eval.updatedExercises,
-                workoutSessions = listOf(session) + stateWithTb.workoutSessions,
+                workoutSessions = listOf(session) + current.workoutSessions,
                 measurableTargets = nextTargets,
                 compoundingMetrics = nextCompounding,
-                activityRecords = listOf(actRecord) + stateWithTb.activityRecords,
-                ev = stateWithTb.ev + extraEv,
-                coins = stateWithTb.coins + coins
+                activityRecords = listOf(actRecord) + current.activityRecords
             ),
-            summaryToast = "💪 Workout saved (+$xp XP, +$coins 🪙)$prBanner$cascadeNote",
-            triggeredLinks = triggered.distinct()
+            summaryToast = "💪 Workout saved ${GamificationAndRewardEngine.formatRewardSuffix(rewardOutcome)}$prBanner$cascadeNote",
+            triggeredLinks = triggered.distinct(),
+            xpDelta = xp,
+            coinsDelta = coins
         )
     }
 
@@ -325,11 +356,31 @@ object CrossHubSynergyEngine {
         val actualPagesDelta = max(0, clampedEnd - startPage)
         val safeMins = max(1, durationMinutes)
         val actId = "act_rd_$nowMs"
-        val xp = max(15, 10 + actualPagesDelta / 2)
-        val coins = 3
+        val rawXp = max(15, 10 + actualPagesDelta / 2)
+        val rawCoins = 3
+
+        val rewardOutcome = GamificationAndRewardEngine.evaluateAndApplyReward(
+            state = state,
+            kind = RewardActionKind.READING_LOG,
+            rawXp = rawXp,
+            rawCoins = rawCoins,
+            eventNodeId = "read_$bookId",
+            idempotencyKey = null,
+            todayStr = todayStr,
+            nowMs = nowMs,
+            emitEventRecord = true
+        )
+        val xp = rewardOutcome.xpAwarded
+        val coins = rewardOutcome.coinsAwarded
+        var current = GamificationAndRewardEngine.recordQuestProgress(
+            state = rewardOutcome.nextState,
+            questTypes = setOf("reflect"),
+            amount = 1,
+            todayStr = todayStr
+        )
 
         var addedSession: ReadingSessionRecord? = null
-        val nextBooks = state.bookResources.map { b ->
+        val nextBooks = current.bookResources.map { b ->
             if (b.id == bookId) {
                 val (ub, rs) = GrowthLabHelpers.applyReadingSession(b, actualPagesDelta, safeMins, todayStr, nowMs)
                 val pct = LibraryResourceEngine.calcReadingPercent(ub.pagesRead, ub.totalPages, ub.chapters)
@@ -345,7 +396,7 @@ object CrossHubSynergyEngine {
         }
 
         val triggered = mutableListOf<String>()
-        val nextTargets = state.measurableTargets.map { t ->
+        val nextTargets = current.measurableTargets.map { t ->
             val isLearningReadingTarget = t.category.equals("learning", true) &&
                 t.linkedRoadmapGoalId.isNullOrBlank() &&
                 (t.unit.contains("page", true) || t.unit.contains("book", true) || t.title.contains("read", true))
@@ -369,7 +420,7 @@ object CrossHubSynergyEngine {
         }
 
         val nextCompounding = advanceMatchingCompoundingMetrics(
-            metrics = state.compoundingMetrics.orEmpty(),
+            metrics = current.compoundingMetrics.orEmpty(),
             sourceIds = listOfNotNull(targetBook.id, targetBook.linkedSkillId),
             keywords = listOf("page", "read", "book", targetBook.title.lowercase()),
             unitHint = "page",
@@ -379,18 +430,25 @@ object CrossHubSynergyEngine {
         ) { name -> triggered += "Compounding: $name" }
 
         // Auto-log reading habit if present and not completed today
-        val readingHabit = state.nodes.firstOrNull { node ->
-            (node.p != "0" || node.id == targetBook.linkedSkillId || state.nodes.none { it.p == node.id }) &&
+        val readingHabit = current.nodes.firstOrNull { node ->
+            (node.p != "0" || node.id == targetBook.linkedSkillId || current.nodes.none { it.p == node.id }) &&
                 node.isArchived != true &&
                 (node.n.contains("read", ignoreCase = true) || node.id == targetBook.linkedSkillId) &&
-                state.ev.none { it.n == node.id && it.d == todayStr }
+                current.ev.none { it.n == node.id && it.d == todayStr }
         }
-        val extraEvents = buildList {
-            add(EventRecord(t = nowMs, d = todayStr, n = "read_$bookId", c = 1, x = xp))
-            if (readingHabit != null) {
-                triggered += "Habit: ${readingHabit.n}"
-                add(EventRecord(t = nowMs + 1, d = todayStr, n = readingHabit.id, c = 1, x = 10))
-            }
+        if (readingHabit != null) {
+            triggered += "Habit: ${readingHabit.n}"
+            current = GamificationAndRewardEngine.evaluateAndApplyReward(
+                state = current,
+                kind = RewardActionKind.HABIT_CHECK,
+                rawXp = 10,
+                rawCoins = 0,
+                eventNodeId = readingHabit.id,
+                idempotencyKey = "habit_${readingHabit.id}_$todayStr",
+                todayStr = todayStr,
+                nowMs = nowMs + 1,
+                emitEventRecord = true
+            ).nextState
         }
 
         val actRecord = ActivityRecord(
@@ -410,17 +468,17 @@ object CrossHubSynergyEngine {
 
         val cascadeSuffix = if (triggered.isNotEmpty()) " • Synced ${triggered.distinct().take(2).joinToString(", ")}" else ""
         return CascadeMutationResult(
-            nextState = state.copy(
+            nextState = current.copy(
                 bookResources = nextBooks,
-                readingSessions = listOfNotNull(addedSession) + state.readingSessions,
+                readingSessions = listOfNotNull(addedSession) + current.readingSessions,
                 measurableTargets = nextTargets,
                 compoundingMetrics = nextCompounding,
-                activityRecords = listOf(actRecord) + state.activityRecords,
-                ev = state.ev + extraEvents,
-                coins = state.coins + coins
+                activityRecords = listOf(actRecord) + current.activityRecords
             ),
-            summaryToast = "📖 Logged $actualPagesDelta pages (+$xp XP)$cascadeSuffix",
-            triggeredLinks = triggered.distinct()
+            summaryToast = "📖 Logged $actualPagesDelta pages ${GamificationAndRewardEngine.formatRewardSuffix(rewardOutcome)}$cascadeSuffix",
+            triggeredLinks = triggered.distinct(),
+            xpDelta = xp,
+            coinsDelta = coins
         )
     }
 
@@ -454,7 +512,10 @@ object CrossHubSynergyEngine {
         val triggered = mutableListOf<String>()
         var nextTargets = state.measurableTargets
         var nextActivity = state.activityRecords
-        var nextTbState = state
+        var current = state
+        var awardedXp = 0
+        val stepKey = "roadmap_step_${stepId}_$todayStr"
+
         if (nextDone) {
             nextTargets = state.measurableTargets.map { tgt ->
                 if (tgt.linkedRoadmapGoalId == targetStep.goalId && tgt.status == "active" && tgt.isReductionTarget != true) {
@@ -462,7 +523,7 @@ object CrossHubSynergyEngine {
                     advanceTargetWithDelta(tgt, 1.0, nowMs)
                 } else tgt
             }
-            val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(state)
+            val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(current)
             var matchedBlock = false
             val updatedTb = tbState.tasks.map { tb ->
                 if (tb.date == todayStr && !tb.completed && (tb.linkedEntityId == stepId || tb.title.equals(targetStep.title, true))) {
@@ -472,8 +533,21 @@ object CrossHubSynergyEngine {
                 } else tb
             }
             if (matchedBlock) {
-                nextTbState = TimeBlockingEngine.syncTimeBlockingToAppState(tbState.copy(tasks = updatedTb), state, nowMs)
+                current = TimeBlockingEngine.syncTimeBlockingToAppState(tbState.copy(tasks = updatedTb), current, nowMs)
             }
+            val rewardOutcome = GamificationAndRewardEngine.evaluateAndApplyReward(
+                state = current,
+                kind = RewardActionKind.ROADMAP_STEP,
+                rawXp = 15,
+                rawCoins = 0,
+                eventNodeId = stepId,
+                idempotencyKey = stepKey,
+                todayStr = todayStr,
+                nowMs = nowMs,
+                emitEventRecord = true
+            )
+            awardedXp = rewardOutcome.xpAwarded
+            current = rewardOutcome.nextState
             nextActivity = listOf(
                 ActivityRecord(
                     id = "act_rm_$nowMs",
@@ -484,27 +558,37 @@ object CrossHubSynergyEngine {
                     roadmapGoalId = targetStep.goalId,
                     value = 1.0,
                     unit = "step",
-                    xpEarned = 15
+                    xpEarned = awardedXp
                 )
-            ) + state.activityRecords
+            ) + current.activityRecords
+        } else {
+            val withoutStepEv = current.copy(
+                ev = current.ev.filterNot { it.n == stepId && it.d == todayStr }
+            )
+            current = GamificationAndRewardEngine.reverseAwardedAction(
+                state = withoutStepEv,
+                kind = RewardActionKind.ROADMAP_STEP,
+                idempotencyKey = stepKey,
+                todayStr = todayStr
+            )
         }
 
-        val extraEv = if (nextDone) listOf(EventRecord(t = nowMs, d = todayStr, n = stepId, c = 1, x = 15)) else emptyList()
         val statusMsg = when {
-            nextDone && allGoalStepsDone -> "🎯 Prerequisite & Roadmap Goal completed! (+15 XP)"
-            nextDone -> "✅ Step completed (+15 XP)${if (triggered.isNotEmpty()) " • Synced ${triggered.first()}" else ""}"
+            nextDone && allGoalStepsDone -> "🎯 Prerequisite & Roadmap Goal completed! (+$awardedXp XP)"
+            nextDone -> "✅ Step completed (+$awardedXp XP)${if (triggered.isNotEmpty()) " • Synced ${triggered.first()}" else ""}"
             else -> "Step marked open"
         }
         return CascadeMutationResult(
-            nextState = nextTbState.copy(
+            nextState = current.copy(
                 roadmapSteps = nextSteps,
                 roadmapGoals = nextGoals,
                 measurableTargets = nextTargets,
-                activityRecords = nextActivity,
-                ev = nextTbState.ev + extraEv
+                activityRecords = nextActivity
             ),
             summaryToast = statusMsg,
-            triggeredLinks = triggered.distinct()
+            triggeredLinks = triggered.distinct(),
+            xpDelta = awardedXp,
+            coinsDelta = 0
         )
     }
 
@@ -534,13 +618,37 @@ object CrossHubSynergyEngine {
             todayStr = todayStr
         ) { name -> triggered += "Compounding: $name" }
 
-        val linkedSkill = target.linkedSkillId?.let { sid -> state.nodes.firstOrNull { it.id == sid } }
-        val extraEvents = buildList {
-            add(EventRecord(t = nowMs, d = todayStr, n = targetId, c = 1, x = 15))
-            if (linkedSkill != null && state.ev.none { it.n == linkedSkill.id && it.d == todayStr }) {
-                triggered += "Skill: ${linkedSkill.n}"
-                add(EventRecord(t = nowMs + 1, d = todayStr, n = linkedSkill.id, c = 1, x = 10))
-            }
+        val rewardOutcome = if (deltaValue > 0.0) {
+            GamificationAndRewardEngine.evaluateAndApplyReward(
+                state = state,
+                kind = RewardActionKind.TARGET_PROGRESS,
+                rawXp = 15,
+                rawCoins = 2,
+                eventNodeId = targetId,
+                idempotencyKey = null,
+                todayStr = todayStr,
+                nowMs = nowMs,
+                emitEventRecord = true
+            )
+        } else {
+            RewardGrantOutcome(state, 0, 0, 0, 0, 100, "Calm Pace")
+        }
+        var current = rewardOutcome.nextState
+
+        val linkedSkill = target.linkedSkillId?.let { sid -> current.nodes.firstOrNull { it.id == sid } }
+        if (deltaValue > 0.0 && linkedSkill != null && current.ev.none { it.n == linkedSkill.id && it.d == todayStr }) {
+            triggered += "Skill: ${linkedSkill.n}"
+            current = GamificationAndRewardEngine.evaluateAndApplyReward(
+                state = current,
+                kind = RewardActionKind.HABIT_CHECK,
+                rawXp = 10,
+                rawCoins = 0,
+                eventNodeId = linkedSkill.id,
+                idempotencyKey = "habit_${linkedSkill.id}_$todayStr",
+                todayStr = todayStr,
+                nowMs = nowMs + 1,
+                emitEventRecord = true
+            ).nextState
         }
 
         val rec = ActivityRecord(
@@ -556,27 +664,28 @@ object CrossHubSynergyEngine {
             unit = target.unit,
             notes = notes?.takeIf { it.isNotBlank() },
             tagIds = target.tagIds,
-            xpEarned = 15,
-            coinsEarned = 2
+            xpEarned = rewardOutcome.xpAwarded,
+            coinsEarned = rewardOutcome.coinsAwarded
         )
 
         val toastPrefix = when {
             evalAfter.isReduction && !evalAfter.isUnderCeiling -> "⚠️ Ceiling exceeded on ${target.title}"
-            evalAfter.isReached && !evalAfter.isReduction -> "🏆 '${target.title}' Target Reached! (+15 XP)"
-            else -> "🎯 Logged +${formatNum(deltaValue)} ${target.unit} (+15 XP)"
+            evalAfter.isReached && !evalAfter.isReduction -> "🏆 '${target.title}' Target Reached! ${GamificationAndRewardEngine.formatRewardSuffix(rewardOutcome)}"
+            deltaValue <= 0.0 -> "Adjusted ${target.title} by ${formatNum(deltaValue)} ${target.unit}"
+            else -> "🎯 Logged +${formatNum(deltaValue)} ${target.unit} ${GamificationAndRewardEngine.formatRewardSuffix(rewardOutcome)}"
         }
         val suffix = if (triggered.isNotEmpty()) " • Synced ${triggered.first()}" else ""
 
         return CascadeMutationResult(
-            nextState = state.copy(
+            nextState = current.copy(
                 measurableTargets = nextTargets,
                 compoundingMetrics = nextCompounding,
-                activityRecords = listOf(rec) + state.activityRecords,
-                ev = state.ev + extraEvents,
-                coins = state.coins + 2
+                activityRecords = listOf(rec) + current.activityRecords
             ),
             summaryToast = "$toastPrefix$suffix",
-            triggeredLinks = triggered.distinct()
+            triggeredLinks = triggered.distinct(),
+            xpDelta = rewardOutcome.xpAwarded,
+            coinsDelta = rewardOutcome.coinsAwarded
         )
     }
 
@@ -670,7 +779,25 @@ object CrossHubSynergyEngine {
             ?: return CascadeMutationResult(state, "Contact not found")
         val resolvedChannel = channelUsed?.takeIf { it.isNotBlank() } ?: contact.preferredChannel
         val actId = "act_rel_$nowMs"
-        val nextContacts = state.relationshipContacts.map { c ->
+        val rewardOutcome = GamificationAndRewardEngine.evaluateAndApplyReward(
+            state = state,
+            kind = RewardActionKind.RELATIONSHIP_CHECKIN,
+            rawXp = 15,
+            rawCoins = 2,
+            eventNodeId = "rel_$contactId",
+            idempotencyKey = "rel_${contactId}_$todayStr",
+            todayStr = todayStr,
+            nowMs = nowMs,
+            emitEventRecord = true
+        )
+        val afterQuest = GamificationAndRewardEngine.recordQuestProgress(
+            state = rewardOutcome.nextState,
+            questTypes = setOf("reflect"),
+            amount = 1,
+            todayStr = todayStr
+        )
+
+        val nextContacts = afterQuest.relationshipContacts.map { c ->
             if (c.id == contactId) {
                 c.copy(
                     lastCheckInDate = todayStr,
@@ -692,11 +819,11 @@ object CrossHubSynergyEngine {
             notes = note?.takeIf { it.isNotBlank() },
             impactRating = 4,
             activityRecordId = actId,
-            xpEarned = 15,
-            coinsEarned = 2
+            xpEarned = rewardOutcome.xpAwarded,
+            coinsEarned = rewardOutcome.coinsAwarded
         )
         val triggered = mutableListOf<String>()
-        val nextTargets = syncImpactTargets(state.measurableTargets, nowMs, triggered)
+        val nextTargets = syncImpactTargets(afterQuest.measurableTargets, nowMs, triggered)
         val actRecord = ActivityRecord(
             id = actId,
             date = todayStr,
@@ -706,20 +833,20 @@ object CrossHubSynergyEngine {
             value = 1.0,
             unit = "deeds",
             notes = note,
-            xpEarned = 15,
-            coinsEarned = 2
+            xpEarned = rewardOutcome.xpAwarded,
+            coinsEarned = rewardOutcome.coinsAwarded
         )
         return CascadeMutationResult(
-            nextState = state.copy(
+            nextState = afterQuest.copy(
                 relationshipContacts = nextContacts,
-                impactDeeds = listOf(deed) + state.impactDeeds,
+                impactDeeds = listOf(deed) + afterQuest.impactDeeds,
                 measurableTargets = nextTargets,
-                activityRecords = listOf(actRecord) + state.activityRecords,
-                ev = state.ev + EventRecord(t = nowMs, d = todayStr, n = "rel_$contactId", c = 1, x = 15),
-                coins = state.coins + 2
+                activityRecords = listOf(actRecord) + afterQuest.activityRecords
             ),
-            summaryToast = "🤝 Checked in with ${contact.name} (+15 XP, +2 🪙)${if (triggered.isNotEmpty()) " • Synced ${triggered.first()}" else ""}",
-            triggeredLinks = triggered.distinct()
+            summaryToast = "🤝 Checked in with ${contact.name} ${GamificationAndRewardEngine.formatRewardSuffix(rewardOutcome)}${if (triggered.isNotEmpty()) " • Synced ${triggered.first()}" else ""}",
+            triggeredLinks = triggered.distinct(),
+            xpDelta = rewardOutcome.xpAwarded,
+            coinsDelta = rewardOutcome.coinsAwarded
         )
     }
 
@@ -737,6 +864,24 @@ object CrossHubSynergyEngine {
         val cleanTitle = title.trim()
         val timeStr = Instant.ofEpochMilli(nowMs).atZone(zoneId).toLocalTime().format(DateTimeFormatter.ofPattern("HH:mm"))
         val actId = "act_gd_$nowMs"
+        val rewardOutcome = GamificationAndRewardEngine.evaluateAndApplyReward(
+            state = state,
+            kind = RewardActionKind.GOOD_DEED,
+            rawXp = 15,
+            rawCoins = 2,
+            eventNodeId = "good_deed",
+            idempotencyKey = null,
+            todayStr = todayStr,
+            nowMs = nowMs,
+            emitEventRecord = true
+        )
+        val afterQuest = GamificationAndRewardEngine.recordQuestProgress(
+            state = rewardOutcome.nextState,
+            questTypes = setOf("reflect"),
+            amount = 1,
+            todayStr = todayStr
+        )
+
         val good = GoodDeedEntry(
             id = "gd_$nowMs",
             d = todayStr,
@@ -754,11 +899,11 @@ object CrossHubSynergyEngine {
             notes = notes?.takeIf { it.isNotBlank() },
             impactRating = impactRating.coerceIn(1, 5),
             activityRecordId = actId,
-            xpEarned = 15,
-            coinsEarned = 2
+            xpEarned = rewardOutcome.xpAwarded,
+            coinsEarned = rewardOutcome.coinsAwarded
         )
         val triggered = mutableListOf<String>()
-        val nextTargets = syncImpactTargets(state.measurableTargets, nowMs, triggered)
+        val nextTargets = syncImpactTargets(afterQuest.measurableTargets, nowMs, triggered)
         val actRecord = ActivityRecord(
             id = actId,
             date = todayStr,
@@ -768,20 +913,20 @@ object CrossHubSynergyEngine {
             value = 1.0,
             unit = "deeds",
             notes = notes,
-            xpEarned = 15,
-            coinsEarned = 2
+            xpEarned = rewardOutcome.xpAwarded,
+            coinsEarned = rewardOutcome.coinsAwarded
         )
         return CascadeMutationResult(
-            nextState = state.copy(
-                goodDeeds = listOf(good) + state.goodDeeds,
-                impactDeeds = listOf(imp) + state.impactDeeds,
+            nextState = afterQuest.copy(
+                goodDeeds = listOf(good) + afterQuest.goodDeeds,
+                impactDeeds = listOf(imp) + afterQuest.impactDeeds,
                 measurableTargets = nextTargets,
-                activityRecords = listOf(actRecord) + state.activityRecords,
-                ev = state.ev + EventRecord(t = nowMs, d = todayStr, n = "good_deed", c = 1, x = 15),
-                coins = state.coins + 2
+                activityRecords = listOf(actRecord) + afterQuest.activityRecords
             ),
-            summaryToast = "💛 Kindness deed logged (+15 XP, +2 🪙)${if (triggered.isNotEmpty()) " • Synced ${triggered.first()}" else ""}",
-            triggeredLinks = triggered.distinct()
+            summaryToast = "💛 Kindness deed logged ${GamificationAndRewardEngine.formatRewardSuffix(rewardOutcome)}${if (triggered.isNotEmpty()) " • Synced ${triggered.first()}" else ""}",
+            triggeredLinks = triggered.distinct(),
+            xpDelta = rewardOutcome.xpAwarded,
+            coinsDelta = rewardOutcome.coinsAwarded
         )
     }
 
@@ -818,7 +963,17 @@ object CrossHubSynergyEngine {
             "habit", "skill" -> {
                 val node = current.nodes.firstOrNull { it.id == entityId }
                 if (node != null && current.ev.none { it.n == node.id && it.d == todayStr }) {
-                    current = current.copy(ev = current.ev + EventRecord(t = nowMs, d = todayStr, n = node.id, c = 1, x = 10))
+                    current = GamificationAndRewardEngine.evaluateAndApplyReward(
+                        state = current,
+                        kind = RewardActionKind.HABIT_CHECK,
+                        rawXp = 10,
+                        rawCoins = 1,
+                        eventNodeId = node.id,
+                        idempotencyKey = "habit_${node.id}_$todayStr",
+                        todayStr = todayStr,
+                        nowMs = nowMs,
+                        emitEventRecord = true
+                    ).nextState
                     triggered += "Practice: ${node.n}"
                 }
             }

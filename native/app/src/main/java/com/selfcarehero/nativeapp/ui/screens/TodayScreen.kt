@@ -2,6 +2,7 @@ package com.selfcarehero.nativeapp.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -19,11 +20,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -49,9 +55,11 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.selfcarehero.nativeapp.domain.CanonicalBlockState
 import com.selfcarehero.nativeapp.domain.CrossHubSynergyEngine
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.FutureHorizonPlan
+import com.selfcarehero.nativeapp.domain.GamificationAndRewardEngine
 import com.selfcarehero.nativeapp.domain.NodeItem
 import com.selfcarehero.nativeapp.domain.RescheduleTarget
 import com.selfcarehero.nativeapp.domain.RoutineFlow
@@ -69,6 +77,17 @@ import com.selfcarehero.nativeapp.plugins.PluginSlotId
 import com.selfcarehero.nativeapp.ui.GrowthHub
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
+import com.selfcarehero.nativeapp.ui.finishPersistedTimer
+import com.selfcarehero.nativeapp.ui.openCreateTimeBlockAtSlot
+import com.selfcarehero.nativeapp.ui.openFocusSession
+import com.selfcarehero.nativeapp.ui.openPluginRunner
+import com.selfcarehero.nativeapp.ui.pausePersistedTimer
+import com.selfcarehero.nativeapp.ui.pauseTimeBlock
+import com.selfcarehero.nativeapp.ui.rescheduleTimeBlock
+import com.selfcarehero.nativeapp.ui.resumePersistedTimer
+import com.selfcarehero.nativeapp.ui.resumeTimeBlock
+import com.selfcarehero.nativeapp.ui.startTimeBlock
+import com.selfcarehero.nativeapp.ui.toggleCompleteTimeBlock
 import com.selfcarehero.nativeapp.ui.components.BoundFederatedPluginSearchSection
 import com.selfcarehero.nativeapp.ui.components.BoundIsolatedHostSlotSection
 import com.selfcarehero.nativeapp.ui.components.CairnCard
@@ -78,6 +97,7 @@ import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
 import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
 import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
 import com.selfcarehero.nativeapp.ui.components.CairnSwitch
+import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
 import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
@@ -137,12 +157,16 @@ fun TodayScreen(
     val progression = remember(appState.ev) {
         XpAndStreakEngine.computeProgression(appState.ev)
     }
+    val dailyPace = remember(appState, today) {
+        GamificationAndRewardEngine.computeDailyPaceStatus(appState, today)
+    }
     val comebackOffer = appState.comebackBonus?.takeIf { it.pending }
 
     var showMoreForToday by rememberSaveable { mutableStateOf(false) }
     var showAllRecovery by rememberSaveable { mutableStateOf(false) }
     var showCompletedBlocks by rememberSaveable { mutableStateOf(false) }
     var showCompletedHabits by rememberSaveable { mutableStateOf(true) }
+    var expandedAgendaBlockId by rememberSaveable { mutableStateOf<String?>(null) }
 
     var showQuickAddModal by rememberSaveable { mutableStateOf(false) }
     var frictionTarget by remember { mutableStateOf<Triple<String, String, String?>?>(null) }
@@ -470,33 +494,64 @@ fun TodayScreen(
                     }
                 }
 
-                if (activeTimerSession != null && activeTimerSnap != null) {
-                    CairnSunkenBox(borderColor = style.ember.copy(alpha = 0.45f)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                // Subtle Coins & Daily XP Pace Strip
+                CairnSunkenBox(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f).padding(end = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.weight(1f)
+                            Text(
+                                text = "${appState.coins} coins · ${dailyPace.awardedXpToday}/${dailyPace.softCap} XP · ${dailyPace.tierLabel}",
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                                color = if (dailyPace.isCapReached) style.warn else style.text2,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            val paceFrac = (dailyPace.awardedXpToday.toFloat() / dailyPace.hardCap.coerceAtLeast(1)).coerceIn(0f, 1f)
+                            Canvas(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(4.dp)
                             ) {
-                                Icon(CairnIcons.Timer, contentDescription = null, tint = style.emberText, modifier = Modifier.size(16.dp))
-                                Text(
-                                    text = "${activeTimerSnap.phaseLabel} · ${activeTimerSnap.formattedRemaining}",
-                                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = CairnMonoFamily),
-                                    color = style.text,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                drawRoundRect(
+                                    color = style.surface,
+                                    topLeft = Offset.Zero,
+                                    size = Size(size.width, size.height),
+                                    cornerRadius = CornerRadius(size.height / 2f, size.height / 2f)
                                 )
+                                if (paceFrac > 0f) {
+                                    val barTint = when {
+                                        dailyPace.isCapReached -> style.warn
+                                        dailyPace.awardedXpToday >= dailyPace.softCap -> style.ember
+                                        else -> style.ok
+                                    }
+                                    drawRoundRect(
+                                        color = barTint,
+                                        topLeft = Offset.Zero,
+                                        size = Size(size.width * paceFrac, size.height),
+                                        cornerRadius = CornerRadius(size.height / 2f, size.height / 2f)
+                                    )
+                                }
                             }
-                            CairnSecondaryButton(
-                                onClick = { viewModel.openFocusSession(activeTimerSession.linkedBlockId) },
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                            ) {
-                                Text("Open Timer", style = MaterialTheme.typography.labelSmall)
-                            }
+                        }
+                        CairnSecondaryButton(
+                            onClick = { viewModel.setRewardStoreOpen(true) },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Icon(
+                                imageVector = CairnIcons.Coins,
+                                contentDescription = "Open Reward Store",
+                                tint = style.emberText,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(Modifier.width(5.dp))
+                            Text("Rewards", style = MaterialTheme.typography.labelSmall, color = style.text)
                         }
                     }
                 }
@@ -522,51 +577,90 @@ fun TodayScreen(
                 actionLabel = "Plan Horizon",
                 onAction = { onNavigate(SanctuaryRoute.TIME_BLOCK) }
             ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "${cmd.dayTimeline.counts.totalActionable} scheduled · ${cmd.unscheduledBlocks.size} flexible · ${cmd.completedBlocks.size} done",
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                        color = style.text2,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).padding(end = 8.dp)
+                    )
+                    CairnSecondaryButton(
+                        onClick = { showQuickAddModal = true },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
+                        Icon(CairnIcons.Plus, contentDescription = null, modifier = Modifier.size(14.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Quick Add", style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+
                 // A. Context-Aware "Next Best Step" Recommendation Card
                 val rec = cmd.nextBestStep
-                if (rec != null) {
-                    CairnSunkenBox(
-                        borderColor = if (rec.isEmberHighlight) style.ember.copy(alpha = 0.5f) else style.lineStrong
+                CairnSunkenBox(
+                    borderColor = if (rec.isEmberHighlight) style.ember.copy(alpha = 0.5f) else style.lineStrong
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                        Column(
+                            modifier = Modifier.weight(1f).padding(end = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
-                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Text(
-                                        text = "RECOMMENDED NEXT STEP",
-                                        style = CairnSectionKicker,
-                                        color = if (rec.isEmberHighlight) style.emberText else style.text2
-                                    )
-                                    if (cmd.lowEnergyMode) {
-                                        CairnTagBadge(text = "Low-Energy", isEmber = false)
-                                    }
-                                }
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                CairnTagBadge(text = rec.badge, isEmber = rec.isEmberHighlight)
                                 Text(
-                                    text = rec.title,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = style.text,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    text = "NEXT BEST STEP",
+                                    style = CairnSectionKicker,
+                                    color = if (rec.isEmberHighlight) style.emberText else style.text2
                                 )
+                                if (cmd.lowEnergyMode) {
+                                    CairnTagBadge(text = "Low-Energy", isEmber = false)
+                                }
+                            }
+                            Text(
+                                text = rec.title,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = style.text,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = rec.subtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = style.text2
+                            )
+                            if (rec.reason.isNotBlank()) {
                                 Text(
-                                    text = rec.subtitle,
-                                    style = MaterialTheme.typography.bodySmall,
+                                    text = rec.reason,
+                                    style = MaterialTheme.typography.labelSmall,
                                     color = style.text2
                                 )
                             }
+                        }
 
+                        Column(
+                            horizontalAlignment = Alignment.End,
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
                             when (rec.actionType) {
-                                "focus" -> rec.targetBlock?.let { tb ->
+                                "focus" -> {
                                     CairnPrimaryButton(
-                                        onClick = { viewModel.openFocusSession(tb.id) },
-                                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
+                                        onClick = { viewModel.openFocusSession(rec.targetBlock?.id) },
+                                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                                        modifier = Modifier.heightIn(min = 48.dp)
                                     ) {
                                         Icon(CairnIcons.Timer, contentDescription = null, modifier = Modifier.size(15.dp))
                                         Spacer(Modifier.width(5.dp))
@@ -575,8 +669,12 @@ fun TodayScreen(
                                 }
                                 "resume" -> rec.targetBlock?.let { tb ->
                                     CairnPrimaryButton(
-                                        onClick = { viewModel.resumeTimeBlock(tb.id) },
-                                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
+                                        onClick = {
+                                            if (activeTimerSession != null) viewModel.resumePersistedTimer()
+                                            viewModel.resumeTimeBlock(tb.id)
+                                        },
+                                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                                        modifier = Modifier.heightIn(min = 48.dp)
                                     ) {
                                         Icon(CairnIcons.Play, contentDescription = null, modifier = Modifier.size(15.dp))
                                         Spacer(Modifier.width(5.dp))
@@ -586,7 +684,8 @@ fun TodayScreen(
                                 "start" -> rec.targetBlock?.let { tb ->
                                     CairnPrimaryButton(
                                         onClick = { viewModel.startTimeBlock(tb.id) },
-                                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
+                                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                                        modifier = Modifier.heightIn(min = 48.dp)
                                     ) {
                                         Icon(CairnIcons.Play, contentDescription = null, modifier = Modifier.size(15.dp))
                                         Spacer(Modifier.width(5.dp))
@@ -605,7 +704,8 @@ fun TodayScreen(
                                                 )
                                             )
                                         },
-                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                                        modifier = Modifier.heightIn(min = 48.dp)
                                     ) {
                                         Icon(CairnIcons.RefreshCw, contentDescription = null, modifier = Modifier.size(14.dp))
                                         Spacer(Modifier.width(4.dp))
@@ -624,7 +724,8 @@ fun TodayScreen(
                                                 )
                                             )
                                         },
-                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                                        modifier = Modifier.heightIn(min = 48.dp)
                                     ) {
                                         Text("Place in Slot", style = MaterialTheme.typography.labelMedium)
                                     }
@@ -632,7 +733,8 @@ fun TodayScreen(
                                 "plan" -> {
                                     CairnPrimaryButton(
                                         onClick = { showQuickAddModal = true },
-                                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
+                                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                                        modifier = Modifier.heightIn(min = 48.dp)
                                     ) {
                                         Icon(CairnIcons.Plus, contentDescription = null, modifier = Modifier.size(14.dp))
                                         Spacer(Modifier.width(5.dp))
@@ -642,22 +744,40 @@ fun TodayScreen(
                                 else -> {
                                     CairnSecondaryButton(
                                         onClick = { onNavigate(SanctuaryRoute.REFLECT) },
-                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                                        modifier = Modifier.heightIn(min = 48.dp)
                                     ) {
                                         Text("Reflect", style = MaterialTheme.typography.labelMedium)
                                     }
+                                }
+                            }
+                            if (rec.targetBlock != null && rec.actionType != "focus" && rec.actionType != "resume") {
+                                CairnSecondaryButton(
+                                    onClick = {
+                                        viewModel.rescheduleTimeBlock(
+                                            rec.targetBlock.id,
+                                            RescheduleTarget.NextFree(
+                                                dateStr = today,
+                                                nowMinutes = nowMinutes,
+                                                todayStr = today
+                                            )
+                                        )
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                ) {
+                                    Text("Move slot", style = MaterialTheme.typography.labelSmall)
                                 }
                             }
                         }
                     }
                 }
 
-                // B. In-Progress Item (Active Timer / Happening Now)
+                // B. Single Unified In-Progress Item (Active Timer / Happening Now)
                 val active = cmd.nowBlock
                 val runningTimer = activeTimerSession
                 if (active != null || runningTimer != null) {
-                    val activeTitle = runningTimer?.title ?: active?.block?.title ?: "Focus Session"
-                    val activeRange = active?.derived?.timeRangeLabel ?: "Timer Active"
+                    val activeTitle = active?.block?.title ?: runningTimer?.title ?: "Focus Session"
+                    val activeRange = active?.derived?.timeRangeLabel ?: (activeTimerSnap?.phaseLabel ?: "Timer Active")
                     val activeDuration = active?.derived?.durationMinutes ?: ((runningTimer?.targetWorkSeconds ?: 1800) / 60)
                     val activeId = active?.block?.id ?: runningTimer?.linkedBlockId
 
@@ -685,7 +805,7 @@ fun TodayScreen(
                                 )
                                 Text("·", style = MaterialTheme.typography.labelSmall, color = style.text3)
                                 Text(
-                                    text = "$activeDuration min",
+                                    text = "${activeDuration}m",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = style.text2
                                 )
@@ -715,52 +835,68 @@ fun TodayScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                if (activeId != null) {
-                                    val isPaused = active?.derived?.isPaused == true || runningTimer?.phase == "paused"
-                                    if (isPaused) {
-                                        CairnPrimaryButton(
-                                            onClick = {
-                                                if (runningTimer != null) viewModel.resumePersistedTimer()
-                                                viewModel.resumeTimeBlock(activeId)
-                                            },
-                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
-                                        ) {
-                                            Icon(CairnIcons.Play, contentDescription = null, modifier = Modifier.size(14.dp))
-                                            Spacer(Modifier.width(4.dp))
-                                            Text("Resume", style = MaterialTheme.typography.labelMedium)
-                                        }
-                                    } else {
-                                        CairnSecondaryButton(
-                                            onClick = {
-                                                if (runningTimer != null) viewModel.pausePersistedTimer()
-                                                viewModel.pauseTimeBlock(activeId)
-                                            },
-                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
-                                        ) {
-                                            Icon(CairnIcons.Pause, contentDescription = null, modifier = Modifier.size(14.dp))
-                                            Spacer(Modifier.width(4.dp))
-                                            Text("Pause", style = MaterialTheme.typography.labelMedium)
-                                        }
-                                    }
+                                val isPaused = active?.derived?.isPaused == true || runningTimer?.phase == "paused"
+                                if (isPaused) {
                                     CairnPrimaryButton(
                                         onClick = {
-                                            if (runningTimer != null) viewModel.finishPersistedTimer()
-                                            viewModel.toggleCompleteTimeBlock(activeId)
+                                            if (runningTimer != null) viewModel.resumePersistedTimer()
+                                            if (activeId != null) viewModel.resumeTimeBlock(activeId)
                                         },
-                                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                        modifier = Modifier.heightIn(min = 48.dp)
                                     ) {
-                                        Icon(CairnIcons.Check, contentDescription = null, modifier = Modifier.size(14.dp))
+                                        Icon(CairnIcons.Play, contentDescription = null, modifier = Modifier.size(14.dp))
                                         Spacer(Modifier.width(4.dp))
-                                        Text("Complete", style = MaterialTheme.typography.labelMedium)
+                                        Text("Resume", style = MaterialTheme.typography.labelMedium)
                                     }
+                                } else {
                                     CairnSecondaryButton(
-                                        onClick = { viewModel.openFocusSession(activeId) },
-                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                                        onClick = {
+                                            if (runningTimer != null) viewModel.pausePersistedTimer()
+                                            if (activeId != null) viewModel.pauseTimeBlock(activeId)
+                                        },
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                        modifier = Modifier.heightIn(min = 48.dp)
                                     ) {
-                                        Icon(CairnIcons.Timer, contentDescription = null, modifier = Modifier.size(14.dp))
+                                        Icon(CairnIcons.Pause, contentDescription = null, modifier = Modifier.size(14.dp))
                                         Spacer(Modifier.width(4.dp))
-                                        Text("Timer", style = MaterialTheme.typography.labelMedium)
+                                        Text("Pause", style = MaterialTheme.typography.labelMedium)
                                     }
+                                }
+                                CairnPrimaryButton(
+                                    onClick = {
+                                        if (runningTimer != null) viewModel.finishPersistedTimer()
+                                        if (activeId != null) viewModel.toggleCompleteTimeBlock(activeId)
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                ) {
+                                    Icon(CairnIcons.Check, contentDescription = null, modifier = Modifier.size(14.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Complete", style = MaterialTheme.typography.labelMedium)
+                                }
+                                if (activeId != null) {
+                                    CairnSecondaryButton(
+                                        onClick = {
+                                            viewModel.rescheduleTimeBlock(
+                                                activeId,
+                                                RescheduleTarget.OffsetMinutes(15, today)
+                                            )
+                                        },
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                                        modifier = Modifier.heightIn(min = 48.dp)
+                                    ) {
+                                        Text("+15m", style = MaterialTheme.typography.labelMedium)
+                                    }
+                                }
+                                CairnSecondaryButton(
+                                    onClick = { viewModel.openFocusSession(activeId) },
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                ) {
+                                    Icon(CairnIcons.Timer, contentDescription = null, modifier = Modifier.size(14.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Timer", style = MaterialTheme.typography.labelMedium)
                                 }
                             }
                             if (activeId != null) {
@@ -815,7 +951,8 @@ fun TodayScreen(
                             Spacer(Modifier.width(8.dp))
                             CairnPrimaryButton(
                                 onClick = { showQuickAddModal = true },
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                                modifier = Modifier.heightIn(min = 48.dp)
                             ) {
                                 Text("+ Plan block", style = MaterialTheme.typography.labelMedium)
                             }
@@ -860,7 +997,7 @@ fun TodayScreen(
 
                             if (groupEntries.isEmpty()) {
                                 Text(
-                                    text = "No scheduled blocks in this window.",
+                                    text = "No remaining blocks in this window.",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = style.text2,
                                     modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
@@ -876,7 +1013,7 @@ fun TodayScreen(
                                             tonalElevation = 0.dp,
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .heightIn(min = 44.dp)
+                                                .heightIn(min = 48.dp)
                                                 .clip(RoundedCornerShape(style.smallCorner))
                                                 .clickable {
                                                     viewModel.openCreateTimeBlockAtSlot(entry.gapStartTime)
@@ -889,12 +1026,12 @@ fun TodayScreen(
                                             Row(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
-                                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                                    .padding(horizontal = 12.dp, vertical = 10.dp),
                                                 horizontalArrangement = Arrangement.SpaceBetween,
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
                                                 Text(
-                                                    text = "${entry.gapStartTime} · ${entry.gapBeforeMinutes}m cushion / transition",
+                                                    text = "${entry.gapStartTime} · ${entry.gapBeforeMinutes}m cushion / open space",
                                                     style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
                                                     color = style.text2
                                                 )
@@ -908,7 +1045,8 @@ fun TodayScreen(
                                         }
                                     }
 
-                                    // Agenda Block Card with real actions
+                                    // Agenda Block Card with Start, Pause/Resume, Complete, Move & Friction
+                                    val isExpanded = expandedAgendaBlockId == entry.block.id
                                     Surface(
                                         shape = RoundedCornerShape(style.controlCorner),
                                         color = style.surfaceSunken,
@@ -959,56 +1097,62 @@ fun TodayScreen(
                                                 overflow = TextOverflow.Ellipsis
                                             )
 
-                                            // Real working actions: Start/Pause, Complete, Move, Friction
                                             Row(
                                                 modifier = Modifier.fillMaxWidth(),
                                                 horizontalArrangement = Arrangement.SpaceBetween,
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
                                                 FlowRow(
+                                                    modifier = Modifier.weight(1f),
                                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                                                     verticalArrangement = Arrangement.spacedBy(6.dp)
                                                 ) {
-                                                    CairnPrimaryButton(
-                                                        onClick = {
-                                                            if (entry.derived.isPaused) {
-                                                                viewModel.resumeTimeBlock(entry.block.id)
-                                                            } else {
-                                                                viewModel.startTimeBlock(entry.block.id)
-                                                            }
-                                                        },
-                                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                                                    ) {
-                                                        Icon(
-                                                            imageVector = if (entry.derived.isPaused) CairnIcons.Play else CairnIcons.Play,
-                                                            contentDescription = null,
-                                                            modifier = Modifier.size(13.dp)
-                                                        )
-                                                        Spacer(Modifier.width(4.dp))
-                                                        Text(if (entry.derived.isPaused) "Resume" else "Start", style = MaterialTheme.typography.labelSmall)
+                                                    val isBlockRunning = entry.derived.canonicalState == CanonicalBlockState.ACTIVE && !entry.derived.isPaused
+                                                    if (isBlockRunning) {
+                                                        CairnSecondaryButton(
+                                                            onClick = { viewModel.pauseTimeBlock(entry.block.id) },
+                                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                                            modifier = Modifier.heightIn(min = 48.dp)
+                                                        ) {
+                                                            Icon(CairnIcons.Pause, contentDescription = null, modifier = Modifier.size(13.dp))
+                                                            Spacer(Modifier.width(4.dp))
+                                                            Text("Pause", style = MaterialTheme.typography.labelSmall)
+                                                        }
+                                                    } else {
+                                                        CairnPrimaryButton(
+                                                            onClick = {
+                                                                if (entry.derived.isPaused) {
+                                                                    viewModel.resumeTimeBlock(entry.block.id)
+                                                                } else {
+                                                                    viewModel.startTimeBlock(entry.block.id)
+                                                                }
+                                                            },
+                                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                                            modifier = Modifier.heightIn(min = 48.dp)
+                                                        ) {
+                                                            Icon(CairnIcons.Play, contentDescription = null, modifier = Modifier.size(13.dp))
+                                                            Spacer(Modifier.width(4.dp))
+                                                            Text(if (entry.derived.isPaused) "Resume" else "Start", style = MaterialTheme.typography.labelSmall)
+                                                        }
                                                     }
                                                     CairnSecondaryButton(
                                                         onClick = { viewModel.toggleCompleteTimeBlock(entry.block.id) },
-                                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                                        modifier = Modifier.heightIn(min = 48.dp)
                                                     ) {
                                                         Icon(CairnIcons.Check, contentDescription = null, modifier = Modifier.size(13.dp))
                                                         Spacer(Modifier.width(4.dp))
-                                                        Text("Done", style = MaterialTheme.typography.labelSmall)
+                                                        Text("Complete", style = MaterialTheme.typography.labelSmall)
                                                     }
                                                     CairnSecondaryButton(
                                                         onClick = {
-                                                            viewModel.rescheduleTimeBlock(
-                                                                entry.block.id,
-                                                                RescheduleTarget.NextFree(
-                                                                    dateStr = today,
-                                                                    nowMinutes = nowMinutes,
-                                                                    todayStr = today
-                                                                )
-                                                            )
+                                                            expandedAgendaBlockId = if (isExpanded) null else entry.block.id
                                                         },
-                                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                                        isActive = isExpanded,
+                                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                                        modifier = Modifier.heightIn(min = 48.dp)
                                                     ) {
-                                                        Text("Next Slot", style = MaterialTheme.typography.labelSmall)
+                                                        Text(if (isExpanded) "Hide Move" else "Move", style = MaterialTheme.typography.labelSmall)
                                                     }
                                                 }
 
@@ -1028,6 +1172,75 @@ fun TodayScreen(
                                                         tint = style.text2,
                                                         modifier = Modifier.size(16.dp)
                                                     )
+                                                }
+                                            }
+
+                                            AnimatedVisibility(visible = isExpanded) {
+                                                FlowRow(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                                ) {
+                                                    CairnSecondaryButton(
+                                                        onClick = {
+                                                            viewModel.rescheduleTimeBlock(
+                                                                entry.block.id,
+                                                                RescheduleTarget.OffsetMinutes(15, today)
+                                                            )
+                                                        },
+                                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                                    ) {
+                                                        Text("+15m", style = MaterialTheme.typography.labelSmall)
+                                                    }
+                                                    CairnSecondaryButton(
+                                                        onClick = {
+                                                            viewModel.rescheduleTimeBlock(
+                                                                entry.block.id,
+                                                                RescheduleTarget.OffsetMinutes(30, today)
+                                                            )
+                                                        },
+                                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                                    ) {
+                                                        Text("+30m", style = MaterialTheme.typography.labelSmall)
+                                                    }
+                                                    CairnSecondaryButton(
+                                                        onClick = {
+                                                            viewModel.rescheduleTimeBlock(
+                                                                entry.block.id,
+                                                                RescheduleTarget.NextFree(
+                                                                    dateStr = today,
+                                                                    nowMinutes = nowMinutes,
+                                                                    todayStr = today
+                                                                )
+                                                            )
+                                                        },
+                                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                                    ) {
+                                                        Text("Next Slot", style = MaterialTheme.typography.labelSmall)
+                                                    }
+                                                    CairnSecondaryButton(
+                                                        onClick = {
+                                                            viewModel.rescheduleTimeBlock(
+                                                                entry.block.id,
+                                                                RescheduleTarget.Recover15m(
+                                                                    startTime = TimeBlockLifecycleEngine.formatMinutesToHHMM(nowMinutes),
+                                                                    todayStr = today,
+                                                                    nowMinutes = nowMinutes
+                                                                )
+                                                            )
+                                                        },
+                                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                                    ) {
+                                                        Text("Recover 15m", style = MaterialTheme.typography.labelSmall, color = style.emberText)
+                                                    }
+                                                    CairnSecondaryButton(
+                                                        onClick = { viewModel.openFocusSession(entry.block.id) },
+                                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                                    ) {
+                                                        Icon(CairnIcons.Timer, contentDescription = null, modifier = Modifier.size(13.dp))
+                                                        Spacer(Modifier.width(4.dp))
+                                                        Text("Timer", style = MaterialTheme.typography.labelSmall)
+                                                    }
                                                 }
                                             }
                                         }
@@ -1053,12 +1266,13 @@ fun TodayScreen(
                                 color = style.warn
                             )
                             Text(
-                                text = "Reschedule without guilt",
+                                text = "Adjust without penalty",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = style.text2
                             )
                         }
-                        recoveryItems.take(2).forEach { recEntry ->
+                        val recSlice = if (showAllRecovery) recoveryItems else recoveryItems.take(2)
+                        recSlice.forEach { recEntry ->
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1074,6 +1288,12 @@ fun TodayScreen(
                                     modifier = Modifier.weight(1f).padding(end = 6.dp)
                                 )
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    CairnSecondaryButton(
+                                        onClick = { viewModel.startTimeBlock(recEntry.block.id) },
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+                                    ) {
+                                        Text("Start", style = MaterialTheme.typography.labelSmall)
+                                    }
                                     CairnSecondaryButton(
                                         onClick = {
                                             viewModel.rescheduleTimeBlock(
@@ -1105,6 +1325,22 @@ fun TodayScreen(
                                         Text("Next Slot", style = MaterialTheme.typography.labelSmall)
                                     }
                                 }
+                            }
+                        }
+                        if (recoveryItems.size > 2) {
+                            Box(
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .clip(RoundedCornerShape(style.smallCorner))
+                                    .clickable { showAllRecovery = !showAllRecovery }
+                                    .padding(horizontal = 6.dp),
+                                contentAlignment = Alignment.CenterStart
+                            ) {
+                                Text(
+                                    text = if (showAllRecovery) "Show fewer" else "Show all ${recoveryItems.size} calm recovery items",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = style.emberText
+                                )
                             }
                         }
                     }
@@ -1202,8 +1438,6 @@ fun TodayScreen(
                         }
                     }
                 }
-            }
-        }
 
                 if (cmd.dueRecallCount > 0) {
                     HorizontalDivider(thickness = 1.dp, color = style.line)
@@ -1459,6 +1693,127 @@ fun TodayScreen(
                         onClick = { onNavigate(SanctuaryRoute.REMINDERS) },
                         modifier = Modifier.weight(1f)
                     )
+                }
+            }
+        }
+
+        // 5b. Weekly Quests & Rest-Day Shield Strip (subtle, zero-clutter progression pulse)
+        val quests = appState.weeklyQuests
+        val shieldEligible = appState.restDayTokens > 0 && today !in appState.usedRestDays
+        if (quests.isNotEmpty() || shieldEligible) {
+            item(key = "weekly-quests-strip") {
+                val claimableCount = quests.count { it.isCompleted && !it.isClaimed }
+                val activeCount = quests.count { !it.isClaimed }
+                SanctuarySectionCard(
+                    title = if (claimableCount > 0) "WEEKLY QUESTS · $claimableCount READY" else "WEEKLY QUESTS ($activeCount OPEN)",
+                    actionLabel = "Reward Store",
+                    onAction = { viewModel.setRewardStoreOpen(true) }
+                ) {
+                    if (shieldEligible) {
+                        CairnSunkenBox(contentPadding = PaddingValues(10.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    modifier = Modifier.weight(1f).padding(end = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(CairnIcons.ShieldCheck, contentDescription = null, tint = style.ok, modifier = Modifier.size(16.dp))
+                                    Text(
+                                        text = "${appState.restDayTokens} Rest-Day Shield ready to protect streaks",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = style.text2
+                                    )
+                                }
+                                CairnSecondaryButton(
+                                    onClick = { viewModel.useRestDayToken() },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                ) {
+                                    Text("Use Shield", style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                        }
+                    }
+
+                    quests.sortedByDescending { it.isCompleted && !it.isClaimed }.take(3).forEach { quest ->
+                        val frac = (quest.currentProgress.toFloat() / quest.targetCount.coerceAtLeast(1)).coerceIn(0f, 1f)
+                        CairnSunkenBox(
+                            contentPadding = PaddingValues(10.dp),
+                            borderColor = if (quest.isCompleted && !quest.isClaimed) style.ember.copy(alpha = 0.45f) else style.line
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(
+                                    modifier = Modifier.weight(1f).padding(end = 8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = CairnIcons.forEmojiOrKey(quest.icon),
+                                            contentDescription = null,
+                                            tint = style.emberText,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Text(
+                                            text = quest.title,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = style.text,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    Text(
+                                        text = "${quest.currentProgress}/${quest.targetCount} · +${quest.rewardXp} XP · +${quest.rewardCoins} 🪙",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                                        color = style.text2
+                                    )
+                                    Canvas(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(4.dp)
+                                    ) {
+                                        drawRoundRect(
+                                            color = style.surface,
+                                            topLeft = Offset.Zero,
+                                            size = Size(size.width, size.height),
+                                            cornerRadius = CornerRadius(size.height / 2f, size.height / 2f)
+                                        )
+                                        if (frac > 0f) {
+                                            drawRoundRect(
+                                                color = if (quest.isCompleted) style.ok else style.primary,
+                                                topLeft = Offset.Zero,
+                                                size = Size(size.width * frac, size.height),
+                                                cornerRadius = CornerRadius(size.height / 2f, size.height / 2f)
+                                            )
+                                        }
+                                    }
+                                }
+                                when {
+                                    quest.isClaimed -> CairnTagBadge(text = "Claimed")
+                                    quest.isCompleted -> CairnPrimaryButton(
+                                        onClick = { viewModel.claimWeeklyQuest(quest.id) },
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                                    ) {
+                                        Text("Claim", style = MaterialTheme.typography.labelSmall)
+                                    }
+                                    else -> CairnTagBadge(
+                                        text = "${quest.currentProgress}/${quest.targetCount}",
+                                        isEmber = false
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

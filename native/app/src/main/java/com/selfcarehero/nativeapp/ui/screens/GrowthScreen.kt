@@ -83,16 +83,52 @@ import com.selfcarehero.nativeapp.domain.JournalEntityLink
 import com.selfcarehero.nativeapp.domain.JournalEntryType
 import com.selfcarehero.nativeapp.domain.LibraryResourceEngine
 import com.selfcarehero.nativeapp.domain.NodeItem
+import com.selfcarehero.nativeapp.domain.QuickCreateBlockInput
+import com.selfcarehero.nativeapp.domain.QuickPlacement
 import com.selfcarehero.nativeapp.domain.RelationshipEngine
 import com.selfcarehero.nativeapp.domain.ResearchQuestion
 import com.selfcarehero.nativeapp.domain.SavedResource
 import com.selfcarehero.nativeapp.domain.SpacedRepetitionEngine
+import com.selfcarehero.nativeapp.domain.TransformationCycle
 import com.selfcarehero.nativeapp.domain.TransformationDomain
 import com.selfcarehero.nativeapp.domain.XpAndStreakEngine
 import com.selfcarehero.nativeapp.plugins.PluginSlotId
 import com.selfcarehero.nativeapp.ui.GrowthHub
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
+import com.selfcarehero.nativeapp.ui.addBookChapter
+import com.selfcarehero.nativeapp.ui.addCompoundingMetric
+import com.selfcarehero.nativeapp.ui.addCustomBook
+import com.selfcarehero.nativeapp.ui.addCustomVideo
+import com.selfcarehero.nativeapp.ui.addExploration
+import com.selfcarehero.nativeapp.ui.addMasterclassVideo
+import com.selfcarehero.nativeapp.ui.completeTransformationCycle
+import com.selfcarehero.nativeapp.ui.convertExplorationToGoal
+import com.selfcarehero.nativeapp.ui.convertExplorationToKind
+import com.selfcarehero.nativeapp.ui.deleteCompoundingMetric
+import com.selfcarehero.nativeapp.ui.deleteCustomBook
+import com.selfcarehero.nativeapp.ui.deleteCustomVideo
+import com.selfcarehero.nativeapp.ui.deleteExploration
+import com.selfcarehero.nativeapp.ui.generateTransformationCycleBundle
+import com.selfcarehero.nativeapp.ui.launchExplorationMicroPilot
+import com.selfcarehero.nativeapp.ui.linkCompoundingMetricToHabit
+import com.selfcarehero.nativeapp.ui.logBookReadingSession
+import com.selfcarehero.nativeapp.ui.logCompoundingDelta
+import com.selfcarehero.nativeapp.ui.quickCreateTimeBlock
+import com.selfcarehero.nativeapp.ui.removeBookChapter
+import com.selfcarehero.nativeapp.ui.removeSampleBooks
+import com.selfcarehero.nativeapp.ui.removeSampleVideos
+import com.selfcarehero.nativeapp.ui.resetVideoProgress
+import com.selfcarehero.nativeapp.ui.saveVideoStudyNote
+import com.selfcarehero.nativeapp.ui.scheduleEntityTimeBlockAndReminder
+import com.selfcarehero.nativeapp.ui.startTransformationCycle
+import com.selfcarehero.nativeapp.ui.toggleBookChapter
+import com.selfcarehero.nativeapp.ui.toggleVideoCompleted
+import com.selfcarehero.nativeapp.ui.toggleVideoFavorite
+import com.selfcarehero.nativeapp.ui.updateBookStatusAndRating
+import com.selfcarehero.nativeapp.ui.updateExplorationItem
+import com.selfcarehero.nativeapp.ui.updateTransformationDomain
+import com.selfcarehero.nativeapp.ui.updateVideoPlaybackProgress
 import com.selfcarehero.nativeapp.ui.components.BoundIsolatedHostSlotSection
 import com.selfcarehero.nativeapp.ui.components.CairnCard
 import com.selfcarehero.nativeapp.ui.components.CairnIcons
@@ -101,11 +137,15 @@ import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
 import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
 import com.selfcarehero.nativeapp.ui.components.CairnSlider
 import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
+import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
 import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
+import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -1249,7 +1289,7 @@ private fun AddLearnedCardDialog(
     }
 }
 
-// === HUB 6: TRANSFORMATION STUDIO (14 CANONICAL DOMAINS + CYCLES) ===
+// === HUB 6: TRANSFORMATION STUDIO (INTENTIONAL LIFE ARCHITECT · 14 DOMAINS + CYCLES) ===
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TransformationStudioHubSection(
@@ -1258,6 +1298,7 @@ private fun TransformationStudioHubSection(
     onNavigate: (SanctuaryRoute) -> Unit = {}
 ) {
     val style = LocalSanctuaryStyle.current
+    val today = remember { DateTimeUtils.todayStr() }
     val domains = remember(appState.connectedDomains) {
         val existing = appState.connectedDomains.orEmpty()
         if (existing.isNotEmpty()) existing
@@ -1275,89 +1316,351 @@ private fun TransformationStudioHubSection(
             )
         }
     }
-    val trScience = remember(domains, appState.transformationCycles, appState.connectedGoals) {
+    val cycles = appState.transformationCycles.orEmpty()
+    val trScience = remember(domains, cycles, appState.connectedGoals) {
         GrowthScienceEngine.computeTransformationScience(
             domains = domains,
-            cycles = appState.transformationCycles.orEmpty(),
+            cycles = cycles,
+            goals = appState.connectedGoals.orEmpty()
+        )
+    }
+    val portfolioInsight = remember(domains, cycles, appState.connectedGoals) {
+        GrowthScienceEngine.computeTransformationPortfolioInsight(
+            domains = domains,
+            cycles = cycles,
             goals = appState.connectedGoals.orEmpty()
         )
     }
 
+    val activeCycles = remember(cycles) { cycles.filter { it.status == "active" } }
+    val completedCyclesCount = remember(cycles) { cycles.count { it.status == "completed" } }
+    val activeCycleDomainIds = remember(activeCycles) { activeCycles.flatMap { it.domainIds }.toSet() }
+
+    var portfolioFilter by rememberSaveable { mutableStateOf("all") } // all | cycle | unmeasured | gap
     var editingDomain by remember { mutableStateOf<TransformationDomain?>(null) }
     var showCycleDialog by remember { mutableStateOf(false) }
+    var completingCycle by remember { mutableStateOf<TransformationCycle?>(null) }
+
+    val radarCurrentPath = remember { Path() }
+    val radarTargetPath = remember { Path() }
+
+    val filteredDomains = remember(domains, portfolioFilter, activeCycleDomainIds) {
+        when (portfolioFilter) {
+            "cycle" -> domains.filter { it.id in activeCycleDomainIds || it.key in activeCycleDomainIds }
+            "unmeasured" -> domains.filter { it.baseline.status != "measured" }
+            "gap" -> domains.sortedByDescending { (it.baseline.targetScore - it.baseline.currentScore).coerceAtLeast(0) }
+            else -> domains
+        }
+    }
 
     SanctuarySectionCard(
         title = "TRANSFORMATION STUDIO (14 DOMAINS)",
-        actionLabel = "Start Cycle",
+        actionLabel = "+ Start Cycle",
         onAction = { showCycleDialog = true }
     ) {
-        CairnSunkenBox(borderColor = style.ember.copy(alpha = 0.35f)) {
-            Text(
-                text = "FOCUS CYCLES & LIFE BALANCE",
-                style = CairnSectionKicker,
-                color = style.emberText
-            )
-            Text(
-                text = "Stage: ${trScience.stageOfChange} · Checked areas: ${trScience.measuredDomains}/${trScience.totalDomains} (${trScience.measuredPct}%) · Active cycles: ${trScience.activeCyclesCount}",
-                style = MaterialTheme.typography.labelSmall,
-                fontFamily = CairnMonoFamily,
-                color = style.text
-            )
-            Text(
-                text = "Balance — Energy ${trScience.sdtNeeds.autonomyVitalityPct}% · Confidence ${trScience.sdtNeeds.competencePct}% · Connection ${trScience.sdtNeeds.relatednessPct}%",
-                style = MaterialTheme.typography.labelSmall,
-                fontFamily = CairnMonoFamily,
-                color = style.text2
-            )
-        }
-
-        val activeCycles = appState.transformationCycles.orEmpty().filter { it.status == "active" }
-        activeCycles.forEach { cyc ->
-            Surface(
-                shape = RoundedCornerShape(style.controlCorner),
-                color = style.emberSoft,
-                border = BorderStroke(1.dp, style.ember.copy(alpha = 0.45f)),
-                tonalElevation = 0.dp
-            ) {
+        // 1. Active Cycle Command Card
+        if (activeCycles.isEmpty()) {
+            CairnSunkenBox(borderColor = style.lineStrong) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(
-                            "Active ${cyc.customDays ?: 30}-Day Transformation Cycle",
-                            fontWeight = FontWeight.SemiBold,
-                            color = style.text
+                            text = "NO ACTIVE FOCUS CYCLE",
+                            style = CairnSectionKicker,
+                            color = style.emberText
                         )
-                        val elapsedDays = DateTimeUtils.daysBetween(cyc.startDate, DateTimeUtils.todayStr()).coerceAtLeast(0)
-                        val totalDays = (cyc.customDays ?: 30).coerceAtLeast(1)
-                        val cyclePct = ((elapsedDays.toDouble() / totalDays.toDouble()) * 100.0).roundToInt().coerceIn(0, 100)
                         Text(
-                            "${cyc.startDate} -> ${cyc.endDate} · ${cyc.domainIds.size} focus domains · Day ${elapsedDays.coerceAtMost(totalDays)}/$totalDays ($cyclePct%)",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontFamily = CairnMonoFamily,
+                            text = "Pick 1–4 domains for a dedicated 7, 30, 60, or 90-day sprint to link your targets with your daily schedule.",
+                            style = MaterialTheme.typography.bodySmall,
                             color = style.text2
                         )
+                        if (completedCyclesCount > 0) {
+                            Text(
+                                text = "$completedCyclesCount past cycle${if (completedCyclesCount == 1) "" else "s"} completed",
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                                color = style.ok
+                            )
+                        }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        CairnSecondaryButton(
-                            onClick = { viewModel.generateTransformationCycleBundle(cyc.id) },
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                        ) { Text("Bundle", fontSize = 11.sp) }
-                        CairnPrimaryButton(
-                            onClick = { viewModel.completeTransformationCycle(cyc.id, "Completed with momentum") },
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                        ) { Text("Complete", fontSize = 11.sp) }
+                    CairnPrimaryButton(
+                        onClick = { showCycleDialog = true },
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
+                        Icon(CairnIcons.Plus, contentDescription = null, modifier = Modifier.size(14.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Start Cycle", style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
+        } else {
+            activeCycles.forEach { cyc ->
+                val elapsedDays = DateTimeUtils.daysBetween(cyc.startDate, today).coerceAtLeast(0)
+                val totalDays = (cyc.customDays ?: 30).coerceAtLeast(1)
+                val clampedElapsed = elapsedDays.coerceAtMost(totalDays)
+                val cyclePct = ((clampedElapsed.toDouble() / totalDays.toDouble()) * 100.0).roundToInt().coerceIn(0, 100)
+                val cycleDomains = domains.filter { it.id in cyc.domainIds || it.key in cyc.domainIds }
+
+                Surface(
+                    shape = RoundedCornerShape(style.controlCorner),
+                    color = style.emberSoft,
+                    border = BorderStroke(1.dp, style.ember.copy(alpha = 0.5f)),
+                    tonalElevation = 0.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "ACTIVE ${totalDays}-DAY CYCLE · DAY $clampedElapsed/$totalDays",
+                                style = CairnSectionKicker,
+                                color = style.emberText
+                            )
+                            Text(
+                                text = "$cyclePct%",
+                                style = MaterialTheme.typography.labelMedium.copy(fontFamily = CairnMonoFamily),
+                                fontWeight = FontWeight.Bold,
+                                color = style.emberText
+                            )
+                        }
+
+                        LinearProgressIndicator(
+                            progress = { (cyclePct / 100f).coerceIn(0f, 1f) },
+                            modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(4.dp)),
+                            color = style.ember,
+                            trackColor = style.surface
+                        )
+
+                        Text(
+                            text = "${cyc.startDate} -> ${cyc.endDate} · ${cycleDomains.size} focus domain${if (cycleDomains.size == 1) "" else "s"}",
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                            color = style.text2
+                        )
+
+                        if (cycleDomains.isNotEmpty()) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                cycleDomains.forEach { dom ->
+                                    CairnTagBadge(text = dom.name, isEmber = true)
+                                }
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            CairnSecondaryButton(
+                                onClick = { viewModel.generateTransformationCycleBundle(cyc.id) },
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                            ) {
+                                Icon(CairnIcons.Calendar, contentDescription = null, modifier = Modifier.size(14.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Bundle to Schedule", style = MaterialTheme.typography.labelSmall)
+                            }
+                            CairnPrimaryButton(
+                                onClick = { completingCycle = cyc },
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                            ) {
+                                Icon(CairnIcons.Check, contentDescription = null, modifier = Modifier.size(14.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Complete & Reflect", style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
                     }
                 }
             }
         }
 
+        // 2. Whole-Life Balance, 14-Axis Radar & Bottleneck Insight
+        CairnSunkenBox(borderColor = style.lineStrong) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "WHOLE-LIFE BALANCE & LEVERAGE",
+                    style = CairnSectionKicker,
+                    color = style.text2
+                )
+                CairnTagBadge(text = "Stage: ${trScience.stageOfChange}", isEmber = false)
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // 14-Axis Current vs 90-Day Target Radar Canvas
+                val ringCol = style.line
+                val targetCol = style.primary.copy(alpha = 0.42f)
+                val currentCol = style.ember
+                Canvas(
+                    modifier = Modifier
+                        .size(148.dp)
+                        .semantics {
+                            contentDescription = "14 domain life radar averaging ${portfolioInsight.avgCurrentScore} out of 10"
+                        }
+                ) {
+                    val cx = size.width / 2f
+                    val cy = size.height / 2f
+                    val rMax = (size.minDimension / 2f) - 10.dp.toPx()
+                    val axisCount = max(3, domains.size)
+
+                    listOf(0.33f, 0.66f, 1.0f).forEach { frac ->
+                        drawCircle(
+                            color = ringCol,
+                            radius = rMax * frac,
+                            center = Offset(cx, cy),
+                            style = Stroke(width = 1.dp.toPx())
+                        )
+                    }
+
+                    radarCurrentPath.reset()
+                    radarTargetPath.reset()
+
+                    domains.forEachIndexed { idx, dom ->
+                        val angle = -PI / 2.0 + (2.0 * PI * idx / axisCount)
+                        val cosA = cos(angle).toFloat()
+                        val sinA = sin(angle).toFloat()
+
+                        drawLine(
+                            color = ringCol.copy(alpha = 0.65f),
+                            start = Offset(cx, cy),
+                            end = Offset(cx + cosA * rMax, cy + sinA * rMax),
+                            strokeWidth = 0.8.dp.toPx()
+                        )
+
+                        val currFrac = (dom.baseline.currentScore.coerceIn(0, 10) / 10f).coerceAtLeast(0.08f)
+                        val tgtFrac = (dom.baseline.targetScore.coerceIn(0, 10) / 10f).coerceAtLeast(0.12f)
+                        val cxPt = cx + cosA * rMax * currFrac
+                        val cyPt = cy + sinA * rMax * currFrac
+                        val txPt = cx + cosA * rMax * tgtFrac
+                        val tyPt = cy + sinA * rMax * tgtFrac
+
+                        if (idx == 0) {
+                            radarCurrentPath.moveTo(cxPt, cyPt)
+                            radarTargetPath.moveTo(txPt, tyPt)
+                        } else {
+                            radarCurrentPath.lineTo(cxPt, cyPt)
+                            radarTargetPath.lineTo(txPt, tyPt)
+                        }
+                        drawCircle(
+                            color = currentCol,
+                            radius = 2.6.dp.toPx(),
+                            center = Offset(cxPt, cyPt)
+                        )
+                    }
+                    radarCurrentPath.close()
+                    radarTargetPath.close()
+
+                    drawPath(
+                        path = radarTargetPath,
+                        color = targetCol,
+                        style = Stroke(width = 1.4.dp.toPx(), cap = StrokeCap.Round)
+                    )
+                    drawPath(
+                        path = radarCurrentPath,
+                        color = currentCol.copy(alpha = 0.18f)
+                    )
+                    drawPath(
+                        path = radarCurrentPath,
+                        color = currentCol,
+                        style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
+                    )
+                }
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = "${portfolioInsight.avgCurrentScore} -> ${portfolioInsight.avgTargetScore}/10 avg",
+                        style = MaterialTheme.typography.titleMedium.copy(fontFamily = CairnMonoFamily),
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text
+                    )
+                    Text(
+                        text = "Assessed ${trScience.measuredDomains}/${trScience.totalDomains} domains (${trScience.measuredPct}%)",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = style.text2
+                    )
+                    TransformationPillarBar("Energy", trScience.sdtNeeds.autonomyVitalityPct, style.ok)
+                    TransformationPillarBar("Confidence", trScience.sdtNeeds.competencePct, style.ember)
+                    TransformationPillarBar("Connection", trScience.sdtNeeds.relatednessPct, style.primary)
+                }
+            }
+
+            // Bottleneck & Leverage Guidance
+            Surface(
+                shape = RoundedCornerShape(style.smallCorner),
+                color = style.surface,
+                border = BorderStroke(1.dp, style.line),
+                tonalElevation = 0.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f).padding(end = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = "Next leverage · ${portfolioInsight.bottleneckArea}",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = style.emberText
+                        )
+                        Text(
+                            text = portfolioInsight.bottleneckHint,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = style.text2
+                        )
+                        if (portfolioInsight.largestGapDomainName != null && portfolioInsight.largestGapPoints > 0) {
+                            Text(
+                                text = "Largest score gap: ${portfolioInsight.largestGapDomainName} (+${portfolioInsight.largestGapPoints} pts)",
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                                color = style.text
+                            )
+                        }
+                    }
+                    val focusDom = domains.firstOrNull { it.id == portfolioInsight.largestGapDomainId }
+                    if (focusDom != null) {
+                        CairnSecondaryButton(
+                            onClick = { editingDomain = focusDom },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Text("Assess", style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
+            }
+        }
+
+        // Cross-Hub Links
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             CairnSecondaryButton(
                 onClick = { viewModel.selectGrowthHub(GrowthHub.ROADMAP) },
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                modifier = Modifier.heightIn(min = 48.dp)
             ) {
                 Icon(CairnIcons.Compass, contentDescription = null, modifier = Modifier.size(14.dp))
                 Spacer(Modifier.width(4.dp))
@@ -1365,7 +1668,8 @@ private fun TransformationStudioHubSection(
             }
             CairnSecondaryButton(
                 onClick = { viewModel.selectGrowthHub(GrowthHub.LAB) },
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                modifier = Modifier.heightIn(min = 48.dp)
             ) {
                 Icon(CairnIcons.Target, contentDescription = null, modifier = Modifier.size(14.dp))
                 Spacer(Modifier.width(4.dp))
@@ -1373,76 +1677,218 @@ private fun TransformationStudioHubSection(
             }
         }
 
-        domains.forEach { domain ->
+        // 3. Portfolio Filters
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            listOf(
+                "all" to "All ${domains.size}",
+                "cycle" to "Cycle Focus (${activeCycleDomainIds.size})",
+                "unmeasured" to "Unmeasured (${domains.count { it.baseline.status != "measured" }})",
+                "gap" to "Largest Gap"
+            ).forEach { (key, label) ->
+                val isSelected = portfolioFilter == key
+                CairnSelectChip(
+                    label = label,
+                    selected = isSelected,
+                    onClick = { portfolioFilter = key },
+                    isEmberHighlight = key == "cycle",
+                    modifier = Modifier.semantics {
+                        role = Role.Tab
+                        selected = isSelected
+                    }
+                )
+            }
+        }
+
+        if (filteredDomains.isEmpty()) {
+            CairnSunkenBox {
+                Text(
+                    text = if (portfolioFilter == "cycle") {
+                        "No active focus cycle yet — tap '+ Start Cycle' to spotlight 1–4 domains."
+                    } else {
+                        "All 14 domains have been assessed. Great clarity across your portfolio."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = style.text2
+                )
+            }
+        }
+
+        // 4. 14-Domain Actionable Portfolio Cards
+        filteredDomains.forEach { domain ->
             val measured = domain.baseline.status == "measured"
+            val inActiveCycle = domain.id in activeCycleDomainIds || domain.key in activeCycleDomainIds
+            val currScore = domain.baseline.currentScore.coerceIn(0, 10)
+            val tgtScore = domain.baseline.targetScore.coerceIn(0, 10)
+            val scoreGap = (tgtScore - currScore).coerceAtLeast(0)
             val domainGoalsCount = appState.roadmapGoals.count { it.domainId == domain.id || it.domainId == domain.key }
             val domainTargetsCount = appState.measurableTargets.count {
                 it.category.equals(domain.key, true) || it.category.equals(domain.name, true)
             }
+
             CairnSunkenBox(
+                borderColor = if (inActiveCycle) style.ember.copy(alpha = 0.45f) else style.line,
                 modifier = Modifier.heightIn(min = 48.dp).clickable { editingDomain = domain }
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.Top
                 ) {
-                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                    Column(
+                        modifier = Modifier.weight(1f).padding(end = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Icon(
-                                imageVector = CairnIcons.forEmojiOrKey(domain.icon),
-                                contentDescription = null,
-                                tint = style.emberText,
-                                modifier = Modifier.size(16.dp)
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = CairnIcons.forEmojiOrKey(domain.icon),
+                                    contentDescription = null,
+                                    tint = style.emberText,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(domain.name, fontWeight = FontWeight.SemiBold, color = style.text)
+                            }
+                            if (inActiveCycle) {
+                                CairnTagBadge(text = "In Cycle", isEmber = true)
+                            }
+                            CairnTagBadge(
+                                text = if (measured) "Measured" else "Baseline",
+                                tint = if (measured) style.ok else style.text2,
+                                background = if (measured) style.okSoft else style.surface,
+                                border = if (measured) style.ok.copy(alpha = 0.35f) else style.line
                             )
-                            Text(domain.name, fontWeight = FontWeight.SemiBold, color = style.text)
                         }
                         Text(
-                            domain.vision,
+                            text = domain.vision,
                             style = MaterialTheme.typography.labelSmall,
                             color = style.text2,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
-                        val cueSummary = domain.baseline.ifThenCue?.takeIf { it.isNotBlank() }
-                        if (cueSummary != null) {
+                        if (domain.desiredOutcome.isNotBlank()) {
                             Text(
-                                "If-Then: $cueSummary",
+                                text = "Outcome: ${domain.desiredOutcome}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = style.text,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(
+                            text = "$currScore->$tgtScore/10",
+                            style = MaterialTheme.typography.labelMedium.copy(fontFamily = CairnMonoFamily),
+                            fontWeight = FontWeight.SemiBold,
+                            color = style.emberText
+                        )
+                        if (scoreGap > 0) {
+                            Text(
+                                text = "+$scoreGap gap",
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                                color = style.text2
+                            )
+                        }
+                    }
+                }
+
+                // Current vs Target Visual Gap Bar
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(style.surface)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth((tgtScore / 10f).coerceIn(0f, 1f))
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(style.primary.copy(alpha = 0.22f))
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth((currScore / 10f).coerceIn(0f, 1f))
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(if (inActiveCycle || measured) style.ember else style.primary)
+                    )
+                }
+
+                val obstacleSummary = domain.baseline.woopObstacle?.takeIf { it.isNotBlank() }
+                val cueSummary = domain.baseline.ifThenCue?.takeIf { it.isNotBlank() }
+                if (obstacleSummary != null || cueSummary != null) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        if (obstacleSummary != null) {
+                            Text(
+                                text = "Obstacle: $obstacleSummary",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = style.text2,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
-                        if (domainGoalsCount > 0 || domainTargetsCount > 0) {
+                        if (cueSummary != null) {
                             Text(
-                                "$domainGoalsCount roadmap goals · $domainTargetsCount targets",
+                                text = "If-Then: $cueSummary",
                                 style = MaterialTheme.typography.labelSmall,
-                                fontFamily = CairnMonoFamily,
-                                color = style.emberText
+                                color = style.emberText,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text(
-                            text = "${domain.baseline.currentScore}->${domain.baseline.targetScore}/10",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontFamily = CairnMonoFamily,
-                            fontWeight = FontWeight.SemiBold,
-                            color = style.emberText
-                        )
-                        Text(
-                            text = if (measured) "Measured" else "Baseline",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontFamily = CairnMonoFamily,
-                            color = if (measured) style.ok else style.text2
-                        )
-                    }
                 }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+
+                if (domainGoalsCount > 0 || domainTargetsCount > 0) {
+                    Text(
+                        text = "$domainGoalsCount roadmap goal${if (domainGoalsCount == 1) "" else "s"} · $domainTargetsCount target${if (domainTargetsCount == 1) "" else "s"}",
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                        color = style.emberText
+                    )
+                }
+
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    CairnPrimaryButton(
+                        onClick = { editingDomain = domain },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                    ) { Text("Scorecard", style = MaterialTheme.typography.labelSmall) }
+                    CairnSecondaryButton(
+                        onClick = {
+                            viewModel.quickCreateTimeBlock(
+                                QuickCreateBlockInput(
+                                    title = "${domain.name}: Deliberate Practice",
+                                    date = today,
+                                    durationMinutes = 30,
+                                    placement = QuickPlacement.NEXT_FREE,
+                                    category = "learning",
+                                    notes = domain.baseline.ifThenCue ?: domain.desiredOutcome,
+                                    linkedEntityType = "domain",
+                                    linkedEntityId = domain.id
+                                )
+                            )
+                        },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                    ) {
+                        Icon(CairnIcons.Clock, contentDescription = null, modifier = Modifier.size(13.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Schedule 30m", style = MaterialTheme.typography.labelSmall)
+                    }
                     CairnSecondaryButton(
                         onClick = {
                             viewModel.openJournalWithLink(
@@ -1470,6 +1916,58 @@ private fun TransformationStudioHubSection(
                         onClick = { viewModel.selectGrowthHub(GrowthHub.LAB) },
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                     ) { Text("Track Target", style = MaterialTheme.typography.labelSmall) }
+                }
+            }
+        }
+    }
+
+    if (completingCycle != null) {
+        val cyc = completingCycle!!
+        var reflectionNotes by remember { mutableStateOf("") }
+        Dialog(onDismissRequest = { completingCycle = null }) {
+            Surface(
+                shape = RoundedCornerShape(style.cardCorner),
+                color = style.surface,
+                border = BorderStroke(1.dp, style.lineStrong),
+                tonalElevation = 0.dp
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().imePadding().padding(18.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = "Complete ${cyc.customDays ?: 30}-Day Cycle",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text,
+                        modifier = Modifier.semantics { heading() }
+                    )
+                    Text(
+                        text = "Capture what shifted across your focus domains before claiming +50 XP and +10 coins.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = style.text2
+                    )
+                    OutlinedTextField(
+                        value = reflectionNotes,
+                        onValueChange = { reflectionNotes = it },
+                        label = { Text("Cycle reflection notes") },
+                        placeholder = { Text("What compounded? What stays in your weekly rhythm?") },
+                        minLines = 3,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        CairnSecondaryButton(onClick = { completingCycle = null }, modifier = Modifier.weight(1f)) { Text("Cancel") }
+                        CairnPrimaryButton(
+                            onClick = {
+                                viewModel.completeTransformationCycle(
+                                    cyc.id,
+                                    reflectionNotes.trim().ifBlank { "Completed with steady momentum" }
+                                )
+                                completingCycle = null
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Complete Cycle") }
+                    }
                 }
             }
         }
@@ -1530,9 +2028,9 @@ private fun TransformationStudioHubSection(
                         color = style.emberText
                     )
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        listOf(2, 4, 6, 8, 10).forEach { sVal ->
+                        listOf(1, 2, 3, 4, 5, 6, 7, 8, 9, 10).forEach { sVal ->
                             CairnSelectChip(
-                                label = "Now $sVal",
+                                label = "$sVal",
                                 selected = currentScore == sVal,
                                 onClick = { currentScore = sVal; status = "measured" }
                             )
@@ -1568,7 +2066,7 @@ private fun TransformationStudioHubSection(
                                             targetScore = targetScore,
                                             woopObstacle = woopObstacle.trim().ifBlank { null },
                                             ifThenCue = ifThenCue.trim().ifBlank { null },
-                                            lastAssessedDate = DateTimeUtils.todayStr()
+                                            lastAssessedDate = today
                                         ),
                                         updatedAt = System.currentTimeMillis()
                                     )
@@ -1585,7 +2083,11 @@ private fun TransformationStudioHubSection(
 
     if (showCycleDialog) {
         var days by rememberSaveable { mutableIntStateOf(30) }
-        var chosenIds by remember { mutableStateOf(domains.take(3).map { it.id }.toSet()) }
+        val defaultSuggestedIds = remember(domains, portfolioInsight.largestGapDomainId) {
+            val ranked = domains.sortedByDescending { (it.baseline.targetScore - it.baseline.currentScore).coerceAtLeast(0) }
+            ranked.take(3).map { it.id }.toSet()
+        }
+        var chosenIds by remember { mutableStateOf(defaultSuggestedIds) }
         var cycleError by remember { mutableStateOf<String?>(null) }
         Dialog(onDismissRequest = { showCycleDialog = false }) {
             Surface(
@@ -1605,6 +2107,11 @@ private fun TransformationStudioHubSection(
                         color = style.text,
                         modifier = Modifier.semantics { heading() }
                     )
+                    Text(
+                        "Recommended: pre-selected top gap domains. Adjust to 1–4 domains.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = style.text2
+                    )
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(7, 30, 60, 90).forEach { d ->
                             CairnSelectChip(
@@ -1616,6 +2123,7 @@ private fun TransformationStudioHubSection(
                         }
                     }
                     domains.forEach { dom ->
+                        val gap = (dom.baseline.targetScore - dom.baseline.currentScore).coerceAtLeast(0)
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable {
@@ -1636,16 +2144,27 @@ private fun TransformationStudioHubSection(
                                 )
                             )
                             Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.weight(1f),
+                                horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(
-                                    imageVector = CairnIcons.forEmojiOrKey(dom.icon),
-                                    contentDescription = null,
-                                    tint = style.text2,
-                                    modifier = Modifier.size(16.dp)
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = CairnIcons.forEmojiOrKey(dom.icon),
+                                        contentDescription = null,
+                                        tint = style.text2,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(dom.name, style = MaterialTheme.typography.bodySmall, color = style.text)
+                                }
+                                Text(
+                                    text = "${dom.baseline.currentScore}->${dom.baseline.targetScore} (+$gap)",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                                    color = style.text2
                                 )
-                                Text(dom.name, style = MaterialTheme.typography.bodySmall, color = style.text)
                             }
                         }
                     }
@@ -1668,6 +2187,37 @@ private fun TransformationStudioHubSection(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun TransformationPillarBar(
+    label: String,
+    percent: Int,
+    barColor: androidx.compose.ui.graphics.Color
+) {
+    val style = LocalSanctuaryStyle.current
+    val pct = percent.coerceIn(0, 100)
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(label, style = MaterialTheme.typography.labelSmall, color = style.text2)
+            Text("$pct%", style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily), color = style.text)
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(5.dp)
+                .clip(RoundedCornerShape(4.dp))
+                .background(style.surface)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(pct / 100f)
+                    .height(5.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(barColor)
+            )
         }
     }
 }

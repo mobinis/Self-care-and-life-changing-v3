@@ -17,6 +17,9 @@ import com.selfcarehero.nativeapp.domain.MeasurableTarget
 import com.selfcarehero.nativeapp.domain.QuickPlacement
 import com.selfcarehero.nativeapp.domain.RelationshipContact
 import com.selfcarehero.nativeapp.domain.CrossHubSynergyEngine
+import com.selfcarehero.nativeapp.domain.GamificationAndRewardEngine
+import com.selfcarehero.nativeapp.domain.RewardActionKind
+import com.selfcarehero.nativeapp.domain.RewardGrantOutcome
 import com.selfcarehero.nativeapp.domain.RoadmapGoal
 import com.selfcarehero.nativeapp.domain.RoadmapStep
 import com.selfcarehero.nativeapp.domain.RoadmapTag
@@ -130,8 +133,8 @@ fun SanctuaryViewModel.toggleRoadmapStep(stepId: String) {
             actionTitle = "Roadmap: ${step.title}",
             summary = cascade.summaryToast,
             affectedHubs = listOf("roadmap", "targets", "progression") + if (cascade.triggeredLinks.any { it.contains("Block", true) }) listOf("time_blocking") else emptyList(),
-            xpDelta = if (!step.isCompleted) 15 else 0,
-            coinsDelta = 0,
+            xpDelta = cascade.xpDelta,
+            coinsDelta = cascade.coinsDelta,
             nowMs = now,
             todayStr = today
         ) { cascade.nextState }
@@ -310,8 +313,8 @@ fun SanctuaryViewModel.saveWorkoutSession(
             actionTitle = "Workout: ${session?.routineName ?: routineName.ifBlank { "Strength Session" }}",
             summary = cascade.summaryToast,
             affectedHubs = listOf("workout", "targets", "compounding", "progression"),
-            xpDelta = session?.xpEarned ?: 25,
-            coinsDelta = session?.coinsEarned ?: 5,
+            xpDelta = cascade.xpDelta,
+            coinsDelta = cascade.coinsDelta,
             nowMs = now,
             todayStr = today
         ) { cascade.nextState }
@@ -425,14 +428,24 @@ fun SanctuaryViewModel.startTransformationCycle(domainIds: List<String>, days: I
 fun SanctuaryViewModel.completeTransformationCycle(cycleId: String, notes: String?) {
     val now = System.currentTimeMillis()
     val today = DateTimeUtils.todayStr()
-    updateState(toast = "✨ Transformation cycle completed (+50 XP, +10 🪙)!") { s ->
-        s.copy(
+    updateState { s ->
+        val updated = s.copy(
             transformationCycles = s.transformationCycles.orEmpty().map { c ->
                 if (c.id == cycleId) c.copy(status = "completed", reflectionNotes = notes?.takeIf { it.isNotBlank() }, updatedAt = now) else c
-            },
-            ev = s.ev + EventRecord(t = now, d = today, n = "cycle_$cycleId", c = 1, x = 50),
-            coins = s.coins + 10
+            }
         )
+        val reward = GamificationAndRewardEngine.evaluateAndApplyReward(
+            state = updated,
+            kind = RewardActionKind.TRANSFORMATION_CYCLE,
+            rawXp = 50,
+            rawCoins = 10,
+            eventNodeId = "cycle_$cycleId",
+            idempotencyKey = "cycle_$cycleId",
+            todayStr = today,
+            nowMs = now
+        )
+        showToast("✨ Transformation cycle completed ${GamificationAndRewardEngine.formatRewardSuffix(reward)}")
+        reward.nextState
     }
 }
 
@@ -595,8 +608,8 @@ fun SanctuaryViewModel.logMeasurableTargetProgress(targetId: String, deltaValue:
             actionTitle = "Target: ${tgt.title}",
             summary = cascade.summaryToast,
             affectedHubs = listOf("targets", "compounding", "progression"),
-            xpDelta = 15,
-            coinsDelta = 2,
+            xpDelta = cascade.xpDelta,
+            coinsDelta = cascade.coinsDelta,
             nowMs = now,
             todayStr = today
         ) { cascade.nextState }
@@ -616,15 +629,14 @@ fun SanctuaryViewModel.logBookReadingSession(bookId: String, pagesRead: Int, dur
             return@updateStateWithRipple null
         }
         val cascade = CrossHubSynergyEngine.applyReadingLoggedCascade(s, bookId, pagesRead, durationMinutes, quote, today, now)
-        val session = cascade.nextState.readingSessions.firstOrNull()
         EcosystemCascadeAndUndoEngine.wrapExistingCascadeWithRipple(
             state = s,
             sourceHub = "reading",
             actionTitle = "Reading: ${target.title}",
             summary = cascade.summaryToast,
             affectedHubs = listOf("reading", "targets", "compounding", "progression"),
-            xpDelta = session?.xpEarned ?: 15,
-            coinsDelta = session?.coinsEarned ?: 3,
+            xpDelta = cascade.xpDelta,
+            coinsDelta = cascade.coinsDelta,
             nowMs = now,
             todayStr = today
         ) { cascade.nextState }
@@ -985,32 +997,46 @@ fun SanctuaryViewModel.linkCompoundingMetricToHabit(metricId: String, habitId: S
 fun SanctuaryViewModel.logCompoundingDelta(metricId: String, delta: Double, dateOverride: String? = null) {
     val dateStr = dateOverride?.takeIf { it.isNotBlank() } ?: DateTimeUtils.todayStr()
     val now = System.currentTimeMillis()
-    updateStateWithRipple(toastOverride = "📈 Compounding entry logged (+15 XP)", nowMs = now) { s ->
+    updateStateWithRipple(nowMs = now) { s ->
         val metric = s.compoundingMetrics.orEmpty().firstOrNull { it.id == metricId }
             ?: return@updateStateWithRipple null
+        val next = s.compoundingMetrics.orEmpty().map { m ->
+            if (m.id == metricId) {
+                val nextVal = (m.currentValue + delta).coerceAtLeast(0.0)
+                val pt = com.selfcarehero.nativeapp.domain.CumulativeHistoryPoint(dateStr, delta, nextVal)
+                m.copy(currentValue = nextVal, cumulativeHistory = m.cumulativeHistory + pt)
+            } else m
+        }
+        val reward = if (delta > 0.0) {
+            GamificationAndRewardEngine.evaluateAndApplyReward(
+                state = s.copy(compoundingMetrics = next),
+                kind = RewardActionKind.COMPOUNDING_DELTA,
+                rawXp = 15,
+                rawCoins = 0,
+                eventNodeId = metricId,
+                idempotencyKey = null,
+                todayStr = dateStr,
+                nowMs = now
+            )
+        } else {
+            RewardGrantOutcome(s.copy(compoundingMetrics = next), 0, 0, 0, 0, 100, "Calm Pace")
+        }
+        val summary = if (delta > 0.0) {
+            "Logged +$delta ${metric.unit} for '${metric.goalId}' ${GamificationAndRewardEngine.formatRewardSuffix(reward)}"
+        } else {
+            "Adjusted ${metric.goalId} by $delta ${metric.unit}"
+        }
         EcosystemCascadeAndUndoEngine.wrapExistingCascadeWithRipple(
             state = s,
             sourceHub = "compounding",
             actionTitle = "Compounding: ${metric.goalId}",
-            summary = "Logged +$delta ${metric.unit} for '${metric.goalId}' (+15 XP)",
+            summary = summary,
             affectedHubs = listOf("compounding", "progression"),
-            xpDelta = 15,
+            xpDelta = reward.xpAwarded,
             coinsDelta = 0,
             nowMs = now,
             todayStr = dateStr
-        ) { base ->
-            val next = base.compoundingMetrics.orEmpty().map { m ->
-                if (m.id == metricId) {
-                    val nextVal = (m.currentValue + delta).coerceAtLeast(0.0)
-                    val pt = com.selfcarehero.nativeapp.domain.CumulativeHistoryPoint(dateStr, delta, nextVal)
-                    m.copy(currentValue = nextVal, cumulativeHistory = m.cumulativeHistory + pt)
-                } else m
-            }
-            base.copy(
-                compoundingMetrics = next,
-                ev = base.ev + EventRecord(t = now, d = dateStr, n = metricId, c = 1, x = 15)
-            )
-        }
+        ) { reward.nextState }
     }
 }
 
@@ -1114,8 +1140,8 @@ fun SanctuaryViewModel.checkInRelationshipContact(contactId: String, channelUsed
             actionTitle = "Check-In: ${contact.name}",
             summary = cascade.summaryToast,
             affectedHubs = listOf("impact", "targets", "progression"),
-            xpDelta = 15,
-            coinsDelta = 2,
+            xpDelta = cascade.xpDelta,
+            coinsDelta = cascade.coinsDelta,
             nowMs = now,
             todayStr = today
         ) { cascade.nextState }
@@ -1139,8 +1165,8 @@ fun SanctuaryViewModel.logImpactOrGoodDeed(
             actionTitle = "Impact: ${title.trim()}",
             summary = cascade.summaryToast,
             affectedHubs = listOf("impact", "targets", "progression"),
-            xpDelta = 15,
-            coinsDelta = 2,
+            xpDelta = cascade.xpDelta,
+            coinsDelta = cascade.coinsDelta,
             nowMs = now,
             todayStr = today
         ) { cascade.nextState }

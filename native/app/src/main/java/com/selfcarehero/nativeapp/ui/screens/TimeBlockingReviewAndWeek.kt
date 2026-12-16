@@ -1009,68 +1009,97 @@ fun TimeBlockingPlanSection(
     onSplitBlock: (String) -> Unit = {},
     onAutoSlotToSky: (String) -> Unit = {},
     circadianConfig: com.selfcarehero.nativeapp.domain.CircadianConfig = com.selfcarehero.nativeapp.domain.CircadianConfig(),
-    circadianFitPct: Int? = null
+    circadianFitPct: Int? = null,
+    scheduleStartHour: Int = 6,
+    scheduleEndHour: Int = 23
 ) {
     val style = LocalSanctuaryStyle.current
     val systemMap = remember(appState.systems) { appState.systems.orEmpty().associateBy { it.id } }
     var showArchiveSection by rememberSaveable { mutableStateOf(false) }
+    var showDayTools by rememberSaveable { mutableStateOf(false) }
     val today = remember { DateTimeUtils.todayStr() }
     val tomorrow = remember(today) { DateTimeUtils.addDays(today, 1) }
+    val plus2d = remember(today) { DateTimeUtils.addDays(today, 2) }
 
     Column(verticalArrangement = Arrangement.spacedBy(style.listSpacing)) {
-        // Future-day quick navigation + Copy Day planning toolbar
-        CairnCard(contentPadding = PaddingValues(10.dp)) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf(
-                    today to "Today",
-                    tomorrow to "Tomorrow",
-                    DateTimeUtils.addDays(today, 2) to "+2d",
-                    DateTimeUtils.addDays(today, 3) to "+3d"
-                ).forEach { (dateIso, lbl) ->
-                    CairnSelectChip(
-                        label = lbl,
-                        selected = timeline.selectedDate == dateIso,
-                        onClick = { onJumpToDate(dateIso) },
-                        isEmberHighlight = true
-                    )
-                }
-                val plus2d = remember(today) { DateTimeUtils.addDays(today, 2) }
-                if (timeline.selectedDate != tomorrow) {
-                    CairnSecondaryButton(
-                        onClick = {
-                            onCopyDayPlan(timeline.selectedDate, tomorrow)
-                            onJumpToDate(tomorrow)
-                        },
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                    ) { Text("Copy -> Tomorrow", style = MaterialTheme.typography.labelSmall) }
-                }
-                if (timeline.selectedDate != plus2d) {
-                    CairnSecondaryButton(
-                        onClick = {
-                            onCopyDayPlan(timeline.selectedDate, plus2d)
-                            onJumpToDate(plus2d)
-                        },
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                    ) { Text("Copy -> +2d", style = MaterialTheme.typography.labelSmall) }
+        // Unified Plan Bar: Day Quick-Jump + View Switcher + Collapsible Copy/Batch Tools
+        CairnCard(contentPadding = PaddingValues(12.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                FlowRow(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    listOf(
+                        today to "Today",
+                        tomorrow to "Tomorrow",
+                        plus2d to "+2d",
+                        DateTimeUtils.addDays(today, 3) to "+3d"
+                    ).forEach { (dateIso, lbl) ->
+                        CairnSelectChip(
+                            label = lbl,
+                            selected = timeline.selectedDate == dateIso,
+                            onClick = { onJumpToDate(dateIso) },
+                            isEmberHighlight = true
+                        )
+                    }
                 }
                 CairnSecondaryButton(
-                    onClick = onOpenSplitRange,
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                ) { Text("Split Range", style = MaterialTheme.typography.labelSmall) }
-                if (categoryFilter != "all") {
-                    CairnSecondaryButton(
-                        onClick = onClearCategoryFilter,
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                    ) { Text("All Categories", style = MaterialTheme.typography.labelSmall) }
+                    onClick = { showDayTools = !showDayTools },
+                    isActive = showDayTools,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text(if (showDayTools) "Hide Tools" else "Copy & Split", style = MaterialTheme.typography.labelSmall)
                 }
             }
-        }
 
-        // Primary Plan Canvas Switcher: Wave Horizon (default) | Radial Dial | Grid (Secondary)
-        WaveDialCanvasSwitcher(
-            selectedCanvas = selectedCanvas,
-            onSelectCanvas = onSelectCanvas
-        )
+            if (showDayTools || categoryFilter != "all") {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    if (timeline.selectedDate != tomorrow) {
+                        CairnSecondaryButton(
+                            onClick = {
+                                onCopyDayPlan(timeline.selectedDate, tomorrow)
+                                onJumpToDate(tomorrow)
+                            },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        ) { Text("Copy -> Tomorrow", style = MaterialTheme.typography.labelSmall) }
+                    }
+                    if (timeline.selectedDate != plus2d) {
+                        CairnSecondaryButton(
+                            onClick = {
+                                onCopyDayPlan(timeline.selectedDate, plus2d)
+                                onJumpToDate(plus2d)
+                            },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        ) { Text("Copy -> +2d", style = MaterialTheme.typography.labelSmall) }
+                    }
+                    CairnSecondaryButton(
+                        onClick = onOpenSplitRange,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                    ) { Text("Split Range", style = MaterialTheme.typography.labelSmall) }
+                    if (categoryFilter != "all") {
+                        CairnSecondaryButton(
+                            onClick = onClearCategoryFilter,
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        ) { Text("All Categories", style = MaterialTheme.typography.labelSmall) }
+                    }
+                }
+            }
+
+            // Primary Plan Canvas Switcher: Horizon (default) | Radial Dial | 24h Schedule
+            WaveDialCanvasSwitcher(
+                selectedCanvas = selectedCanvas,
+                onSelectCanvas = onSelectCanvas
+            )
+        }
 
         if (selectedCanvas == "grid") {
             visualViewsContent()
@@ -1112,7 +1141,19 @@ fun TimeBlockingPlanSection(
                 onSwitchVariant = onSwitchVariant,
                 onSplitBlock = onSplitBlock,
                 circadianConfig = circadianConfig,
-                circadianFitPct = circadianFitPct
+                circadianFitPct = circadianFitPct,
+                scheduleStartHour = scheduleStartHour,
+                scheduleEndHour = scheduleEndHour,
+                onOpenSplitRange = onOpenSplitRange,
+                onPlaceFlexibleAtSlot = { blockId, startTime ->
+                    onRescheduleBlock(
+                        blockId,
+                        RescheduleTarget.Time(
+                            dateStr = timeline.selectedDate,
+                            startTime = startTime
+                        )
+                    )
+                }
             )
         } else {
             val remainingHours = formatMinsShort(timeline.counts.remainingPlannedMinutes)

@@ -72,6 +72,7 @@ import com.selfcarehero.nativeapp.ui.components.OfflineCopilotDialog
 import com.selfcarehero.nativeapp.ui.components.PinLockGateScreen
 import com.selfcarehero.nativeapp.ui.components.QuickActionSpeedDialSheet
 import com.selfcarehero.nativeapp.ui.components.RecentsPrivacyEffect
+import com.selfcarehero.nativeapp.ui.components.RewardStoreModal
 import com.selfcarehero.nativeapp.ui.components.SanctuaryBottomBar
 import com.selfcarehero.nativeapp.ui.components.SanctuaryHeaderBar
 import com.selfcarehero.nativeapp.ui.components.UniversalQuickAddDialog
@@ -160,6 +161,7 @@ private fun SanctuaryAppRoot(
     val focusLinkedBlockId by viewModel.focusLinkedBlockId.collectAsState()
     val showCopilot by viewModel.showCopilot.collectAsState()
     val showBackupHub by viewModel.showBackupHub.collectAsState()
+    val showRewardStore by viewModel.showRewardStore.collectAsState()
     val screenTourTargetRoute by viewModel.screenTourTargetRoute.collectAsState()
     val crashReport by viewModel.crashReport.collectAsState()
     val activeThemePack by viewModel.activeThemePack.collectAsState()
@@ -561,7 +563,15 @@ private fun SanctuaryAppRoot(
                 onOpenBreathPacer = { viewModel.setBreathPacerOpen(true) },
                 onOpenFocusTimer = { viewModel.openFocusSession(null) },
                 onOpenCopilot = { viewModel.setCopilotOpen(true) },
-                onOpenBackupHub = { viewModel.setBackupHubOpen(true) }
+                onOpenBackupHub = { viewModel.setBackupHubOpen(true) },
+                onOpenRewardStore = { viewModel.setRewardStoreOpen(true) }
+            )
+        }
+
+        if (showRewardStore) {
+            RewardStoreModal(
+                viewModel = viewModel,
+                onDismiss = { viewModel.setRewardStoreOpen(false) }
             )
         }
 

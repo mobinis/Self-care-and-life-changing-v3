@@ -678,12 +678,16 @@ class TimeBlockLifecycleParityTest {
         val (_, added2) = TimeBlockLifecycleEngine.copyDayPlan(copiedOnce, today, nextDay, nowMs = 1700000002000L)
         assertEquals(0, added2)
 
-        // UI checks: visible Buffer Cushion card + Split + FULL-DAY SCHEDULE grid
+        // UI checks: visible Buffer Cushion card + Split + Horizon indicators + FULL-DAY SCHEDULE grid
         val waveDialSrc = File(resolveNativeAppDir(), "src/main/java/com/selfcarehero/nativeapp/ui/screens/TimeBlockingWaveAndDial.kt").readText()
         val screenSrc = File(resolveNativeAppDir(), "src/main/java/com/selfcarehero/nativeapp/ui/screens/TimeBlockingScreen.kt").readText()
         val rwSrc = File(resolveNativeAppDir(), "src/main/java/com/selfcarehero/nativeapp/ui/screens/TimeBlockingReviewAndWeek.kt").readText()
         assertTrue(waveDialSrc.contains("Buffer Cushion"))
         assertTrue(waveDialSrc.contains("onSplitBlock"))
+        assertTrue(waveDialSrc.contains("Find Open Time"))
+        assertTrue(waveDialSrc.contains("\"Morning\""))
+        assertTrue(waveDialSrc.contains("\"Afternoon\""))
+        assertTrue(waveDialSrc.contains("\"Evening\""))
         assertTrue(rwSrc.contains("Copy -> Tomorrow"))
         assertTrue(rwSrc.contains("Copy -> +2d"))
         assertTrue(screenSrc.contains("FULL-DAY SCHEDULE"))

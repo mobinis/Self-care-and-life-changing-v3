@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -25,6 +26,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -38,6 +40,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -74,6 +77,7 @@ import com.selfcarehero.nativeapp.domain.ComparativeAnalyticsSummary
 import com.selfcarehero.nativeapp.domain.CrossHubSynergyEngine
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.EnergyAllocationBreakdown
+import com.selfcarehero.nativeapp.domain.GamificationAndRewardEngine
 import com.selfcarehero.nativeapp.domain.HabitMoodTrendPoint
 import com.selfcarehero.nativeapp.domain.LifeSystemEngine
 import com.selfcarehero.nativeapp.domain.PinLockoutState
@@ -298,16 +302,20 @@ fun InsightsScreen(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(style.listSpacing)
     ) {
-        // 1. Progression Banner (matching Preview StatsScreen.tsx top card)
+        // 1. Progression Banner + Daily XP Limiter Pacing + Reward Store
         item(key = "insights_progression") {
             val xpFrac = (progression.currentXp / progression.neededXp.toFloat()).coerceIn(0f, 1f)
+            val dailyPace = remember(appState, today) {
+                GamificationAndRewardEngine.computeDailyPaceStatus(appState, today)
+            }
+            val paceFrac = (dailyPace.awardedXpToday.toFloat() / dailyPace.hardCap.coerceAtLeast(1)).coerceIn(0f, 1f)
             CairnCard {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                         Text(
                             text = "Progression",
                             style = MaterialTheme.typography.labelSmall,
@@ -320,12 +328,26 @@ fun InsightsScreen(
                             color = style.text,
                             modifier = Modifier.semantics { heading() }
                         )
+                        Text(
+                            text = "Level ${progression.level} · ${appState.dailyThreeStreak.cur}d rhythm · ${appState.coins} coins",
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                            color = style.text2
+                        )
                     }
-                    Text(
-                        text = "Level ${progression.level} · ${appState.dailyThreeStreak.cur}d rhythm · ${appState.coins} coins",
-                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
-                        color = style.text2
-                    )
+                    CairnSecondaryButton(
+                        onClick = { viewModel.setRewardStoreOpen(true) },
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
+                        Icon(
+                            imageVector = CairnIcons.Coins,
+                            contentDescription = null,
+                            tint = style.emberText,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(Modifier.width(5.dp))
+                        Text("Reward Store", style = MaterialTheme.typography.labelSmall)
+                    }
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -358,6 +380,51 @@ fun InsightsScreen(
                         fontWeight = FontWeight.Medium,
                         color = style.text2
                     )
+                }
+
+                CairnSunkenBox(contentPadding = PaddingValues(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Daily Pace: ${dailyPace.awardedXpToday}/${dailyPace.softCap} XP (${dailyPace.tierLabel})",
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                            color = if (dailyPace.isCapReached) style.warn else style.emberText,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = "${appState.restDayTokens} shields · ${appState.penaltyVaultCoins} staked",
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                            color = style.text2
+                        )
+                    }
+                    Canvas(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(4.dp)
+                    ) {
+                        drawRoundRect(
+                            color = style.surface,
+                            topLeft = Offset.Zero,
+                            size = Size(size.width, size.height),
+                            cornerRadius = CornerRadius(size.height / 2f, size.height / 2f)
+                        )
+                        if (paceFrac > 0f) {
+                            val barColor = when {
+                                dailyPace.isCapReached -> style.warn
+                                dailyPace.awardedXpToday >= dailyPace.softCap -> style.ember
+                                else -> style.ok
+                            }
+                            drawRoundRect(
+                                color = barColor,
+                                topLeft = Offset.Zero,
+                                size = Size(size.width * paceFrac, size.height),
+                                cornerRadius = CornerRadius(size.height / 2f, size.height / 2f)
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -673,6 +740,13 @@ fun InsightsScreen(
                             }
                         }
                     }
+                }
+
+                item(key = "insights_quests_and_contracts") {
+                    WeeklyQuestsAndContractsCard(
+                        appState = appState,
+                        viewModel = viewModel
+                    )
                 }
             }
 
@@ -1922,6 +1996,253 @@ private fun RadialGaugePill(
             }
             Text(title, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium, color = style.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(subtitle, style = MaterialTheme.typography.labelSmall, color = style.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun WeeklyQuestsAndContractsCard(
+    appState: com.selfcarehero.nativeapp.domain.AppState,
+    viewModel: SanctuaryViewModel
+) {
+    val style = LocalSanctuaryStyle.current
+    var showCreateContract by rememberSaveable { mutableStateOf(false) }
+    var confirmCancelContractId by remember { mutableStateOf<String?>(null) }
+    val quests = appState.weeklyQuests
+    val contracts = appState.habitContracts
+    val habits = remember(appState.nodes) {
+        appState.nodes.filter { it.p != "0" && it.isArchived != true && it.k == "check" }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(style.listSpacing)) {
+        SanctuarySectionCard(
+            title = "WEEKLY QUESTS (${quests.count { !it.isClaimed }} OPEN)",
+            actionLabel = "Reward Store",
+            onAction = { viewModel.setRewardStoreOpen(true) }
+        ) {
+            if (quests.isEmpty()) {
+                Text("Complete habits, focus sprints, workouts, or reflections to advance weekly quests.", style = MaterialTheme.typography.bodySmall, color = style.text2)
+            } else {
+                quests.forEach { q ->
+                    val frac = (q.currentProgress.toFloat() / q.targetCount.coerceAtLeast(1)).coerceIn(0f, 1f)
+                    CairnSunkenBox(
+                        contentPadding = PaddingValues(12.dp),
+                        borderColor = if (q.isCompleted && !q.isClaimed) style.ember.copy(alpha = 0.45f) else style.line
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(CairnIcons.forEmojiOrKey(q.icon), contentDescription = null, tint = style.emberText, modifier = Modifier.size(15.dp))
+                                    Text(q.title, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = style.text)
+                                }
+                                Text(q.description, style = MaterialTheme.typography.labelSmall, color = style.text2)
+                                Text(
+                                    text = "${q.currentProgress}/${q.targetCount} · +${q.rewardXp} XP · +${q.rewardCoins} 🪙",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                                    color = style.emberText
+                                )
+                            }
+                            when {
+                                q.isClaimed -> CairnTagBadge(text = "Claimed")
+                                q.isCompleted -> CairnPrimaryButton(
+                                    onClick = { viewModel.claimWeeklyQuest(q.id) },
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                                ) { Text("Claim", style = MaterialTheme.typography.labelSmall) }
+                                else -> CairnTagBadge(text = "${q.currentProgress}/${q.targetCount}")
+                            }
+                        }
+                        Canvas(modifier = Modifier.fillMaxWidth().height(4.dp)) {
+                            drawRoundRect(style.surface, Offset.Zero, size, CornerRadius(3f, 3f))
+                            if (frac > 0f) {
+                                drawRoundRect(if (q.isCompleted) style.ok else style.primary, Offset.Zero, Size(size.width * frac, size.height), CornerRadius(3f, 3f))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        SanctuarySectionCard(
+            title = "HABIT COMMITMENT VAULT (${appState.penaltyVaultCoins} STAKED)",
+            actionLabel = "+ New Contract",
+            onAction = { showCreateContract = true }
+        ) {
+            Text(
+                text = "Lock coins behind a steady practice streak. Rest-Day Shields and 1 grace day protect genuine recovery.",
+                style = MaterialTheme.typography.bodySmall,
+                color = style.text2
+            )
+            if (contracts.isEmpty()) {
+                CairnSunkenBox {
+                    Text(
+                        text = "No active commitment contracts. Tap + New Contract to back a daily practice with coins.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = style.text2
+                    )
+                }
+            } else {
+                contracts.forEach { hc ->
+                    val frac = (hc.daysCompleted.toFloat() / hc.targetDays.coerceAtLeast(1)).coerceIn(0f, 1f)
+                    CairnSunkenBox(
+                        contentPadding = PaddingValues(12.dp),
+                        borderColor = if (hc.status == "won") style.ok.copy(alpha = 0.45f) else style.line
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(hc.targetHabitName, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = style.text)
+                                Text(
+                                    text = "${hc.daysCompleted}/${hc.targetDays} days · ${hc.stakedCoins} 🪙 staked -> ${hc.multiplierReward}x",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                                    color = style.text2
+                                )
+                            }
+                            CairnTagBadge(
+                                text = hc.status.uppercase(),
+                                isEmber = hc.status == "active"
+                            )
+                        }
+                        Canvas(modifier = Modifier.fillMaxWidth().height(4.dp)) {
+                            drawRoundRect(style.surface, Offset.Zero, size, CornerRadius(3f, 3f))
+                            if (frac > 0f) {
+                                drawRoundRect(if (hc.status == "won") style.ok else style.ember, Offset.Zero, Size(size.width * frac, size.height), CornerRadius(3f, 3f))
+                            }
+                        }
+                        if (hc.status == "active") {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                if (confirmCancelContractId == hc.id) {
+                                    CairnSecondaryButton(
+                                        onClick = {
+                                            viewModel.cancelHabitContract(hc.id)
+                                            confirmCancelContractId = null
+                                        },
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                    ) {
+                                        Text("Confirm 50% Refund", style = MaterialTheme.typography.labelSmall, color = style.danger)
+                                    }
+                                } else {
+                                    CairnSecondaryButton(
+                                        onClick = { confirmCancelContractId = hc.id },
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                    ) {
+                                        Text("End Early (50%)", style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showCreateContract) {
+        var selectedHabitId by rememberSaveable { mutableStateOf(habits.firstOrNull()?.id ?: "") }
+        var targetDays by rememberSaveable { mutableIntStateOf(7) }
+        var stakeCoins by rememberSaveable { mutableIntStateOf(10) }
+        var validationError by rememberSaveable { mutableStateOf<String?>(null) }
+
+        Dialog(onDismissRequest = { showCreateContract = false }) {
+            Surface(
+                shape = RoundedCornerShape(style.cardCorner),
+                color = style.surfaceRaised,
+                border = BorderStroke(1.dp, style.lineStrong),
+                tonalElevation = 0.dp
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .imePadding()
+                        .padding(18.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "New Habit Contract",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text,
+                        modifier = Modifier.semantics { heading() }
+                    )
+                    Text(
+                        text = "Available balance: ${appState.coins} coins. Completing the streak pays out the multiplier.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = style.text2
+                    )
+                    Text("SELECT PRACTICE", style = CairnSectionKicker, color = style.text2)
+                    if (habits.isEmpty()) {
+                        Text("Add a checkable daily practice first.", style = MaterialTheme.typography.bodySmall, color = style.danger)
+                    } else {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            habits.take(10).forEach { h ->
+                                CairnSelectChip(
+                                    label = h.n,
+                                    selected = selectedHabitId == h.id,
+                                    isEmberHighlight = true,
+                                    onClick = {
+                                        selectedHabitId = h.id
+                                        validationError = null
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    Text("COMMITMENT WINDOW", style = CairnSectionKicker, color = style.text2)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(7 to "7d (1.5x)", 14 to "14d (1.75x)", 21 to "21d (2x)").forEach { (days, label) ->
+                            CairnSelectChip(
+                                label = label,
+                                selected = targetDays == days,
+                                onClick = { targetDays = days },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                    Text("COIN STAKE", style = CairnSectionKicker, color = style.text2)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(5, 10, 25).forEach { amt ->
+                            CairnSelectChip(
+                                label = "$amt coins",
+                                selected = stakeCoins == amt,
+                                onClick = {
+                                    stakeCoins = amt
+                                    validationError = null
+                                },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                    if (validationError != null) {
+                        Text(validationError!!, style = MaterialTheme.typography.labelSmall, color = style.danger)
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CairnSecondaryButton(onClick = { showCreateContract = false }, modifier = Modifier.weight(1f)) {
+                            Text("Cancel")
+                        }
+                        CairnPrimaryButton(
+                            onClick = {
+                                when {
+                                    selectedHabitId.isBlank() -> validationError = "Select a practice first"
+                                    appState.coins < stakeCoins -> validationError = "Need ${stakeCoins - appState.coins} more coins"
+                                    else -> {
+                                        viewModel.createHabitContract(selectedHabitId, targetDays, stakeCoins)
+                                        showCreateContract = false
+                                    }
+                                }
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Lock Stake") }
+                    }
+                }
+            }
         }
     }
 }

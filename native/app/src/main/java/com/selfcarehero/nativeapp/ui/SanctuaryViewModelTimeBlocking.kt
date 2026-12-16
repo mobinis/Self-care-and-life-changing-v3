@@ -8,6 +8,8 @@ import com.selfcarehero.nativeapp.domain.EventRecord
 import com.selfcarehero.nativeapp.domain.FocusSessionEngine
 import com.selfcarehero.nativeapp.domain.FocusSessionOutcome
 import com.selfcarehero.nativeapp.domain.CrossHubSynergyEngine
+import com.selfcarehero.nativeapp.domain.GamificationAndRewardEngine
+import com.selfcarehero.nativeapp.domain.RewardActionKind
 import android.os.SystemClock
 import com.selfcarehero.nativeapp.domain.TimeBlockLifecycleEngine
 import com.selfcarehero.nativeapp.domain.TimeBlockTimerEngine
@@ -31,6 +33,16 @@ fun SanctuaryViewModel.openFocusSession(linkedBlockId: String? = null) {
 fun SanctuaryViewModel.closeFocusSession() {
     _showFocusSession.value = false
     _focusLinkedBlockId.value = null
+}
+
+fun SanctuaryViewModel.openCreateTimeBlockAtSlot(slot: String) {
+    _pendingCreateTimeBlockSlot.value = slot.ifBlank { "09:00" }
+}
+
+fun SanctuaryViewModel.consumePendingCreateTimeBlockSlot(): String? {
+    val slot = _pendingCreateTimeBlockSlot.value
+    if (slot != null) _pendingCreateTimeBlockSlot.value = null
+    return slot
 }
 
 fun SanctuaryViewModel.completeFocusSession(
@@ -253,7 +265,7 @@ fun SanctuaryViewModel.finishPersistedTimer(outcomeOverride: String? = null, not
     val nowMs = System.currentTimeMillis()
     val nowIso = java.time.Instant.ofEpochMilli(nowMs).toString()
     val nowTime = DateTimeUtils.nowTimeStr()
-    updateStateWithRipple(rescheduleAlarms = true, toastOverride = "Focus interval saved", nowMs = nowMs) { s ->
+    updateStateWithRipple(rescheduleAlarms = true, nowMs = nowMs) { s ->
         val cur = s.activeTimeBlockTimer ?: return@updateStateWithRipple null
         if (cur.phase == "ended" || lastTimerFinalizeSessionId == cur.sessionId) {
             return@updateStateWithRipple null
@@ -275,83 +287,82 @@ fun SanctuaryViewModel.finishPersistedTimer(outcomeOverride: String? = null, not
         }
         val actualMins = max(1, summary.actualWorkMinutes)
         val rewards = FocusSessionEngine.calculateFocusRewards(actualMins, safeOutcome)
-        var matchedCategory = "focus"
-        var backTriggered = emptyList<String>()
+
+        val tbStateBefore = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
+        val linkedBefore = summary.linkedBlockId?.let { bid -> tbStateBefore.tasks.firstOrNull { it.id == bid } }
+        val matchedCategory = when (linkedBefore?.category) {
+            "body", "fitness", "health" -> "workout"
+            "study", "learn", "reading" -> "reading"
+            else -> "focus"
+        }
         val affectedHubs = mutableListOf("focus", "progression")
+        if (linkedBefore != null) affectedHubs.add("time_blocking")
+
+        val rewardOutcome = GamificationAndRewardEngine.evaluateAndApplyReward(
+            state = s.copy(activeTimeBlockTimer = null),
+            kind = RewardActionKind.FOCUS_SESSION,
+            rawXp = rewards.xp,
+            rawCoins = rewards.coins,
+            eventNodeId = "focus_${summary.linkedBlockId ?: nowMs}",
+            idempotencyKey = summary.linkedBlockId?.takeIf { it.isNotBlank() }?.let { "focus_blk_${it}_$today" },
+            todayStr = today,
+            nowMs = nowMs,
+            emitEventRecord = true
+        )
+        var workingState = if (safeOutcome != FocusSessionOutcome.INTERRUPTED) {
+            GamificationAndRewardEngine.recordQuestProgress(
+                state = rewardOutcome.nextState,
+                questTypes = setOf("focus"),
+                amount = 1,
+                todayStr = today
+            )
+        } else {
+            rewardOutcome.nextState
+        }
+
+        var backTriggered = emptyList<String>()
+        if (!summary.linkedBlockId.isNullOrBlank()) {
+            val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(workingState)
+            val isDone = summary.outcome == "completed" || summary.outcome == "overran"
+            val nextTasks = tbState.tasks.map { tb ->
+                if (tb.id == summary.linkedBlockId) {
+                    tb.copy(
+                        completed = isDone,
+                        completedAt = if (isDone) nowIso else tb.completedAt,
+                        actualEndTime = nowTime,
+                        actualDurationMinutes = actualMins,
+                        outcome = summary.outcome,
+                        status = if (isDone) "done" else if (summary.outcome == "interrupted") "paused" else "planned",
+                        actualNotes = summary.notes ?: tb.actualNotes,
+                        checkInStatus = "resolved",
+                        checkInCompletedAt = nowIso
+                    )
+                } else tb
+            }
+            workingState = TimeBlockingEngine.syncTimeBlockingToAppState(tbState.copy(tasks = nextTasks), workingState, nowMs)
+            if (isDone) {
+                val completedBlock = nextTasks.firstOrNull { it.id == summary.linkedBlockId }
+                if (completedBlock != null) {
+                    val back = CrossHubSynergyEngine.applyTimeBlockCompletedBackCascade(workingState, completedBlock, today, nowMs)
+                    backTriggered = back.triggeredLinks
+                    workingState = back.nextState
+                }
+            }
+        }
+        val backSuffix = if (backTriggered.isNotEmpty()) " • ${backTriggered.joinToString(", ")}" else ""
+        val summaryText = "Completed ${actualMins}m '${cur.title}' ${GamificationAndRewardEngine.formatRewardSuffix(rewardOutcome)}$backSuffix"
 
         EcosystemCascadeAndUndoEngine.wrapExistingCascadeWithRipple(
             state = s,
             sourceHub = matchedCategory,
             actionTitle = "Focus: ${cur.title}",
-            summary = "Completed ${actualMins}m '${cur.title}' (+${rewards.xp} XP)",
-            affectedHubs = affectedHubs,
-            xpDelta = rewards.xp,
-            coinsDelta = rewards.coins,
+            summary = summaryText,
+            affectedHubs = affectedHubs.distinct(),
+            xpDelta = rewardOutcome.xpAwarded,
+            coinsDelta = rewardOutcome.coinsAwarded,
             nowMs = nowMs,
             todayStr = today
-        ) { base ->
-            var nextState = base.copy(
-                ev = base.ev + EventRecord(
-                    t = nowMs,
-                    d = today,
-                    n = "focus_${summary.linkedBlockId ?: nowMs}",
-                    c = 1,
-                    x = rewards.xp
-                ),
-                coins = base.coins + rewards.coins,
-                activeTimeBlockTimer = null
-            )
-            if (!summary.linkedBlockId.isNullOrBlank()) {
-                val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(nextState)
-                val isDone = summary.outcome == "completed" || summary.outcome == "overran"
-                val nextTasks = tbState.tasks.map { tb ->
-                    if (tb.id == summary.linkedBlockId) {
-                        matchedCategory = when (tb.category) {
-                            "body", "fitness", "health" -> "workout"
-                            "study", "learn", "reading" -> "reading"
-                            else -> "focus"
-                        }
-                        tb.copy(
-                            completed = isDone,
-                            completedAt = if (isDone) nowIso else tb.completedAt,
-                            actualEndTime = nowTime,
-                            actualDurationMinutes = actualMins,
-                            outcome = summary.outcome,
-                            status = if (isDone) "done" else if (summary.outcome == "interrupted") "paused" else "planned",
-                            actualNotes = summary.notes ?: tb.actualNotes,
-                            checkInStatus = "resolved",
-                            checkInCompletedAt = nowIso
-                        )
-                    } else tb
-                }
-                affectedHubs.add("time_blocking")
-                nextState = TimeBlockingEngine.syncTimeBlockingToAppState(tbState.copy(tasks = nextTasks), nextState, nowMs)
-                if (isDone) {
-                    val completedBlock = nextTasks.firstOrNull { it.id == summary.linkedBlockId }
-                    if (completedBlock != null) {
-                        val back = CrossHubSynergyEngine.applyTimeBlockCompletedBackCascade(nextState, completedBlock, today, nowMs)
-                        backTriggered = back.triggeredLinks
-                        nextState = back.nextState
-                    }
-                }
-            }
-            nextState
-        }.let { wrapped ->
-            if (matchedCategory != "focus" || backTriggered.isNotEmpty()) {
-                val suffix = if (backTriggered.isNotEmpty()) " • ${backTriggered.joinToString(", ")}" else ""
-                val updatedRipple = wrapped.ripple.copy(
-                    sourceHub = matchedCategory,
-                    summary = "${wrapped.ripple.summary}$suffix",
-                    affectedHubs = (wrapped.ripple.affectedHubs + affectedHubs).distinct()
-                )
-                wrapped.copy(
-                    nextState = wrapped.nextState.copy(
-                        ecosystemFeed = listOf(updatedRipple) + wrapped.nextState.ecosystemFeed.orEmpty().drop(1)
-                    ),
-                    ripple = updatedRipple
-                )
-            } else wrapped
-        }
+        ) { workingState }
     }
 }
 
@@ -422,10 +433,7 @@ fun SanctuaryViewModel.quickCreateTimeBlock(
                     nowMinutes = currentMinutes,
                     nowMs = nowMs
                 )
-                val synced = TimeBlockingEngine.syncTimeBlockingToAppState(tbState.copy(tasks = liveRes.tasks), current, nowMs)
-                val next = synced.copy(ev = synced.ev + EventRecord(t = nowMs, d = today, n = liveRes.created.id, c = 1, x = 5))
-                val beforeLvl = XpAndStreakEngine.computeProgression(current.ev).level
-                val afterProg = XpAndStreakEngine.computeProgression(next.ev)
+                val next = TimeBlockingEngine.syncTimeBlockingToAppState(tbState.copy(tasks = liveRes.tasks), current, nowMs)
                 repository.persistFullState(next)
                 val shouldRescheduleAlarms = liveRes.created.inTimeline &&
                     (liveRes.created.reminderEnabled == true || liveRes.created.hardAlarmEnabled == true)
@@ -438,11 +446,7 @@ fun SanctuaryViewModel.quickCreateTimeBlock(
                 } else {
                     " to Unscheduled pool"
                 }
-                if (afterProg.level > beforeLvl) {
-                    showToast("🎉 Level Up! You reached Level ${afterProg.level} (${afterProg.rankTitle})!")
-                } else {
-                    showToast("Added '${liveRes.created.title}'$slotSuffix (+5 XP)")
-                }
+                showToast("Added '${liveRes.created.title}'$slotSuffix")
                 sendWidgetUpdateBroadcast()
             }
         }.onFailure { err ->
@@ -496,6 +500,7 @@ fun SanctuaryViewModel.toggleCompleteTimeBlock(blockId: String) {
     val today = DateTimeUtils.todayStr()
     val nowMs = System.currentTimeMillis()
     val nowIso = java.time.Instant.ofEpochMilli(nowMs).toString()
+    val idempotencyKey = "tb_done_${blockId}_$today"
     updateState(rescheduleAlarms = true) { s ->
         val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
         val toggled = TimeBlockLifecycleEngine.completeOrReopenTimeBlock(tbState.tasks, blockId, nowIso)
@@ -504,45 +509,66 @@ fun SanctuaryViewModel.toggleCompleteTimeBlock(blockId: String) {
             scheduler.clearPendingSnooze(blockId)
             val completedBlock = toggled.tasks.firstOrNull { it.id == blockId }
             val blockTitle = completedBlock?.title ?: "Time Block"
+            val reward = GamificationAndRewardEngine.evaluateAndApplyReward(
+                state = synced,
+                kind = RewardActionKind.TIME_BLOCK_COMPLETE,
+                rawXp = 15,
+                rawCoins = 2,
+                eventNodeId = "tb_done_$blockId",
+                idempotencyKey = idempotencyKey,
+                todayStr = today,
+                nowMs = nowMs
+            )
+            var working = GamificationAndRewardEngine.recordQuestProgress(
+                state = reward.nextState,
+                questTypes = setOf("focus"),
+                amount = 1,
+                todayStr = today
+            )
             var backSummary = ""
             var backTriggered = emptyList<String>()
+            if (completedBlock != null) {
+                val cascade = CrossHubSynergyEngine.applyTimeBlockCompletedBackCascade(working, completedBlock, today, nowMs)
+                backSummary = cascade.summaryToast
+                backTriggered = cascade.triggeredLinks
+                working = cascade.nextState
+            }
+            val rewardTag = GamificationAndRewardEngine.formatRewardSuffix(reward)
+            val finalToast = if (backSummary.isNotBlank()) "Block completed $rewardTag • $backSummary" else "Block completed $rewardTag"
             val wrapped = EcosystemCascadeAndUndoEngine.wrapExistingCascadeWithRipple(
                 state = s,
                 sourceHub = "focus",
                 actionTitle = "Block: $blockTitle",
-                summary = "Completed block '$blockTitle' (+15 XP)",
+                summary = finalToast,
                 affectedHubs = listOf("focus", "time_blocking", "progression"),
-                xpDelta = 15,
-                coinsDelta = 2,
+                xpDelta = reward.xpAwarded,
+                coinsDelta = reward.coinsAwarded,
                 nowMs = nowMs,
                 todayStr = today
-            ) { _ ->
-                val baseDone = synced.copy(
-                    ev = synced.ev + EventRecord(t = nowMs, d = today, n = "tb_done_$blockId", c = 1, x = 15),
-                    coins = synced.coins + 2
-                )
-                if (completedBlock != null) {
-                    val cascade = CrossHubSynergyEngine.applyTimeBlockCompletedBackCascade(baseDone, completedBlock, today, nowMs)
-                    backSummary = cascade.summaryToast
-                    backTriggered = cascade.triggeredLinks
-                    cascade.nextState
-                } else baseDone
-            }
-            val finalToast = if (backSummary.isNotBlank()) "Block completed (+15 XP) • $backSummary" else "Block completed (+15 XP, +2 🪙)"
-            val finalRipple = if (backTriggered.isNotEmpty()) {
-                wrapped.ripple.copy(summary = finalToast)
-            } else wrapped.ripple
-            val finalState = wrapped.nextState.copy(
-                ecosystemFeed = listOf(finalRipple) + wrapped.nextState.ecosystemFeed.orEmpty().drop(1)
-            )
+            ) { working }
             recordUndoSnapshot(
-                EcosystemCascadeAndUndoEngine.capturePreRippleSnapshot(s, finalRipple.id, nowMs)
+                EcosystemCascadeAndUndoEngine.capturePreRippleSnapshot(s, wrapped.ripple.id, nowMs)
             )
-            showUndoableRippleToast(finalToast, finalRipple.id)
-            finalState
+            showUndoableRippleToast(finalToast, wrapped.ripple.id)
+            wrapped.nextState
         } else {
+            val withoutEv = synced.copy(
+                ev = synced.ev.filterNot { (it.n == "tb_done_$blockId" || it.n == blockId) && it.d == today }
+            )
+            val reversed = GamificationAndRewardEngine.reverseAwardedAction(
+                state = withoutEv,
+                kind = RewardActionKind.TIME_BLOCK_COMPLETE,
+                idempotencyKey = idempotencyKey,
+                todayStr = today
+            )
+            val decremented = GamificationAndRewardEngine.recordQuestProgress(
+                state = reversed,
+                questTypes = setOf("focus"),
+                amount = -1,
+                todayStr = today
+            )
             showToast("Block reopened")
-            synced
+            decremented
         }
     }
 }
@@ -588,7 +614,7 @@ fun SanctuaryViewModel.completeTimeBlockWithCheckIn(
     if (outcome == "completed" || outcome == "overran") {
         scheduler.clearPendingSnooze(blockId)
     }
-    updateState(rescheduleAlarms = true, toast = "Check-in recorded ($outcome)") { s ->
+    updateState(rescheduleAlarms = true) { s ->
         val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
         val isCompleted = outcome == "completed" || outcome == "overran"
         val nextTasks = tbState.tasks.map { tb ->
@@ -610,31 +636,45 @@ fun SanctuaryViewModel.completeTimeBlockWithCheckIn(
         if (isCompleted) {
             val resolvedBlock = nextTasks.firstOrNull { it.id == blockId }
             val blockTitle = resolvedBlock?.title ?: "Time Block"
+            val reward = GamificationAndRewardEngine.evaluateAndApplyReward(
+                state = synced,
+                kind = RewardActionKind.TIME_BLOCK_CHECKIN,
+                rawXp = 20,
+                rawCoins = 3,
+                eventNodeId = blockId,
+                idempotencyKey = "tb_done_${blockId}_$today",
+                todayStr = today,
+                nowMs = nowMs
+            )
+            val withQuests = GamificationAndRewardEngine.recordQuestProgress(
+                state = reward.nextState,
+                questTypes = setOf("focus"),
+                amount = 1,
+                todayStr = today
+            )
+            val afterBack = if (resolvedBlock != null) {
+                CrossHubSynergyEngine.applyTimeBlockCompletedBackCascade(withQuests, resolvedBlock, today, nowMs).nextState
+            } else withQuests
             val wrapped = EcosystemCascadeAndUndoEngine.wrapExistingCascadeWithRipple(
                 state = s,
                 sourceHub = "focus",
                 actionTitle = "Check-In: $blockTitle",
-                summary = "Checked in '$blockTitle' ($outcome, +20 XP)",
+                summary = "Checked in '$blockTitle' ($outcome, ${GamificationAndRewardEngine.formatRewardSuffix(reward)})",
                 affectedHubs = listOf("focus", "time_blocking", "progression"),
-                xpDelta = 20,
-                coinsDelta = 3,
+                xpDelta = reward.xpAwarded,
+                coinsDelta = reward.coinsAwarded,
                 nowMs = nowMs,
                 todayStr = today
-            ) { _ ->
-                val baseDone = synced.copy(
-                    ev = synced.ev + EventRecord(t = nowMs, d = today, n = blockId, c = 1, x = 20),
-                    coins = synced.coins + 3
-                )
-                if (resolvedBlock != null) {
-                    CrossHubSynergyEngine.applyTimeBlockCompletedBackCascade(baseDone, resolvedBlock, today, nowMs).nextState
-                } else baseDone
-            }
+            ) { afterBack }
             recordUndoSnapshot(
                 EcosystemCascadeAndUndoEngine.capturePreRippleSnapshot(s, wrapped.ripple.id, nowMs)
             )
             showUndoableRippleToast(wrapped.ripple.summary, wrapped.ripple.id)
             wrapped.nextState
-        } else synced
+        } else {
+            showToast("Check-in recorded ($outcome)")
+            synced
+        }
     }
 }
 

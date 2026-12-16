@@ -84,6 +84,9 @@ export const TimeBlockingView: React.FC<{
   const [periodFilter, setPeriodFilter] = useState<'all' | 'morning' | 'afternoon' | 'evening'>('all');
   const [showFilters, setShowFilters] = useState(false);
   const [showSkySettings, setShowSkySettings] = useState(false);
+  const [showOpenTimeFinder, setShowOpenTimeFinder] = useState(false);
+  const [desiredSlotMins, setDesiredSlotMins] = useState(30);
+  const [expandedBlockId, setExpandedBlockId] = useState<string | null>(null);
 
   // Quick-add / slot dialog
   const [quickSlotOpen, setQuickSlotOpen] = useState(false);
@@ -228,18 +231,18 @@ export const TimeBlockingView: React.FC<{
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-[11px] text-[var(--text-2)]">
+            <p className="text-[11px] text-[var(--text-2)]">
             {mode === 'now'
-              ? 'One focal action inside your live sky window'
+              ? 'Now-first Practice Rail · One focal block at a time'
               : mode === 'plan'
-              ? 'Live Sky Horizon · Shape blocks around real energy'
-              : 'Honest Review · Planned vs actual execution'}
+              ? 'Flexible Day Rail · Horizon overview & open gaps'
+              : 'Honest Review Ledger · Planned vs. actual reality'}
           </p>
           <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => openSlotCreator('', liveBand.recommendedEnergy)}
-              className="inline-flex min-h-[34px] items-center gap-1 rounded-[var(--radius-ctrl)] bg-[var(--ember)] px-2.5 text-[11px] font-semibold text-[var(--on-ember)]"
+              className="inline-flex min-h-[38px] items-center gap-1 whitespace-nowrap rounded-[var(--radius-ctrl)] bg-[var(--ember)] px-3 text-xs font-semibold text-[var(--on-ember)]"
             >
               <Plus className="h-3.5 w-3.5" /> Add Block
             </button>
@@ -247,7 +250,7 @@ export const TimeBlockingView: React.FC<{
               type="button"
               onClick={() => setShowSkySettings((s) => !s)}
               aria-label="Sky horizon settings"
-              className={`flex h-[34px] w-[34px] items-center justify-center rounded-[var(--radius-ctrl)] border ${
+              className={`flex h-[38px] w-[38px] items-center justify-center rounded-[var(--radius-ctrl)] border ${
                 showSkySettings
                   ? 'border-[var(--ember)] bg-[var(--ember-soft)] text-[var(--ember-text)]'
                   : 'border-[var(--line)] bg-[var(--surface-sunken)] text-[var(--text-2)]'
@@ -453,12 +456,9 @@ export const TimeBlockingView: React.FC<{
             className="cairn-card space-y-3.5 border-[var(--line-strong)]"
           >
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="inline-block h-2.5 w-2.5 animate-pulse rounded-full bg-[var(--ember)]" />
-                <span className="font-mono-num text-[11px] font-bold uppercase tracking-wider text-[var(--ember-text)]">
-                  {liveBand.shortLabel} · {formatMinutes(nowMinutes)}
-                </span>
-              </div>
+              <span className="font-mono-num text-[11px] font-bold uppercase tracking-wider text-[var(--ember-text)]">
+                {liveBand.shortLabel} · {formatMinutes(nowMinutes)}
+              </span>
               <span className="rounded-md border border-[var(--line)] bg-[var(--surface)]/80 px-2 py-0.5 font-mono-num text-[10px] font-semibold text-[var(--text-2)]">
                 {liveBand.startTime}–{liveBand.endTime}
               </span>
@@ -670,11 +670,11 @@ export const TimeBlockingView: React.FC<{
       {/* ==================== MODE 2: PLAN (SKY STREAM | SOLAR DIAL | WEEK) ==================== */}
       {mode === 'plan' && (
         <div className="space-y-3">
-          {/* Canvas Style Switcher: Sky Stream | Solar Dial | Week */}
+          {/* Canvas Style Switcher: Horizon | Solar Dial | Week */}
           <div className="grid grid-cols-3 gap-1 rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface)] p-1">
             {(
               [
-                { id: 'sky_stream', label: 'Sky Stream' },
+                { id: 'sky_stream', label: 'Horizon' },
                 { id: 'solar_dial', label: 'Solar Dial' },
                 { id: 'week', label: 'Week Horizon' },
               ] as const
@@ -683,7 +683,7 @@ export const TimeBlockingView: React.FC<{
                 key={c.id}
                 type="button"
                 onClick={() => setCanvasMode(c.id)}
-                className={`min-h-[38px] rounded-[calc(var(--radius-ctrl)-3px)] text-xs font-semibold ${
+                className={`min-h-[40px] whitespace-nowrap rounded-[calc(var(--radius-ctrl)-3px)] text-xs font-semibold ${
                   canvasMode === c.id
                     ? 'bg-[var(--ember)] text-[var(--on-ember)]'
                     : 'text-[var(--text-2)]'
@@ -694,20 +694,16 @@ export const TimeBlockingView: React.FC<{
             ))}
           </div>
 
-          {/* CANVAS 1: OPTION B RESTRAINED HORIZON & PRIMARY AGENDA */}
+          {/* CANVAS 1: OPTION B HORIZON & PRIMARY AGENDA */}
           {canvasMode === 'sky_stream' && (
             <div className="space-y-3">
-              {/* Option B: Restrained Morning–Afternoon–Evening Horizon Indicator (Secondary Anchor) */}
-              <section className="cairn-card space-y-3 p-3">
-                {/* Status Sub-row */}
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="inline-block h-2 w-2 shrink-0 animate-pulse rounded-full bg-[var(--ember)]" />
-                    <p className="font-mono-num text-xs font-semibold text-[var(--ember-text)] truncate">
-                      Now {formatMinutes(nowMinutes)} · {liveBand.label}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
+              {/* Restrained Secondary Horizon Indicator (06:00–24:00 aligned to Morning / Afternoon / Evening) */}
+              <section className="cairn-card space-y-3 !p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="font-mono-num text-xs font-semibold text-[var(--ember-text)]">
+                    Now {formatMinutes(nowMinutes)} · {liveBand.shortLabel}
+                  </p>
+                  <div className="flex items-center gap-1.5">
                     <span className="rounded bg-[var(--ember-soft)] px-2 py-0.5 font-mono-num text-[11px] font-bold text-[var(--ember-text)]">
                       Fit {skyFitPct}%
                     </span>
@@ -719,75 +715,84 @@ export const TimeBlockingView: React.FC<{
                   </div>
                 </div>
 
-                {/* Continuous 24h Horizon Gradient Bar with Scheduled Density */}
-                <div className="relative h-7 w-full overflow-hidden rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-gradient-to-r from-[#111827] via-[#f59e0b]/40 via-[#06b6d4]/40 to-[#1e1b4b]">
-                  {/* Scheduled block density segments */}
+                {/* 06:00–24:00 Horizon Bar aligned to Morning (6-12), Afternoon (12-18), Evening (18-24) */}
+                <div
+                  style={{
+                    background: `linear-gradient(90deg, ${bandCssColor('dawn_wake')} 0%, ${bandCssColor('cortisol_peak')} 33%, ${bandCssColor('flow_band')} 55%, ${bandCssColor('thermal_dip')} 72%, ${bandCssColor('caffeine_cutoff')} 100%)`,
+                  }}
+                  className="relative h-6 w-full overflow-hidden rounded-[var(--radius-ctrl)] border border-[var(--line)]"
+                  aria-label="Morning afternoon evening energy horizon"
+                >
                   {timelineBlocks.map((blk) => {
-                    const s = parseTimeToMinutes(blk.scheduledTime);
+                    const s = Math.min(1440, Math.max(360, parseTimeToMinutes(blk.scheduledTime)));
                     const dur = blk.estimatedDurationMinutes;
-                    const leftPct = (s / 1440) * 100;
-                    const widthPct = Math.max(1.2, (dur / 1440) * 100);
+                    const leftPct = ((s - 360) / 1080) * 100;
+                    const widthPct = Math.max(1.4, (dur / 1080) * 100);
                     return (
                       <div
                         key={blk.id}
                         style={{
                           left: `${leftPct}%`,
-                          width: `${widthPct}%`,
+                          width: `${Math.min(100 - leftPct, widthPct)}%`,
                         }}
-                        className={`absolute top-1 bottom-1 rounded-[2px] transition-opacity ${
+                        className={`absolute top-1 bottom-1 rounded-[2px] ${
                           blk.completed
                             ? 'bg-[var(--ok)] opacity-60'
+                            : blk.category === 'rest' || blk.energy === 'calm'
+                            ? 'bg-[var(--ok)] opacity-80'
                             : blk.category === 'deep-work'
                             ? 'bg-[var(--ember)] opacity-90'
-                            : 'bg-[var(--text-2)] opacity-80'
+                            : 'bg-[var(--primary)] opacity-85'
                         }`}
-                        title={`${blk.title} (${blk.scheduledTime})`}
+                        title={`${blk.title} (${blk.scheduledTime}–${blk.plannedEndTime})`}
                       />
                     );
                   })}
 
-                  {/* Period boundary ticks at 06:00, 12:00, 18:00 */}
-                  <div className="absolute left-[25%] top-0 bottom-0 w-[1px] bg-white/20" title="06:00 Morning" />
-                  <div className="absolute left-[50%] top-0 bottom-0 w-[1px] bg-white/20" title="12:00 Afternoon" />
-                  <div className="absolute left-[75%] top-0 bottom-0 w-[1px] bg-white/20" title="18:00 Evening" />
+                  {/* Aligned dividers at 12:00 (33.3%) and 18:00 (66.7%) */}
+                  <div className="absolute left-[33.333%] top-0 bottom-0 w-[1px] bg-[var(--line-strong)]" />
+                  <div className="absolute left-[66.666%] top-0 bottom-0 w-[1px] bg-[var(--line-strong)]" />
 
-                  {/* Live NOW cursor if viewing today */}
-                  {selectedDate === today && (
+                  {selectedDate === today && nowMinutes >= 360 && (
                     <div
-                      style={{ left: `${(nowMinutes / 1440) * 100}%` }}
-                      className="absolute top-0 bottom-0 w-0.5 bg-[var(--ember)] shadow-[0_0_8px_var(--ember)]"
+                      style={{ left: `${Math.min(99, ((nowMinutes - 360) / 1080) * 100)}%` }}
+                      className="absolute top-0 bottom-0 w-0.5 bg-[var(--ember)]"
                     />
                   )}
                 </div>
 
-                {/* Restrained Period Chapter Filter Buttons */}
-                <div className="grid grid-cols-4 gap-1.5 pt-0.5">
+                {/* Aligned Morning / Afternoon / Evening Chapter Filters */}
+                <div className="grid grid-cols-4 gap-1.5">
                   {(
                     [
-                      { id: 'all', label: 'All Day', count: timelineBlocks.length },
                       {
                         id: 'morning',
                         label: 'Morning',
-                        count: timelineBlocks.filter((b) => {
+                        sub: `${timelineBlocks.filter((b) => {
                           const m = parseTimeToMinutes(b.scheduledTime);
                           return m >= 360 && m < 720;
-                        }).length,
+                        }).length} · 6–12`,
                       },
                       {
                         id: 'afternoon',
                         label: 'Afternoon',
-                        count: timelineBlocks.filter((b) => {
+                        sub: `${timelineBlocks.filter((b) => {
                           const m = parseTimeToMinutes(b.scheduledTime);
                           return m >= 720 && m < 1080;
-                        }).length,
+                        }).length} · 12–18`,
                       },
                       {
                         id: 'evening',
                         label: 'Evening',
-                        count: timelineBlocks.filter((b) => {
+                        sub: `${timelineBlocks.filter((b) => {
                           const m = parseTimeToMinutes(b.scheduledTime);
                           return m >= 1080 || m < 360;
-                        }).length,
+                        }).length} · 18–24`,
+                      },
+                      {
+                        id: 'all',
+                        label: 'All',
+                        sub: `${timelineBlocks.length} total`,
                       },
                     ] as const
                   ).map((btn) => {
@@ -797,18 +802,131 @@ export const TimeBlockingView: React.FC<{
                         key={btn.id}
                         type="button"
                         onClick={() => setPeriodFilter(btn.id)}
-                        className={`flex min-h-[44px] flex-col items-center justify-center rounded-[var(--radius-ctrl)] border p-1 text-center transition-colors ${
+                        className={`flex min-h-[46px] flex-col items-center justify-center rounded-[var(--radius-ctrl)] border px-1 py-1 text-center transition-colors ${
                           isSel
                             ? 'border-[var(--ember)] bg-[var(--ember-soft)] text-[var(--ember-text)]'
-                            : 'border-[var(--line)] bg-[var(--surface-sunken)] text-[var(--text-2)] hover:border-[var(--line-strong)]'
+                            : 'border-[var(--line)] bg-[var(--surface-sunken)] text-[var(--text-2)]'
                         }`}
                       >
                         <span className="text-[11px] font-bold">{btn.label}</span>
-                        <span className="font-mono-num text-[10px] opacity-80">{btn.count}</span>
+                        <span className="font-mono-num text-[10px] opacity-80">{btn.sub}</span>
                       </button>
                     );
                   })}
                 </div>
+
+                {/* Find Open Time Action Strip */}
+                {(() => {
+                  const upcomingGaps = gaps.filter(
+                    (g) => selectedDate !== today || parseTimeToMinutes(g.endTime) > nowMinutes
+                  );
+                  const matchingGaps = upcomingGaps.filter((g) => g.durationMinutes >= desiredSlotMins);
+                  return (
+                    <div className="space-y-2 border-t border-[var(--line)] pt-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setShowOpenTimeFinder((v) => !v)}
+                          className={`flex min-h-[42px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--radius-ctrl)] border px-3 text-xs font-semibold ${
+                            showOpenTimeFinder
+                              ? 'border-[var(--ember)] bg-[var(--ember-soft)] text-[var(--ember-text)]'
+                              : 'border-[var(--line-strong)] bg-[var(--surface-sunken)] text-[var(--text)]'
+                          }`}
+                        >
+                          <Clock className="h-3.5 w-3.5 text-[var(--ember-text)]" />
+                          {showOpenTimeFinder ? 'Hide Open Time' : `Find Open Time (${upcomingGaps.length})`}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openSlotCreator('09:00', liveBand.recommendedEnergy)}
+                          className="flex min-h-[42px] items-center justify-center gap-1 whitespace-nowrap rounded-[var(--radius-ctrl)] bg-[var(--ember)] px-3.5 text-xs font-semibold text-[var(--on-ember)]"
+                        >
+                          <Plus className="h-3.5 w-3.5" /> Add Block
+                        </button>
+                      </div>
+
+                      {showOpenTimeFinder && (
+                        <div className="cairn-sunken space-y-2.5 border-[var(--ember)]/40 p-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-2)]">
+                              Open Gaps ({matchingGaps.length} match {desiredSlotMins}m+)
+                            </span>
+                            <div className="flex items-center gap-1">
+                              {[15, 30, 45, 60, 90].map((m) => (
+                                <button
+                                  key={m}
+                                  type="button"
+                                  onClick={() => setDesiredSlotMins(m)}
+                                  className={`min-h-[30px] rounded border px-2 font-mono-num text-[10px] font-semibold ${
+                                    desiredSlotMins === m
+                                      ? 'border-[var(--ember)] bg-[var(--ember-soft)] text-[var(--ember-text)]'
+                                      : 'border-[var(--line)] bg-[var(--surface)] text-[var(--text-2)]'
+                                  }`}
+                                >
+                                  {m}m
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+
+                          {matchingGaps.length === 0 ? (
+                            <p className="text-xs text-[var(--text-2)]">
+                              No {desiredSlotMins}m open gaps left today. Try 15m or add an item to the flexible pool.
+                            </p>
+                          ) : (
+                            <div className="space-y-1.5">
+                              {matchingGaps.slice(0, 5).map((gap) => (
+                                <div
+                                  key={`${gap.startTime}-${gap.endTime}`}
+                                  className="flex items-center justify-between gap-2 rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface)] px-2.5 py-2"
+                                >
+                                  <div className="min-w-0">
+                                    <p className="font-mono-num text-xs font-semibold text-[var(--text)]">
+                                      {gap.startTime}–{gap.endTime} ({gap.durationMinutes}m open)
+                                    </p>
+                                  </div>
+                                  <div className="flex shrink-0 items-center gap-1.5">
+                                    {poolBlocks[0] && (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          const targetPool = poolBlocks[0];
+                                          updateBlock(targetPool.id, {
+                                            date: selectedDate,
+                                            inTimeline: true,
+                                            scheduledTime: gap.startTime,
+                                            plannedEndTime: calculateEndTime(
+                                              gap.startTime,
+                                              Math.min(gap.durationMinutes, targetPool.estimatedDurationMinutes)
+                                            ),
+                                          });
+                                          showToast(`Placed '${targetPool.title}' at ${gap.startTime}`);
+                                        }}
+                                        className="min-h-[34px] whitespace-nowrap rounded border border-[var(--line-strong)] bg-[var(--surface-sunken)] px-2 text-[11px] font-semibold text-[var(--text)]"
+                                      >
+                                        Place Pool
+                                      </button>
+                                    )}
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setNewDuration(Math.min(gap.durationMinutes, desiredSlotMins));
+                                        openSlotCreator(gap.startTime, liveBand.recommendedEnergy);
+                                      }}
+                                      className="min-h-[34px] whitespace-nowrap rounded bg-[var(--ember)] px-2.5 text-[11px] font-semibold text-[var(--on-ember)]"
+                                    >
+                                      + Block
+                                    </button>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
               </section>
 
               {/* Primary Scrollable Agenda */}
@@ -826,9 +944,9 @@ export const TimeBlockingView: React.FC<{
                   </div>
                 ) : (
                   [
-                    { id: 'morning', label: 'Morning Horizon', startMin: 360, endMin: 720, defaultSlot: '09:00' },
-                    { id: 'afternoon', label: 'Afternoon Horizon', startMin: 720, endMin: 1080, defaultSlot: '14:00' },
-                    { id: 'evening', label: 'Evening & Night', startMin: 1080, endMin: 1440, defaultSlot: '19:00' },
+                    { id: 'morning', label: 'Morning', startMin: 360, endMin: 720, defaultSlot: '09:00' },
+                    { id: 'afternoon', label: 'Afternoon', startMin: 720, endMin: 1080, defaultSlot: '14:00' },
+                    { id: 'evening', label: 'Evening', startMin: 1080, endMin: 1440, defaultSlot: '19:00' },
                   ]
                     .filter((p) => periodFilter === 'all' || periodFilter === p.id)
                     .map((period) => {
@@ -841,13 +959,13 @@ export const TimeBlockingView: React.FC<{
                       return (
                         <div key={period.id} className="space-y-2">
                           <div className="flex items-center justify-between px-1">
-                            <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--ember-text)]">
-                              {period.label} · {periodBlocks.length} ({formatMinutes(periodMins)})
+                            <span className="font-mono-num text-[10px] font-bold uppercase tracking-wider text-[var(--ember-text)]">
+                              {period.label} · {periodBlocks.length} ({periodMins}m)
                             </span>
                             <button
                               type="button"
                               onClick={() => openSlotCreator(period.defaultSlot, 'deep')}
-                              className="text-[10px] font-semibold text-[var(--ember-text)]"
+                              className="whitespace-nowrap text-[10px] font-semibold text-[var(--ember-text)]"
                             >
                               + Place at {period.defaultSlot}
                             </button>
@@ -855,11 +973,11 @@ export const TimeBlockingView: React.FC<{
 
                           {periodBlocks.length === 0 ? (
                             <div className="flex min-h-[44px] items-center justify-between rounded-[var(--radius-ctrl)] border border-dashed border-[var(--line)] bg-[var(--surface-sunken)] px-3 py-2 text-xs text-[var(--text-3)]">
-                              <span>Open horizon · No blocks scheduled</span>
+                              <span>Open {period.label.toLowerCase()} window</span>
                               <button
                                 type="button"
                                 onClick={() => openSlotCreator(period.defaultSlot, 'deep')}
-                                className="text-[11px] font-semibold text-[var(--ember-text)]"
+                                className="whitespace-nowrap text-[11px] font-semibold text-[var(--ember-text)]"
                               >
                                 + Schedule
                               </button>
@@ -873,33 +991,37 @@ export const TimeBlockingView: React.FC<{
                                   ? parseTimeToMinutes(prevBlk.scheduledTime) + prevBlk.estimatedDurationMinutes
                                   : null;
                                 const hasBufferGap = prevEndM !== null && startM - prevEndM >= 15;
+                                const isRecoveryBlock = blk.category === 'rest' || blk.energy === 'calm';
+                                const isExpanded = expandedBlockId === blk.id;
+                                const isActiveTimerHere = state.activeTimer?.blockId === blk.id;
+                                const isPausedTimerHere = isActiveTimerHere && state.activeTimer?.phase === 'paused';
 
                                 return (
                                   <React.Fragment key={blk.id}>
-                                    {/* Auto-cushion transition buffer */}
                                     {hasBufferGap && (
                                       <div className="flex items-center justify-between rounded-md border border-[var(--line)] bg-[var(--surface-sunken)] px-2.5 py-1.5 text-[11px] text-[var(--text-2)]">
-                                        <span className="flex items-center gap-1.5">
+                                        <span className="flex items-center gap-1.5 font-mono-num">
                                           <Shield className="h-3 w-3 text-[var(--ok)]" />
-                                          {formatMinutes(prevEndM!)}–{formatMinutes(startM)} · Transition cushion ({startM - prevEndM!}m)
+                                          {formatMinutes(prevEndM!)}–{formatMinutes(startM)} · Buffer cushion ({startM - prevEndM!}m)
                                         </span>
                                         <button
                                           type="button"
                                           onClick={() => openSlotCreator(formatMinutes(prevEndM!), 'calm')}
-                                          className="text-[10px] font-semibold text-[var(--ember-text)]"
+                                          className="whitespace-nowrap text-[10px] font-semibold text-[var(--ember-text)]"
                                         >
                                           + Fill
                                         </button>
                                       </div>
                                     )}
 
-                                    {/* Block Card */}
                                     <div
-                                      className={`rounded-[var(--radius-ctrl)] border bg-[var(--surface)] p-2.5 shadow-2xs ${
+                                      className={`rounded-[var(--radius-ctrl)] border bg-[var(--surface)] p-2.5 ${
                                         blk.completed
                                           ? 'border-[var(--ok)]/40 opacity-75'
-                                          : blk.status === 'inProgress'
+                                          : isActiveTimerHere
                                           ? 'border-[var(--ember)]'
+                                          : isRecoveryBlock
+                                          ? 'border-[var(--ok)]/45'
                                           : 'border-[var(--line-strong)]'
                                       }`}
                                     >
@@ -907,7 +1029,7 @@ export const TimeBlockingView: React.FC<{
                                         <button
                                           type="button"
                                           onClick={() => toggleBlockComplete(blk.id)}
-                                          className="flex min-w-0 flex-1 items-start gap-2 text-left"
+                                          className="flex min-w-0 flex-1 items-start gap-2.5 text-left"
                                         >
                                           <span
                                             className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${
@@ -921,19 +1043,15 @@ export const TimeBlockingView: React.FC<{
                                           <div className="min-w-0">
                                             <p
                                               className={`text-xs font-semibold ${
-                                                blk.completed ? 'line-through text-[var(--text-3)]' : 'text-[var(--text)]'
+                                                blk.completed ? 'text-[var(--text-3)] line-through' : 'text-[var(--text)]'
                                               }`}
                                             >
                                               {blk.title}
                                             </p>
-                                            <div className="mt-0.5 flex flex-wrap items-center gap-1.5 font-mono-num text-[10px] text-[var(--text-2)]">
-                                              <span>
-                                                {blk.scheduledTime}–{blk.plannedEndTime} ({blk.estimatedDurationMinutes}m)
-                                              </span>
-                                              <span className="rounded bg-[var(--surface-sunken)] px-1.5 py-0.2 font-semibold text-[var(--text-2)]">
-                                                {blk.energy}
-                                              </span>
-                                            </div>
+                                            <p className="mt-0.5 font-mono-num text-[10px] text-[var(--text-2)]">
+                                              {blk.scheduledTime}–{blk.plannedEndTime} · {blk.estimatedDurationMinutes}m · {blk.scopeVariant}
+                                              {blk.bufferMinutes && blk.bufferMinutes > 0 ? ` · +${blk.bufferMinutes}m cushion` : ''}
+                                            </p>
                                           </div>
                                         </button>
 
@@ -941,55 +1059,96 @@ export const TimeBlockingView: React.FC<{
                                           {!blk.completed && (
                                             <button
                                               type="button"
-                                              onClick={() => startFocusTimer(blk.id)}
-                                              aria-label="Start focus timer"
-                                              className="flex h-8 w-8 items-center justify-center rounded-md bg-[var(--ember-soft)] text-[var(--ember-text)]"
+                                              onClick={() => {
+                                                if (isActiveTimerHere) pauseResumeFocusTimer();
+                                                else startFocusTimer(blk.id);
+                                              }}
+                                              aria-label={isActiveTimerHere && !isPausedTimerHere ? 'Pause block' : 'Start block'}
+                                              className="flex h-9 w-9 items-center justify-center rounded-md bg-[var(--ember-soft)] text-[var(--ember-text)]"
                                             >
-                                              <Play className="h-3.5 w-3.5" />
+                                              {isActiveTimerHere && !isPausedTimerHere ? (
+                                                <Pause className="h-3.5 w-3.5" />
+                                              ) : (
+                                                <Play className="h-3.5 w-3.5" />
+                                              )}
                                             </button>
                                           )}
                                           <button
                                             type="button"
-                                            onClick={() => deleteBlock(blk.id)}
-                                            aria-label="Remove block"
-                                            className="flex h-8 w-8 items-center justify-center rounded-md text-[var(--text-3)] hover:text-[var(--danger)]"
+                                            onClick={() => setExpandedBlockId(isExpanded ? null : blk.id)}
+                                            aria-label="Adjust block options"
+                                            className={`flex h-9 items-center gap-1 rounded-md border px-2 text-[11px] font-semibold ${
+                                              isExpanded
+                                                ? 'border-[var(--ember)] bg-[var(--ember-soft)] text-[var(--ember-text)]'
+                                                : 'border-[var(--line)] bg-[var(--surface-sunken)] text-[var(--text-2)]'
+                                            }`}
                                           >
-                                            <Trash2 className="h-3.5 w-3.5" />
+                                            Adjust
                                           </button>
                                         </div>
                                       </div>
 
-                                      {/* Inline tactile resize & cushion bar */}
-                                      <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 border-t border-[var(--line)] pt-1.5 text-[10px]">
-                                        <div className="flex items-center gap-1">
-                                          <button
-                                            type="button"
-                                            onClick={() => nudgeMinutes(blk, -15)}
-                                            className="rounded border border-[var(--line)] bg-[var(--surface-sunken)] px-1.5 py-0.5 font-mono-num font-semibold"
-                                          >
-                                            -15m
-                                          </button>
-                                          <button
-                                            type="button"
-                                            onClick={() => nudgeMinutes(blk, 15)}
-                                            className="rounded border border-[var(--line)] bg-[var(--surface-sunken)] px-1.5 py-0.5 font-mono-num font-semibold"
-                                          >
-                                            +15m
-                                          </button>
-                                          <button
-                                            type="button"
-                                            onClick={() => autoSlotBlock(blk.id, selectedDate)}
-                                            className="rounded bg-[var(--ember-soft)] px-1.5 py-0.5 font-semibold text-[var(--ember-text)]"
-                                          >
-                                            Fit to Sky
-                                          </button>
+                                      {/* Progressive disclosure adjust drawer */}
+                                      {isExpanded && (
+                                        <div className="mt-2.5 space-y-2 border-t border-[var(--line)] pt-2">
+                                          <div className="flex flex-wrap items-center gap-1.5">
+                                            <button
+                                              type="button"
+                                              onClick={() => nudgeMinutes(blk, -15)}
+                                              className="min-h-[34px] rounded border border-[var(--line)] bg-[var(--surface-sunken)] px-2 font-mono-num text-[11px] font-semibold"
+                                            >
+                                              -15m
+                                            </button>
+                                            <button
+                                              type="button"
+                                              onClick={() => nudgeMinutes(blk, 15)}
+                                              className="min-h-[34px] rounded border border-[var(--line)] bg-[var(--surface-sunken)] px-2 font-mono-num text-[11px] font-semibold"
+                                            >
+                                              +15m
+                                            </button>
+                                            {blk.estimatedDurationMinutes >= 30 && (
+                                              <button
+                                                type="button"
+                                                onClick={() => splitBlock(blk.id)}
+                                                className="min-h-[34px] rounded border border-[var(--line)] bg-[var(--surface-sunken)] px-2 text-[11px] font-semibold"
+                                              >
+                                                Split
+                                              </button>
+                                            )}
+                                            <button
+                                              type="button"
+                                              onClick={() => autoSlotBlock(blk.id, selectedDate)}
+                                              className="min-h-[34px] rounded border border-[var(--ember)]/40 bg-[var(--ember-soft)] px-2 text-[11px] font-semibold text-[var(--ember-text)]"
+                                            >
+                                              Fit to Sky
+                                            </button>
+                                            <button
+                                              type="button"
+                                              onClick={() => deleteBlock(blk.id)}
+                                              aria-label="Remove block"
+                                              className="ml-auto flex h-[34px] w-[34px] items-center justify-center rounded border border-[var(--line)] text-[var(--danger)]"
+                                            >
+                                              <Trash2 className="h-3.5 w-3.5" />
+                                            </button>
+                                          </div>
+                                          <div className="grid grid-cols-3 gap-1.5">
+                                            {(['minimum', 'standard', 'stretch'] as BlockScopeVariant[]).map((sc) => (
+                                              <button
+                                                key={sc}
+                                                type="button"
+                                                onClick={() => switchBlockScope(blk.id, sc)}
+                                                className={`min-h-[32px] rounded border text-[11px] font-semibold capitalize ${
+                                                  blk.scopeVariant === sc
+                                                    ? 'border-[var(--ember)] bg-[var(--ember-soft)] text-[var(--ember-text)]'
+                                                    : 'border-[var(--line)] bg-[var(--surface-sunken)] text-[var(--text-2)]'
+                                                }`}
+                                              >
+                                                {sc}
+                                              </button>
+                                            ))}
+                                          </div>
                                         </div>
-                                        {blk.bufferMinutes && blk.bufferMinutes > 0 && (
-                                          <span className="inline-flex items-center gap-1 font-mono-num text-[var(--ok)]">
-                                            <Shield className="h-2.5 w-2.5" /> +{blk.bufferMinutes}m cushion
-                                          </span>
-                                        )}
-                                      </div>
+                                      )}
                                     </div>
                                   </React.Fragment>
                                 );
@@ -1000,33 +1159,6 @@ export const TimeBlockingView: React.FC<{
                       );
                     })
                 )}
-
-                {/* Quick Actions Footer */}
-                <div className="flex items-center gap-2 pt-1 border-t border-[var(--line)]">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const firstGap = gaps[0];
-                      if (firstGap) {
-                        openSlotCreator(firstGap.startTime, 'deep');
-                      } else {
-                        openSlotCreator('10:00', 'deep');
-                      }
-                    }}
-                    className="flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface-sunken)] text-xs font-semibold text-[var(--text)]"
-                  >
-                    <Clock className="h-3.5 w-3.5 text-[var(--ember-text)]" />
-                    Find Open Time
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => openSlotCreator('09:00', 'deep')}
-                    className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-[var(--radius-ctrl)] bg-[var(--ember)] px-4 text-xs font-semibold text-[var(--on-ember)]"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    Add Block
-                  </button>
-                </div>
               </section>
             </div>
           )}

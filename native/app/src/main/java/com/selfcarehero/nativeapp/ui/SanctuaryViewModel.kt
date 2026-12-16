@@ -47,6 +47,7 @@ import com.selfcarehero.nativeapp.domain.FeynmanPromptModeId
 import com.selfcarehero.nativeapp.domain.FeynmanReviewChoice
 import com.selfcarehero.nativeapp.domain.FrictionLogEntry
 import com.selfcarehero.nativeapp.domain.FutureHorizonPlan
+import com.selfcarehero.nativeapp.domain.GamificationAndRewardEngine
 import com.selfcarehero.nativeapp.domain.JournalCompanionStoreSnapshot
 import com.selfcarehero.nativeapp.domain.JournalDraftSnapshot
 import com.selfcarehero.nativeapp.domain.JournalEntityLink
@@ -74,6 +75,7 @@ import com.selfcarehero.nativeapp.domain.RecallAttempt
 import com.selfcarehero.nativeapp.domain.RecallCaptureCategoryId
 import com.selfcarehero.nativeapp.domain.RelationshipEngine
 import com.selfcarehero.nativeapp.domain.ReviewPeriodSummary
+import com.selfcarehero.nativeapp.domain.RewardActionKind
 import com.selfcarehero.nativeapp.domain.RoutineFlow
 import com.selfcarehero.nativeapp.domain.SM2ReviewInput
 import android.provider.Settings
@@ -341,6 +343,9 @@ class SanctuaryViewModel(
     private val _showBackupHub = MutableStateFlow(false)
     val showBackupHub: StateFlow<Boolean> = _showBackupHub.asStateFlow()
 
+    private val _showRewardStore = MutableStateFlow(false)
+    val showRewardStore: StateFlow<Boolean> = _showRewardStore.asStateFlow()
+
     data class ActiveRippleToastState(
         val message: String,
         val rippleId: String,
@@ -422,6 +427,9 @@ class SanctuaryViewModel(
 
     private val _preImportRestorePointMs = MutableStateFlow<Long?>(null)
     val preImportRestorePointMs: StateFlow<Long?> = _preImportRestorePointMs.asStateFlow()
+
+    internal val _pendingCreateTimeBlockSlot = MutableStateFlow<String?>(null)
+    val pendingCreateTimeBlockSlot: StateFlow<String?> = _pendingCreateTimeBlockSlot.asStateFlow()
 
     internal val stateMutationMutex = Mutex()
 
@@ -676,6 +684,21 @@ class SanctuaryViewModel(
                     )
                     changed = true
                 }
+                val withStore = GamificationAndRewardEngine.ensureStarterCatalogIfEmpty(updated)
+                if (withStore != updated) {
+                    updated = withStore
+                    changed = true
+                }
+                val withQuests = GamificationAndRewardEngine.ensureWeeklyQuestsForCurrentWeek(updated, today)
+                if (withQuests != updated) {
+                    updated = withQuests
+                    changed = true
+                }
+                val withContracts = GamificationAndRewardEngine.evaluateHabitContracts(updated, today)
+                if (withContracts != updated) {
+                    updated = withContracts
+                    changed = true
+                }
                 val activeTimer = updated.activeTimeBlockTimer
                 if (activeTimer != null && activeTimer.phase != "ended") {
                     val recovered = TimeBlockTimerEngine.recoverSessionAfterRestart(
@@ -818,6 +841,7 @@ class SanctuaryViewModel(
     fun setBreathPacerOpen(open: Boolean) { _showBreathPacer.value = open }
     fun setCopilotOpen(open: Boolean) { _showCopilot.value = open }
     fun setBackupHubOpen(open: Boolean) { _showBackupHub.value = open }
+    fun setRewardStoreOpen(open: Boolean) { _showRewardStore.value = open }
 
     internal var timerMonotonicSessionId: String? = null
     internal var timerMonotonicPhase: String? = null
@@ -947,8 +971,8 @@ class SanctuaryViewModel(
         updateState { s ->
             val next = XpAndStreakEngine.useRestDayToken(s, today)
             if (next != null) {
-                showToast("🛡️ Rest-Day Shield applied! Streak preserved.")
-                next
+                showToast("🛡️ Rest-Day Shield applied! Streak & contracts protected today.")
+                GamificationAndRewardEngine.evaluateHabitContracts(next, today)
             } else {
                 showToast("No Rest-Day Shield tokens left — earn or buy one in Rewards!")
                 s
@@ -957,15 +981,22 @@ class SanctuaryViewModel(
     }
 
     fun claimComebackBonus() {
-        val cb = appState.value.comebackBonus ?: return
         val today = DateTimeUtils.todayStr()
         val now = System.currentTimeMillis()
-        updateState(toast = "🌟 Claimed +${cb.bonusXp} XP & +${cb.bonusCoins} 🪙!") { s ->
-            s.copy(
-                ev = s.ev + EventRecord(t = now, d = today, n = "comeback_bonus", c = 1, x = cb.bonusXp),
-                coins = s.coins + cb.bonusCoins,
-                comebackBonus = cb.copy(pending = false)
+        updateState { s ->
+            val cb = s.comebackBonus?.takeIf { it.pending } ?: return@updateState s
+            val reward = GamificationAndRewardEngine.evaluateAndApplyReward(
+                state = s.copy(comebackBonus = cb.copy(pending = false)),
+                kind = RewardActionKind.COMEBACK_BONUS,
+                rawXp = cb.bonusXp,
+                rawCoins = cb.bonusCoins,
+                eventNodeId = "comeback_bonus",
+                idempotencyKey = "comeback_$today",
+                todayStr = today,
+                nowMs = now
             )
+            showToast("🌟 Welcome back ${GamificationAndRewardEngine.formatRewardSuffix(reward)}")
+            reward.nextState
         }
     }
 
@@ -1267,11 +1298,26 @@ class SanctuaryViewModel(
     fun completeRoutine(routine: RoutineFlow) {
         val today = DateTimeUtils.todayStr()
         val now = System.currentTimeMillis()
-        updateState(toast = "✨ Completed '${routine.name}' (+30 XP, +5 🪙)!") { s ->
-            s.copy(
-                ev = s.ev + EventRecord(t = now, d = today, n = "routine_${routine.id}", c = 1, x = 30),
-                coins = s.coins + 5
+        updateState { s ->
+            val spec = GamificationAndRewardEngine.baseRewardFor(RewardActionKind.ROUTINE_COMPLETE)
+            val reward = GamificationAndRewardEngine.evaluateAndApplyReward(
+                state = s,
+                kind = RewardActionKind.ROUTINE_COMPLETE,
+                rawXp = spec.baseXp,
+                rawCoins = spec.baseCoins,
+                eventNodeId = "routine_${routine.id}",
+                idempotencyKey = "routine_${routine.id}_$today",
+                todayStr = today,
+                nowMs = now
             )
+            val withQuest = GamificationAndRewardEngine.recordQuestProgress(
+                state = reward.nextState,
+                questTypes = setOf("consistency"),
+                amount = 1,
+                todayStr = today
+            )
+            showToast("✨ Completed '${routine.name}' ${GamificationAndRewardEngine.formatRewardSuffix(reward)}")
+            withQuest
         }
     }
 
@@ -1296,43 +1342,54 @@ class SanctuaryViewModel(
     fun reviewLearnedItem(itemId: String, grade: Int) {
         val now = System.currentTimeMillis()
         val today = DateTimeUtils.todayStr()
-        updateStateWithRipple(toastOverride = "SM-2 review saved (+15 XP)", nowMs = now) { s ->
+        updateStateWithRipple(nowMs = now) { s ->
             val targetTitle = s.learnedItems.orEmpty().firstOrNull { it.id == itemId }?.title ?: "Knowledge Card"
+            val updated = s.learnedItems.orEmpty().map { item ->
+                if (item.id == itemId) {
+                    val out = SpacedRepetitionEngine.calculateSM2(
+                        SM2ReviewInput(grade, item.repetitions, item.easeFactor, item.intervalDays)
+                    )
+                    item.copy(
+                        repetitions = out.repetitions,
+                        easeFactor = out.easeFactor,
+                        intervalDays = out.intervalDays,
+                        nextReviewDate = out.nextReviewDate,
+                        masteryLevel = out.masteryLevel,
+                        lastReviewedAt = now,
+                        lastReviewedDate = today,
+                        reviewCount = (item.reviewCount ?: 0) + 1,
+                        updatedAt = now
+                    )
+                } else item
+            }
+            val reward = GamificationAndRewardEngine.evaluateAndApplyReward(
+                state = s.copy(learnedItems = updated),
+                kind = RewardActionKind.RECALL_REVIEW,
+                rawXp = 15,
+                rawCoins = 2,
+                eventNodeId = "sm2_$itemId",
+                idempotencyKey = "sm2_${itemId}_$today",
+                todayStr = today,
+                nowMs = now
+            )
+            val withQuests = GamificationAndRewardEngine.recordQuestProgress(
+                state = reward.nextState,
+                questTypes = setOf("reflect"),
+                amount = 1,
+                todayStr = today
+            )
+            val suffix = GamificationAndRewardEngine.formatRewardSuffix(reward)
             EcosystemCascadeAndUndoEngine.wrapExistingCascadeWithRipple(
                 state = s,
                 sourceHub = "recall",
                 actionTitle = "Recall: $targetTitle",
-                summary = "SM-2 reviewed '$targetTitle' (grade $grade/5, +15 XP)",
+                summary = "SM-2 reviewed '$targetTitle' (grade $grade/5, $suffix)",
                 affectedHubs = listOf("recall", "progression"),
-                xpDelta = 15,
-                coinsDelta = 2,
+                xpDelta = reward.xpAwarded,
+                coinsDelta = reward.coinsAwarded,
                 nowMs = now,
                 todayStr = today
-            ) { base ->
-                val updated = base.learnedItems.orEmpty().map { item ->
-                    if (item.id == itemId) {
-                        val out = SpacedRepetitionEngine.calculateSM2(
-                            SM2ReviewInput(grade, item.repetitions, item.easeFactor, item.intervalDays)
-                        )
-                        item.copy(
-                            repetitions = out.repetitions,
-                            easeFactor = out.easeFactor,
-                            intervalDays = out.intervalDays,
-                            nextReviewDate = out.nextReviewDate,
-                            masteryLevel = out.masteryLevel,
-                            lastReviewedAt = now,
-                            lastReviewedDate = today,
-                            reviewCount = (item.reviewCount ?: 0) + 1,
-                            updatedAt = now
-                        )
-                    } else item
-                }
-                base.copy(
-                    learnedItems = updated,
-                    ev = base.ev + EventRecord(t = now, d = today, n = "sm2_$itemId", c = 1, x = 15),
-                    coins = base.coins + 2
-                )
-            }
+            ) { withQuests }
         }
     }
 
@@ -1387,15 +1444,19 @@ class SanctuaryViewModel(
             todayStr = today,
             nowMs = now
         )
-        updateState(
-            rescheduleAlarms = false,
-            toast = "Captured '${newItem.title}' for recall (+10 XP)"
-        ) { s ->
-            s.copy(
-                learnedItems = listOf(newItem) + s.learnedItems.orEmpty(),
-                ev = s.ev + EventRecord(t = now, d = today, n = "feynman_capture_${newItem.id}", c = 1, x = 10),
-                coins = s.coins + 2
+        updateState(rescheduleAlarms = false) { s ->
+            val reward = GamificationAndRewardEngine.evaluateAndApplyReward(
+                state = s.copy(learnedItems = listOf(newItem) + s.learnedItems.orEmpty()),
+                kind = RewardActionKind.FEYNMAN_CAPTURE,
+                rawXp = 10,
+                rawCoins = 2,
+                eventNodeId = "feynman_capture_${newItem.id}",
+                idempotencyKey = "feynman_cap_${newItem.id}",
+                todayStr = today,
+                nowMs = now
             )
+            showToast("Captured '${newItem.title}' for recall ${GamificationAndRewardEngine.formatRewardSuffix(reward)}")
+            reward.nextState
         }
         return newItem.id
     }
@@ -1455,41 +1516,40 @@ class SanctuaryViewModel(
         if (topic.source == "custom") return
         val today = DateTimeUtils.todayStr()
         val now = System.currentTimeMillis()
-        updateStateWithRipple(
-            rescheduleAlarms = false,
-            toastOverride = "💎 Marked '${topic.title}' as Mastered (+15 XP)",
-            nowMs = now
-        ) { s ->
+        updateStateWithRipple(rescheduleAlarms = false, nowMs = now) { s ->
+            val nextLearned = if (topic.source == "learnedItems") {
+                s.learnedItems.orEmpty().map { li ->
+                    if (li.id == topic.id) FeynmanEngine.buildMasteredLearnedItem(li, today, now) else li
+                }
+            } else s.learnedItems
+
+            val nextLearnStack = if (topic.source == "learnStack") {
+                s.learnStack.map { li ->
+                    if (li.id == topic.id) FeynmanEngine.buildMasteredLearnItem(li, today, now) else li
+                }
+            } else s.learnStack
+
+            val reward = GamificationAndRewardEngine.evaluateAndApplyReward(
+                state = s.copy(learnedItems = nextLearned, learnStack = nextLearnStack),
+                kind = RewardActionKind.FEYNMAN_MASTERY,
+                rawXp = 15,
+                rawCoins = 2,
+                eventNodeId = "feynman_mastered_${topic.id}",
+                idempotencyKey = "feynman_master_${topic.id}_$today",
+                todayStr = today,
+                nowMs = now
+            )
             EcosystemCascadeAndUndoEngine.wrapExistingCascadeWithRipple(
                 state = s,
                 sourceHub = "recall",
                 actionTitle = "Mastered: ${topic.title}",
-                summary = "Marked '${topic.title}' as Mastered (+15 XP)",
+                summary = "💎 Marked '${topic.title}' as Mastered ${GamificationAndRewardEngine.formatRewardSuffix(reward)}",
                 affectedHubs = listOf("recall", "progression"),
-                xpDelta = 15,
-                coinsDelta = 2,
+                xpDelta = reward.xpAwarded,
+                coinsDelta = reward.coinsAwarded,
                 nowMs = now,
                 todayStr = today
-            ) { base ->
-                val nextLearned = if (topic.source == "learnedItems") {
-                    base.learnedItems.orEmpty().map { li ->
-                        if (li.id == topic.id) FeynmanEngine.buildMasteredLearnedItem(li, today, now) else li
-                    }
-                } else base.learnedItems
-
-                val nextLearnStack = if (topic.source == "learnStack") {
-                    base.learnStack.map { li ->
-                        if (li.id == topic.id) FeynmanEngine.buildMasteredLearnItem(li, today, now) else li
-                    }
-                } else base.learnStack
-
-                base.copy(
-                    learnedItems = nextLearned,
-                    learnStack = nextLearnStack,
-                    ev = base.ev + EventRecord(t = now, d = today, n = "feynman_mastered_${topic.id}", c = 1, x = 15),
-                    coins = base.coins + 2
-                )
-            }
+            ) { reward.nextState }
         }
     }
 
@@ -1520,63 +1580,71 @@ class SanctuaryViewModel(
             createdAt = java.time.Instant.ofEpochMilli(now).toString(),
             nextReviewDate = schedule.nextReviewDate
         )
-        updateStateWithRipple(
-            rescheduleAlarms = false,
-            toastOverride = "🧠 Recall saved • Next review: ${schedule.label} (+20 XP)",
-            nowMs = now
-        ) { s ->
+        updateStateWithRipple(rescheduleAlarms = false, nowMs = now) { s ->
+            val updatedLearned = if (topic.source == "learnedItems") {
+                s.learnedItems.orEmpty().map { li ->
+                    if (li.id == topic.id) {
+                        FeynmanEngine.computeUpdatedLearnedItemFromRecall(
+                            item = li,
+                            difficulty = effectiveDifficulty,
+                            reviewChoice = reviewChoice,
+                            nextReviewDate = schedule.nextReviewDate,
+                            intervalDays = schedule.intervalDays,
+                            todayStr = today,
+                            nowMs = now
+                        )
+                    } else li
+                }
+            } else s.learnedItems
+
+            val updatedLearnStack = if (topic.source == "learnStack") {
+                s.learnStack.map { li ->
+                    if (li.id == topic.id) {
+                        FeynmanEngine.computeUpdatedLearnStackFromRecall(
+                            item = li,
+                            userAnswer = cleanAnswer,
+                            missingPieceNote = missingPieceNote,
+                            difficulty = effectiveDifficulty,
+                            reviewChoice = reviewChoice,
+                            nextReviewDate = schedule.nextReviewDate,
+                            todayStr = today,
+                            nowMs = now
+                        )
+                    } else li
+                }
+            } else s.learnStack
+
+            val reward = GamificationAndRewardEngine.evaluateAndApplyReward(
+                state = s.copy(
+                    learnedItems = updatedLearned,
+                    learnStack = updatedLearnStack,
+                    recallAttempts = (listOf(attempt) + s.recallAttempts.orEmpty()).take(120)
+                ),
+                kind = RewardActionKind.RECALL_REVIEW,
+                rawXp = 20,
+                rawCoins = 3,
+                eventNodeId = "feynman_${topic.id}",
+                idempotencyKey = "feynman_recall_${topic.id}_$today",
+                todayStr = today,
+                nowMs = now
+            )
+            val withQuests = GamificationAndRewardEngine.recordQuestProgress(
+                state = reward.nextState,
+                questTypes = setOf("reflect"),
+                amount = 1,
+                todayStr = today
+            )
             EcosystemCascadeAndUndoEngine.wrapExistingCascadeWithRipple(
                 state = s,
                 sourceHub = "recall",
                 actionTitle = "Recall: ${topic.title}",
-                summary = "Feynman recall on '${topic.title}' (next: ${schedule.label}, +20 XP)",
+                summary = "🧠 Recall saved • Next: ${schedule.label} ${GamificationAndRewardEngine.formatRewardSuffix(reward)}",
                 affectedHubs = listOf("recall", "progression"),
-                xpDelta = 20,
-                coinsDelta = 3,
+                xpDelta = reward.xpAwarded,
+                coinsDelta = reward.coinsAwarded,
                 nowMs = now,
                 todayStr = today
-            ) { base ->
-                val updatedLearned = if (topic.source == "learnedItems") {
-                    base.learnedItems.orEmpty().map { li ->
-                        if (li.id == topic.id) {
-                            FeynmanEngine.computeUpdatedLearnedItemFromRecall(
-                                item = li,
-                                difficulty = effectiveDifficulty,
-                                reviewChoice = reviewChoice,
-                                nextReviewDate = schedule.nextReviewDate,
-                                intervalDays = schedule.intervalDays,
-                                todayStr = today,
-                                nowMs = now
-                            )
-                        } else li
-                    }
-                } else base.learnedItems
-
-                val updatedLearnStack = if (topic.source == "learnStack") {
-                    base.learnStack.map { li ->
-                        if (li.id == topic.id) {
-                            FeynmanEngine.computeUpdatedLearnStackFromRecall(
-                                item = li,
-                                userAnswer = cleanAnswer,
-                                missingPieceNote = missingPieceNote,
-                                difficulty = effectiveDifficulty,
-                                reviewChoice = reviewChoice,
-                                nextReviewDate = schedule.nextReviewDate,
-                                todayStr = today,
-                                nowMs = now
-                            )
-                        } else li
-                    }
-                } else base.learnStack
-
-                base.copy(
-                    learnedItems = updatedLearned,
-                    learnStack = updatedLearnStack,
-                    recallAttempts = (listOf(attempt) + base.recallAttempts.orEmpty()).take(120),
-                    ev = base.ev + EventRecord(t = now, d = today, n = "feynman_${topic.id}", c = 1, x = 20),
-                    coins = base.coins + 3
-                )
-            }
+            ) { withQuests }
         }
     }
 
@@ -1724,13 +1792,31 @@ class SanctuaryViewModel(
                 activeDraft = null
             )
         )
-        val toastText = if (awardReward) "Reflection saved (+20 XP, +2 🪙)" else "Saved to Journal Hub"
-        updateState(toast = toastText) { s ->
-            s.copy(
-                jr = listOf(entry) + s.jr,
-                ev = if (awardReward) s.ev + EventRecord(t = now, d = today, n = "journal", c = 1, x = 20) else s.ev,
-                coins = if (awardReward) s.coins + 2 else s.coins
-            )
+        updateState { s ->
+            val withEntry = s.copy(jr = listOf(entry) + s.jr)
+            if (!awardReward) {
+                showToast("Saved to Journal Hub")
+                withEntry
+            } else {
+                val reward = GamificationAndRewardEngine.evaluateAndApplyReward(
+                    state = withEntry,
+                    kind = RewardActionKind.JOURNAL_ENTRY,
+                    rawXp = 20,
+                    rawCoins = 2,
+                    eventNodeId = "journal",
+                    idempotencyKey = null,
+                    todayStr = today,
+                    nowMs = now
+                )
+                val withQuest = GamificationAndRewardEngine.recordQuestProgress(
+                    state = reward.nextState,
+                    questTypes = setOf("reflect"),
+                    amount = 1,
+                    todayStr = today
+                )
+                showToast("Reflection saved ${GamificationAndRewardEngine.formatRewardSuffix(reward)}")
+                withQuest
+            }
         }
     }
 
@@ -1816,19 +1902,42 @@ class SanctuaryViewModel(
         val today = DateTimeUtils.todayStr()
         val now = System.currentTimeMillis()
         val spec = VirtueEngine.findVirtue(virtueKey)
-        updateState(
-            toast = "Virtue '${spec.name}' updated"
-        ) { s ->
+        val idempotencyKey = "virtue_${virtueKey}_$today"
+        updateState { s ->
             val outcome = VirtueEngine.toggleVirtueInRecords(s.virtueRecords, today, virtueKey, now)
-            val nextEv = if (outcome.newlyUpheld) {
-                s.ev + EventRecord(t = now, d = today, n = "virtue_$virtueKey", c = 1, x = 5)
+            val withRecords = s.copy(virtueRecords = outcome.nextRecords)
+            if (outcome.newlyUpheld) {
+                val reward = GamificationAndRewardEngine.evaluateAndApplyReward(
+                    state = withRecords,
+                    kind = RewardActionKind.VIRTUE_TOGGLE,
+                    rawXp = 5,
+                    rawCoins = 0,
+                    eventNodeId = "virtue_$virtueKey",
+                    idempotencyKey = idempotencyKey,
+                    todayStr = today,
+                    nowMs = now
+                )
+                val withQuest = GamificationAndRewardEngine.recordQuestProgress(
+                    state = reward.nextState,
+                    questTypes = setOf("reflect"),
+                    amount = 1,
+                    todayStr = today
+                )
+                showToast("Virtue '${spec.name}' upheld ${GamificationAndRewardEngine.formatRewardSuffix(reward)}")
+                withQuest
             } else {
-                s.ev
+                val withoutEv = withRecords.copy(
+                    ev = withRecords.ev.filterNot { it.n == "virtue_$virtueKey" && it.d == today }
+                )
+                val reversed = GamificationAndRewardEngine.reverseAwardedAction(
+                    state = withoutEv,
+                    kind = RewardActionKind.VIRTUE_TOGGLE,
+                    idempotencyKey = idempotencyKey,
+                    todayStr = today
+                )
+                showToast("Virtue '${spec.name}' unmarked")
+                reversed
             }
-            s.copy(
-                virtueRecords = outcome.nextRecords,
-                ev = nextEv
-            )
         }
     }
 
@@ -1836,33 +1945,37 @@ class SanctuaryViewModel(
         val today = DateTimeUtils.todayStr()
         val now = System.currentTimeMillis()
         val trimmed = eveningReflection.trim()
-        val alreadyAwarded = appState.value.virtueRecords
-            .orEmpty()
-            .firstOrNull { it.date == today }
-            ?.eveningReflection
-            ?.isNotBlank() == true
-        updateState(
-            toast = if (trimmed.isNotEmpty() && !alreadyAwarded) {
-                "Evening virtue examination saved (+15 XP)"
-            } else {
-                "Evening virtue examination updated"
-            }
-        ) { s ->
+        updateState { s ->
             val nextRecords = VirtueEngine.saveVirtueReflectionInRecords(
                 records = s.virtueRecords,
                 todayStr = today,
                 eveningReflection = trimmed,
                 nowMs = now
             )
-            val nextEv = if (trimmed.isNotEmpty() && !alreadyAwarded) {
-                s.ev + EventRecord(t = now, d = today, n = "virtue_reflection", c = 1, x = 15)
+            val base = s.copy(virtueRecords = nextRecords)
+            if (trimmed.isNotEmpty()) {
+                val reward = GamificationAndRewardEngine.evaluateAndApplyReward(
+                    state = base,
+                    kind = RewardActionKind.VIRTUE_REFLECTION,
+                    rawXp = 15,
+                    rawCoins = 0,
+                    eventNodeId = "virtue_reflection",
+                    idempotencyKey = "virtue_refl_$today",
+                    todayStr = today,
+                    nowMs = now
+                )
+                val withQuest = if (reward.xpAwarded > 0) {
+                    GamificationAndRewardEngine.recordQuestProgress(reward.nextState, setOf("reflect"), 1, today)
+                } else reward.nextState
+                showToast(
+                    if (reward.xpAwarded > 0) "Evening virtue examination saved ${GamificationAndRewardEngine.formatRewardSuffix(reward)}"
+                    else "Evening virtue examination updated"
+                )
+                withQuest
             } else {
-                s.ev
+                showToast("Evening virtue examination updated")
+                base
             }
-            s.copy(
-                virtueRecords = nextRecords,
-                ev = nextEv
-            )
         }
     }
 
@@ -1878,8 +1991,18 @@ class SanctuaryViewModel(
         val daysBack = if (periodType == "monthly") 30 else 7
         val startDate = DateTimeUtils.daysAgoStr(daysBack)
         val now = System.currentTimeMillis()
-        updateState(toast = "✨ ${periodType.replaceFirstChar { it.uppercase() }} Review completed (+50 XP, +10 🪙)!") { s ->
+        updateState { s ->
             val summary: ReviewPeriodSummary = AnalyticsAndReviewEngine.aggregateReviewPeriodData(s, periodType)
+            val reward = GamificationAndRewardEngine.evaluateAndApplyReward(
+                state = s,
+                kind = RewardActionKind.PERIOD_REVIEW,
+                rawXp = 50,
+                rawCoins = 10,
+                eventNodeId = "review_$periodType",
+                idempotencyKey = "review_${periodType}_$today",
+                todayStr = today,
+                nowMs = now
+            )
             val entry = WeeklyReviewEntry(
                 id = "rev_$now",
                 periodType = periodType,
@@ -1889,17 +2012,20 @@ class SanctuaryViewModel(
                 winsText = winsText,
                 frictionTags = frictionTags,
                 frictionNotes = frictionNotes,
-                xpAwarded = 50,
-                coinsAwarded = 10,
+                xpAwarded = reward.xpAwarded,
+                coinsAwarded = reward.coinsAwarded,
                 vitalityRating = vitalityRating.coerceIn(1, 5),
                 nextPeriodCommitments = commitments,
                 summary = summary
             )
-            s.copy(
-                weeklyReviews = listOf(entry) + s.weeklyReviews,
-                ev = s.ev + EventRecord(t = now, d = today, n = "review_$periodType", c = 1, x = 50),
-                coins = s.coins + 10
+            val withQuest = GamificationAndRewardEngine.recordQuestProgress(
+                state = reward.nextState.copy(weeklyReviews = listOf(entry) + reward.nextState.weeklyReviews),
+                questTypes = setOf("reflect"),
+                amount = 1,
+                todayStr = today
             )
+            showToast("✨ ${periodType.replaceFirstChar { it.uppercase() }} Review completed ${GamificationAndRewardEngine.formatRewardSuffix(reward)}")
+            withQuest
         }
     }
 
@@ -1917,32 +2043,45 @@ class SanctuaryViewModel(
     ) {
         val today = DateTimeUtils.todayStr()
         val now = System.currentTimeMillis()
-        val xp = if (outcome == "SURFED" || outcome == "RESISTED") 25 else 10
-        val coins = if (outcome == "SURFED" || outcome == "RESISTED") 4 else 1
-        val item = UrgeItem(
-            id = "urge_$now",
-            d = today,
-            tm = java.time.LocalTime.now().toString().take(5),
-            trigger = trigger,
-            level = preIntensity,
-            want = want,
-            choice = choice,
-            note = note,
-            preIntensity = preIntensity,
-            postIntensity = postIntensity,
-            somaticSensations = sensations,
-            contextTags = contextTags,
-            outcomeStatus = outcome,
-            durationSeconds = durationSeconds,
-            coinsEarned = coins,
-            xpEarned = xp
-        )
-        updateState(toast = "🌊 Urge wave logged ($outcome) +$xp XP, +$coins 🪙") { s ->
-            s.copy(
-                urges = listOf(item) + s.urges,
-                ev = s.ev + EventRecord(t = now, d = today, n = "urge_surf", c = 1, x = xp),
-                coins = s.coins + coins
+        val resisted = outcome == "SURFED" || outcome == "RESISTED"
+        val spec = GamificationAndRewardEngine.baseRewardFor(RewardActionKind.URGE_SURF, flag = resisted)
+        updateState { s ->
+            val reward = GamificationAndRewardEngine.evaluateAndApplyReward(
+                state = s,
+                kind = RewardActionKind.URGE_SURF,
+                rawXp = spec.baseXp,
+                rawCoins = spec.baseCoins,
+                eventNodeId = "urge_surf",
+                idempotencyKey = null,
+                todayStr = today,
+                nowMs = now
             )
+            val item = UrgeItem(
+                id = "urge_$now",
+                d = today,
+                tm = java.time.LocalTime.now().toString().take(5),
+                trigger = trigger,
+                level = preIntensity,
+                want = want,
+                choice = choice,
+                note = note,
+                preIntensity = preIntensity,
+                postIntensity = postIntensity,
+                somaticSensations = sensations,
+                contextTags = contextTags,
+                outcomeStatus = outcome,
+                durationSeconds = durationSeconds,
+                coinsEarned = reward.coinsAwarded,
+                xpEarned = reward.xpAwarded
+            )
+            val withQuest = GamificationAndRewardEngine.recordQuestProgress(
+                state = reward.nextState.copy(urges = listOf(item) + reward.nextState.urges),
+                questTypes = setOf("reflect"),
+                amount = 1,
+                todayStr = today
+            )
+            showToast("🌊 Urge wave logged ($outcome) ${GamificationAndRewardEngine.formatRewardSuffix(reward)}")
+            withQuest
         }
     }
 
@@ -1963,13 +2102,28 @@ class SanctuaryViewModel(
 
     fun incrementAntiGoalCleanDay(id: String) {
         val today = DateTimeUtils.todayStr()
-        updateState(toast = "🛡️ Clean day logged (+10 XP)") { s ->
-            s.copy(
-                antiGoals = s.antiGoals.map {
-                    if (it.id == id) it.copy(cleanStreakDays = it.cleanStreakDays + 1, lastCleanDate = today) else it
-                },
-                ev = s.ev + EventRecord(t = System.currentTimeMillis(), d = today, n = id, c = 1, x = 10)
+        val now = System.currentTimeMillis()
+        updateState { s ->
+            val target = s.antiGoals.firstOrNull { it.id == id } ?: return@updateState s
+            if (target.lastCleanDate == today) {
+                showToast("🛡️ Today's clean day already logged for '${target.name}'")
+                return@updateState s
+            }
+            val updated = s.antiGoals.map {
+                if (it.id == id) it.copy(cleanStreakDays = it.cleanStreakDays + 1, lastCleanDate = today) else it
+            }
+            val reward = GamificationAndRewardEngine.evaluateAndApplyReward(
+                state = s.copy(antiGoals = updated),
+                kind = RewardActionKind.ANTIGOAL_CLEAN_DAY,
+                rawXp = 10,
+                rawCoins = 1,
+                eventNodeId = id,
+                idempotencyKey = "antigoal_${id}_$today",
+                todayStr = today,
+                nowMs = now
             )
+            showToast("🛡️ Clean day logged ${GamificationAndRewardEngine.formatRewardSuffix(reward)}")
+            reward.nextState
         }
     }
 
@@ -2243,7 +2397,7 @@ class SanctuaryViewModel(
     ) {
         val today = DateTimeUtils.todayStr()
         val now = System.currentTimeMillis()
-        updateState(toast = "Saved system review (+15 XP)") { s ->
+        updateState { s ->
             val nextSystems = s.systems.orEmpty().map { sys ->
                 if (sys.id == systemId) {
                     LifeSystemEngine.applySystemReviewUpdate(
@@ -2257,11 +2411,18 @@ class SanctuaryViewModel(
                     )
                 } else sys
             }
-            s.copy(
-                systems = nextSystems,
-                ev = s.ev + EventRecord(t = now, d = today, n = "sys_review_$systemId", c = 1, x = 15),
-                coins = s.coins + 3
+            val reward = GamificationAndRewardEngine.evaluateAndApplyReward(
+                state = s.copy(systems = nextSystems),
+                kind = RewardActionKind.LIFE_SYSTEM_REVIEW,
+                rawXp = 15,
+                rawCoins = 3,
+                eventNodeId = "sys_review_$systemId",
+                idempotencyKey = "sys_rev_${systemId}_$today",
+                todayStr = today,
+                nowMs = now
             )
+            showToast("Saved system review ${GamificationAndRewardEngine.formatRewardSuffix(reward)}")
+            reward.nextState
         }
     }
 
@@ -2275,13 +2436,23 @@ class SanctuaryViewModel(
         val now = System.currentTimeMillis()
         val weekStart = LifeSystemEngine.getWeekMondayForDate(today)
         val weekEnd = DateTimeUtils.addDays(weekStart, 6)
-        updateState(toast = "Weekly Life Systems review logged (+25 XP)") { s ->
+        updateState { s ->
             val reviewedSet = reviewedSystemIds.toSet()
             val nextSystems = s.systems.orEmpty().map { sys ->
                 if (sys.id in reviewedSet || (reviewedSet.isEmpty() && sys.status == "active")) {
                     LifeSystemEngine.applySystemReviewUpdate(system = sys, todayStr = today, nowMs = now)
                 } else sys
             }
+            val reward = GamificationAndRewardEngine.evaluateAndApplyReward(
+                state = s.copy(systems = nextSystems),
+                kind = RewardActionKind.LIFE_SYSTEM_WEEKLY_REVIEW,
+                rawXp = 25,
+                rawCoins = 5,
+                eventNodeId = "sys_weekly_review",
+                idempotencyKey = "sys_wkrev_$weekStart",
+                todayStr = today,
+                nowMs = now
+            )
             val entry = WeeklyReviewEntry(
                 id = "sys_wkrev_$now",
                 periodType = "weekly",
@@ -2291,16 +2462,12 @@ class SanctuaryViewModel(
                 winsText = winsText.trim().ifBlank { "Reviewed active Life Systems rhythm." },
                 frictionTags = listOf("life_systems"),
                 frictionNotes = frictionNotes.trim(),
-                xpAwarded = 25,
+                xpAwarded = reward.xpAwarded,
                 nextPeriodCommitments = commitmentsText.trim().takeIf { it.isNotEmpty() },
-                coinsAwarded = 5
+                coinsAwarded = reward.coinsAwarded
             )
-            s.copy(
-                systems = nextSystems,
-                weeklyReviews = s.weeklyReviews + entry,
-                ev = s.ev + EventRecord(t = now, d = today, n = "sys_weekly_review", c = 1, x = 25),
-                coins = s.coins + 5
-            )
+            showToast("Weekly Life Systems review logged ${GamificationAndRewardEngine.formatRewardSuffix(reward)}")
+            reward.nextState.copy(weeklyReviews = reward.nextState.weeklyReviews + entry)
         }
     }
 
@@ -2436,25 +2603,55 @@ class SanctuaryViewModel(
         }
     }
 
-    // === SETTINGS, REWARDS, PIN, CLEANUP & SAF BACKUP / ENCRYPTED TOKEN ===
-    fun redeemReward(rewardId: String) {
+    // === SETTINGS, REWARDS STORE, QUESTS, CONTRACTS, PIN, CLEANUP & SAF BACKUP ===
+    fun redeemReward(rewardId: String, note: String? = null) {
+        val today = DateTimeUtils.todayStr()
+        val now = System.currentTimeMillis()
         updateState { s ->
-            val reward = s.rewardShop.firstOrNull { it.id == rewardId } ?: return@updateState s
-            if (s.coins < reward.cost) {
-                showToast("Need ${reward.cost - s.coins} more coins")
-                s
-            } else {
-                showToast("🎁 Redeemed '${reward.title}'!")
-                val nextShop = s.rewardShop.map {
-                    if (it.id == rewardId) it.copy(redeemedCount = (it.redeemedCount ?: 0) + 1) else it
-                }
-                val extraToken = if (reward.title.contains("Rest", ignoreCase = true) || reward.title.contains("Shield", ignoreCase = true)) 1 else 0
-                s.copy(
-                    coins = s.coins - reward.cost,
-                    restDayTokens = s.restDayTokens + extraToken,
-                    rewardShop = nextShop
-                )
-            }
+            val res = GamificationAndRewardEngine.redeemReward(
+                state = s,
+                rewardId = rewardId,
+                nowMs = now,
+                todayStr = today,
+                note = note
+            )
+            showToast(res.message)
+            res.nextState
+        }
+    }
+
+    fun saveCustomReward(
+        id: String?,
+        title: String,
+        cost: Int,
+        icon: String,
+        description: String?,
+        category: String,
+        cooldownHours: Int
+    ) {
+        val now = System.currentTimeMillis()
+        updateState { s ->
+            val res = GamificationAndRewardEngine.saveRewardItem(
+                state = s,
+                id = id,
+                title = title,
+                cost = cost,
+                icon = icon,
+                description = description,
+                category = category,
+                cooldownHours = cooldownHours,
+                nowMs = now
+            )
+            showToast(res.message)
+            res.nextState
+        }
+    }
+
+    fun deleteReward(rewardId: String) {
+        updateState { s ->
+            val res = GamificationAndRewardEngine.deleteRewardItem(s, rewardId)
+            showToast(res.message)
+            res.nextState
         }
     }
 
@@ -2464,9 +2661,57 @@ class SanctuaryViewModel(
                 showToast("Need ${costCoins - s.coins} more coins for a Rest-Day Shield")
                 s
             } else {
-                showToast("🛡️ Acquired +1 Rest-Day Shield Token!")
+                showToast("🛡️ Acquired +1 Rest-Day Shield Token! (-$costCoins 🪙)")
                 s.copy(coins = s.coins - costCoins, restDayTokens = s.restDayTokens + 1)
             }
+        }
+    }
+
+    fun claimWeeklyQuest(questId: String) {
+        val today = DateTimeUtils.todayStr()
+        val now = System.currentTimeMillis()
+        updateState { s ->
+            val res = GamificationAndRewardEngine.claimWeeklyQuest(
+                state = s,
+                questId = questId,
+                nowMs = now,
+                todayStr = today
+            )
+            showToast(res.message)
+            res.nextState
+        }
+    }
+
+    fun createHabitContract(habitId: String, targetDays: Int = 7, stakedCoins: Int = 10) {
+        val today = DateTimeUtils.todayStr()
+        val now = System.currentTimeMillis()
+        updateState { s ->
+            val res = GamificationAndRewardEngine.createHabitContract(
+                state = s,
+                habitId = habitId,
+                targetDays = targetDays,
+                stakedCoins = stakedCoins,
+                todayStr = today,
+                nowMs = now
+            )
+            showToast(res.message)
+            res.nextState
+        }
+    }
+
+    fun cancelHabitContract(contractId: String) {
+        updateState { s ->
+            val res = GamificationAndRewardEngine.cancelHabitContract(s, contractId)
+            showToast(res.message)
+            res.nextState
+        }
+    }
+
+    fun updateDailyXpCaps(softCap: Int, hardCap: Int) {
+        val safeSoft = softCap.coerceIn(60, 600)
+        val safeHard = hardCap.coerceIn(safeSoft + 50, 1200)
+        updateState(toast = "Updated daily pacing caps ($safeSoft soft / $safeHard hard XP)") { s ->
+            s.copy(dailyXpSoftCap = safeSoft, dailyXpHardCap = safeHard)
         }
     }
 
