@@ -1,0 +1,266 @@
+#!/usr/bin/env python3
+"""Parse Android/Gradle/Kotlin build logs and emit GitHub Actions annotations,
+a concise mobile-friendly stdout summary, and a $GITHUB_STEP_SUMMARY section.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import re
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+
+
+@dataclass(frozen=True)
+class BuildIssue:
+    file: str | None
+    line: int | None
+    col: int | None
+    message: str
+
+
+KOTLIN_FILE_LINE_COL_RE = re.compile(
+    r"^e:\s*file://(.+?):(\d+):(\d+)\s+(.+?)\s*$"
+)
+KOTLIN_FILE_LINE_RE = re.compile(
+    r"^e:\s*file://(.+?):(\d+)\s+(.+?)\s*$"
+)
+KSP_ERR_RE = re.compile(r"^e:\s*\[ksp\]\s*(.+?)\s*$")
+GENERIC_KOTLIN_ERR_RE = re.compile(r"^e:\s+(.+?)\s*$")
+JAVA_OR_PATH_ERR_RE = re.compile(
+    r"^(?:ERROR:\s*)?(/[^:\s]+\.(?:kt|kts|java|xml|gradle)):(\d+)(?::(\d+))?:?\s*(?:error:\s*)?(.+?)\s*$"
+)
+AAPT_ERR_RE = re.compile(r"^(?:ERROR:\s*)?(AAPT:\s*error:\s*.+?)\s*$")
+TASK_FAILED_RE = re.compile(r"^>\s*Task\s+(:[\w:.-]+)\s+FAILED\s*$")
+TEST_FAILED_RE = re.compile(r"^([\w.$]+)\s+>\s+(.+?)\s+FAILED\s*$")
+RUNNER_PREFIX_RE = re.compile(r"^/home/runner/work/[^/]+/[^/]+/")
+
+
+def normalize_path(raw_path: str, workspace: str) -> str:
+    path = raw_path.strip()
+    if workspace:
+        ws = workspace.rstrip("/") + "/"
+        if path.startswith(ws):
+            path = path[len(ws) :]
+    path = RUNNER_PREFIX_RE.sub("", path)
+    return path.lstrip("/") if path.startswith("/native/") else path
+
+
+def escape_prop(value: str) -> str:
+    return (
+        value.replace("%", "%25")
+        .replace("\r", "%0D")
+        .replace("\n", "%0A")
+        .replace(":", "%3A")
+        .replace(",", "%2C")
+    )
+
+
+def escape_data(value: str) -> str:
+    return value.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+
+
+def parse_log(text: str, workspace: str) -> tuple[list[str], list[BuildIssue]]:
+    failed_tasks: list[str] = []
+    issues: list[BuildIssue] = []
+    seen: set[BuildIssue] = set()
+
+    def add_issue(
+        file: str | None, line: int | None, col: int | None, message: str
+    ) -> None:
+        cleaned = " ".join(message.strip().split())
+        if not cleaned:
+            return
+        norm_file = normalize_path(file, workspace) if file else None
+        issue = BuildIssue(norm_file, line, col, cleaned)
+        if issue not in seen:
+            seen.add(issue)
+            issues.append(issue)
+
+    lines = text.splitlines()
+    in_what_went_wrong = False
+    what_went_wrong_lines: list[str] = []
+
+    for raw in lines:
+        line = raw.rstrip("\r\n")
+        stripped = line.strip()
+
+        m_task = TASK_FAILED_RE.match(stripped)
+        if m_task:
+            task_name = m_task.group(1)
+            if task_name not in failed_tasks:
+                failed_tasks.append(task_name)
+            continue
+
+        m_kt = KOTLIN_FILE_LINE_COL_RE.match(stripped)
+        if m_kt:
+            add_issue(m_kt.group(1), int(m_kt.group(2)), int(m_kt.group(3)), m_kt.group(4))
+            continue
+
+        m_kt2 = KOTLIN_FILE_LINE_RE.match(stripped)
+        if m_kt2:
+            add_issue(m_kt2.group(1), int(m_kt2.group(2)), None, m_kt2.group(3))
+            continue
+
+        m_ksp = KSP_ERR_RE.match(stripped)
+        if m_ksp:
+            ksp_body = m_ksp.group(1)
+            m_ksp_path = JAVA_OR_PATH_ERR_RE.match(ksp_body)
+            if m_ksp_path:
+                add_issue(
+                    m_ksp_path.group(1),
+                    int(m_ksp_path.group(2)),
+                    int(m_ksp_path.group(3)) if m_ksp_path.group(3) else None,
+                    f"[ksp] {m_ksp_path.group(4)}",
+                )
+            else:
+                add_issue(None, None, None, f"[ksp] {ksp_body}")
+            continue
+
+        m_gen = GENERIC_KOTLIN_ERR_RE.match(stripped)
+        if m_gen:
+            add_issue(None, None, None, m_gen.group(1))
+            continue
+
+        m_path = JAVA_OR_PATH_ERR_RE.match(stripped)
+        if m_path:
+            add_issue(
+                m_path.group(1),
+                int(m_path.group(2)),
+                int(m_path.group(3)) if m_path.group(3) else None,
+                m_path.group(4),
+            )
+            continue
+
+        m_aapt = AAPT_ERR_RE.match(stripped)
+        if m_aapt:
+            add_issue(None, None, None, m_aapt.group(1))
+            continue
+
+        m_test = TEST_FAILED_RE.match(stripped)
+        if m_test:
+            add_issue(None, None, None, f"Test failed: {m_test.group(1)} > {m_test.group(2)}")
+            continue
+
+        if stripped == "* What went wrong:":
+            in_what_went_wrong = True
+            continue
+        if in_what_went_wrong:
+            if stripped.startswith("* Try:") or stripped.startswith("* Exception is:") or stripped.startswith("BUILD FAILED"):
+                in_what_went_wrong = False
+            elif stripped:
+                what_went_wrong_lines.append(stripped)
+
+    if not issues and what_went_wrong_lines:
+        for msg in what_went_wrong_lines[:15]:
+            add_issue(None, None, None, msg)
+
+    if not issues:
+        tail = [ln.strip() for ln in lines if ln.strip()][-10:]
+        if tail:
+            add_issue(None, None, None, " | ".join(tail[-3:]))
+
+    return failed_tasks, issues
+
+
+def format_location(issue: BuildIssue) -> str:
+    if not issue.file:
+        return ""
+    if issue.line is not None and issue.col is not None:
+        return f"{issue.file}:{issue.line}:{issue.col}"
+    if issue.line is not None:
+        return f"{issue.file}:{issue.line}"
+    return issue.file
+
+
+def emit_annotation(level: str, issue: BuildIssue, title: str) -> None:
+    props: list[str] = []
+    if issue.file:
+        props.append(f"file={escape_prop(issue.file)}")
+    if issue.line is not None:
+        props.append(f"line={issue.line}")
+    if issue.col is not None:
+        props.append(f"col={issue.col}")
+    if title:
+        props.append(f"title={escape_prop(title)}")
+    prop_str = (" " + ",".join(props)) if props else ""
+    print(f"::{level}{prop_str}::{escape_data(issue.message)}")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--log", required=True, help="Path to Gradle log file")
+    parser.add_argument("--title", default="Gradle Build", help="Step title")
+    parser.add_argument(
+        "--level", choices=["error", "warning"], default="error", help="Annotation level"
+    )
+    parser.add_argument("--max-annotations", type=int, default=40)
+    args = parser.parse_args()
+
+    log_path = Path(args.log)
+    if not log_path.exists():
+        print(f"::{args.level} title={escape_prop(args.title)}::Log file not found: {log_path}")
+        return 0
+
+    text = log_path.read_text(encoding="utf-8", errors="replace")
+    workspace = os.environ.get("GITHUB_WORKSPACE", "")
+    failed_tasks, issues = parse_log(text, workspace)
+
+    # 1. Emit GitHub Actions annotations (readable in UI + public Check Runs API)
+    for issue in issues[: args.max_annotations]:
+        emit_annotation(args.level, issue, args.title)
+    if len(issues) > args.max_annotations:
+        remaining = len(issues) - args.max_annotations
+        print(
+            f"::{args.level} title={escape_prop(args.title)}::"
+            f"... and {remaining} more issue(s). Download Cairn-Failure-Reports for the full log."
+        )
+
+    # 2. Print concise mobile-friendly summary at the bottom of stdout
+    banner = "=" * 64
+    print("")
+    print(banner)
+    print(f"{args.title.upper()} — {len(issues)} issue(s) detected")
+    if failed_tasks:
+        print(f"Failed task(s): {', '.join(failed_tasks)}")
+    print(banner)
+    for idx, issue in enumerate(issues[: args.max_annotations], start=1):
+        loc = format_location(issue)
+        if loc:
+            print(f"{idx}. {loc} — {issue.message}")
+        else:
+            print(f"{idx}. {issue.message}")
+    if len(issues) > args.max_annotations:
+        print(f"... and {len(issues) - args.max_annotations} more issue(s) in {log_path.name}")
+    print(banner)
+
+    # 3. Append Markdown summary to $GITHUB_STEP_SUMMARY
+    summary_path = os.environ.get("GITHUB_STEP_SUMMARY", "")
+    if summary_path:
+        icon = "Warning" if args.level == "warning" else "Failed"
+        md_lines = [f"### {args.title} ({icon} — {len(issues)} issue(s))"]
+        if failed_tasks:
+            tasks_fmt = ", ".join(f"`{t}`" for t in failed_tasks)
+            md_lines.append(f"- **Failed task(s):** {tasks_fmt}")
+        md_lines.append("")
+        for idx, issue in enumerate(issues[:50], start=1):
+            loc = format_location(issue)
+            if loc:
+                md_lines.append(f"{idx}. `{loc}` — {issue.message}")
+            else:
+                md_lines.append(f"{idx}. {issue.message}")
+        if len(issues) > 50:
+            md_lines.append(
+                f"\n_...and {len(issues) - 50} more issue(s). See `Cairn-Failure-Reports` artifact._"
+            )
+        md_lines.append("")
+        with open(summary_path, "a", encoding="utf-8") as fh:
+            fh.write("\n".join(md_lines) + "\n")
+
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

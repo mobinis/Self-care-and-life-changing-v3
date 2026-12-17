@@ -3,6 +3,11 @@ name: Native Android APK
 on:
   workflow_dispatch:
     inputs:
+      skip_tests:
+        description: "Skip unit tests and lint for faster APK build"
+        required: false
+        default: false
+        type: boolean
       upload_to_gofile:
         description: "Upload Debug APK to Gofile.io mirror"
         required: false
@@ -17,14 +22,16 @@ on:
     paths:
       - "native/**"
       - ".github/workflows/native.yml"
+      - ".github/scripts/**"
   pull_request:
     paths:
       - "native/**"
       - ".github/workflows/native.yml"
+      - ".github/scripts/**"
 
 concurrency:
   group: native-apk-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 jobs:
   build-native-apk:
@@ -46,15 +53,15 @@ jobs:
         run: |
           set -euo pipefail
           if [ -f native/local.properties ]; then
-            echo "ERROR: native/local.properties must not be committed"
+            echo "::error file=native/local.properties::native/local.properties must not be committed"
             exit 1
           fi
           GRADLE_FILE="native/app/build.gradle.kts"
-          APP_ID=$(grep -E 'applicationId\s*=' "$GRADLE_FILE" | head -n 1 | sed -E 's/.*"([^"]+)".*/\1/')
-          VER_NAME=$(grep -E 'versionName\s*=' "$GRADLE_FILE" | head -n 1 | sed -E 's/.*"([^"]+)".*/\1/')
-          VER_CODE=$(grep -E 'versionCode\s*=' "$GRADLE_FILE" | head -n 1 | sed -E 's/.*=\s*([0-9]+).*/\1/')
+          APP_ID=$(grep -m 1 -E 'applicationId\s*=' "$GRADLE_FILE" | sed -E 's/.*"([^"]+)".*/\1/')
+          VER_NAME=$(grep -m 1 -E 'versionName\s*=' "$GRADLE_FILE" | sed -E 's/.*"([^"]+)".*/\1/')
+          VER_CODE=$(grep -m 1 -E 'versionCode\s*=' "$GRADLE_FILE" | sed -E 's/.*=\s*([0-9]+).*/\1/')
           if [ "$APP_ID" != "io.github.mobinis.cairn" ] || [ -z "$VER_NAME" ] || [ -z "$VER_CODE" ]; then
-            echo "ERROR: Invalid Android identity in $GRADLE_FILE ($APP_ID v$VER_NAME code=$VER_CODE)"
+            echo "::error file=${GRADLE_FILE}::Invalid Android identity ($APP_ID v$VER_NAME code=$VER_CODE)"
             exit 1
           fi
           echo "Detected Cairn Android: $APP_ID v$VER_NAME (versionCode=$VER_CODE)"
@@ -117,75 +124,23 @@ jobs:
       - name: Make Gradle wrapper executable
         run: chmod +x gradlew
 
-      - name: Run unit tests and lint (non-blocking)
-        continue-on-error: true
-        run: |
-          ./gradlew :app:testDebugUnitTest :app:lintDebug \
-            -Pandroid.lint.checkTestSources=false \
-            --no-daemon --max-workers=1 --stacktrace
-
       - name: Build Debug APK
-        run: |
-          ./gradlew :app:assembleDebug \
-            --no-daemon --max-workers=1 --stacktrace
-
-      - name: Upload failure reports
-        if: failure()
-        uses: actions/upload-artifact@v6
-        with:
-          name: Cairn-Failure-Reports
-          path: |
-            native/app/build/reports/tests/
-            native/app/build/reports/lint-results-debug.*
-          if-no-files-found: ignore
-          retention-days: 7
-
-      - name: Build signed Release APK (if keystore secret is configured)
-        id: release_apk
-        env:
-          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
-          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
-          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
-          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        id: build_debug
         shell: bash
         run: |
-          set -euo pipefail
-          if [ -z "${RELEASE_KEYSTORE_BASE64:-}" ] || [ -z "${RELEASE_KEYSTORE_PASSWORD:-}" ]; then
-            echo "Release signing secrets not configured; skipping signed Release APK."
-            echo "has_release=false" >> "$GITHUB_OUTPUT"
-            exit 0
+          set +e
+          set -o pipefail
+          ./gradlew :app:assembleDebug \
+            --no-daemon --max-workers=1 --console=plain 2>&1 | tee build-debug.log
+          GRADLE_RC=$?
+          set -e
+          if [ "$GRADLE_RC" -ne 0 ]; then
+            python3 ../.github/scripts/report_gradle_errors.py \
+              --log build-debug.log \
+              --title "Build Debug APK" \
+              --level error
+            exit "$GRADLE_RC"
           fi
-
-          echo "$RELEASE_KEYSTORE_BASE64" | base64 -d > "${RUNNER_TEMP}/cairn-release.keystore"
-          export RELEASE_KEYSTORE_PATH="${RUNNER_TEMP}/cairn-release.keystore"
-          export RELEASE_KEY_ALIAS="${RELEASE_KEY_ALIAS:-selfcarehero_release}"
-          export RELEASE_KEY_PASSWORD="${RELEASE_KEY_PASSWORD:-$RELEASE_KEYSTORE_PASSWORD}"
-
-          ./gradlew :app:assembleRelease --no-daemon --max-workers=1 --stacktrace
-          rm -f "${RUNNER_TEMP}/cairn-release.keystore"
-
-          REL_SRC="app/build/outputs/apk/release/app-release.apk"
-          if [ ! -f "$REL_SRC" ]; then
-            echo "ERROR: Expected signed release APK at $REL_SRC"
-            exit 1
-          fi
-
-          mkdir -p dist
-          REL_NAME="Cairn-v${APP_VERSION}-release.apk"
-          REL_OUT="dist/${REL_NAME}"
-          cp "$REL_SRC" "$REL_OUT"
-          (cd dist && sha256sum "$REL_NAME" > "${REL_NAME}.sha256")
-          REL_SHA256=$(awk '{print $1}' "${REL_OUT}.sha256")
-
-          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner 2>/dev/null | sort -V | tail -n 1 || true)
-          if [ -n "$APKSIGNER" ]; then
-            "$APKSIGNER" verify --print-certs --verbose "$REL_OUT"
-          fi
-
-          echo "has_release=true" >> "$GITHUB_OUTPUT"
-          echo "release_name=${REL_NAME}" >> "$GITHUB_OUTPUT"
-          echo "release_path=native/${REL_OUT}" >> "$GITHUB_OUTPUT"
-          echo "release_sha256=${REL_SHA256}" >> "$GITHUB_OUTPUT"
 
       - name: Verify and package Debug APK
         id: package_apk
@@ -194,7 +149,7 @@ jobs:
           set -euo pipefail
           APK_SRC="app/build/outputs/apk/debug/app-debug.apk"
           if [ ! -f "$APK_SRC" ]; then
-            echo "ERROR: Debug APK not found at $APK_SRC"
+            echo "::error::Debug APK not found at $APK_SRC"
             exit 1
           fi
 
@@ -211,28 +166,29 @@ jobs:
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner 2>/dev/null | sort -V | tail -n 1 || true)
 
           if [ -n "$AAPT2" ]; then
-            BADGING=$("$AAPT2" dump badging "$APK_OUT")
-            echo "$BADGING" | grep -E "package:|application-label:|sdkVersion:|targetSdkVersion:"
-            echo "$BADGING" | grep -q "name='io.github.mobinis.cairn'"
-            echo "$BADGING" | grep -q "versionCode='${APP_VERSION_CODE}'"
-            echo "$BADGING" | grep -q "versionName='${APP_VERSION}'"
+            "$AAPT2" dump badging "$APK_OUT" > "${RUNNER_TEMP}/apk-badging.txt"
+            grep -E "package:|application-label:|sdkVersion:|targetSdkVersion:" "${RUNNER_TEMP}/apk-badging.txt" || true
+            grep -q "name='io.github.mobinis.cairn'" "${RUNNER_TEMP}/apk-badging.txt"
+            grep -q "versionCode='${APP_VERSION_CODE}'" "${RUNNER_TEMP}/apk-badging.txt"
+            grep -q "versionName='${APP_VERSION}'" "${RUNNER_TEMP}/apk-badging.txt"
           fi
 
           if [ -n "$ZIPALIGN" ]; then
-            "$ZIPALIGN" -c -v 4 "$APK_OUT" | tail -n 5
+            "$ZIPALIGN" -c -v 4 "$APK_OUT" > "${RUNNER_TEMP}/apk-zipalign.txt"
+            tail -n 5 "${RUNNER_TEMP}/apk-zipalign.txt"
           fi
 
           if [ -n "$APKSIGNER" ]; then
             "$APKSIGNER" verify --print-certs --verbose "$APK_OUT"
           fi
 
-          APK_ENTRIES=$(unzip -l "$APK_OUT")
-          if echo "$APK_ENTRIES" | grep -qE "index\.html|assets/web|capacitor"; then
-            echo "ERROR: Unexpected webview/capacitor payload inside native APK"
+          unzip -l "$APK_OUT" > "${RUNNER_TEMP}/apk-entries.txt"
+          if grep -qE "index\.html|assets/web|capacitor" "${RUNNER_TEMP}/apk-entries.txt"; then
+            echo "::error::Unexpected webview/capacitor payload inside native APK"
             exit 1
           fi
-          if ! echo "$APK_ENTRIES" | grep -q "assets/com.selfcarehero.nativeapp.data.AppDatabase/5.json"; then
-            echo "ERROR: Room v5 schema asset missing from Debug APK"
+          if ! grep -q "assets/com.selfcarehero.nativeapp.data.AppDatabase/5.json" "${RUNNER_TEMP}/apk-entries.txt"; then
+            echo "::error::Room v5 schema asset missing from Debug APK"
             exit 1
           fi
 
@@ -256,6 +212,87 @@ jobs:
           archive: false
           if-no-files-found: error
           retention-days: 30
+
+      - name: Run unit tests and lint (non-blocking)
+        id: unit_tests
+        if: ${{ inputs.skip_tests != true }}
+        continue-on-error: true
+        shell: bash
+        run: |
+          set +e
+          set -o pipefail
+          ./gradlew :app:testDebugUnitTest :app:lintDebug \
+            -Pandroid.lint.checkTestSources=false \
+            --no-daemon --max-workers=1 --console=plain 2>&1 | tee build-tests.log
+          GRADLE_RC=$?
+          set -e
+          if [ "$GRADLE_RC" -ne 0 ]; then
+            python3 ../.github/scripts/report_gradle_errors.py \
+              --log build-tests.log \
+              --title "Unit Tests & Lint" \
+              --level warning
+            exit "$GRADLE_RC"
+          fi
+
+      - name: Build signed Release APK (if keystore secret is configured)
+        id: release_apk
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "${RELEASE_KEYSTORE_BASE64:-}" ] || [ -z "${RELEASE_KEYSTORE_PASSWORD:-}" ]; then
+            echo "Release signing secrets not configured; skipping signed Release APK."
+            echo "has_release=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          KEYSTORE_TMP="${RUNNER_TEMP}/cairn-release.keystore"
+          trap 'rm -f "$KEYSTORE_TMP"' EXIT
+          echo "$RELEASE_KEYSTORE_BASE64" | base64 -d > "$KEYSTORE_TMP"
+          export RELEASE_KEYSTORE_PATH="$KEYSTORE_TMP"
+          export RELEASE_KEY_ALIAS="${RELEASE_KEY_ALIAS:-selfcarehero_release}"
+          export RELEASE_KEY_PASSWORD="${RELEASE_KEY_PASSWORD:-$RELEASE_KEYSTORE_PASSWORD}"
+
+          set +e
+          set -o pipefail
+          ./gradlew :app:assembleRelease \
+            --no-daemon --max-workers=1 --console=plain 2>&1 | tee build-release.log
+          GRADLE_RC=$?
+          set -e
+          if [ "$GRADLE_RC" -ne 0 ]; then
+            python3 ../.github/scripts/report_gradle_errors.py \
+              --log build-release.log \
+              --title "Build Signed Release APK" \
+              --level error
+            exit "$GRADLE_RC"
+          fi
+
+          REL_SRC="app/build/outputs/apk/release/app-release.apk"
+          if [ ! -f "$REL_SRC" ]; then
+            echo "::error::Expected signed release APK at $REL_SRC"
+            exit 1
+          fi
+
+          mkdir -p dist
+          REL_NAME="Cairn-v${APP_VERSION}-release.apk"
+          REL_OUT="dist/${REL_NAME}"
+          cp "$REL_SRC" "$REL_OUT"
+          (cd dist && sha256sum "$REL_NAME" > "${REL_NAME}.sha256")
+          REL_SHA256=$(awk '{print $1}' "${REL_OUT}.sha256")
+
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -n "$APKSIGNER" ]; then
+            "$APKSIGNER" verify --print-certs --verbose "$REL_OUT"
+          fi
+
+          echo "has_release=true" >> "$GITHUB_OUTPUT"
+          echo "release_name=${REL_NAME}" >> "$GITHUB_OUTPUT"
+          echo "release_path=native/${REL_OUT}" >> "$GITHUB_OUTPUT"
+          echo "release_sha256=${REL_SHA256}" >> "$GITHUB_OUTPUT"
 
       - name: Upload signed Release APK artifact
         if: ${{ steps.release_apk.outputs.has_release == 'true' }}
@@ -289,21 +326,21 @@ jobs:
             NOTES="${NOTES} | Release SHA-256: ${RELEASE_SHA256}"
           fi
 
+          EXTRA_ARGS=()
           if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
             TAG="${{ github.ref_name }}"
-            PRERELEASE_FLAG=""
             TITLE="Cairn ${TAG}"
           else
             TAG="latest-apk"
-            PRERELEASE_FLAG="--prerelease"
+            EXTRA_ARGS+=(--prerelease)
             TITLE="Cairn v${APP_VERSION} Latest APK (Build #${{ github.run_number }})"
           fi
 
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "${FILES[@]}" --clobber
-            gh release edit "$TAG" --title "$TITLE" --notes "$NOTES" $PRERELEASE_FLAG
+            gh release edit "$TAG" --title "$TITLE" --notes "$NOTES" "${EXTRA_ARGS[@]}"
           else
-            gh release create "$TAG" "${FILES[@]}" --target "${{ github.sha }}" --title "$TITLE" --notes "$NOTES" $PRERELEASE_FLAG
+            gh release create "$TAG" "${FILES[@]}" --target "${{ github.sha }}" --title "$TITLE" --notes "$NOTES" "${EXTRA_ARGS[@]}"
           fi
 
           DIRECT_URL="https://github.com/${{ github.repository }}/releases/download/${TAG}/${APK_NAME}"
@@ -326,3 +363,17 @@ jobs:
           DOWNLOAD_PAGE=$(curl -fsSL -F "file=@${APK_FILE}" "https://${SERVER}.gofile.io/contents/uploadfile" | python3 -c "import json,sys; print(json.load(sys.stdin)['data']['downloadPage'])")
           echo "- **Gofile Mirror:** ${DOWNLOAD_PAGE}" >> "$GITHUB_STEP_SUMMARY"
           echo "Uploaded to Gofile: ${DOWNLOAD_PAGE}"
+
+      - name: Upload build logs and failure reports
+        if: failure() || steps.unit_tests.outcome == 'failure'
+        uses: actions/upload-artifact@v6
+        with:
+          name: Cairn-Failure-Reports
+          path: |
+            native/build-debug.log
+            native/build-tests.log
+            native/build-release.log
+            native/app/build/reports/tests/
+            native/app/build/reports/lint-results-debug.*
+          if-no-files-found: ignore
+          retention-days: 14
