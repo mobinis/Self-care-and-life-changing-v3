@@ -1173,3 +1173,163 @@ fun SanctuaryViewModel.logImpactOrGoodDeed(
     }
 }
 
+// === SKILL & SUB-SKILL MASTERY LEDGER & WORKSPACE ACTIONS ===
+
+fun SanctuaryViewModel.logSkillPracticeSession(
+    nodeId: String,
+    minutes: Int,
+    drillNote: String? = null
+) {
+    val today = DateTimeUtils.todayStr()
+    val now = System.currentTimeMillis()
+    updateStateWithRipple(nowMs = now) { s ->
+        val result = com.selfcarehero.nativeapp.domain.SkillMasteryLedgerEngine.applyPracticeLog(
+            state = s,
+            nodeId = nodeId,
+            minutes = minutes,
+            todayStr = today,
+            nowMs = now,
+            drillNote = drillNote
+        ) ?: return@updateStateWithRipple null
+
+        EcosystemCascadeAndUndoEngine.wrapExistingCascadeWithRipple(
+            state = s,
+            sourceHub = "mindmap",
+            actionTitle = "Skill Practice: ${result.updatedNode.n}",
+            summary = result.summaryToast,
+            affectedHubs = listOf("mindmap", "progression"),
+            xpDelta = result.xpAwarded,
+            coinsDelta = 0,
+            nowMs = now,
+            todayStr = today
+        ) { result.nextState }
+    }
+}
+
+fun SanctuaryViewModel.updateSkillWorkspaceFields(
+    nodeId: String,
+    stage: String? = null,
+    masteryLevel: Int? = null,
+    microDrillPrompt: String? = null,
+    microDrillMinutes: Int? = null,
+    linkedGoalId: String? = null
+) {
+    updateState(toast = "Updated skill details") { s ->
+        val updated = s.nodes.map { n ->
+            if (n.id == nodeId) {
+                n.copy(
+                    skillStage = stage ?: n.skillStage,
+                    masteryLevel = masteryLevel?.coerceIn(0, 10) ?: n.masteryLevel,
+                    microDrillPrompt = microDrillPrompt?.trim()?.takeIf { it.isNotBlank() } ?: n.microDrillPrompt,
+                    microDrillMinutes = microDrillMinutes?.coerceIn(5, 120) ?: n.microDrillMinutes,
+                    linkedGoalId = linkedGoalId ?: n.linkedGoalId
+                )
+            } else {
+                n
+            }
+        }
+        s.copy(
+            nodes = com.selfcarehero.nativeapp.domain.SkillMasteryLedgerEngine.recomputeParentMasteryRollups(updated)
+        )
+    }
+}
+
+fun SanctuaryViewModel.linkSkillToRoadmapGoal(nodeId: String, goalId: String?) {
+    val now = System.currentTimeMillis()
+    updateState(toast = if (goalId == null) "Unlinked roadmap goal" else "Linked skill to roadmap goal") { s ->
+        val nextNodes = s.nodes.map { n ->
+            if (n.id == nodeId) n.copy(linkedGoalId = goalId) else n
+        }
+        val nextGoals = if (goalId != null) {
+            s.roadmapGoals.map { g ->
+                if (g.id == goalId && g.linkedSkillId.isNullOrBlank()) {
+                    g.copy(linkedSkillId = nodeId, updatedAt = now)
+                } else {
+                    g
+                }
+            }
+        } else {
+            s.roadmapGoals
+        }
+        s.copy(nodes = nextNodes, roadmapGoals = nextGoals)
+    }
+}
+
+fun SanctuaryViewModel.scheduleSkillPracticeBlock(
+    nodeId: String,
+    title: String,
+    durationMinutes: Int,
+    startTime: String,
+    dateStr: String
+) {
+    val cleanTitle = title.trim().ifBlank { "Skill Practice" }
+    val cleanDate = dateStr.ifBlank { DateTimeUtils.todayStr() }
+    val cleanTime = startTime.ifBlank { "09:00" }
+    val dur = durationMinutes.coerceIn(10, 180)
+    scheduleEntityTimeBlockAndReminder(
+        title = cleanTitle,
+        category = "learning",
+        dateStr = cleanDate,
+        startTime = cleanTime,
+        durationMinutes = dur,
+        linkedEntityType = "skill",
+        linkedEntityId = nodeId,
+        createReminder = false
+    )
+}
+
+fun SanctuaryViewModel.startSkillFocusPractice(
+    nodeId: String,
+    title: String,
+    durationMinutes: Int
+) {
+    val cleanTitle = title.trim().ifBlank { "Skill Practice" }
+    val dur = durationMinutes.coerceIn(5, 120)
+    startPersistedTimer(
+        blockId = null,
+        title = cleanTitle,
+        targetMinutes = dur,
+        variant = "standard"
+    )
+    openFocusSession(null)
+    showToast("Started ${dur}m focus session for '$cleanTitle'")
+}
+
+fun SanctuaryViewModel.quickAddSkillOrSubSkill(
+    parentId: String,
+    title: String,
+    nature: String = "skill",
+    importance: String = "medium",
+    microDrillPrompt: String? = null,
+    microDrillMinutes: Int? = null
+): String? {
+    val createdId = addMindMapChildNode(
+        parentId = parentId,
+        title = title,
+        emoji = if (nature == "habit") "🔁" else "🌱",
+        nature = nature,
+        importance = importance,
+        routineTime = "anytime",
+        masteryLevel = 3
+    ) ?: return null
+
+    updateState { s ->
+        val updated = s.nodes.map { n ->
+            if (n.id == createdId) {
+                n.copy(
+                    skillStage = "learning",
+                    microDrillPrompt = microDrillPrompt?.trim()?.takeIf { it.isNotBlank() },
+                    microDrillMinutes = microDrillMinutes?.coerceIn(5, 120)
+                )
+            } else {
+                n
+            }
+        }
+        s.copy(
+            nodes = com.selfcarehero.nativeapp.domain.SkillMasteryLedgerEngine.recomputeParentMasteryRollups(updated)
+        )
+    }
+    return createdId
+}
+
+

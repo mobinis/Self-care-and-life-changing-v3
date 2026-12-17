@@ -53,7 +53,15 @@ data class NodeItem(
     val targetDeadline: String? = null,
     val whyLearn: String? = null,
     val lifeBenefits: String? = null,
-    val linkedTimeBlockId: String? = null
+    val linkedTimeBlockId: String? = null,
+    // Skill Mastery Ledger & Workspace backward-compatible extensions
+    val skillStage: String? = null, // 'learning' | 'practicing' | 'mastered'
+    val practiceMinutesTotal: Int? = null,
+    val lastPracticedDate: String? = null,
+    val microDrillPrompt: String? = null,
+    val microDrillMinutes: Int? = null,
+    val linkedGoalId: String? = null,
+    val linkedResourceIds: List<String>? = null
 )
 
 @Serializable

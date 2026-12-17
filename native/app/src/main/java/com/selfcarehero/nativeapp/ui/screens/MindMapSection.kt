@@ -86,12 +86,18 @@ import com.selfcarehero.nativeapp.domain.MindMapTreeBranch
 import com.selfcarehero.nativeapp.domain.MindMapViewMode
 import com.selfcarehero.nativeapp.domain.NodeItem
 import com.selfcarehero.nativeapp.domain.RecallCaptureCategoryId
+import com.selfcarehero.nativeapp.domain.SkillMasteryLedgerEngine
 import com.selfcarehero.nativeapp.domain.TimeBlockLifecycleEngine
 import com.selfcarehero.nativeapp.domain.TimeBlockTask
+import com.selfcarehero.nativeapp.ui.GrowthHub
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
 import com.selfcarehero.nativeapp.ui.addCompoundingMetric
+import com.selfcarehero.nativeapp.ui.linkSkillToRoadmapGoal
+import com.selfcarehero.nativeapp.ui.logSkillPracticeSession
+import com.selfcarehero.nativeapp.ui.quickAddSkillOrSubSkill
 import com.selfcarehero.nativeapp.ui.saveTimeBlock
+import com.selfcarehero.nativeapp.ui.startSkillFocusPractice
 import com.selfcarehero.nativeapp.ui.components.CairnCard
 import com.selfcarehero.nativeapp.ui.components.CairnIcons
 import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
@@ -158,6 +164,13 @@ fun MindMapStudioSection(
     var collapsedBranchIds by rememberSaveable { mutableStateOf(listOf<String>()) }
     var recoveryEpoch by rememberSaveable { mutableIntStateOf(0) }
     var canvasSizePx by remember { mutableStateOf(IntSize(960, 720)) }
+
+    var studioSurfaceMode by rememberSaveable { mutableStateOf("ledger") } // "ledger" (Tree) | "map" (Canvas)
+    var workspaceSkillId by rememberSaveable { mutableStateOf<String?>(null) }
+    var quickLogNodeId by rememberSaveable { mutableStateOf<String?>(null) }
+    var quickAddParentId by rememberSaveable { mutableStateOf<String?>(null) }
+    var showQuickAddDialog by rememberSaveable { mutableStateOf(false) }
+    var linkGoalSkillId by rememberSaveable { mutableStateOf<String?>(null) }
 
     var showCreateRootDialog by rememberSaveable { mutableStateOf(false) }
     var addChildParentId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -366,6 +379,115 @@ fun MindMapStudioSection(
         panY = fit.panY
     }
 
+    val ledgerNowMs = remember(appState.ev.size, appState.nodes.size, today) { System.currentTimeMillis() }
+    val ledgerState = remember(
+        appState,
+        today,
+        ledgerNowMs,
+        pillarFilter,
+        searchQuery,
+        includeArchived
+    ) {
+        SkillMasteryLedgerEngine.buildLedgerState(
+            appState = appState,
+            todayStr = today,
+            nowEpochMs = ledgerNowMs,
+            pillarFilter = pillarFilter,
+            searchQuery = searchQuery,
+            includeArchived = includeArchived
+        )
+    }
+    val allLedgerSkills = remember(appState, today, ledgerNowMs, includeArchived) {
+        SkillMasteryLedgerEngine.buildLedgerState(
+            appState = appState,
+            todayStr = today,
+            nowEpochMs = ledgerNowMs,
+            pillarFilter = "all",
+            searchQuery = "",
+            includeArchived = includeArchived
+        ).pillars.flatMap { it.skills }
+    }
+    val activeWorkspaceSkill = remember(workspaceSkillId, allLedgerSkills) {
+        workspaceSkillId?.let { wid ->
+            allLedgerSkills.firstOrNull { it.node.id == wid }
+                ?: allLedgerSkills.firstOrNull { sk -> sk.subSkills.any { it.node.id == wid } }
+        }
+    }
+
+    if (activeWorkspaceSkill != null) {
+        SkillWorkspaceView(
+            skill = activeWorkspaceSkill,
+            onBack = { workspaceSkillId = null },
+            onOpenEditSkill = { editDetailsNodeId = activeWorkspaceSkill.node.id },
+            onOpenInMap = {
+                selectedNodeId = activeWorkspaceSkill.node.id
+                workspaceSkillId = null
+                studioSurfaceMode = "map"
+            },
+            onStartFocus = { nodeId, title, mins ->
+                viewModel.startSkillFocusPractice(nodeId, title, mins)
+            },
+            onOpenLogPractice = { nodeId -> quickLogNodeId = nodeId },
+            onOpenFeynmanRecall = {
+                viewModel.selectGrowthHub(GrowthHub.RECALL)
+            },
+            onAddSubSkill = {
+                quickAddParentId = activeWorkspaceSkill.node.id
+                showQuickAddDialog = true
+            },
+            onEditSubSkill = { subId -> editDetailsNodeId = subId },
+            onScheduleTimeBlock = { scheduleConceptNodeId = activeWorkspaceSkill.node.id },
+            onOpenTimeBlocking = { onNavigate(SanctuaryRoute.TIME_BLOCK) },
+            onLogOrCreateHabit = {
+                val primaryHabit = activeWorkspaceSkill.sync.linkedHabits.firstOrNull()
+                if (primaryHabit != null) {
+                    viewModel.logSkillPracticeSession(primaryHabit.id, 10, "Daily habit practice")
+                } else {
+                    quickAddParentId = activeWorkspaceSkill.node.id
+                    showQuickAddDialog = true
+                }
+            },
+            onOpenLinkGoalDialog = { linkGoalSkillId = activeWorkspaceSkill.node.id },
+            onOpenRoadmap = { viewModel.selectGrowthHub(GrowthHub.ROADMAP) },
+            onOpenLibrary = { viewModel.selectGrowthHub(GrowthHub.LIBRARY) },
+            onOpenJournal = { onNavigate(SanctuaryRoute.REFLECT) },
+            onOpenLinkPrerequisite = { linkSourceNodeId = activeWorkspaceSkill.node.id },
+            onNavigateToRelatedSkill = { relatedId ->
+                val found = allLedgerSkills.firstOrNull { it.node.id == relatedId }
+                    ?: allLedgerSkills.firstOrNull { sk -> sk.subSkills.any { it.node.id == relatedId } }
+                if (found != null) {
+                    workspaceSkillId = found.node.id
+                } else {
+                    selectedNodeId = relatedId
+                    workspaceSkillId = null
+                    studioSurfaceMode = "map"
+                }
+            }
+        )
+    } else if (studioSurfaceMode == "ledger") {
+        SkillMasteryLedgerView(
+            ledger = ledgerState,
+            rootPillars = rootPillars,
+            pillarFilter = pillarFilter,
+            searchQuery = searchQuery,
+            undoCount = undoStack.size,
+            onSelectSurfaceMode = { studioSurfaceMode = it },
+            onPillarFilterChange = { pillarFilter = it },
+            onSearchQueryChange = { searchQuery = it },
+            onUndo = { viewModel.undoLastMindMapChange() },
+            onOpenWorkspace = { sid -> workspaceSkillId = sid },
+            onPracticeNow = { nodeId, title, mins ->
+                viewModel.startSkillFocusPractice(nodeId, title, mins)
+            },
+            onScheduleSkill = { nodeId -> scheduleConceptNodeId = nodeId },
+            onOpenQuickLog = { nodeId -> quickLogNodeId = nodeId },
+            onOpenQuickAdd = { parentId ->
+                quickAddParentId = parentId
+                showQuickAddDialog = true
+            },
+            onCreateRootPillar = { showCreateRootDialog = true }
+        )
+    } else {
     CairnCard {
         // Architectural Studio Header
         Row(
@@ -375,7 +497,7 @@ fun MindMapStudioSection(
         ) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = "Concept Architecture",
+                    text = "Skills & Mind Map",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = style.text,
@@ -387,14 +509,35 @@ fun MindMapStudioSection(
                     color = style.text2
                 )
             }
-            if (undoStack.isNotEmpty()) {
-                CairnSecondaryButton(
-                    onClick = { viewModel.undoLastMindMapChange() },
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                ) {
-                    Icon(CairnIcons.Undo2, contentDescription = null, modifier = Modifier.size(15.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Undo (${undoStack.size})", style = MaterialTheme.typography.labelSmall)
+            Spacer(Modifier.width(8.dp))
+            SkillSurfaceModeToggle(
+                activeMode = "map",
+                onSelectMode = { studioSurfaceMode = it }
+            )
+        }
+        if (undoStack.isNotEmpty() || (selectedNode != null && selectedNode.p != "0")) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (selectedNode != null && selectedNode.p != "0") {
+                    CairnSecondaryButton(
+                        onClick = { workspaceSkillId = selectedNode.id },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                    ) {
+                        Text("Open Workspace", style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+                if (undoStack.isNotEmpty()) {
+                    CairnSecondaryButton(
+                        onClick = { viewModel.undoLastMindMapChange() },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                    ) {
+                        Icon(CairnIcons.Undo2, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Undo (${undoStack.size})", style = MaterialTheme.typography.labelSmall)
+                    }
                 }
             }
         }
@@ -1411,6 +1554,7 @@ fun MindMapStudioSection(
             }
         }
     }
+    }
 
     // Dialog 1: Create Root Pillar
     if (showCreateRootDialog) {
@@ -1606,6 +1750,56 @@ fun MindMapStudioSection(
                 scheduleConceptNodeId = null
                 onNavigate(SanctuaryRoute.TIME_BLOCK)
             }
+        )
+    }
+
+    // Dialog 9: Quick Log Skill / Sub-Skill Practice
+    val resolvedQuickLogNode = quickLogNodeId?.let { qid -> appState.nodes.firstOrNull { it.id == qid } }
+    if (resolvedQuickLogNode != null) {
+        QuickLogSkillPracticeDialog(
+            node = resolvedQuickLogNode,
+            onDismiss = { quickLogNodeId = null },
+            onLog = { mins, note ->
+                viewModel.logSkillPracticeSession(resolvedQuickLogNode.id, mins, note)
+            }
+        )
+    }
+
+    // Dialog 10: Quick Add Skill or Sub-Skill
+    if (showQuickAddDialog) {
+        QuickAddSkillOrSubSkillDialog(
+            allNodes = appState.nodes,
+            initialParentId = quickAddParentId,
+            onDismiss = { showQuickAddDialog = false },
+            onCreate = { parentId, title, nature, importance, prompt, drillMins ->
+                if (parentId == "0") {
+                    viewModel.createMindMapRootPillar(title = title)
+                } else {
+                    viewModel.quickAddSkillOrSubSkill(
+                        parentId = parentId,
+                        title = title,
+                        nature = nature,
+                        importance = importance,
+                        microDrillPrompt = prompt,
+                        microDrillMinutes = drillMins
+                    )
+                }
+            }
+        )
+    }
+
+    // Dialog 11: Link Skill to Roadmap Goal
+    val resolvedLinkGoalNode = linkGoalSkillId?.let { lid -> appState.nodes.firstOrNull { it.id == lid } }
+    if (resolvedLinkGoalNode != null) {
+        LinkSkillRoadmapGoalDialog(
+            skillTitle = resolvedLinkGoalNode.n,
+            currentGoalId = resolvedLinkGoalNode.linkedGoalId,
+            goals = appState.roadmapGoals,
+            onDismiss = { linkGoalSkillId = null },
+            onSelectGoal = { goalId ->
+                viewModel.linkSkillToRoadmapGoal(resolvedLinkGoalNode.id, goalId)
+            },
+            onOpenRoadmap = { viewModel.selectGrowthHub(GrowthHub.ROADMAP) }
         )
     }
 }

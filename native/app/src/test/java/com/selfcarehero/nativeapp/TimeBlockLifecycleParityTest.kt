@@ -445,35 +445,38 @@ class TimeBlockLifecycleParityTest {
     fun slice1UiContractsEnforceNowPlanReviewCalmAmberMissedAndSingleCta() {
         val screenFile = File(resolveNativeAppDir(), "src/main/java/com/selfcarehero/nativeapp/ui/screens/TimeBlockingScreen.kt")
         val reviewAndWeekFile = File(resolveNativeAppDir(), "src/main/java/com/selfcarehero/nativeapp/ui/screens/TimeBlockingReviewAndWeek.kt")
+        val unifiedHorizonFile = File(resolveNativeAppDir(), "src/main/java/com/selfcarehero/nativeapp/ui/screens/TimeBlockingUnifiedAndHorizon.kt")
         assertTrue(screenFile.exists())
         assertTrue(reviewAndWeekFile.exists())
+        assertTrue(unifiedHorizonFile.exists())
 
         val screenSrc = screenFile.readText()
         val rwSrc = reviewAndWeekFile.readText()
+        val uhSrc = unifiedHorizonFile.readText()
 
-        // Consolidated 3-tab Now / Plan / Review architecture + Hybrid Visual Direction labels
+        // Consolidated 3-tab Now / Plan / Review architecture
         assertTrue(screenSrc.contains("TimeBlockingMode.entries"))
         assertTrue(screenSrc.contains("TimeBlockingNowSection("))
         assertTrue(screenSrc.contains("TimeBlockingPlanSection("))
         assertTrue(screenSrc.contains("TimeBlockingReviewTabSection("))
         assertTrue(screenSrc.contains("Role.Tab"))
-        assertTrue(screenSrc.contains("Now-first Practice Rail"))
-        assertTrue(screenSrc.contains("Flexible Day Rail"))
-        assertTrue(screenSrc.contains("Honest Review Ledger"))
 
-        // Now focal card hierarchy, progressive disclosure & past-time + recovery + completed state entry points
+        // Option D "Unified Agenda" (Now) + Option B "Horizon" (Plan) delegation and real controls
         assertTrue(rwSrc.contains("fun TimeBlockingNowSection("))
         assertTrue(rwSrc.contains("fun TimeBlockingPlanSection("))
-        assertTrue(rwSrc.contains("ACTIVE SESSION FOCUS"))
-        assertTrue(rwSrc.contains("NOW-FIRST PRACTICE RAIL"))
-        assertTrue(rwSrc.contains("FLEXIBLE DAY RAIL"))
+        assertTrue(rwSrc.contains("UnifiedAgendaNowContent("))
+        assertTrue(rwSrc.contains("HorizonPlanContent("))
+        assertTrue(uhSrc.contains("Next best step"))
+        assertTrue(uhSrc.contains("Low energy"))
+        assertTrue(uhSrc.contains("Quick add"))
+        assertTrue(uhSrc.contains("Log past time"))
+        assertTrue(uhSrc.contains("Plan your day"))
+        assertTrue(uhSrc.contains("Find open time"))
+        assertTrue(uhSrc.contains("Flexible"))
+        assertTrue(uhSrc.contains("Open time"))
+
+        // Preserved Honest Review Ledger & 28-day patterns
         assertTrue(rwSrc.contains("HONEST REVIEW LEDGER"))
-        assertTrue(rwSrc.contains("CALM RECOVERY"))
-        assertTrue(rwSrc.contains("Log past time"))
-        assertTrue(rwSrc.contains("Details & options"))
-        assertTrue(rwSrc.contains("Open Review Ledger"))
-        assertTrue(rwSrc.contains("Move +30m"))
-        assertTrue(rwSrc.contains("Recover 15m"))
         assertTrue(rwSrc.contains("Day Summary"))
         assertTrue(rwSrc.contains("Week & 28-Day Patterns"))
         assertTrue(rwSrc.contains("Open Day in Now"))
@@ -486,6 +489,7 @@ class TimeBlockLifecycleParityTest {
         val blockCardHeader = rwSrc.substringAfter("private fun HierarchicalTimelineBlockCard(").substringBefore("CanonicalStatePill(derived = derived)")
         assertTrue(blockCardHeader.contains("CairnStatusWarn"))
         assertFalse(blockCardHeader.contains("CairnTimeAlertRed"))
+        assertFalse(uhSrc.contains("CairnTimeAlertRed"))
     }
 
     @Test
@@ -678,18 +682,18 @@ class TimeBlockLifecycleParityTest {
         val (_, added2) = TimeBlockLifecycleEngine.copyDayPlan(copiedOnce, today, nextDay, nowMs = 1700000002000L)
         assertEquals(0, added2)
 
-        // UI checks: visible Buffer Cushion card + Split + Horizon indicators + FULL-DAY SCHEDULE grid
+        // UI checks: Horizon indicators, Copy day plan, and preserved wave/dial & full-day grid
         val waveDialSrc = File(resolveNativeAppDir(), "src/main/java/com/selfcarehero/nativeapp/ui/screens/TimeBlockingWaveAndDial.kt").readText()
         val screenSrc = File(resolveNativeAppDir(), "src/main/java/com/selfcarehero/nativeapp/ui/screens/TimeBlockingScreen.kt").readText()
-        val rwSrc = File(resolveNativeAppDir(), "src/main/java/com/selfcarehero/nativeapp/ui/screens/TimeBlockingReviewAndWeek.kt").readText()
+        val uhSrc = File(resolveNativeAppDir(), "src/main/java/com/selfcarehero/nativeapp/ui/screens/TimeBlockingUnifiedAndHorizon.kt").readText()
         assertTrue(waveDialSrc.contains("Buffer Cushion"))
         assertTrue(waveDialSrc.contains("onSplitBlock"))
         assertTrue(waveDialSrc.contains("Find Open Time"))
-        assertTrue(waveDialSrc.contains("\"Morning\""))
-        assertTrue(waveDialSrc.contains("\"Afternoon\""))
-        assertTrue(waveDialSrc.contains("\"Evening\""))
-        assertTrue(rwSrc.contains("Copy -> Tomorrow"))
-        assertTrue(rwSrc.contains("Copy -> +2d"))
+        assertTrue(uhSrc.contains("\"Morning\""))
+        assertTrue(uhSrc.contains("\"Afternoon\""))
+        assertTrue(uhSrc.contains("\"Evening\""))
+        assertTrue(uhSrc.contains("onCopyDayPlan"))
+        assertTrue(uhSrc.contains("Find open time"))
         assertTrue(screenSrc.contains("FULL-DAY SCHEDULE"))
         assertFalse(screenSrc.contains("GOOGLE-STYLE HOURLY GRID"))
     }
