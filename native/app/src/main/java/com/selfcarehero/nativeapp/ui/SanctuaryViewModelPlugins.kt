@@ -213,6 +213,13 @@ fun SanctuaryViewModel.refreshPlugins() {
 }
 
 fun SanctuaryViewModel.openPluginRunner(pluginId: String) {
+    if (_pluginV2Registry.value.any { it.pluginId == pluginId }) {
+        openPluginWorkspaceV2(pluginId)
+        return
+    }
+    _activePluginV2Id.value = null
+    _activePluginV2Package.value = null
+    _activePluginV2State.value = null
     _selectedPluginId.value = pluginId
     savedStateHandle["selectedPluginId"] = pluginId
     viewModelScope.launch(pluginIoDispatcher) {

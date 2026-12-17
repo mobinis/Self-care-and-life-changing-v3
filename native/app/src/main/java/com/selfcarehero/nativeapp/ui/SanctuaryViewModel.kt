@@ -142,6 +142,17 @@ import com.selfcarehero.nativeapp.plugins.RelinkValidationReport
 import com.selfcarehero.nativeapp.plugins.ResolvedMotionRuntime
 import com.selfcarehero.nativeapp.plugins.StagedDataImportPreview
 import com.selfcarehero.nativeapp.plugins.ThemePackAuditReport
+import com.selfcarehero.nativeapp.domain.ManualAiHandoffEngine
+import com.selfcarehero.nativeapp.domain.ManualAiHandoffSessionState
+import com.selfcarehero.nativeapp.plugins.InstalledPluginWorkspaceV2
+import com.selfcarehero.nativeapp.plugins.PendingPluginCairnAction
+import com.selfcarehero.nativeapp.plugins.PluginPermissionDiff
+import com.selfcarehero.nativeapp.plugins.PluginWorkspaceOrphanedData
+import com.selfcarehero.nativeapp.plugins.PluginWorkspaceRuntimeState
+import com.selfcarehero.nativeapp.plugins.PluginWorkspaceV2Package
+import com.selfcarehero.nativeapp.plugins.PluginWorkspaceV2Store
+import com.selfcarehero.nativeapp.plugins.PluginWorkspaceV2Templates
+import com.selfcarehero.nativeapp.plugins.PluginWorkspaceValidationReport
 import com.selfcarehero.nativeapp.plugins.TimeBlockSummaryProjection
 import com.selfcarehero.nativeapp.plugins.TodaySummaryProjection
 import java.util.concurrent.atomic.AtomicBoolean
@@ -211,6 +222,7 @@ class SanctuaryViewModel(
         .stateIn(viewModelScope, SharingStarted.Eagerly, UserPreferencesSnapshot())
 
     internal val companionPrefs = application.getSharedPreferences("cairn_companion_hub_v1", Context.MODE_PRIVATE)
+    private val companionStoreMutex = Mutex()
 
     internal val _journalCompanionStore = MutableStateFlow(
         JournalHubEngine.deserializeStoreSnapshot(companionPrefs.getString("journal_hub_json", null))
@@ -252,6 +264,18 @@ class SanctuaryViewModel(
     val cloudCatalogLoading: StateFlow<Boolean> = _cloudCatalogLoading.asStateFlow()
 
     internal var activeCloudCancelFlag = AtomicBoolean(false)
+
+    internal val _manualAiSession = MutableStateFlow(ManualAiHandoffSessionState())
+    val manualAiSession: StateFlow<ManualAiHandoffSessionState> = _manualAiSession.asStateFlow()
+
+    internal val _manualAiLastParseErrors = MutableStateFlow<List<String>>(emptyList())
+    val manualAiLastParseErrors: StateFlow<List<String>> = _manualAiLastParseErrors.asStateFlow()
+
+    internal val _manualAiRepairPrompt = MutableStateFlow<String?>(null)
+    val manualAiRepairPrompt: StateFlow<String?> = _manualAiRepairPrompt.asStateFlow()
+
+    internal val _manualAiPendingPluginHandoff = MutableStateFlow<PluginWorkspaceV2Package?>(null)
+    val manualAiPendingPluginHandoff: StateFlow<PluginWorkspaceV2Package?> = _manualAiPendingPluginHandoff.asStateFlow()
 
     val alarms: StateFlow<List<AlarmReminderEntity>> = repository.alarmsFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
@@ -471,8 +495,36 @@ class SanctuaryViewModel(
 
     internal val pluginIoDispatcher = Dispatchers.IO.limitedParallelism(1)
     val pluginStore = IsolatedPluginStore(application.filesDir)
+    val pluginV2Store = PluginWorkspaceV2Store(application.filesDir)
     val hostCompatibilityProfile = HostCompatibilityProfile()
     val hostCommandBroker = HostCommandBroker()
+
+    internal val _pluginV2Registry = MutableStateFlow<List<InstalledPluginWorkspaceV2>>(emptyList())
+    val pluginV2Registry: StateFlow<List<InstalledPluginWorkspaceV2>> = _pluginV2Registry.asStateFlow()
+
+    internal val _activePluginV2Id = MutableStateFlow<String?>(savedStateHandle.get<String>("activePluginV2Id"))
+    val activePluginV2Id: StateFlow<String?> = _activePluginV2Id.asStateFlow()
+
+    internal val _activePluginV2Package = MutableStateFlow<PluginWorkspaceV2Package?>(null)
+    val activePluginV2Package: StateFlow<PluginWorkspaceV2Package?> = _activePluginV2Package.asStateFlow()
+
+    internal val _activePluginV2State = MutableStateFlow<PluginWorkspaceRuntimeState?>(null)
+    val activePluginV2State: StateFlow<PluginWorkspaceRuntimeState?> = _activePluginV2State.asStateFlow()
+
+    internal val _pluginV2BuilderDraft = MutableStateFlow(PluginWorkspaceV2Templates.connectedStudyWorkspace())
+    val pluginV2BuilderDraft: StateFlow<PluginWorkspaceV2Package> = _pluginV2BuilderDraft.asStateFlow()
+
+    internal val _pendingPluginV2Import = MutableStateFlow<Triple<PluginWorkspaceV2Package, PluginWorkspaceValidationReport, PluginPermissionDiff>?>(null)
+    val pendingPluginV2Import: StateFlow<Triple<PluginWorkspaceV2Package, PluginWorkspaceValidationReport, PluginPermissionDiff>?> = _pendingPluginV2Import.asStateFlow()
+
+    internal val _pendingPluginV2CairnActions = MutableStateFlow<List<PendingPluginCairnAction>>(emptyList())
+    val pendingPluginV2CairnActions: StateFlow<List<PendingPluginCairnAction>> = _pendingPluginV2CairnActions.asStateFlow()
+
+    internal val _pluginV2OrphanedData = MutableStateFlow<List<PluginWorkspaceOrphanedData>>(emptyList())
+    val pluginV2OrphanedData: StateFlow<List<PluginWorkspaceOrphanedData>> = _pluginV2OrphanedData.asStateFlow()
+
+    internal val _pluginV2ExportJsonPreview = MutableStateFlow<String?>(null)
+    val pluginV2ExportJsonPreview: StateFlow<String?> = _pluginV2ExportJsonPreview.asStateFlow()
 
     internal val _pluginRegistry = MutableStateFlow<List<InstalledPluginRecord>>(emptyList())
     val pluginRegistry: StateFlow<List<InstalledPluginRecord>> = _pluginRegistry.asStateFlow()
@@ -716,10 +768,11 @@ class SanctuaryViewModel(
                 if (changed) {
                     repository.persistFullState(updated)
                 }
-                hydrateMissingCompanionPrefsFromState(updated)
+                hydrateAndMigrateEncryptedCompanionStores(updated)
                 withContext(pluginIoDispatcher) {
                     restoreEditorSessionFromDiskIfNeeded()
                     refreshPluginsInternal()
+                    refreshPluginWorkspacesV2Internal()
                 }
             }.onFailure { err ->
                 _stateLoadError.value = err.message ?: "Unable to restore local workspace state."
@@ -1650,28 +1703,62 @@ class SanctuaryViewModel(
 
     internal fun persistJournalStore(nextStore: JournalCompanionStoreSnapshot) {
         _journalCompanionStore.value = nextStore
-        companionPrefs.edit().putString("journal_hub_json", JournalHubEngine.serializeStoreSnapshot(nextStore)).apply()
+        val serialized = JournalHubEngine.serializeStoreSnapshot(nextStore)
+        viewModelScope.launch(Dispatchers.IO) {
+            companionStoreMutex.withLock {
+                runCatching {
+                    repository.saveEncryptedCompanionStore(CompanionStorageContract.KEY_JOURNAL_HUB, serialized)
+                    if (companionPrefs.contains(CompanionStorageContract.KEY_JOURNAL_HUB)) {
+                        companionPrefs.edit().remove(CompanionStorageContract.KEY_JOURNAL_HUB).apply()
+                    }
+                }
+            }
+        }
     }
 
     internal fun persistVideoProgressMap(nextMap: Map<String, VideoPlaybackProgress>) {
         _videoProgressMap.value = nextMap
-        companionPrefs.edit()
-            .putString(
-                "video_progress_json",
-                LibraryResourceEngine.serializeVideoProgressStore(VideoProgressStoreSnapshot(items = nextMap))
-            )
-            .apply()
+        val serialized = LibraryResourceEngine.serializeVideoProgressStore(VideoProgressStoreSnapshot(items = nextMap))
+        viewModelScope.launch(Dispatchers.IO) {
+            companionStoreMutex.withLock {
+                runCatching {
+                    repository.saveEncryptedCompanionStore(CompanionStorageContract.KEY_VIDEO_PROGRESS, serialized)
+                    if (companionPrefs.contains(CompanionStorageContract.KEY_VIDEO_PROGRESS)) {
+                        companionPrefs.edit().remove(CompanionStorageContract.KEY_VIDEO_PROGRESS).apply()
+                    }
+                }
+            }
+        }
     }
 
     internal fun applyRestoredCloudSession(nextSession: CloudAiHubSessionState) {
         _cloudAiSession.value = nextSession
-        runCatching {
-            companionPrefs.edit()
-                .putString(
-                    CompanionStorageContract.KEY_CLOUD_AI_HUB,
-                    CloudAiHubEngine.hubJson.encodeToString(CloudAiHubSessionState.serializer(), nextSession)
-                )
-                .apply()
+        val serialized = runCatching {
+            CloudAiHubEngine.hubJson.encodeToString(CloudAiHubSessionState.serializer(), nextSession)
+        }.getOrNull() ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            companionStoreMutex.withLock {
+                runCatching {
+                    repository.saveEncryptedCompanionStore(CompanionStorageContract.KEY_CLOUD_AI_HUB, serialized)
+                    if (companionPrefs.contains(CompanionStorageContract.KEY_CLOUD_AI_HUB)) {
+                        companionPrefs.edit().remove(CompanionStorageContract.KEY_CLOUD_AI_HUB).apply()
+                    }
+                }
+            }
+        }
+    }
+
+    internal fun persistManualAiSession(nextSession: ManualAiHandoffSessionState) {
+        _manualAiSession.value = nextSession
+        val serialized = runCatching {
+            ManualAiHandoffEngine.json.encodeToString(ManualAiHandoffSessionState.serializer(), nextSession)
+        }.getOrNull() ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            companionStoreMutex.withLock {
+                runCatching {
+                    repository.saveEncryptedCompanionStore("manual_ai_handoff_json", serialized)
+                }
+            }
         }
     }
 
@@ -1691,16 +1778,127 @@ class SanctuaryViewModel(
         return SanctuaryJson.encodeToString(com.selfcarehero.nativeapp.domain.ExportPayload.serializer(), payload)
     }
 
-    private fun hydrateMissingCompanionPrefsFromState(state: AppState) {
+    private suspend fun hydrateAndMigrateEncryptedCompanionStores(state: AppState) {
         val extracted = CompanionStateBackupBridge.extractCompanionStores(state)
-        if (!companionPrefs.contains(CompanionStorageContract.KEY_JOURNAL_HUB) && extracted.journalStore != null) {
-            persistJournalStore(extracted.journalStore)
-        }
-        if (!companionPrefs.contains(CompanionStorageContract.KEY_VIDEO_PROGRESS) && extracted.videoProgressMap != null) {
-            persistVideoProgressMap(extracted.videoProgressMap)
-        }
-        if (!companionPrefs.contains(CompanionStorageContract.KEY_CLOUD_AI_HUB) && extracted.cloudAiSession != null) {
-            applyRestoredCloudSession(extracted.cloudAiSession)
+        companionStoreMutex.withLock {
+            // 1. Journal companion store (drafts, metadata, pre-rewrite originals)
+            val encJournal = runCatching {
+                repository.loadEncryptedCompanionStore(CompanionStorageContract.KEY_JOURNAL_HUB)
+            }.getOrNull()
+            if (!encJournal.isNullOrBlank()) {
+                _journalCompanionStore.value = JournalHubEngine.deserializeStoreSnapshot(encJournal)
+                if (companionPrefs.contains(CompanionStorageContract.KEY_JOURNAL_HUB)) {
+                    companionPrefs.edit().remove(CompanionStorageContract.KEY_JOURNAL_HUB).apply()
+                }
+            } else {
+                val legacyJournal = companionPrefs.getString(CompanionStorageContract.KEY_JOURNAL_HUB, null)
+                if (!legacyJournal.isNullOrBlank()) {
+                    _journalCompanionStore.value = JournalHubEngine.deserializeStoreSnapshot(legacyJournal)
+                    runCatching {
+                        repository.saveEncryptedCompanionStore(CompanionStorageContract.KEY_JOURNAL_HUB, legacyJournal)
+                        companionPrefs.edit().remove(CompanionStorageContract.KEY_JOURNAL_HUB).apply()
+                    }
+                } else if (extracted.journalStore != null) {
+                    _journalCompanionStore.value = extracted.journalStore
+                    runCatching {
+                        repository.saveEncryptedCompanionStore(
+                            CompanionStorageContract.KEY_JOURNAL_HUB,
+                            JournalHubEngine.serializeStoreSnapshot(extracted.journalStore)
+                        )
+                    }
+                }
+            }
+
+            // 2. Video progress store
+            val encVideo = runCatching {
+                repository.loadEncryptedCompanionStore(CompanionStorageContract.KEY_VIDEO_PROGRESS)
+            }.getOrNull()
+            if (!encVideo.isNullOrBlank()) {
+                _videoProgressMap.value = LibraryResourceEngine.deserializeVideoProgressStore(encVideo).items
+                if (companionPrefs.contains(CompanionStorageContract.KEY_VIDEO_PROGRESS)) {
+                    companionPrefs.edit().remove(CompanionStorageContract.KEY_VIDEO_PROGRESS).apply()
+                }
+            } else {
+                val legacyVideo = companionPrefs.getString(CompanionStorageContract.KEY_VIDEO_PROGRESS, null)
+                if (!legacyVideo.isNullOrBlank()) {
+                    _videoProgressMap.value = LibraryResourceEngine.deserializeVideoProgressStore(legacyVideo).items
+                    runCatching {
+                        repository.saveEncryptedCompanionStore(CompanionStorageContract.KEY_VIDEO_PROGRESS, legacyVideo)
+                        companionPrefs.edit().remove(CompanionStorageContract.KEY_VIDEO_PROGRESS).apply()
+                    }
+                } else if (extracted.videoProgressMap != null) {
+                    _videoProgressMap.value = extracted.videoProgressMap
+                    runCatching {
+                        repository.saveEncryptedCompanionStore(
+                            CompanionStorageContract.KEY_VIDEO_PROGRESS,
+                            LibraryResourceEngine.serializeVideoProgressStore(
+                                VideoProgressStoreSnapshot(items = extracted.videoProgressMap)
+                            )
+                        )
+                    }
+                }
+            }
+
+            // 3. Cloud AI Hub session store (gateway config & transcripts)
+            val encCloud = runCatching {
+                repository.loadEncryptedCompanionStore(CompanionStorageContract.KEY_CLOUD_AI_HUB)
+            }.getOrNull()
+            if (!encCloud.isNullOrBlank()) {
+                runCatching {
+                    CloudAiHubEngine.hubJson.decodeFromString(CloudAiHubSessionState.serializer(), encCloud)
+                }.onSuccess { _cloudAiSession.value = it }
+                if (companionPrefs.contains(CompanionStorageContract.KEY_CLOUD_AI_HUB)) {
+                    companionPrefs.edit().remove(CompanionStorageContract.KEY_CLOUD_AI_HUB).apply()
+                }
+            } else {
+                val legacyCloud = companionPrefs.getString(CompanionStorageContract.KEY_CLOUD_AI_HUB, null)
+                if (!legacyCloud.isNullOrBlank()) {
+                    runCatching {
+                        CloudAiHubEngine.hubJson.decodeFromString(CloudAiHubSessionState.serializer(), legacyCloud)
+                    }.onSuccess { _cloudAiSession.value = it }
+                    runCatching {
+                        repository.saveEncryptedCompanionStore(CompanionStorageContract.KEY_CLOUD_AI_HUB, legacyCloud)
+                        companionPrefs.edit().remove(CompanionStorageContract.KEY_CLOUD_AI_HUB).apply()
+                    }
+                } else if (extracted.cloudAiSession != null) {
+                    _cloudAiSession.value = extracted.cloudAiSession
+                    runCatching {
+                        repository.saveEncryptedCompanionStore(
+                            CompanionStorageContract.KEY_CLOUD_AI_HUB,
+                            CloudAiHubEngine.hubJson.encodeToString(
+                                CloudAiHubSessionState.serializer(),
+                                extracted.cloudAiSession
+                            )
+                        )
+                    }
+                }
+            }
+
+            // 4. Manual AI Handoff session (zero-API co-pilot + lossless legacy Cloud AI migration)
+            val encManualAi = runCatching {
+                repository.loadEncryptedCompanionStore("manual_ai_handoff_json")
+            }.getOrNull()
+            val loadedManual = if (!encManualAi.isNullOrBlank()) {
+                runCatching {
+                    ManualAiHandoffEngine.json.decodeFromString(ManualAiHandoffSessionState.serializer(), encManualAi)
+                }.getOrDefault(ManualAiHandoffSessionState())
+            } else {
+                ManualAiHandoffSessionState()
+            }
+            val legacyCloudState = _cloudAiSession.value
+            val migratedManual = if (!loadedManual.legacyMigrated && (legacyCloudState.messages.isNotEmpty() || legacyCloudState.contextPolicy.customRedactions.isNotEmpty())) {
+                val migrated = ManualAiHandoffEngine.migrateFromLegacyCloudSession(legacyCloudState, loadedManual)
+                runCatching {
+                    repository.saveEncryptedCompanionStore(
+                        "manual_ai_handoff_json",
+                        ManualAiHandoffEngine.json.encodeToString(ManualAiHandoffSessionState.serializer(), migrated)
+                    )
+                }
+                migrated
+            } else {
+                loadedManual
+            }
+            _manualAiSession.value = migratedManual
         }
     }
 
@@ -2861,12 +3059,24 @@ class SanctuaryViewModel(
             stateMutationMutex.withLock {
                 val fresh = SeedDataFactory.createInitialState()
                 scheduler.clearAllPendingSnoozes()
-                persistJournalStore(JournalCompanionStoreSnapshot())
-                persistVideoProgressMap(emptyMap())
-                _cloudAiSession.value = CloudAiHubSessionState()
-                _cloudCatalog.value = CloudAiHubEngine.defaultCatalog()
-                runCatching {
-                    companionPrefs.edit().remove(CompanionStorageContract.KEY_CLOUD_AI_HUB).apply()
+                companionStoreMutex.withLock {
+                    _journalCompanionStore.value = JournalCompanionStoreSnapshot()
+                    _videoProgressMap.value = emptyMap()
+                    _cloudAiSession.value = CloudAiHubSessionState()
+                    _cloudCatalog.value = CloudAiHubEngine.defaultCatalog()
+                    _manualAiSession.value = ManualAiHandoffSessionState()
+                    _manualAiLastParseErrors.value = emptyList()
+                    _manualAiRepairPrompt.value = null
+                    CompanionStorageContract.ALL_COMPANION_KEYS.forEach { key ->
+                        runCatching { repository.deleteCompanionStore(key) }
+                    }
+                    runCatching { repository.deleteCompanionStore("manual_ai_handoff_json") }
+                    runCatching {
+                        val editor = companionPrefs.edit()
+                        CompanionStorageContract.ALL_COMPANION_KEYS.forEach { editor.remove(it) }
+                        editor.remove(CompanionStorageContract.KEY_CLOUD_AI_HUB)
+                        editor.apply()
+                    }
                 }
                 repository.persistFullState(fresh)
                 scheduler.scheduleAllFromRoom()

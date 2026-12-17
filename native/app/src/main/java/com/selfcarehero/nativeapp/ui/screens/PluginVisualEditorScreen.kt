@@ -117,6 +117,15 @@ fun PluginVisualEditorScreen(
     onOpenManager: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var showLegacyV1Editor by rememberSaveable { mutableStateOf(false) }
+    if (!showLegacyV1Editor) {
+        PluginWorkspaceV2StudioScreen(
+            viewModel = viewModel,
+            onOpenHub = onOpenManager,
+            onSwitchToLegacyEditor = { showLegacyV1Editor = true }
+        )
+        return
+    }
     val style = LocalSanctuaryStyle.current
     val session by viewModel.pluginEditorSession.collectAsState()
     val compatReport by viewModel.editorCompatibilityReport.collectAsState()

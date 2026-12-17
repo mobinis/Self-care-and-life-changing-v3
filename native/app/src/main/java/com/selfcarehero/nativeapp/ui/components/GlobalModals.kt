@@ -75,8 +75,14 @@ import com.selfcarehero.nativeapp.domain.CopilotRecommendation
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.FocusSessionEngine
 import com.selfcarehero.nativeapp.domain.FocusSessionOutcome
+import com.selfcarehero.nativeapp.domain.ManualAiContextSelection
+import com.selfcarehero.nativeapp.domain.ManualAiHandoffEngine
+import com.selfcarehero.nativeapp.domain.ManualAiHandoffSessionState
+import com.selfcarehero.nativeapp.domain.ManualAiIntent
+import com.selfcarehero.nativeapp.domain.PreparedAiHandoffBrief
 import com.selfcarehero.nativeapp.domain.TimeBlockTimerEngine
 import com.selfcarehero.nativeapp.domain.XpAndStreakEngine
+import com.selfcarehero.nativeapp.plugins.InstalledPluginWorkspaceV2
 import com.selfcarehero.nativeapp.ui.GrowthHub
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
@@ -103,7 +109,9 @@ fun QuickActionSpeedDialSheet(
     onOpenFocusTimer: () -> Unit,
     onOpenCopilot: () -> Unit,
     onOpenBackupHub: () -> Unit,
-    onOpenRewardStore: () -> Unit = {}
+    onOpenRewardStore: () -> Unit = {},
+    quickActionPlugins: List<InstalledPluginWorkspaceV2> = emptyList(),
+    onOpenPluginWorkspace: (String) -> Unit = {}
 ) {
     val style = LocalSanctuaryStyle.current
 
@@ -177,7 +185,7 @@ fun QuickActionSpeedDialSheet(
                 QuickActionTile("Reflect & Journal", "Mood & day review", CairnIcons.BookOpen) { onNavigate(SanctuaryRoute.REFLECT, null) },
                 QuickActionTile("Breath Pacer", "Cyclic sighing, coherence & box", CairnIcons.Wind) { onOpenBreathPacer() },
                 QuickActionTile("Urge Surfing", "Pause & wait out urges", CairnIcons.Waves) { onNavigate(SanctuaryRoute.URGE, null) },
-                QuickActionTile("Assistant & Cloud AI", "Local helper & server AI", CairnIcons.Bot) { onOpenCopilot() },
+                QuickActionTile("AI Co-Pilot", "Offline helper & manual AI", CairnIcons.Bot) { onOpenCopilot() },
                 QuickActionTile("Reminders & Cues", "Open cue & alarm center", CairnIcons.Bell) { onOpenAlarmHealth() },
                 QuickActionTile("Reward Store", "Redeem coins & check daily pace", CairnIcons.Coins, isEmber = true) { onOpenRewardStore() }
             )
@@ -342,10 +350,62 @@ fun QuickActionSpeedDialSheet(
                             )
                         }
                         Text(
-                            text = "Builder",
+                            text = "Studio",
                             style = MaterialTheme.typography.labelSmall,
                             color = style.text2
                         )
+                    }
+                }
+
+                if (quickActionPlugins.isNotEmpty()) {
+                    quickActionPlugins.forEach { plug ->
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .clip(RoundedCornerShape(style.cardCorner))
+                                .clickable(role = Role.Button) {
+                                    onDismiss()
+                                    onOpenPluginWorkspace(plug.pluginId)
+                                }
+                                .semantics(mergeDescendants = true) {
+                                    role = Role.Button
+                                    contentDescription = "Open plugin workspace ${plug.name}"
+                                },
+                            shape = RoundedCornerShape(style.cardCorner),
+                            color = style.surfaceSunken,
+                            border = BorderStroke(1.dp, style.ember.copy(alpha = 0.4f)),
+                            tonalElevation = 0.dp
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = CairnIcons.Layers,
+                                        contentDescription = null,
+                                        tint = style.emberText,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = plug.name,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Medium,
+                                        color = style.text
+                                    )
+                                }
+                                Text(
+                                    text = "Plugin",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = style.emberText
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -1213,12 +1273,31 @@ fun OfflineCopilotDialog(
     onRemoveCustomPlatform: (String) -> Unit = {},
     onAddCustomModel: (CustomCloudModelEntry) -> Unit = {},
     onRemoveCustomModel: (String, String) -> Unit = { _, _ -> },
+    manualAiSession: ManualAiHandoffSessionState = ManualAiHandoffSessionState(),
+    preparedManualBrief: PreparedAiHandoffBrief? = null,
+    manualAiParseErrors: List<String> = emptyList(),
+    manualAiRepairPrompt: String? = null,
+    onSelectManualAiIntent: (ManualAiIntent) -> Unit = {},
+    onUpdateManualAiGoalDraft: (String) -> Unit = {},
+    onUpdateManualAiContextSelection: (ManualAiContextSelection) -> Unit = {},
+    onToggleManualAiJournalEntry: (String) -> Unit = {},
+    onAddManualAiRedaction: (String) -> Unit = {},
+    onRemoveManualAiRedaction: (String) -> Unit = {},
+    onAddManualAiShortcut: (String, String) -> Unit = { _, _ -> },
+    onRecordManualAiHandoff: (PreparedAiHandoffBrief, String) -> Unit = { _, _ -> },
+    onUpdateManualAiRawReply: (String) -> Unit = {},
+    onValidateManualAiReply: (String?) -> Unit = {},
+    onApproveManualAiProposal: (String) -> Unit = {},
+    onRejectManualAiProposal: (String) -> Unit = {},
+    onToggleManualAiLowRiskPreApproval: (String) -> Unit = {},
+    onUndoManualAiHistoryEntry: (String) -> Unit = {},
+    onShowManualAiToast: (String) -> Unit = {},
     onDismiss: () -> Unit,
     onSendPrompt: (String) -> Unit,
     onTriggerBriefingAction: (CopilotRecommendation) -> Unit
 ) {
     val style = LocalSanctuaryStyle.current
-    var hubMode by remember { mutableStateOf("local") }
+    var hubMode by remember { mutableStateOf("handoff") }
     var input by remember { mutableStateOf("") }
 
     Dialog(onDismissRequest = onDismiss) {
@@ -1242,7 +1321,7 @@ fun OfflineCopilotDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = if (hubMode == "cloud") "Cloud AI Hub" else "Local Command Helper",
+                        text = if (hubMode == "handoff") "AI Co-Pilot (No API Key)" else "Offline Quick Helper",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = style.text,
@@ -1265,49 +1344,49 @@ fun OfflineCopilotDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     CairnSelectChip(
-                        label = "Local Helper (Offline)",
+                        label = "External AI Handoff",
+                        selected = hubMode == "handoff",
+                        onClick = { hubMode = "handoff" },
+                        isEmberHighlight = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    CairnSelectChip(
+                        label = "Offline Helper",
                         selected = hubMode == "local",
                         onClick = { hubMode = "local" },
                         isEmberHighlight = true,
                         modifier = Modifier.weight(1f)
                     )
-                    CairnSelectChip(
-                        label = "Cloud AI Hub",
-                        selected = hubMode == "cloud",
-                        onClick = {
-                            hubMode = "cloud"
-                            onRefreshCloudProviders()
-                        },
-                        isEmberHighlight = true,
-                        modifier = Modifier.weight(1f)
-                    )
                 }
 
-                if (hubMode == "cloud") {
-                    CloudAiHubDialogContent(
+                if (hubMode == "handoff") {
+                    val effectiveBrief = preparedManualBrief ?: ManualAiHandoffEngine.buildPrivacyFilteredBrief(
+                        state = appState,
+                        intent = ManualAiIntent.fromId(manualAiSession.selectedIntentId),
+                        userGoal = manualAiSession.draftGoal,
+                        selection = manualAiSession.contextSelection
+                    )
+                    ManualAiHandoffContent(
                         appState = appState,
-                        session = cloudSession,
-                        catalog = cloudCatalog,
-                        loadingCatalog = cloudLoadingCatalog,
-                        onSetGatewayUrl = onSetCloudGatewayUrl,
-                        onRefreshProviders = onRefreshCloudProviders,
-                        onSwitchTarget = onSwitchCloudTarget,
-                        onUpdateContextPolicy = onUpdateCloudContextPolicy,
-                        onToggleSectionExclusion = onToggleCloudSectionExclusion,
-                        onAddCustomRedaction = onAddCloudRedaction,
-                        onRemoveCustomRedaction = onRemoveCloudRedaction,
-                        onUpdateDraftPrompt = onUpdateCloudDraftPrompt,
-                        onSendPrompt = onSendCloudPrompt,
-                        onCancelRequest = onCancelCloudRequest,
-                        onApproveProposal = onApproveCloudProposal,
-                        onRejectProposal = onRejectCloudProposal,
-                        onUndoLastGoalChange = onUndoLastCloudGoalChange,
-                        onResetThread = onResetCloudThread,
-                        onSwitchToOfflineHelper = { hubMode = "local" },
-                        onAddCustomPlatform = onAddCustomPlatform,
-                        onRemoveCustomPlatform = onRemoveCustomPlatform,
-                        onAddCustomModel = onAddCustomModel,
-                        onRemoveCustomModel = onRemoveCustomModel
+                        session = manualAiSession,
+                        preparedBrief = effectiveBrief,
+                        parseErrors = manualAiParseErrors,
+                        repairPrompt = manualAiRepairPrompt,
+                        onSelectIntent = onSelectManualAiIntent,
+                        onUpdateGoalDraft = onUpdateManualAiGoalDraft,
+                        onUpdateContextSelection = onUpdateManualAiContextSelection,
+                        onToggleJournalEntry = onToggleManualAiJournalEntry,
+                        onAddRedactionTerm = onAddManualAiRedaction,
+                        onRemoveRedactionTerm = onRemoveManualAiRedaction,
+                        onAddShortcut = onAddManualAiShortcut,
+                        onRecordHandoff = onRecordManualAiHandoff,
+                        onUpdateRawReply = onUpdateManualAiRawReply,
+                        onValidateRawReply = onValidateManualAiReply,
+                        onApproveProposal = onApproveManualAiProposal,
+                        onRejectProposal = onRejectManualAiProposal,
+                        onToggleLowRiskPreApproval = onToggleManualAiLowRiskPreApproval,
+                        onUndoHistoryEntry = onUndoManualAiHistoryEntry,
+                        onShowToast = onShowManualAiToast
                     )
                 } else {
                     Surface(

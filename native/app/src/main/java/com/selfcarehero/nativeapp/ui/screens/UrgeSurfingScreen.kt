@@ -118,10 +118,12 @@ fun UrgeSurfingScreen(
     var showAddAntiGoal by rememberSaveable { mutableStateOf(false) }
     val wavePath = remember { Path() }
 
-    LaunchedEffect(style.reducedMotion) {
-        while (true) {
-            delay(if (style.reducedMotion) 180L else 32L)
-            wavePhase += if (style.reducedMotion) 0.03f else 0.08f
+    LaunchedEffect(running, style.reducedMotion) {
+        if (running && !style.reducedMotion) {
+            while (true) {
+                delay(32L)
+                wavePhase += 0.08f
+            }
         }
     }
 

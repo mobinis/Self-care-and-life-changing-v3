@@ -97,6 +97,21 @@ class WholeAppOverhaulAndRoutingTest {
         )
         assertFalse("Dead duplicate ui/components/PluginDeclarativeRenderer.kt must stay deleted", deadDuplicate.exists())
 
+        val duplicateDomainFile = File(
+            resolveNativeAppDir(),
+            "src/main/java/com/selfcarehero/nativeapp/domain/CopilotRoutingAndBreathEngine.kt"
+        )
+        assertFalse("Duplicate domain/CopilotRoutingAndBreathEngine.kt must stay deleted", duplicateDomainFile.exists())
+
+        val vm = readMainSource("ui/SanctuaryViewModel.kt")
+        assertTrue(vm.contains("repository.loadEncryptedCompanionStore("))
+        assertTrue(vm.contains("repository.saveEncryptedCompanionStore("))
+        assertTrue(vm.contains("repository.deleteCompanionStore("))
+
+        val cloudEngine = readMainSource("domain/CloudAiHubEngine.kt")
+        assertTrue(cloudEngine.contains("instanceFollowRedirects = false"))
+        assertFalse(cloudEngine.contains("DEF-NAT-001"))
+
         val insights = readMainSource("ui/screens/InsightsScreen.kt")
         assertTrue(insights.contains("appState.lockReviews == true"))
         assertTrue(insights.contains("PinLockGateScreen("))

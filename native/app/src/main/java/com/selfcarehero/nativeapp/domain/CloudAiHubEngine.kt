@@ -31,6 +31,7 @@ import kotlinx.serialization.json.put
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.net.HttpURLConnection
+import java.net.InetAddress
 import java.net.URI
 import java.net.URL
 import java.nio.charset.StandardCharsets
@@ -528,8 +529,21 @@ object CloudAiHubEngine {
         return false
     }
 
+    private fun isPrivateIpv4Bytes(a: Int, b: Int, c: Int, d: Int): Boolean {
+        if (a !in 0..255 || b !in 0..255 || c !in 0..255 || d !in 0..255) return true
+        if (a == 0 || a == 10 || a == 127) return true
+        if (a == 169 && b == 254) return true
+        if (a == 192 && b == 168) return true
+        if (a == 172 && b in 16..31) return true
+        if (a == 100 && b in 64..127) return true
+        if (a == 192 && b == 0 && (c == 0 || c == 2)) return true
+        if (a == 198 && (b == 18 || b == 19)) return true
+        if (a >= 224) return true
+        return false
+    }
+
     private fun isPrivateOrMetadataHost(rawHost: String): Boolean {
-        val host = rawHost.trim().lowercase().removePrefix("[").removeSuffix("]")
+        val host = rawHost.trim().lowercase().removePrefix("[").removeSuffix("]").trimEnd('.')
         if (host.isBlank()) return true
         if (
             host == "localhost" ||
@@ -543,24 +557,58 @@ object CloudAiHubEngine {
         ) {
             return true
         }
-        val normalizedIpv4 = if (host.startsWith("::ffff:")) host.substring(7) else host
-        val ipv4Parts = normalizedIpv4.split('.')
-        if (ipv4Parts.size == 4) {
-            val a = ipv4Parts[0].toIntOrNull()
-            val b = ipv4Parts[1].toIntOrNull()
-            if (a != null && b != null) {
-                if (a == 10 || a == 127 || a == 0) return true
-                if (a == 169 && b == 254) return true
-                if (a == 192 && b == 168) return true
-                if (a == 172 && b in 16..31) return true
-                if (a == 100 && b in 64..127) return true
-                return false
-            }
-        }
         if (host.contains(':')) {
-            if (host.startsWith("fe80:") || host.startsWith("fc") || host.startsWith("fd")) {
+            val zoneStripped = host.substringBefore('%')
+            val addr = runCatching { InetAddress.getByName(zoneStripped) }.getOrNull() ?: return true
+            if (
+                addr.isLoopbackAddress ||
+                addr.isAnyLocalAddress ||
+                addr.isLinkLocalAddress ||
+                addr.isSiteLocalAddress ||
+                addr.isMulticastAddress
+            ) {
                 return true
             }
+            val bytes = addr.address
+            if (bytes.size == 4) {
+                return isPrivateIpv4Bytes(
+                    bytes[0].toInt() and 0xFF,
+                    bytes[1].toInt() and 0xFF,
+                    bytes[2].toInt() and 0xFF,
+                    bytes[3].toInt() and 0xFF
+                )
+            }
+            if (bytes.size == 16) {
+                val b0 = bytes[0].toInt() and 0xFF
+                val b1 = bytes[1].toInt() and 0xFF
+                if ((b0 and 0xFE) == 0xFC) return true
+                if (b0 == 0xFE && (b1 and 0xC0) == 0x80) return true
+                val first10Zero = (0 until 10).all { bytes[it].toInt() == 0 }
+                val isCompat = first10Zero && bytes[10].toInt() == 0 && bytes[11].toInt() == 0
+                val isMapped = first10Zero && (bytes[10].toInt() and 0xFF) == 0xFF && (bytes[11].toInt() and 0xFF) == 0xFF
+                if (isCompat || isMapped) {
+                    return isPrivateIpv4Bytes(
+                        bytes[12].toInt() and 0xFF,
+                        bytes[13].toInt() and 0xFF,
+                        bytes[14].toInt() and 0xFF,
+                        bytes[15].toInt() and 0xFF
+                    )
+                }
+            }
+            return false
+        }
+        val parts = host.split('.')
+        val numericPartRegex = Regex("^(0[xX][0-9a-fA-F]+|[0-9]+)$")
+        if (parts.isNotEmpty() && parts.all { numericPartRegex.matches(it) }) {
+            if (parts.size != 4) return true
+            if (parts.any { it.startsWith("0x", ignoreCase = true) || (it.length > 1 && it.startsWith("0")) }) {
+                return true
+            }
+            val a = parts[0].toIntOrNull() ?: return true
+            val b = parts[1].toIntOrNull() ?: return true
+            val c = parts[2].toIntOrNull() ?: return true
+            val d = parts[3].toIntOrNull() ?: return true
+            return isPrivateIpv4Bytes(a, b, c, d)
         }
         return false
     }
@@ -1453,12 +1501,16 @@ object CloudAiHubEngine {
         }
         val conn = (URL("$clean/api/ai/providers").openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
+            instanceFollowRedirects = false
             connectTimeout = 8000
             readTimeout = 8000
             setRequestProperty("Accept", "application/json")
         }
         try {
             val code = conn.responseCode
+            if (code in 300..399) {
+                throw SecurityException("Gateway redirects are blocked for security (HTTP $code). Configure the final HTTPS endpoint directly.")
+            }
             val rawStream = if (code in 200..299) conn.inputStream else (conn.errorStream ?: conn.inputStream)
             val body = rawStream?.let { s -> BufferedReader(InputStreamReader(s, StandardCharsets.UTF_8)).use { it.readText() } }.orEmpty()
             if (code !in 200..299) {
@@ -1466,8 +1518,12 @@ object CloudAiHubEngine {
             }
             hubJson.decodeFromString(CloudProvidersCatalog.serializer(), body)
         } catch (t: Throwable) {
-            if (t is SecurityException && t.message?.contains("android.permission.INTERNET") == false && t.message?.contains("Gateway URL must be") == false) {
-                throw SecurityException("Network access blocked: android.permission.INTERNET is required (DEF-NAT-001) or cleartext traffic is prohibited.", t)
+            if (
+                t is SecurityException &&
+                t.message?.contains("Gateway URL must be") == false &&
+                t.message?.contains("Gateway redirects are blocked") == false
+            ) {
+                throw SecurityException("Network access blocked by Android security policy or cleartext traffic restriction.", t)
             }
             throw t
         } finally {
@@ -1548,6 +1604,7 @@ object CloudAiHubEngine {
         val conn = (URL("$clean/api/ai/chat").openConnection() as HttpURLConnection)
         return try {
             conn.requestMethod = "POST"
+            conn.instanceFollowRedirects = false
             conn.doOutput = true
             conn.connectTimeout = minOf(10_000, timeoutMs)
             conn.readTimeout = timeoutMs
@@ -1559,6 +1616,14 @@ object CloudAiHubEngine {
                 return RemoteChatResponse(ok = false, errorCode = "CANCELLED", errorMessage = "Request cancelled.", retryable = true)
             }
             val code = conn.responseCode
+            if (code in 300..399) {
+                return RemoteChatResponse(
+                    ok = false,
+                    errorCode = "REDIRECT_BLOCKED",
+                    errorMessage = "Gateway redirects are blocked for security (HTTP $code). Configure the final HTTPS endpoint directly.",
+                    retryable = false
+                )
+            }
             val rawStream = if (code in 200..299) conn.inputStream else (conn.errorStream ?: conn.inputStream)
             val bodyText = rawStream?.let { s -> BufferedReader(InputStreamReader(s, StandardCharsets.UTF_8)).use { it.readText() } }.orEmpty()
             val jsonObj = runCatching { Json.parseToJsonElement(bodyText).jsonObject }.getOrNull()
@@ -1604,7 +1669,7 @@ object CloudAiHubEngine {
                 errorMessage = if (cancelled.get()) {
                     "Request cancelled before completion."
                 } else if (isSec) {
-                    "Network access blocked by OS security policy: android.permission.INTERNET is required (DEF-NAT-001) or cleartext traffic was denied. Local Command Helper stays usable offline."
+                    "Network access blocked by OS security policy or cleartext traffic restriction. Local Command Helper stays usable offline."
                 } else {
                     "Network unreachable: ${t.message ?: "offline"}. Local Command Helper stays usable."
                 },

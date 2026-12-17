@@ -20,12 +20,7 @@ import kotlinx.coroutines.launch
 
 private fun SanctuaryViewModel.updateCloudSession(transform: (CloudAiHubSessionState) -> CloudAiHubSessionState) {
     val next = transform(_cloudAiSession.value)
-    _cloudAiSession.value = next
-    runCatching {
-        companionPrefs.edit()
-            .putString("cloud_ai_hub_json", CloudAiHubEngine.hubJson.encodeToString(CloudAiHubSessionState.serializer(), next))
-            .apply()
-    }
+    applyRestoredCloudSession(next)
 }
 
 fun SanctuaryViewModel.setCloudGatewayUrl(url: String) {

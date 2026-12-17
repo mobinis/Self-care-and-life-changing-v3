@@ -81,6 +81,7 @@ import com.selfcarehero.nativeapp.ui.finishPersistedTimer
 import com.selfcarehero.nativeapp.ui.openCreateTimeBlockAtSlot
 import com.selfcarehero.nativeapp.ui.openFocusSession
 import com.selfcarehero.nativeapp.ui.openPluginRunner
+import com.selfcarehero.nativeapp.ui.openPluginWorkspaceV2
 import com.selfcarehero.nativeapp.ui.pausePersistedTimer
 import com.selfcarehero.nativeapp.ui.pauseTimeBlock
 import com.selfcarehero.nativeapp.ui.rescheduleTimeBlock
@@ -121,6 +122,7 @@ fun TodayScreen(
     val appState by viewModel.appState.collectAsState()
     val alarmHealth by viewModel.alarmHealth.collectAsState()
     val pluginRegistry by viewModel.pluginRegistry.collectAsState()
+    val pluginV2Registry by viewModel.pluginV2Registry.collectAsState()
     val todaySlotContributions by viewModel.todaySlotContributions.collectAsState()
     val quickActionSlotContributions by viewModel.quickActionSlotContributions.collectAsState()
     val searchProviderCount by viewModel.searchProviderCount.collectAsState()
@@ -1926,6 +1928,68 @@ fun TodayScreen(
                         viewModel = viewModel,
                         onNavigate = onNavigate
                     )
+                }
+            }
+        }
+
+        val todayV2Plugins = pluginV2Registry.filter {
+            it.enabled && com.selfcarehero.nativeapp.plugins.PluginPlacementOption.TODAY_CARD.id in it.activePlacements
+        }
+        if (todayV2Plugins.isNotEmpty()) {
+            item(key = "today-plugin-v2-cards") {
+                SanctuarySectionCard(
+                    title = "PLUGIN WORKSPACES",
+                    actionLabel = "All Plugins",
+                    onAction = { onNavigate(SanctuaryRoute.PLUGINS) }
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        todayV2Plugins.forEach { plug ->
+                            Surface(
+                                shape = RoundedCornerShape(style.controlCorner),
+                                color = style.surfaceSunken,
+                                border = BorderStroke(1.dp, style.line),
+                                tonalElevation = 0.dp,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .clip(RoundedCornerShape(style.controlCorner))
+                                    .clickable(role = Role.Button) {
+                                        viewModel.openPluginWorkspaceV2(plug.pluginId)
+                                        onNavigate(SanctuaryRoute.PLUGIN_DETAIL)
+                                    }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = plug.name,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = style.text
+                                        )
+                                        if (plug.description.isNotBlank()) {
+                                            Text(
+                                                text = plug.description,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = style.text2,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                    Icon(
+                                        CairnIcons.ChevronRight,
+                                        contentDescription = "Open ${plug.name}",
+                                        tint = style.emberText,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

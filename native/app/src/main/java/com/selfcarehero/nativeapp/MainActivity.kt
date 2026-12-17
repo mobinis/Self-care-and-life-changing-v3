@@ -59,9 +59,28 @@ import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.LocalCrashReporter
 import com.selfcarehero.nativeapp.domain.PinLockoutState
 import com.selfcarehero.nativeapp.domain.TodayNavigationEngine
+import com.selfcarehero.nativeapp.plugins.PluginPlacementOption
 import com.selfcarehero.nativeapp.ui.GrowthHub
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
+import com.selfcarehero.nativeapp.ui.addManualAiRedactionTerm
+import com.selfcarehero.nativeapp.ui.addManualAiShortcut
+import com.selfcarehero.nativeapp.ui.approveManualAiProposal
+import com.selfcarehero.nativeapp.ui.buildCurrentManualAiBrief
+import com.selfcarehero.nativeapp.ui.consumeManualAiPluginHandoff
+import com.selfcarehero.nativeapp.ui.handlePluginV2DeepLink
+import com.selfcarehero.nativeapp.ui.openPluginWorkspaceV2
+import com.selfcarehero.nativeapp.ui.recordManualAiBriefHandoff
+import com.selfcarehero.nativeapp.ui.rejectManualAiProposal
+import com.selfcarehero.nativeapp.ui.removeManualAiRedactionTerm
+import com.selfcarehero.nativeapp.ui.setManualAiIntent
+import com.selfcarehero.nativeapp.ui.toggleManualAiJournalEntrySelection
+import com.selfcarehero.nativeapp.ui.toggleManualAiLowRiskPreApproval
+import com.selfcarehero.nativeapp.ui.undoManualAiHistoryEntry
+import com.selfcarehero.nativeapp.ui.updateManualAiContextSelection
+import com.selfcarehero.nativeapp.ui.updateManualAiGoalDraft
+import com.selfcarehero.nativeapp.ui.updateManualAiRawReply
+import com.selfcarehero.nativeapp.ui.validateAndStageManualAiReply
 import com.selfcarehero.nativeapp.ui.components.BreathPacerModal
 import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
 import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
@@ -168,6 +187,8 @@ private fun SanctuaryAppRoot(
     val activeFontPack by viewModel.activeFontPack.collectAsState()
     val resolvedFontScale by viewModel.resolvedFontScale.collectAsState()
     val resolvedMotionRuntime by viewModel.resolvedMotionRuntime.collectAsState()
+    val pluginV2Registry by viewModel.pluginV2Registry.collectAsState()
+    val manualAiPendingPluginHandoff by viewModel.manualAiPendingPluginHandoff.collectAsState()
     val tier4ReducedMotion = resolvedMotionRuntime.effectiveDurationMs == 0
 
     val systemDark = isSystemInDarkTheme()
@@ -306,6 +327,13 @@ private fun SanctuaryAppRoot(
 
         LaunchedEffect(pendingRoute, pendingHub, requiresAppLaunchPin) {
             if (!requiresAppLaunchPin && !pendingRoute.isNullOrBlank()) {
+                if (pendingRoute.startsWith("plugin://")) {
+                    if (viewModel.handlePluginV2DeepLink(pendingRoute)) {
+                        navigateTo(SanctuaryRoute.PLUGIN_DETAIL)
+                    }
+                    onConsumePendingRoute()
+                    return@LaunchedEffect
+                }
                 val targetRoute = SanctuaryRoute.entries.firstOrNull { it.route == pendingRoute }
                 if (targetRoute != null) {
                     if (targetRoute == SanctuaryRoute.REMINDERS) {
@@ -318,6 +346,14 @@ private fun SanctuaryAppRoot(
                     navigateTo(targetRoute, targetHub)
                 }
                 onConsumePendingRoute()
+            }
+        }
+
+        LaunchedEffect(manualAiPendingPluginHandoff) {
+            if (manualAiPendingPluginHandoff != null) {
+                viewModel.setCopilotOpen(false)
+                viewModel.consumeManualAiPluginHandoff()
+                navigateTo(SanctuaryRoute.PLUGIN_EDITOR)
             }
         }
 
@@ -552,6 +588,9 @@ private fun SanctuaryAppRoot(
         }
 
         if (showActionSheet) {
+            val quickPlugins = pluginV2Registry.filter {
+                it.enabled && (PluginPlacementOption.QUICK_ACTION.id in it.activePlacements || PluginPlacementOption.NAV_PIN.id in it.activePlacements)
+            }
             QuickActionSpeedDialSheet(
                 onDismiss = { viewModel.setActionSheetOpen(false) },
                 onOpenQuickAdd = { viewModel.setQuickAddOpen(true) },
@@ -564,7 +603,12 @@ private fun SanctuaryAppRoot(
                 onOpenFocusTimer = { viewModel.openFocusSession(null) },
                 onOpenCopilot = { viewModel.setCopilotOpen(true) },
                 onOpenBackupHub = { viewModel.setBackupHubOpen(true) },
-                onOpenRewardStore = { viewModel.setRewardStoreOpen(true) }
+                onOpenRewardStore = { viewModel.setRewardStoreOpen(true) },
+                quickActionPlugins = quickPlugins,
+                onOpenPluginWorkspace = { pluginId ->
+                    viewModel.openPluginWorkspaceV2(pluginId)
+                    navigateTo(SanctuaryRoute.PLUGIN_DETAIL)
+                }
             )
         }
 
@@ -626,6 +670,10 @@ private fun SanctuaryAppRoot(
             val cloudSession by viewModel.cloudAiSession.collectAsState()
             val cloudCatalog by viewModel.cloudCatalog.collectAsState()
             val cloudLoading by viewModel.cloudCatalogLoading.collectAsState()
+            val manualSession by viewModel.manualAiSession.collectAsState()
+            val manualParseErrors by viewModel.manualAiLastParseErrors.collectAsState()
+            val manualRepairPrompt by viewModel.manualAiRepairPrompt.collectAsState()
+            val preparedBrief = viewModel.buildCurrentManualAiBrief()
             OfflineCopilotDialog(
                 appState = appState,
                 briefing = briefing,
@@ -650,6 +698,25 @@ private fun SanctuaryAppRoot(
                 onRemoveCustomPlatform = viewModel::removeCustomCloudPlatform,
                 onAddCustomModel = viewModel::addCustomCloudModel,
                 onRemoveCustomModel = viewModel::removeCustomCloudModel,
+                manualAiSession = manualSession,
+                preparedManualBrief = preparedBrief,
+                manualAiParseErrors = manualParseErrors,
+                manualAiRepairPrompt = manualRepairPrompt,
+                onSelectManualAiIntent = viewModel::setManualAiIntent,
+                onUpdateManualAiGoalDraft = viewModel::updateManualAiGoalDraft,
+                onUpdateManualAiContextSelection = viewModel::updateManualAiContextSelection,
+                onToggleManualAiJournalEntry = viewModel::toggleManualAiJournalEntrySelection,
+                onAddManualAiRedaction = viewModel::addManualAiRedactionTerm,
+                onRemoveManualAiRedaction = viewModel::removeManualAiRedactionTerm,
+                onAddManualAiShortcut = viewModel::addManualAiShortcut,
+                onRecordManualAiHandoff = viewModel::recordManualAiBriefHandoff,
+                onUpdateManualAiRawReply = viewModel::updateManualAiRawReply,
+                onValidateManualAiReply = viewModel::validateAndStageManualAiReply,
+                onApproveManualAiProposal = viewModel::approveManualAiProposal,
+                onRejectManualAiProposal = viewModel::rejectManualAiProposal,
+                onToggleManualAiLowRiskPreApproval = viewModel::toggleManualAiLowRiskPreApproval,
+                onUndoManualAiHistoryEntry = viewModel::undoManualAiHistoryEntry,
+                onShowManualAiToast = viewModel::showToast,
                 onDismiss = { viewModel.setCopilotOpen(false) },
                 onSendPrompt = { prompt -> viewModel.appendCopilotChat(prompt) },
                 onTriggerBriefingAction = { rec ->

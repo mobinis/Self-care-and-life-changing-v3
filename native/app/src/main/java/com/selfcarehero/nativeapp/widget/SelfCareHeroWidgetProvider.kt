@@ -41,7 +41,15 @@ class SelfCareHeroWidgetProvider : AppWidgetProvider() {
                 val today = DateTimeUtils.todayStr()
                 val prog = XpAndStreakEngine.computeProgression(state.ev)
                 val habits = XpAndStreakEngine.getVisibleHabitsForMode(state)
-                val doneCount = habits.count { h -> state.ev.any { it.n == h.id && it.d == today } }
+                val habitCountsToday = mutableMapOf<String, Int>()
+                state.ev.forEach { ev ->
+                    if (ev.d == today) {
+                        habitCountsToday[ev.n] = (habitCountsToday[ev.n] ?: 0) + ev.c
+                    }
+                }
+                val doneCount = habits.count { h ->
+                    (habitCountsToday[h.id] ?: 0) >= h.g.coerceAtLeast(1)
+                }
                 val totalCount = habits.size.coerceAtLeast(1)
 
                 val launchIntent = Intent(appContext, MainActivity::class.java).apply {

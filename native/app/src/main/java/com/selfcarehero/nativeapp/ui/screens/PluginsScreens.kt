@@ -97,6 +97,16 @@ fun PluginsManagerScreen(
     onOpenVisualEditor: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var showLegacyV1 by rememberSaveable { mutableStateOf(false) }
+    if (!showLegacyV1) {
+        PluginWorkspaceV2HubContent(
+            viewModel = viewModel,
+            onOpenWorkspaceRunner = onOpenRunner,
+            onOpenVisualStudio = onOpenVisualEditor,
+            onSwitchToLegacyV1 = { showLegacyV1 = true }
+        )
+        return
+    }
     val style = LocalSanctuaryStyle.current
     val registry by viewModel.pluginRegistry.collectAsState()
     val orphanedData by viewModel.orphanedPluginData.collectAsState()
@@ -894,6 +904,15 @@ fun PluginDetailScreen(
     onNavigateRoute: (SanctuaryRoute) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val activeV2Package by viewModel.activePluginV2Package.collectAsState()
+    if (activeV2Package != null) {
+        PluginWorkspaceV2RunnerScreen(
+            viewModel = viewModel,
+            onOpenHub = onOpenManager,
+            onOpenVisualStudio = { onNavigateRoute(SanctuaryRoute.PLUGIN_EDITOR) }
+        )
+        return
+    }
     val style = LocalSanctuaryStyle.current
     val slotUiState by viewModel.activePluginSlotUiState.collectAsState()
     val pendingProposals by viewModel.pendingHostCommandProposals.collectAsState()
