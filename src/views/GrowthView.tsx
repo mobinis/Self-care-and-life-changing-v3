@@ -43,13 +43,20 @@ import type {
   WorkoutRoutineTemplate,
 } from '../types';
 
-const PRIMARY_HUBS: Array<{ id: GrowthHubId; label: string }> = [
+const ALL_GROWTH_HUBS: Array<{ id: GrowthHubId; label: string }> = [
   { id: 'systems', label: 'Life Systems' },
   { id: 'domains', label: 'Domains' },
   { id: 'roadmap', label: 'Roadmap' },
   { id: 'recall', label: 'Feynman Recall' },
   { id: 'library', label: 'Library' },
   { id: 'body', label: 'Calisthenics' },
+  { id: 'mindmap', label: 'Mind Map' },
+  { id: 'compounding', label: 'Compounding' },
+  { id: 'lab', label: 'Progression Lab' },
+  { id: 'studio', label: 'Transformation' },
+  { id: 'exploration', label: 'Explorations' },
+  { id: 'things_learned', label: 'Things I Learned' },
+  { id: 'virtues', label: 'Franklin Virtues' },
 ];
 
 const HUB_GROUPS: Array<{ title: string; hubs: Array<{ id: GrowthHubId; label: string }> }> = [
@@ -140,6 +147,8 @@ export const GrowthView: React.FC<{
   } = useAppStore();
 
   const today = todayStr();
+  const connectedDomains = state.connectedDomains ?? [];
+
   const [showAllAreas, setShowAllAreas] = useState(false);
 
   // Progression Lab sub-tab (matching Native ProgressionLabOverhaul.kt)
@@ -147,10 +156,10 @@ export const GrowthView: React.FC<{
 
   // Domains & Transformation state
   const [selectedDomainId, setSelectedDomainId] = useState<string>(
-    state.connectedDomains[0]?.id ?? 'dom_health'
+    connectedDomains[0]?.id ?? 'dom_health'
   );
   const selectedDomain =
-    state.connectedDomains.find((d) => d.id === selectedDomainId) ?? state.connectedDomains[0];
+    connectedDomains.find((d) => d.id === selectedDomainId) ?? connectedDomains[0];
 
   const [domainFilter, setDomainFilter] = useState<'all' | 'cycle' | 'unmeasured' | 'largest_gap'>('all');
   const [editingScorecardId, setEditingScorecardId] = useState<string | null>(null);
@@ -315,19 +324,19 @@ export const GrowthView: React.FC<{
           </button>
         </div>
 
-        {/* Always-Visible 6 Primary Chips */}
-        <div className="flex flex-wrap gap-1.5">
-          {PRIMARY_HUBS.map((p) => {
+        {/* Always-Visible Scrollable 13 Hubs Strip */}
+        <div className="overflow-x-auto whitespace-nowrap flex gap-1.5 py-1 scrollbar-none">
+          {ALL_GROWTH_HUBS.map((p) => {
             const active = hub === p.id;
             return (
               <button
                 key={p.id}
                 type="button"
                 onClick={() => onChangeHub(p.id)}
-                className={`min-h-[34px] rounded-[var(--radius-ctrl)] border px-2.5 text-[11px] font-semibold ${
+                className={`min-h-[34px] shrink-0 rounded-[var(--radius-ctrl)] border px-3 text-[11px] font-semibold transition-colors ${
                   active
-                    ? 'border-[var(--ember)] bg-[var(--ember-soft)] text-[var(--ember-text)]'
-                    : 'border-[var(--line)] bg-[var(--surface-sunken)] text-[var(--text-2)]'
+                    ? 'border-[var(--ember)] bg-[var(--ember-soft)] text-[var(--ember-text)] shadow-sm'
+                    : 'border-[var(--line)] bg-[var(--surface-sunken)] text-[var(--text-2)] hover:text-[var(--text)]'
                 }`}
               >
                 {p.label}

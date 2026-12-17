@@ -289,7 +289,48 @@ function loadPersistedState(): AppState {
     const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('cairn_unified_state_v27');
     if (!raw) return seed;
     const res = sanitizeImportedSnapshot(raw, seed);
-    return res.ok ? res.state : seed;
+    if (res.ok) {
+      const s = res.state;
+      return {
+        ...seed,
+        ...s,
+        nodes: Array.isArray(s.nodes) ? s.nodes : seed.nodes,
+        ev: Array.isArray(s.ev) ? s.ev : seed.ev,
+        jr: Array.isArray(s.jr) ? s.jr : seed.jr,
+        urges: Array.isArray(s.urges) ? s.urges : seed.urges,
+        roadmapGoals: Array.isArray(s.roadmapGoals) ? s.roadmapGoals : seed.roadmapGoals,
+        habitStacks: Array.isArray(s.habitStacks) ? s.habitStacks : seed.habitStacks,
+        screenTimeSessions: Array.isArray(s.screenTimeSessions) ? s.screenTimeSessions : seed.screenTimeSessions,
+        measurableTargets: Array.isArray(s.measurableTargets) ? s.measurableTargets : seed.measurableTargets,
+        goodDeeds: Array.isArray(s.goodDeeds) ? s.goodDeeds : seed.goodDeeds,
+        relationshipContacts: Array.isArray(s.relationshipContacts) ? s.relationshipContacts : seed.relationshipContacts,
+        futureHorizonPlans: Array.isArray(s.futureHorizonPlans) ? s.futureHorizonPlans : seed.futureHorizonPlans,
+        systems: Array.isArray(s.systems) ? s.systems : seed.systems,
+        timeBlocks: Array.isArray(s.timeBlocks) ? s.timeBlocks : seed.timeBlocks,
+        unplannedTimeLogs: Array.isArray(s.unplannedTimeLogs) ? s.unplannedTimeLogs : seed.unplannedTimeLogs,
+        learnedItems: Array.isArray(s.learnedItems) ? s.learnedItems : seed.learnedItems,
+        feynmanAttempts: Array.isArray(s.feynmanAttempts) ? s.feynmanAttempts : seed.feynmanAttempts,
+        calisthenicsExercises: Array.isArray(s.calisthenicsExercises) ? s.calisthenicsExercises : seed.calisthenicsExercises,
+        workoutTemplates: Array.isArray(s.workoutTemplates) ? s.workoutTemplates : seed.workoutTemplates,
+        workoutSessions: Array.isArray(s.workoutSessions) ? s.workoutSessions : seed.workoutSessions,
+        connectedDomains: Array.isArray(s.connectedDomains) ? s.connectedDomains : seed.connectedDomains,
+        transformationCycles: Array.isArray(s.transformationCycles) ? s.transformationCycles : seed.transformationCycles,
+        antiGoals: Array.isArray(s.antiGoals) ? s.antiGoals : seed.antiGoals,
+        bookResources: Array.isArray(s.bookResources) ? s.bookResources : seed.bookResources,
+        videoResources: Array.isArray(s.videoResources) ? s.videoResources : seed.videoResources,
+        explorationItems: Array.isArray(s.explorationItems) ? s.explorationItems : seed.explorationItems,
+        compoundingMetrics: Array.isArray(s.compoundingMetrics) ? s.compoundingMetrics : seed.compoundingMetrics,
+        virtueRecords: Array.isArray(s.virtueRecords) ? s.virtueRecords : seed.virtueRecords,
+        reminders: Array.isArray(s.reminders) ? s.reminders : seed.reminders,
+        plugins: Array.isArray(s.plugins) ? s.plugins : seed.plugins,
+        rewardCatalog: Array.isArray(s.rewardCatalog) ? s.rewardCatalog : seed.rewardCatalog,
+        rewardHistory: Array.isArray(s.rewardHistory) ? s.rewardHistory : seed.rewardHistory,
+        weeklyQuests: Array.isArray(s.weeklyQuests) ? s.weeklyQuests : seed.weeklyQuests,
+        habitContracts: Array.isArray(s.habitContracts) ? s.habitContracts : seed.habitContracts,
+        ecosystemFeed: Array.isArray(s.ecosystemFeed) ? s.ecosystemFeed : seed.ecosystemFeed,
+      };
+    }
+    return seed;
   } catch {
     return seed;
   }
