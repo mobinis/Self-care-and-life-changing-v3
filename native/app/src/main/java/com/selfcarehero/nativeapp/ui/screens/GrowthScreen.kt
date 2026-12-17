@@ -3342,7 +3342,7 @@ private fun ExplorationsHubSection(
                     CairnSecondaryButton(
                         onClick = {
                             viewModel.launchExplorationMicroPilot(item.id)
-                            onNavigate(SanctuaryRoute.TIME_BLOCKING)
+                            onNavigate(SanctuaryRoute.TIME_BLOCK)
                         },
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                     ) { Text("Launch 7d Pilot", style = MaterialTheme.typography.labelSmall) }
@@ -3872,7 +3872,7 @@ private fun CompoundingHubSection(
                                 viewModel.linkCompoundingMetricToHabit(m.id, nextHabitId)
                             },
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                        ) { Text(linkedHabit?.let { "Linked: ${it.l.take(12)}" } ?: "Link Habit", style = MaterialTheme.typography.labelSmall) }
+                        ) { Text(linkedHabit?.let { "Linked: ${it.n.take(12)}" } ?: "Link Habit", style = MaterialTheme.typography.labelSmall) }
                     }
                     CairnSecondaryButton(
                         onClick = {

@@ -1583,7 +1583,7 @@ fun MindMapStudioSection(
         ScheduleConceptBlockDialog(
             node = resolvedScheduleNode,
             todayStr = today,
-            existingTasks = appState.timeBlocks?.tasks.orEmpty(),
+            existingTasks = appState.timeBlocks.orEmpty(),
             onDismiss = { scheduleConceptNodeId = null },
             onSchedule = { startTime, durationMin, category ->
                 val endTime = DateTimeUtils.calculateEndTime(startTime, durationMin)

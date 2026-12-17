@@ -682,10 +682,6 @@ fun TimeBlockingScreen(
             }
 
             TimeBlockingMode.PLAN -> {
-                val circadianFitPct = remember(timelineTasks, circadianConfig) {
-                    CircadianSleepEngine.computeCircadianFitPercent(timelineTasks, circadianConfig)
-                }
-
                 if (cognitiveLoad.ericssonCeilingExceeded || cognitiveLoad.lowBufferWarning) {
                     item {
                         CairnCard(
@@ -707,6 +703,9 @@ fun TimeBlockingScreen(
                 val timeline = hierarchicalResult.getOrNull()
                 if (timeline != null) {
                     item {
+                        val circadianFitPct = remember(timelineTasks, circadianConfig) {
+                            CircadianSleepEngine.computeCircadianFitPercent(timelineTasks, circadianConfig)
+                        }
                         TimeBlockingPlanSection(
                             timeline = timeline,
                             appState = appState,
