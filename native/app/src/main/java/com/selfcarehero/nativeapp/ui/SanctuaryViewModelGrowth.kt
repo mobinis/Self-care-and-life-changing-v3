@@ -470,7 +470,7 @@ fun SanctuaryViewModel.generateTransformationCycleBundle(cycleId: String) {
             unit = "sessions",
             targetValue = targetDays.toDouble(),
             startDate = today,
-            endDate = cycle.endDate,
+            targetDate = cycle.endDate,
             createdAt = now,
             updatedAt = now
         )
