@@ -196,7 +196,7 @@ fun GrowthScreen(
                     ) {
                         Text(
                             text = if (!showSpecialistHubs) {
-                                "All Areas (13)"
+                                "All Areas (${GrowthHub.entries.size})"
                             } else {
                                 "Hide Menu"
                             },
@@ -212,6 +212,7 @@ fun GrowthScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     listOf(
+                        GrowthHub.LIFE_ATLAS,
                         GrowthHub.SYSTEMS,
                         GrowthHub.DOMAINS,
                         GrowthHub.ROADMAP,
@@ -239,6 +240,7 @@ fun GrowthScreen(
                     HorizontalDivider(color = style.line)
                     val hubGroups = remember {
                         listOf(
+                            "UNIFIED LIFE HUB" to listOf(GrowthHub.LIFE_ATLAS),
                             "HABITS & SYSTEMS" to listOf(GrowthHub.SYSTEMS, GrowthHub.DOMAINS, GrowthHub.MINDMAP, GrowthHub.COMPOUNDING),
                             "GOALS & PLANS" to listOf(GrowthHub.ROADMAP, GrowthHub.LAB, GrowthHub.STUDIO, GrowthHub.EXPLORATION),
                             "LEARNING & MEMORY" to listOf(GrowthHub.THINGS_LEARNED, GrowthHub.RECALL, GrowthHub.LIBRARY),
@@ -474,6 +476,13 @@ fun GrowthScreen(
                     today = today,
                     viewModel = viewModel,
                     onNavigate = onNavigate
+                )
+                GrowthHub.LIFE_ATLAS -> LifeAtlasHubSection(
+                    appState = appState,
+                    today = today,
+                    viewModel = viewModel,
+                    onNavigate = onNavigate,
+                    onSelectGrowthHub = { viewModel.selectGrowthHub(it) }
                 )
             }
         }
@@ -4050,5 +4059,6 @@ private fun iconForGrowthHub(hub: GrowthHub): ImageVector = when (hub) {
     GrowthHub.EXPLORATION -> CairnIcons.Lightbulb
     GrowthHub.COMPOUNDING -> CairnIcons.TrendingUp
     GrowthHub.VIRTUES -> CairnIcons.Scale
+    GrowthHub.LIFE_ATLAS -> CairnIcons.LayoutGrid
 }
 

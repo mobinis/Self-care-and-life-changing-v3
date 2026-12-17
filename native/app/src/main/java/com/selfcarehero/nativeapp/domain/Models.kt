@@ -1595,7 +1595,10 @@ data class AppState(
     val xpLimiterLedger: Map<String, XpLimiterLedgerDay>? = null,
     val dailyXpSoftCap: Int? = null,
     val dailyXpHardCap: Int? = null,
-    val starterRewardsInitialized: Boolean? = null
+    val starterRewardsInitialized: Boolean? = null,
+    // Unified Life Atlas (backward-compatible optional fields; Room stays v5)
+    val lifeAtlasItems: List<LifeAtlasItem>? = null,
+    val lifeAtlasLogs: List<LifeAtlasEntry>? = null
 )
 
 @Serializable

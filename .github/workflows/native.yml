@@ -213,24 +213,42 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Run unit tests and lint (non-blocking)
+      - name: Run unit tests
         id: unit_tests
         if: ${{ inputs.skip_tests != true }}
-        continue-on-error: true
         shell: bash
         run: |
           set +e
           set -o pipefail
-          ./gradlew :app:testDebugUnitTest :app:lintDebug \
-            -Pandroid.lint.checkTestSources=false \
+          ./gradlew :app:testDebugUnitTest \
             --no-daemon --max-workers=1 --console=plain 2>&1 | tee build-tests.log
           GRADLE_RC=$?
           set -e
           if [ "$GRADLE_RC" -ne 0 ]; then
             python3 ../.github/scripts/report_gradle_errors.py \
               --log build-tests.log \
-              --title "Unit Tests & Lint" \
-              --level warning
+              --title "Unit Tests" \
+              --level error
+            exit "$GRADLE_RC"
+          fi
+
+      - name: Run Android Lint
+        id: android_lint
+        if: ${{ inputs.skip_tests != true }}
+        shell: bash
+        run: |
+          set +e
+          set -o pipefail
+          ./gradlew :app:lintDebug \
+            -Pandroid.lint.checkTestSources=false \
+            --no-daemon --max-workers=1 --console=plain 2>&1 | tee build-lint.log
+          GRADLE_RC=$?
+          set -e
+          if [ "$GRADLE_RC" -ne 0 ]; then
+            python3 ../.github/scripts/report_gradle_errors.py \
+              --log build-lint.log \
+              --title "Android Lint" \
+              --level error
             exit "$GRADLE_RC"
           fi
 
@@ -365,13 +383,14 @@ jobs:
           echo "Uploaded to Gofile: ${DOWNLOAD_PAGE}"
 
       - name: Upload build logs and failure reports
-        if: failure() || steps.unit_tests.outcome == 'failure'
+        if: failure()
         uses: actions/upload-artifact@v6
         with:
           name: Cairn-Failure-Reports
           path: |
             native/build-debug.log
             native/build-tests.log
+            native/build-lint.log
             native/build-release.log
             native/app/build/reports/tests/
             native/app/build/reports/lint-results-debug.*

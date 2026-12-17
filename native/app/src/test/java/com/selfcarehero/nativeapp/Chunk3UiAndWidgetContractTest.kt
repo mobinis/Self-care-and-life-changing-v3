@@ -39,12 +39,13 @@ class Chunk3UiAndWidgetContractTest {
         )
 
         val hubs = GrowthHub.entries
-        assertEquals(13, hubs.size)
+        assertEquals(14, hubs.size)
         assertTrue(hubs.any { it == GrowthHub.SYSTEMS })
         assertTrue(hubs.any { it == GrowthHub.BODY })
         assertTrue(hubs.any { it == GrowthHub.STUDIO })
         assertTrue(hubs.any { it == GrowthHub.COMPOUNDING })
         assertTrue(hubs.any { it == GrowthHub.VIRTUES })
+        assertTrue(hubs.any { it == GrowthHub.LIFE_ATLAS })
     }
 
     @Test

@@ -202,7 +202,8 @@ enum class GrowthHub(val id: String, val label: String, val emoji: String) {
     LIBRARY("library", "Library", "📚"),
     EXPLORATION("exploration", "Explorations", "💡"),
     COMPOUNDING("compounding", "Compounding", "📈"),
-    VIRTUES("virtues", "Franklin Virtues", "⚖️")
+    VIRTUES("virtues", "Franklin Virtues", "⚖️"),
+    LIFE_ATLAS("life_atlas", "Life Atlas", "🗂️")
 }
 
 class SanctuaryViewModel(

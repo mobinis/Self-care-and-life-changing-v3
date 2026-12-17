@@ -1479,7 +1479,7 @@ fun SanctuaryViewModel.prepareExportContextPreview(
                     purpose = when (r) {
                         SanctuaryRoute.TODAY -> "Daily Focus Stone, immediate context, recall due & next cue, quick-add links, Plugins entry card."
                         SanctuaryRoute.TIME_BLOCK -> "Now / Plan / Review modes, timeline scheduling, duration presets, focus timer."
-                        SanctuaryRoute.GROWTH -> "13 native Growth Hubs (${GrowthHub.entries.joinToString { it.label }})."
+                        SanctuaryRoute.GROWTH -> "${GrowthHub.entries.size} native Growth Hubs (${GrowthHub.entries.joinToString { it.label }})."
                         SanctuaryRoute.INSIGHTS -> "Daily/weekly review scores, analytics charts, adherence metrics, Radar Balance."
                         SanctuaryRoute.REFLECT -> "End-of-day structured reflection, gratitude, and private encrypted journal entries."
                         SanctuaryRoute.URGE -> "90-second breathing & urge-interruption timer with reflection save."

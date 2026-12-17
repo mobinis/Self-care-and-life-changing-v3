@@ -60,6 +60,7 @@ import com.selfcarehero.nativeapp.domain.CrossHubSynergyEngine
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.FutureHorizonPlan
 import com.selfcarehero.nativeapp.domain.GamificationAndRewardEngine
+import com.selfcarehero.nativeapp.domain.LifeAtlasEngine
 import com.selfcarehero.nativeapp.domain.NodeItem
 import com.selfcarehero.nativeapp.domain.RescheduleTarget
 import com.selfcarehero.nativeapp.domain.RoutineFlow
@@ -1712,6 +1713,100 @@ fun TodayScreen(
                         icon = CairnIcons.Bell,
                         onClick = { onNavigate(SanctuaryRoute.REMINDERS) },
                         modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+
+        // 5a-2. Life Atlas Unified Life Hub Pulse (calm 1-tap gateway to 120+ IRL trackers, vitals, assets & skills)
+        item(key = "life-atlas-pulse") {
+            val atlasSummary = remember(appState.lifeAtlasItems, appState.lifeAtlasLogs, today) {
+                LifeAtlasEngine.buildSummary(appState, today)
+            }
+            val attentionCount = atlasSummary.dueOrOverdueCount
+            val subtitleText = when {
+                atlasSummary.totalActive == 0 ->
+                    "Track 120+ IRL essentials, bills, upkeep, vitals & skills"
+                attentionCount > 0 ->
+                    "${atlasSummary.totalActive} tracked · $attentionCount need attention · ${atlasSummary.loggedTodayCount} logged today"
+                else ->
+                    "${atlasSummary.totalActive} tracked across ${atlasSummary.realmsCoveredCount} realms · ${atlasSummary.loggedTodayCount} logged today"
+            }
+            val pulseDesc = "Open Life Atlas. $subtitleText"
+            CairnCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(style.cardCorner))
+                    .semantics(mergeDescendants = true) {
+                        contentDescription = pulseDesc
+                    }
+                    .clickable(role = Role.Button) { onNavigateGrowth(GrowthHub.LIFE_ATLAS) },
+                borderColor = if (attentionCount > 0) style.ember.copy(alpha = 0.42f) else style.line,
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(RoundedCornerShape(style.smallCorner))
+                            .background(if (attentionCount > 0) style.emberSoft else style.surfaceSunken),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = CairnIcons.LayoutGrid,
+                            contentDescription = null,
+                            tint = if (attentionCount > 0) style.emberText else style.text2,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "Life Atlas",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = style.text
+                            )
+                            if (attentionCount > 0) {
+                                Text(
+                                    text = "$attentionCount due",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontFamily = CairnMonoFamily,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = style.emberText
+                                )
+                            } else if (atlasSummary.totalActive == 0) {
+                                Text(
+                                    text = "120+ blueprints",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontFamily = CairnMonoFamily,
+                                    color = style.text3
+                                )
+                            }
+                        }
+                        Text(
+                            text = subtitleText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = style.text2,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Icon(
+                        imageVector = CairnIcons.ChevronRight,
+                        contentDescription = null,
+                        tint = style.text3,
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }

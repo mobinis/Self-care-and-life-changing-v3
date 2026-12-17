@@ -26,6 +26,11 @@ debug.keystore*
 !.github/
 !.github/workflows/
 !.github/workflows/native.yml
+!.github/workflows/repo-checks.yml
+
+# Python caches
+__pycache__/
+*.pyc
 
 # OS & editor files
 .DS_Store

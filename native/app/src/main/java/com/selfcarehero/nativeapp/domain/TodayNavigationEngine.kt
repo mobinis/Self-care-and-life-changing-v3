@@ -244,6 +244,11 @@ object TodayNavigationEngine {
                 "13-week focus virtue, golden mean & weekly matrix",
                 NavDestinationRecord("growth", "domains")
             )
+            "life_atlas" -> Triple(
+                "Life Atlas",
+                "IRL essentials, metrics, skills & knowledge in one hub",
+                NavDestinationRecord("today")
+            )
             else -> Triple(
                 "Growth",
                 "Repeatable systems, skills & recall",

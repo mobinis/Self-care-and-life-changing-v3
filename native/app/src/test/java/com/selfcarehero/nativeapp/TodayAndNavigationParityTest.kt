@@ -55,9 +55,10 @@ class TodayAndNavigationParityTest {
             "library" to "Library",
             "exploration" to "Explorations",
             "compounding" to "Compounding",
-            "virtues" to "Franklin Virtues"
+            "virtues" to "Franklin Virtues",
+            "life_atlas" to "Life Atlas"
         )
-        assertEquals(13, hubs.size)
+        assertEquals(14, hubs.size)
         hubs.forEach { (hubId, expectedTitle) ->
             val meta = TodayNavigationEngine.resolveRouteMeta("growth", hubId)
             assertEquals("Unexpected title for growth:$hubId", expectedTitle, meta.title)

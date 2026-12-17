@@ -179,6 +179,7 @@ fun QuickActionSpeedDialSheet(
             HorizontalDivider(color = style.line, thickness = 1.dp)
 
             val gridTiles = listOf(
+                QuickActionTile("Life Atlas", "Track 120+ IRL, metrics & skills", CairnIcons.LayoutGrid, isEmber = true) { onNavigate(SanctuaryRoute.GROWTH, GrowthHub.LIFE_ATLAS) },
                 QuickActionTile("Focus Timer", "Start timed focus sprint", CairnIcons.Timer, isEmber = true) { onOpenFocusTimer() },
                 QuickActionTile("Time Block", "Plan schedule slots", CairnIcons.Clock) { onNavigate(SanctuaryRoute.TIME_BLOCK, null) },
                 QuickActionTile("Log Workout", "Reps, sets & recovery", CairnIcons.Dumbbell) { onNavigate(SanctuaryRoute.GROWTH, GrowthHub.BODY) },
