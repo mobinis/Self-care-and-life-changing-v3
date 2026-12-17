@@ -33,15 +33,15 @@ class PluginPlatformV2AndWorkflowTest {
         val report = PluginWorkspaceV2Validator.validate(pkg)
         assertTrue("Template must validate cleanly: ${report.issues}", report.valid)
         assertTrue(pkg.screens.size >= 4)
-        assertTrue(pkg.collections.size >= 2)
+        assertTrue(pkg.collections.isNotEmpty())
 
         val initialState = PluginWorkspaceV2Runtime.buildInitialState(pkg)
-        val logWorkflow = pkg.workflows.first { it.id == "wf_log_session" }
+        val logWorkflow = pkg.workflows.first { it.id == "wf_save_study_session" }
 
         // 1. Form validation rejects missing required field
-        val schema = pkg.collections.first { it.id == "sessions" }
-        val invalidErrs = PluginWorkspaceV2Runtime.validateRecordInputs(schema, mapOf("duration_minutes" to "50"))
-        assertTrue("Missing required title must fail validation", invalidErrs.isNotEmpty())
+        val schema = pkg.collections.first { it.id == "study_sessions" }
+        val invalidErrs = PluginWorkspaceV2Runtime.validateRecordInputs(schema, mapOf("minutes" to "50"))
+        assertTrue("Missing required topic must fail validation", invalidErrs.isNotEmpty())
 
         // 2. Submit a 60-minute deep focus session -> triggers >=45m conditional branch & Cairn action proposal
         val res1 = PluginWorkspaceV2Runtime.executeWorkflow(
@@ -50,22 +50,23 @@ class PluginPlatformV2AndWorkflowTest {
             state = initialState,
             grantedCapabilities = setOf(
                 PluginWorkspaceCapability.PLUGIN_STORAGE.id,
-                PluginWorkspaceCapability.CAIRN_WRITE_TASKS_TIMEBLOCKS.id
+                PluginWorkspaceCapability.CAIRN_WRITE_LEARNING.id
             ),
             inputs = mapOf(
-                "title" to "Distributed Systems Consensus",
-                "duration_minutes" to "60",
-                "mode" to "Deep Focus",
-                "notes" to "Reviewed Raft leader election"
+                "topic" to "Distributed Systems Consensus",
+                "minutes" to "60",
+                "subject" to "Systems",
+                "confidence" to "4",
+                "takeaway" to "Reviewed Raft leader election"
             ),
             nowEpochMs = 1_700_000_000_000L
         )
         assertTrue(res1.ok)
-        assertEquals("60", res1.nextState.variables["total_minutes"])
-        assertEquals("1", res1.nextState.variables["sessions_count"])
-        assertEquals("20", res1.nextState.variables["goal_percent"]) // 60 / 300 = 20%
+        assertEquals("60", res1.nextState.variables["total_study_min"])
+        assertEquals("1", res1.nextState.variables["session_count"])
+        assertEquals("20", res1.nextState.variables["study_percent"]) // 60 / 300 = 20%
         assertEquals(1, res1.pendingHostActions.size)
-        assertEquals("create_timeblock", res1.pendingHostActions.first().actionType)
+        assertEquals("add_learning", res1.pendingHostActions.first().actionType)
 
         // 3. Submit a 25-minute quick recall session -> takes else branch (no deep-focus Cairn action)
         val res2 = PluginWorkspaceV2Runtime.executeWorkflow(
@@ -74,18 +75,19 @@ class PluginPlatformV2AndWorkflowTest {
             state = res1.nextState,
             grantedCapabilities = setOf(
                 PluginWorkspaceCapability.PLUGIN_STORAGE.id,
-                PluginWorkspaceCapability.CAIRN_WRITE_TASKS_TIMEBLOCKS.id
+                PluginWorkspaceCapability.CAIRN_WRITE_LEARNING.id
             ),
             inputs = mapOf(
-                "title" to "Flashcard Review",
-                "duration_minutes" to "25",
-                "mode" to "Active Recall"
+                "topic" to "Flashcard Review",
+                "minutes" to "25",
+                "subject" to "Core Skill",
+                "confidence" to "5"
             ),
             nowEpochMs = 1_700_086_400_000L // +1 day
         )
         assertTrue(res2.ok)
-        assertEquals("85", res2.nextState.variables["total_minutes"])
-        assertEquals("2", res2.nextState.variables["sessions_count"])
+        assertEquals("85", res2.nextState.variables["total_study_min"])
+        assertEquals("2", res2.nextState.variables["session_count"])
         assertEquals(0, res2.pendingHostActions.size)
 
         // 4. Search & filter records cleanly
@@ -93,10 +95,10 @@ class PluginPlatformV2AndWorkflowTest {
             state = res2.nextState,
             schema = schema,
             searchQuery = "raft",
-            filters = mapOf("mode" to "Deep Focus")
+            filters = mapOf("subject" to "Systems")
         )
         assertEquals(1, filtered.size)
-        assertEquals("Distributed Systems Consensus", filtered.first().fields["title"])
+        assertEquals("Distributed Systems Consensus", filtered.first().fields["topic"])
     }
 
     @Test
@@ -143,14 +145,14 @@ class PluginPlatformV2AndWorkflowTest {
             assertFalse("$cap must never authorize", allowed)
         }
 
-        // Revoking cairn.write.tasks_timeblocks gracefully blocks workflow host action without crashing
+        // Revoking cairn.write.learning gracefully blocks workflow host action without crashing
         val pkg = PluginWorkspaceV2Templates.connectedStudyWorkspace()
         val res = PluginWorkspaceV2Runtime.executeWorkflow(
             pkg = pkg,
-            workflow = pkg.workflows.first { it.id == "wf_log_session" },
+            workflow = pkg.workflows.first { it.id == "wf_save_study_session" },
             state = PluginWorkspaceV2Runtime.buildInitialState(pkg),
             grantedCapabilities = setOf(PluginWorkspaceCapability.PLUGIN_STORAGE.id),
-            inputs = mapOf("title" to "Algorithms", "duration_minutes" to "50", "mode" to "Deep Focus")
+            inputs = mapOf("topic" to "Algorithms", "minutes" to "50", "subject" to "Systems", "confidence" to "4")
         )
         assertTrue(res.ok)
         assertTrue(res.pendingHostActions.isEmpty())
@@ -197,10 +199,10 @@ class PluginPlatformV2AndWorkflowTest {
         // Persist a record in v1
         val savedState = PluginWorkspaceV2Runtime.executeWorkflow(
             pkg = v1,
-            workflow = v1.workflows.first { it.id == "wf_log_session" },
+            workflow = v1.workflows.first { it.id == "wf_save_study_session" },
             state = store1.loadState(v1.pluginId, v1),
             grantedCapabilities = inst1.grantedCapabilities.toSet(),
-            inputs = mapOf("title" to "Compiler Design", "duration_minutes" to "30", "mode" to "Deep Focus")
+            inputs = mapOf("topic" to "Compiler Design", "minutes" to "30", "subject" to "Systems", "confidence" to "4")
         ).nextState
         store1.saveState(savedState)
 
@@ -209,18 +211,18 @@ class PluginPlatformV2AndWorkflowTest {
         val reloadedPkg = store2.loadInstalledPackage(v1.pluginId)
         assertNotNull(reloadedPkg)
         val reloadedState = store2.loadState(v1.pluginId, reloadedPkg!!)
-        assertEquals(1, reloadedState.recordsByCollection["sessions"].orEmpty().size)
+        assertEquals(1, reloadedState.recordsByCollection["study_sessions"].orEmpty().size)
 
         // Compute permission diff for v2 update requesting additional write capability
         val v2 = v1.copy(
             version = "2.0.0",
             versionCode = 2,
-            requestedCapabilities = v1.requestedCapabilities + PluginWorkspaceCapability.CAIRN_WRITE_LEARNING.id
+            requestedCapabilities = v1.requestedCapabilities + PluginWorkspaceCapability.CAIRN_WRITE_TASKS_TIMEBLOCKS.id
         )
         val currentRec = store2.loadRegistrySafe().plugins.first { it.pluginId == v1.pluginId }
         val diff = PluginWorkspacePermissionBroker.computePermissionDiff(currentRec, v2)
         assertTrue(diff.isUpdate)
-        assertTrue(PluginWorkspaceCapability.CAIRN_WRITE_LEARNING.id in diff.addedCapabilities)
+        assertTrue(PluginWorkspaceCapability.CAIRN_WRITE_TASKS_TIMEBLOCKS.id in diff.addedCapabilities)
 
         // Apply update -> rollback snapshot created
         val inst2 = store2.installOrUpdate(

@@ -31,6 +31,8 @@ object PluginWorkspaceV2Json {
         prettyPrint = false
         isLenient = false
     }
+
+    val json: Json = strict
 }
 
 object PluginWorkspacePermissionBroker {
@@ -80,13 +82,27 @@ object PluginWorkspacePermissionBroker {
     }
 
     fun isAuthorized(
-        pkg: PluginWorkspaceV2Package,
+        pkg: PluginWorkspaceV2Package?,
         grantedCapabilities: Set<String>,
         requiredCapability: String
     ): Boolean {
         if (isHardDenied(requiredCapability)) return false
-        if (requiredCapability !in pkg.requestedCapabilities) return false
+        if (pkg != null && requiredCapability !in pkg.requestedCapabilities) return false
         return requiredCapability in grantedCapabilities
+    }
+
+    fun isAuthorized(
+        grantedCapabilities: Set<String>,
+        requiredCapability: String
+    ): Pair<Boolean, String> {
+        if (isHardDenied(requiredCapability)) {
+            return false to "Permission '$requiredCapability' is blocked by Cairn safety policy."
+        }
+        return if (requiredCapability in grantedCapabilities) {
+            true to "Authorized"
+        } else {
+            false to "Plugin does not have '$requiredCapability' permission granted."
+        }
     }
 
     fun computePermissionDiff(
@@ -118,7 +134,7 @@ object PluginWorkspacePermissionBroker {
      */
     fun buildScopedCairnSnapshot(
         appState: AppState,
-        pkg: PluginWorkspaceV2Package,
+        pkg: PluginWorkspaceV2Package? = null,
         grantedCapabilities: Set<String>
     ): ScopedCairnSnapshotForPlugin {
         val goals = if (isAuthorized(pkg, grantedCapabilities, PluginWorkspaceCapability.CAIRN_READ_GOALS.id)) {
@@ -157,39 +173,47 @@ object PluginWorkspacePermissionBroker {
                     area = "habits_routines",
                     entityId = sys.id,
                     title = sys.name,
-                    subtitle = "Life System · ${sys.currentStreak}d streak"
+                    subtitle = "Life System · ${sys.preferredTime} · ${sys.practiceIds.size} practices"
                 )
             }
             habitNodes + systems
         } else emptyList()
 
         val learning = if (isAuthorized(pkg, grantedCapabilities, PluginWorkspaceCapability.CAIRN_READ_LEARNING.id)) {
-            val decks = appState.feynmanDecks.orEmpty().take(40).map { d ->
+            val topics = appState.st.take(30).map { t ->
                 ScopedCairnEntityOption(
                     area = "learning",
-                    entityId = d.id,
-                    title = d.title,
-                    subtitle = "Feynman · ${d.masteryScore}% mastery"
+                    entityId = t.id,
+                    title = t.n,
+                    subtitle = "Study Topic · stage ${t.ph}"
                 )
             }
-            val learned = appState.thingsLearned.orEmpty().take(30).map { l ->
+            val learned = appState.learnedItems.orEmpty().take(30).map { l ->
                 ScopedCairnEntityOption(
                     area = "learning",
                     entityId = l.id,
                     title = l.title,
-                    subtitle = "Learned · ${l.date}"
+                    subtitle = "Learned · ${l.masteryLevel}${if (l.nextReviewDate.isNotBlank()) " · due ${l.nextReviewDate}" else ""}"
                 )
             }
-            decks + learned
+            val stack = appState.learnStack.take(20).map { s ->
+                ScopedCairnEntityOption(
+                    area = "learning",
+                    entityId = s.id,
+                    title = s.title,
+                    subtitle = "Learn Stack · ${s.learnedDate.ifBlank { s.category }}"
+                )
+            }
+            (topics + learned + stack).distinctBy { it.entityId }
         } else emptyList()
 
         val reminders = if (isAuthorized(pkg, grantedCapabilities, PluginWorkspaceCapability.CAIRN_READ_REMINDERS_SUMMARY.id)) {
-            appState.alerts.filter { it.on }.take(30).map { a ->
+            appState.rm.filter { it.active != false }.take(30).map { a ->
                 ScopedCairnEntityOption(
                     area = "reminders",
                     entityId = a.id,
-                    title = a.name,
-                    subtitle = "${a.time} · reminder"
+                    title = a.n,
+                    subtitle = "${a.tm} · reminder"
                 )
             }
         } else emptyList()
@@ -642,6 +666,11 @@ object PluginWorkspaceV2Runtime {
         )
     }
 
+    fun buildInitialState(
+        pkg: PluginWorkspaceV2Package,
+        nowMs: Long = System.currentTimeMillis()
+    ): PluginWorkspaceRuntimeState = createInitialState(pkg, nowMs)
+
     /**
      * Clearly marked synthetic sample state for the Visual Builder's Live Preview.
      */
@@ -728,6 +757,13 @@ object PluginWorkspaceV2Runtime {
         }
     }
 
+    fun interpolateTemplate(
+        template: String,
+        variables: Map<String, String>,
+        inputs: Map<String, String> = emptyMap(),
+        cairnMetrics: Map<String, String> = emptyMap()
+    ): String = resolveTemplate(template, variables, inputs, cairnMetrics)
+
     fun evaluateCondition(
         expr: WorkspaceConditionExpr,
         variables: Map<String, String>,
@@ -809,6 +845,11 @@ object PluginWorkspaceV2Runtime {
         return errors.isEmpty() to errors
     }
 
+    fun validateRecordInputs(
+        schema: WorkspaceCollectionSchema,
+        rawInput: Map<String, String>
+    ): List<String> = validateFormInput(schema, rawInput).second
+
     fun queryRecords(
         records: List<WorkspaceRecord>,
         schema: WorkspaceCollectionSchema?,
@@ -827,6 +868,36 @@ object PluginWorkspaceV2Runtime {
             fieldsToSearch.any { key -> rec.fields[key]?.lowercase()?.contains(cleanQuery) == true }
         }.sortedByDescending { it.updatedAtEpochMs }
     }
+
+    fun queryRecords(
+        state: PluginWorkspaceRuntimeState,
+        schema: WorkspaceCollectionSchema,
+        searchQuery: String = "",
+        filters: Map<String, String> = emptyMap()
+    ): List<WorkspaceRecord> = queryRecords(
+        records = state.recordsByCollection[schema.id].orEmpty(),
+        schema = schema,
+        searchQuery = searchQuery,
+        filters = filters
+    )
+
+    fun executeWorkflow(
+        pkg: PluginWorkspaceV2Package,
+        workflow: WorkspaceWorkflowDef,
+        state: PluginWorkspaceRuntimeState,
+        grantedCapabilities: Set<String>,
+        inputs: Map<String, String> = emptyMap(),
+        cairnMetrics: Map<String, String> = emptyMap(),
+        nowEpochMs: Long = System.currentTimeMillis()
+    ): WorkflowExecutionResult = executeWorkflow(
+        pkg = pkg,
+        workflowId = workflow.id,
+        state = state,
+        grantedCapabilities = grantedCapabilities,
+        formInputs = inputs,
+        cairnMetrics = cairnMetrics,
+        nowMs = nowEpochMs
+    )
 
     fun executeWorkflow(
         pkg: PluginWorkspaceV2Package,
@@ -1360,6 +1431,10 @@ object PluginWorkspaceV2Templates {
         return raw.copy(packageSha256 = PluginWorkspaceV2Validator.computePackageSha256(raw))
     }
 
+    fun personalLifeSystemWorkspace(): PluginWorkspaceV2Package = personalLifeSystem()
+
+    fun recoveryRoutineCompanion(): PluginWorkspaceV2Package = recoveryCompanion()
+
     fun personalLifeSystem(): PluginWorkspaceV2Package {
         val raw = PluginWorkspaceV2Package(
             formatVersion = 2,
@@ -1643,6 +1718,8 @@ class PluginWorkspaceV2Store(private val baseDir: File) {
         }
     }
 
+    fun loadRegistrySafe(): PluginWorkspaceV2Registry = loadRegistry()
+
     fun loadRegistry(): PluginWorkspaceV2Registry {
         if (!registryFile.exists()) return PluginWorkspaceV2Registry()
         return runCatching {
@@ -1660,6 +1737,8 @@ class PluginWorkspaceV2Store(private val baseDir: File) {
         )
     }
 
+    fun loadInstalledPackage(pluginId: String): PluginWorkspaceV2Package? = loadPackage(pluginId)
+
     fun loadPackage(pluginId: String): PluginWorkspaceV2Package? {
         val f = File(packagesDir, "${safeFileName(pluginId)}.json")
         if (!f.exists()) return null
@@ -1670,6 +1749,9 @@ class PluginWorkspaceV2Store(private val baseDir: File) {
             )
         }.getOrNull()
     }
+
+    fun loadState(pluginId: String, pkg: PluginWorkspaceV2Package? = null): PluginWorkspaceRuntimeState =
+        loadRuntimeState(pluginId, pkg)
 
     fun loadRuntimeState(pluginId: String, pkg: PluginWorkspaceV2Package? = null): PluginWorkspaceRuntimeState {
         val f = File(statesDir, "${safeFileName(pluginId)}.json")
@@ -1685,6 +1767,8 @@ class PluginWorkspaceV2Store(private val baseDir: File) {
         return if (pkg != null) PluginWorkspaceV2Runtime.createInitialState(pkg)
         else PluginWorkspaceRuntimeState(pluginId = pluginId)
     }
+
+    fun saveState(state: PluginWorkspaceRuntimeState) = saveRuntimeState(state)
 
     fun saveRuntimeState(state: PluginWorkspaceRuntimeState) {
         val f = File(statesDir, "${safeFileName(state.pluginId)}.json")
@@ -1719,36 +1803,33 @@ class PluginWorkspaceV2Store(private val baseDir: File) {
         return PluginWorkspaceV2Json.strict.encodeToString(PluginWorkspaceV2Package.serializer(), stamped)
     }
 
-    fun parseAndValidateImportJson(rawJson: String): Pair<PluginWorkspaceV2Package?, PluginWorkspaceValidationReport> {
+    fun exportPackageJson(pluginId: String): Result<String> {
+        val pkg = loadPackage(pluginId)
+            ?: return Result.failure(IllegalArgumentException("Plugin '$pluginId' was not found."))
+        return Result.success(exportPackageJson(pkg))
+    }
+
+    fun parseAndValidateImportJson(rawJson: String): Result<Pair<PluginWorkspaceV2Package, PluginWorkspaceValidationReport>> {
         val parsed = runCatching {
             PluginWorkspaceV2Json.strict.decodeFromString(PluginWorkspaceV2Package.serializer(), rawJson.trim())
         }.getOrElse { err ->
-            return null to PluginWorkspaceValidationReport(
-                valid = false,
-                issues = listOf(
-                    PlainLanguageValidationIssue(
-                        severity = "error",
-                        location = "Import File",
-                        headline = "This file is not a valid Cairn Plugin v2 package.",
-                        fixHint = "Check that the file was exported from Cairn or generated with the Cairn Plugin v2 schema (${err.message?.take(120) ?: "invalid format"})."
-                    )
-                ),
-                packageSha256 = ""
-            )
-        }
-        val report = PluginWorkspaceV2Validator.validate(parsed)
-        if (parsed.packageSha256.isNotBlank() && report.valid && parsed.packageSha256 != report.packageSha256) {
-            return parsed to report.copy(
-                valid = false,
-                issues = report.issues + PlainLanguageValidationIssue(
-                    severity = "error",
-                    location = "Integrity Check",
-                    headline = "Package checksum does not match its contents.",
-                    fixHint = "The file was edited after export or corrupted. Re-export it cleanly before importing."
+            return Result.failure(
+                IllegalArgumentException(
+                    "This file is not a valid Cairn Plugin v2 package (${err.message?.take(120) ?: "invalid format"})."
                 )
             )
         }
-        return parsed.copy(packageSha256 = report.packageSha256) to report
+        val report = PluginWorkspaceV2Validator.validate(parsed)
+        if (!report.valid) {
+            val first = report.issues.firstOrNull { it.severity == "error" }
+            return Result.failure(IllegalArgumentException(first?.headline ?: "Plugin package failed validation."))
+        }
+        if (parsed.packageSha256.isNotBlank() && parsed.packageSha256 != report.packageSha256) {
+            return Result.failure(
+                IllegalArgumentException("Package checksum does not match its contents. Re-export cleanly before importing.")
+            )
+        }
+        return Result.success(parsed.copy(packageSha256 = report.packageSha256) to report)
     }
 
     fun installOrUpdate(
@@ -1756,11 +1837,11 @@ class PluginWorkspaceV2Store(private val baseDir: File) {
         approvedCapabilities: Collection<String>,
         selectedPlacements: List<String> = pkg.placements,
         nowMs: Long = System.currentTimeMillis()
-    ): Pair<Boolean, String> {
+    ): Result<InstalledPluginWorkspaceV2> {
         val validation = PluginWorkspaceV2Validator.validate(pkg)
         if (!validation.valid) {
             val first = validation.issues.firstOrNull { it.severity == "error" }
-            return false to (first?.headline ?: "Plugin failed validation.")
+            return Result.failure(IllegalArgumentException(first?.headline ?: "Plugin failed validation."))
         }
         val stamped = pkg.copy(packageSha256 = validation.packageSha256)
         val reg = loadRegistry()
@@ -1824,18 +1905,21 @@ class PluginWorkspaceV2Store(private val baseDir: File) {
         )
         val nextList = reg.plugins.filterNot { it.pluginId == stamped.pluginId } + record
         saveRegistry(reg.copy(plugins = nextList))
-        return true to if (existing != null) "Updated ${stamped.name} to v${stamped.version} (rollback saved)." else "Installed ${stamped.name} v${stamped.version}."
+        return Result.success(record)
     }
 
-    fun rollback(pluginId: String, nowMs: Long = System.currentTimeMillis()): Pair<Boolean, String> {
+    fun rollbackToPrevious(
+        pluginId: String,
+        nowMs: Long = System.currentTimeMillis()
+    ): Result<InstalledPluginWorkspaceV2> {
         val snapFile = File(rollbacksDir, "${safeFileName(pluginId)}.json")
-        if (!snapFile.exists()) return false to "No rollback snapshot exists for this plugin."
+        if (!snapFile.exists()) return Result.failure(IllegalStateException("No rollback snapshot exists for this plugin."))
         val snap = runCatching {
             PluginWorkspaceV2Json.tolerant.decodeFromString(
                 PluginWorkspaceRollbackSnapshot.serializer(),
                 snapFile.readText(Charsets.UTF_8)
             )
-        }.getOrNull() ?: return false to "Rollback snapshot could not be read."
+        }.getOrNull() ?: return Result.failure(IllegalStateException("Rollback snapshot could not be read."))
 
         writeAtomic(
             File(packagesDir, "${safeFileName(pluginId)}.json"),
@@ -1843,6 +1927,7 @@ class PluginWorkspaceV2Store(private val baseDir: File) {
         )
         saveRuntimeState(snap.previousState.copy(updatedAtEpochMs = nowMs))
         val reg = loadRegistry()
+        var restoredRecord: InstalledPluginWorkspaceV2? = null
         val updatedList = reg.plugins.map { rec ->
             if (rec.pluginId == pluginId) {
                 rec.copy(
@@ -1855,64 +1940,97 @@ class PluginWorkspaceV2Store(private val baseDir: File) {
                     updatedAtEpochMs = nowMs,
                     hasRollbackSnapshot = false,
                     previousVersion = null
-                )
+                ).also { restoredRecord = it }
             } else rec
         }
         saveRegistry(reg.copy(plugins = updatedList))
         snapFile.delete()
-        return true to "Rolled back ${snap.previousPackage.name} to v${snap.previousPackage.version}."
+        return restoredRecord?.let { Result.success(it) }
+            ?: Result.failure(IllegalStateException("Plugin '$pluginId' was not found in registry."))
     }
 
-    fun updateGrantedCapabilities(pluginId: String, nextCapabilities: Collection<String>, nowMs: Long = System.currentTimeMillis()): Boolean {
-        val pkg = loadPackage(pluginId) ?: return false
+    fun rollback(pluginId: String, nowMs: Long = System.currentTimeMillis()): Pair<Boolean, String> {
+        return rollbackToPrevious(pluginId, nowMs).fold(
+            onSuccess = { rec -> true to "Rolled back ${rec.name} to v${rec.version}." },
+            onFailure = { err -> false to (err.message ?: "Rollback failed.") }
+        )
+    }
+
+    fun updateGrantedCapabilities(
+        pluginId: String,
+        nextCapabilities: Collection<String>,
+        nowMs: Long = System.currentTimeMillis()
+    ): Result<InstalledPluginWorkspaceV2> {
+        val pkg = loadPackage(pluginId)
+            ?: return Result.failure(IllegalArgumentException("Plugin '$pluginId' was not found."))
         val safe = PluginWorkspacePermissionBroker.filterSafeGrants(pkg, nextCapabilities)
         val reg = loadRegistry()
+        var updated: InstalledPluginWorkspaceV2? = null
         saveRegistry(
             reg.copy(
                 plugins = reg.plugins.map { rec ->
-                    if (rec.pluginId == pluginId) rec.copy(grantedCapabilities = safe, updatedAtEpochMs = nowMs) else rec
+                    if (rec.pluginId == pluginId) {
+                        rec.copy(grantedCapabilities = safe, updatedAtEpochMs = nowMs).also { updated = it }
+                    } else rec
                 }
             )
         )
-        return true
+        return updated?.let { Result.success(it) }
+            ?: Result.failure(IllegalArgumentException("Plugin '$pluginId' was not found in registry."))
     }
 
-    fun updatePlacements(pluginId: String, nextPlacements: List<String>, nowMs: Long = System.currentTimeMillis()): Boolean {
+    fun updatePlacements(
+        pluginId: String,
+        nextPlacements: List<String>,
+        nowMs: Long = System.currentTimeMillis()
+    ): Result<InstalledPluginWorkspaceV2> {
         val safe = nextPlacements.filter { PluginPlacementOption.fromId(it) != null }.distinct()
             .ifEmpty { listOf(PluginPlacementOption.DEDICATED_SCREEN.id) }
         val reg = loadRegistry()
+        var updated: InstalledPluginWorkspaceV2? = null
         saveRegistry(
             reg.copy(
                 plugins = reg.plugins.map { rec ->
-                    if (rec.pluginId == pluginId) rec.copy(activePlacements = safe, updatedAtEpochMs = nowMs) else rec
+                    if (rec.pluginId == pluginId) {
+                        rec.copy(activePlacements = safe, updatedAtEpochMs = nowMs).also { updated = it }
+                    } else rec
                 }
             )
         )
-        return true
+        return updated?.let { Result.success(it) }
+            ?: Result.failure(IllegalArgumentException("Plugin '$pluginId' was not found in registry."))
     }
 
-    fun setEnabled(pluginId: String, enabled: Boolean, nowMs: Long = System.currentTimeMillis()) {
+    fun setEnabled(
+        pluginId: String,
+        enabled: Boolean,
+        nowMs: Long = System.currentTimeMillis()
+    ): Result<InstalledPluginWorkspaceV2> {
         val reg = loadRegistry()
+        var updated: InstalledPluginWorkspaceV2? = null
         saveRegistry(
             reg.copy(
                 plugins = reg.plugins.map { rec ->
-                    if (rec.pluginId == pluginId) rec.copy(enabled = enabled, updatedAtEpochMs = nowMs) else rec
+                    if (rec.pluginId == pluginId) {
+                        rec.copy(enabled = enabled, updatedAtEpochMs = nowMs).also { updated = it }
+                    } else rec
                 }
             )
         )
+        return updated?.let { Result.success(it) }
+            ?: Result.failure(IllegalArgumentException("Plugin '$pluginId' was not found in registry."))
     }
 
-    fun uninstall(pluginId: String, keepData: Boolean): String {
+    fun uninstall(pluginId: String, keepData: Boolean): Boolean {
         val reg = loadRegistry()
-        val existing = reg.plugins.firstOrNull { it.pluginId == pluginId }
+        val existed = reg.plugins.any { it.pluginId == pluginId }
         saveRegistry(reg.copy(plugins = reg.plugins.filterNot { it.pluginId == pluginId }))
         File(packagesDir, "${safeFileName(pluginId)}.json").delete()
         File(rollbacksDir, "${safeFileName(pluginId)}.json").delete()
         if (!keepData) {
             File(statesDir, "${safeFileName(pluginId)}.json").delete()
-            return "Uninstalled ${existing?.name ?: pluginId} and deleted its saved data."
         }
-        return "Uninstalled ${existing?.name ?: pluginId}. Saved data preserved for relink or export."
+        return existed
     }
 
     fun listOrphanedData(): List<PluginWorkspaceOrphanedData> {
@@ -1937,7 +2055,8 @@ class PluginWorkspaceV2Store(private val baseDir: File) {
         }.orEmpty()
     }
 
-    fun deleteOrphanedData(pluginId: String) {
-        File(statesDir, "${safeFileName(pluginId)}.json").delete()
+    fun deleteOrphanedData(pluginId: String): Boolean {
+        val file = File(statesDir, "${safeFileName(pluginId)}.json")
+        return file.exists() && file.delete()
     }
 }

@@ -62,8 +62,7 @@ import com.selfcarehero.nativeapp.domain.JournalEntryType
 import com.selfcarehero.nativeapp.domain.RoadmapGoal
 import com.selfcarehero.nativeapp.domain.RoadmapStep
 import com.selfcarehero.nativeapp.domain.RoadmapTag
-import com.selfcarehero.nativeapp.ui.SanctuaryRoute
-import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
+import com.selfcarehero.nativeapp.ui.*
 import com.selfcarehero.nativeapp.ui.components.CairnCard
 import com.selfcarehero.nativeapp.ui.components.CairnIcons
 import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton

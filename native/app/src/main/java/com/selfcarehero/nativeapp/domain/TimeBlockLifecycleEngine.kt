@@ -207,6 +207,17 @@ object TimeBlockLifecycleEngine {
         return "%02d:%02d".format(h, m)
     }
 
+    fun formatDurationMinsShort(minutes: Int): String {
+        val safe = minutes.coerceAtLeast(0)
+        val h = safe / 60
+        val m = safe % 60
+        return when {
+            h > 0 && m > 0 -> "${h}h ${m}m"
+            h > 0 -> "${h}h"
+            else -> "${m}m"
+        }
+    }
+
     fun getBlockDurationMinutes(task: TimeBlockTask): Int {
         val isDone = task.completed || task.status == "done" || task.outcome == "completed" || task.outcome == "overran"
         val raw = when {

@@ -378,14 +378,16 @@ object TodayNavigationEngine {
         val runningTimerBlock = runningTimer?.linkedBlockId?.let { linkedId ->
             dayTimeline.timelineEntries.firstOrNull { it.block.id == linkedId }
                 ?: tbTasks.firstOrNull { it.id == linkedId }?.let { rawBlock ->
+                    val derived = TimeBlockLifecycleEngine.deriveCanonicalBlockState(
+                        task = rawBlock,
+                        todayStr = todayStr,
+                        selectedDate = todayStr,
+                        nowMinutes = nowMinutes
+                    )
                     TimelineAgendaEntry(
                         block = rawBlock,
-                        derived = TimeBlockLifecycleEngine.deriveCanonicalBlockState(
-                            block = rawBlock,
-                            todayStr = todayStr,
-                            selectedDate = todayStr,
-                            nowMinutes = nowMinutes
-                        ),
+                        derived = derived,
+                        period = TimeBlockLifecycleEngine.getDayPeriodForMinute(derived.startMinute),
                         gapBeforeMinutes = 0,
                         gapStartTime = null
                     )
