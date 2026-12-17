@@ -168,7 +168,7 @@ fun SanctuaryViewModel.logLifeAtlasProgress(
             todayStr = today,
             nowMs = nowMs
         )
-        val xpSuffix = if (reward.awardedXp > 0) " (+${reward.awardedXp} XP)" else ""
+        val xpSuffix = if (reward.xpAwarded > 0) " (+${reward.xpAwarded} XP)" else ""
         showToast("Logged '${target.title}'$xpSuffix")
         reward.nextState
     }

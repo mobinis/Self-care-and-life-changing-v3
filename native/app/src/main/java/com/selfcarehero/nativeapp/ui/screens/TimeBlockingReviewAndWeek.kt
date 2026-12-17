@@ -207,9 +207,9 @@ fun TimeBlockingPlanSection(
     onCreateAtSlot: (String) -> Unit,
     onOpenCreateNew: () -> Unit,
     onOpenSplitRange: () -> Unit,
-    selectedCanvas: TimeBlockingPlanCanvas = TimeBlockingPlanCanvas.LIST,
-    onSelectCanvas: (TimeBlockingPlanCanvas) -> Unit = {},
-    waveDialProjection: WaveDialProjection? = null,
+    selectedCanvas: String = "wave",
+    onSelectCanvas: (String) -> Unit = {},
+    waveDialProjection: com.selfcarehero.nativeapp.domain.WaveDialDayProjection? = null,
     ambientGradientEnabled: Boolean = true,
     onJumpToDate: (String) -> Unit = {},
     onCopyDayPlan: (String, String) -> Unit = { _, _ -> },
@@ -277,6 +277,7 @@ fun TimeBlockingPlanSection(
             onRescheduleBlock(
                 taskId,
                 RescheduleTarget.NextFree(
+                    dateStr = timeline.selectedDate,
                     nowMinutes = nowMinutes,
                     todayStr = todayStr,
                     startHour = scheduleStartHour,

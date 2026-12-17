@@ -29,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -176,20 +177,22 @@ fun LifeAtlasHubSection(
         modifier = modifier
     )
 
-    // Option D Item Workspace Dialog
-    val workspaceSnap = workspaceItemId?.let { id ->
-        val allLogs = appState.lifeAtlasLogs.orEmpty()
-        val fullSummary = LifeAtlasEngine.buildSummary(
-            appState = appState,
-            todayStr = today,
-            viewFilter = if (appState.lifeAtlasItems.orEmpty().any { it.id == id && it.archived }) {
-                LifeAtlasViewFilter.ARCHIVED
-            } else {
-                LifeAtlasViewFilter.ALL
+    // Option D Item Workspace Dialog (memoized so typing in dialog never recomputes full ledger)
+    val workspaceSnap = remember(workspaceItemId, appState, today) {
+        workspaceItemId?.let { id ->
+            val allLogs = appState.lifeAtlasLogs.orEmpty()
+            val fullSummary = LifeAtlasEngine.buildSummary(
+                appState = appState,
+                todayStr = today,
+                viewFilter = if (appState.lifeAtlasItems.orEmpty().any { it.id == id && it.archived }) {
+                    LifeAtlasViewFilter.ARCHIVED
+                } else {
+                    LifeAtlasViewFilter.ALL
+                }
+            )
+            fullSummary.snapshots.firstOrNull { it.item.id == id }?.let { snap ->
+                snap to allLogs.filter { it.itemId == id }.sortedByDescending { it.timestampMs }
             }
-        )
-        fullSummary.snapshots.firstOrNull { it.item.id == id }?.let { snap ->
-            snap to allLogs.filter { it.itemId == id }.sortedByDescending { it.timestampMs }
         }
     }
 
@@ -597,10 +600,16 @@ fun LifeAtlasContent(
                     }
                 }
             } else {
+                var visibleLimit by rememberSaveable(selectedRealm?.id, selectedView.id, searchQuery) {
+                    mutableIntStateOf(40)
+                }
+                val visibleSnapshots = remember(summary.snapshots, visibleLimit) {
+                    summary.snapshots.take(visibleLimit)
+                }
                 BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                     val columns = if (maxWidth >= 640.dp) 2 else 1
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        summary.snapshots.chunked(columns).forEach { rowItems ->
+                        visibleSnapshots.chunked(columns).forEach { rowItems ->
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -618,6 +627,18 @@ fun LifeAtlasContent(
                                 if (rowItems.size < columns) {
                                     Spacer(Modifier.weight(1f))
                                 }
+                            }
+                        }
+                        if (summary.snapshots.size > visibleSnapshots.size) {
+                            val remaining = summary.snapshots.size - visibleSnapshots.size
+                            CairnSecondaryButton(
+                                onClick = { visibleLimit += 40 },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = "Show more (${visibleSnapshots.size} of ${summary.snapshots.size} · $remaining remaining)",
+                                    style = MaterialTheme.typography.labelMedium
+                                )
                             }
                         }
                     }

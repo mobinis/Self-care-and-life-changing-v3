@@ -942,6 +942,7 @@ fun LifeAtlasSparkline(
     strokeColor: Color,
     modifier: Modifier = Modifier
 ) {
+    val path = remember { Path() }
     Canvas(modifier = modifier) {
         if (points.size < 2) return@Canvas
         val minVal = points.minOrNull() ?: 0.0
@@ -951,7 +952,7 @@ fun LifeAtlasSparkline(
         val usableW = (size.width - pad * 2f).coerceAtLeast(1f)
         val usableH = (size.height - pad * 2f).coerceAtLeast(1f)
 
-        val path = Path()
+        path.reset()
         points.forEachIndexed { idx, v ->
             val x = pad + (idx.toFloat() / (points.size - 1).toFloat()) * usableW
             val norm = ((v - minVal) / span).toFloat().coerceIn(0f, 1f)

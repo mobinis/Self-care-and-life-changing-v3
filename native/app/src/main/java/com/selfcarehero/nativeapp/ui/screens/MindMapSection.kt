@@ -6,8 +6,11 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,15 +45,18 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -62,6 +68,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -80,8 +87,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.selfcarehero.nativeapp.domain.AppState
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
+import com.selfcarehero.nativeapp.domain.MindMapEdge
 import com.selfcarehero.nativeapp.domain.MindMapEngine
 import com.selfcarehero.nativeapp.domain.MindMapLayoutPoint
+import com.selfcarehero.nativeapp.domain.MindMapLayoutResult
 import com.selfcarehero.nativeapp.domain.MindMapTreeBranch
 import com.selfcarehero.nativeapp.domain.MindMapViewMode
 import com.selfcarehero.nativeapp.domain.NodeItem
@@ -122,7 +131,9 @@ import com.selfcarehero.nativeapp.ui.theme.InkEmberDarkOk
 import com.selfcarehero.nativeapp.ui.theme.InkEmberDarkWarn
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import kotlin.math.abs
+import kotlin.math.hypot
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
@@ -157,13 +168,12 @@ fun MindMapStudioSection(
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var includeArchived by rememberSaveable { mutableStateOf(false) }
 
-    var zoom by rememberSaveable { mutableFloatStateOf(0.9f) }
-    var panX by rememberSaveable { mutableFloatStateOf(0f) }
-    var panY by rememberSaveable { mutableFloatStateOf(0f) }
+    val viewport = remember { MindMapViewportState() }
+    var autoFitGeneration by remember { mutableIntStateOf(0) }
+    var pendingCenterNodeId by remember { mutableStateOf<String?>(null) }
     var selectedNodeId by rememberSaveable { mutableStateOf<String?>(null) }
     var collapsedBranchIds by rememberSaveable { mutableStateOf(listOf<String>()) }
     var recoveryEpoch by rememberSaveable { mutableIntStateOf(0) }
-    var canvasSizePx by remember { mutableStateOf(IntSize(960, 720)) }
 
     var studioSurfaceMode by rememberSaveable { mutableStateOf("ledger") } // "ledger" (Tree) | "map" (Canvas)
     var workspaceSkillId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -272,42 +282,70 @@ fun MindMapStudioSection(
         appState.ev.filter { it.d == today && it.c > 0 }.map { it.n }.toSet()
     }
 
+    val isMapSurfaceActive = workspaceSkillId == null && studioSurfaceMode == "map"
+    val needSpatialLayout = (isMapSurfaceActive && viewMode != MindMapViewMode.OUTLINE) || showNodePickerDialog
+
     val layoutBundleResult = remember(
+        needSpatialLayout,
+        isMapSurfaceActive,
         appState.nodes,
         appState.habitStacks,
         viewMode,
         pillarFilter,
         focusedBranchId,
         searchQuery,
-        selectedNodeId,
         collapsedSet,
         includeArchived,
         recoveryEpoch
     ) {
-        runCatching {
-            val layout = MindMapEngine.computeConstellationLayout(
-                nodes = appState.nodes,
-                habitStacks = appState.habitStacks,
-                viewMode = viewMode,
-                rootPillarId = pillarFilter,
-                focusedBranchId = focusedBranchId,
-                searchQuery = searchQuery,
-                selectedNodeId = selectedNodeId,
-                collapsedBranchIds = collapsedSet,
-                includeArchived = includeArchived
+        if (!isMapSurfaceActive && !showNodePickerDialog) {
+            Result.success(
+                MindMapLayoutResult(
+                    nodes = emptyList(),
+                    edges = emptyList(),
+                    totalVisibleNodes = 0,
+                    isClippedForSafety = false
+                ) to emptyList<MindMapTreeBranch>()
             )
-            val outline = MindMapEngine.buildOutlineTree(
-                nodes = appState.nodes,
-                searchQuery = searchQuery,
-                rootPillarId = pillarFilter,
-                focusedBranchId = focusedBranchId,
-                includeArchived = includeArchived
-            )
-            layout to outline
+        } else {
+            runCatching {
+                val layout = if (needSpatialLayout) {
+                    MindMapEngine.computeConstellationLayout(
+                        nodes = appState.nodes,
+                        habitStacks = appState.habitStacks,
+                        viewMode = viewMode,
+                        rootPillarId = pillarFilter,
+                        focusedBranchId = focusedBranchId,
+                        searchQuery = searchQuery,
+                        selectedNodeId = null,
+                        collapsedBranchIds = collapsedSet,
+                        includeArchived = includeArchived
+                    )
+                } else {
+                    MindMapLayoutResult(
+                        nodes = emptyList(),
+                        edges = emptyList(),
+                        totalVisibleNodes = 0,
+                        isClippedForSafety = false
+                    )
+                }
+                val outline = if (isMapSurfaceActive) {
+                    MindMapEngine.buildOutlineTree(
+                        nodes = appState.nodes,
+                        searchQuery = searchQuery,
+                        rootPillarId = pillarFilter,
+                        focusedBranchId = focusedBranchId,
+                        includeArchived = includeArchived
+                    )
+                } else {
+                    emptyList()
+                }
+                layout to outline
+            }
         }
     }
 
-    if (layoutBundleResult.isFailure) {
+    if (isMapSurfaceActive && layoutBundleResult.isFailure) {
         val err = layoutBundleResult.exceptionOrNull()?.message ?: "Unable to arrange Mind Map layout cleanly."
         CairnCard(borderColor = style.danger) {
             Column(
@@ -331,9 +369,7 @@ fun MindMapStudioSection(
                             focusedBranchId = null
                             searchQuery = ""
                             collapsedBranchIds = emptyList()
-                            zoom = 0.9f
-                            panX = 0f
-                            panY = 0f
+                            autoFitGeneration++
                             recoveryEpoch++
                         }
                     ) {
@@ -350,7 +386,9 @@ fun MindMapStudioSection(
         return
     }
 
-    val (layoutResult, outlineBranches) = layoutBundleResult.getOrThrow()
+    val (layoutResult, outlineBranches) = layoutBundleResult.getOrElse {
+        MindMapLayoutResult(emptyList(), emptyList(), 0, false) to emptyList()
+    }
 
     val selectedNode = remember(selectedNodeId, appState.nodes) {
         selectedNodeId?.let { sid -> appState.nodes.firstOrNull { it.id == sid } }
@@ -367,20 +405,11 @@ fun MindMapStudioSection(
         }
     }
 
-    fun fitMapToViewport() {
-        val fit = MindMapEngine.computeFitToView(
-            points = layoutResult.nodes,
-            viewportWidthPx = canvasSizePx.width.toFloat().coerceAtLeast(360f),
-            viewportHeightPx = canvasSizePx.height.toFloat().coerceAtLeast(360f),
-            paddingPx = 56f
-        )
-        zoom = fit.zoom
-        panX = fit.panX
-        panY = fit.panY
-    }
-
+    val needLedgerState = workspaceSkillId == null && studioSurfaceMode == "ledger"
+    val needWorkspaceSkills = workspaceSkillId != null
     val ledgerNowMs = remember(appState.ev.size, appState.nodes.size, today) { System.currentTimeMillis() }
     val ledgerState = remember(
+        needLedgerState,
         appState,
         today,
         ledgerNowMs,
@@ -388,7 +417,8 @@ fun MindMapStudioSection(
         searchQuery,
         includeArchived
     ) {
-        SkillMasteryLedgerEngine.buildLedgerState(
+        if (!needLedgerState) null
+        else SkillMasteryLedgerEngine.buildLedgerState(
             appState = appState,
             todayStr = today,
             nowEpochMs = ledgerNowMs,
@@ -397,8 +427,9 @@ fun MindMapStudioSection(
             includeArchived = includeArchived
         )
     }
-    val allLedgerSkills = remember(appState, today, ledgerNowMs, includeArchived) {
-        SkillMasteryLedgerEngine.buildLedgerState(
+    val allLedgerSkills = remember(needWorkspaceSkills, appState, today, ledgerNowMs, includeArchived) {
+        if (!needWorkspaceSkills) emptyList()
+        else SkillMasteryLedgerEngine.buildLedgerState(
             appState = appState,
             todayStr = today,
             nowEpochMs = ledgerNowMs,
@@ -421,6 +452,7 @@ fun MindMapStudioSection(
             onOpenEditSkill = { editDetailsNodeId = activeWorkspaceSkill.node.id },
             onOpenInMap = {
                 selectedNodeId = activeWorkspaceSkill.node.id
+                pendingCenterNodeId = activeWorkspaceSkill.node.id
                 workspaceSkillId = null
                 studioSurfaceMode = "map"
             },
@@ -459,12 +491,13 @@ fun MindMapStudioSection(
                     workspaceSkillId = found.node.id
                 } else {
                     selectedNodeId = relatedId
+                    pendingCenterNodeId = relatedId
                     workspaceSkillId = null
                     studioSurfaceMode = "map"
                 }
             }
         )
-    } else if (studioSurfaceMode == "ledger") {
+    } else if (studioSurfaceMode == "ledger" && ledgerState != null) {
         SkillMasteryLedgerView(
             ledger = ledgerState,
             rootPillars = rootPillars,
@@ -603,9 +636,7 @@ fun MindMapStudioSection(
             selectedValue = viewMode,
             onSelect = { nextMode ->
                 viewModeId = nextMode.id
-                zoom = 0.9f
-                panX = 0f
-                panY = 0f
+                autoFitGeneration++
             }
         )
 
@@ -666,9 +697,7 @@ fun MindMapStudioSection(
                     CairnSecondaryButton(
                         onClick = {
                             focusedBranchId = null
-                            zoom = 0.9f
-                            panX = 0f
-                            panY = 0f
+                            autoFitGeneration++
                         },
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                     ) {
@@ -690,9 +719,7 @@ fun MindMapStudioSection(
                 onClick = {
                     pillarFilter = "all"
                     focusedBranchId = null
-                    zoom = 0.9f
-                    panX = 0f
-                    panY = 0f
+                    autoFitGeneration++
                 },
                 isEmberHighlight = true
             )
@@ -704,9 +731,7 @@ fun MindMapStudioSection(
                     onClick = {
                         pillarFilter = pillar.id
                         focusedBranchId = null
-                        zoom = 0.9f
-                        panX = 0f
-                        panY = 0f
+                        autoFitGeneration++
                     },
                     isEmberHighlight = true
                 )
@@ -783,7 +808,7 @@ fun MindMapStudioSection(
                 }
             }
         } else {
-            // Concept Architecture 2D Spatial Canvas (Zero Polar Bubbles, Zero Per-Frame Allocations)
+            // Concept Architecture 2D Spatial Canvas (Isolated Draw-Only Viewport, Zero Recomposition on Pan/Zoom)
             if (layoutResult.isClippedForSafety) {
                 CairnSunkenBox(
                     borderColor = statusWarnColor.copy(alpha = 0.45f),
@@ -797,416 +822,35 @@ fun MindMapStudioSection(
                 }
             }
 
-            val canvasBg = style.surfaceSunken
-            val cardBg = style.surface
-            val cardRaisedBg = style.surfaceRaised
-            val borderDefault = style.lineStrong
-            val borderSelected = style.ember
-            val gridColor = style.line.copy(alpha = 0.55f)
-            val textPrimaryInt = style.text.toArgb()
-            val textSecondaryInt = style.text2.toArgb()
-            val onEmberInt = style.onEmber.toArgb()
-            val emberColor = style.ember
+            val selectedPathIds = remember(selectedNodeId, appState.nodes) {
+                val sid = selectedNodeId
+                if (sid.isNullOrBlank()) emptySet()
+                else MindMapEngine.collectAncestorIds(appState.nodes, sid) + sid
+            }
 
-            // Reusable Paint and Path objects allocated ONCE via remember {}
-            val curvePath = remember { Path() }
-            val titlePaint = remember {
-                Paint().apply {
-                    textAlign = Paint.Align.LEFT
-                    isAntiAlias = true
-                    typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            MindMapSpatialCanvas(
+                layoutResult = layoutResult,
+                viewMode = viewMode,
+                pillarFilter = pillarFilter,
+                focusedBranchId = focusedBranchId,
+                rootPillarCount = rootPillars.size,
+                selectedNodeId = selectedNodeId,
+                selectedPathIds = selectedPathIds,
+                doneTodayIds = doneTodayIds,
+                isDarkSurface = isDarkSurface,
+                statusPassColor = statusPassColor,
+                relationshipAccent = relationshipAccent,
+                viewport = viewport,
+                autoFitGeneration = autoFitGeneration,
+                pendingCenterNodeId = pendingCenterNodeId,
+                onClearPendingCenter = { pendingCenterNodeId = null },
+                onSelectNode = { selectedNodeId = it },
+                onToggleCollapse = ::toggleCollapseBranch,
+                onResetExpandedAndFit = {
+                    collapsedBranchIds = emptyList()
+                    autoFitGeneration++
                 }
-            }
-            val metaPaint = remember {
-                Paint().apply {
-                    textAlign = Paint.Align.LEFT
-                    isAntiAlias = true
-                    typeface = Typeface.create(Typeface.MONOSPACE, Typeface.NORMAL)
-                }
-            }
-            val badgePaint = remember {
-                Paint().apply {
-                    textAlign = Paint.Align.CENTER
-                    isAntiAlias = true
-                    typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-                }
-            }
-            val relDashEffect = remember { PathEffect.dashPathEffect(floatArrayOf(12f, 8f)) }
-            val canvasDesc = remember(layoutResult.nodes.size, layoutResult.edges.size, viewMode) {
-                "Interactive concept architecture canvas in ${viewMode.label} mode with ${layoutResult.nodes.size} concepts and ${layoutResult.edges.size} connections. Tap a card to inspect, double-tap to collapse or expand its branch, or drag to pan."
-            }
-
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(440.dp)
-                    .onSizeChanged { canvasSizePx = it },
-                shape = RoundedCornerShape(style.cardCorner),
-                color = canvasBg,
-                border = BorderStroke(1.dp, style.lineStrong),
-                tonalElevation = 0.dp
-            ) {
-                Box(modifier = Modifier.fillMaxSize().background(canvasBg)) {
-                    Canvas(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .semantics { contentDescription = canvasDesc }
-                            .pointerInput(layoutResult.nodes) {
-                                detectTransformGestures { _, pan, gestureZoom, _ ->
-                                    zoom = (zoom * gestureZoom).coerceIn(0.42f, 2.2f)
-                                    panX += pan.x
-                                    panY += pan.y
-                                }
-                            }
-                            .pointerInput(layoutResult.nodes, zoom, panX, panY) {
-                                detectTapGestures(
-                                    onTap = { tapOffset ->
-                                        val cx = size.width / 2f + panX
-                                        val cy = size.height / 2f + panY
-                                        val hit = layoutResult.nodes.lastOrNull { pt ->
-                                            val sx = cx + pt.x * zoom
-                                            val sy = cy + pt.y * zoom
-                                            val halfW = (pt.width * zoom) / 2f + 10f
-                                            val halfH = (pt.height * zoom) / 2f + 10f
-                                            abs(tapOffset.x - sx) <= halfW && abs(tapOffset.y - sy) <= halfH
-                                        }
-                                        if (hit?.nodeItem != null) {
-                                            selectedNodeId = hit.nodeItem.id
-                                        }
-                                    },
-                                    onDoubleTap = { tapOffset ->
-                                        val cx = size.width / 2f + panX
-                                        val cy = size.height / 2f + panY
-                                        val hit = layoutResult.nodes.lastOrNull { pt ->
-                                            val sx = cx + pt.x * zoom
-                                            val sy = cy + pt.y * zoom
-                                            val halfW = (pt.width * zoom) / 2f + 10f
-                                            val halfH = (pt.height * zoom) / 2f + 10f
-                                            abs(tapOffset.x - sx) <= halfW && abs(tapOffset.y - sy) <= halfH
-                                        }
-                                        if (hit?.nodeItem != null && hit.childCount > 0) {
-                                            toggleCollapseBranch(hit.nodeItem.id)
-                                        }
-                                    }
-                                )
-                            }
-                    ) {
-                        val cx = size.width / 2f + panX
-                        val cy = size.height / 2f + panY
-
-                        // Subtle architectural drafting dot/line grid
-                        val gridStep = (48f * zoom).coerceAtLeast(24f)
-                        val startGx = ((cx % gridStep) + gridStep) % gridStep
-                        val startGy = ((cy % gridStep) + gridStep) % gridStep
-                        var gx = startGx
-                        while (gx < size.width) {
-                            drawLine(
-                                color = gridColor,
-                                start = Offset(gx, 0f),
-                                end = Offset(gx, size.height),
-                                strokeWidth = 0.75f
-                            )
-                            gx += gridStep
-                        }
-                        var gy = startGy
-                        while (gy < size.height) {
-                            drawLine(
-                                color = gridColor,
-                                start = Offset(0f, gy),
-                                end = Offset(size.width, gy),
-                                strokeWidth = 0.75f
-                            )
-                            gy += gridStep
-                        }
-
-                        // 1. Structural Hierarchy Cubic Bézier Splines
-                        layoutResult.edges.filter { it.kind == "hierarchy" }.forEach { edge ->
-                            val sx1 = cx + edge.fromX * zoom
-                            val sy1 = cy + edge.fromY * zoom
-                            val sx2 = cx + edge.toX * zoom
-                            val sy2 = cy + edge.toY * zoom
-                            val baseColor = resolveMindMapPillarColor(edge.colorKey, null, isDarkSurface)
-                            val edgeAlpha = when {
-                                edge.isDimmed -> 0.16f
-                                edge.isHighlighted -> 0.95f
-                                else -> 0.58f
-                            }
-                            curvePath.reset()
-                            curvePath.moveTo(sx1, sy1)
-                            if (viewMode == MindMapViewMode.RADIAL) {
-                                val midY = (sy1 + sy2) / 2f
-                                curvePath.cubicTo(sx1, midY, sx2, midY, sx2, sy2)
-                            } else {
-                                val midX = (sx1 + sx2) / 2f
-                                curvePath.cubicTo(midX, sy1, midX, sy2, sx2, sy2)
-                            }
-                            drawPath(
-                                path = curvePath,
-                                color = baseColor.copy(alpha = edgeAlpha),
-                                style = Stroke(
-                                    width = if (edge.isHighlighted) max(2.4f, 3.2f * zoom) else max(1.4f, 2f * zoom),
-                                    cap = StrokeCap.Round
-                                )
-                            )
-                        }
-
-                        // 2. Integrative Cross-Links (Novak 1990) arched smoothly above cards
-                        layoutResult.edges.filter { it.kind == "relationship" }.forEach { edge ->
-                            val sx1 = cx + edge.fromX * zoom
-                            val sy1 = cy + edge.fromY * zoom
-                            val sx2 = cx + edge.toX * zoom
-                            val sy2 = cy + edge.toY * zoom
-                            val archLift = max(44f * zoom, abs(sx2 - sx1) * 0.24f)
-                            val ctrlY = minOf(sy1, sy2) - archLift
-                            val midX = (sx1 + sx2) / 2f
-                            val linkAlpha = when {
-                                edge.isDimmed -> 0.18f
-                                edge.isHighlighted -> 0.98f
-                                else -> 0.72f
-                            }
-                            curvePath.reset()
-                            curvePath.moveTo(sx1, sy1)
-                            curvePath.cubicTo(sx1, ctrlY, sx2, ctrlY, sx2, sy2)
-                            drawPath(
-                                path = curvePath,
-                                color = relationshipAccent.copy(alpha = linkAlpha),
-                                style = Stroke(
-                                    width = if (edge.isHighlighted) max(2.2f, 2.8f * zoom) else max(1.5f, 2f * zoom),
-                                    pathEffect = relDashEffect,
-                                    cap = StrokeCap.Round
-                                )
-                            )
-                            // Endpoint dot & concise proposition tag
-                            drawCircle(
-                                color = relationshipAccent.copy(alpha = linkAlpha),
-                                radius = max(3f, 4f * zoom),
-                                center = Offset(sx2, sy2)
-                            )
-                            if (edge.isHighlighted || zoom >= 0.78f) {
-                                val approxMidY = 0.25f * sy1 + 0.5f * ctrlY + 0.25f * sy2
-                                val pillLabel = edge.label.take(18)
-                                badgePaint.textSize = (11f * zoom).coerceIn(9f, 15f)
-                                badgePaint.color = if (edge.isHighlighted) onEmberInt else textPrimaryInt
-                                val pillW = badgePaint.measureText(pillLabel) + 18f * zoom
-                                val pillH = 20f * zoom
-                                drawRoundRect(
-                                    color = if (edge.isHighlighted) emberColor else cardBg,
-                                    topLeft = Offset(midX - pillW / 2f, approxMidY - pillH / 2f),
-                                    size = Size(pillW, pillH),
-                                    cornerRadius = CornerRadius(6f * zoom, 6f * zoom)
-                                )
-                                drawRoundRect(
-                                    color = relationshipAccent.copy(alpha = linkAlpha),
-                                    topLeft = Offset(midX - pillW / 2f, approxMidY - pillH / 2f),
-                                    size = Size(pillW, pillH),
-                                    cornerRadius = CornerRadius(6f * zoom, 6f * zoom),
-                                    style = Stroke(width = 1.2f)
-                                )
-                                drawContext.canvas.nativeCanvas.drawText(
-                                    pillLabel,
-                                    midX,
-                                    approxMidY + badgePaint.textSize * 0.35f,
-                                    badgePaint
-                                )
-                            }
-                        }
-
-                        // 3. Crisp Concept Architecture Cards
-                        layoutResult.nodes.forEach { pt ->
-                            val sx = cx + pt.x * zoom
-                            val sy = cy + pt.y * zoom
-                            val cardW = pt.width * zoom
-                            val cardH = pt.height * zoom
-                            val left = sx - cardW / 2f
-                            val top = sy - cardH / 2f
-                            val corner = (if (pt.kind == "center") 14f else 10f) * zoom
-
-                            val isSelected = selectedNodeId == pt.id
-                            val isArchivedNode = pt.nodeItem?.isArchived == true
-                            val isDoneToday = pt.id in doneTodayIds
-                            val accent = resolveMindMapPillarColor(pt.pillarId, pt.hexColor, isDarkSurface)
-                            val nodeAlpha = when {
-                                pt.isDimmed -> 0.28f
-                                isArchivedNode -> 0.55f
-                                else -> 1f
-                            }
-
-                            // Card surface
-                            val surfaceColor = when {
-                                isSelected -> cardRaisedBg
-                                pt.kind == "center" -> emberColor.copy(alpha = 0.14f)
-                                else -> cardBg
-                            }.copy(alpha = nodeAlpha)
-                            val strokeColor = when {
-                                isSelected -> borderSelected
-                                pt.isMatched -> accent
-                                pt.isOnSelectedPath -> accent.copy(alpha = 0.78f)
-                                else -> borderDefault.copy(alpha = nodeAlpha)
-                            }
-                            drawRoundRect(
-                                color = surfaceColor,
-                                topLeft = Offset(left, top),
-                                size = Size(cardW, cardH),
-                                cornerRadius = CornerRadius(corner, corner)
-                            )
-                            drawRoundRect(
-                                color = strokeColor,
-                                topLeft = Offset(left, top),
-                                size = Size(cardW, cardH),
-                                cornerRadius = CornerRadius(corner, corner),
-                                style = Stroke(width = if (isSelected || pt.isMatched) 2.4f else 1.1f)
-                            )
-
-                            // Left Pillar Color Spine Indicator inside card
-                            val spineW = (4.5f * zoom).coerceAtLeast(3f)
-                            drawRoundRect(
-                                color = accent.copy(alpha = nodeAlpha),
-                                topLeft = Offset(left + 4f * zoom, top + 6f * zoom),
-                                size = Size(spineW, cardH - 12f * zoom),
-                                cornerRadius = CornerRadius(spineW / 2f, spineW / 2f)
-                            )
-
-                            // Bottom hairline Mastery progress bar (for concept cards)
-                            if (pt.nodeItem != null && pt.kind != "center") {
-                                val mastery = (pt.nodeItem.masteryLevel ?: 3).coerceIn(0, 10) / 10f
-                                val barY = top + cardH - (4.5f * zoom)
-                                val barLeft = left + 12f * zoom
-                                val barMaxW = cardW - 24f * zoom
-                                drawRoundRect(
-                                    color = gridColor,
-                                    topLeft = Offset(barLeft, barY),
-                                    size = Size(barMaxW, max(2f, 2.5f * zoom)),
-                                    cornerRadius = CornerRadius(2f, 2f)
-                                )
-                                if (mastery > 0f) {
-                                    drawRoundRect(
-                                        color = if (isDoneToday) statusPassColor else accent.copy(alpha = nodeAlpha),
-                                        topLeft = Offset(barLeft, barY),
-                                        size = Size(barMaxW * mastery, max(2f, 2.5f * zoom)),
-                                        cornerRadius = CornerRadius(2f, 2f)
-                                    )
-                                }
-                            }
-
-                            // Card Typography (always legible via zoom scaling)
-                            val textStartX = left + 14f * zoom
-                            val titleSize = (if (pt.kind == "pillar" || pt.kind == "center") 14f else 12.8f) * zoom
-                            titlePaint.textSize = titleSize.coerceIn(9.5f, 22f)
-                            titlePaint.color = style.text.copy(alpha = nodeAlpha).toArgb()
-
-                            val maxChars = when {
-                                zoom < 0.65f -> 15
-                                pt.kind == "center" -> 12
-                                else -> 20
-                            }
-                            val titleText = "${pt.emoji} ${pt.label}".let {
-                                if (it.length > maxChars) it.take(maxChars - 1) + "…" else it
-                            }
-                            drawContext.canvas.nativeCanvas.drawText(
-                                titleText,
-                                textStartX,
-                                sy - (3f * zoom),
-                                titlePaint
-                            )
-
-                            val metaSize = (10.5f * zoom).coerceIn(8f, 16f)
-                            metaPaint.textSize = metaSize
-                            metaPaint.color = if (isDoneToday) {
-                                statusPassColor.copy(alpha = nodeAlpha).toArgb()
-                            } else {
-                                textSecondaryInt
-                            }
-                            val subText = when {
-                                pt.kind == "center" -> "${rootPillars.size} pillars"
-                                pt.nodeItem == null -> ""
-                                pt.isCollapsed -> "+${pt.hiddenDescendantCount} hidden"
-                                isDoneToday -> "Done · Lv ${pt.nodeItem.masteryLevel ?: 3}"
-                                else -> "${pt.nodeItem.nature} · Lv ${pt.nodeItem.masteryLevel ?: 3}/10"
-                            }
-                            if (subText.isNotEmpty()) {
-                                drawContext.canvas.nativeCanvas.drawText(
-                                    subText,
-                                    textStartX,
-                                    sy + (15f * zoom),
-                                    metaPaint
-                                )
-                            }
-
-                            // Collapse / Hidden-descendant indicator badge on right edge
-                            if (pt.childCount > 0 && pt.kind != "center") {
-                                val indicator = if (pt.isCollapsed) "+${pt.hiddenDescendantCount}" else "${pt.childCount}"
-                                badgePaint.textSize = (10f * zoom).coerceIn(8f, 14f)
-                                badgePaint.color = if (pt.isCollapsed) onEmberInt else textPrimaryInt
-                                val bW = max(20f * zoom, badgePaint.measureText(indicator) + 8f * zoom)
-                                val bH = 16f * zoom
-                                val bX = left + cardW - bW - 6f * zoom
-                                val bY = top + 6f * zoom
-                                drawRoundRect(
-                                    color = if (pt.isCollapsed) emberColor else canvasBg,
-                                    topLeft = Offset(bX, bY),
-                                    size = Size(bW, bH),
-                                    cornerRadius = CornerRadius(4f * zoom, 4f * zoom)
-                                )
-                                drawContext.canvas.nativeCanvas.drawText(
-                                    indicator,
-                                    bX + bW / 2f,
-                                    bY + bH / 2f + badgePaint.textSize * 0.34f,
-                                    badgePaint
-                                )
-                            }
-                        }
-                    }
-
-                    // Minimal Corner Viewport HUD (48.dp targets, no legacy D-pad)
-                    Surface(
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(8.dp),
-                        shape = RoundedCornerShape(style.controlCorner),
-                        color = style.surface.copy(alpha = 0.92f),
-                        border = BorderStroke(1.dp, style.lineStrong),
-                        tonalElevation = 0.dp
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(
-                                onClick = { zoom = (zoom - 0.16f).coerceAtLeast(0.42f) },
-                                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                            ) {
-                                Icon(CairnIcons.ZoomOut, contentDescription = "Zoom out", modifier = Modifier.size(18.dp), tint = style.text)
-                            }
-                            Text(
-                                text = "${(zoom * 100f).roundToInt()}%",
-                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
-                                fontWeight = FontWeight.SemiBold,
-                                color = style.text
-                            )
-                            IconButton(
-                                onClick = { zoom = (zoom + 0.16f).coerceAtMost(2.2f) },
-                                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                            ) {
-                                Icon(CairnIcons.ZoomIn, contentDescription = "Zoom in", modifier = Modifier.size(18.dp), tint = style.text)
-                            }
-                            IconButton(
-                                onClick = { fitMapToViewport() },
-                                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                            ) {
-                                Icon(CairnIcons.Maximize2, contentDescription = "Fit concept map", modifier = Modifier.size(18.dp), tint = style.text)
-                            }
-                            IconButton(
-                                onClick = {
-                                    zoom = 0.9f
-                                    panX = 0f
-                                    panY = 0f
-                                    collapsedBranchIds = emptyList()
-                                },
-                                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                            ) {
-                                Icon(CairnIcons.RefreshCw, contentDescription = "Reset viewport", modifier = Modifier.size(18.dp), tint = style.text2)
-                            }
-                        }
-                    }
-                }
-            }
+            )
         }
 
         // Docked Concept Inspector & 1-Tap Life Ecosystem Promoter
@@ -1446,9 +1090,7 @@ fun MindMapStudioSection(
                         CairnSecondaryButton(
                             onClick = {
                                 focusedBranchId = if (focusedBranchId == selectedNode.id) null else selectedNode.id
-                                zoom = 0.9f
-                                panX = 0f
-                                panY = 0f
+                                autoFitGeneration++
                             },
                             isActive = focusedBranchId == selectedNode.id,
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
@@ -1710,12 +1352,21 @@ fun MindMapStudioSection(
             onDismiss = { showNodePickerDialog = false },
             onSelectNode = { picked ->
                 selectedNodeId = picked.id
-                val centered = MindMapEngine.computeCenterOnNode(layoutResult.nodes, picked.id, zoom)
-                if (centered != null) {
-                    zoom = centered.zoom
-                    panX = centered.panX
-                    panY = centered.panY
+                val rootPillar = MindMapEngine.resolveRootPillarId(appState.nodes, picked.id)
+                if (pillarFilter != "all" && rootPillar != pillarFilter) {
+                    pillarFilter = "all"
                 }
+                if (focusedBranchId != null && focusedBranchId != picked.id) {
+                    val focusedDescendants = MindMapEngine.collectDescendantIds(appState.nodes, focusedBranchId!!, includeArchived)
+                    if (picked.id !in focusedDescendants) {
+                        focusedBranchId = null
+                    }
+                }
+                val ancestors = MindMapEngine.collectAncestorIds(appState.nodes, picked.id)
+                if (collapsedBranchIds.any { it in ancestors }) {
+                    collapsedBranchIds = collapsedBranchIds.filterNot { it in ancestors }
+                }
+                pendingCenterNodeId = picked.id
                 showNodePickerDialog = false
             }
         )
@@ -2844,6 +2495,785 @@ fun SkillMetadataDialog(
                         },
                         modifier = Modifier.weight(1f)
                     ) { Text("Save", style = MaterialTheme.typography.labelLarge) }
+                }
+            }
+        }
+    }
+}
+
+private data class MindMapGraphBounds(
+    val minX: Float,
+    val maxX: Float,
+    val minY: Float,
+    val maxY: Float,
+    val isValid: Boolean
+) {
+    companion object {
+        val EMPTY = MindMapGraphBounds(0f, 0f, 0f, 0f, false)
+
+        fun fromPoints(points: List<MindMapLayoutPoint>): MindMapGraphBounds {
+            if (points.isEmpty()) return EMPTY
+            var minX = Float.POSITIVE_INFINITY
+            var maxX = Float.NEGATIVE_INFINITY
+            var minY = Float.POSITIVE_INFINITY
+            var maxY = Float.NEGATIVE_INFINITY
+            for (i in points.indices) {
+                val pt = points[i]
+                val halfW = max(pt.width / 2f, pt.radius)
+                val halfH = max(pt.height / 2f, pt.radius)
+                if (pt.x - halfW < minX) minX = pt.x - halfW
+                if (pt.x + halfW > maxX) maxX = pt.x + halfW
+                if (pt.y - halfH < minY) minY = pt.y - halfH
+                if (pt.y + halfH > maxY) maxY = pt.y + halfH
+            }
+            return if (minX.isFinite() && maxX.isFinite() && minY.isFinite() && maxY.isFinite()) {
+                MindMapGraphBounds(minX, maxX, minY, maxY, true)
+            } else {
+                EMPTY
+            }
+        }
+    }
+}
+
+private class MindMapViewportState {
+    var zoom by mutableFloatStateOf(0.9f)
+    var panX by mutableFloatStateOf(0f)
+    var panY by mutableFloatStateOf(0f)
+    var viewportSize by mutableStateOf(IntSize.Zero)
+
+    fun applyClamped(
+        nextZoom: Float,
+        nextPanX: Float,
+        nextPanY: Float,
+        bounds: MindMapGraphBounds
+    ) {
+        if (!nextZoom.isFinite() || !nextPanX.isFinite() || !nextPanY.isFinite()) return
+        val z = nextZoom.coerceIn(MIN_ZOOM, MAX_ZOOM)
+        if (!bounds.isValid) {
+            zoom = z
+            panX = nextPanX
+            panY = nextPanY
+            return
+        }
+        val worldCenterX = (-nextPanX / z).coerceIn(bounds.minX - 160f, bounds.maxX + 160f)
+        val worldCenterY = (-nextPanY / z).coerceIn(bounds.minY - 140f, bounds.maxY + 140f)
+        zoom = z
+        panX = -worldCenterX * z
+        panY = -worldCenterY * z
+    }
+
+    fun zoomByStep(delta: Float, bounds: MindMapGraphBounds) {
+        val oldZoom = zoom
+        val nextZoom = (oldZoom + delta).coerceIn(MIN_ZOOM, MAX_ZOOM)
+        val ratio = if (oldZoom > 0f) nextZoom / oldZoom else 1f
+        applyClamped(nextZoom, panX * ratio, panY * ratio, bounds)
+    }
+
+    fun fitToPoints(points: List<MindMapLayoutPoint>, bounds: MindMapGraphBounds) {
+        val w = viewportSize.width.takeIf { it > 0 }?.toFloat() ?: 960f
+        val h = viewportSize.height.takeIf { it > 0 }?.toFloat() ?: 600f
+        val fit = MindMapEngine.computeFitToView(
+            points = points,
+            viewportWidthPx = w,
+            viewportHeightPx = h,
+            paddingPx = 48f
+        )
+        applyClamped(fit.zoom, fit.panX, fit.panY, bounds)
+    }
+
+    fun centerOnNode(
+        points: List<MindMapLayoutPoint>,
+        nodeId: String,
+        bounds: MindMapGraphBounds
+    ): Boolean {
+        val centered = MindMapEngine.computeCenterOnNode(points, nodeId, zoom) ?: return false
+        applyClamped(centered.zoom, centered.panX, centered.panY, bounds)
+        return true
+    }
+
+    companion object {
+        const val MIN_ZOOM = 0.35f
+        const val MAX_ZOOM = 2.4f
+    }
+}
+
+private data class PreparedMindMapEdge(
+    val edge: MindMapEdge,
+    val baseColor: Color,
+    val pillLabel: String
+)
+
+private data class PreparedMindMapNode(
+    val point: MindMapLayoutPoint,
+    val accent: Color,
+    val isArchivedNode: Boolean,
+    val masteryFraction: Float,
+    val title12: String,
+    val title15: String,
+    val title20: String,
+    val subTextDefault: String,
+    val subTextDone: String,
+    val subTextCollapsed: String,
+    val badgeText: String?
+)
+
+private data class PreparedMindMapGraph(
+    val hierarchyEdges: List<PreparedMindMapEdge>,
+    val relationshipEdges: List<PreparedMindMapEdge>,
+    val nodes: List<PreparedMindMapNode>,
+    val bounds: MindMapGraphBounds
+)
+
+private fun ellipsizeTitle(raw: String, maxChars: Int): String {
+    return if (raw.length > maxChars) raw.take(maxChars - 1) + "…" else raw
+}
+
+@Composable
+private fun MindMapZoomPercentLabel(viewport: MindMapViewportState) {
+    val style = LocalSanctuaryStyle.current
+    val zoomPercent by remember(viewport) {
+        derivedStateOf { (viewport.zoom * 100f).roundToInt() }
+    }
+    Text(
+        text = "$zoomPercent%",
+        style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+        fontWeight = FontWeight.SemiBold,
+        color = style.text
+    )
+}
+
+@Composable
+private fun MindMapSpatialCanvas(
+    layoutResult: MindMapLayoutResult,
+    viewMode: MindMapViewMode,
+    pillarFilter: String,
+    focusedBranchId: String?,
+    rootPillarCount: Int,
+    selectedNodeId: String?,
+    selectedPathIds: Set<String>,
+    doneTodayIds: Set<String>,
+    isDarkSurface: Boolean,
+    statusPassColor: Color,
+    relationshipAccent: Color,
+    viewport: MindMapViewportState,
+    autoFitGeneration: Int,
+    pendingCenterNodeId: String?,
+    onClearPendingCenter: () -> Unit,
+    onSelectNode: (String) -> Unit,
+    onToggleCollapse: (String) -> Unit,
+    onResetExpandedAndFit: () -> Unit
+) {
+    val style = LocalSanctuaryStyle.current
+    val canvasBg = style.surfaceSunken
+    val cardBg = style.surface
+    val cardRaisedBg = style.surfaceRaised
+    val borderDefault = style.lineStrong
+    val borderSelected = style.ember
+    val gridColor = style.line.copy(alpha = 0.55f)
+    val textPrimaryColor = style.text
+    val textPrimaryInt = style.text.toArgb()
+    val textSecondaryInt = style.text2.toArgb()
+    val onEmberInt = style.onEmber.toArgb()
+    val emberColor = style.ember
+
+    // Pre-partition edges, resolve colors, truncate labels, and compute bounds ONCE per layout change
+    val preparedGraph = remember(layoutResult, isDarkSurface, rootPillarCount, relationshipAccent) {
+        val hier = ArrayList<PreparedMindMapEdge>(layoutResult.edges.size)
+        val rel = ArrayList<PreparedMindMapEdge>()
+        layoutResult.edges.forEach { edge ->
+            if (edge.kind == "hierarchy") {
+                hier.add(
+                    PreparedMindMapEdge(
+                        edge = edge,
+                        baseColor = resolveMindMapPillarColor(edge.colorKey, null, isDarkSurface),
+                        pillLabel = ""
+                    )
+                )
+            } else if (edge.kind == "relationship") {
+                rel.add(
+                    PreparedMindMapEdge(
+                        edge = edge,
+                        baseColor = relationshipAccent,
+                        pillLabel = edge.label.take(18)
+                    )
+                )
+            }
+        }
+        val preparedNodes = layoutResult.nodes.map { pt ->
+            val rawTitle = "${pt.emoji} ${pt.label}"
+            val masteryLevel = pt.nodeItem?.masteryLevel ?: 3
+            PreparedMindMapNode(
+                point = pt,
+                accent = resolveMindMapPillarColor(pt.pillarId, pt.hexColor, isDarkSurface),
+                isArchivedNode = pt.nodeItem?.isArchived == true,
+                masteryFraction = masteryLevel.coerceIn(0, 10) / 10f,
+                title12 = ellipsizeTitle(rawTitle, 12),
+                title15 = ellipsizeTitle(rawTitle, 15),
+                title20 = ellipsizeTitle(rawTitle, 20),
+                subTextDefault = when {
+                    pt.kind == "center" -> "$rootPillarCount pillars"
+                    pt.nodeItem == null -> ""
+                    else -> "${pt.nodeItem.nature} · Lv $masteryLevel/10"
+                },
+                subTextDone = if (pt.nodeItem != null) "Done · Lv $masteryLevel" else "",
+                subTextCollapsed = "+${pt.hiddenDescendantCount} hidden",
+                badgeText = if (pt.childCount > 0 && pt.kind != "center") {
+                    if (pt.isCollapsed) "+${pt.hiddenDescendantCount}" else "${pt.childCount}"
+                } else {
+                    null
+                }
+            )
+        }
+        PreparedMindMapGraph(
+            hierarchyEdges = hier,
+            relationshipEdges = rel,
+            nodes = preparedNodes,
+            bounds = MindMapGraphBounds.fromPoints(layoutResult.nodes)
+        )
+    }
+
+    val hasMeasuredSize by remember(viewport) {
+        derivedStateOf { viewport.viewportSize.width > 0 && viewport.viewportSize.height > 0 }
+    }
+
+    LaunchedEffect(
+        hasMeasuredSize,
+        viewMode,
+        pillarFilter,
+        focusedBranchId,
+        autoFitGeneration,
+        pendingCenterNodeId
+    ) {
+        if (!hasMeasuredSize || layoutResult.nodes.isEmpty()) return@LaunchedEffect
+        val targetCenter = pendingCenterNodeId
+        if (targetCenter != null) {
+            val centered = viewport.centerOnNode(layoutResult.nodes, targetCenter, preparedGraph.bounds)
+            if (!centered) {
+                viewport.fitToPoints(layoutResult.nodes, preparedGraph.bounds)
+            }
+            onClearPendingCenter()
+        } else {
+            viewport.fitToPoints(layoutResult.nodes, preparedGraph.bounds)
+        }
+    }
+
+    // Reusable Paint, Path, and Stroke objects allocated ONCE via remember {}
+    val curvePath = remember { Path() }
+    val titlePaint = remember {
+        Paint().apply {
+            textAlign = Paint.Align.LEFT
+            isAntiAlias = true
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+    }
+    val metaPaint = remember {
+        Paint().apply {
+            textAlign = Paint.Align.LEFT
+            isAntiAlias = true
+            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.NORMAL)
+        }
+    }
+    val badgePaint = remember {
+        Paint().apply {
+            textAlign = Paint.Align.CENTER
+            isAntiAlias = true
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+    }
+    val relDashEffect = remember { PathEffect.dashPathEffect(floatArrayOf(12f, 8f)) }
+    val cardStrokeNormal = remember { Stroke(width = 1.1f) }
+    val cardStrokeSelected = remember { Stroke(width = 2.4f) }
+    val pillStroke = remember { Stroke(width = 1.2f) }
+
+    val latestNodes by rememberUpdatedState(layoutResult.nodes)
+    val latestBounds by rememberUpdatedState(preparedGraph.bounds)
+    val latestOnSelect by rememberUpdatedState(onSelectNode)
+    val latestOnToggleCollapse by rememberUpdatedState(onToggleCollapse)
+
+    val canvasDesc = remember(layoutResult.nodes.size, layoutResult.edges.size, viewMode) {
+        "Interactive concept architecture canvas in ${viewMode.label} mode with ${layoutResult.nodes.size} concepts and ${layoutResult.edges.size} connections. Tap a card to inspect, double-tap to collapse or expand its branch, pinch to zoom, or drag to pan."
+    }
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(440.dp)
+            .onSizeChanged { viewport.viewportSize = it },
+        shape = RoundedCornerShape(style.cardCorner),
+        color = canvasBg,
+        border = BorderStroke(1.dp, style.lineStrong),
+        tonalElevation = 0.dp
+    ) {
+        Box(modifier = Modifier.fillMaxSize().background(canvasBg)) {
+            Canvas(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clipToBounds()
+                    .semantics { contentDescription = canvasDesc }
+                    .pointerInput(Unit) {
+                        var lastTapTime = 0L
+                        var lastTapPos = Offset.Zero
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            val slop = viewConfiguration.touchSlop
+                            val dragSlop = slop * 0.55f
+                            val doubleTapTimeout = viewConfiguration.doubleTapTimeoutMillis
+                            val doubleTapSlop = slop * 3f
+                            var pastSlop = false
+                            var isMultiTouch = false
+                            var totalPan = Offset.Zero
+                            var lastPosition = down.position
+
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                var pressedCount = 0
+                                var firstPressedPos = lastPosition
+                                val changes = event.changes
+                                for (i in changes.indices) {
+                                    val c = changes[i]
+                                    if (c.pressed) {
+                                        if (pressedCount == 0) firstPressedPos = c.position
+                                        pressedCount++
+                                    }
+                                }
+                                if (pressedCount == 0) {
+                                    if (changes.isNotEmpty()) {
+                                        lastPosition = changes[changes.lastIndex].position
+                                    }
+                                    break
+                                }
+                                if (pressedCount >= 2) {
+                                    isMultiTouch = true
+                                    pastSlop = true
+                                }
+
+                                val zoomChange = event.calculateZoom()
+                                val panChange = event.calculatePan()
+                                val centroid = event.calculateCentroid(useCurrent = false)
+
+                                if (!pastSlop) {
+                                    totalPan += panChange
+                                    if (hypot(totalPan.x.toDouble(), totalPan.y.toDouble()).toFloat() > dragSlop) {
+                                        pastSlop = true
+                                    }
+                                }
+
+                                if (pastSlop) {
+                                    if (isMultiTouch && zoomChange.isFinite() && zoomChange > 0f && centroid != Offset.Unspecified) {
+                                        val oldZoom = viewport.zoom
+                                        val nextZoom = (oldZoom * zoomChange).coerceIn(
+                                            MindMapViewportState.MIN_ZOOM,
+                                            MindMapViewportState.MAX_ZOOM
+                                        )
+                                        val ratio = if (oldZoom > 0f) nextZoom / oldZoom else 1f
+                                        val halfW = size.width / 2f
+                                        val halfH = size.height / 2f
+                                        val nextPanX = (centroid.x - halfW) * (1f - ratio) + viewport.panX * ratio + panChange.x
+                                        val nextPanY = (centroid.y - halfH) * (1f - ratio) + viewport.panY * ratio + panChange.y
+                                        viewport.applyClamped(nextZoom, nextPanX, nextPanY, latestBounds)
+                                    } else if (panChange != Offset.Zero) {
+                                        viewport.applyClamped(
+                                            viewport.zoom,
+                                            viewport.panX + panChange.x,
+                                            viewport.panY + panChange.y,
+                                            latestBounds
+                                        )
+                                    }
+                                    for (i in changes.indices) {
+                                        val c = changes[i]
+                                        if (c.positionChanged()) {
+                                            c.consume()
+                                        }
+                                    }
+                                }
+                                lastPosition = firstPressedPos
+                            }
+
+                            if (!pastSlop && !isMultiTouch) {
+                                val now = System.currentTimeMillis()
+                                val tapPos = lastPosition
+                                val z = viewport.zoom
+                                val cx = size.width / 2f + viewport.panX
+                                val cy = size.height / 2f + viewport.panY
+                                val hit = latestNodes.lastOrNull { pt ->
+                                    val sx = cx + pt.x * z
+                                    val sy = cy + pt.y * z
+                                    val halfW = max((pt.width * z) / 2f + 12f, 26f)
+                                    val halfH = max((pt.height * z) / 2f + 12f, 26f)
+                                    abs(tapPos.x - sx) <= halfW && abs(tapPos.y - sy) <= halfH
+                                }
+
+                                val isDoubleTap = lastTapTime > 0L &&
+                                    (now - lastTapTime) <= doubleTapTimeout &&
+                                    hypot((tapPos.x - lastTapPos.x).toDouble(), (tapPos.y - lastTapPos.y).toDouble()).toFloat() <= doubleTapSlop
+
+                                if (isDoubleTap) {
+                                    lastTapTime = 0L
+                                    if (hit?.nodeItem != null && hit.childCount > 0) {
+                                        latestOnSelect(hit.nodeItem.id)
+                                        latestOnToggleCollapse(hit.nodeItem.id)
+                                    } else if (hit == null) {
+                                        viewport.fitToPoints(latestNodes, latestBounds)
+                                    }
+                                } else {
+                                    lastTapTime = now
+                                    lastTapPos = tapPos
+                                    if (hit?.nodeItem != null) {
+                                        latestOnSelect(hit.nodeItem.id)
+                                    }
+                                }
+                            }
+                        }
+                    }
+            ) {
+                val w = size.width
+                val h = size.height
+                val zoom = viewport.zoom
+                val cx = w / 2f + viewport.panX
+                val cy = h / 2f + viewport.panY
+
+                // Subtle architectural drafting grid (skipped when zoomed far out to cut overdraw)
+                if (zoom >= 0.52f) {
+                    val gridStep = (52f * zoom).coerceAtLeast(36f)
+                    val startGx = ((cx % gridStep) + gridStep) % gridStep
+                    val startGy = ((cy % gridStep) + gridStep) % gridStep
+                    var gx = startGx
+                    while (gx < w) {
+                        drawLine(
+                            color = gridColor,
+                            start = Offset(gx, 0f),
+                            end = Offset(gx, h),
+                            strokeWidth = 0.75f
+                        )
+                        gx += gridStep
+                    }
+                    var gy = startGy
+                    while (gy < h) {
+                        drawLine(
+                            color = gridColor,
+                            start = Offset(0f, gy),
+                            end = Offset(w, gy),
+                            strokeWidth = 0.75f
+                        )
+                        gy += gridStep
+                    }
+                }
+
+                // Allocate strokes ONCE per frame instead of per edge
+                val hierStrokeNormal = Stroke(width = max(1.4f, 2f * zoom), cap = StrokeCap.Round)
+                val hierStrokeHighlight = Stroke(width = max(2.4f, 3.2f * zoom), cap = StrokeCap.Round)
+                val relStrokeNormal = Stroke(width = max(1.5f, 2f * zoom), pathEffect = relDashEffect, cap = StrokeCap.Round)
+                val relStrokeHighlight = Stroke(width = max(2.2f, 2.8f * zoom), pathEffect = relDashEffect, cap = StrokeCap.Round)
+
+                // 1. Structural Hierarchy Cubic Bézier Splines (Viewport-culled)
+                val hierEdges = preparedGraph.hierarchyEdges
+                for (i in hierEdges.indices) {
+                    val item = hierEdges[i]
+                    val edge = item.edge
+                    val sx1 = cx + edge.fromX * zoom
+                    val sy1 = cy + edge.fromY * zoom
+                    val sx2 = cx + edge.toX * zoom
+                    val sy2 = cy + edge.toY * zoom
+                    if (max(sx1, sx2) < -32f || min(sx1, sx2) > w + 32f ||
+                        max(sy1, sy2) < -32f || min(sy1, sy2) > h + 32f
+                    ) {
+                        continue
+                    }
+                    val isHighlighted = edge.isHighlighted ||
+                        (edge.fromId in selectedPathIds && edge.toId in selectedPathIds)
+                    val edgeAlpha = when {
+                        edge.isDimmed -> 0.16f
+                        isHighlighted -> 0.95f
+                        else -> 0.58f
+                    }
+                    curvePath.reset()
+                    curvePath.moveTo(sx1, sy1)
+                    if (viewMode == MindMapViewMode.RADIAL) {
+                        val midY = (sy1 + sy2) / 2f
+                        curvePath.cubicTo(sx1, midY, sx2, midY, sx2, sy2)
+                    } else {
+                        val midX = (sx1 + sx2) / 2f
+                        curvePath.cubicTo(midX, sy1, midX, sy2, sx2, sy2)
+                    }
+                    drawPath(
+                        path = curvePath,
+                        color = item.baseColor.copy(alpha = edgeAlpha),
+                        style = if (isHighlighted) hierStrokeHighlight else hierStrokeNormal
+                    )
+                }
+
+                // 2. Integrative Cross-Links (Novak 1990) arched smoothly above cards (Viewport-culled)
+                val relEdges = preparedGraph.relationshipEdges
+                val dotRadius = max(3f, 4f * zoom)
+                for (i in relEdges.indices) {
+                    val item = relEdges[i]
+                    val edge = item.edge
+                    val sx1 = cx + edge.fromX * zoom
+                    val sy1 = cy + edge.fromY * zoom
+                    val sx2 = cx + edge.toX * zoom
+                    val sy2 = cy + edge.toY * zoom
+                    val archLift = max(44f * zoom, abs(sx2 - sx1) * 0.24f)
+                    val ctrlY = min(sy1, sy2) - archLift
+                    if (max(sx1, sx2) < -64f || min(sx1, sx2) > w + 64f ||
+                        max(sy1, sy2) < -64f || min(min(sy1, sy2), ctrlY) > h + 64f
+                    ) {
+                        continue
+                    }
+                    val isHighlighted = edge.isHighlighted ||
+                        (selectedNodeId != null && (edge.fromId == selectedNodeId || edge.toId == selectedNodeId))
+                    val linkAlpha = when {
+                        edge.isDimmed && !isHighlighted -> 0.18f
+                        isHighlighted -> 0.98f
+                        else -> 0.72f
+                    }
+                    val linkColor = relationshipAccent.copy(alpha = linkAlpha)
+                    curvePath.reset()
+                    curvePath.moveTo(sx1, sy1)
+                    curvePath.cubicTo(sx1, ctrlY, sx2, ctrlY, sx2, sy2)
+                    drawPath(
+                        path = curvePath,
+                        color = linkColor,
+                        style = if (isHighlighted) relStrokeHighlight else relStrokeNormal
+                    )
+                    drawCircle(
+                        color = linkColor,
+                        radius = dotRadius,
+                        center = Offset(sx2, sy2)
+                    )
+                    if (isHighlighted || zoom >= 0.78f) {
+                        val midX = (sx1 + sx2) / 2f
+                        val approxMidY = 0.25f * sy1 + 0.5f * ctrlY + 0.25f * sy2
+                        val pillLabel = item.pillLabel
+                        badgePaint.textSize = (11f * zoom).coerceIn(9f, 15f)
+                        badgePaint.color = if (isHighlighted) onEmberInt else textPrimaryInt
+                        val pillW = badgePaint.measureText(pillLabel) + 18f * zoom
+                        val pillH = 20f * zoom
+                        val pillCorner = CornerRadius(6f * zoom, 6f * zoom)
+                        val pillTopLeft = Offset(midX - pillW / 2f, approxMidY - pillH / 2f)
+                        val pillSize = Size(pillW, pillH)
+                        drawRoundRect(
+                            color = if (isHighlighted) emberColor else cardBg,
+                            topLeft = pillTopLeft,
+                            size = pillSize,
+                            cornerRadius = pillCorner
+                        )
+                        drawRoundRect(
+                            color = linkColor,
+                            topLeft = pillTopLeft,
+                            size = pillSize,
+                            cornerRadius = pillCorner,
+                            style = pillStroke
+                        )
+                        drawContext.canvas.nativeCanvas.drawText(
+                            pillLabel,
+                            midX,
+                            approxMidY + badgePaint.textSize * 0.35f,
+                            badgePaint
+                        )
+                    }
+                }
+
+                // 3. Crisp Concept Architecture Cards (Strictly Viewport-Culled + Smart LOD)
+                val showMasteryBar = zoom >= 0.48f
+                val showMetaText = zoom >= 0.45f
+                val showBadge = zoom >= 0.46f
+                val spineW = (4.5f * zoom).coerceAtLeast(3f)
+                val spineCorner = CornerRadius(spineW / 2f, spineW / 2f)
+                val barHeight = max(2f, 2.5f * zoom)
+                val barCorner = CornerRadius(2f, 2f)
+                val metaSize = (10.5f * zoom).coerceIn(8f, 16f)
+                val badgeTextSize = (10f * zoom).coerceIn(8f, 14f)
+                val badgeCorner = CornerRadius(4f * zoom, 4f * zoom)
+
+                val nodes = preparedGraph.nodes
+                for (i in nodes.indices) {
+                    val prepared = nodes[i]
+                    val pt = prepared.point
+                    val sx = cx + pt.x * zoom
+                    val sy = cy + pt.y * zoom
+                    val cardW = pt.width * zoom
+                    val cardH = pt.height * zoom
+                    val left = sx - cardW / 2f
+                    val top = sy - cardH / 2f
+
+                    // Viewport culling: skip completely offscreen cards
+                    if (left + cardW < -24f || left > w + 24f || top + cardH < -24f || top > h + 24f) {
+                        continue
+                    }
+
+                    val isSelected = selectedNodeId == pt.id
+                    val isOnSelectedPath = pt.id in selectedPathIds || (pt.kind == "center" && selectedNodeId != null)
+                    val isDoneToday = pt.id in doneTodayIds
+                    val accent = prepared.accent
+                    val nodeAlpha = when {
+                        pt.isDimmed -> 0.28f
+                        prepared.isArchivedNode -> 0.55f
+                        else -> 1f
+                    }
+                    val cornerVal = (if (pt.kind == "center") 14f else 10f) * zoom
+                    val cardCorner = CornerRadius(cornerVal, cornerVal)
+                    val cardTopLeft = Offset(left, top)
+                    val cardSize = Size(cardW, cardH)
+
+                    val surfaceColor = when {
+                        isSelected -> cardRaisedBg
+                        pt.kind == "center" -> emberColor.copy(alpha = 0.14f)
+                        else -> cardBg
+                    }.let { if (nodeAlpha < 1f) it.copy(alpha = it.alpha * nodeAlpha) else it }
+
+                    val strokeColor = when {
+                        isSelected -> borderSelected
+                        pt.isMatched -> accent
+                        isOnSelectedPath -> accent.copy(alpha = 0.78f)
+                        else -> if (nodeAlpha < 1f) borderDefault.copy(alpha = nodeAlpha) else borderDefault
+                    }
+
+                    drawRoundRect(
+                        color = surfaceColor,
+                        topLeft = cardTopLeft,
+                        size = cardSize,
+                        cornerRadius = cardCorner
+                    )
+                    drawRoundRect(
+                        color = strokeColor,
+                        topLeft = cardTopLeft,
+                        size = cardSize,
+                        cornerRadius = cardCorner,
+                        style = if (isSelected || pt.isMatched) cardStrokeSelected else cardStrokeNormal
+                    )
+
+                    // Left Pillar Color Spine Indicator inside card
+                    drawRoundRect(
+                        color = if (nodeAlpha < 1f) accent.copy(alpha = nodeAlpha) else accent,
+                        topLeft = Offset(left + 4f * zoom, top + 6f * zoom),
+                        size = Size(spineW, cardH - 12f * zoom),
+                        cornerRadius = spineCorner
+                    )
+
+                    // Bottom hairline Mastery progress bar
+                    if (showMasteryBar && pt.nodeItem != null && pt.kind != "center") {
+                        val barY = top + cardH - (4.5f * zoom)
+                        val barLeft = left + 12f * zoom
+                        val barMaxW = cardW - 24f * zoom
+                        drawRoundRect(
+                            color = gridColor,
+                            topLeft = Offset(barLeft, barY),
+                            size = Size(barMaxW, barHeight),
+                            cornerRadius = barCorner
+                        )
+                        if (prepared.masteryFraction > 0f) {
+                            drawRoundRect(
+                                color = if (isDoneToday) statusPassColor else accent.copy(alpha = nodeAlpha),
+                                topLeft = Offset(barLeft, barY),
+                                size = Size(barMaxW * prepared.masteryFraction, barHeight),
+                                cornerRadius = barCorner
+                            )
+                        }
+                    }
+
+                    // Card Typography (pre-truncated strings, zero String allocations)
+                    val textStartX = left + 14f * zoom
+                    val titleSize = (if (pt.kind == "pillar" || pt.kind == "center") 14f else 12.8f) * zoom
+                    titlePaint.textSize = titleSize.coerceIn(9.5f, 22f)
+                    titlePaint.color = if (nodeAlpha < 1f) textPrimaryColor.copy(alpha = nodeAlpha).toArgb() else textPrimaryInt
+
+                    val titleText = when {
+                        pt.kind == "center" -> prepared.title12
+                        zoom < 0.65f -> prepared.title15
+                        else -> prepared.title20
+                    }
+                    drawContext.canvas.nativeCanvas.drawText(
+                        titleText,
+                        textStartX,
+                        if (showMetaText) sy - (3f * zoom) else sy + titlePaint.textSize * 0.32f,
+                        titlePaint
+                    )
+
+                    if (showMetaText) {
+                        metaPaint.textSize = metaSize
+                        metaPaint.color = if (isDoneToday) {
+                            statusPassColor.copy(alpha = nodeAlpha).toArgb()
+                        } else {
+                            textSecondaryInt
+                        }
+                        val subText = when {
+                            pt.kind == "center" -> prepared.subTextDefault
+                            pt.nodeItem == null -> ""
+                            pt.isCollapsed -> prepared.subTextCollapsed
+                            isDoneToday -> prepared.subTextDone
+                            else -> prepared.subTextDefault
+                        }
+                        if (subText.isNotEmpty()) {
+                            drawContext.canvas.nativeCanvas.drawText(
+                                subText,
+                                textStartX,
+                                sy + (15f * zoom),
+                                metaPaint
+                            )
+                        }
+                    }
+
+                    // Collapse / Hidden-descendant indicator badge on right edge
+                    val badgeText = prepared.badgeText
+                    if (showBadge && badgeText != null) {
+                        badgePaint.textSize = badgeTextSize
+                        badgePaint.color = if (pt.isCollapsed) onEmberInt else textPrimaryInt
+                        val bW = max(20f * zoom, badgePaint.measureText(badgeText) + 8f * zoom)
+                        val bH = 16f * zoom
+                        val bX = left + cardW - bW - 6f * zoom
+                        val bY = top + 6f * zoom
+                        drawRoundRect(
+                            color = if (pt.isCollapsed) emberColor else canvasBg,
+                            topLeft = Offset(bX, bY),
+                            size = Size(bW, bH),
+                            cornerRadius = badgeCorner
+                        )
+                        drawContext.canvas.nativeCanvas.drawText(
+                            badgeText,
+                            bX + bW / 2f,
+                            bY + bH / 2f + badgePaint.textSize * 0.34f,
+                            badgePaint
+                        )
+                    }
+                }
+            }
+
+            // Minimal Corner Viewport HUD (48.dp targets, isolated zoom readout so dragging never recomposes parent)
+            Surface(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(8.dp),
+                shape = RoundedCornerShape(style.controlCorner),
+                color = style.surface.copy(alpha = 0.92f),
+                border = BorderStroke(1.dp, style.lineStrong),
+                tonalElevation = 0.dp
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(
+                        onClick = { viewport.zoomByStep(-0.18f, preparedGraph.bounds) },
+                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                    ) {
+                        Icon(CairnIcons.ZoomOut, contentDescription = "Zoom out", modifier = Modifier.size(18.dp), tint = style.text)
+                    }
+                    MindMapZoomPercentLabel(viewport = viewport)
+                    IconButton(
+                        onClick = { viewport.zoomByStep(0.18f, preparedGraph.bounds) },
+                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                    ) {
+                        Icon(CairnIcons.ZoomIn, contentDescription = "Zoom in", modifier = Modifier.size(18.dp), tint = style.text)
+                    }
+                    IconButton(
+                        onClick = { viewport.fitToPoints(layoutResult.nodes, preparedGraph.bounds) },
+                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                    ) {
+                        Icon(CairnIcons.Maximize2, contentDescription = "Fit concept map", modifier = Modifier.size(18.dp), tint = style.text)
+                    }
+                    IconButton(
+                        onClick = onResetExpandedAndFit,
+                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                    ) {
+                        Icon(CairnIcons.RefreshCw, contentDescription = "Reset viewport", modifier = Modifier.size(18.dp), tint = style.text2)
+                    }
                 }
             }
         }

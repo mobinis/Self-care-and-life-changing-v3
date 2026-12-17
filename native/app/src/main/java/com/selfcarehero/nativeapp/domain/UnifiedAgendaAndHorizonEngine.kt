@@ -321,7 +321,13 @@ object UnifiedAgendaAndHorizonEngine {
                 val dur = TimeBlockLifecycleEngine.resolveEffectiveBlockDuration(entry.block)
                 val catName = categoryMap[entry.block.category]?.name
                 dur <= 25 ||
-                    entry.block.energy.equals("low", ignoreCase = true) ||
+                    entry.block.activeScopeVariant.equals("minimum", ignoreCase = true) ||
+                    entry.block.isProtectedRecovery == true ||
+                    entry.block.tags.orEmpty().any {
+                        it.equals("low-energy", ignoreCase = true) ||
+                            it.equals("gentle", ignoreCase = true) ||
+                            it.equals("low", ignoreCase = true)
+                    } ||
                     isBreakOrRecoveryBlock(entry.block, catName)
             }
             if (gentleCandidate != null) {
