@@ -27,6 +27,9 @@ EXPECTED_SKILLS = [
     "liuyi0808/android-review/skills/security-audit/SKILL.md",
     "skydoves/android-testing-skills/compose/debug/enabling-accessibility-checks/SKILL.md",
     "skydoves/android-testing-skills/compose/preview/capturing-preview-screenshots-in-ci/SKILL.md",
+    "cairn/coroutines-stateflow-safety/SKILL.md",
+    "cairn/compose-performance-stability/SKILL.md",
+    "cairn/mobile-ai-agent-harness/SKILL.md",
 ]
 
 EXPECTED_LICENSES = [

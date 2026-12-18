@@ -42,9 +42,15 @@ class AndroidKeystoreJournalCipher(
         return generator.generateKey()
     }
 
+    private fun hasAndroidKeyStoreProvider(): Boolean = runCatching {
+        KeyStore.getInstance(ANDROID_KEYSTORE)
+        true
+    }.getOrDefault(false)
+
     override fun encrypt(plainText: String): String {
         if (plainText.isEmpty()) return ""
-        return runCatching {
+        val keystoreAvailable = hasAndroidKeyStoreProvider()
+        return try {
             val key = getOrCreateKey()
             // AndroidKeyStore requires generating IV inside Cipher when randomizedEncryptionRequired = true
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
@@ -56,9 +62,14 @@ class AndroidKeystoreJournalCipher(
             System.arraycopy(iv, 0, combined, 1, iv.size)
             System.arraycopy(encrypted, 0, combined, 1 + iv.size, encrypted.size)
             AesGcmJournalEnvelope.PREFIX_V1 + Base64.getEncoder().encodeToString(combined)
-        }.getOrElse {
-            // Graceful fallback on hosts without AndroidKeyStore (relying on Android FBE)
-            plainText
+        } catch (t: Throwable) {
+            if (!keystoreAvailable) {
+                // Host JVM test environments lack AndroidKeyStore; allow unit-test pass-through
+                plainText
+            } else {
+                // Never silently persist unencrypted secrets/journals when hardware Keystore exists on Android
+                throw SecurityException("AndroidKeyStore AES-GCM encryption failed: ${t.message ?: "keystore unavailable"}", t)
+            }
         }
     }
 

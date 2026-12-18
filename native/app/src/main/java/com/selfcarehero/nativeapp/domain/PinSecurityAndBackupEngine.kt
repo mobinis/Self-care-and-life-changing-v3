@@ -12,6 +12,7 @@ import java.security.MessageDigest
 import java.security.SecureRandom
 import java.time.Clock
 import java.time.Instant
+import java.util.Locale
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
 import kotlin.math.floor
@@ -174,7 +175,7 @@ object PinSecurity {
         return MessageDigest.isEqual(legacyExpected, legacyActual)
     }
 
-    internal fun bytesToHex(bytes: ByteArray): String = bytes.joinToString("") { "%02x".format(it) }
+    internal fun bytesToHex(bytes: ByteArray): String = bytes.joinToString("") { "%02x".format(Locale.ROOT, it) }
 
     private fun hexToBytesOrNull(hex: String): ByteArray? {
         if (hex.isEmpty() || hex.length % 2 != 0) return null
@@ -1020,7 +1021,8 @@ object SeedDataFactory {
             weeklyQuests = GamificationAndRewardEngine.generateWeeklyQuests(
                 DateTimeUtils.currentWeekMondayStr(clock)
             ),
-            starterRewardsInitialized = true
+            starterRewardsInitialized = true,
+            courses = CourseAndLearningProgressionEngine.starterCourses(now)
         )
     }
 }

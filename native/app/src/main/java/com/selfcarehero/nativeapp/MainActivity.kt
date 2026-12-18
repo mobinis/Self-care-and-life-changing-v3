@@ -1,6 +1,7 @@
 package com.selfcarehero.nativeapp
 
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -54,6 +55,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.selfcarehero.nativeapp.domain.AgentHostEffect
 import com.selfcarehero.nativeapp.domain.CopilotBriefingTarget
 import com.selfcarehero.nativeapp.domain.CopilotRoutingEngine
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
@@ -76,6 +78,7 @@ import com.selfcarehero.nativeapp.ui.components.RewardStoreModal
 import com.selfcarehero.nativeapp.ui.components.SanctuaryBottomBar
 import com.selfcarehero.nativeapp.ui.components.SanctuaryHeaderBar
 import com.selfcarehero.nativeapp.ui.components.UniversalQuickAddDialog
+import com.selfcarehero.nativeapp.ui.screens.AiCommandCenterScreen
 import com.selfcarehero.nativeapp.ui.screens.GrowthScreen
 import com.selfcarehero.nativeapp.ui.screens.InsightsScreen
 import com.selfcarehero.nativeapp.ui.screens.PluginDetailScreen
@@ -104,6 +107,9 @@ class MainActivity : FragmentActivity() {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = false
+        }
         pendingOpenRoute.value = intent?.getStringExtra(EXTRA_OPEN_ROUTE)
         pendingOpenHub.value = intent?.getStringExtra(EXTRA_OPEN_HUB)
 
@@ -164,6 +170,7 @@ private fun SanctuaryAppRoot(
     val showRewardStore by viewModel.showRewardStore.collectAsState()
     val screenTourTargetRoute by viewModel.screenTourTargetRoute.collectAsState()
     val crashReport by viewModel.crashReport.collectAsState()
+    val stateLoadError by viewModel.stateLoadError.collectAsState()
     val activeThemePack by viewModel.activeThemePack.collectAsState()
     val activeFontPack by viewModel.activeFontPack.collectAsState()
     val resolvedFontScale by viewModel.resolvedFontScale.collectAsState()
@@ -249,6 +256,14 @@ private fun SanctuaryAppRoot(
         val backStackEntry by navController.currentBackStackEntryAsState()
         val currentRouteStr = backStackEntry?.destination?.route ?: SanctuaryRoute.TODAY.route
         val currentRoute = SanctuaryRoute.entries.firstOrNull { it.route == currentRouteStr } ?: SanctuaryRoute.TODAY
+        var lastWorkspaceRouteId by rememberSaveable { mutableStateOf(SanctuaryRoute.TODAY.route) }
+        var lastWorkspaceGrowthHubId by rememberSaveable { mutableStateOf<String?>(null) }
+        LaunchedEffect(currentRoute, selectedGrowthHub) {
+            if (currentRoute != SanctuaryRoute.AI_HUB) {
+                lastWorkspaceRouteId = currentRoute.route
+                lastWorkspaceGrowthHubId = if (currentRoute == SanctuaryRoute.GROWTH) selectedGrowthHub.id else null
+            }
+        }
 
         var navHistoryRaw by rememberSaveable { mutableStateOf("") }
         val navHistory = TodayNavigationEngine.deserializeNavHistory(navHistoryRaw)
@@ -351,10 +366,24 @@ private fun SanctuaryAppRoot(
             }
         }
 
+        LaunchedEffect(Unit) {
+            viewModel.agentHostEffects.collect { effect ->
+                when (effect) {
+                    is AgentHostEffect.Navigate -> {
+                        val destRoute = SanctuaryRoute.entries.firstOrNull { it.route == effect.routeId } ?: SanctuaryRoute.TODAY
+                        val destHub = effect.growthHubId?.let { hid ->
+                            GrowthHub.entries.firstOrNull { it.id == hid }
+                        }
+                        navigateTo(destRoute, destHub)
+                    }
+                    is AgentHostEffect.OpenBreathPacer -> viewModel.setBreathPacerOpen(true)
+                    is AgentHostEffect.OpenFocusTimer -> viewModel.openFocusSession(effect.linkedBlockId)
+                }
+            }
+        }
+
         Scaffold(
-            modifier = Modifier
-                .fillMaxSize()
-                .imePadding(),
+            modifier = Modifier.fillMaxSize(),
             containerColor = MaterialTheme.colorScheme.background,
             topBar = {
                 SanctuaryHeaderBar(
@@ -370,7 +399,7 @@ private fun SanctuaryAppRoot(
                     onToggleTheme = { viewModel.toggleDarkMode() },
                     onOpenSettings = { navigateTo(SanctuaryRoute.SETTINGS) },
                     onOpenBreathPacer = { viewModel.setBreathPacerOpen(true) },
-                    onOpenCopilot = { viewModel.setCopilotOpen(true) },
+                    onOpenCopilot = { navigateTo(SanctuaryRoute.AI_HUB) },
                     onOpenBackupHub = { viewModel.setBackupHubOpen(true) },
                     onLockApp = { viewModel.lockSession() }
                 )
@@ -387,7 +416,8 @@ private fun SanctuaryAppRoot(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
-                    .consumeWindowInsets(innerPadding),
+                    .consumeWindowInsets(innerPadding)
+                    .imePadding(),
                 contentAlignment = Alignment.TopCenter
             ) {
                 NavHost(
@@ -525,6 +555,24 @@ private fun SanctuaryAppRoot(
                             )
                         }
                     }
+                    composable(SanctuaryRoute.AI_HUB.route) {
+                        ResolveScreenSanctuaryStyle(
+                            screenKey = "ai_hub",
+                            themeSettings = appState.themePersonalization,
+                            presetOverride = prefs.stylePreset,
+                            isDarkMode = isDarkMode,
+                            tier4ThemePack = activeThemePack,
+                            tier4FontPack = activeFontPack,
+                            tier4FontScale = resolvedFontScale.toFloat(),
+                            tier4ReducedMotion = tier4ReducedMotion
+                        ) {
+                            AiCommandCenterScreen(
+                                viewModel = viewModel,
+                                originRouteId = lastWorkspaceRouteId,
+                                originGrowthHubId = lastWorkspaceGrowthHubId
+                            )
+                        }
+                    }
                     composable(SanctuaryRoute.PLUGINS.route) {
                         PluginsManagerScreen(
                             viewModel = viewModel,
@@ -583,7 +631,7 @@ private fun SanctuaryAppRoot(
                 },
                 onOpenBreathPacer = { viewModel.setBreathPacerOpen(true) },
                 onOpenFocusTimer = { viewModel.openFocusSession(null) },
-                onOpenCopilot = { viewModel.setCopilotOpen(true) },
+                onOpenCopilot = { navigateTo(SanctuaryRoute.AI_HUB) },
                 onOpenBackupHub = { viewModel.setBackupHubOpen(true) },
                 onOpenRewardStore = { viewModel.setRewardStoreOpen(true) },
                 quickActionPlugins = quickPlugins,
@@ -699,6 +747,10 @@ private fun SanctuaryAppRoot(
                 onToggleManualAiLowRiskPreApproval = viewModel::toggleManualAiLowRiskPreApproval,
                 onUndoManualAiHistoryEntry = viewModel::undoManualAiHistoryEntry,
                 onShowManualAiToast = viewModel::showToast,
+                onOpenFullAiHub = {
+                    viewModel.setCopilotOpen(false)
+                    navigateTo(SanctuaryRoute.AI_HUB)
+                },
                 onDismiss = { viewModel.setCopilotOpen(false) },
                 onSendPrompt = { prompt -> viewModel.appendCopilotChat(prompt) },
                 onTriggerBriefingAction = { rec ->
@@ -980,6 +1032,53 @@ private fun SanctuaryAppRoot(
                             ) {
                                 Text("Dismiss")
                             }
+                        }
+                    }
+                }
+            }
+        }
+
+        val activeLoadError = stateLoadError
+        if (!activeLoadError.isNullOrBlank() && !showBackupHub) {
+            val style = LocalSanctuaryStyle.current
+            Dialog(onDismissRequest = {}) {
+                Surface(
+                    shape = RoundedCornerShape(style.cardCorner),
+                    color = style.surfaceRaised,
+                    border = BorderStroke(1.dp, style.danger),
+                    tonalElevation = 0.dp
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = "Encrypted Vault Attention Needed",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = style.danger
+                        )
+                        Text(
+                            text = activeLoadError,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = style.text2
+                        )
+                        Text(
+                            text = "Cairn paused initialization cleanly instead of overwriting your stored vault. Retry unlock or restore from an encrypted backup.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = style.text
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            CairnSecondaryButton(
+                                onClick = { viewModel.setBackupHubOpen(true) },
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                            ) { Text("Open Backups") }
+                            CairnPrimaryButton(
+                                onClick = { viewModel.retryLoadState() },
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                            ) { Text("Retry Restore") }
                         }
                     }
                 }

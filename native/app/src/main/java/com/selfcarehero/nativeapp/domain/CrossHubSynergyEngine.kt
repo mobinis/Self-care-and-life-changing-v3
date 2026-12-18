@@ -1448,9 +1448,11 @@ object CrossHubSynergyEngine {
         // 1. Workout days vs non-workout days Mood / Journal correlation
         val workoutDates = state.workoutSessions.map { it.date }.toSet()
         val entriesWithMood = state.jr.filter { it.m in 1..5 && it.d in recentDates }
-        val workoutMoodAvg = entriesWithMood.filter { it.d in workoutDates }.map { it.m }.average()
-        val restMoodAvg = entriesWithMood.filter { it.d !in workoutDates }.map { it.m }.average()
-        if (!workoutMoodAvg.isNaN() && !restMoodAvg.isNaN()) {
+        val workoutMoods = entriesWithMood.filter { it.d in workoutDates }.map { it.m }
+        val restMoods = entriesWithMood.filter { it.d !in workoutDates }.map { it.m }
+        val workoutMoodAvg = if (workoutMoods.isNotEmpty()) workoutMoods.average() else null
+        val restMoodAvg = if (restMoods.isNotEmpty()) restMoods.average() else null
+        if (workoutMoodAvg != null && restMoodAvg != null) {
             val diff = ((workoutMoodAvg - restMoodAvg) * 10.0).roundToInt() / 10.0
             val badge = if (diff >= 0) "+$diff mood" else "$diff mood"
             insights += CrossDomainCorrelationInsight(

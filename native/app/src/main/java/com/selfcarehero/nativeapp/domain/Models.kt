@@ -412,7 +412,9 @@ data class VideoResourceItem(
     val instructor: String? = null,
     val embedUrl: String? = null,
     val linkedDomainId: String? = null,
-    val linkedSkillId: String? = null
+    val linkedSkillId: String? = null,
+    val inStudyQueue: Boolean = false,
+    val linkedTargetId: String? = null
 )
 
 @Serializable
@@ -455,7 +457,88 @@ data class BookResourceItem(
     val keyTakeawaysReflections: String? = null,
     val isCustom: Boolean? = null,
     val linkedDomainId: String? = null,
-    val linkedSkillId: String? = null
+    val linkedSkillId: String? = null,
+    val inStudyQueue: Boolean = false,
+    val linkedTargetId: String? = null
+)
+
+@Serializable
+data class CourseLesson(
+    val id: String = "",
+    val moduleId: String = "",
+    val title: String = "",
+    val summary: String = "",
+    val durationMinutes: Int = 20,
+    val lessonType: String = "video", // 'video' | 'reading' | 'practice' | 'project' | 'quiz'
+    val resourceUrl: String = "",
+    val keyConcept: String = "",
+    val practicalExercise: String = "",
+    val quizQuestion: String = "",
+    val quizAnswer: String = "",
+    val completed: Boolean = false,
+    val completedAtMs: Long? = null,
+    val notes: String = "",
+    val recallCardCreated: Boolean = false,
+    val order: Int = 0
+)
+
+@Serializable
+data class CourseModule(
+    val id: String = "",
+    val title: String = "",
+    val summary: String = "",
+    val order: Int = 0,
+    val lessons: List<CourseLesson> = emptyList()
+)
+
+@Serializable
+data class CourseItem(
+    val id: String = "",
+    val title: String = "",
+    val subtitle: String = "",
+    val providerOrInstructor: String = "",
+    val category: String = "Personal Growth",
+    val icon: String = "🎓",
+    val description: String = "",
+    val status: String = "planned", // 'planned' | 'active' | 'paused' | 'completed'
+    val difficulty: String = "foundations", // 'foundations' | 'intermediate' | 'advanced'
+    val targetCompletionDate: String? = null,
+    val externalUrl: String = "",
+    val linkedSkillId: String? = null,
+    val linkedGoalId: String? = null,
+    val linkedRoadmapGoalId: String? = null,
+    val linkedTargetId: String? = null,
+    val linkedDomainId: String? = null,
+    val tags: List<String> = emptyList(),
+    val modules: List<CourseModule> = emptyList(),
+    val totalHoursEstimate: Double = 0.0,
+    val studyMinutesLogged: Int = 0,
+    val currentStreakDays: Int = 0,
+    val lastStudiedDate: String = "",
+    val isFavorite: Boolean = false,
+    val inStudyQueue: Boolean = false,
+    val userRating: Int? = null,
+    val notes: String = "",
+    val isCustom: Boolean = false,
+    val createdAt: Long = 0L,
+    val updatedAt: Long = 0L
+)
+
+@Serializable
+data class CourseStudySession(
+    val id: String = "",
+    val courseId: String = "",
+    val courseTitle: String = "",
+    val lessonId: String? = null,
+    val lessonTitle: String? = null,
+    val date: String = "",
+    val timestamp: Long = 0L,
+    val durationMinutes: Int = 20,
+    val notes: String? = null,
+    val recallSummary: String? = null,
+    val confidenceRating: Int? = null,
+    val xpEarned: Int = 0,
+    val coinsEarned: Int = 0
 )
 
 @Serializable
@@ -1598,7 +1681,10 @@ data class AppState(
     val starterRewardsInitialized: Boolean? = null,
     // Unified Life Atlas (backward-compatible optional fields; Room stays v5)
     val lifeAtlasItems: List<LifeAtlasItem>? = null,
-    val lifeAtlasLogs: List<LifeAtlasEntry>? = null
+    val lifeAtlasLogs: List<LifeAtlasEntry>? = null,
+    // Courses & Learning Progression (backward-compatible optional fields; Room stays v5)
+    val courses: List<CourseItem>? = null,
+    val courseSessions: List<CourseStudySession>? = null
 )
 
 @Serializable

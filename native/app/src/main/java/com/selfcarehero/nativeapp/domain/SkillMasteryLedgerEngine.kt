@@ -254,7 +254,7 @@ object SkillMasteryLedgerEngine {
         val queue = ArrayDeque<String>()
         queue.add(rootId)
         while (queue.isNotEmpty()) {
-            val cur = queue.removeFirst()
+            val cur = queue.removeAt(0)
             childrenByParent[cur].orEmpty().forEach { child ->
                 if (child.isArchived != true && result.add(child.id)) {
                     queue.add(child.id)

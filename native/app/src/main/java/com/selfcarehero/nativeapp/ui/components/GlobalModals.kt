@@ -73,6 +73,7 @@ import com.selfcarehero.nativeapp.domain.CustomCloudModelEntry
 import com.selfcarehero.nativeapp.domain.CustomCloudPlatformSpec
 import com.selfcarehero.nativeapp.domain.CopilotRecommendation
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
+import com.selfcarehero.nativeapp.domain.EcosystemRippleEvent
 import com.selfcarehero.nativeapp.domain.FocusSessionEngine
 import com.selfcarehero.nativeapp.domain.FocusSessionOutcome
 import com.selfcarehero.nativeapp.domain.ManualAiContextSelection
@@ -186,7 +187,7 @@ fun QuickActionSpeedDialSheet(
                 QuickActionTile("Reflect & Journal", "Mood & day review", CairnIcons.BookOpen) { onNavigate(SanctuaryRoute.REFLECT, null) },
                 QuickActionTile("Breath Pacer", "Cyclic sighing, coherence & box", CairnIcons.Wind) { onOpenBreathPacer() },
                 QuickActionTile("Urge Surfing", "Pause & wait out urges", CairnIcons.Waves) { onNavigate(SanctuaryRoute.URGE, null) },
-                QuickActionTile("AI Co-Pilot", "Offline helper & manual AI", CairnIcons.Bot) { onOpenCopilot() },
+                QuickActionTile("AI Co-Pilot", "Gemini, Freefall & Spacedive", CairnIcons.Bot, isEmber = true) { onOpenCopilot() },
                 QuickActionTile("Reminders & Cues", "Open cue & alarm center", CairnIcons.Bell) { onOpenAlarmHealth() },
                 QuickActionTile("Reward Store", "Redeem coins & check daily pace", CairnIcons.Coins, isEmber = true) { onOpenRewardStore() }
             )
@@ -1293,6 +1294,7 @@ fun OfflineCopilotDialog(
     onToggleManualAiLowRiskPreApproval: (String) -> Unit = {},
     onUndoManualAiHistoryEntry: (String) -> Unit = {},
     onShowManualAiToast: (String) -> Unit = {},
+    onOpenFullAiHub: () -> Unit = {},
     onDismiss: () -> Unit,
     onSendPrompt: (String) -> Unit,
     onTriggerBriefingAction: (CopilotRecommendation) -> Unit
@@ -1338,6 +1340,18 @@ fun OfflineCopilotDialog(
                     ) {
                         Icon(CairnIcons.X, contentDescription = null, tint = style.text2, modifier = Modifier.size(18.dp))
                     }
+                }
+
+                CairnPrimaryButton(
+                    onClick = {
+                        onDismiss()
+                        onOpenFullAiHub()
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(CairnIcons.Bot, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Open AI Command Center (Gemini · Freefall · Spacedive)")
                 }
 
                 Row(
@@ -1408,10 +1422,7 @@ fun OfflineCopilotDialog(
                     }
                     HorizontalDivider(color = style.line)
                     Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 220.dp)
-                            .verticalScroll(rememberScrollState()),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         val msgs = appState.aiChatHistory.takeLast(8)

@@ -21,7 +21,13 @@ import com.selfcarehero.nativeapp.data.UserPreferencesSnapshot
 import com.selfcarehero.nativeapp.domain.AdaptiveReminderChannels
 import com.selfcarehero.nativeapp.domain.AdaptiveReminderEngine
 import com.selfcarehero.nativeapp.domain.AdaptiveReminderItem
+import com.selfcarehero.nativeapp.domain.AgentExecutedActionRecord
+import com.selfcarehero.nativeapp.domain.AgentFlightMode
+import com.selfcarehero.nativeapp.domain.AgentHostEffect
+import com.selfcarehero.nativeapp.domain.AgentPendingActionProposal
+import com.selfcarehero.nativeapp.domain.AiAgentVaultStore
 import com.selfcarehero.nativeapp.domain.AiChatMessage
+import com.selfcarehero.nativeapp.domain.AiContextScope
 import com.selfcarehero.nativeapp.domain.AlertItem
 import com.selfcarehero.nativeapp.domain.AnalyticsAndReviewEngine
 import com.selfcarehero.nativeapp.domain.AntiGoalItem
@@ -36,6 +42,7 @@ import com.selfcarehero.nativeapp.domain.CloudProvidersCatalog
 import com.selfcarehero.nativeapp.domain.CompanionStateBackupBridge
 import com.selfcarehero.nativeapp.domain.CompanionStorageContract
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
+import com.selfcarehero.nativeapp.domain.DirectAiProviderKind
 import com.selfcarehero.nativeapp.domain.EcosystemCascadeAndUndoEngine
 import com.selfcarehero.nativeapp.domain.EncryptedBackupCodec
 import com.selfcarehero.nativeapp.domain.EntityRelationEngine
@@ -161,9 +168,12 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
@@ -186,6 +196,7 @@ enum class SanctuaryRoute(val route: String, val label: String) {
     URGE("urge", "Urge Surfing"),
     SETTINGS("settings", "Settings"),
     REMINDERS("reminders", "Alarms & Reminders"),
+    AI_HUB("ai_hub", "AI Co-Pilot"),
     PLUGINS("plugins", "Plugins"),
     PLUGIN_EDITOR("plugin_editor", "Visual Plugin Builder"),
     PLUGIN_DETAIL("plugin_detail", "Plugin Runner")
@@ -284,6 +295,21 @@ class SanctuaryViewModel(
 
     internal val _manualAiPendingPluginHandoff = MutableStateFlow<PluginWorkspaceV2Package?>(null)
     val manualAiPendingPluginHandoff: StateFlow<PluginWorkspaceV2Package?> = _manualAiPendingPluginHandoff.asStateFlow()
+
+    internal val agentVaultWriteSeq = AtomicLong(0L)
+    internal val _agentVault = MutableStateFlow(AiAgentVaultStore())
+    val agentVault: StateFlow<AiAgentVaultStore> = _agentVault.asStateFlow()
+
+    internal val _agentBusy = MutableStateFlow(false)
+    val agentBusy: StateFlow<Boolean> = _agentBusy.asStateFlow()
+
+    internal val _agentErrorBanner = MutableStateFlow<String?>(null)
+    val agentErrorBanner: StateFlow<String?> = _agentErrorBanner.asStateFlow()
+
+    internal val _agentHostEffects = MutableSharedFlow<AgentHostEffect>(extraBufferCapacity = 8)
+    val agentHostEffects: SharedFlow<AgentHostEffect> = _agentHostEffects.asSharedFlow()
+
+    internal var activeAgentCancelFlag = AtomicBoolean(false)
 
     val alarms: StateFlow<List<AlarmReminderEntity>> = repository.alarmsFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
@@ -430,22 +456,23 @@ class SanctuaryViewModel(
     }
 
     fun undoEcosystemRipple(rippleId: String) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             val snapshot = synchronized(_ecosystemUndoSnapshots) {
-                val found = _ecosystemUndoSnapshots.firstOrNull { it.rippleId == rippleId }
-                if (found != null) {
-                    _ecosystemUndoSnapshots.remove(found)
-                }
-                found
+                _ecosystemUndoSnapshots.firstOrNull { it.rippleId == rippleId }
             }
-            if (snapshot != null) {
-                updateState { current ->
-                    EcosystemCascadeAndUndoEngine.applyUndoSnapshot(current, snapshot, rippleId)
+            if (snapshot == null) {
+                showToast("Cannot undo action")
+                return@launch
+            }
+            val committed = updateStateLocked(rescheduleAlarms = true) { current ->
+                EcosystemCascadeAndUndoEngine.applyUndoSnapshot(current, snapshot, rippleId)
+            }
+            if (committed != null) {
+                synchronized(_ecosystemUndoSnapshots) {
+                    _ecosystemUndoSnapshots.remove(snapshot)
                 }
                 _activeRippleToast.value = null
                 showToast("Action undone")
-            } else {
-                showToast("Cannot undo action")
             }
         }
     }
@@ -989,17 +1016,27 @@ class SanctuaryViewModel(
         nowMs: Long = System.currentTimeMillis(),
         buildCascade: (AppState) -> EcosystemCascadeAndUndoEngine.CascadeResult?
     ) {
-        updateState(rescheduleAlarms = rescheduleAlarms) { current ->
-            val cascade = buildCascade(current) ?: return@updateState current
-            recordUndoSnapshot(
-                EcosystemCascadeAndUndoEngine.capturePreRippleSnapshot(
-                    state = current,
-                    rippleId = cascade.ripple.id,
-                    nowMs = nowMs
+        viewModelScope.launch(Dispatchers.IO) {
+            var pendingCascade: EcosystemCascadeAndUndoEngine.CascadeResult? = null
+            var preState: AppState? = null
+            val committed = updateStateLocked(rescheduleAlarms = rescheduleAlarms) { current ->
+                val cascade = buildCascade(current) ?: return@updateStateLocked null
+                preState = current
+                pendingCascade = cascade
+                cascade.nextState
+            }
+            val cascade = pendingCascade
+            val before = preState
+            if (committed != null && cascade != null && before != null) {
+                recordUndoSnapshot(
+                    EcosystemCascadeAndUndoEngine.capturePreRippleSnapshot(
+                        state = before,
+                        rippleId = cascade.ripple.id,
+                        nowMs = nowMs
+                    )
                 )
-            )
-            showUndoableRippleToast(toastOverride ?: cascade.ripple.summary, cascade.ripple.id)
-            cascade.nextState
+                showUndoableRippleToast(toastOverride ?: cascade.ripple.summary, cascade.ripple.id)
+            }
         }
     }
 
@@ -1836,26 +1873,28 @@ class SanctuaryViewModel(
             val encJournal = runCatching {
                 repository.loadEncryptedCompanionStore(CompanionStorageContract.KEY_JOURNAL_HUB)
             }.getOrNull()
-            if (!encJournal.isNullOrBlank()) {
-                _journalCompanionStore.value = JournalHubEngine.deserializeStoreSnapshot(encJournal)
-                if (companionPrefs.contains(CompanionStorageContract.KEY_JOURNAL_HUB)) {
-                    companionPrefs.edit().remove(CompanionStorageContract.KEY_JOURNAL_HUB).apply()
-                }
-            } else {
-                val legacyJournal = companionPrefs.getString(CompanionStorageContract.KEY_JOURNAL_HUB, null)
-                if (!legacyJournal.isNullOrBlank()) {
-                    _journalCompanionStore.value = JournalHubEngine.deserializeStoreSnapshot(legacyJournal)
-                    runCatching {
-                        repository.saveEncryptedCompanionStore(CompanionStorageContract.KEY_JOURNAL_HUB, legacyJournal)
+            if (journalWriteSeq.get() == 0L) {
+                if (!encJournal.isNullOrBlank()) {
+                    _journalCompanionStore.value = JournalHubEngine.deserializeStoreSnapshot(encJournal)
+                    if (companionPrefs.contains(CompanionStorageContract.KEY_JOURNAL_HUB)) {
                         companionPrefs.edit().remove(CompanionStorageContract.KEY_JOURNAL_HUB).apply()
                     }
-                } else if (extracted.journalStore != null) {
-                    _journalCompanionStore.value = extracted.journalStore
-                    runCatching {
-                        repository.saveEncryptedCompanionStore(
-                            CompanionStorageContract.KEY_JOURNAL_HUB,
-                            JournalHubEngine.serializeStoreSnapshot(extracted.journalStore)
-                        )
+                } else {
+                    val legacyJournal = companionPrefs.getString(CompanionStorageContract.KEY_JOURNAL_HUB, null)
+                    if (!legacyJournal.isNullOrBlank()) {
+                        _journalCompanionStore.value = JournalHubEngine.deserializeStoreSnapshot(legacyJournal)
+                        runCatching {
+                            repository.saveEncryptedCompanionStore(CompanionStorageContract.KEY_JOURNAL_HUB, legacyJournal)
+                            companionPrefs.edit().remove(CompanionStorageContract.KEY_JOURNAL_HUB).apply()
+                        }
+                    } else if (extracted.journalStore != null) {
+                        _journalCompanionStore.value = extracted.journalStore
+                        runCatching {
+                            repository.saveEncryptedCompanionStore(
+                                CompanionStorageContract.KEY_JOURNAL_HUB,
+                                JournalHubEngine.serializeStoreSnapshot(extracted.journalStore)
+                            )
+                        }
                     }
                 }
             }
@@ -1864,28 +1903,30 @@ class SanctuaryViewModel(
             val encVideo = runCatching {
                 repository.loadEncryptedCompanionStore(CompanionStorageContract.KEY_VIDEO_PROGRESS)
             }.getOrNull()
-            if (!encVideo.isNullOrBlank()) {
-                _videoProgressMap.value = LibraryResourceEngine.deserializeVideoProgressStore(encVideo).items
-                if (companionPrefs.contains(CompanionStorageContract.KEY_VIDEO_PROGRESS)) {
-                    companionPrefs.edit().remove(CompanionStorageContract.KEY_VIDEO_PROGRESS).apply()
-                }
-            } else {
-                val legacyVideo = companionPrefs.getString(CompanionStorageContract.KEY_VIDEO_PROGRESS, null)
-                if (!legacyVideo.isNullOrBlank()) {
-                    _videoProgressMap.value = LibraryResourceEngine.deserializeVideoProgressStore(legacyVideo).items
-                    runCatching {
-                        repository.saveEncryptedCompanionStore(CompanionStorageContract.KEY_VIDEO_PROGRESS, legacyVideo)
+            if (videoWriteSeq.get() == 0L) {
+                if (!encVideo.isNullOrBlank()) {
+                    _videoProgressMap.value = LibraryResourceEngine.deserializeVideoProgressStore(encVideo).items
+                    if (companionPrefs.contains(CompanionStorageContract.KEY_VIDEO_PROGRESS)) {
                         companionPrefs.edit().remove(CompanionStorageContract.KEY_VIDEO_PROGRESS).apply()
                     }
-                } else if (extracted.videoProgressMap != null) {
-                    _videoProgressMap.value = extracted.videoProgressMap
-                    runCatching {
-                        repository.saveEncryptedCompanionStore(
-                            CompanionStorageContract.KEY_VIDEO_PROGRESS,
-                            LibraryResourceEngine.serializeVideoProgressStore(
-                                VideoProgressStoreSnapshot(items = extracted.videoProgressMap)
+                } else {
+                    val legacyVideo = companionPrefs.getString(CompanionStorageContract.KEY_VIDEO_PROGRESS, null)
+                    if (!legacyVideo.isNullOrBlank()) {
+                        _videoProgressMap.value = LibraryResourceEngine.deserializeVideoProgressStore(legacyVideo).items
+                        runCatching {
+                            repository.saveEncryptedCompanionStore(CompanionStorageContract.KEY_VIDEO_PROGRESS, legacyVideo)
+                            companionPrefs.edit().remove(CompanionStorageContract.KEY_VIDEO_PROGRESS).apply()
+                        }
+                    } else if (extracted.videoProgressMap != null) {
+                        _videoProgressMap.value = extracted.videoProgressMap
+                        runCatching {
+                            repository.saveEncryptedCompanionStore(
+                                CompanionStorageContract.KEY_VIDEO_PROGRESS,
+                                LibraryResourceEngine.serializeVideoProgressStore(
+                                    VideoProgressStoreSnapshot(items = extracted.videoProgressMap)
+                                )
                             )
-                        )
+                        }
                     }
                 }
             }
@@ -1894,62 +1935,84 @@ class SanctuaryViewModel(
             val encCloud = runCatching {
                 repository.loadEncryptedCompanionStore(CompanionStorageContract.KEY_CLOUD_AI_HUB)
             }.getOrNull()
-            if (!encCloud.isNullOrBlank()) {
-                runCatching {
-                    CloudAiHubEngine.hubJson.decodeFromString(CloudAiHubSessionState.serializer(), encCloud)
-                }.onSuccess { _cloudAiSession.value = it }
-                if (companionPrefs.contains(CompanionStorageContract.KEY_CLOUD_AI_HUB)) {
-                    companionPrefs.edit().remove(CompanionStorageContract.KEY_CLOUD_AI_HUB).apply()
-                }
-            } else {
-                val legacyCloud = companionPrefs.getString(CompanionStorageContract.KEY_CLOUD_AI_HUB, null)
-                if (!legacyCloud.isNullOrBlank()) {
+            if (cloudSessionWriteSeq.get() == 0L) {
+                if (!encCloud.isNullOrBlank()) {
                     runCatching {
-                        CloudAiHubEngine.hubJson.decodeFromString(CloudAiHubSessionState.serializer(), legacyCloud)
+                        CloudAiHubEngine.hubJson.decodeFromString(CloudAiHubSessionState.serializer(), encCloud)
                     }.onSuccess { _cloudAiSession.value = it }
-                    runCatching {
-                        repository.saveEncryptedCompanionStore(CompanionStorageContract.KEY_CLOUD_AI_HUB, legacyCloud)
+                    if (companionPrefs.contains(CompanionStorageContract.KEY_CLOUD_AI_HUB)) {
                         companionPrefs.edit().remove(CompanionStorageContract.KEY_CLOUD_AI_HUB).apply()
                     }
-                } else if (extracted.cloudAiSession != null) {
-                    _cloudAiSession.value = extracted.cloudAiSession
-                    runCatching {
-                        repository.saveEncryptedCompanionStore(
-                            CompanionStorageContract.KEY_CLOUD_AI_HUB,
-                            CloudAiHubEngine.hubJson.encodeToString(
-                                CloudAiHubSessionState.serializer(),
-                                extracted.cloudAiSession
+                } else {
+                    val legacyCloud = companionPrefs.getString(CompanionStorageContract.KEY_CLOUD_AI_HUB, null)
+                    if (!legacyCloud.isNullOrBlank()) {
+                        runCatching {
+                            CloudAiHubEngine.hubJson.decodeFromString(CloudAiHubSessionState.serializer(), legacyCloud)
+                        }.onSuccess { _cloudAiSession.value = it }
+                        runCatching {
+                            repository.saveEncryptedCompanionStore(CompanionStorageContract.KEY_CLOUD_AI_HUB, legacyCloud)
+                            companionPrefs.edit().remove(CompanionStorageContract.KEY_CLOUD_AI_HUB).apply()
+                        }
+                    } else if (extracted.cloudAiSession != null) {
+                        _cloudAiSession.value = extracted.cloudAiSession
+                        runCatching {
+                            repository.saveEncryptedCompanionStore(
+                                CompanionStorageContract.KEY_CLOUD_AI_HUB,
+                                CloudAiHubEngine.hubJson.encodeToString(
+                                    CloudAiHubSessionState.serializer(),
+                                    extracted.cloudAiSession
+                                )
                             )
-                        )
+                        }
                     }
                 }
             }
 
             // 4. Manual AI Handoff session (zero-API co-pilot + lossless legacy Cloud AI migration)
-            val encManualAi = runCatching {
-                repository.loadEncryptedCompanionStore("manual_ai_handoff_json")
-            }.getOrNull()
-            val loadedManual = if (!encManualAi.isNullOrBlank()) {
-                runCatching {
-                    ManualAiHandoffEngine.json.decodeFromString(ManualAiHandoffSessionState.serializer(), encManualAi)
-                }.getOrDefault(ManualAiHandoffSessionState())
-            } else {
-                ManualAiHandoffSessionState()
-            }
-            val legacyCloudState = _cloudAiSession.value
-            val migratedManual = if (!loadedManual.legacyMigrated && (legacyCloudState.messages.isNotEmpty() || legacyCloudState.contextPolicy.customRedactions.isNotEmpty())) {
-                val migrated = ManualAiHandoffEngine.migrateFromLegacyCloudSession(legacyCloudState, loadedManual)
-                runCatching {
-                    repository.saveEncryptedCompanionStore(
-                        "manual_ai_handoff_json",
-                        ManualAiHandoffEngine.json.encodeToString(ManualAiHandoffSessionState.serializer(), migrated)
-                    )
+            if (manualSessionWriteSeq.get() == 0L) {
+                val encManualAi = runCatching {
+                    repository.loadEncryptedCompanionStore("manual_ai_handoff_json")
+                }.getOrNull()
+                val loadedManual = if (!encManualAi.isNullOrBlank()) {
+                    runCatching {
+                        ManualAiHandoffEngine.json.decodeFromString(ManualAiHandoffSessionState.serializer(), encManualAi)
+                    }.getOrDefault(ManualAiHandoffSessionState())
+                } else {
+                    ManualAiHandoffSessionState()
                 }
-                migrated
-            } else {
-                loadedManual
+                val legacyCloudState = _cloudAiSession.value
+                val migratedManual = if (!loadedManual.legacyMigrated && (legacyCloudState.messages.isNotEmpty() || legacyCloudState.contextPolicy.customRedactions.isNotEmpty())) {
+                    val migrated = ManualAiHandoffEngine.migrateFromLegacyCloudSession(legacyCloudState, loadedManual)
+                    runCatching {
+                        repository.saveEncryptedCompanionStore(
+                            "manual_ai_handoff_json",
+                            ManualAiHandoffEngine.json.encodeToString(ManualAiHandoffSessionState.serializer(), migrated)
+                        )
+                    }
+                    migrated
+                } else {
+                    loadedManual
+                }
+                if (manualSessionWriteSeq.get() == 0L) {
+                    _manualAiSession.value = migratedManual
+                }
             }
-            _manualAiSession.value = migratedManual
+
+            // 5. Integrated AI Agent Vault (encrypted API keys, flight mode, context scope, thread & undo records)
+            if (agentVaultWriteSeq.get() == 0L) {
+                val encAgentVault = runCatching {
+                    repository.loadEncryptedCompanionStore("cairn_ai_agent_vault_json")
+                }.getOrNull()
+                if (!encAgentVault.isNullOrBlank()) {
+                    runCatching {
+                        CloudAiHubEngine.hubJson.decodeFromString(AiAgentVaultStore.serializer(), encAgentVault)
+                    }.onSuccess { loadedVault ->
+                        if (agentVaultWriteSeq.get() == 0L) {
+                            _agentVault.value = loadedVault
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -2995,26 +3058,29 @@ class SanctuaryViewModel(
         val currentPreset = prefs.value.stylePreset
         val previousAvatar = prefs.value.userAvatarPath
         val resolvedAvatar = avatarPath?.trim() ?: previousAvatar
+        val toastMsg = if (resolvedAvatar.isBlank() && previousAvatar.isNotBlank()) "Custom icon removed & profile saved" else "Profile & Identity Compass saved"
         viewModelScope.launch(Dispatchers.IO) {
-            if (previousAvatar.isNotBlank() && previousAvatar != resolvedAvatar) {
-                runCatching { java.io.File(previousAvatar).takeIf { it.exists() }?.delete() }
+            val committed = updateStateLocked(toast = toastMsg) { s ->
+                s.copy(
+                    userSettings = buildJsonObject {
+                        s.userSettings?.forEach { (k, v) ->
+                            if (k != "name" && k != "avatarPath") put(k, v)
+                        }
+                        put("name", JsonPrimitive(name.trim()))
+                        if (resolvedAvatar.isNotBlank()) {
+                            put("avatarPath", JsonPrimitive(resolvedAvatar))
+                        }
+                    },
+                    identityCompass = buildJsonObject { put("coreStatement", JsonPrimitive(coreStatement.trim())) },
+                    sprintGoal = buildJsonObject { put("title", JsonPrimitive(sprintTitle.trim())) }
+                )
             }
-            repository.settingsStore.setProfileAndTheme(name, currentPreset, resolvedAvatar)
-        }
-        updateState(toast = if (resolvedAvatar.isBlank() && previousAvatar.isNotBlank()) "Custom icon removed & profile saved" else "Profile & Identity Compass saved") { s ->
-            s.copy(
-                userSettings = buildJsonObject {
-                    s.userSettings?.forEach { (k, v) ->
-                        if (k != "name" && k != "avatarPath") put(k, v)
-                    }
-                    put("name", JsonPrimitive(name.trim()))
-                    if (resolvedAvatar.isNotBlank()) {
-                        put("avatarPath", JsonPrimitive(resolvedAvatar))
-                    }
-                },
-                identityCompass = buildJsonObject { put("coreStatement", JsonPrimitive(coreStatement.trim())) },
-                sprintGoal = buildJsonObject { put("title", JsonPrimitive(sprintTitle.trim())) }
-            )
+            if (committed != null) {
+                repository.settingsStore.setProfileAndTheme(name, currentPreset, resolvedAvatar)
+                if (previousAvatar.isNotBlank() && previousAvatar != resolvedAvatar) {
+                    runCatching { java.io.File(previousAvatar).takeIf { it.exists() }?.delete() }
+                }
+            }
         }
     }
 
@@ -3132,10 +3198,15 @@ class SanctuaryViewModel(
                     _manualAiSession.value = ManualAiHandoffSessionState()
                     _manualAiLastParseErrors.value = emptyList()
                     _manualAiRepairPrompt.value = null
+                    activeAgentCancelFlag.set(true)
+                    _agentVault.value = AiAgentVaultStore()
+                    _agentBusy.value = false
+                    _agentErrorBanner.value = null
                     CompanionStorageContract.ALL_COMPANION_KEYS.forEach { key ->
                         runCatching { repository.deleteCompanionStore(key) }
                     }
                     runCatching { repository.deleteCompanionStore("manual_ai_handoff_json") }
+                    runCatching { repository.deleteCompanionStore("cairn_ai_agent_vault_json") }
                     runCatching {
                         val editor = companionPrefs.edit()
                         CompanionStorageContract.ALL_COMPANION_KEYS.forEach { editor.remove(it) }

@@ -10,6 +10,7 @@ import java.security.MessageDigest
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.Instant
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -265,7 +266,7 @@ object PluginWorkspaceV2Validator {
     fun computePackageSha256(pkg: PluginWorkspaceV2Package): String {
         val canonical = PluginWorkspaceV2Json.strict.encodeToString(pkg.copy(packageSha256 = ""))
         val digest = MessageDigest.getInstance("SHA-256").digest(canonical.toByteArray(Charsets.UTF_8))
-        return digest.joinToString("") { "%02x".format(it) }
+        return digest.joinToString("") { "%02x".format(Locale.ROOT, it) }
     }
 
     fun validate(pkg: PluginWorkspaceV2Package): PluginWorkspaceValidationReport {

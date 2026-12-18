@@ -1,0 +1,543 @@
+package com.selfcarehero.nativeapp.domain
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import java.io.BufferedReader
+import java.io.InputStreamReader
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import java.nio.charset.StandardCharsets
+import java.util.concurrent.atomic.AtomicBoolean
+
+@Serializable
+data class AgentConversationTurn(
+    val role: String, // "user" | "assistant" | "tool_result"
+    val text: String = "",
+    val toolCalls: List<ParsedToolInvocation> = emptyList(),
+    val toolResults: List<ToolCallResultEnvelope> = emptyList()
+)
+
+@Serializable
+data class ParsedToolInvocation(
+    val callId: String = "",
+    val name: String,
+    val args: JsonObject = buildJsonObject {},
+    val rationale: String = ""
+)
+
+@Serializable
+data class ToolCallResultEnvelope(
+    val callId: String = "",
+    val name: String,
+    val resultJson: JsonObject
+)
+
+data class DirectAiTurnResponse(
+    val text: String,
+    val toolCalls: List<ParsedToolInvocation> = emptyList(),
+    val protocolUsed: String,
+    val modelUsed: String,
+    val latencyMs: Long = 0L
+)
+
+object DirectAiTransportClient {
+
+    fun buildGeminiGenerateContentPayload(
+        systemPrompt: String,
+        turns: List<AgentConversationTurn>,
+        tools: List<AgentToolDefinition>
+    ): JsonObject = buildJsonObject {
+        put("system_instruction", buildJsonObject {
+            put("parts", buildJsonArray {
+                add(buildJsonObject { put("text", systemPrompt) })
+            })
+        })
+        put("contents", buildJsonArray {
+            turns.forEach { turn ->
+                when (turn.role) {
+                    "user" -> add(buildJsonObject {
+                        put("role", "user")
+                        put("parts", buildJsonArray {
+                            add(buildJsonObject { put("text", turn.text) })
+                        })
+                    })
+                    "assistant" -> add(buildJsonObject {
+                        put("role", "model")
+                        put("parts", buildJsonArray {
+                            if (turn.text.isNotBlank()) {
+                                add(buildJsonObject { put("text", turn.text) })
+                            }
+                            turn.toolCalls.forEach { call ->
+                                add(buildJsonObject {
+                                    put("functionCall", buildJsonObject {
+                                        put("name", call.name)
+                                        put("args", call.args)
+                                    })
+                                })
+                            }
+                        })
+                    })
+                    "tool_result" -> add(buildJsonObject {
+                        put("role", "user")
+                        put("parts", buildJsonArray {
+                            turn.toolResults.forEach { res ->
+                                add(buildJsonObject {
+                                    put("functionResponse", buildJsonObject {
+                                        put("name", res.name)
+                                        put("response", res.resultJson)
+                                    })
+                                })
+                            }
+                        })
+                    })
+                }
+            }
+        })
+        if (tools.isNotEmpty()) {
+            put("tools", buildJsonArray {
+                add(buildJsonObject {
+                    put("functionDeclarations", buildJsonArray {
+                        tools.forEach { tool ->
+                            add(buildJsonObject {
+                                put("name", tool.name)
+                                put("description", tool.description)
+                                put("parameters", tool.parametersSchema)
+                            })
+                        }
+                    })
+                })
+            })
+        }
+        put("generationConfig", buildJsonObject {
+            put("temperature", 0.35)
+            put("maxOutputTokens", 1400)
+        })
+    }
+
+    fun buildGeminiHeaders(apiKey: String): Map<String, String> = mapOf(
+        "Content-Type" to "application/json; charset=utf-8",
+        "Accept" to "application/json",
+        "x-goog-api-key" to apiKey.trim()
+    )
+
+    fun buildGeminiUrl(baseUrl: String, modelId: String): String {
+        val cleanBase = baseUrl.trim().trimEnd('/').ifBlank { "https://generativelanguage.googleapis.com" }
+        val encodedModel = URLEncoder.encode(modelId.trim().ifBlank { "gemini-4-hydrogen" }, "UTF-8")
+        return "$cleanBase/v1beta/models/$encodedModel:generateContent"
+    }
+
+    fun dispatchTurn(
+        providerKind: DirectAiProviderKind,
+        baseUrl: String,
+        modelId: String,
+        apiKey: String,
+        systemPrompt: String,
+        turns: List<AgentConversationTurn>,
+        tools: List<AgentToolDefinition>,
+        cancelFlag: AtomicBoolean = AtomicBoolean(false),
+        httpExecutor: ((url: String, headers: Map<String, String>, body: String, cancelFlag: AtomicBoolean) -> Result<String>)? = null
+    ): Result<DirectAiTurnResponse> {
+        if (cancelFlag.get()) {
+            return Result.failure(IllegalStateException("Request cancelled"))
+        }
+        val effectiveUrl = baseUrl.trim().ifBlank { providerKind.defaultBaseUrl }
+        if (providerKind != DirectAiProviderKind.OFFLINE_PLANNER && !CloudAiHubEngine.isSafeServerBaseUrl(effectiveUrl)) {
+            return Result.failure(IllegalArgumentException("Endpoint URL must be https:// or localhost / 10.0.2.2"))
+        }
+        if (providerKind.requiresApiKey && apiKey.isBlank()) {
+            return Result.failure(IllegalStateException("Enter an API key in Provider Vault or switch to On-Device Planner."))
+        }
+
+        val executor = httpExecutor ?: ::executeHttpPostWithRetry
+        val startMs = System.currentTimeMillis()
+
+        return when (providerKind) {
+            DirectAiProviderKind.GOOGLE_GEMINI -> {
+                val url = buildGeminiUrl(effectiveUrl, modelId)
+                val headers = buildGeminiHeaders(apiKey)
+                val body = CloudAiHubEngine.hubJson.encodeToString(buildGeminiGenerateContentPayload(systemPrompt, turns, tools))
+                executor(url, headers, body, cancelFlag).mapCatching { raw ->
+                    parseGeminiResponse(raw, modelId, System.currentTimeMillis() - startMs)
+                }
+            }
+            DirectAiProviderKind.OPENAI_COMPATIBLE,
+            DirectAiProviderKind.LOCAL_OLLAMA -> {
+                val cleanBase = effectiveUrl.trimEnd('/')
+                val endpoint = if (cleanBase.endsWith("/chat/completions") || cleanBase.endsWith("/v1/chat/completions")) {
+                    cleanBase
+                } else if (cleanBase.endsWith("/v1")) {
+                    "$cleanBase/chat/completions"
+                } else {
+                    "$cleanBase/v1/chat/completions"
+                }
+                val headers = buildMap {
+                    put("Content-Type", "application/json; charset=utf-8")
+                    put("Accept", "application/json")
+                    if (apiKey.isNotBlank()) put("Authorization", "Bearer ${apiKey.trim()}")
+                }
+                val payload = buildOpenAiChatPayload(modelId, systemPrompt, turns, tools)
+                executor(endpoint, headers, CloudAiHubEngine.hubJson.encodeToString(payload), cancelFlag).mapCatching { raw ->
+                    parseOpenAiResponse(raw, modelId, providerKind.id, System.currentTimeMillis() - startMs)
+                }
+            }
+            DirectAiProviderKind.ANTHROPIC_MESSAGES -> {
+                val cleanBase = effectiveUrl.trimEnd('/')
+                val endpoint = if (cleanBase.endsWith("/v1/messages")) cleanBase else "$cleanBase/v1/messages"
+                val headers = mapOf(
+                    "Content-Type" to "application/json; charset=utf-8",
+                    "Accept" to "application/json",
+                    "x-api-key" to apiKey.trim(),
+                    "anthropic-version" to "2023-06-01"
+                )
+                val payload = buildAnthropicPayload(modelId, systemPrompt, turns, tools)
+                executor(endpoint, headers, CloudAiHubEngine.hubJson.encodeToString(payload), cancelFlag).mapCatching { raw ->
+                    parseAnthropicResponse(raw, modelId, System.currentTimeMillis() - startMs)
+                }
+            }
+            DirectAiProviderKind.CAIRN_GATEWAY -> {
+                val endpoint = "${effectiveUrl.trimEnd('/')}/api/ai/chat"
+                val headers = mapOf("Content-Type" to "application/json; charset=utf-8", "Accept" to "application/json")
+                val latestUser = turns.lastOrNull { it.role == "user" }?.text.orEmpty()
+                val body = buildJsonObject {
+                    put("providerId", "gateway")
+                    put("modelId", modelId)
+                    put("message", latestUser)
+                    put("context", systemPrompt)
+                }
+                executor(endpoint, headers, CloudAiHubEngine.hubJson.encodeToString(body), cancelFlag).mapCatching { raw ->
+                    val root = CloudAiHubEngine.hubJson.parseToJsonElement(raw).jsonObject
+                    val replyText = root["replyText"]?.jsonPrimitive?.contentOrNull
+                        ?: root["text"]?.jsonPrimitive?.contentOrNull
+                        ?: raw
+                    val calls = parsePolyglotJsonToolCalls(replyText)
+                    DirectAiTurnResponse(
+                        text = stripJsonCodeBlockIfNeeded(replyText, calls.isNotEmpty()),
+                        toolCalls = calls,
+                        protocolUsed = "cairn_gateway",
+                        modelUsed = modelId,
+                        latencyMs = System.currentTimeMillis() - startMs
+                    )
+                }
+            }
+            DirectAiProviderKind.OFFLINE_PLANNER -> {
+                Result.failure(IllegalStateException("Handled locally via offline planner"))
+            }
+        }
+    }
+
+    private fun buildOpenAiChatPayload(
+        modelId: String,
+        systemPrompt: String,
+        turns: List<AgentConversationTurn>,
+        tools: List<AgentToolDefinition>
+    ): JsonObject = buildJsonObject {
+        put("model", modelId.ifBlank { "gpt-4o-mini" })
+        put("temperature", 0.35)
+        put("messages", buildJsonArray {
+            add(buildJsonObject { put("role", "system"); put("content", systemPrompt) })
+            turns.forEach { turn ->
+                when (turn.role) {
+                    "user" -> add(buildJsonObject { put("role", "user"); put("content", turn.text) })
+                    "assistant" -> add(buildJsonObject {
+                        put("role", "assistant")
+                        put("content", turn.text)
+                        if (turn.toolCalls.isNotEmpty()) {
+                            put("tool_calls", buildJsonArray {
+                                turn.toolCalls.forEachIndexed { idx, tc ->
+                                    add(buildJsonObject {
+                                        put("id", tc.callId.ifBlank { "call_$idx" })
+                                        put("type", "function")
+                                        put("function", buildJsonObject {
+                                            put("name", tc.name)
+                                            put("arguments", CloudAiHubEngine.hubJson.encodeToString(tc.args))
+                                        })
+                                    })
+                                }
+                            })
+                        }
+                    })
+                    "tool_result" -> {
+                        turn.toolResults.forEachIndexed { idx, res ->
+                            add(buildJsonObject {
+                                put("role", "tool")
+                                put("tool_call_id", res.callId.ifBlank { "call_$idx" })
+                                put("content", CloudAiHubEngine.hubJson.encodeToString(res.resultJson))
+                            })
+                        }
+                    }
+                }
+            }
+        })
+        if (tools.isNotEmpty()) {
+            put("tools", buildJsonArray {
+                tools.forEach { t ->
+                    add(buildJsonObject {
+                        put("type", "function")
+                        put("function", buildJsonObject {
+                            put("name", t.name)
+                            put("description", t.description)
+                            put("parameters", t.parametersSchema)
+                        })
+                    })
+                }
+            })
+        }
+    }
+
+    private fun buildAnthropicPayload(
+        modelId: String,
+        systemPrompt: String,
+        turns: List<AgentConversationTurn>,
+        tools: List<AgentToolDefinition>
+    ): JsonObject = buildJsonObject {
+        put("model", modelId.ifBlank { "claude-3-7-sonnet-latest" })
+        put("max_tokens", 1400)
+        put("system", systemPrompt)
+        put("messages", buildJsonArray {
+            turns.forEach { turn ->
+                when (turn.role) {
+                    "user" -> add(buildJsonObject { put("role", "user"); put("content", turn.text) })
+                    "assistant" -> add(buildJsonObject {
+                        put("role", "assistant")
+                        put("content", buildJsonArray {
+                            if (turn.text.isNotBlank()) add(buildJsonObject { put("type", "text"); put("text", turn.text) })
+                            turn.toolCalls.forEachIndexed { idx, tc ->
+                                add(buildJsonObject {
+                                    put("type", "tool_use")
+                                    put("id", tc.callId.ifBlank { "toolu_$idx" })
+                                    put("name", tc.name)
+                                    put("input", tc.args)
+                                })
+                            }
+                        })
+                    })
+                    "tool_result" -> add(buildJsonObject {
+                        put("role", "user")
+                        put("content", buildJsonArray {
+                            turn.toolResults.forEachIndexed { idx, res ->
+                                add(buildJsonObject {
+                                    put("type", "tool_result")
+                                    put("tool_use_id", res.callId.ifBlank { "toolu_$idx" })
+                                    put("content", CloudAiHubEngine.hubJson.encodeToString(res.resultJson))
+                                })
+                            }
+                        })
+                    })
+                }
+            }
+        })
+        if (tools.isNotEmpty()) {
+            put("tools", buildJsonArray {
+                tools.forEach { t ->
+                    add(buildJsonObject {
+                        put("name", t.name)
+                        put("description", t.description)
+                        put("input_schema", t.parametersSchema)
+                    })
+                }
+            })
+        }
+    }
+
+    internal fun parseGeminiResponse(rawJson: String, modelId: String, latencyMs: Long): DirectAiTurnResponse {
+        val root = CloudAiHubEngine.hubJson.parseToJsonElement(rawJson).jsonObject
+        val candidate = root["candidates"]?.jsonArray?.firstOrNull()?.jsonObject
+            ?: throw IllegalStateException("Gemini response contained no candidates.")
+        val parts = candidate["content"]?.jsonObject?.get("parts")?.jsonArray ?: JsonArray(emptyList())
+        val textParts = mutableListOf<String>()
+        val toolCalls = mutableListOf<ParsedToolInvocation>()
+        parts.forEachIndexed { idx, el ->
+            val part = el.jsonObject
+            part["text"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }?.let { textParts += it }
+            val fc = part["functionCall"]?.jsonObject
+            if (fc != null) {
+                val name = fc["name"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                val args = fc["args"] as? JsonObject ?: buildJsonObject {}
+                if (name.isNotBlank()) {
+                    toolCalls += ParsedToolInvocation(callId = "gem_$idx", name = name, args = args)
+                }
+            }
+        }
+        val combinedText = textParts.joinToString("\n").trim()
+        val fallbackCalls = if (toolCalls.isEmpty()) parsePolyglotJsonToolCalls(combinedText) else toolCalls
+        return DirectAiTurnResponse(
+            text = stripJsonCodeBlockIfNeeded(combinedText, toolCalls.isEmpty() && fallbackCalls.isNotEmpty()),
+            toolCalls = fallbackCalls,
+            protocolUsed = "google_gemini_rest",
+            modelUsed = modelId,
+            latencyMs = latencyMs
+        )
+    }
+
+    internal fun parseOpenAiResponse(rawJson: String, modelId: String, protocol: String, latencyMs: Long): DirectAiTurnResponse {
+        val root = CloudAiHubEngine.hubJson.parseToJsonElement(rawJson).jsonObject
+        val msg = root["choices"]?.jsonArray?.firstOrNull()?.jsonObject?.get("message")?.jsonObject
+            ?: throw IllegalStateException("Response missing choices[0].message.")
+        val text = msg["content"]?.jsonPrimitive?.contentOrNull.orEmpty().trim()
+        val nativeCalls = msg["tool_calls"]?.jsonArray.orEmpty().mapIndexedNotNull { idx, item ->
+            val obj = item.jsonObject
+            val fn = obj["function"]?.jsonObject ?: return@mapIndexedNotNull null
+            val name = fn["name"]?.jsonPrimitive?.contentOrNull.orEmpty()
+            if (name.isBlank()) return@mapIndexedNotNull null
+            val rawArgs = fn["arguments"]?.jsonPrimitive?.contentOrNull.orEmpty()
+            val parsedArgs = runCatching { CloudAiHubEngine.hubJson.parseToJsonElement(rawArgs).jsonObject }.getOrDefault(buildJsonObject {})
+            ParsedToolInvocation(
+                callId = obj["id"]?.jsonPrimitive?.contentOrNull ?: "oa_$idx",
+                name = name,
+                args = parsedArgs
+            )
+        }
+        val effectiveCalls = if (nativeCalls.isNotEmpty()) nativeCalls else parsePolyglotJsonToolCalls(text)
+        return DirectAiTurnResponse(
+            text = stripJsonCodeBlockIfNeeded(text, nativeCalls.isEmpty() && effectiveCalls.isNotEmpty()),
+            toolCalls = effectiveCalls,
+            protocolUsed = protocol,
+            modelUsed = modelId,
+            latencyMs = latencyMs
+        )
+    }
+
+    internal fun parseAnthropicResponse(rawJson: String, modelId: String, latencyMs: Long): DirectAiTurnResponse {
+        val root = CloudAiHubEngine.hubJson.parseToJsonElement(rawJson).jsonObject
+        val blocks = root["content"]?.jsonArray ?: JsonArray(emptyList())
+        val textParts = mutableListOf<String>()
+        val calls = mutableListOf<ParsedToolInvocation>()
+        blocks.forEachIndexed { idx, el ->
+            val b = el.jsonObject
+            when (b["type"]?.jsonPrimitive?.contentOrNull) {
+                "text" -> b["text"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }?.let { textParts += it }
+                "tool_use" -> {
+                    val name = b["name"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                    val args = b["input"] as? JsonObject ?: buildJsonObject {}
+                    if (name.isNotBlank()) {
+                        calls += ParsedToolInvocation(
+                            callId = b["id"]?.jsonPrimitive?.contentOrNull ?: "ant_$idx",
+                            name = name,
+                            args = args
+                        )
+                    }
+                }
+            }
+        }
+        val combined = textParts.joinToString("\n").trim()
+        val effectiveCalls = if (calls.isNotEmpty()) calls else parsePolyglotJsonToolCalls(combined)
+        return DirectAiTurnResponse(
+            text = stripJsonCodeBlockIfNeeded(combined, calls.isEmpty() && effectiveCalls.isNotEmpty()),
+            toolCalls = effectiveCalls,
+            protocolUsed = "anthropic_messages",
+            modelUsed = modelId,
+            latencyMs = latencyMs
+        )
+    }
+
+    internal fun parsePolyglotJsonToolCalls(text: String): List<ParsedToolInvocation> {
+        val jsonMatch = Regex("\\{[\\s\\S]*\"toolCalls\"\\s*:[\\s\\S]*\\}").find(text)?.value ?: return emptyList()
+        return runCatching {
+            val obj = CloudAiHubEngine.hubJson.parseToJsonElement(jsonMatch).jsonObject
+            obj["toolCalls"]?.jsonArray.orEmpty().mapIndexedNotNull { idx, item ->
+                val tc = item.jsonObject
+                val name = tc["name"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                if (name.isBlank()) null else ParsedToolInvocation(
+                    callId = "poly_$idx",
+                    name = name,
+                    args = tc["args"] as? JsonObject ?: buildJsonObject {},
+                    rationale = tc["rationale"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                )
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    private fun stripJsonCodeBlockIfNeeded(text: String, hadPolyglotCalls: Boolean): String {
+        if (!hadPolyglotCalls) return text
+        val match = Regex("\\{[\\s\\S]*\"replyText\"\\s*:[\\s\\S]*\\}").find(text)?.value
+        if (match != null) {
+            runCatching {
+                val obj = CloudAiHubEngine.hubJson.parseToJsonElement(match).jsonObject
+                obj["replyText"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }?.let { return it }
+            }
+        }
+        return text
+    }
+
+    private fun executeHttpPostWithRetry(
+        urlStr: String,
+        headers: Map<String, String>,
+        bodyJson: String,
+        cancelFlag: AtomicBoolean
+    ): Result<String> {
+        var attempt = 0
+        var lastError: Throwable? = null
+        while (attempt < 3) {
+            if (cancelFlag.get()) {
+                return Result.failure(IllegalStateException("Cancelled by user"))
+            }
+            val res = runCatching {
+                val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                    instanceFollowRedirects = false
+                    requestMethod = "POST"
+                    connectTimeout = 12_000
+                    readTimeout = 45_000
+                    doOutput = true
+                    doInput = true
+                    headers.forEach { (k, v) -> setRequestProperty(k, v) }
+                }
+                try {
+                    conn.outputStream.use { os ->
+                        os.write(bodyJson.toByteArray(StandardCharsets.UTF_8))
+                        os.flush()
+                    }
+                    val code = conn.responseCode
+                    val stream = if (code in 200..299) conn.inputStream else (conn.errorStream ?: conn.inputStream)
+                    val responseBody = BufferedReader(InputStreamReader(stream, StandardCharsets.UTF_8)).use { it.readText() }
+                    if (code in 200..299) {
+                        responseBody
+                    } else if (code == 429 || code == 503) {
+                        throw TransientHttpException(code, extractErrorDetail(code, responseBody))
+                    } else {
+                        throw IllegalStateException(extractErrorDetail(code, responseBody))
+                    }
+                } finally {
+                    conn.disconnect()
+                }
+            }
+            if (res.isSuccess) return res
+            val err = res.exceptionOrNull()
+            lastError = err
+            if (err is TransientHttpException && attempt < 2 && !cancelFlag.get()) {
+                attempt++
+                Thread.sleep(600L * attempt)
+                continue
+            }
+            return res
+        }
+        return Result.failure(lastError ?: IllegalStateException("Request failed"))
+    }
+
+    private fun extractErrorDetail(code: Int, raw: String): String {
+        val parsedMsg = runCatching {
+            val root = CloudAiHubEngine.hubJson.parseToJsonElement(raw).jsonObject
+            root["error"]?.let { el ->
+                when (el) {
+                    is JsonObject -> el["message"]?.jsonPrimitive?.contentOrNull
+                    is JsonPrimitive -> el.contentOrNull
+                    else -> null
+                }
+            } ?: root["message"]?.jsonPrimitive?.contentOrNull
+        }.getOrNull()
+        val detail = parsedMsg?.take(200) ?: raw.take(200)
+        return "HTTP $code: $detail"
+    }
+
+    private class TransientHttpException(val code: Int, message: String) : IllegalStateException(message)
+}

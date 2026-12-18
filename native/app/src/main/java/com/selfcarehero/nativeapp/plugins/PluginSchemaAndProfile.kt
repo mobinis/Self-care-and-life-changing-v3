@@ -18,6 +18,7 @@ import java.nio.charset.CodingErrorAction
 import java.security.MessageDigest
 import java.text.Normalizer
 import java.time.Instant
+import java.util.Locale
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
@@ -1096,7 +1097,7 @@ internal object PluginCryptoAndPath {
 
     fun sha256Hex(bytes: ByteArray): String {
         val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
-        return digest.joinToString("") { "%02x".format(it) }
+        return digest.joinToString("") { "%02x".format(Locale.ROOT, it) }
     }
 
     fun normalizeRelativePath(raw: String): String? {

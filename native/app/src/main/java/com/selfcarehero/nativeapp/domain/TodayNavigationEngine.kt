@@ -168,6 +168,12 @@ object TodayNavigationEngine {
                 navGroup = BottomNavGroupId.TODAY,
                 fallbackBack = NavDestinationRecord("plugins")
             )
+            "ai_hub" -> RouteScreenMeta(
+                title = "AI Co-Pilot",
+                subtitle = "Freefall · OpenSky · Spacedive",
+                navGroup = BottomNavGroupId.TODAY,
+                fallbackBack = NavDestinationRecord("today")
+            )
             else -> RouteScreenMeta(
                 title = "Cairn",
                 subtitle = "Small stones, steady days.",
@@ -270,6 +276,7 @@ object TodayNavigationEngine {
     fun resolveBottomNavGroup(routeId: String): BottomNavGroupId? {
         if (routeId == "settings" ||
             routeId == "reminders" ||
+            routeId == "ai_hub" ||
             routeId == "plugins" ||
             routeId == "plugin_editor" ||
             routeId == "plugin_detail"

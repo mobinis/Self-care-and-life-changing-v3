@@ -412,77 +412,88 @@ fun SanctuaryViewModel.approvePluginV2CairnAction(actionId: String) {
     val now = System.currentTimeMillis()
     val today = DateTimeUtils.todayStr()
     val p = action.params
-    when (action.actionType) {
-        "create_timeblock" -> {
-            val dur = (p["durationMinutes"]?.toIntOrNull() ?: 30).coerceIn(5, 480)
-            val block = TimeBlockTask(
-                id = DateTimeUtils.nextUniqueId("tb_plug", now),
-                title = p["title"].orEmpty().ifBlank { "${action.pluginName} Session" },
-                category = p["category"] ?: "deep-work",
-                estimatedDurationMinutes = dur,
-                actualDurationMinutes = dur,
-                scheduledTime = p["startTime"]?.takeIf { it.matches(Regex("^\\d{2}:\\d{2}$")) } ?: "09:00",
-                date = today,
-                completed = false,
-                inTimeline = true,
-                status = "scheduled"
-            )
-            updateState(toast = "Added time block '${block.title}' from ${action.pluginName}") { s ->
-                s.copy(timeBlocks = s.timeBlocks.orEmpty() + block)
+    viewModelScope.launch(pluginIoDispatcher) {
+        val committed = when (action.actionType) {
+            "create_timeblock" -> {
+                val dur = (p["durationMinutes"]?.toIntOrNull() ?: 30).coerceIn(5, 480)
+                val block = TimeBlockTask(
+                    id = DateTimeUtils.nextUniqueId("tb_plug", now),
+                    title = p["title"].orEmpty().ifBlank { "${action.pluginName} Session" },
+                    category = p["category"] ?: "deep-work",
+                    estimatedDurationMinutes = dur,
+                    actualDurationMinutes = dur,
+                    scheduledTime = p["startTime"]?.takeIf { it.matches(Regex("^\\d{2}:\\d{2}$")) } ?: "09:00",
+                    date = today,
+                    completed = false,
+                    inTimeline = true,
+                    status = "scheduled"
+                )
+                updateStateLocked(toast = "Added time block '${block.title}' from ${action.pluginName}") { s ->
+                    s.copy(timeBlocks = s.timeBlocks.orEmpty() + block)
+                } != null
             }
-        }
-        "create_goal" -> {
-            val goal = ConnectedGoal(
-                id = DateTimeUtils.nextUniqueId("goal_plug", now),
-                title = p["title"].orEmpty().ifBlank { "${action.pluginName} Goal" },
-                description = p["description"].orEmpty(),
-                priority = p["priority"] ?: "medium",
-                status = "active",
-                createdAt = now,
-                updatedAt = now
-            )
-            updateState(toast = "Added goal '${goal.title}' from ${action.pluginName}") { s ->
-                s.copy(connectedGoals = s.connectedGoals.orEmpty() + goal)
+            "create_goal" -> {
+                val goal = ConnectedGoal(
+                    id = DateTimeUtils.nextUniqueId("goal_plug", now),
+                    title = p["title"].orEmpty().ifBlank { "${action.pluginName} Goal" },
+                    description = p["description"].orEmpty(),
+                    priority = p["priority"] ?: "medium",
+                    status = "active",
+                    createdAt = now,
+                    updatedAt = now
+                )
+                updateStateLocked(toast = "Added goal '${goal.title}' from ${action.pluginName}") { s ->
+                    s.copy(connectedGoals = s.connectedGoals.orEmpty() + goal)
+                } != null
             }
-        }
-        "add_learning" -> {
-            val item = LearnedItem(
-                id = DateTimeUtils.nextUniqueId("lrn_plug", now),
-                title = p["title"].orEmpty().ifBlank { "Study Note" },
-                takeaway = p["takeaway"].orEmpty().ifBlank { p["notes"].orEmpty() },
-                nextReviewDate = today,
-                createdAt = now,
-                updatedAt = now
-            )
-            updateState(toast = "Saved learning record '${item.title}'") { s ->
-                s.copy(learnedItems = s.learnedItems.orEmpty() + item)
+            "add_learning" -> {
+                val item = LearnedItem(
+                    id = DateTimeUtils.nextUniqueId("lrn_plug", now),
+                    title = p["title"].orEmpty().ifBlank { "Study Note" },
+                    takeaway = p["takeaway"].orEmpty().ifBlank { p["notes"].orEmpty() },
+                    nextReviewDate = today,
+                    createdAt = now,
+                    updatedAt = now
+                )
+                updateStateLocked(toast = "Saved learning record '${item.title}'") { s ->
+                    s.copy(learnedItems = s.learnedItems.orEmpty() + item)
+                } != null
             }
-        }
-        "log_habit" -> {
-            val habitId = p["habitId"].orEmpty().ifBlank { appState.value.nodes.firstOrNull()?.id.orEmpty() }
-            if (habitId.isNotBlank()) {
-                val ev = EventRecord(t = now, d = today, n = habitId, c = 1, x = 15)
-                updateState(toast = "Logged habit check-in from ${action.pluginName}") { s ->
-                    s.copy(ev = s.ev + ev)
+            "log_habit" -> {
+                val habitId = p["habitId"].orEmpty().ifBlank { appState.value.nodes.firstOrNull()?.id.orEmpty() }
+                if (habitId.isNotBlank()) {
+                    val ev = EventRecord(t = now, d = today, n = habitId, c = 1, x = 15)
+                    updateStateLocked(toast = "Logged habit check-in from ${action.pluginName}") { s ->
+                        s.copy(ev = s.ev + ev)
+                    } != null
+                } else {
+                    showToast("No active habit found for plugin check-in")
+                    true
                 }
             }
-        }
-        "create_reminder" -> {
-            val rem = AlertItem(
-                id = DateTimeUtils.nextUniqueId("rem_plug", now),
-                n = p["title"].orEmpty().ifBlank { "${action.pluginName} Reminder" },
-                icon = "🔔",
-                type = "custom",
-                active = true,
-                tm = p["timeHm"]?.takeIf { it.matches(Regex("^\\d{2}:\\d{2}$")) } ?: "10:00",
-                deliveryMode = "normal"
-            )
-            updateState(toast = "Added gentle reminder '${rem.n}'") { s ->
-                s.copy(rm = s.rm + rem)
+            "create_reminder" -> {
+                val rem = AlertItem(
+                    id = DateTimeUtils.nextUniqueId("rem_plug", now),
+                    n = p["title"].orEmpty().ifBlank { "${action.pluginName} Reminder" },
+                    icon = "🔔",
+                    type = "custom",
+                    active = true,
+                    tm = p["timeHm"]?.takeIf { it.matches(Regex("^\\d{2}:\\d{2}$")) } ?: "10:00",
+                    deliveryMode = "normal"
+                )
+                updateStateLocked(toast = "Added gentle reminder '${rem.n}'") { s ->
+                    s.copy(rm = s.rm + rem)
+                } != null
+            }
+            else -> {
+                showToast("Unsupported plugin action '${action.actionType}'")
+                true
             }
         }
+        if (committed) {
+            _pendingPluginV2CairnActions.value = _pendingPluginV2CairnActions.value.filterNot { it.actionId == actionId }
+        }
     }
-    _pendingPluginV2CairnActions.value = _pendingPluginV2CairnActions.value.filterNot { it.actionId == actionId }
 }
 
 fun SanctuaryViewModel.rejectPluginV2CairnAction(actionId: String) {

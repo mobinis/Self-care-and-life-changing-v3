@@ -275,4 +275,32 @@ object LibraryResourceEngine {
             progressJson.decodeFromString(VideoProgressStoreSnapshot.serializer(), rawJson)
         }.getOrDefault(VideoProgressStoreSnapshot())
     }
+
+    fun validateQuoteInput(quote: String): LibraryValidationResult {
+        val clean = quote.trim()
+        if (clean.isEmpty()) {
+            return LibraryValidationResult(ok = false, error = "Enter a quote or key insight to save.")
+        }
+        if (clean.length > 600) {
+            return LibraryValidationResult(ok = false, error = "Quote cannot exceed 600 characters.")
+        }
+        if (clean.contains('\u0000')) {
+            return LibraryValidationResult(ok = false, error = "Quote contains unsupported control characters.")
+        }
+        return LibraryValidationResult(ok = true)
+    }
+
+    fun addQuoteToBook(book: BookResourceItem, quote: String): BookResourceItem {
+        val clean = quote.trim()
+        if (clean.isEmpty()) return book
+        val existing = book.favoriteQuotes.orEmpty()
+        if (existing.any { it.equals(clean, ignoreCase = true) }) return book
+        return book.copy(favoriteQuotes = listOf(clean) + existing)
+    }
+
+    fun removeQuoteFromBook(book: BookResourceItem, index: Int): BookResourceItem {
+        val existing = book.favoriteQuotes.orEmpty()
+        if (index !in existing.indices) return book
+        return book.copy(favoriteQuotes = existing.filterIndexed { i, _ -> i != index })
+    }
 }

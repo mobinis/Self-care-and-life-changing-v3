@@ -29,6 +29,8 @@ enum class RewardActionKind(
     LIFE_SYSTEM_WEEKLY_REVIEW("life_system_weekly_review", isMilestoneExempt = true),
     WORKOUT_COMPLETE("workout_complete"),
     READING_LOG("reading_log"),
+    COURSE_LESSON("course_lesson"),
+    COURSE_COMPLETE("course_complete", isMilestoneExempt = true),
     ROADMAP_STEP("roadmap_step"),
     TARGET_PROGRESS("target_progress"),
     COMPOUNDING_DELTA("compounding_delta"),
@@ -150,6 +152,11 @@ object GamificationAndRewardEngine {
                 baseXp = max(15, 10 + modifierInt / 2),
                 baseCoins = 3
             )
+            RewardActionKind.COURSE_LESSON -> RewardActionSpec(
+                baseXp = max(18, 12 + modifierInt / 3),
+                baseCoins = 3
+            )
+            RewardActionKind.COURSE_COMPLETE -> RewardActionSpec(baseXp = 50, baseCoins = 10)
             RewardActionKind.ROADMAP_STEP -> RewardActionSpec(baseXp = 15, baseCoins = 0)
             RewardActionKind.TARGET_PROGRESS -> RewardActionSpec(baseXp = 15, baseCoins = 2)
             RewardActionKind.COMPOUNDING_DELTA -> RewardActionSpec(baseXp = 15, baseCoins = 0)

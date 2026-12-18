@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -199,6 +201,8 @@ fun SettingsScreen(
         }
     }
 
+    val agentVault by viewModel.agentVault.collectAsState()
+
     val tabs = remember {
         listOf(
             SettingsTabDef("profile", "Profile", CairnIcons.User),
@@ -206,6 +210,7 @@ fun SettingsScreen(
             SettingsTabDef("appearance", "Appearance", CairnIcons.Palette),
             SettingsTabDef("notifications", "Alarms", CairnIcons.Bell),
             SettingsTabDef("data", "Data & Privacy", CairnIcons.Database),
+            SettingsTabDef("selftest", "Self-Test", CairnIcons.Wrench),
             SettingsTabDef("about", "About", CairnIcons.Info)
         )
     }
@@ -217,53 +222,48 @@ fun SettingsScreen(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(style.listSpacing)
     ) {
-        // Preview 2x3 6-Tab Navigation Grid
+        // Crisp Single-Row Scrollable Tab Strip (7 unclipped Settings sections)
         item(key = "settings_tabs") {
             CairnSunkenBox(contentPadding = PaddingValues(6.dp)) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    tabs.chunked(3).forEach { rowTabs ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            rowTabs.forEach { tab ->
-                                val active = subTab == tab.id || (subTab == "selftest" && tab.id == "data")
-                                Surface(
-                                    shape = RoundedCornerShape(style.controlCorner),
-                                    color = if (active) style.primary else Color.Transparent,
-                                    tonalElevation = 0.dp,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .heightIn(min = 48.dp)
-                                        .clip(RoundedCornerShape(style.controlCorner))
-                                        .clickable { subTab = tab.id }
-                                        .semantics {
-                                            role = Role.Tab
-                                            selected = active
-                                        }
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp),
-                                        horizontalArrangement = Arrangement.Center,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(
-                                            tab.icon,
-                                            contentDescription = null,
-                                            tint = if (active) style.onPrimary else style.text2,
-                                            modifier = Modifier.size(14.dp)
-                                        )
-                                        Spacer(Modifier.width(4.dp))
-                                        Text(
-                                            text = tab.label,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                                            color = if (active) style.onPrimary else style.text2,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    items(tabs, key = { it.id }) { tab ->
+                        val active = subTab == tab.id
+                        Surface(
+                            shape = RoundedCornerShape(style.controlCorner),
+                            color = if (active) style.primary else Color.Transparent,
+                            border = if (active) null else BorderStroke(1.dp, style.line),
+                            tonalElevation = 0.dp,
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .clip(RoundedCornerShape(style.controlCorner))
+                                .clickable { subTab = tab.id }
+                                .semantics {
+                                    role = Role.Tab
+                                    selected = active
                                 }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    tab.icon,
+                                    contentDescription = null,
+                                    tint = if (active) style.onPrimary else style.text2,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = tab.label,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                                    color = if (active) style.onPrimary else style.text2,
+                                    maxLines = 1
+                                )
                             }
                         }
                     }
@@ -690,8 +690,51 @@ fun SettingsScreen(
                 }
             }
 
-            // SUB-TAB 5: DATA & PRIVACY (PIN + Backups + Plugins + Rewards + Self-Test + Reset)
+            // SUB-TAB 5: DATA & PRIVACY (PIN + Backups + AI Vault + Plugins + Rewards + Reset)
             "data" -> {
+                item(key = "settings_ai_copilot_vault_card") {
+                    val activeProvider = agentVault.activeProviderKind
+                    val hasStoredKey = !activeProvider.requiresApiKey ||
+                        !agentVault.apiKeysByProvider[activeProvider.id].isNullOrBlank()
+                    SanctuarySectionCard(
+                        title = "IN-APP AI & AGENT VAULT",
+                        actionLabel = "Open AI Co-Pilot",
+                        onAction = { onNavigate(SanctuaryRoute.AI_HUB) }
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = "${activeProvider.label} · ${agentVault.selectedModelId.ifBlank { activeProvider.defaultModelId }}",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = style.text
+                                )
+                                Text(
+                                    text = "Mode: ${agentVault.flightMode.label} · Hard wake & medicine alarms locked",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontFamily = CairnMonoFamily,
+                                    color = style.text2
+                                )
+                            }
+                            CairnTagBadge(
+                                text = if (hasStoredKey) "Keystore Ready" else "Needs Key",
+                                isEmber = !hasStoredKey
+                            )
+                        }
+                        CairnPrimaryButton(
+                            onClick = { onNavigate(SanctuaryRoute.AI_HUB) },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(CairnIcons.Bot, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Open AI Command Center (Freefall · OpenSky · Spacedive)")
+                        }
+                    }
+                }
                 item(key = "settings_data_safeguards") {
                     DataSafeguardsPanel(
                         viewModel = viewModel,

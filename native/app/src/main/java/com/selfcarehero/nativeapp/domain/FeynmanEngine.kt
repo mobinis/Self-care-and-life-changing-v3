@@ -1167,7 +1167,7 @@ object FeynmanEngine {
                 added = false
                 for (q in queues.values) {
                     if (q.isNotEmpty()) {
-                        result.add(q.removeFirst())
+                        result.add(q.removeAt(0))
                         added = true
                     }
                 }

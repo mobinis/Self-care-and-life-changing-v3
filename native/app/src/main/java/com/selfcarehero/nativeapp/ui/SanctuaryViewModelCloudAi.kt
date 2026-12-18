@@ -310,18 +310,28 @@ fun SanctuaryViewModel.approveCloudToolProposal(proposalId: String) {
         "propose_reminder_schedule" -> {
             val preview = proposal.reminderPreview ?: return
             val alarm = CloudAiHubEngine.buildMultiDayAlarmFromProposal(preview)
-            upsertMultiDayAlarm(alarm)
-            updateCloudSession { s ->
-                s.copy(
-                    proposals = s.proposals.map { p ->
-                        if (p.id == proposalId) {
-                            p.copy(
-                                status = "approved_applied",
-                                resultMessage = "Scheduled ${preview.dateYmd} ${preview.timeHm} (${preview.timezone})"
-                            )
-                        } else p
-                    }
-                )
+            viewModelScope.launch(pluginIoDispatcher) {
+                val committed = updateStateLocked(
+                    rescheduleAlarms = true,
+                    toast = "Saved & scheduled recurring alarm '${alarm.label}'"
+                ) { s ->
+                    val existing = s.multiDayAlarms.orEmpty()
+                    val filtered = existing.filterNot { it.id == alarm.id }
+                    s.copy(multiDayAlarms = filtered + alarm)
+                }
+                if (committed == null) return@launch
+                updateCloudSession { s ->
+                    s.copy(
+                        proposals = s.proposals.map { p ->
+                            if (p.id == proposalId) {
+                                p.copy(
+                                    status = "approved_applied",
+                                    resultMessage = "Scheduled ${preview.dateYmd} ${preview.timeHm} (${preview.timezone})"
+                                )
+                            } else p
+                        }
+                    )
+                }
             }
         }
         "propose_declarative_plugin_draft" -> {
@@ -379,15 +389,19 @@ fun SanctuaryViewModel.approveCloudToolProposal(proposalId: String) {
         }
         "propose_journal_selection_rewrite" -> {
             val rw = proposal.journalRewritePreview ?: return
-            applyApprovedJournalSelectionRewrite(rw)
-            updateCloudSession { s ->
-                s.copy(
-                    proposals = s.proposals.map { p ->
-                        if (p.id == proposalId) {
-                            p.copy(status = "approved_applied", resultMessage = "Updated journal selection (original preserved)")
-                        } else p
-                    }
-                )
+            val id = rw.entryId ?: return
+            viewModelScope.launch(pluginIoDispatcher) {
+                val applied = applyJournalSelectionRewriteInternal(rw, id)
+                if (!applied) return@launch
+                updateCloudSession { s ->
+                    s.copy(
+                        proposals = s.proposals.map { p ->
+                            if (p.id == proposalId) {
+                                p.copy(status = "approved_applied", resultMessage = "Updated journal selection (original preserved)")
+                            } else p
+                        }
+                    )
+                }
             }
         }
     }
@@ -425,27 +439,41 @@ fun SanctuaryViewModel.undoLastCloudGoalChange() {
     }
 }
 
+private suspend fun SanctuaryViewModel.applyJournalSelectionRewriteInternal(
+    preview: JournalRewritePreview,
+    entryId: String
+): Boolean {
+    var pendingMeta: JournalHubMetadata? = null
+    val committed = updateStateLocked(toast = "Applied journal selection rewrite (original preserved)") { s ->
+        val existingEntry = s.jr.firstOrNull { it.id == entryId } ?: return@updateStateLocked null
+        val now = System.currentTimeMillis()
+        val currentStore = _journalCompanionStore.value
+        val prevMeta = currentStore.metadataById[entryId] ?: JournalHubMetadata(entryId = entryId, createdAtMs = now)
+        val preservedOriginal = prevMeta.rewriteOriginalBody ?: existingEntry.t
+        pendingMeta = prevMeta.copy(
+            rewriteOriginalBody = preservedOriginal,
+            rewriteProviderLabel = preview.providerLabel,
+            updatedAtMs = now
+        )
+        s.copy(
+            jr = s.jr.map { j ->
+                if (j.id == entryId) j.copy(t = preview.mergedFullBody) else j
+            }
+        )
+    }
+    val nextMeta = pendingMeta
+    if (committed != null && nextMeta != null) {
+        val currentStore = _journalCompanionStore.value
+        persistJournalStore(currentStore.copy(metadataById = currentStore.metadataById + (entryId to nextMeta)))
+        return true
+    }
+    return false
+}
+
 fun SanctuaryViewModel.applyApprovedJournalSelectionRewrite(preview: JournalRewritePreview) {
     val id = preview.entryId ?: return
     viewModelScope.launch(pluginIoDispatcher) {
-        updateStateLocked(toast = "Applied journal selection rewrite (original preserved)") { s ->
-            val existingEntry = s.jr.firstOrNull { it.id == id } ?: return@updateStateLocked null
-            val now = System.currentTimeMillis()
-            val currentStore = _journalCompanionStore.value
-            val prevMeta = currentStore.metadataById[id] ?: JournalHubMetadata(entryId = id, createdAtMs = now)
-            val preservedOriginal = prevMeta.rewriteOriginalBody ?: existingEntry.t
-            val nextMeta = prevMeta.copy(
-                rewriteOriginalBody = preservedOriginal,
-                rewriteProviderLabel = preview.providerLabel,
-                updatedAtMs = now
-            )
-            persistJournalStore(currentStore.copy(metadataById = currentStore.metadataById + (id to nextMeta)))
-            s.copy(
-                jr = s.jr.map { j ->
-                    if (j.id == id) j.copy(t = preview.mergedFullBody) else j
-                }
-            )
-        }
+        applyJournalSelectionRewriteInternal(preview, id)
     }
 }
 

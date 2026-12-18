@@ -3,6 +3,8 @@ package com.selfcarehero.nativeapp.plugins
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.serialization.Serializable
 import kotlin.math.PI
 import kotlin.math.max
@@ -212,6 +214,20 @@ data class WatchDialProjectionSummary(
 )
 
 object PluginAppearanceAndMediaEngine {
+
+    private val activePreviewTrack = AtomicReference<AudioTrack?>(null)
+    private val previewGeneration = AtomicLong(0L)
+
+    fun stopAudioPreviewSafe() {
+        previewGeneration.incrementAndGet()
+        val prev = activePreviewTrack.getAndSet(null) ?: return
+        runCatching {
+            if (prev.playState == AudioTrack.PLAYSTATE_PLAYING) {
+                prev.stop()
+            }
+        }
+        runCatching { prev.release() }
+    }
 
     val INK_EMBER_LIGHT_PALETTE = ThemeVariantPalette(
         bg = "#F6F5F2",
@@ -654,6 +670,8 @@ object PluginAppearanceAndMediaEngine {
                 pcm[i] = (wave * env * cappedGain * Short.MAX_VALUE).roundToInt()
                     .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
             }
+            stopAudioPreviewSafe()
+            val generation = previewGeneration.incrementAndGet()
             val track = AudioTrack.Builder()
                 .setAudioAttributes(
                     AudioAttributes.Builder()
@@ -671,15 +689,21 @@ object PluginAppearanceAndMediaEngine {
                 .setTransferMode(AudioTrack.MODE_STATIC)
                 .setBufferSizeInBytes(pcm.size * 2)
                 .build()
+            activePreviewTrack.set(track)
             track.write(pcm, 0, pcm.size)
             track.play()
             Thread {
                 runCatching {
                     Thread.sleep(totalMs.toLong() + 120L)
-                    track.stop()
-                    track.release()
+                    if (previewGeneration.get() == generation && activePreviewTrack.compareAndSet(track, null)) {
+                        runCatching { track.stop() }
+                        runCatching { track.release() }
+                    }
                 }
-            }.start()
+            }.apply {
+                isDaemon = true
+                start()
+            }
             true
         }.getOrDefault(false)
     }

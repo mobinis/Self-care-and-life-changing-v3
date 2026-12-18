@@ -189,7 +189,7 @@ object MindMapEngine {
         val stack = ArrayDeque<String>()
         childrenByParent[rootId].orEmpty().forEach { stack.addLast(it.id) }
         while (stack.isNotEmpty()) {
-            val cur = stack.removeFirst()
+            val cur = stack.removeAt(0)
             if (cur == rootId || !visited.add(cur)) continue
             childrenByParent[cur].orEmpty().forEach { child ->
                 if (child.id !in visited && child.id != rootId) {

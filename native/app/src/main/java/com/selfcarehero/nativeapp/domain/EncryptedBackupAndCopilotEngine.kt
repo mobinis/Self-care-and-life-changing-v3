@@ -10,6 +10,7 @@ import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Base64
+import java.util.Locale
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
@@ -83,7 +84,7 @@ object EncryptedBackupCodec {
 
         val shaHex16 = MessageDigest.getInstance("SHA-256")
             .digest(plaintextBytes)
-            .joinToString("") { "%02x".format(it) }
+            .joinToString("") { "%02x".format(Locale.ROOT, it) }
             .take(16)
 
         return EncryptedCloudPayload(

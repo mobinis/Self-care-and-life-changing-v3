@@ -313,12 +313,12 @@ fun SanctuaryHeaderBar(
                             )
                             DropdownMenuItem(
                                 leadingIcon = {
-                                    Icon(CairnIcons.Bot, contentDescription = null, tint = style.text2, modifier = Modifier.size(18.dp))
+                                    Icon(CairnIcons.Bot, contentDescription = null, tint = style.emberText, modifier = Modifier.size(18.dp))
                                 },
                                 text = {
                                     Column {
-                                        Text("Offline Assistant", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = style.text)
-                                        Text("Local schedule & note lookup", style = MaterialTheme.typography.bodySmall, color = style.text2)
+                                        Text("AI Co-Pilot & Agents", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = style.text)
+                                        Text("Gemini bot · Freefall · OpenSky · Spacedive", style = MaterialTheme.typography.bodySmall, color = style.text2)
                                     }
                                 },
                                 onClick = {

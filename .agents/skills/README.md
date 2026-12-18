@@ -24,6 +24,14 @@ This directory stores the 12 Android engineering skills and 4 upstream repositor
 | Capture Compose preview screenshots in CI | [`skydoves/android-testing-skills/compose/preview/capturing-preview-screenshots-in-ci/SKILL.md`](skydoves/android-testing-skills/compose/preview/capturing-preview-screenshots-in-ci/SKILL.md) | Building a CI preview catalog using HotSwan + emulator/device. Note: a browsable catalog is not pixel-diff visual regression testing. |
 | R8 configuration analyzer | [`android/skills/performance/r8-analyzer/SKILL.md`](android/skills/performance/r8-analyzer/SKILL.md) | Inspecting release shrinking, ProGuard/R8 keep rules, or release APK size (`isMinifyEnabled = true`, `isShrinkResources = true` in `native/app/build.gradle.kts`). |
 
+## Cairn Project Skills (Native App Domain & Architecture)
+
+| Skill | File | Scope & Cairn Stack Notes |
+|---|---|---|
+| Coroutines & StateFlow safety | [`cairn/coroutines-stateflow-safety/SKILL.md`](cairn/coroutines-stateflow-safety/SKILL.md) | **State, Room & Crypto changes.** Prevents companion-store hydration races, side-effects inside `updateState`, optimistic proposal updates, Keystore fallback leaks, and audio thread leaks. |
+| Compose performance & stability | [`cairn/compose-performance-stability/SKILL.md`](cairn/compose-performance-stability/SKILL.md) | **Compose screen/layout changes.** Enforces Ink & Ember token discipline, edge-to-edge/IME inset order, flat scroll hierarchies, 48dp hitboxes, and reduced-motion `snap()`. |
+| Mobile AI agent harness | [`cairn/mobile-ai-agent-harness/SKILL.md`](cairn/mobile-ai-agent-harness/SKILL.md) | **AI hub & whole-app control changes.** Direct Gemini/OpenAI/Anthropic/local transport, `Freefall`/`OpenSky`/`Spacedive` autonomy modes, encrypted BYOK key vault, transactional undo, and hard-alarm boundaries. |
+
 ## Upstream Licenses & Companion Files
 
 - [`android/skills/LICENSE.txt`](android/skills/LICENSE.txt) — Apache License 2.0 (`android/skills`)

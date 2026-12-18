@@ -111,6 +111,9 @@ object EntityRelationEngine {
         val nextTargets = state.measurableTargets.map { target ->
             if (target.linkedSkillId in removedIds) target.copy(linkedSkillId = null, updatedAt = nowMs) else target
         }
+        val nextCourses = state.courses?.map { course ->
+            if (course.linkedSkillId in removedIds) course.copy(linkedSkillId = null, updatedAt = nowMs) else course
+        }
 
         return state.copy(
             nodes = nextNodes,
@@ -126,6 +129,7 @@ object EntityRelationEngine {
             lowEnergyEssentialIds = nextLowEnergy,
             roadmapGoals = nextRoadmapGoals,
             measurableTargets = nextTargets,
+            courses = nextCourses,
             activeMomentumHabitId = state.activeMomentumHabitId?.takeUnless { it in removedIds }
         )
     }
@@ -203,12 +207,16 @@ object EntityRelationEngine {
                 block
             }
         }
+        val nextCourses = state.courses?.map { course ->
+            if (course.linkedGoalId == goalId) course.copy(linkedGoalId = null, updatedAt = nowMs) else course
+        }
         return state.copy(
             connectedGoals = nextGoals,
             connectedTasks = nextTasks,
             explorationItems = nextExplorations,
             systems = nextSystems,
-            connectedTimeBlocks = nextConnectedBlocks
+            connectedTimeBlocks = nextConnectedBlocks,
+            courses = nextCourses
         )
     }
 
@@ -242,12 +250,16 @@ object EntityRelationEngine {
                 block
             }
         }
+        val nextCourses = state.courses?.map { course ->
+            if (course.linkedRoadmapGoalId == goalId) course.copy(linkedRoadmapGoalId = null, updatedAt = nowMs) else course
+        }
         return state.copy(
             roadmapGoals = nextGoals,
             roadmapSteps = nextSteps,
             systems = nextSystems,
             measurableTargets = nextTargets,
-            connectedTimeBlocks = nextConnectedBlocks
+            connectedTimeBlocks = nextConnectedBlocks,
+            courses = nextCourses
         )
     }
 
@@ -306,6 +318,34 @@ object EntityRelationEngine {
         return state.copy(
             bookResources = state.bookResources.filterNot { it.id == bookId },
             readingSessions = state.readingSessions.filterNot { it.bookId == bookId }
+        )
+    }
+
+    fun deleteCourseAndCascade(
+        state: AppState,
+        courseId: String,
+        nowMs: Long = System.currentTimeMillis()
+    ): AppState {
+        if (courseId.isBlank()) return state
+        val targetCourse = state.courses.orEmpty().firstOrNull { it.id == courseId }
+        val lessonIds = targetCourse?.modules?.flatMap { it.lessons }?.map { it.id }?.toSet().orEmpty()
+        val nextCourses = state.courses.orEmpty().filterNot { it.id == courseId }
+        val nextSessions = state.courseSessions.orEmpty().filterNot { it.courseId == courseId }
+        val nextTimeBlocks = state.timeBlocks?.map { tb ->
+            val hitsCourse = (tb.linkedEntityType == "course" && tb.linkedEntityId == courseId) ||
+                (tb.linkedEntityType == "course_lesson" && tb.linkedEntityId in lessonIds)
+            if (hitsCourse) tb.copy(linkedEntityType = "standalone", linkedEntityId = null) else tb
+        }
+        val nextConnectedBlocks = state.connectedTimeBlocks?.map { blk ->
+            val hitsCourse = (blk.linkedEntityType == "course" && blk.linkedEntityId == courseId) ||
+                (blk.linkedEntityType == "course_lesson" && blk.linkedEntityId in lessonIds)
+            if (hitsCourse) blk.copy(linkedEntityType = "standalone", linkedEntityId = null, updatedAt = nowMs) else blk
+        }
+        return state.copy(
+            courses = nextCourses,
+            courseSessions = nextSessions,
+            timeBlocks = nextTimeBlocks,
+            connectedTimeBlocks = nextConnectedBlocks
         )
     }
 
@@ -449,6 +489,27 @@ object EntityRelationEngine {
             }
         }
 
+        val targetIds = state.measurableTargets.map { it.id }.toSet()
+        val roadmapGoalIds = state.roadmapGoals.map { it.id }.toSet()
+        val connectedGoalIds = state.connectedGoals.orEmpty().map { it.id }.toSet()
+        val cleanCourses = state.courses?.map { course ->
+            val badSkill = course.linkedSkillId != null && course.linkedSkillId !in validNodeIds
+            val badGoal = course.linkedGoalId != null && course.linkedGoalId !in connectedGoalIds
+            val badRoadmap = course.linkedRoadmapGoalId != null && course.linkedRoadmapGoalId !in roadmapGoalIds
+            val badTarget = course.linkedTargetId != null && course.linkedTargetId !in targetIds
+            if (badSkill || badGoal || badRoadmap || badTarget) {
+                course.copy(
+                    linkedSkillId = if (badSkill) null else course.linkedSkillId,
+                    linkedGoalId = if (badGoal) null else course.linkedGoalId,
+                    linkedRoadmapGoalId = if (badRoadmap) null else course.linkedRoadmapGoalId,
+                    linkedTargetId = if (badTarget) null else course.linkedTargetId,
+                    updatedAt = nowMs
+                )
+            } else {
+                course
+            }
+        }
+
         return state.copy(
             nodes = cleanNodes,
             habitStacks = cleanStacks,
@@ -456,6 +517,7 @@ object EntityRelationEngine {
             connectedTasks = cleanTasks,
             timeBlocks = cleanTimeBlocks,
             connectedTimeBlocks = cleanConnectedBlocks,
+            courses = cleanCourses,
             mvdEssentialTaskIds = state.mvdEssentialTaskIds?.filter { it in validNodeIds },
             lowEnergyEssentialIds = state.lowEnergyEssentialIds.filter { it in validNodeIds }
         )
