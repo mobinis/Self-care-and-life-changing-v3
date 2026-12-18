@@ -47,6 +47,7 @@ import com.selfcarehero.nativeapp.domain.CategoryTag
 import com.selfcarehero.nativeapp.domain.ConnectedTask
 import com.selfcarehero.nativeapp.domain.ConsecutiveBlockSegmentInput
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
+import com.selfcarehero.nativeapp.domain.FieldbookGuide
 import com.selfcarehero.nativeapp.domain.LifeSystem
 import com.selfcarehero.nativeapp.domain.MeasurableTarget
 import com.selfcarehero.nativeapp.domain.NodeItem
@@ -85,6 +86,7 @@ fun CreateOrEditTimeBlockDialog(
     measurableTargets: List<MeasurableTarget> = emptyList(),
     workoutTemplates: List<WorkoutRoutineTemplate> = emptyList(),
     relationshipContacts: List<RelationshipContact> = emptyList(),
+    fieldbookGuides: List<FieldbookGuide> = emptyList(),
     onDismiss: () -> Unit,
     onSave: (TimeBlockTask) -> Unit,
     onStartBlock: ((String) -> Unit)? = null,
@@ -94,6 +96,7 @@ fun CreateOrEditTimeBlockDialog(
     onSkipBlock: ((String) -> Unit)? = null,
     onRescheduleBlock: ((String, RescheduleTarget) -> Unit)? = null,
     onOpenFocus: ((TimeBlockTask) -> Unit)? = null,
+    onOpenFieldbookGuide: ((guideId: String, blockId: String) -> Unit)? = null,
     onOpenCheckIn: ((TimeBlockTask) -> Unit)? = null,
     onDeleteBlock: ((TimeBlockTask) -> Unit)? = null,
     onDuplicateBlock: ((TimeBlockTask) -> Unit)? = null,
@@ -279,7 +282,8 @@ fun CreateOrEditTimeBlockDialog(
                 val importableTargets = remember(measurableTargets) { measurableTargets.filter { it.status == "active" && it.isReductionTarget != true }.take(4) }
                 val importableWorkouts = remember(workoutTemplates) { workoutTemplates.take(3) }
                 val importableContacts = remember(relationshipContacts) { relationshipContacts.take(3) }
-                val hasImportables = importableSteps.isNotEmpty() || importableTargets.isNotEmpty() || importableWorkouts.isNotEmpty() || importableContacts.isNotEmpty()
+                val importableFieldbook = remember(fieldbookGuides) { fieldbookGuides.filter { !it.archived }.take(5) }
+                val hasImportables = importableSteps.isNotEmpty() || importableTargets.isNotEmpty() || importableWorkouts.isNotEmpty() || importableContacts.isNotEmpty() || importableFieldbook.isNotEmpty()
                 if (initialBlock == null && hasImportables) {
                     CairnSunkenBox(contentPadding = PaddingValues(10.dp)) {
                         Row(
@@ -364,6 +368,21 @@ fun CreateOrEditTimeBlockDialog(
                                             durationStr = "15"
                                             linkedEntityType = "relationship"
                                             linkedEntityId = rel.id
+                                            validationError = null
+                                        },
+                                        isEmberHighlight = true
+                                    )
+                                }
+                                importableFieldbook.forEach { fb ->
+                                    CairnSelectChip(
+                                        label = "Fieldbook: ${fb.title.take(24)}",
+                                        selected = linkedEntityType == "fieldbook" && linkedEntityId == fb.id,
+                                        onClick = {
+                                            title = fb.title
+                                            durationStr = fb.estimatedMinutes.coerceIn(5, 180).toString()
+                                            category = categories.firstOrNull { it.id == "learning" }?.id ?: category
+                                            linkedEntityType = "fieldbook"
+                                            linkedEntityId = fb.id
                                             validationError = null
                                         },
                                         isEmberHighlight = true
@@ -765,6 +784,22 @@ fun CreateOrEditTimeBlockDialog(
                                 Icon(CairnIcons.Timer, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
                                 Text("Focus Timer", style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+
+                        if (initialBlock.linkedEntityType == "fieldbook" && !initialBlock.linkedEntityId.isNullOrBlank()) {
+                            onOpenFieldbookGuide?.let { openFb ->
+                                CairnPrimaryButton(
+                                    onClick = {
+                                        onDismiss()
+                                        openFb(initialBlock.linkedEntityId, initialBlock.id)
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                ) {
+                                    Icon(CairnIcons.BookOpen, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Step-by-Step Guide", style = MaterialTheme.typography.labelSmall)
+                                }
                             }
                         }
 

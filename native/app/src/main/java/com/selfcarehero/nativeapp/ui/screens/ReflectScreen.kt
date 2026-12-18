@@ -388,6 +388,9 @@ fun ReflectScreen(
                             appState.nodes.take(6).forEach {
                                 add(JournalEntityLink("habit", it.id, "Habit: ${it.n}"))
                             }
+                            appState.fieldbookGuides.orEmpty().filter { !it.archived }.take(8).forEach {
+                                add(JournalEntityLink("fieldbook", it.id, "Fieldbook: ${it.title}"))
+                            }
                         }
                     }
 
@@ -567,13 +570,16 @@ fun ReflectScreen(
                             modifier = Modifier.fillMaxWidth()
                         )
 
-                        if (linkCandidates.isNotEmpty()) {
-                            Text("LINK TO BECOMING / SYSTEM / BOOK / GOAL", style = CairnSectionKicker, color = style.text2)
+                        if (linkCandidates.isNotEmpty() || selectedLinks.isNotEmpty()) {
+                            Text("LINK TO FIELDBOOK / BECOMING / SYSTEM / BOOK / GOAL", style = CairnSectionKicker, color = style.text2)
                             FlowRow(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                linkCandidates.take(15).forEach { cand ->
+                                val displayedCandidates = (selectedLinks + linkCandidates)
+                                    .distinctBy { "${it.targetType}:${it.targetId}" }
+                                    .take(18)
+                                displayedCandidates.forEach { cand ->
                                     val isLinked = selectedLinks.any { it.targetType == cand.targetType && it.targetId == cand.targetId }
                                     CairnSelectChip(
                                         label = cand.labelSnapshot,

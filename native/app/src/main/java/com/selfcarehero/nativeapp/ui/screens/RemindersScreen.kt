@@ -66,6 +66,7 @@ import com.selfcarehero.nativeapp.domain.FutureChecklistItem
 import com.selfcarehero.nativeapp.domain.FutureHorizonPlan
 import com.selfcarehero.nativeapp.domain.MultiDayAlarm
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
+import com.selfcarehero.nativeapp.ui.openFieldbook
 import com.selfcarehero.nativeapp.ui.components.CairnCard
 import com.selfcarehero.nativeapp.ui.components.CairnIcons
 import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
@@ -554,6 +555,16 @@ fun RemindersScreen(
                                     )
                                 }
                                 Text(rem.message, style = MaterialTheme.typography.bodySmall, color = style.text2)
+                                if (rem.actionType == "open_fieldbook" && !rem.actionPayload.isNullOrBlank()) {
+                                    CairnSecondaryButton(
+                                        onClick = { viewModel.openFieldbook(rem.actionPayload) },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Icon(CairnIcons.BookOpen, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("Open Guide")
+                                    }
+                                }
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                                     CairnSecondaryButton(
                                         onClick = { viewModel.snoozeAdaptiveReminder(rem.id, 30) },

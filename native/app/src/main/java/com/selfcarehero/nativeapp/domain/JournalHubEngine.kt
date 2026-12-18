@@ -185,6 +185,7 @@ object JournalHubEngine {
             "roadmap" -> state.roadmapGoals.firstOrNull { it.id == link.targetId }?.title
             "target" -> state.measurableTargets.firstOrNull { it.id == link.targetId }?.title
             "workout" -> state.workoutSessions.firstOrNull { it.id == link.targetId }?.let { "${it.routineName} (${it.date})" }
+            "fieldbook" -> state.fieldbookGuides.orEmpty().firstOrNull { it.id == link.targetId }?.title
             else -> null
         }
         return if (!liveLabel.isNullOrBlank()) {

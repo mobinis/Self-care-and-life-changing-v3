@@ -54,6 +54,7 @@ import com.selfcarehero.nativeapp.domain.BecomingPathway
 import com.selfcarehero.nativeapp.domain.BecomingPractice
 import com.selfcarehero.nativeapp.domain.BecomingReviewEntry
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
+import com.selfcarehero.nativeapp.domain.FieldbookEngine
 import com.selfcarehero.nativeapp.domain.JournalEntityLink
 import com.selfcarehero.nativeapp.domain.JournalEntryType
 import com.selfcarehero.nativeapp.domain.RelationshipEngine
@@ -76,6 +77,7 @@ import com.selfcarehero.nativeapp.ui.deleteBecomingPathway
 import com.selfcarehero.nativeapp.ui.deleteBecomingPractice
 import com.selfcarehero.nativeapp.ui.deleteBecomingTurningPoint
 import com.selfcarehero.nativeapp.ui.dismissBecomingIntro
+import com.selfcarehero.nativeapp.ui.openFieldbook
 import com.selfcarehero.nativeapp.ui.pinBecomingPathwayOnToday
 import com.selfcarehero.nativeapp.ui.promoteBecomingWoopToFutureHorizon
 import com.selfcarehero.nativeapp.ui.recordBecomingPracticeAction
@@ -1472,6 +1474,37 @@ private fun BecomingPlanAndLinksTabBody(
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     resolvedLinks.items.forEach { item ->
                         CairnTagBadge(text = "${item.linkType}: ${item.label}", isEmber = item.exists)
+                    }
+                }
+            }
+            val fbEvidence = remember(appState.fieldbookGuides, appState.fieldbookUseLogs, pathway.id) {
+                FieldbookEngine.summarizeEvidenceForPathway(appState, pathway.id)
+            }
+            val fbGuides = remember(appState.fieldbookGuides, pathway.id) {
+                FieldbookEngine.findGuidesForPathway(appState, pathway.id)
+            }
+            if (fbGuides.isNotEmpty() || fbEvidence.totalUses > 0) {
+                HorizontalDivider(color = style.line)
+                Text(
+                    text = "FIELDBOOK PRACTICE EVIDENCE",
+                    style = CairnSectionKicker,
+                    color = style.emberText
+                )
+                Text(
+                    text = fbEvidence.headline,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = style.text
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    fbGuides.forEach { guide ->
+                        CairnSecondaryButton(
+                            onClick = { viewModel.openFieldbook(guide.id) },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Icon(CairnIcons.BookOpen, contentDescription = null, modifier = Modifier.size(14.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("${guide.title} (${guide.useCount}×)", style = MaterialTheme.typography.labelSmall)
+                        }
                     }
                 }
             }

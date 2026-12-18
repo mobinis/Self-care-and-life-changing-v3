@@ -135,7 +135,8 @@ fun TimeBlockingNowSection(
     onDismissTimerRecovered: () -> Unit = {},
     onCreateRecoveryAdaptation: (blockId: String, useMinVariant: Boolean) -> Unit = { _, _ -> },
     onPauseOrRetirePlan: (blockId: String, action: String) -> Unit = { _, _ -> },
-    onJumpToToday: () -> Unit = {}
+    onJumpToToday: () -> Unit = {},
+    onOpenFieldbookGuide: ((guideId: String, blockId: String) -> Unit)? = null
 ) {
     val todayStr = remember { DateTimeUtils.todayStr() }
     val tbSettings = appState.timeBlockingSettings ?: com.selfcarehero.nativeapp.domain.TimeBlockingSettings()
@@ -183,7 +184,8 @@ fun TimeBlockingNowSection(
         onEditBlock = onEditBlock,
         onOpenCreateModal = onOpenCreateNew,
         onOpenPastLog = onOpenUnplannedLog,
-        onOpenPlan = onOpenPlan
+        onOpenPlan = onOpenPlan,
+        onOpenFieldbookGuide = onOpenFieldbookGuide
     )
 }
 

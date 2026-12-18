@@ -414,6 +414,16 @@ object AdaptiveReminderEngine {
             }
         }
 
+        // 7. Calm Fieldbook freshness & scheduled practical guides (respects quiet hours)
+        reminders.addAll(
+            FieldbookEngine.evaluateFieldbookAdaptiveReminders(
+                state = state,
+                todayStr = today,
+                nowMinutes = currentMinutes,
+                nowEpochMs = nowEpochMs
+            )
+        )
+
         val urgencyWeight = mapOf(
             "critical" to 0,
             "urgent" to 1,

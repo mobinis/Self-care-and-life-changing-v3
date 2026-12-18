@@ -83,6 +83,7 @@ import com.selfcarehero.nativeapp.domain.CourseLesson
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.ExplorationItem
 import com.selfcarehero.nativeapp.domain.ExplorationSubtask
+import com.selfcarehero.nativeapp.domain.FieldbookEngine
 import com.selfcarehero.nativeapp.domain.GrowthScienceEngine
 import com.selfcarehero.nativeapp.domain.JournalEntityLink
 import com.selfcarehero.nativeapp.domain.JournalEntryType
@@ -239,6 +240,14 @@ fun GrowthScreen(
                                 }
                         )
                     }
+                    val activeFieldbookCount = appState.fieldbookGuides.orEmpty().count { !it.archived }
+                    CairnSelectChip(
+                        label = if (activeFieldbookCount > 0) "Fieldbook ($activeFieldbookCount)" else "Fieldbook",
+                        selected = false,
+                        onClick = { viewModel.openFieldbook() },
+                        isEmberHighlight = true,
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    )
                 }
 
                 if (showSpecialistHubs) {
@@ -888,7 +897,11 @@ private fun DomainsSkillsHubSection(
                                 }
                                 val linkedRoadmapCount = appState.roadmapGoals.count { it.linkedSkillId == kid.id }
                                 val linkedTargetsCount = appState.measurableTargets.count { it.linkedSkillId == kid.id }
-                                if (linkedRoadmapCount > 0 || linkedTargetsCount > 0) {
+                                val linkedFieldbookGuides = FieldbookEngine.findGuidesForSkill(appState, kid.id)
+                                val fieldbookEvidence = if (linkedFieldbookGuides.isNotEmpty()) {
+                                    FieldbookEngine.summarizeEvidenceForSkill(appState, kid.id)
+                                } else null
+                                if (linkedRoadmapCount > 0 || linkedTargetsCount > 0 || linkedFieldbookGuides.isNotEmpty()) {
                                     FlowRow(
                                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                                         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -911,6 +924,19 @@ private fun DomainsSkillsHubSection(
                                                 Icon(CairnIcons.Target, contentDescription = null, modifier = Modifier.size(13.dp))
                                                 Spacer(Modifier.width(4.dp))
                                                 Text("Targets ($linkedTargetsCount)", style = MaterialTheme.typography.labelSmall)
+                                            }
+                                        }
+                                        if (linkedFieldbookGuides.isNotEmpty()) {
+                                            CairnSecondaryButton(
+                                                onClick = { viewModel.openFieldbook(linkedFieldbookGuides.first().id) },
+                                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                                            ) {
+                                                Icon(CairnIcons.BookOpen, contentDescription = null, modifier = Modifier.size(13.dp))
+                                                Spacer(Modifier.width(4.dp))
+                                                val evLabel = fieldbookEvidence?.let {
+                                                    if (it.totalUses > 0) " (${it.totalUses}× used)" else ""
+                                                } ?: ""
+                                                Text("Fieldbook (${linkedFieldbookGuides.size})$evLabel", style = MaterialTheme.typography.labelSmall)
                                             }
                                         }
                                     }
@@ -1163,6 +1189,17 @@ private fun ThingsLearnedSm2HubSection(
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                     ) {
                         Text("Reflect", style = MaterialTheme.typography.labelSmall)
+                    }
+                    val cardFieldbookGuide = appState.fieldbookGuides.orEmpty().firstOrNull { !it.archived && card.id in it.linkedLearnedItemIds }
+                    if (cardFieldbookGuide != null) {
+                        CairnSecondaryButton(
+                            onClick = { viewModel.openFieldbook(cardFieldbookGuide.id) },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Icon(CairnIcons.BookOpen, contentDescription = null, modifier = Modifier.size(13.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Guide: ${cardFieldbookGuide.title.take(18)}", style = MaterialTheme.typography.labelSmall)
+                        }
                     }
                     if (confirmDeleteCardId == card.id) {
                         CairnSecondaryButton(
@@ -2316,6 +2353,39 @@ private fun LibraryBooksAndVideosHubSection(
         actionLabel = "+ Course",
         onAction = { showAddCourse = true }
     ) {
+        val activeFbCount = appState.fieldbookGuides.orEmpty().count { !it.archived }
+        val totalFbUses = appState.fieldbookGuides.orEmpty().sumOf { it.useCount }
+        CairnSunkenBox(borderColor = style.ember.copy(alpha = 0.42f)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "CAIRN FIELDBOOK · PRACTICAL KNOWLEDGE",
+                        style = CairnSectionKicker,
+                        color = style.emberText
+                    )
+                    Text(
+                        text = if (activeFbCount > 0) {
+                            "$activeFbCount guides, recipes, repairs & playbooks · $totalFbUses real-world uses"
+                        } else {
+                            "Save recipes, step guides, situation playbooks, troubleshooting & decision trees"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = style.text
+                    )
+                }
+                CairnPrimaryButton(
+                    onClick = { viewModel.openFieldbook() },
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                ) {
+                    Text("Open Fieldbook", style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
+
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },

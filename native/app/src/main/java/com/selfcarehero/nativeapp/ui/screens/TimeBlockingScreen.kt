@@ -102,6 +102,7 @@ import com.selfcarehero.nativeapp.ui.saveTimeBlock
 import com.selfcarehero.nativeapp.ui.skipTimeBlock
 import com.selfcarehero.nativeapp.ui.splitConsecutiveRange
 import com.selfcarehero.nativeapp.ui.splitTimeBlock
+import com.selfcarehero.nativeapp.ui.startFieldbookStepMode
 import com.selfcarehero.nativeapp.ui.startPersistedTimer
 import com.selfcarehero.nativeapp.ui.startPersistedTimerRest
 import com.selfcarehero.nativeapp.ui.startTimeBlock
@@ -472,7 +473,10 @@ fun TimeBlockingScreen(
                                 onPauseOrRetirePlan = { blockId, action ->
                                     viewModel.pauseOrRetireTimeBlock(blockId, action)
                                 },
-                                onJumpToToday = { selectedDate = today }
+                                onJumpToToday = { selectedDate = today },
+                                onOpenFieldbookGuide = { guideId, blockId ->
+                                    viewModel.startFieldbookStepMode(guideId, blockId)
+                                }
                             )
                         }
                     }
@@ -721,6 +725,7 @@ fun TimeBlockingScreen(
             measurableTargets = appState.measurableTargets,
             workoutTemplates = appState.workoutTemplates,
             relationshipContacts = appState.relationshipContacts,
+            fieldbookGuides = appState.fieldbookGuides.orEmpty(),
             onDismiss = { showBlockDialog = false; editingBlock = null },
             onSave = { viewModel.saveTimeBlock(it) },
             onStartBlock = { viewModel.startTimeBlock(it) },
@@ -739,6 +744,9 @@ fun TimeBlockingScreen(
                     )
                 }
                 viewModel.openFocusSession(block.id)
+            },
+            onOpenFieldbookGuide = { guideId, blockId ->
+                viewModel.startFieldbookStepMode(guideId, blockId)
             },
             onOpenCheckIn = { checkInTarget = it },
             onDeleteBlock = { removed ->

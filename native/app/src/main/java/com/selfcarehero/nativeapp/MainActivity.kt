@@ -79,6 +79,7 @@ import com.selfcarehero.nativeapp.ui.components.SanctuaryBottomBar
 import com.selfcarehero.nativeapp.ui.components.SanctuaryHeaderBar
 import com.selfcarehero.nativeapp.ui.components.UniversalQuickAddDialog
 import com.selfcarehero.nativeapp.ui.screens.AiCommandCenterScreen
+import com.selfcarehero.nativeapp.ui.screens.FieldbookWorkspaceOverlay
 import com.selfcarehero.nativeapp.ui.screens.GrowthScreen
 import com.selfcarehero.nativeapp.ui.screens.InsightsScreen
 import com.selfcarehero.nativeapp.ui.screens.PluginDetailScreen
@@ -168,6 +169,9 @@ private fun SanctuaryAppRoot(
     val showCopilot by viewModel.showCopilot.collectAsState()
     val showBackupHub by viewModel.showBackupHub.collectAsState()
     val showRewardStore by viewModel.showRewardStore.collectAsState()
+    val fieldbookOpen by viewModel.fieldbookOpen.collectAsState()
+    val activeFieldbookGuideId by viewModel.activeFieldbookGuideId.collectAsState()
+    val fieldbookStepSessionGuideId by viewModel.fieldbookStepSessionGuideId.collectAsState()
     val screenTourTargetRoute by viewModel.screenTourTargetRoute.collectAsState()
     val crashReport by viewModel.crashReport.collectAsState()
     val stateLoadError by viewModel.stateLoadError.collectAsState()
@@ -278,6 +282,9 @@ private fun SanctuaryAppRoot(
             growthHub: GrowthHub? = null,
             recordHistory: Boolean = true
         ) {
+            if (fieldbookOpen) {
+                viewModel.closeFieldbook()
+            }
             val effectiveHub = growthHub ?: if (route == SanctuaryRoute.GROWTH) selectedGrowthHub else null
             if (growthHub != null) {
                 viewModel.selectGrowthHub(growthHub)
@@ -306,6 +313,18 @@ private fun SanctuaryAppRoot(
         }
 
         fun handleBack() {
+            if (fieldbookStepSessionGuideId != null) {
+                viewModel.exitFieldbookStepMode()
+                return
+            }
+            if (activeFieldbookGuideId != null) {
+                viewModel.selectFieldbookGuide(null)
+                return
+            }
+            if (fieldbookOpen) {
+                viewModel.closeFieldbook()
+                return
+            }
             val resolution = TodayNavigationEngine.resolveBackDestination(navHistory, currentDestination)
             if (resolution.shouldExitApp || resolution.target == null) return
             navHistoryRaw = TodayNavigationEngine.serializeNavHistory(resolution.nextHistory)
@@ -317,7 +336,7 @@ private fun SanctuaryAppRoot(
             navigateTo(route = targetRoute, growthHub = targetHub, recordHistory = false)
         }
 
-        BackHandler(enabled = !backPreview.shouldExitApp) {
+        BackHandler(enabled = fieldbookOpen || !backPreview.shouldExitApp) {
             handleBack()
         }
 
@@ -608,6 +627,30 @@ private fun SanctuaryAppRoot(
                     }
                 }
 
+                if (fieldbookOpen) {
+                    ResolveScreenSanctuaryStyle(
+                        screenKey = "growth",
+                        themeSettings = appState.themePersonalization,
+                        presetOverride = prefs.stylePreset,
+                        isDarkMode = isDarkMode,
+                        tier4ThemePack = activeThemePack,
+                        tier4FontPack = activeFontPack,
+                        tier4FontScale = resolvedFontScale.toFloat(),
+                        tier4ReducedMotion = tier4ReducedMotion
+                    ) {
+                        FieldbookWorkspaceOverlay(
+                            viewModel = viewModel,
+                            onNavigate = { route ->
+                                viewModel.closeFieldbook()
+                                navigateTo(route)
+                            },
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .widthIn(max = 900.dp)
+                        )
+                    }
+                }
+
                 val effectiveToastMessage = activeRippleToast?.message ?: toastMessage
                 FloatingToastBanner(
                     message = effectiveToastMessage,
@@ -644,6 +687,7 @@ private fun SanctuaryAppRoot(
                 onOpenCopilot = { navigateTo(SanctuaryRoute.AI_HUB) },
                 onOpenBackupHub = { viewModel.setBackupHubOpen(true) },
                 onOpenRewardStore = { viewModel.setRewardStoreOpen(true) },
+                onOpenFieldbook = { viewModel.openFieldbook() },
                 quickActionPlugins = quickPlugins,
                 onOpenPluginWorkspace = { pluginId ->
                     viewModel.openPluginWorkspaceV2(pluginId)
@@ -676,9 +720,10 @@ private fun SanctuaryAppRoot(
         }
 
         if (showFocusSession) {
-            val linkedTitle = focusLinkedBlockId?.let { id ->
-                appState.timeBlocks.orEmpty().firstOrNull { it.id == id }?.title
-            } ?: "Deep Focus Sprint"
+            val linkedBlock = focusLinkedBlockId?.let { id ->
+                appState.timeBlocks.orEmpty().firstOrNull { it.id == id }
+            }
+            val linkedTitle = linkedBlock?.title ?: "Deep Focus Sprint"
             val tbSettings = appState.timeBlockingSettings
             FocusSessionModal(
                 initialTitle = linkedTitle,
@@ -701,7 +746,13 @@ private fun SanctuaryAppRoot(
                 onSwitchSmallerPersisted = { smallerMins, smallerTitle -> viewModel.switchTimerToSmallerVersion(smallerMins, smallerTitle) },
                 onLogInterruptionPersisted = { reason, pause -> viewModel.logTimerInterruption(reason, pause) },
                 onFinishPersisted = { outcome, notes -> viewModel.finishPersistedTimer(outcome, notes) },
-                onCancelPersisted = { viewModel.cancelPersistedTimer() }
+                onCancelPersisted = { viewModel.cancelPersistedTimer() },
+                onOpenFieldbookGuide = if (linkedBlock?.linkedEntityType == "fieldbook" && !linkedBlock.linkedEntityId.isNullOrBlank()) {
+                    {
+                        viewModel.closeFocusSession()
+                        viewModel.startFieldbookStepMode(linkedBlock.linkedEntityId, linkedBlock.id)
+                    }
+                } else null
             )
         }
 

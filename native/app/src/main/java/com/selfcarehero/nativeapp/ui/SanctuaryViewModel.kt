@@ -409,6 +409,18 @@ class SanctuaryViewModel(
     private val _showRewardStore = MutableStateFlow(false)
     val showRewardStore: StateFlow<Boolean> = _showRewardStore.asStateFlow()
 
+    internal val _fieldbookOpen = MutableStateFlow(savedStateHandle.get<Boolean>("fieldbookOpen") ?: false)
+    val fieldbookOpen: StateFlow<Boolean> = _fieldbookOpen.asStateFlow()
+
+    internal val _activeFieldbookGuideId = MutableStateFlow(savedStateHandle.get<String>("activeFieldbookGuideId"))
+    val activeFieldbookGuideId: StateFlow<String?> = _activeFieldbookGuideId.asStateFlow()
+
+    internal val _fieldbookStepSessionGuideId = MutableStateFlow(savedStateHandle.get<String>("fieldbookStepSessionGuideId"))
+    val fieldbookStepSessionGuideId: StateFlow<String?> = _fieldbookStepSessionGuideId.asStateFlow()
+
+    internal val _fieldbookStepSessionTimeBlockId = MutableStateFlow(savedStateHandle.get<String>("fieldbookStepSessionBlockId"))
+    val fieldbookStepSessionTimeBlockId: StateFlow<String?> = _fieldbookStepSessionTimeBlockId.asStateFlow()
+
     data class ActiveRippleToastState(
         val message: String,
         val rippleId: String,

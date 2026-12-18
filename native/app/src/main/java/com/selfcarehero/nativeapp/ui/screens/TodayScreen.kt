@@ -59,6 +59,7 @@ import com.selfcarehero.nativeapp.domain.BecomingEngine
 import com.selfcarehero.nativeapp.domain.CanonicalBlockState
 import com.selfcarehero.nativeapp.domain.CrossHubSynergyEngine
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
+import com.selfcarehero.nativeapp.domain.FieldbookEngine
 import com.selfcarehero.nativeapp.domain.FutureHorizonPlan
 import com.selfcarehero.nativeapp.domain.GamificationAndRewardEngine
 import com.selfcarehero.nativeapp.domain.JournalEntityLink
@@ -86,6 +87,7 @@ import com.selfcarehero.nativeapp.ui.finishPersistedTimer
 import com.selfcarehero.nativeapp.ui.hideBecomingOnToday
 import com.selfcarehero.nativeapp.ui.openBecomingPathway
 import com.selfcarehero.nativeapp.ui.openCreateTimeBlockAtSlot
+import com.selfcarehero.nativeapp.ui.openFieldbook
 import com.selfcarehero.nativeapp.ui.openFocusSession
 import com.selfcarehero.nativeapp.ui.openPluginRunner
 import com.selfcarehero.nativeapp.ui.openPluginWorkspaceV2
@@ -95,6 +97,7 @@ import com.selfcarehero.nativeapp.ui.recordBecomingPracticeAction
 import com.selfcarehero.nativeapp.ui.rescheduleTimeBlock
 import com.selfcarehero.nativeapp.ui.resumePersistedTimer
 import com.selfcarehero.nativeapp.ui.resumeTimeBlock
+import com.selfcarehero.nativeapp.ui.startFieldbookStepMode
 import com.selfcarehero.nativeapp.ui.startTimeBlock
 import com.selfcarehero.nativeapp.ui.swapTodayBecomingPractice
 import com.selfcarehero.nativeapp.ui.toggleCompleteTimeBlock
@@ -1457,6 +1460,19 @@ fun TodayScreen(
                                                     ) {
                                                         Text(if (isExpanded) "Hide Move" else "Move", style = MaterialTheme.typography.labelSmall)
                                                     }
+                                                    if (entry.block.linkedEntityType == "fieldbook" && !entry.block.linkedEntityId.isNullOrBlank()) {
+                                                        CairnSecondaryButton(
+                                                            onClick = {
+                                                                viewModel.startFieldbookStepMode(entry.block.linkedEntityId, entry.block.id)
+                                                            },
+                                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                                            modifier = Modifier.heightIn(min = 48.dp)
+                                                        ) {
+                                                            Icon(CairnIcons.BookOpen, contentDescription = null, modifier = Modifier.size(13.dp))
+                                                            Spacer(Modifier.width(4.dp))
+                                                            Text("Steps", style = MaterialTheme.typography.labelSmall)
+                                                        }
+                                                    }
                                                 }
 
                                                 IconButton(
@@ -1928,6 +1944,76 @@ fun TodayScreen(
                                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                                         ) {
                                             Text(act.actionLabel, style = MaterialTheme.typography.labelMedium)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 4c. Calm Fieldbook Practice & Guide Cues (never a centerpiece or streak pressure)
+        item(key = "fieldbook-today-cues") {
+            val fieldbookCues = remember(appState.fieldbookGuides, appState.timeBlocks, today) {
+                FieldbookEngine.computeTodayFieldbookCues(appState, today)
+            }
+            if (fieldbookCues.isNotEmpty()) {
+                SanctuarySectionCard(
+                    title = "FIELDBOOK GUIDES READY (${fieldbookCues.size})",
+                    actionLabel = "Fieldbook",
+                    onAction = { viewModel.openFieldbook() }
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        fieldbookCues.take(3).forEach { cue ->
+                            CairnSunkenBox(contentPadding = PaddingValues(12.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(
+                                        modifier = Modifier.weight(1f).padding(end = 10.dp),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        Text(
+                                            text = "${FieldbookEngine.shapeMeta(cue.guide.shape).label} · ${cue.reasonLabel}",
+                                            style = CairnSectionKicker.copy(fontFamily = CairnMonoFamily),
+                                            color = style.emberText
+                                        )
+                                        Text(
+                                            text = cue.guide.title,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.Medium,
+                                            color = style.text,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        if (cue.guide.whenToUse.isNotBlank()) {
+                                            Text(
+                                                text = cue.guide.whenToUse,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = style.text2,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        CairnSecondaryButton(
+                                            onClick = { viewModel.openFieldbook(cue.guide.id) },
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                                        ) {
+                                            Text("Open", style = MaterialTheme.typography.labelSmall)
+                                        }
+                                        if (FieldbookEngine.buildStepSequence(appState.fieldbookGuides.orEmpty(), cue.guide).isNotEmpty()) {
+                                            CairnPrimaryButton(
+                                                onClick = { viewModel.startFieldbookStepMode(cue.guide.id) },
+                                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                                            ) {
+                                                Text("Steps", style = MaterialTheme.typography.labelSmall)
+                                            }
                                         }
                                     }
                                 }

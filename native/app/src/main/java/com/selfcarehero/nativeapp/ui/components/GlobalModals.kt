@@ -111,6 +111,7 @@ fun QuickActionSpeedDialSheet(
     onOpenCopilot: () -> Unit,
     onOpenBackupHub: () -> Unit,
     onOpenRewardStore: () -> Unit = {},
+    onOpenFieldbook: () -> Unit = {},
     quickActionPlugins: List<InstalledPluginWorkspaceV2> = emptyList(),
     onOpenPluginWorkspace: (String) -> Unit = {}
 ) {
@@ -180,6 +181,7 @@ fun QuickActionSpeedDialSheet(
             HorizontalDivider(color = style.line, thickness = 1.dp)
 
             val gridTiles = listOf(
+                QuickActionTile("Fieldbook", "Guides, recipes, repairs & playbooks", CairnIcons.BookOpen, isEmber = true) { onOpenFieldbook() },
                 QuickActionTile("Life Atlas", "Track 120+ IRL, metrics & skills", CairnIcons.LayoutGrid, isEmber = true) { onNavigate(SanctuaryRoute.GROWTH, GrowthHub.LIFE_ATLAS) },
                 QuickActionTile("Focus Timer", "Start timed focus sprint", CairnIcons.Timer, isEmber = true) { onOpenFocusTimer() },
                 QuickActionTile("Time Block", "Plan schedule slots", CairnIcons.Clock) { onNavigate(SanctuaryRoute.TIME_BLOCK, null) },
@@ -634,7 +636,8 @@ fun FocusSessionModal(
     onSwitchSmallerPersisted: ((smallerMinutes: Int, smallerTitle: String?) -> Unit)? = null,
     onLogInterruptionPersisted: ((reason: String, pauseTimer: Boolean) -> Unit)? = null,
     onFinishPersisted: ((outcomeOverride: String?, notes: String?) -> Unit)? = null,
-    onCancelPersisted: (() -> Unit)? = null
+    onCancelPersisted: (() -> Unit)? = null,
+    onOpenFieldbookGuide: (() -> Unit)? = null
 ) {
     val style = LocalSanctuaryStyle.current
     val presets = XpAndStreakEngine.FOCUS_PRESET_CONFIGS.values.toList()
@@ -692,6 +695,17 @@ fun FocusSessionModal(
                     color = style.text,
                     modifier = Modifier.semantics { heading() }
                 )
+
+                onOpenFieldbookGuide?.let { openGuide ->
+                    CairnSecondaryButton(
+                        onClick = openGuide,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(CairnIcons.BookOpen, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.size(6.dp))
+                        Text("Open Step-by-Step Guide")
+                    }
+                }
 
                 if (activePersisted != null && onFinishPersisted != null) {
                     val snap = remember(activePersisted, nowEpochMs) {

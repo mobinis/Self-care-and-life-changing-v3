@@ -1022,7 +1022,9 @@ object SeedDataFactory {
                 DateTimeUtils.currentWeekMondayStr(clock)
             ),
             starterRewardsInitialized = true,
-            courses = CourseAndLearningProgressionEngine.starterCourses(now)
+            courses = CourseAndLearningProgressionEngine.starterCourses(now),
+            fieldbookCollections = FieldbookEngine.initialCollections(now),
+            fieldbookGuides = FieldbookEngine.initialStarterGuides(today, now)
         )
     }
 }

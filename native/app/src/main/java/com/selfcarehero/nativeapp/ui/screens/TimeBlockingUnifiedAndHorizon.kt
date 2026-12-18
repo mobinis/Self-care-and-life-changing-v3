@@ -110,7 +110,8 @@ fun UnifiedAgendaNowContent(
     onEditBlock: (TimeBlockTask) -> Unit,
     onOpenCreateModal: () -> Unit,
     onOpenPastLog: () -> Unit,
-    onOpenPlan: () -> Unit
+    onOpenPlan: () -> Unit,
+    onOpenFieldbookGuide: ((guideId: String, blockId: String) -> Unit)? = null
 ) {
     val style = LocalSanctuaryStyle.current
     val calmAmber = if (style.isDark) InkEmberDarkWarn else CairnStatusWarn
@@ -524,7 +525,8 @@ fun UnifiedAgendaNowContent(
                                 onStartFocus(row.block)
                             },
                             onMove = { moveTargetBlock = row.block },
-                            onEdit = { onEditBlock(row.block) }
+                            onEdit = { onEditBlock(row.block) },
+                            onOpenFieldbookGuide = onOpenFieldbookGuide
                         )
                     }
                 }
@@ -636,7 +638,8 @@ private fun UnifiedAgendaBlockRow(
     onToggleComplete: () -> Unit,
     onStartOrFocus: () -> Unit,
     onMove: () -> Unit,
-    onEdit: () -> Unit
+    onEdit: () -> Unit,
+    onOpenFieldbookGuide: ((guideId: String, blockId: String) -> Unit)? = null
 ) {
     val style = LocalSanctuaryStyle.current
     val rowSurface = if (row.isNow) style.surfaceRaised else style.surface
@@ -743,6 +746,38 @@ private fun UnifiedAgendaBlockRow(
                             text = "· paused",
                             style = MaterialTheme.typography.labelSmall,
                             color = calmAmber
+                        )
+                    }
+                }
+            }
+
+            if (row.block.linkedEntityType == "fieldbook" && !row.block.linkedEntityId.isNullOrBlank() && onOpenFieldbookGuide != null) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = style.emberSoft,
+                    border = BorderStroke(1.dp, style.ember.copy(alpha = 0.55f)),
+                    tonalElevation = 0.dp,
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable { onOpenFieldbookGuide(row.block.linkedEntityId, row.block.id) }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = CairnIcons.BookOpen,
+                            contentDescription = "Open step guide",
+                            tint = style.emberText,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = "Steps",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = style.emberText,
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
                 }

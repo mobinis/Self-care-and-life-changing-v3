@@ -538,7 +538,7 @@ object EntityRelationEngine {
             )
         }
 
-        return state.copy(
+        val repaired = state.copy(
             nodes = cleanNodes,
             habitStacks = cleanStacks,
             systems = cleanSystems,
@@ -550,5 +550,6 @@ object EntityRelationEngine {
             mvdEssentialTaskIds = state.mvdEssentialTaskIds?.filter { it in validNodeIds },
             lowEnergyEssentialIds = state.lowEnergyEssentialIds.filter { it in validNodeIds }
         )
+        return FieldbookEngine.repairReferentialIntegrity(repaired)
     }
 }

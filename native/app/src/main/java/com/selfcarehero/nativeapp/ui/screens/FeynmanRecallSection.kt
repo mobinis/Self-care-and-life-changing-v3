@@ -673,6 +673,18 @@ fun FeynmanRecallHubSection(
                     style = MaterialTheme.typography.labelSmall,
                     color = style.text2
                 )
+                val linkedFieldbook = appState.fieldbookGuides.orEmpty().firstOrNull { !it.archived && activeTopic.id in it.linkedFeynmanTopicIds }
+                if (linkedFieldbook != null) {
+                    Spacer(Modifier.size(4.dp))
+                    CairnSecondaryButton(
+                        onClick = { viewModel.openFieldbook(linkedFieldbook.id) },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                    ) {
+                        Icon(CairnIcons.BookOpen, contentDescription = null, modifier = Modifier.size(14.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Open Fieldbook Guide: ${linkedFieldbook.title.take(26)}", style = MaterialTheme.typography.labelSmall)
+                    }
+                }
             }
 
             val coreModes = remember {

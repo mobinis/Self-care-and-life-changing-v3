@@ -663,6 +663,25 @@ object TimeBlockingAnalytics {
                 }
             }
 
+        FieldbookEngine.activeGuides(appState)
+            .sortedByDescending { it.pinned || it.purpose == FieldbookPurposeIds.PRACTISE }
+            .take(4)
+            .forEach { guide ->
+                ideas.add(
+                    CrossAppBlockIdea(
+                        id = "idea_fb_${guide.id}",
+                        source = "fieldbook",
+                        title = "Use: ${guide.title}",
+                        subtitle = "Fieldbook · ${FieldbookEngine.shapeMeta(guide.shape).label}",
+                        suggestedCategory = if (guide.purpose == FieldbookPurposeIds.PRACTISE) "learning" else "personal",
+                        suggestedMinutes = guide.estimatedMinutes.coerceIn(5, 120),
+                        icon = "📖",
+                        linkedEntityType = "fieldbook",
+                        linkedEntityId = guide.id
+                    )
+                )
+            }
+
         return ideas
     }
 

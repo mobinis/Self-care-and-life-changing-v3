@@ -1005,6 +1005,45 @@ object CrossHubSynergyEngine {
                     triggered += "Explore: ${exp.title}"
                 }
             }
+            "fieldbook" -> {
+                val guide = current.fieldbookGuides.orEmpty().firstOrNull { it.id == entityId }
+                if (guide != null) {
+                    val useLog = FieldbookUseLog(
+                        id = "fblog_${nowMs}_${guide.id.take(8)}",
+                        guideId = guide.id,
+                        guideTitleSnapshot = guide.title,
+                        dateStr = todayStr,
+                        timestampMs = nowMs,
+                        outcome = "tried_it",
+                        whatWorked = "Practised in Time Block '${block.title}'",
+                        linkedTimeBlockId = block.id,
+                        durationMinutes = block.actualDurationMinutes.coerceAtLeast(1)
+                    )
+                    val nextDue = if (guide.reminder.mode == "interval_days") {
+                        FieldbookEngine.computeNextDueDate(guide.reminder, todayStr)
+                    } else {
+                        guide.reminder.nextDueDate
+                    }
+                    val updatedGuides = current.fieldbookGuides.orEmpty().map { g ->
+                        if (g.id == guide.id) {
+                            g.copy(
+                                useCount = g.useCount + 1,
+                                lastUsedAtMs = nowMs,
+                                lastUsedDate = todayStr,
+                                inProgressStepMode = false,
+                                reminder = g.reminder.copy(nextDueDate = nextDue)
+                            )
+                        } else g
+                    }
+                    val existingLogs = current.fieldbookUseLogs.orEmpty()
+                    val duplicateForBlock = existingLogs.any { it.linkedTimeBlockId == block.id && it.guideId == guide.id }
+                    current = current.copy(
+                        fieldbookGuides = updatedGuides,
+                        fieldbookUseLogs = if (duplicateForBlock) existingLogs else listOf(useLog) + existingLogs
+                    )
+                    triggered += "Fieldbook: ${guide.title}"
+                }
+            }
             "workout_template", "workout" -> {
                 val tpl = current.workoutTemplates.firstOrNull { it.id == entityId }
                 if (tpl != null) {

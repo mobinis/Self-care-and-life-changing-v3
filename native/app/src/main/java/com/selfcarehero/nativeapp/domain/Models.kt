@@ -1688,7 +1688,12 @@ data class AppState(
     // Cairn Becoming Studio (backward-compatible optional fields; Room stays v5)
     val becomingPathways: List<BecomingPathway>? = null,
     val becomingLogs: List<BecomingReviewEntry>? = null,
-    val becomingPreferences: BecomingPreferences? = null
+    val becomingPreferences: BecomingPreferences? = null,
+    // Cairn Fieldbook (backward-compatible optional fields; Room stays v5)
+    val fieldbookGuides: List<FieldbookGuide>? = null,
+    val fieldbookCollections: List<FieldbookCollection>? = null,
+    val fieldbookUseLogs: List<FieldbookUseLog>? = null,
+    val fieldbookPreferences: FieldbookPreferences? = null
 )
 
 @Serializable
