@@ -59,6 +59,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import com.selfcarehero.nativeapp.domain.CrossAppBlockIdea
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.HorizonPlanState
 import com.selfcarehero.nativeapp.domain.HorizonRowKind
@@ -858,7 +859,9 @@ fun HorizonPlanContent(
     onPlaceFlexibleInNextSlot: (String) -> Unit,
     onCopyDayPlan: (String, String) -> Unit,
     onOpenSplitRange: () -> Unit,
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit,
+    crossAppIdeas: List<CrossAppBlockIdea> = emptyList(),
+    onScheduleCrossAppIdea: (CrossAppBlockIdea) -> Unit = {}
 ) {
     val style = LocalSanctuaryStyle.current
     var showFindTimeSheet by rememberSaveable { mutableStateOf(false) }
@@ -1150,6 +1153,11 @@ fun HorizonPlanContent(
             },
             onAddFlexible = { title, mins ->
                 onQuickCreateFlexible(title, mins)
+            },
+            crossAppIdeas = crossAppIdeas,
+            onScheduleIdea = { idea ->
+                onScheduleCrossAppIdea(idea)
+                showFlexibleSheet = false
             }
         )
     }
@@ -1862,7 +1870,9 @@ private fun FlexibleTasksSheetDialog(
     onDismiss: () -> Unit,
     onPlaceTask: (String) -> Unit,
     onEditTask: (TimeBlockTask) -> Unit,
-    onAddFlexible: (String, Int) -> Unit
+    onAddFlexible: (String, Int) -> Unit,
+    crossAppIdeas: List<CrossAppBlockIdea> = emptyList(),
+    onScheduleIdea: (CrossAppBlockIdea) -> Unit = {}
 ) {
     val style = LocalSanctuaryStyle.current
     var draftTitle by rememberSaveable { mutableStateOf("") }
@@ -1966,8 +1976,54 @@ private fun FlexibleTasksSheetDialog(
                                 }
                                 CairnSecondaryButton(
                                     onClick = { onPlaceTask(task.id) },
-                                    modifier = Modifier.heightIn(min = 44.dp)
+                                    modifier = Modifier.heightIn(min = 48.dp)
                                 ) { Text("Place", style = MaterialTheme.typography.labelSmall) }
+                            }
+                        }
+                    }
+                }
+
+                if (crossAppIdeas.isNotEmpty()) {
+                    HorizontalDivider(color = style.line)
+                    Text(
+                        text = "BECOMING & CROSS-APP IDEAS (${crossAppIdeas.size})",
+                        style = CairnSectionKicker,
+                        color = style.emberText
+                    )
+                    crossAppIdeas.take(6).forEach { idea ->
+                        Surface(
+                            shape = RoundedCornerShape(style.controlCorner),
+                            color = style.surfaceSunken,
+                            border = BorderStroke(1.dp, if (idea.source == "becoming") style.ember.copy(alpha = 0.45f) else style.line),
+                            tonalElevation = 0.dp,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = idea.title,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = style.text,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "${idea.suggestedMinutes}m · ${idea.subtitle}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = style.text2,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                CairnPrimaryButton(
+                                    onClick = { onScheduleIdea(idea) },
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                ) { Text("Schedule", style = MaterialTheme.typography.labelSmall) }
                             }
                         }
                     }

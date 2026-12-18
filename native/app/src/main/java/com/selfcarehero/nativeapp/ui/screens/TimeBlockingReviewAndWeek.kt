@@ -62,6 +62,7 @@ import com.selfcarehero.nativeapp.domain.AppState
 import com.selfcarehero.nativeapp.domain.CalmRecoveryChoiceId
 import com.selfcarehero.nativeapp.domain.CanonicalBlockState
 import com.selfcarehero.nativeapp.domain.CategoryTag
+import com.selfcarehero.nativeapp.domain.CrossAppBlockIdea
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.DayTimeSpentOverview
 import com.selfcarehero.nativeapp.domain.DerivedBlockStateInfo
@@ -227,7 +228,9 @@ fun TimeBlockingPlanSection(
     nowMinutes: Int = DateTimeUtils.parseTimeMinutes(DateTimeUtils.nowTimeStr()),
     onJumpToNow: () -> Unit = {},
     onQuickCreateFlexible: (String, Int) -> Unit = { _, _ -> },
-    onOpenSettings: () -> Unit = {}
+    onOpenSettings: () -> Unit = {},
+    crossAppIdeas: List<CrossAppBlockIdea> = emptyList(),
+    onScheduleCrossAppIdea: (CrossAppBlockIdea) -> Unit = {}
 ) {
     val todayStr = remember { DateTimeUtils.todayStr() }
     val tomorrowStr = remember(todayStr) { DateTimeUtils.getTomorrowStr(todayStr) }
@@ -287,7 +290,9 @@ fun TimeBlockingPlanSection(
         },
         onCopyDayPlan = onCopyDayPlan,
         onOpenSplitRange = onOpenSplitRange,
-        onOpenSettings = onOpenSettings
+        onOpenSettings = onOpenSettings,
+        crossAppIdeas = crossAppIdeas,
+        onScheduleCrossAppIdea = onScheduleCrossAppIdea
     )
 }
 

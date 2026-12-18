@@ -419,11 +419,36 @@ object FeatureTestRegistryEngine {
             "FEAT_TRANSFORMATION" to {
                 val td = TransformationDomain(id = "__selftest_td", key = "sleep", name = "Sleep Depth", desiredOutcome = "8h", vision = "Restorative sleep")
                 val cyc = TransformationCycle(id = "__selftest_cyc", domainIds = listOf(td.id), startDate = today, endDate = tomorrow)
-                val restored = roundTripHook(AppState(connectedDomains = listOf(td), transformationCycles = listOf(cyc)))
-                require(restored.connectedDomains.orEmpty().size == 1 && restored.transformationCycles.orEmpty().size == 1) {
-                    "TransformationDomain or Cycle lost"
+                val bp = BecomingPathway(
+                    id = "__selftest_bp",
+                    domainKey = "sleep",
+                    domainName = "Sleep & Recovery",
+                    directionStatement = "I want to practice winding down calmly.",
+                    practices = listOf(
+                        BecomingPractice(id = "__selftest_bpr", title = "Lights dim", minimumAction = "Phone across room", standardAction = "20m reading")
+                    )
+                )
+                val blog = BecomingReviewEntry(id = "__selftest_blog", pathwayId = bp.id, practiceId = "__selftest_bpr", dateStr = today, timestampMs = nowMs)
+                val bprefs = BecomingPreferences(meaningChooserSelection = "habits")
+                val restored = roundTripHook(
+                    AppState(
+                        connectedDomains = listOf(td),
+                        transformationCycles = listOf(cyc),
+                        becomingPathways = listOf(bp),
+                        becomingLogs = listOf(blog),
+                        becomingPreferences = bprefs
+                    )
+                )
+                require(
+                    restored.connectedDomains.orEmpty().size == 1 &&
+                        restored.transformationCycles.orEmpty().size == 1 &&
+                        restored.becomingPathways.orEmpty().size == 1 &&
+                        restored.becomingLogs.orEmpty().size == 1 &&
+                        restored.becomingPreferences?.meaningChooserSelection == "habits"
+                ) {
+                    "TransformationDomain, Cycle, or Becoming data lost"
                 }
-                "TransformationDomain & TransformationCycle verified"
+                "TransformationDomain, Cycle & Becoming persistence verified"
             },
             "FEAT_PROGRESSION_LAB" to {
                 val tgt = MeasurableTarget(id = "__selftest_mt", title = "Pages Read", unit = "pages", targetValue = 100.0, currentProgress = 45.0, startDate = today)

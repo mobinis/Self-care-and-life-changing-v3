@@ -171,6 +171,9 @@ object JournalHubEngine {
         val liveLabel: String? = when (link.targetType) {
             "goal" -> state.connectedGoals.orEmpty().firstOrNull { it.id == link.targetId }?.title
             "domain" -> state.connectedDomains.orEmpty().firstOrNull { it.id == link.targetId }?.name
+            "becoming" -> state.becomingPathways.orEmpty().firstOrNull { it.id == link.targetId }?.let {
+                "${it.domainName}: ${it.directionStatement}".take(72)
+            }
             "habit" -> state.nodes.firstOrNull { it.id == link.targetId }?.n
             "book" -> state.bookResources.firstOrNull { it.id == link.targetId }?.title
             "video" -> state.videoResources.firstOrNull { it.id == link.targetId }?.title

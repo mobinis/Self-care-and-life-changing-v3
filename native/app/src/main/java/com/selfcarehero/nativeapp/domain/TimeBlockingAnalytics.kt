@@ -86,12 +86,14 @@ data class WeeklyTimeOverview(
 
 data class CrossAppBlockIdea(
     val id: String,
-    val source: String, // 'journal' | 'book' | 'video' | 'goal'
+    val source: String, // 'becoming' | 'journal' | 'book' | 'video' | 'goal'
     val title: String,
     val subtitle: String,
     val suggestedCategory: String,
     val suggestedMinutes: Int,
-    val icon: String
+    val icon: String,
+    val linkedEntityType: String? = null,
+    val linkedEntityId: String? = null
 )
 
 data class CognitiveLoadAssessment(
@@ -636,6 +638,29 @@ object TimeBlockingAnalytics {
                         icon = "📓"
                     )
                 )
+            }
+
+        appState.becomingPathways.orEmpty()
+            .filter { it.status == "active" }
+            .take(3)
+            .forEach { pathway ->
+                val pr = pathway.practices.firstOrNull { !it.isArchived }
+                if (pr != null) {
+                    val hint = pr.minimumAction.ifBlank { pr.standardAction }.ifBlank { pathway.directionStatement }
+                    ideas.add(
+                        CrossAppBlockIdea(
+                            id = "idea_bec_${pathway.id}_${pr.id}",
+                            source = "becoming",
+                            title = "${pathway.domainName}: ${pr.title}",
+                            subtitle = "Becoming • ${hint.take(48)}",
+                            suggestedCategory = "learning",
+                            suggestedMinutes = pr.durationMinutes.coerceIn(5, 60),
+                            icon = pathway.icon.ifBlank { "sparkles" },
+                            linkedEntityType = "becoming",
+                            linkedEntityId = pathway.id
+                        )
+                    )
+                }
             }
 
         return ideas

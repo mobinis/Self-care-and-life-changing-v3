@@ -913,6 +913,14 @@ object WholeAppControlRegistry {
                 state.lifeAtlasItems.orEmpty().filter { it.title.lowercase(Locale.US).contains(q) }.take(6).forEach {
                     hits += "lifeAtlas[${it.id}]: ${it.title}"
                 }
+                state.becomingPathways.orEmpty().filter { p ->
+                    p.domainName.lowercase(Locale.US).contains(q) ||
+                        p.directionStatement.lowercase(Locale.US).contains(q) ||
+                        p.valuesWhy.lowercase(Locale.US).contains(q) ||
+                        p.practices.any { pr -> !pr.isArchived && pr.title.lowercase(Locale.US).contains(q) }
+                }.take(6).forEach { p ->
+                    hits += "becoming[${p.id}]: ${p.domainName} (${p.status})"
+                }
                 val payload = buildJsonObject {
                     put("query", q)
                     put("hitCount", hits.size)

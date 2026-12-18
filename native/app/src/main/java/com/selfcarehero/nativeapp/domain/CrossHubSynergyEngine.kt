@@ -1042,6 +1042,29 @@ object CrossHubSynergyEngine {
                     triggered += "System: ${sys.name}"
                 }
             }
+            "becoming", "becoming_practice" -> {
+                val matchedPathway = current.becomingPathways.orEmpty().firstOrNull { p ->
+                    p.id == entityId || p.practices.any { it.id == entityId }
+                }
+                if (matchedPathway != null) {
+                    val practiceId = matchedPathway.practices.firstOrNull { it.id == entityId }?.id
+                        ?: matchedPathway.practices.firstOrNull { !it.isArchived }?.id
+                    val res = BecomingEngine.applyPracticeAction(
+                        state = current,
+                        pathwayId = matchedPathway.id,
+                        practiceId = practiceId,
+                        actionType = "done",
+                        sizeUsed = block.activeScopeVariant ?: "standard",
+                        note = "Completed scheduled block: ${block.title}",
+                        todayStr = todayStr,
+                        nowMs = nowMs
+                    )
+                    if (res != null) {
+                        current = res.nextState
+                        triggered += "Becoming: ${matchedPathway.domainName}"
+                    }
+                }
+            }
             "reading", "book" -> {
                 val book = current.bookResources.firstOrNull { it.id == entityId }
                 if (book != null) {

@@ -130,6 +130,7 @@ object EntityRelationEngine {
             roadmapGoals = nextRoadmapGoals,
             measurableTargets = nextTargets,
             courses = nextCourses,
+            becomingPathways = BecomingEngine.pruneMissingLinksFromPathways(state, removedHabitIds = removedIds),
             activeMomentumHabitId = state.activeMomentumHabitId?.takeUnless { it in removedIds }
         )
     }
@@ -163,6 +164,7 @@ object EntityRelationEngine {
             connectedTimeBlocks = nextConnectedBlocks,
             connectedTasks = nextConnectedTasks,
             systems = nextSystems,
+            becomingPathways = BecomingEngine.pruneMissingLinksFromPathways(state, removedTimeBlockId = blockId),
             activeTimeBlockTimer = nextTimer
         )
     }
@@ -216,7 +218,8 @@ object EntityRelationEngine {
             explorationItems = nextExplorations,
             systems = nextSystems,
             connectedTimeBlocks = nextConnectedBlocks,
-            courses = nextCourses
+            courses = nextCourses,
+            becomingPathways = BecomingEngine.pruneMissingLinksFromPathways(state, removedGoalId = goalId)
         )
     }
 
@@ -259,7 +262,8 @@ object EntityRelationEngine {
             systems = nextSystems,
             measurableTargets = nextTargets,
             connectedTimeBlocks = nextConnectedBlocks,
-            courses = nextCourses
+            courses = nextCourses,
+            becomingPathways = BecomingEngine.pruneMissingLinksFromPathways(state, removedRoadmapId = goalId)
         )
     }
 
@@ -282,7 +286,8 @@ object EntityRelationEngine {
     fun deleteLearnedItemAndCascade(state: AppState, itemId: String): AppState {
         if (itemId.isBlank()) return state
         return state.copy(
-            learnedItems = state.learnedItems.orEmpty().filterNot { it.id == itemId }
+            learnedItems = state.learnedItems.orEmpty().filterNot { it.id == itemId },
+            becomingPathways = BecomingEngine.pruneMissingLinksFromPathways(state, removedLearnedId = itemId)
         )
     }
 
@@ -317,7 +322,8 @@ object EntityRelationEngine {
         if (bookId.isBlank()) return state
         return state.copy(
             bookResources = state.bookResources.filterNot { it.id == bookId },
-            readingSessions = state.readingSessions.filterNot { it.bookId == bookId }
+            readingSessions = state.readingSessions.filterNot { it.bookId == bookId },
+            becomingPathways = BecomingEngine.pruneMissingLinksFromPathways(state, removedBookId = bookId)
         )
     }
 
@@ -345,7 +351,8 @@ object EntityRelationEngine {
             courses = nextCourses,
             courseSessions = nextSessions,
             timeBlocks = nextTimeBlocks,
-            connectedTimeBlocks = nextConnectedBlocks
+            connectedTimeBlocks = nextConnectedBlocks,
+            becomingPathways = BecomingEngine.pruneMissingLinksFromPathways(state, removedCourseId = courseId)
         )
     }
 
@@ -510,6 +517,27 @@ object EntityRelationEngine {
             }
         }
 
+        val cleanCourseIds = cleanCourses.orEmpty().map { it.id }.toSet()
+        val validBookIds = state.bookResources.map { it.id }.toSet()
+        val validVideoIds = state.videoResources.map { it.id }.toSet()
+        val validLearnedIds = state.learnedItems.orEmpty().map { it.id }.toSet()
+        val validReminderIds = state.rm.map { it.id }.toSet()
+        val validTaskIds = cleanTasks.orEmpty().map { it.id }.toSet()
+        val cleanBecomingPathways = state.becomingPathways?.map { p ->
+            p.copy(
+                linkedGoalIds = p.linkedGoalIds.filter { it in connectedGoalIds },
+                linkedRoadmapGoalIds = p.linkedRoadmapGoalIds.filter { it in roadmapGoalIds },
+                linkedHabitIds = p.linkedHabitIds.filter { it in validNodeIds },
+                linkedTimeBlockIds = p.linkedTimeBlockIds.filter { it in blockIds },
+                linkedTaskIds = p.linkedTaskIds.filter { it in validTaskIds },
+                linkedCourseIds = p.linkedCourseIds.filter { it in cleanCourseIds },
+                linkedBookIds = p.linkedBookIds.filter { it in validBookIds },
+                linkedVideoIds = p.linkedVideoIds.filter { it in validVideoIds },
+                linkedLearnedIds = p.linkedLearnedIds.filter { it in validLearnedIds },
+                linkedReminderIds = p.linkedReminderIds.filter { it in validReminderIds }
+            )
+        }
+
         return state.copy(
             nodes = cleanNodes,
             habitStacks = cleanStacks,
@@ -518,6 +546,7 @@ object EntityRelationEngine {
             timeBlocks = cleanTimeBlocks,
             connectedTimeBlocks = cleanConnectedBlocks,
             courses = cleanCourses,
+            becomingPathways = cleanBecomingPathways,
             mvdEssentialTaskIds = state.mvdEssentialTaskIds?.filter { it in validNodeIds },
             lowEnergyEssentialIds = state.lowEnergyEssentialIds.filter { it in validNodeIds }
         )

@@ -352,6 +352,9 @@ fun ReflectScreen(
                         val focusVirtue = VirtueEngine.getWeeklyFocusVirtue(today).virtue
                         buildList {
                             add(JournalEntityLink("virtue", focusVirtue.key, "Virtue: ${focusVirtue.name}"))
+                            appState.becomingPathways.orEmpty().filter { it.status == "active" }.forEach { bp ->
+                                add(JournalEntityLink("becoming", bp.id, "Becoming: ${bp.domainName}"))
+                            }
                             appState.courses.orEmpty().forEach {
                                 add(JournalEntityLink("course", it.id, "Course: ${it.title}"))
                             }
@@ -565,12 +568,12 @@ fun ReflectScreen(
                         )
 
                         if (linkCandidates.isNotEmpty()) {
-                            Text("LINK TO SYSTEM / BOOK / GOAL", style = CairnSectionKicker, color = style.text2)
+                            Text("LINK TO BECOMING / SYSTEM / BOOK / GOAL", style = CairnSectionKicker, color = style.text2)
                             FlowRow(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                linkCandidates.take(12).forEach { cand ->
+                                linkCandidates.take(15).forEach { cand ->
                                     val isLinked = selectedLinks.any { it.targetType == cand.targetType && it.targetId == cand.targetId }
                                     CairnSelectChip(
                                         label = cand.labelSnapshot,
@@ -584,6 +587,28 @@ fun ReflectScreen(
                                         },
                                         isEmberHighlight = true
                                     )
+                                }
+                            }
+                        }
+
+                        if (selectedLinks.any { it.targetType == "becoming" }) {
+                            CairnSunkenBox(borderColor = style.ember.copy(alpha = 0.4f)) {
+                                Text("PRIVATE BECOMING PROMPTS (STAYS PRIVATE IN REFLECT)", style = CairnSectionKicker, color = style.emberText)
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    listOf(
+                                        "Context & cue" to "Context & cue: ",
+                                        "Small action taken" to "Action I took: ",
+                                        "What I noticed" to "What felt lighter or harder: "
+                                    ).forEach { (chipLabel, prefix) ->
+                                        CairnSecondaryButton(
+                                            onClick = {
+                                                val nextText = if (entryText.isBlank()) prefix else "$entryText\n$prefix"
+                                                setBodyText(nextText)
+                                            },
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                            modifier = Modifier.heightIn(min = 48.dp)
+                                        ) { Text("+ $chipLabel", style = MaterialTheme.typography.labelSmall) }
+                                    }
                                 }
                             }
                         }
@@ -799,6 +824,10 @@ fun ReflectScreen(
                                                                 }
                                                                 "domain" -> {
                                                                     viewModel.selectGrowthHub(GrowthHub.STUDIO)
+                                                                    onNavigate(SanctuaryRoute.GROWTH)
+                                                                }
+                                                                "becoming" -> {
+                                                                    viewModel.openBecomingPathway(lnk.targetId)
                                                                     onNavigate(SanctuaryRoute.GROWTH)
                                                                 }
                                                                 "habit" -> {

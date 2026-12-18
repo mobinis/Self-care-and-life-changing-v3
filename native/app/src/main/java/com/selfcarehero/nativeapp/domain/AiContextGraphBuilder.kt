@@ -104,6 +104,7 @@ data class AiContextScope(
     val includeRecallAndLearning: Boolean = true,
     val includeLifeAtlasAndBody: Boolean = false,
     val includeUrgesAndMood: Boolean = false,
+    val includeBecoming: Boolean = false,
     val selectedJournalEntryIds: List<String> = emptyList(),
     val customRedactions: List<String> = emptyList(),
     val excludedSectionIds: List<String> = emptyList(),
@@ -344,6 +345,13 @@ object AiContextGraphBuilder {
             }.trim()
             val prio = if (cleanRoute in setOf("insights", "urge", "reflect")) 92 else 45
             addCandidate("urges_mood", "Insights, Mood & Urges", prio, moodText)
+        }
+
+        // 7b. Becoming Pathways (Opt-In, Private Journals Strictly Excluded)
+        if (scope.includeBecoming) {
+            val becText = BecomingEngine.buildAiHandoffSummary(state, includePrivateJournals = false)
+            val prio = if (cleanRoute == "growth" && growthHubId == "studio") 95 else 62
+            addCandidate("becoming_pathways", "Becoming Pathways (No Private Journals)", prio, becText)
         }
 
         // 8. Explicitly selected Journal excerpts (max 3)

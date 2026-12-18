@@ -468,7 +468,11 @@ private fun SanctuaryAppRoot(
                         UrgeSurfingScreen(
                             viewModel = viewModel,
                             onOpenBreathPacer = { viewModel.setBreathPacerOpen(true) },
-                            onBack = { handleBack() }
+                            onBack = { handleBack() },
+                            onNavigateToBecoming = {
+                                viewModel.selectGrowthHub(GrowthHub.STUDIO)
+                                navigateTo(SanctuaryRoute.GROWTH)
+                            }
                         )
                     }
                     composable(SanctuaryRoute.TIME_BLOCK.route) {
@@ -530,7 +534,13 @@ private fun SanctuaryAppRoot(
                         }
                     }
                     composable(SanctuaryRoute.REMINDERS.route) {
-                        RemindersScreen(viewModel = viewModel)
+                        RemindersScreen(
+                            viewModel = viewModel,
+                            onOpenBecomingStudio = { pathwayId ->
+                                viewModel.openBecomingPathway(pathwayId)
+                                navigateTo(SanctuaryRoute.GROWTH)
+                            }
+                        )
                     }
                     composable(SanctuaryRoute.SETTINGS.route) {
                         ResolveScreenSanctuaryStyle(

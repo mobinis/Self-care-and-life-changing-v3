@@ -334,6 +334,11 @@ class SanctuaryViewModel(
     )
     val selectedLabTab: StateFlow<String> = _selectedLabTab.asStateFlow()
 
+    private val _selectedBecomingPathwayId = MutableStateFlow(
+        savedStateHandle.get<String>("becomingPathwayId")
+    )
+    val selectedBecomingPathwayId: StateFlow<String?> = _selectedBecomingPathwayId.asStateFlow()
+
     private val _isUnlocked = MutableStateFlow(savedStateHandle.get<Boolean>("isUnlocked") ?: false)
     val isUnlocked: StateFlow<Boolean> = _isUnlocked.asStateFlow()
 
@@ -829,6 +834,16 @@ class SanctuaryViewModel(
     fun openProgressionLabTab(tabId: String) {
         selectLabTab(tabId)
         selectGrowthHub(GrowthHub.LAB)
+    }
+
+    fun selectBecomingPathway(pathwayId: String?) {
+        _selectedBecomingPathwayId.value = pathwayId
+        savedStateHandle["becomingPathwayId"] = pathwayId
+    }
+
+    fun openBecomingPathway(pathwayId: String) {
+        selectBecomingPathway(pathwayId)
+        selectGrowthHub(GrowthHub.STUDIO)
     }
 
     fun markUnlocked() {

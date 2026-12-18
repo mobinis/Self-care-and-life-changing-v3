@@ -228,6 +228,11 @@ fun ManualAiHandoffContent(
                         selected = sel.includeInstalledPluginSchemas,
                         onClick = { onUpdateContextSelection(sel.copy(includeInstalledPluginSchemas = !sel.includeInstalledPluginSchemas)) }
                     )
+                    CairnSelectChip(
+                        label = "Becoming (No Journals)",
+                        selected = sel.includeBecoming,
+                        onClick = { onUpdateContextSelection(sel.copy(includeBecoming = !sel.includeBecoming)) }
+                    )
                 }
 
                 // Explicit private journal opt-in picker (excluded by default)

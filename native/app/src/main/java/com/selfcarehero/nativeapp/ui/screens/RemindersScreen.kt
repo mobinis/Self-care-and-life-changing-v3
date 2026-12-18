@@ -83,6 +83,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun RemindersScreen(
     viewModel: SanctuaryViewModel,
+    onOpenBecomingStudio: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val style = LocalSanctuaryStyle.current
@@ -436,7 +437,9 @@ fun RemindersScreen(
                                                 color = if (isActive) style.text else style.text2
                                             )
                                         }
+                                        val isBecomingCue = rm.id.startsWith("rm_bec_")
                                         val sourceTag = when {
+                                            isBecomingCue -> "Becoming · Gentle · "
                                             rm.id.startsWith("rm_rg_") -> "Roadmap · "
                                             rm.id.startsWith("rm_tgt_") -> "Target · "
                                             rm.id.startsWith("rm_sched_") -> "Scheduled · "
@@ -476,17 +479,31 @@ fun RemindersScreen(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(
-                                        text = "Delivery: ${if (isHardAlert) "Full-Screen Hard Alarm" else "Standard Notification"}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = style.text2
-                                    )
-                                    CairnSelectChip(
-                                        label = if (isHardAlert) "Hard Alarm On" else "Standard",
-                                        selected = isHardAlert,
-                                        onClick = { viewModel.toggleQuickAlertDeliveryMode(rm.id, !isHardAlert) },
-                                        isEmberHighlight = true
-                                    )
+                                    if (rm.id.startsWith("rm_bec_")) {
+                                        Text(
+                                            text = "Gentle Becoming cue (never escalates to hard alarm)",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = style.text2,
+                                            modifier = Modifier.weight(1f).padding(end = 8.dp)
+                                        )
+                                        CairnSelectChip(
+                                            label = "Open Studio",
+                                            selected = false,
+                                            onClick = { onOpenBecomingStudio(rm.id.removePrefix("rm_bec_")) }
+                                        )
+                                    } else {
+                                        Text(
+                                            text = "Delivery: ${if (isHardAlert) "Full-Screen Hard Alarm" else "Standard Notification"}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = style.text2
+                                        )
+                                        CairnSelectChip(
+                                            label = if (isHardAlert) "Hard Alarm On" else "Standard",
+                                            selected = isHardAlert,
+                                            onClick = { viewModel.toggleQuickAlertDeliveryMode(rm.id, !isHardAlert) },
+                                            isEmberHighlight = true
+                                        )
+                                    }
                                 }
                             }
                         }

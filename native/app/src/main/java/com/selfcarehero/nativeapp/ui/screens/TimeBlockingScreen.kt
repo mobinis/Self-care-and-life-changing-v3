@@ -280,7 +280,13 @@ fun TimeBlockingScreen(
     val cognitiveLoad = remember(timelineTasks, selectedDate) {
         TimeBlockingAnalytics.evaluateCognitiveLoad(tasks = timelineTasks, dateStr = selectedDate)
     }
-    val crossAppIdeas = remember(appState.roadmapGoals, appState.bookResources, appState.videoResources, appState.jr) {
+    val crossAppIdeas = remember(
+        appState.roadmapGoals,
+        appState.bookResources,
+        appState.videoResources,
+        appState.jr,
+        appState.becomingPathways
+    ) {
         TimeBlockingAnalytics.collectCrossAppBlockIdeas(appState)
     }
 
@@ -557,7 +563,23 @@ fun TimeBlockingScreen(
                                         currentMinutes
                                     )
                                 },
-                                onOpenSettings = { showScheduleSettings = true }
+                                onOpenSettings = { showScheduleSettings = true },
+                                crossAppIdeas = crossAppIdeas,
+                                onScheduleCrossAppIdea = { idea ->
+                                    viewModel.quickCreateTimeBlock(
+                                        com.selfcarehero.nativeapp.domain.QuickCreateBlockInput(
+                                            title = idea.title,
+                                            date = selectedDate,
+                                            durationMinutes = idea.suggestedMinutes,
+                                            category = idea.suggestedCategory,
+                                            placement = com.selfcarehero.nativeapp.domain.QuickPlacement.NEXT_FREE,
+                                            notes = idea.subtitle,
+                                            linkedEntityType = idea.linkedEntityType,
+                                            linkedEntityId = idea.linkedEntityId
+                                        ),
+                                        currentMinutes
+                                    )
+                                }
                             )
                         }
                     }

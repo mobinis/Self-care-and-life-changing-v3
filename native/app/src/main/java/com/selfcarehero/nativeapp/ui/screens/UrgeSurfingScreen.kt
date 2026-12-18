@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -49,6 +50,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.selfcarehero.nativeapp.domain.AnalyticsAndReviewEngine
+import com.selfcarehero.nativeapp.domain.BecomingEngine
+import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
 import com.selfcarehero.nativeapp.ui.components.CairnIcons
 import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
@@ -57,6 +60,9 @@ import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
 import com.selfcarehero.nativeapp.ui.components.CairnSlider
 import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
 import com.selfcarehero.nativeapp.ui.components.PinLockGateScreen
+import com.selfcarehero.nativeapp.ui.dismissPostUrgeBecomingPrompt
+import com.selfcarehero.nativeapp.ui.openBecomingPathway
+import com.selfcarehero.nativeapp.ui.recordBecomingPracticeAction
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
 import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
@@ -72,6 +78,7 @@ fun UrgeSurfingScreen(
     viewModel: SanctuaryViewModel,
     onOpenBreathPacer: () -> Unit,
     onBack: () -> Unit,
+    onNavigateToBecoming: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val style = LocalSanctuaryStyle.current
@@ -419,6 +426,63 @@ fun UrgeSurfingScreen(
                             fontFamily = CairnMonoFamily,
                             color = style.text
                         )
+                    }
+                }
+            }
+        }
+
+        // 5. Optional Calm Becoming Grounding Step After Urge Wave
+        item(key = "urge_becoming_followup") {
+            val todayIso = remember { DateTimeUtils.todayStr() }
+            val postUrge = remember(appState, todayIso) {
+                BecomingEngine.pickPostUrgeFollowUpCandidate(appState, todayIso)
+            }
+            if (postUrge != null) {
+                SanctuarySectionCard(title = "OPTIONAL BECOMING STEP AFTER WAVE") {
+                    Text(
+                        text = "Rest first if depleted. If you want a small steadying choice after '${postUrge.triggerText}':",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = style.text2
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        val pw = postUrge.suggestedPathway
+                        val minPr = pw?.practices?.firstOrNull { !it.isArchived }
+                        if (pw != null && minPr != null) {
+                            CairnPrimaryButton(
+                                onClick = {
+                                    viewModel.recordBecomingPracticeAction(
+                                        pathwayId = pw.id,
+                                        practiceId = minPr.id,
+                                        actionType = "adapted",
+                                        sizeUsed = "minimum",
+                                        entryKind = "urge_followup",
+                                        note = "Calm grounding after ${postUrge.triggerText}"
+                                    )
+                                },
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Text("Log Minimum (${minPr.title})", style = MaterialTheme.typography.labelMedium)
+                            }
+                            CairnSecondaryButton(
+                                onClick = {
+                                    viewModel.openBecomingPathway(pw.id)
+                                    onNavigateToBecoming()
+                                },
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) { Text("Open Studio", style = MaterialTheme.typography.labelMedium) }
+                        } else {
+                            CairnSecondaryButton(
+                                onClick = onNavigateToBecoming,
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) { Text("Explore Becoming", style = MaterialTheme.typography.labelMedium) }
+                        }
+                        CairnSecondaryButton(
+                            onClick = { viewModel.dismissPostUrgeBecomingPrompt() },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) { Text("Not now", style = MaterialTheme.typography.labelMedium) }
                     }
                 }
             }

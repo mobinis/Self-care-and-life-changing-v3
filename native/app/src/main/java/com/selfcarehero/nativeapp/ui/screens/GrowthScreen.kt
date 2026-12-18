@@ -1339,11 +1339,18 @@ private fun TransformationStudioHubSection(
         }
     }
 
-    SanctuarySectionCard(
-        title = "TRANSFORMATION STUDIO (14 DOMAINS)",
-        actionLabel = "+ Start Cycle",
-        onAction = { showCycleDialog = true }
-    ) {
+    Column(verticalArrangement = Arrangement.spacedBy(style.listSpacing)) {
+        BecomingStudioSection(
+            appState = appState,
+            viewModel = viewModel,
+            onNavigate = onNavigate
+        )
+
+        SanctuarySectionCard(
+            title = "TRANSFORMATION STUDIO (14 DOMAINS)",
+            actionLabel = "+ Start Cycle",
+            onAction = { showCycleDialog = true }
+        ) {
         // 1. Active Cycle Command Card
         if (activeCycles.isEmpty()) {
             CairnSunkenBox(borderColor = style.lineStrong) {
@@ -1902,8 +1909,25 @@ private fun TransformationStudioHubSection(
                         onClick = { viewModel.selectGrowthHub(GrowthHub.LAB) },
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                     ) { Text("Track Target", style = MaterialTheme.typography.labelSmall) }
+                    val matchingBecoming = remember(appState.becomingPathways, domain.key, domain.name) {
+                        appState.becomingPathways.orEmpty().firstOrNull { p ->
+                            p.domainKey.equals(domain.key, ignoreCase = true) ||
+                                p.domainName.equals(domain.name, ignoreCase = true)
+                        }
+                    }
+                    CairnSecondaryButton(
+                        onClick = { viewModel.convertTransformationDomainToBecoming(domain) },
+                        isActive = matchingBecoming != null,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            if (matchingBecoming != null) "Open Becoming" else "→ Becoming",
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    }
                 }
             }
+        }
         }
     }
 
@@ -2694,6 +2718,28 @@ private fun LibraryBooksAndVideosHubSection(
                         ) {
                             Text("Write Private Note", style = MaterialTheme.typography.labelSmall)
                         }
+                        val activeBecomingPathway = appState.becomingPathways.orEmpty().firstOrNull { it.status == "active" }
+                        if (activeBecomingPathway != null) {
+                            val alreadyLinkedCourse = course.id in activeBecomingPathway.linkedCourseIds
+                            CairnSecondaryButton(
+                                onClick = {
+                                    viewModel.linkLearningResourceToBecoming(
+                                        pathwayId = activeBecomingPathway.id,
+                                        resourceType = "course",
+                                        resourceId = course.id,
+                                        resourceTitle = course.title,
+                                        suggestedPracticeTitle = if (alreadyLinkedCourse) "" else "Apply ${course.title}"
+                                    )
+                                },
+                                isActive = alreadyLinkedCourse,
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                            ) {
+                                Text(
+                                    if (alreadyLinkedCourse) "Linked to Becoming ✓" else "→ Becoming",
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                            }
+                        }
                         IconButton(
                             onClick = { viewModel.toggleCourseFavorite(course.id) },
                             modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
@@ -2995,6 +3041,28 @@ private fun LibraryBooksAndVideosHubSection(
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                         ) {
                             Text("Write Private Note", style = MaterialTheme.typography.labelSmall)
+                        }
+                        val activeBecomingForBook = appState.becomingPathways.orEmpty().firstOrNull { it.status == "active" }
+                        if (activeBecomingForBook != null) {
+                            val alreadyLinkedBook = book.id in activeBecomingForBook.linkedBookIds
+                            CairnSecondaryButton(
+                                onClick = {
+                                    viewModel.linkLearningResourceToBecoming(
+                                        pathwayId = activeBecomingForBook.id,
+                                        resourceType = "book",
+                                        resourceId = book.id,
+                                        resourceTitle = book.title,
+                                        suggestedPracticeTitle = if (alreadyLinkedBook) "" else "Practice from ${book.title}"
+                                    )
+                                },
+                                isActive = alreadyLinkedBook,
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                            ) {
+                                Text(
+                                    if (alreadyLinkedBook) "Linked to Becoming ✓" else "→ Becoming",
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                            }
                         }
                         if (!isSample) {
                             if (confirmDeleteBookId == book.id) {

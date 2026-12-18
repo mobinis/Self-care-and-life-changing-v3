@@ -55,11 +55,14 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.selfcarehero.nativeapp.domain.BecomingEngine
 import com.selfcarehero.nativeapp.domain.CanonicalBlockState
 import com.selfcarehero.nativeapp.domain.CrossHubSynergyEngine
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.FutureHorizonPlan
 import com.selfcarehero.nativeapp.domain.GamificationAndRewardEngine
+import com.selfcarehero.nativeapp.domain.JournalEntityLink
+import com.selfcarehero.nativeapp.domain.JournalEntryType
 import com.selfcarehero.nativeapp.domain.LifeAtlasEngine
 import com.selfcarehero.nativeapp.domain.NodeItem
 import com.selfcarehero.nativeapp.domain.RescheduleTarget
@@ -78,17 +81,22 @@ import com.selfcarehero.nativeapp.plugins.PluginSlotId
 import com.selfcarehero.nativeapp.ui.GrowthHub
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
+import com.selfcarehero.nativeapp.ui.dismissPostUrgeBecomingPrompt
 import com.selfcarehero.nativeapp.ui.finishPersistedTimer
+import com.selfcarehero.nativeapp.ui.hideBecomingOnToday
+import com.selfcarehero.nativeapp.ui.openBecomingPathway
 import com.selfcarehero.nativeapp.ui.openCreateTimeBlockAtSlot
 import com.selfcarehero.nativeapp.ui.openFocusSession
 import com.selfcarehero.nativeapp.ui.openPluginRunner
 import com.selfcarehero.nativeapp.ui.openPluginWorkspaceV2
 import com.selfcarehero.nativeapp.ui.pausePersistedTimer
 import com.selfcarehero.nativeapp.ui.pauseTimeBlock
+import com.selfcarehero.nativeapp.ui.recordBecomingPracticeAction
 import com.selfcarehero.nativeapp.ui.rescheduleTimeBlock
 import com.selfcarehero.nativeapp.ui.resumePersistedTimer
 import com.selfcarehero.nativeapp.ui.resumeTimeBlock
 import com.selfcarehero.nativeapp.ui.startTimeBlock
+import com.selfcarehero.nativeapp.ui.swapTodayBecomingPractice
 import com.selfcarehero.nativeapp.ui.toggleCompleteTimeBlock
 import com.selfcarehero.nativeapp.ui.components.BoundFederatedPluginSearchSection
 import com.selfcarehero.nativeapp.ui.components.BoundIsolatedHostSlotSection
@@ -571,6 +579,280 @@ fun TodayScreen(
                 onLogFriction = { id, name -> frictionTarget = Triple(id, name, null) },
                 onOpenTimeBlocking = { onNavigate(SanctuaryRoute.TIME_BLOCK) }
             )
+        }
+
+        // 3b. Optional Single Becoming Practice Today Card (max 1 item, hideable, snoozable, swappable, Low-Energy aware)
+        item(key = "today-becoming-practice") {
+            val becomingCandidate = remember(appState, today) {
+                BecomingEngine.pickTodayPracticeCandidate(appState, today)
+            }
+            if (becomingCandidate != null) {
+                val p = becomingCandidate.pathway
+                val pr = becomingCandidate.practice
+                var chosenSize by remember(p.id, pr.id, becomingCandidate.recommendedSize) {
+                    mutableStateOf(becomingCandidate.recommendedSize)
+                }
+                val displayedAction = when (chosenSize) {
+                    "minimum" -> pr.minimumAction.ifBlank { becomingCandidate.recommendedActionText }
+                    "plan_b" -> pr.planBAction.ifBlank { pr.minimumAction.ifBlank { becomingCandidate.recommendedActionText } }
+                    else -> pr.standardAction.ifBlank { becomingCandidate.recommendedActionText }
+                }
+                CairnCard(borderColor = style.lineStrong) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        FlowRow(
+                            modifier = Modifier.weight(1f).padding(end = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = "BECOMING · ${p.domainName.uppercase()}",
+                                style = CairnSectionKicker,
+                                color = style.emberText
+                            )
+                            if (becomingCandidate.isLowEnergyAdjusted) {
+                                CairnTagBadge(text = "Low-Energy -> Minimum", isEmber = false)
+                            }
+                            becomingCandidate.loggedTodayOutcome?.let { logged ->
+                                CairnTagBadge(
+                                    text = when (logged) {
+                                        "done" -> "Practiced"
+                                        "adapted" -> "Adapted"
+                                        else -> "Not today"
+                                    },
+                                    isEmber = logged != "not_today"
+                                )
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            if (becomingCandidate.alternativeCount > 0) {
+                                CairnSecondaryButton(
+                                    onClick = { viewModel.swapTodayBecomingPractice() },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                ) { Text("Swap", style = MaterialTheme.typography.labelSmall) }
+                            }
+                            CairnSecondaryButton(
+                                onClick = { viewModel.hideBecomingOnToday(hideCompletely = false) },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) { Text("Snooze", style = MaterialTheme.typography.labelSmall) }
+                            CairnSecondaryButton(
+                                onClick = { viewModel.hideBecomingOnToday(hideCompletely = true) },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) { Text("Hide", style = MaterialTheme.typography.labelSmall) }
+                        }
+                    }
+
+                    Text(
+                        text = p.directionStatement,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = style.text2,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (p.boundaryNote.isNotBlank()) {
+                        Text(
+                            text = "Boundary: ${p.boundaryNote}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = style.emberText,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    // Mode/Size selector right on Today card
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        CairnSelectChip(
+                            label = "Standard",
+                            selected = chosenSize == "standard",
+                            onClick = { chosenSize = "standard" },
+                            isEmberHighlight = true
+                        )
+                        CairnSelectChip(
+                            label = "Minimum",
+                            selected = chosenSize == "minimum",
+                            onClick = { chosenSize = "minimum" },
+                            isEmberHighlight = true
+                        )
+                        if (pr.planBAction.isNotBlank()) {
+                            CairnSelectChip(
+                                label = "Plan B",
+                                selected = chosenSize == "plan_b",
+                                onClick = { chosenSize = "plan_b" },
+                                isEmberHighlight = true
+                            )
+                        }
+                    }
+
+                    CairnSunkenBox(borderColor = style.line) {
+                        Text(
+                            text = pr.title,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = style.text
+                        )
+                        Text(
+                            text = displayedAction,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = style.text
+                        )
+                        if (pr.cueText.isNotBlank()) {
+                            Text(
+                                text = "Cue: ${pr.cueText}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = style.emberText
+                            )
+                        }
+                    }
+
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        CairnPrimaryButton(
+                            onClick = {
+                                viewModel.recordBecomingPracticeAction(
+                                    pathwayId = p.id,
+                                    practiceId = pr.id,
+                                    actionType = if (chosenSize == "standard") "done" else "adapted",
+                                    sizeUsed = chosenSize
+                                )
+                            },
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) { Text("Done", style = MaterialTheme.typography.labelSmall) }
+                        CairnSecondaryButton(
+                            onClick = {
+                                viewModel.recordBecomingPracticeAction(
+                                    pathwayId = p.id,
+                                    practiceId = pr.id,
+                                    actionType = "adapted",
+                                    sizeUsed = "minimum"
+                                )
+                            },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) { Text("Adapt Smaller", style = MaterialTheme.typography.labelSmall) }
+                        CairnSecondaryButton(
+                            onClick = {
+                                viewModel.recordBecomingPracticeAction(
+                                    pathwayId = p.id,
+                                    practiceId = pr.id,
+                                    actionType = "not_today"
+                                )
+                            },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) { Text("Not today", style = MaterialTheme.typography.labelSmall) }
+                        CairnSecondaryButton(
+                            onClick = {
+                                viewModel.openBecomingPathway(p.id)
+                                onNavigateGrowth(GrowthHub.STUDIO)
+                            },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) { Text("Studio", style = MaterialTheme.typography.labelSmall) }
+                        CairnSecondaryButton(
+                            onClick = {
+                                viewModel.openJournalWithLink(
+                                    JournalEntityLink("becoming", p.id, "Becoming: ${p.domainName}"),
+                                    JournalEntryType.DAILY_REFLECTION.id
+                                )
+                                onNavigate(SanctuaryRoute.REFLECT)
+                            },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) { Text("Reflect", style = MaterialTheme.typography.labelSmall) }
+                    }
+                }
+            }
+        }
+
+        // 3c. Optional calm Post-Urge Follow-Up Card (suppressed on distress phrases & dismissible)
+        item(key = "today-becoming-post-urge") {
+            val postUrge = remember(appState, today) {
+                BecomingEngine.pickPostUrgeFollowUpCandidate(appState, today)
+            }
+            if (postUrge != null) {
+                CairnSunkenBox(borderColor = style.line) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text(
+                                text = "GENTLE FOLLOW-UP AFTER URGE WAVE",
+                                style = CairnSectionKicker,
+                                color = style.emberText
+                            )
+                            Text(
+                                text = "After '${postUrge.triggerText}' (${postUrge.dateStr}), would a calm 2-minute step or private note feel helpful?",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = style.text2
+                            )
+                        }
+                        CairnSecondaryButton(
+                            onClick = { viewModel.dismissPostUrgeBecomingPrompt() },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) { Text("Not now", style = MaterialTheme.typography.labelSmall) }
+                    }
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        postUrge.suggestedPathway?.let { pw ->
+                            val firstPr = pw.practices.firstOrNull { !it.isArchived }
+                            if (firstPr != null) {
+                                CairnPrimaryButton(
+                                    onClick = {
+                                        viewModel.recordBecomingPracticeAction(
+                                            pathwayId = pw.id,
+                                            practiceId = firstPr.id,
+                                            actionType = "adapted",
+                                            sizeUsed = "minimum",
+                                            entryKind = "urge_followup",
+                                            note = "Calm grounding after ${postUrge.triggerText}"
+                                        )
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                ) { Text("2-Min Grounding (${pw.domainName})", style = MaterialTheme.typography.labelSmall) }
+                            }
+                            CairnSecondaryButton(
+                                onClick = {
+                                    viewModel.openBecomingPathway(pw.id)
+                                    onNavigateGrowth(GrowthHub.STUDIO)
+                                },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) { Text("Open Studio", style = MaterialTheme.typography.labelSmall) }
+                        }
+                        CairnSecondaryButton(
+                            onClick = {
+                                postUrge.suggestedPathway?.let { pw ->
+                                    viewModel.openJournalWithLink(
+                                        JournalEntityLink("becoming", pw.id, "Becoming: ${pw.domainName}"),
+                                        JournalEntryType.DAILY_REFLECTION.id
+                                    )
+                                }
+                                onNavigate(SanctuaryRoute.REFLECT)
+                            },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) { Text("Reflect Privately", style = MaterialTheme.typography.labelSmall) }
+                    }
+                }
+            }
         }
 
         // 4. Option D: Unified Agenda (Next Best Step, In-Progress, and Morning/Afternoon/Evening Agenda)

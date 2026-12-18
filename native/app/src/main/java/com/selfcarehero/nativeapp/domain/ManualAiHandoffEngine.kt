@@ -124,6 +124,7 @@ data class ManualAiContextSelection(
     val includeRemindersSummary: Boolean = false,
     val includeInsightsSummary: Boolean = false,
     val includeInstalledPluginSchemas: Boolean = false,
+    val includeBecoming: Boolean = false,
     // Private journals are ALWAYS excluded unless the user explicitly selects specific entry IDs.
     val selectedJournalEntryIds: List<String> = emptyList(),
     val customRedactions: List<String> = emptyList()
@@ -415,6 +416,15 @@ object ManualAiHandoffEngine {
             requiredParams = listOf("title", "body")
         ),
         CairnActionCapabilitySpec(
+            type = "create_becoming_practice_draft",
+            label = "Add Becoming Practice Draft",
+            category = "Becoming",
+            riskTier = ActionRiskTier.LOW_RISK.id,
+            reversible = true,
+            description = "Add a small observable practice with a minimum and standard version to an active Becoming pathway.",
+            requiredParams = listOf("pathwayQuery", "title", "minimumAction", "standardAction")
+        ),
+        CairnActionCapabilitySpec(
             type = "propose_plugin_workspace",
             label = "Open Plugin Workspace Draft",
             category = "Plugins",
@@ -687,6 +697,16 @@ object ManualAiHandoffEngine {
                 title = "Installed Plugin Workspace Schemas",
                 summary = "${installedPluginsSummary.size} plugin(s)",
                 rawBody = installedPluginsSummary.joinToString("\n")
+            )
+        }
+
+        if (selection.includeBecoming) {
+            val activeCount = state.becomingPathways.orEmpty().count { it.status == "active" }
+            addSection(
+                id = "becoming_pathways",
+                title = "Becoming Pathways (Private Journals Excluded)",
+                summary = "$activeCount active pathway(s)",
+                rawBody = BecomingEngine.buildAiHandoffSummary(state, includePrivateJournals = false)
             )
         }
 
@@ -1073,6 +1093,29 @@ object ManualAiHandoffEngine {
                 params["body"] = body
                 summary = "Save pattern insight note '$title'"
             }
+            "create_becoming_practice_draft" -> {
+                val pathwayQuery = sanitizeText(params["pathwayQuery"].orEmpty(), 120, false)
+                val title = sanitizeText(params["title"].orEmpty(), 100, false)
+                val minimumAction = sanitizeText(params["minimumAction"].orEmpty(), 160, false)
+                val standardAction = sanitizeText(params["standardAction"].orEmpty(), 180, false)
+                val matched = state.becomingPathways.orEmpty().firstOrNull { p ->
+                    p.id.equals(pathwayQuery, ignoreCase = true) ||
+                        p.domainName.contains(pathwayQuery, ignoreCase = true)
+                } ?: state.becomingPathways.orEmpty().firstOrNull { it.status == "active" }
+                if (matched == null) {
+                    errs += "Action #${index + 1} (create_becoming_practice_draft) found no Becoming pathway to attach to."
+                }
+                if (title.isBlank() || minimumAction.isBlank() || standardAction.isBlank()) {
+                    errs += "Action #${index + 1} (create_becoming_practice_draft) needs 'title', 'minimumAction', and 'standardAction'."
+                }
+                params["pathwayId"] = matched?.id.orEmpty()
+                params["title"] = title
+                params["minimumAction"] = minimumAction
+                params["standardAction"] = standardAction
+                params["cueText"] = sanitizeText(params["cueText"].orEmpty(), 120, false)
+                params["durationMinutes"] = (params["durationMinutes"]?.toIntOrNull() ?: 10).coerceIn(1, 120).toString()
+                summary = "Add Becoming practice '$title' (min: $minimumAction) to '${matched?.domainName ?: pathwayQuery}'"
+            }
             "propose_plugin_workspace" -> {
                 val pkgEl = rawParamsObj["pluginPackage"] ?: rawActionObj["pluginPackage"]
                 val pkgRaw = when (pkgEl) {
@@ -1350,6 +1393,28 @@ object ManualAiHandoffEngine {
                     undoRecord = ActionUndoRecord(kind = "remove_insight_note", targetId = newId)
                     detail = "Saved pattern insight '${note.title}'."
                 }
+                "create_becoming_practice_draft" -> {
+                    val pathwayId = p["pathwayId"].orEmpty()
+                    val pathway = appState.becomingPathways.orEmpty().firstOrNull { it.id == pathwayId }
+                        ?: throw IllegalStateException("Becoming pathway '$pathwayId' not found.")
+                    val newPrId = DateTimeUtils.nextUniqueId("bpr_ai", nowMs)
+                    val practice = BecomingPractice(
+                        id = newPrId,
+                        title = p["title"].orEmpty(),
+                        minimumAction = p["minimumAction"].orEmpty(),
+                        standardAction = p["standardAction"].orEmpty(),
+                        cueText = p["cueText"].orEmpty(),
+                        durationMinutes = (p["durationMinutes"]?.toIntOrNull() ?: 10).coerceIn(1, 120),
+                        updatedAtMs = nowMs
+                    )
+                    nextState = BecomingEngine.upsertPractice(appState, pathway.id, practice, nowMs)
+                    undoRecord = ActionUndoRecord(
+                        kind = "remove_becoming_practice",
+                        targetId = pathway.id,
+                        previousJson = newPrId
+                    )
+                    detail = "Added practice '${practice.title}' to Becoming '${pathway.domainName}'."
+                }
                 "propose_plugin_workspace" -> {
                     val rawPkg = proposal.pluginPackageJson
                         ?: throw IllegalStateException("Missing validated plugin draft payload.")
@@ -1508,6 +1573,11 @@ object ManualAiHandoffEngine {
             }
             "remove_insight_note" -> {
                 nextNotes = nextNotes.filterNot { it.id == rec.targetId }
+            }
+            "remove_becoming_practice" -> {
+                val practiceId = rec.previousJson.orEmpty()
+                if (practiceId.isBlank()) return ActionUndoOutcome(false, appState, session, "Practice ID unavailable for undo.")
+                nextState = BecomingEngine.deletePractice(appState, rec.targetId, practiceId, nowMs)
             }
             else -> return ActionUndoOutcome(false, appState, session, "Undo is not supported for '${rec.kind}'.")
         }

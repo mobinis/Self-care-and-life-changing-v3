@@ -69,6 +69,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.selfcarehero.nativeapp.domain.AnalyticsAndReviewEngine
+import com.selfcarehero.nativeapp.domain.BecomingEngine
 import com.selfcarehero.nativeapp.domain.BuiltInSoundPreset
 import com.selfcarehero.nativeapp.domain.CategoryAllocationSlice
 import com.selfcarehero.nativeapp.domain.CircadianConfig
@@ -1341,6 +1342,89 @@ fun InsightsScreen(
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 MetricMiniPill("Top Blocker", friction.topReason?.label ?: "—", Modifier.weight(1f))
                                 MetricMiniPill("Peak Window", friction.peakWindowLabel, Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
+
+                item(key = "insights_becoming_evidence") {
+                    val becomingSummary = remember(appState, horizonDays, today) {
+                        BecomingEngine.computeInsightsSummary(appState, windowDays = horizonDays, todayStr = today)
+                    }
+                    SanctuarySectionCard(
+                        title = "BECOMING PRACTICE REVIEW (${horizonDays}d)",
+                        actionLabel = "Open Studio",
+                        onAction = {
+                            viewModel.selectGrowthHub(GrowthHub.STUDIO)
+                            onNavigate(SanctuaryRoute.GROWTH)
+                        }
+                    ) {
+                        if (becomingSummary.activePathwaysCount == 0 && becomingSummary.pausedPathwaysCount == 0 && becomingSummary.completionsInWindow == 0 && becomingSummary.adaptationsInWindow == 0) {
+                            Text(
+                                text = "No Becoming pathways logged yet. Create a flexible direction & small practices inside Growth -> Transformation Studio.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = style.text2
+                            )
+                        } else {
+                            becomingSummary.overloadNotice?.let { notice ->
+                                CairnSunkenBox(borderColor = style.warnSoft) {
+                                    Text(
+                                        text = notice,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = style.text2
+                                    )
+                                }
+                            }
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                MetricMiniPill("Completed", "${becomingSummary.completionsInWindow}", Modifier.weight(1f))
+                                MetricMiniPill("Adapted", "${becomingSummary.adaptationsInWindow}", Modifier.weight(1f))
+                                MetricMiniPill("Returns", "${becomingSummary.returnsAfterMissInWindow}", Modifier.weight(1f))
+                                MetricMiniPill("Blocks", "${becomingSummary.completedBlocksInWindow}/${becomingSummary.scheduledBlocksInWindow}", Modifier.weight(1f))
+                            }
+                            Text(
+                                text = "Fit: ${becomingSummary.fitUsefulCount} helpful · ${becomingSummary.fitNeutralCount} neutral · ${becomingSummary.fitUnhelpfulCount} heavy · ${becomingSummary.fitUnsureCount} unsure · ${becomingSummary.pausedPathwaysCount} paused (zero shame) · ${becomingSummary.recentRevisionsCount} revisions",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = style.text2
+                            )
+                            val activeBuckets = becomingSummary.contextBreakdown.filter { it.completedOrAdaptedCount > 0 || it.notTodayCount > 0 }
+                            if (activeBuckets.isNotEmpty()) {
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    becomingSummary.contextBreakdown.forEach { bucket ->
+                                        MetricMiniPill(
+                                            bucket.label,
+                                            "${bucket.completedOrAdaptedCount} done",
+                                            Modifier.weight(1f)
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = "Descriptive time-of-day counts only — use these as gentle context clues, not verdicts or causes.",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = style.text3
+                                )
+                            }
+                            if (becomingSummary.sizeBreakdown.isNotEmpty()) {
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    becomingSummary.sizeBreakdown.forEach { (sz, count) ->
+                                        CairnTagBadge(text = "$sz ($count)", isEmber = sz == "minimum" || sz == "plan_b")
+                                    }
+                                }
+                            }
+                            if (becomingSummary.topFrictionTags.isNotEmpty()) {
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    becomingSummary.topFrictionTags.forEach { (tag, count) ->
+                                        CairnTagBadge(text = "Friction: $tag ($count)", isEmber = false)
+                                    }
+                                }
+                            }
+                            if (becomingSummary.domainLoadList.isNotEmpty()) {
+                                becomingSummary.domainLoadList.take(4).forEach { dom ->
+                                    Text(
+                                        text = "${dom.domainName}: ${dom.practiceCount} practices · ${dom.recentCompletedOrAdapted} practiced/adapted",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                                        color = style.text2
+                                    )
+                                }
                             }
                         }
                     }

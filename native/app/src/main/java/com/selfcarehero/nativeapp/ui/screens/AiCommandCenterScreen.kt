@@ -1032,6 +1032,11 @@ private fun ContextScopeInspectorDialog(
                         selected = vaultScope.includeUrgesAndMood,
                         onClick = { onUpdateScope(vaultScope.copy(includeUrgesAndMood = !vaultScope.includeUrgesAndMood)) }
                     )
+                    CairnSelectChip(
+                        label = "Becoming (Opt-In)",
+                        selected = vaultScope.includeBecoming,
+                        onClick = { onUpdateScope(vaultScope.copy(includeBecoming = !vaultScope.includeBecoming)) }
+                    )
                 }
 
                 if (journalRecords.isNotEmpty()) {

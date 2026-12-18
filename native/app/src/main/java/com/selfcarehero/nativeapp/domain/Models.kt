@@ -1684,7 +1684,149 @@ data class AppState(
     val lifeAtlasLogs: List<LifeAtlasEntry>? = null,
     // Courses & Learning Progression (backward-compatible optional fields; Room stays v5)
     val courses: List<CourseItem>? = null,
-    val courseSessions: List<CourseStudySession>? = null
+    val courseSessions: List<CourseStudySession>? = null,
+    // Cairn Becoming Studio (backward-compatible optional fields; Room stays v5)
+    val becomingPathways: List<BecomingPathway>? = null,
+    val becomingLogs: List<BecomingReviewEntry>? = null,
+    val becomingPreferences: BecomingPreferences? = null
+)
+
+@Serializable
+data class BecomingTurningPoint(
+    val id: String = "",
+    val dateStr: String = "",
+    val title: String = "",
+    val note: String = "",
+    val kind: String = "learning", // "shift" | "boundary" | "return" | "learning"
+    val createdAtMs: Long = 0L
+)
+
+@Serializable
+data class BecomingRevision(
+    val id: String = "",
+    val directionStatement: String = "",
+    val valuesWhy: String = "",
+    val boundaryNote: String = "",
+    val editedAtMs: Long = 0L,
+    val note: String = ""
+)
+
+@Serializable
+data class BecomingPractice(
+    val id: String = "",
+    val title: String = "",
+    val minimumAction: String = "",
+    val standardAction: String = "",
+    val stretchAction: String = "",
+    val cueText: String = "",
+    val frequencyLabel: String = "3x/week · flexible",
+    val weeklyTargetCount: Int = 3,
+    val durationMinutes: Int = 10,
+    val woopWish: String = "",
+    val woopOutcome: String = "",
+    val woopObstacle: String = "",
+    val woopPlan: String = "",
+    val comBBarrier: String = "none", // "none" | "capability" | "opportunity" | "motivation"
+    val suggestedAdjustment: String = "",
+    val planBAction: String = "",
+    val linkedSkillId: String? = null,
+    val linkedResourceType: String? = null, // "course" | "book" | "video" | "learned"
+    val linkedResourceId: String? = null,
+    val linkedResourceTitle: String? = null,
+    val isArchived: Boolean = false,
+    val updatedAtMs: Long = 0L
+)
+
+@Serializable
+data class BecomingPathway(
+    val id: String = "",
+    val domainKey: String = "self_mastery",
+    val domainName: String = "Personal Mastery",
+    val icon: String = "sparkles",
+    val meaningFocus: String = "habits", // "habits" | "goals" | "roles" | "actions" | "values" | "relationships" | "future_self"
+    val valuesWhy: String = "",
+    val directionStatement: String = "",
+    val boundaryNote: String = "",
+    val futureSelfNote: String = "",
+    val futureSelfSnapshot: String = "",
+    val futureSelfLetter: String = "",
+    val futureSelfLetterReviewDate: String? = null,
+    val strengthsNote: String = "",
+    val personalExamples: String = "",
+    val notThisDistinction: String = "",
+    val roleContexts: List<String> = emptyList(),
+    val contextCues: List<String> = emptyList(),
+    val identityTensionNote: String = "",
+    val socialSupportNote: String = "",
+    val relationshipValues: List<String> = emptyList(),
+    val rehearsalDraft: String = "",
+    val userOutcomeLabel: String = "",
+    val userOutcomeTargetPerWeek: Int = 3,
+    val reviewCadenceDays: Int = 7,
+    val nextReviewDate: String? = null,
+    val experimentHypothesis: String = "",
+    val experimentStartDate: String? = null,
+    val experimentObservation: String = "",
+    val turningPoints: List<BecomingTurningPoint> = emptyList(),
+    val compassionateResetAtMs: Long? = null,
+    val stopReasonNote: String = "",
+    val status: String = "active", // "active" | "paused" | "archived"
+    val isRelationshipDomain: Boolean = false,
+    val linkedGoalIds: List<String> = emptyList(),
+    val linkedHabitIds: List<String> = emptyList(),
+    val linkedTaskIds: List<String> = emptyList(),
+    val linkedRoadmapGoalIds: List<String> = emptyList(),
+    val linkedTimeBlockIds: List<String> = emptyList(),
+    val linkedReminderIds: List<String> = emptyList(),
+    val linkedLearnedIds: List<String> = emptyList(),
+    val linkedCourseIds: List<String> = emptyList(),
+    val linkedBookIds: List<String> = emptyList(),
+    val linkedVideoIds: List<String> = emptyList(),
+    val practices: List<BecomingPractice> = emptyList(),
+    val revisions: List<BecomingRevision> = emptyList(),
+    val hiddenOnTodayUntilDate: String? = null,
+    val pinnedOnToday: Boolean = false,
+    val createdAtMs: Long = 0L,
+    val updatedAtMs: Long = 0L
+)
+
+@Serializable
+data class BecomingReviewEntry(
+    val id: String = "",
+    val pathwayId: String = "",
+    val practiceId: String? = null,
+    val dateStr: String = "",
+    val timestampMs: Long = 0L,
+    val entryKind: String = "practice_log", // "practice_log" | "review" | "evidence_for" | "evidence_against" | "positive_moment" | "setback" | "urge_followup" | "repair" | "reciprocity"
+    val outcome: String = "done", // "done" | "adapted" | "not_today" | "skipped_review"
+    val sizeUsed: String = "standard", // "minimum" | "standard" | "stretch" | "plan_b"
+    val timeOfDayBucket: String = "", // "morning" | "afternoon" | "evening" | ""
+    val contextLabel: String = "",
+    val difficultyInterpretation: String = "", // "too_hard" | "wrong_cue" | "low_energy" | "meaningful_stretch" | ""
+    val stillWantedCheck: String = "", // "yes" | "unsure" | "needs_shrink" | "no" | ""
+    val frictionTags: List<String> = emptyList(),
+    val whatMadeEasier: String = "",
+    val whatGotInTheWay: String = "",
+    val whatLearned: String = "",
+    val whatToChange: String = "",
+    val gratitudeNote: String = "",
+    val fitRating: String = "unsure", // "useful" | "neutral" | "unhelpful" | "unsure"
+    val safetyFlagTriggered: Boolean = false,
+    val reflectionLinkedOnly: Boolean = false
+)
+
+@Serializable
+data class BecomingPreferences(
+    val introDismissed: Boolean = false,
+    val hideTodaySurface: Boolean = false,
+    val allPromptsPaused: Boolean = false,
+    val todaySnoozedDate: String? = null,
+    val preferredTodayPathwayId: String? = null,
+    val preferredTodayPracticeId: String? = null,
+    val meaningChooserSelection: String = "habits",
+    val lastPostUrgePromptDismissedDate: String? = null,
+    val savedObstaclePatterns: List<String> = emptyList(),
+    val showEvidenceCards: Boolean = true
 )
 
 @Serializable
