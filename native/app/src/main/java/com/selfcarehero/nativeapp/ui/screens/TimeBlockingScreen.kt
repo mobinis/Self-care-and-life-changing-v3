@@ -147,8 +147,8 @@ fun TimeBlockingScreen(
     val activeMode = remember(mainTab) { TimeBlockLifecycleEngine.normalizeMode(mainTab) }
     var timelineStyle by rememberSaveable(appState.activeTimeBlockingViewStyle) {
         mutableStateOf(
-            when (appState.activeTimeBlockingViewStyle) {
-                "3day", "week", "month", "schedule", "stream" -> appState.activeTimeBlockingViewStyle!!
+            when (val activeStyle = appState.activeTimeBlockingViewStyle) {
+                "3day", "week", "month", "schedule", "stream" -> activeStyle
                 else -> "grid"
             }
         )
@@ -360,9 +360,8 @@ fun TimeBlockingScreen(
                 }
             }
 
-            if (deletedUndoBlock != null) {
+            deletedUndoBlock?.let { undoTarget ->
                 item {
-                    val undoTarget = deletedUndoBlock!!
                     CairnCard(color = style.surfaceSunken, borderColor = style.lineStrong) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -729,12 +728,12 @@ fun TimeBlockingScreen(
         )
     }
 
-    if (checkInTarget != null) {
+    checkInTarget?.let { target ->
         EndOfBlockCheckInDialog(
-            block = checkInTarget!!,
+            block = target,
             onDismiss = { checkInTarget = null },
             onSubmit = { outcome, dur, act, notes, reason ->
-                viewModel.completeTimeBlockWithCheckIn(checkInTarget!!.id, outcome, dur, act, notes, reason)
+                viewModel.completeTimeBlockWithCheckIn(target.id, outcome, dur, act, notes, reason)
             }
         )
     }

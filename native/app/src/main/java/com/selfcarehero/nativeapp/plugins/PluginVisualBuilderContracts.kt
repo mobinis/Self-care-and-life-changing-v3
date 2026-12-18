@@ -994,7 +994,7 @@ object PluginVisualBuilderEngine {
         }
 
         val clonedNodes = subtreeNodes.map { src ->
-            val clonedId = idRemap[src.nodeId]!!
+            val clonedId = idRemap[src.nodeId] ?: generateUniqueNodeId("${src.nodeId}_copy", existingIdsSoFar)
             val clonedParent = if (src.nodeId == nodeId) {
                 src.parentId
             } else {
@@ -1041,7 +1041,7 @@ object PluginVisualBuilderEngine {
                 )
             )
         )
-        val rootCopyId = idRemap[nodeId]!!
+        val rootCopyId = idRemap[nodeId] ?: nodeId
         return EditorMutationResult(
             accepted = true,
             session = PluginVisualEditorEngine.applyDraftChange(session.copy(selectedNodeId = rootCopyId), nextDraft),

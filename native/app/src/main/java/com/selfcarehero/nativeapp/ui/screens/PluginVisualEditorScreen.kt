@@ -319,7 +319,7 @@ fun PluginVisualEditorScreen(
             CairnCard {
                 pendingRecoveryPrompt?.let { recoverySnap ->
                     val recTime = remember(recoverySnap.savedAtEpochMs) {
-                        SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(recoverySnap.savedAtEpochMs))
+                        SimpleDateFormat("HH:mm", Locale.US).format(Date(recoverySnap.savedAtEpochMs))
                     }
                     CairnSunkenBox(
                         borderColor = style.primary,
@@ -366,7 +366,7 @@ fun PluginVisualEditorScreen(
                             "${compatReport.blockingErrors.size} quick fix(es) needed"
                         }
                         val autosaveText = lastAutosaveEpochMs?.let { ts ->
-                            val hhmm = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(ts))
+                            val hhmm = SimpleDateFormat("HH:mm", Locale.US).format(Date(ts))
                             "Autosaved · $hhmm"
                         } ?: "Autosave ready"
                         Text(
@@ -2588,7 +2588,7 @@ fun PluginVisualEditorScreen(
                     } else {
                         draftHistory.forEach { cp ->
                             val tsText = remember(cp.savedAtEpochMs) {
-                                SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(cp.savedAtEpochMs))
+                                SimpleDateFormat("HH:mm:ss", Locale.US).format(Date(cp.savedAtEpochMs))
                             }
                             val diffText = remember(cp, draft) {
                                 PluginVisualBuilderEngine.summarizeDraftDiff(cp.draft, draft)

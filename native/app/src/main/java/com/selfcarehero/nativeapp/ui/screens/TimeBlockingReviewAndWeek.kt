@@ -871,8 +871,7 @@ fun TimeBlockingReviewTabSection(
                         color = style.text2
                     )
                 }
-                if (selectedSegment != null) {
-                    val seg = selectedSegment!!
+                selectedSegment?.let { seg ->
                     CairnSunkenBox(borderColor = style.lineStrong) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -888,7 +887,7 @@ fun TimeBlockingReviewTabSection(
                                 )
                             }
                             Text(
-                                "${seg.minutes}m (${"%.1f".format(seg.percentOfDay)}%)",
+                                "${seg.minutes}m (${"%.1f".format(java.util.Locale.US, seg.percentOfDay)}%)",
                                 fontWeight = FontWeight.SemiBold,
                                 style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
                                 color = style.text

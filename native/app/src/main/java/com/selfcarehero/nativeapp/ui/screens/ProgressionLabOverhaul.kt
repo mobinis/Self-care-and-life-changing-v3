@@ -762,8 +762,7 @@ internal fun ProgressionLabOverhaulSection(
         }
     }
 
-    if (editingTarget != null) {
-        val (isNew, initial) = editingTarget!!
+    editingTarget?.let { (isNew, initial) ->
         TargetEditorDialog(
             isNew = isNew,
             initial = initial,
@@ -777,8 +776,7 @@ internal fun ProgressionLabOverhaulSection(
         )
     }
 
-    if (logProgressTarget != null) {
-        val t = logProgressTarget!!
+    logProgressTarget?.let { t ->
         var deltaStr by remember { mutableStateOf("1") }
         var note by remember { mutableStateOf("") }
         var deltaError by remember { mutableStateOf<String?>(null) }
@@ -812,8 +810,8 @@ internal fun ProgressionLabOverhaulSection(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    if (deltaError != null) {
-                        Text(deltaError!!, color = style.danger, style = MaterialTheme.typography.labelSmall)
+                    deltaError?.let { err ->
+                        Text(err, color = style.danger, style = MaterialTheme.typography.labelSmall)
                     }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("1", "5", "10", "20", "30").forEach { quick ->
@@ -851,8 +849,7 @@ internal fun ProgressionLabOverhaulSection(
         }
     }
 
-    if (scheduleTargetItem != null) {
-        val t = scheduleTargetItem!!
+    scheduleTargetItem?.let { t ->
         ScheduleEntityBlockDialog(
             title = t.title,
             defaultDate = today,
@@ -875,8 +872,7 @@ internal fun ProgressionLabOverhaulSection(
         )
     }
 
-    if (readingBookToLog != null) {
-        val bk = readingBookToLog!!
+    readingBookToLog?.let { bk ->
         var pagesReadStr by remember { mutableStateOf("15") }
         var minsStr by remember { mutableStateOf("25") }
         var quote by remember { mutableStateOf("") }
@@ -923,8 +919,8 @@ internal fun ProgressionLabOverhaulSection(
                             modifier = Modifier.weight(1f)
                         )
                     }
-                    if (formError != null) {
-                        Text(formError!!, color = style.danger, style = MaterialTheme.typography.labelSmall)
+                    formError?.let { err ->
+                        Text(err, color = style.danger, style = MaterialTheme.typography.labelSmall)
                     }
                     OutlinedTextField(
                         value = quote,
@@ -1038,8 +1034,8 @@ private fun TargetEditorDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                if (titleError != null) {
-                    Text(titleError!!, color = style.danger, style = MaterialTheme.typography.labelSmall)
+                titleError?.let { err ->
+                    Text(err, color = style.danger, style = MaterialTheme.typography.labelSmall)
                 }
 
                 OutlinedTextField(
@@ -1121,8 +1117,8 @@ private fun TargetEditorDialog(
                             modifier = Modifier.weight(1f)
                         )
                     }
-                    if (goalError != null) {
-                        Text(goalError!!, color = style.danger, style = MaterialTheme.typography.labelSmall)
+                    goalError?.let { err ->
+                        Text(err, color = style.danger, style = MaterialTheme.typography.labelSmall)
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { isReduction = !isReduction },

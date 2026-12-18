@@ -871,8 +871,7 @@ private fun SanctuaryAppRoot(
                                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                                 ) { Text("Restore Pre-Import Snapshot") }
                             }
-                            if (preview != null) {
-                                val p = preview!!
+                            preview?.let { p ->
                                 Surface(
                                     shape = RoundedCornerShape(style.controlCorner),
                                     color = style.surfaceSunken,

@@ -387,7 +387,7 @@ object SkillMasteryLedgerEngine {
                 h24 > 12 -> h24 - 12
                 else -> h24
             }
-            "$h12:%02d $ampm".format(m)
+            "$h12:%02d $ampm".format(java.util.Locale.US, m)
         } else {
             "Flexible"
         }
@@ -542,7 +542,7 @@ object SkillMasteryLedgerEngine {
         val allTimeBlocks = TimeBlockingEngine.syncTimeBlockingFromAppState(appState).tasks
         val blocksByEntityId = allTimeBlocks
             .filter { !it.linkedEntityId.isNullOrBlank() }
-            .groupBy { it.linkedEntityId!! }
+            .groupBy { it.linkedEntityId.orEmpty() }
 
         val normalizedQuery = searchQuery.trim().lowercase()
 

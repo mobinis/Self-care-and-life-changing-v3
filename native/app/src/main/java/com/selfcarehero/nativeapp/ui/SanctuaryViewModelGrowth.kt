@@ -180,12 +180,15 @@ fun SanctuaryViewModel.applyRoadmapTemplate(templateKey: String) {
 }
 
 fun SanctuaryViewModel.sendRoadmapStepToTodayAgenda(stepId: String) {
-    val step = appState.value.roadmapSteps.firstOrNull { it.id == stepId } ?: return
     val today = DateTimeUtils.todayStr()
     val now = System.currentTimeMillis()
-    updateState(toast = "📌 Sent '${step.title}' to Today Agenda") { s ->
+    updateState { s ->
+        val step = s.roadmapSteps.firstOrNull { it.id == stepId } ?: return@updateState s
         val existing = s.connectedTasks.orEmpty().any { it.title.equals(step.title, true) && it.scheduledDate == today }
-        if (existing) s else {
+        if (existing) {
+            showToast("📌 '${step.title}' is already on Today Agenda")
+            s
+        } else {
             val task = ConnectedTask(
                 id = "ct_rm_$now",
                 title = step.title,
@@ -200,6 +203,7 @@ fun SanctuaryViewModel.sendRoadmapStepToTodayAgenda(stepId: String) {
                 createdAt = now,
                 updatedAt = now
             )
+            showToast("📌 Sent '${step.title}' to Today Agenda")
             s.copy(connectedTasks = listOf(task) + s.connectedTasks.orEmpty())
         }
     }
@@ -452,7 +456,6 @@ fun SanctuaryViewModel.completeTransformationCycle(cycleId: String, notes: Strin
 fun SanctuaryViewModel.generateTransformationCycleBundle(cycleId: String) {
     val today = DateTimeUtils.todayStr()
     val now = System.currentTimeMillis()
-    var feedback = "Generated cycle target & Sky Calendar block"
     updateState(rescheduleAlarms = true) { s ->
         val cycle = s.transformationCycles.orEmpty().firstOrNull { it.id == cycleId } ?: return@updateState s
         val focusDom = s.connectedDomains.orEmpty().firstOrNull { it.id in cycle.domainIds || it.key in cycle.domainIds }
@@ -495,14 +498,18 @@ fun SanctuaryViewModel.generateTransformationCycleBundle(cycleId: String) {
             inTimeline = true,
             notes = focusDom?.baseline?.ifThenCue?.takeIf { it.isNotBlank() } ?: "30m daily cycle sprint"
         )
-        feedback = "Created Target + slotted $domName at $slotTime ($bandLabel)"
+        showToast("Created Target + slotted $domName at $slotTime ($bandLabel)")
         val synced = TimeBlockingEngine.syncTimeBlockingToAppState(tbState.copy(tasks = tbState.tasks + newBlock), s, now)
         synced.copy(measurableTargets = listOf(newTarget) + synced.measurableTargets)
     }
-    showToast(feedback)
 }
 
 fun SanctuaryViewModel.addMeasurableTarget(title: String, category: String, unit: String, targetValue: Double) {
+    if (title.trim().isEmpty()) {
+        showToast("Enter a target title first")
+        return
+    }
+    val safeTarget = if (targetValue.isFinite()) targetValue.coerceAtLeast(1.0) else 1.0
     val today = DateTimeUtils.todayStr()
     val now = System.currentTimeMillis()
     val target = MeasurableTarget(
@@ -510,7 +517,7 @@ fun SanctuaryViewModel.addMeasurableTarget(title: String, category: String, unit
         title = title.trim(),
         category = category,
         unit = unit.trim(),
-        targetValue = targetValue.coerceAtLeast(1.0),
+        targetValue = safeTarget,
         startDate = today,
         createdAt = now,
         updatedAt = now
@@ -597,6 +604,10 @@ fun SanctuaryViewModel.deleteActivityRecord(activityId: String) {
 }
 
 fun SanctuaryViewModel.logMeasurableTargetProgress(targetId: String, deltaValue: Double, notes: String?) {
+    if (!deltaValue.isFinite()) {
+        showToast("Enter a valid numeric progress value")
+        return
+    }
     val today = DateTimeUtils.todayStr()
     val now = System.currentTimeMillis()
     updateStateWithRipple(nowMs = now) { s ->
@@ -929,7 +940,6 @@ fun SanctuaryViewModel.deleteExploration(explorationId: String) {
 fun SanctuaryViewModel.launchExplorationMicroPilot(explorationId: String) {
     val today = DateTimeUtils.todayStr()
     val now = System.currentTimeMillis()
-    var feedback = "Launched 7-day micro-pilot on Sky Calendar"
     updateState(rescheduleAlarms = true) { s ->
         val item = s.explorationItems.orEmpty().firstOrNull { it.id == explorationId } ?: return@updateState s
         val dur = (item.timeEstimateMinutes ?: 30).coerceIn(15, 90)
@@ -955,24 +965,29 @@ fun SanctuaryViewModel.launchExplorationMicroPilot(explorationId: String) {
             linkedEntityId = item.id,
             notes = item.motivation
         )
-        feedback = "Scheduled '${item.title}' 7d pilot at $slotTime ($bandLabel)"
+        showToast("Scheduled '${item.title}' 7d pilot at $slotTime ($bandLabel)")
         val nextExp = s.explorationItems.orEmpty().map {
             if (it.id == explorationId) it.copy(status = "testing", updatedAt = now) else it
         }
         val synced = TimeBlockingEngine.syncTimeBlockingToAppState(tbState.copy(tasks = tbState.tasks + pilotBlock), s, now)
         synced.copy(explorationItems = nextExp)
     }
-    showToast(feedback)
 }
 
 fun SanctuaryViewModel.addCompoundingMetric(goalTitle: String, unit: String, targetValue: Double) {
+    val cleanTitle = goalTitle.trim()
+    if (cleanTitle.isEmpty()) {
+        showToast("Enter a goal title first")
+        return
+    }
+    val safeTarget = if (targetValue.isFinite()) targetValue.coerceAtLeast(1.0) else 1.0
     val now = System.currentTimeMillis()
-    updateState(toast = "Added compounding metric '$goalTitle'") { s ->
+    updateState(toast = "Added compounding metric '$cleanTitle'") { s ->
         val metric = CompoundingMetric(
             id = "cmp_$now",
-            goalId = goalTitle.trim(),
+            goalId = cleanTitle,
             unit = unit.trim(),
-            targetValue = targetValue.coerceAtLeast(1.0)
+            targetValue = safeTarget
         )
         s.copy(compoundingMetrics = listOf(metric) + s.compoundingMetrics.orEmpty())
     }
@@ -995,6 +1010,10 @@ fun SanctuaryViewModel.linkCompoundingMetricToHabit(metricId: String, habitId: S
 }
 
 fun SanctuaryViewModel.logCompoundingDelta(metricId: String, delta: Double, dateOverride: String? = null) {
+    if (!delta.isFinite()) {
+        showToast("Enter a valid numeric delta")
+        return
+    }
     val dateStr = dateOverride?.takeIf { it.isNotBlank() } ?: DateTimeUtils.todayStr()
     val now = System.currentTimeMillis()
     updateStateWithRipple(nowMs = now) { s ->
@@ -1002,9 +1021,10 @@ fun SanctuaryViewModel.logCompoundingDelta(metricId: String, delta: Double, date
             ?: return@updateStateWithRipple null
         val next = s.compoundingMetrics.orEmpty().map { m ->
             if (m.id == metricId) {
-                val nextVal = (m.currentValue + delta).coerceAtLeast(0.0)
+                val curVal = if (m.currentValue.isFinite()) m.currentValue else 0.0
+                val nextVal = (curVal + delta).coerceAtLeast(0.0)
                 val pt = com.selfcarehero.nativeapp.domain.CumulativeHistoryPoint(dateStr, delta, nextVal)
-                m.copy(currentValue = nextVal, cumulativeHistory = m.cumulativeHistory + pt)
+                m.copy(currentValue = nextVal, cumulativeHistory = (m.cumulativeHistory + pt).takeLast(365))
             } else m
         }
         val reward = if (delta > 0.0) {

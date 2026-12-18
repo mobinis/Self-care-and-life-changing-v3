@@ -7,6 +7,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @Serializable
 enum class SelfTestStatus {
@@ -1824,10 +1825,10 @@ object SelfTestEngine {
     }
 
     private fun formatFullTime(epochMs: Long, zoneId: ZoneId): String = runCatching {
-        Instant.ofEpochMilli(epochMs).atZone(zoneId).format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss z"))
+        Instant.ofEpochMilli(epochMs).atZone(zoneId).format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss z", Locale.US))
     }.getOrDefault(epochMs.toString())
 
     private fun formatShortTime(epochMs: Long, zoneId: ZoneId): String = runCatching {
-        Instant.ofEpochMilli(epochMs).atZone(zoneId).format(DateTimeFormatter.ofPattern("HH:mm:ss"))
+        Instant.ofEpochMilli(epochMs).atZone(zoneId).format(DateTimeFormatter.ofPattern("HH:mm:ss", Locale.US))
     }.getOrDefault(epochMs.toString())
 }

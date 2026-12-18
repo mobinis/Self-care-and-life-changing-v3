@@ -462,8 +462,8 @@ internal fun DigitalWellbeingFullHubSection(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    if (appError != null) {
-                        Text(appError!!, color = style.danger, style = MaterialTheme.typography.labelSmall)
+                    appError?.let { err ->
+                        Text(err, color = style.danger, style = MaterialTheme.typography.labelSmall)
                     }
                     OutlinedTextField(
                         value = ceilingStr,
@@ -505,8 +505,7 @@ internal fun DigitalWellbeingFullHubSection(
         }
     }
 
-    if (customLogApp != null) {
-        val targetApp = customLogApp!!
+    customLogApp?.let { targetApp ->
         var minsStr by remember { mutableStateOf("15") }
         var isIntentional by remember { mutableStateOf(false) }
         var triggerCue by remember { mutableStateOf("") }
@@ -542,8 +541,8 @@ internal fun DigitalWellbeingFullHubSection(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    if (logError != null) {
-                        Text(logError!!, color = style.danger, style = MaterialTheme.typography.labelSmall)
+                    logError?.let { err ->
+                        Text(err, color = style.danger, style = MaterialTheme.typography.labelSmall)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         CairnSelectChip(
@@ -850,8 +849,8 @@ internal fun ImpactAndRelationshipsFullHubSection(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
-            if (deedError != null) {
-                Text(deedError!!, color = style.danger, style = MaterialTheme.typography.labelSmall)
+            deedError?.let { err ->
+                Text(err, color = style.danger, style = MaterialTheme.typography.labelSmall)
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf("friend", "family", "colleague", "community", "self").forEach { type ->
@@ -986,8 +985,8 @@ internal fun ImpactAndRelationshipsFullHubSection(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    if (contactError != null) {
-                        Text(contactError!!, color = style.danger, style = MaterialTheme.typography.labelSmall)
+                    contactError?.let { err ->
+                        Text(err, color = style.danger, style = MaterialTheme.typography.labelSmall)
                     }
                     Text("CIRCLE", style = CairnSectionKicker, color = style.text2)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1042,8 +1041,8 @@ internal fun ImpactAndRelationshipsFullHubSection(
         }
     }
 
-    if (scheduleContactTarget != null) {
-        val c = scheduleContactTarget!!.contact
+    scheduleContactTarget?.let { target ->
+        val c = target.contact
         ScheduleEntityBlockDialog(
             title = "Check in with ${c.name}",
             defaultDate = today,

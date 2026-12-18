@@ -115,6 +115,7 @@ export const FeynmanStudio: React.FC = () => {
           <button
             type="button"
             onClick={() => {
+              if (!newTitle.trim()) return;
               addLearnedItem(newTitle, newAnswer, newPrompt, newAnswer, 'learn');
               setNewTitle('');
               setNewPrompt('');

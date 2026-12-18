@@ -507,9 +507,15 @@ export const UrgeView: React.FC<{ onOpenBreathPacer: () => void }> = ({ onOpenBr
   const today = todayStr();
 
   useEffect(() => {
-    if (!running || secondsLeft <= 0) return;
-    const id = setInterval(() => setSecondsLeft((s) => Math.max(0, s - 1)), 1000);
+    if (!running) return;
+    const id = setInterval(() => {
+      setSecondsLeft((s) => (s <= 1 ? 0 : s - 1));
+    }, 1000);
     return () => clearInterval(id);
+  }, [running]);
+
+  useEffect(() => {
+    if (running && secondsLeft === 0) setRunning(false);
   }, [running, secondsLeft]);
 
   return (

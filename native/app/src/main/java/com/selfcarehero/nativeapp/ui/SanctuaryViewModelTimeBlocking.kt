@@ -925,7 +925,6 @@ fun SanctuaryViewModel.autoSlotTimeBlockToSkyWindow(
     targetDate: String = DateTimeUtils.todayStr()
 ) {
     val nowMs = System.currentTimeMillis()
-    var feedback = "Auto-slotted onto Sky Calendar"
     updateState(rescheduleAlarms = true) { s ->
         val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
         val target = tbState.tasks.firstOrNull { it.id == blockId } ?: return@updateState s
@@ -938,7 +937,6 @@ fun SanctuaryViewModel.autoSlotTimeBlockToSkyWindow(
             config = s.circadianConfig ?: com.selfcarehero.nativeapp.domain.CircadianConfig()
         )
         val nextEnd = DateTimeUtils.calculateEndTime(slotTime, dur)
-        feedback = "Slotted '${target.title}' at $slotTime ($bandLabel window)"
         val updated = tbState.tasks.map { tb ->
             if (tb.id == blockId) {
                 tb.copy(
@@ -949,9 +947,9 @@ fun SanctuaryViewModel.autoSlotTimeBlockToSkyWindow(
                 )
             } else tb
         }
+        showToast("Slotted '${target.title}' at $slotTime ($bandLabel window)")
         TimeBlockingEngine.syncTimeBlockingToAppState(tbState.copy(tasks = updated), s, nowMs)
     }
-    showToast(feedback)
 }
 
 

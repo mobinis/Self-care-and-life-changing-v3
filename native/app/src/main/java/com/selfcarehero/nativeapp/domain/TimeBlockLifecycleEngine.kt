@@ -204,7 +204,7 @@ object TimeBlockLifecycleEngine {
         val clamped = totalMinutes.coerceIn(0, 23 * 60 + 59)
         val h = clamped / 60
         val m = clamped % 60
-        return "%02d:%02d".format(h, m)
+        return "%02d:%02d".format(java.util.Locale.US, h, m)
     }
 
     fun formatDurationMinsShort(minutes: Int): String {
@@ -355,12 +355,13 @@ object TimeBlockLifecycleEngine {
 
         val durationMinutes = getBlockDurationMinutes(task)
         val hasExactSlot = task.inTimeline && task.isFlexible != true && isValidHHMM(task.scheduledTime)
-        val hasFlexWindow = task.isFlexible == true && isValidHHMM(task.windowStart)
+        val flexStart = task.windowStart?.trim()?.takeIf { task.isFlexible == true && isValidHHMM(it) }
+        val hasFlexWindow = flexStart != null
         val hasMalformedSlot = task.inTimeline && task.isFlexible != true &&
             task.scheduledTime.isNotBlank() && !isValidHHMM(task.scheduledTime)
         val effectiveTimeStr = when {
             hasExactSlot -> task.scheduledTime.trim()
-            hasFlexWindow -> task.windowStart!!.trim()
+            flexStart != null -> flexStart
             else -> ""
         }
         val hasTimelinePlacement = hasExactSlot || (task.inTimeline && hasFlexWindow)
@@ -703,8 +704,8 @@ object TimeBlockLifecycleEngine {
             (it.inTimeline && it.isFlexible != true && isValidHHMM(it.scheduledTime)) ||
                 (it.inTimeline && it.isFlexible == true && isValidHHMM(it.windowStart))
         }.sortedBy {
-            val keyTime = if (it.isFlexible == true && isValidHHMM(it.windowStart)) {
-                it.windowStart!!
+            val keyTime = if (it.isFlexible == true) {
+                it.windowStart?.takeIf { ws -> isValidHHMM(ws) } ?: it.scheduledTime
             } else {
                 it.scheduledTime
             }
@@ -2133,6 +2134,16 @@ object TimeBlockLifecycleEngine {
         return tasks.filterNot { it.id == tail.id }.map { if (it.id == merged.id) merged else it }
     }
 
+    private fun nextUniqueBlockId(usedIds: MutableSet<String>, baseId: String): String {
+        if (usedIds.add(baseId)) return baseId
+        var suffix = 1
+        while (true) {
+            val candidate = "${baseId}_$suffix"
+            if (usedIds.add(candidate)) return candidate
+            suffix++
+        }
+    }
+
     fun splitTimeBlock(
         tasks: List<TimeBlockTask>,
         blockId: String,
@@ -2151,6 +2162,8 @@ object TimeBlockLifecycleEngine {
         val secondStart = if (hasExactSlot) firstEnd.orEmpty() else source.scheduledTime
         val secondEnd = if (hasExactSlot) DateTimeUtils.calculateEndTime(secondStart, secondDur) else source.plannedEndTime
 
+        val usedIds = tasks.mapTo(mutableSetOf()) { it.id }
+        val splitId = nextUniqueBlockId(usedIds, "tb_${nowMs}_split_${tasks.size + 1}")
         val cleanBaseTitle = source.title.removeSuffix(" (Part 1)").trim()
         val part1 = source.copy(
             title = "$cleanBaseTitle (Part 1)",
@@ -2160,7 +2173,7 @@ object TimeBlockLifecycleEngine {
             bufferMinutes = null
         )
         val part2 = source.copy(
-            id = "tb_${nowMs}_split_${tasks.size + 1}",
+            id = splitId,
             title = "$cleanBaseTitle (Part 2)",
             estimatedDurationMinutes = secondDur,
             actualDurationMinutes = secondDur,
@@ -2189,8 +2202,10 @@ object TimeBlockLifecycleEngine {
     ): List<TimeBlockTask> {
         val source = tasks.firstOrNull { it.id == blockId } ?: return tasks
         val destDate = targetDate?.takeIf { it.isNotBlank() } ?: source.date
+        val usedIds = tasks.mapTo(mutableSetOf()) { it.id }
+        val dupId = nextUniqueBlockId(usedIds, "tb_${nowMs}_dup_${tasks.size + 1}")
         val dup = source.copy(
-            id = "tb_${nowMs}_dup_${tasks.size + 1}",
+            id = dupId,
             date = destDate,
             completed = false,
             completedAt = null,
@@ -2224,13 +2239,15 @@ object TimeBlockLifecycleEngine {
         val existingSignatures = tasks.filter { it.date == targetDate }
             .map { "${it.title.trim().lowercase()}|${it.scheduledTime.trim()}" }
             .toMutableSet()
+        val usedIds = tasks.mapTo(mutableSetOf()) { it.id }
 
         val additions = mutableListOf<TimeBlockTask>()
         sourceBlocks.forEachIndexed { idx, src ->
             val sig = "${src.title.trim().lowercase()}|${src.scheduledTime.trim()}"
             if (existingSignatures.add(sig)) {
+                val copyId = nextUniqueBlockId(usedIds, "tb_${nowMs}_cp_${idx}")
                 additions += src.copy(
-                    id = "tb_${nowMs}_cp_${idx}",
+                    id = copyId,
                     date = targetDate,
                     completed = false,
                     completedAt = null,
@@ -2273,8 +2290,10 @@ object TimeBlockLifecycleEngine {
             "${source.title} (Recovery)"
         }
         val endTime = DateTimeUtils.calculateEndTime(nowTimeStr, recoveryMins)
+        val usedIds = tasks.mapTo(mutableSetOf()) { it.id }
+        val recId = nextUniqueBlockId(usedIds, "tb_${nowMs}_rec")
         val adapted = TimeBlockTask(
-            id = "tb_${nowMs}_rec",
+            id = recId,
             title = recoveryTitle,
             category = source.category,
             estimatedDurationMinutes = recoveryMins,

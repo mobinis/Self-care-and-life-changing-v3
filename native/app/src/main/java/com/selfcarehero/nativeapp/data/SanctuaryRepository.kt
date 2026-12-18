@@ -30,15 +30,20 @@ class SanctuaryRepository(
     val dao: SanctuaryDao = db.sanctuaryDao()
     val settingsStore: SettingsDataStore = SettingsDataStore(appContext)
 
+    @Volatile
+    private var lastValidAppState: AppState? = null
+
     val appStateFlow: Flow<AppState> = dao.observePrimaryVault().map { vault ->
         if (vault == null) {
-            SeedDataFactory.createInitialState()
+            SeedDataFactory.createInitialState().also { lastValidAppState = it }
         } else {
             try {
                 val decodedJson = atRestCipher.decrypt(vault.fullStateJson)
-                SanctuaryJson.decodeFromString(AppState.serializer(), decodedJson)
+                SanctuaryJson.decodeFromString(AppState.serializer(), decodedJson).also {
+                    lastValidAppState = it
+                }
             } catch (_: Exception) {
-                SeedDataFactory.createInitialState()
+                lastValidAppState ?: SeedDataFactory.createInitialState()
             }
         }
     }
@@ -53,10 +58,11 @@ class SanctuaryRepository(
             return try {
                 val decodedJson = atRestCipher.decrypt(vault.fullStateJson)
                 SanctuaryJson.decodeFromString(AppState.serializer(), decodedJson)
-            } catch (_: Exception) {
-                val seed = SeedDataFactory.createInitialState()
-                persistFullState(seed)
-                seed
+            } catch (e: Exception) {
+                throw IllegalStateException(
+                    "Unable to unlock local encrypted vault: ${e.message ?: "decryption or decode failed"}",
+                    e
+                )
             }
         }
         val seed = SeedDataFactory.createInitialState()
@@ -422,7 +428,7 @@ class SanctuaryRepository(
             persistFullState(outcome.nextState)
         } else {
             val friction = FrictionLogEntry(
-                id = "fric_$now",
+                id = DateTimeUtils.nextUniqueId("fric", now),
                 taskId = taskId,
                 taskTitle = taskTitle,
                 reason = reason.ifBlank { "other" },

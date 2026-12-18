@@ -1622,8 +1622,8 @@ private fun QuickAddAgendaDialog(
                     shape = RoundedCornerShape(style.controlCorner),
                     modifier = Modifier.fillMaxWidth()
                 )
-                if (titleError != null) {
-                    Text(titleError!!, style = MaterialTheme.typography.labelSmall, color = style.danger)
+                titleError?.let { err ->
+                    Text(err, style = MaterialTheme.typography.labelSmall, color = style.danger)
                 }
 
                 Text("Duration", style = MaterialTheme.typography.labelMedium, color = style.text2)
@@ -1923,8 +1923,8 @@ private fun FlexibleTasksSheetDialog(
                         modifier = Modifier.heightIn(min = 48.dp)
                     ) { Text("Add", style = MaterialTheme.typography.labelLarge) }
                 }
-                if (draftError != null) {
-                    Text(draftError!!, style = MaterialTheme.typography.labelSmall, color = style.danger)
+                draftError?.let { err ->
+                    Text(err, style = MaterialTheme.typography.labelSmall, color = style.danger)
                 }
 
                 if (flexibleTasks.isEmpty()) {

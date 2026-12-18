@@ -27,16 +27,20 @@ export function computeDailyPaceStatus(
   state: AppState,
   today = todayStr()
 ): DailyPaceStatus {
-  const softCap = Math.max(60, Math.min(600, state.dailyXpSoftCap || 150));
-  const hardCap = Math.max(softCap + 50, Math.min(1200, state.dailyXpHardCap || 300));
-  const ledger: DailyXpPaceDay = state.xpLimiterLedger[today] ?? {
+  const rawSoft = Number.isFinite(state.dailyXpSoftCap) ? state.dailyXpSoftCap : 150;
+  const rawHard = Number.isFinite(state.dailyXpHardCap) ? state.dailyXpHardCap : 300;
+  const softCap = Math.max(60, Math.min(600, rawSoft || 150));
+  const hardCap = Math.max(softCap + 50, Math.min(1200, rawHard || 300));
+  const ledger: DailyXpPaceDay = state.xpLimiterLedger?.[today] ?? {
     dateStr: today,
     rawXpEarned: 0,
     awardedXp: 0,
     coinsEarned: 0,
     actionCounts: {},
   };
-  const awarded = Math.max(0, ledger.awardedXp);
+  const awarded = Math.max(0, Number.isFinite(ledger.awardedXp) ? ledger.awardedXp : 0);
+  const rawToday = Math.max(0, Number.isFinite(ledger.rawXpEarned) ? ledger.rawXpEarned : 0);
+  const coinsToday = Math.max(0, Number.isFinite(ledger.coinsEarned) ? ledger.coinsEarned : 0);
   const taperStart = softCap + Math.round((hardCap - softCap) * 0.6);
 
   let multiplierPercent = 100;
@@ -54,12 +58,12 @@ export function computeDailyPaceStatus(
 
   return {
     dateStr: today,
-    rawXpToday: Math.max(0, ledger.rawXpEarned),
+    rawXpToday: rawToday,
     awardedXpToday: awarded,
     softCap,
     hardCap,
     multiplierPercent,
-    coinsToday: Math.max(0, ledger.coinsEarned),
+    coinsToday,
     coinCap: DEFAULT_DAILY_COIN_HARD_CAP,
     tierLabel,
     isCapReached: awarded >= hardCap,
@@ -82,39 +86,48 @@ export function applyPacedReward(
   const nowMs = opts.nowMs ?? Date.now();
   const pace = computeDailyPaceStatus(state, today);
 
-  const dayLedger: DailyXpPaceDay = state.xpLimiterLedger[today] ?? {
+  const dayLedger: DailyXpPaceDay = state.xpLimiterLedger?.[today] ?? {
     dateStr: today,
     rawXpEarned: 0,
     awardedXp: 0,
     coinsEarned: 0,
     actionCounts: {},
   };
+  const safeRawXp = Number.isFinite(opts.rawXp) ? Math.max(0, opts.rawXp) : 0;
+  const safeRawCoins = Number.isFinite(opts.rawCoins) ? Math.max(0, opts.rawCoins) : 0;
+  const currentRaw = Number.isFinite(dayLedger.rawXpEarned) ? Math.max(0, dayLedger.rawXpEarned) : 0;
+  const currentAwarded = Number.isFinite(dayLedger.awardedXp) ? Math.max(0, dayLedger.awardedXp) : 0;
+  const currentCoins = Number.isFinite(dayLedger.coinsEarned) ? Math.max(0, dayLedger.coinsEarned) : 0;
+  const stateCoins = Number.isFinite(state.coins) ? Math.max(0, state.coins) : 0;
 
   let awardedXp: number;
   let awardedCoins: number;
   if (opts.isMilestoneExempt) {
-    awardedXp = Math.max(0, opts.rawXp);
-    awardedCoins = Math.max(0, opts.rawCoins);
+    awardedXp = Math.round(safeRawXp);
+    awardedCoins = Math.round(safeRawCoins);
   } else {
     const remainingXpBudget = Math.max(0, pace.hardCap - pace.awardedXpToday);
-    const scaledXp = Math.round((Math.max(0, opts.rawXp) * pace.multiplierPercent) / 100);
+    const scaledXp = Math.round((safeRawXp * pace.multiplierPercent) / 100);
     awardedXp = Math.min(remainingXpBudget, scaledXp);
     const remainingCoinBudget = Math.max(0, pace.coinCap - pace.coinsToday);
     const scaledCoins =
       pace.multiplierPercent === 0
         ? 0
-        : Math.max(opts.rawCoins > 0 ? 1 : 0, Math.round((opts.rawCoins * pace.multiplierPercent) / 100));
+        : Math.max(safeRawCoins > 0 ? 1 : 0, Math.round((safeRawCoins * pace.multiplierPercent) / 100));
     awardedCoins = Math.min(remainingCoinBudget, scaledCoins);
   }
 
+  const prevActionCount = Number.isFinite(dayLedger.actionCounts?.[opts.actionKey])
+    ? dayLedger.actionCounts[opts.actionKey]
+    : 0;
   const nextLedgerDay: DailyXpPaceDay = {
     dateStr: today,
-    rawXpEarned: dayLedger.rawXpEarned + Math.max(0, opts.rawXp),
-    awardedXp: dayLedger.awardedXp + awardedXp,
-    coinsEarned: dayLedger.coinsEarned + awardedCoins,
+    rawXpEarned: currentRaw + safeRawXp,
+    awardedXp: currentAwarded + awardedXp,
+    coinsEarned: currentCoins + awardedCoins,
     actionCounts: {
-      ...dayLedger.actionCounts,
-      [opts.actionKey]: (dayLedger.actionCounts[opts.actionKey] ?? 0) + 1,
+      ...(dayLedger.actionCounts ?? {}),
+      [opts.actionKey]: prevActionCount + 1,
     },
   };
 
@@ -126,10 +139,10 @@ export function applyPacedReward(
   return {
     nextState: {
       ...state,
-      coins: state.coins + awardedCoins,
+      coins: stateCoins + awardedCoins,
       ev: nextEv,
       xpLimiterLedger: {
-        ...state.xpLimiterLedger,
+        ...(state.xpLimiterLedger ?? {}),
         [today]: nextLedgerDay,
       },
     },
@@ -226,9 +239,12 @@ export function advanceWeeklyQuests(
   category: WeeklyQuestItem['category'],
   delta = 1
 ): WeeklyQuestItem[] {
+  const safeDelta = Number.isFinite(delta) ? Math.max(0, Math.round(delta)) : 0;
+  if (safeDelta === 0) return quests;
   return quests.map((q) => {
     if (q.category !== category || q.isClaimed) return q;
-    const nextProg = Math.min(q.targetCount, q.currentProgress + delta);
+    const baseProg = Number.isFinite(q.currentProgress) ? Math.max(0, q.currentProgress) : 0;
+    const nextProg = Math.min(q.targetCount, baseProg + safeDelta);
     return {
       ...q,
       currentProgress: nextProg,
@@ -309,6 +325,8 @@ export function evaluateHabitContractsForHabit(
   };
 }
 
+let contractIdSeq = 0;
+
 export function createHabitContract(
   state: AppState,
   habitId: string,
@@ -317,15 +335,22 @@ export function createHabitContract(
   targetDays: number,
   today = todayStr()
 ): { nextState: AppState; success: boolean; message: string } {
-  const stake = Math.max(5, Math.min(200, Math.round(stakedCoins)));
-  if (state.coins < stake) {
+  const cleanHabitId = habitId.trim();
+  if (!cleanHabitId) {
+    return { nextState: state, success: false, message: 'Select an active habit before staking a commitment.' };
+  }
+  const safeStakeInput = Number.isFinite(stakedCoins) ? stakedCoins : 25;
+  const safeDaysInput = Number.isFinite(targetDays) ? targetDays : 7;
+  const stateCoins = Number.isFinite(state.coins) ? Math.max(0, state.coins) : 0;
+  const stake = Math.max(5, Math.min(200, Math.round(safeStakeInput)));
+  if (stateCoins < stake) {
     return { nextState: state, success: false, message: `Need ${stake} coins to stake this contract.` };
   }
-  const days = Math.max(3, Math.min(30, Math.round(targetDays)));
+  const days = Math.max(3, Math.min(30, Math.round(safeDaysInput)));
   const contract: HabitContract = {
-    id: `ctr_${Date.now()}`,
-    targetHabitId: habitId,
-    targetHabitName: habitName,
+    id: `ctr_${Date.now()}_${++contractIdSeq}`,
+    targetHabitId: cleanHabitId,
+    targetHabitName: habitName.trim() || 'Habit',
     stakedCoins: stake,
     startDate: today,
     targetDays: days,
@@ -337,11 +362,11 @@ export function createHabitContract(
   return {
     nextState: {
       ...state,
-      coins: state.coins - stake,
+      coins: stateCoins - stake,
       habitContracts: [contract, ...state.habitContracts],
     },
     success: true,
-    message: `Staked ${stake} coins on ${days}-day commitment for '${habitName}'`,
+    message: `Staked ${stake} coins on ${days}-day commitment for '${contract.targetHabitName}'`,
   };
 }
 

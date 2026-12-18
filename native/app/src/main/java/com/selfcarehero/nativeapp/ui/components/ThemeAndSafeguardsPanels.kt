@@ -938,7 +938,7 @@ fun DataSafeguardsPanel(
                             Text("FULL SNAPSHOT EXPORT", style = CairnSectionKicker, color = style.text2)
                             Text("Timestamped, checksummed JSON & human-readable Markdown summary.", style = MaterialTheme.typography.bodySmall, color = style.text2)
                         }
-                        CairnTagBadge(text = String.format("%.1f KB", inventory.estimatedSizeBytes / 1024.0))
+                        CairnTagBadge(text = String.format(java.util.Locale.US, "%.1f KB", inventory.estimatedSizeBytes / 1024.0))
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         CairnPrimaryButton(
@@ -1052,7 +1052,7 @@ fun DataSafeguardsPanel(
                             val stamp = remember(snap.timestamp) {
                                 runCatching {
                                     Instant.ofEpochMilli(snap.timestamp).atZone(ZoneId.systemDefault()).toLocalDateTime()
-                                        .let { "${it.toLocalDate()} %02d:%02d".format(it.hour, it.minute) }
+                                        .let { "${it.toLocalDate()} %02d:%02d".format(java.util.Locale.US, it.hour, it.minute) }
                                 }.getOrElse { "" }
                             }
                             CairnSunkenBox {
@@ -1153,11 +1153,11 @@ fun DataSafeguardsPanel(
                         }
                     }
 
-                    if (preImportRestorePointMs != null) {
-                        val rpTime = Instant.ofEpochMilli(preImportRestorePointMs!!)
+                    preImportRestorePointMs?.let { rpMs ->
+                        val rpTime = Instant.ofEpochMilli(rpMs)
                             .atZone(ZoneId.systemDefault())
                             .toLocalTime()
-                            .let { "%02d:%02d".format(it.hour, it.minute) }
+                            .let { "%02d:%02d".format(java.util.Locale.US, it.hour, it.minute) }
                         CairnSunkenBox {
                             Text("Pre-import safety checkpoint saved ($rpTime)", style = MaterialTheme.typography.labelSmall, fontFamily = CairnMonoFamily, color = style.text)
                             CairnSecondaryButton(

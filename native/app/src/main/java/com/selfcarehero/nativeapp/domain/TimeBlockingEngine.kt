@@ -343,7 +343,10 @@ object TimeBlockingEngine {
         val parsed = blocks.map { b ->
             val startM = DateTimeUtils.parseTimeMinutes(b.startTime)
             val dur = b.estimatedDurationMinutes.takeIf { it > 0 } ?: (b.durationMinutes ?: 30)
-            val endM = if (b.endTime.isNotBlank()) DateTimeUtils.parseTimeMinutes(b.endTime) else startM + dur
+            val endM = if (b.endTime.isNotBlank()) {
+                val rawEnd = DateTimeUtils.parseTimeMinutes(b.endTime)
+                if (rawEnd <= startM) rawEnd + 1440 else rawEnd
+            } else startM + dur
             Triple(b, startM, endM)
         }
         for (i in parsed.indices) {
@@ -473,7 +476,8 @@ object TimeBlockingEngine {
         }
         val uStart = DateTimeUtils.parseTimeMinutes(startTime.trim())
         val uEnd = if (!endTime.isNullOrBlank() && TimeBlockLifecycleEngine.isValidHHMM(endTime) && endTime.trim() != startTime.trim()) {
-            DateTimeUtils.parseTimeMinutes(endTime.trim())
+            val rawU = DateTimeUtils.parseTimeMinutes(endTime.trim())
+            if (rawU <= uStart) rawU + 1440 else rawU
         } else {
             uStart + (durationMinutes ?: 60)
         }
@@ -488,7 +492,8 @@ object TimeBlockingEngine {
             val tStart = DateTimeUtils.parseTimeMinutes(t.scheduledTime)
             val dur = if (t.estimatedDurationMinutes > 0) t.estimatedDurationMinutes else 30
             val tEnd = if (!t.plannedEndTime.isNullOrBlank()) {
-                DateTimeUtils.parseTimeMinutes(t.plannedEndTime)
+                val rawT = DateTimeUtils.parseTimeMinutes(t.plannedEndTime)
+                if (rawT <= tStart) rawT + 1440 else rawT
             } else {
                 tStart + dur
             }
@@ -520,7 +525,12 @@ object TimeBlockingEngine {
         val dayEndMins = endHour * 60
         val sortedBlocks = blocks
             .filter { it.startTime.isNotBlank() && it.endTime.isNotBlank() }
-            .map { Triple(it, DateTimeUtils.parseTimeMinutes(it.startTime), DateTimeUtils.parseTimeMinutes(it.endTime)) }
+            .map {
+                val startM = DateTimeUtils.parseTimeMinutes(it.startTime)
+                val rawEnd = DateTimeUtils.parseTimeMinutes(it.endTime)
+                val endM = if (rawEnd <= startM) rawEnd + 1440 else rawEnd
+                Triple(it, startM, endM)
+            }
             .sortedBy { it.second }
 
         val gaps = mutableListOf<TimelineGap>()
@@ -931,7 +941,10 @@ object TimeBlockingEngine {
             .map { t ->
                 val startM = DateTimeUtils.parseTimeMinutes(t.scheduledTime)
                 val dur = max(10, if (t.actualDurationMinutes > 0) t.actualDurationMinutes else t.estimatedDurationMinutes)
-                val endM = t.plannedEndTime?.takeIf { it.isNotBlank() }?.let { DateTimeUtils.parseTimeMinutes(it) } ?: (startM + dur)
+                val endM = t.plannedEndTime?.takeIf { it.isNotBlank() }?.let {
+                    val rawEnd = DateTimeUtils.parseTimeMinutes(it)
+                    if (rawEnd <= startM) rawEnd + 1440 else rawEnd
+                } ?: (startM + dur)
                 Item(task = t, startMins = startM, endMins = max(startM + 10, endM), durMins = dur)
             }
             .sortedWith(

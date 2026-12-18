@@ -305,10 +305,19 @@ object EncryptedBackupCodec {
     }
 
     private fun deriveAesKey(passphrase: String, salt: ByteArray, iterations: Int): SecretKeySpec {
-        val spec = PBEKeySpec(passphrase.toCharArray(), salt, iterations, KEY_LENGTH_BITS)
-        val factory = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
-        val bytes = factory.generateSecret(spec).encoded
-        return SecretKeySpec(bytes, "AES")
+        val chars = passphrase.toCharArray()
+        return try {
+            val spec = PBEKeySpec(chars, salt, iterations, KEY_LENGTH_BITS)
+            try {
+                val factory = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+                val bytes = factory.generateSecret(spec).encoded
+                SecretKeySpec(bytes, "AES")
+            } finally {
+                spec.clearPassword()
+            }
+        } finally {
+            chars.fill('\u0000')
+        }
     }
 
     private fun hexToBytes(hex: String): ByteArray {

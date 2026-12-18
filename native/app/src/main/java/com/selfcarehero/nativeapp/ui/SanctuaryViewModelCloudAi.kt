@@ -13,13 +13,15 @@ import com.selfcarehero.nativeapp.domain.JournalRewritePreview
 import com.selfcarehero.nativeapp.plugins.PluginActivationOutcome
 import com.selfcarehero.nativeapp.plugins.PluginDraftImporter
 import com.selfcarehero.nativeapp.plugins.PluginLifecycleManager
+import com.selfcarehero.nativeapp.domain.DateTimeUtils
+import kotlinx.coroutines.flow.updateAndGet
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.launch
 
 // === SECTION 14: CLOUD AI HUB & CAIRN AGENT GATEWAY ===
 
-private fun SanctuaryViewModel.updateCloudSession(transform: (CloudAiHubSessionState) -> CloudAiHubSessionState) {
-    val next = transform(_cloudAiSession.value)
+internal fun SanctuaryViewModel.updateCloudSession(transform: (CloudAiHubSessionState) -> CloudAiHubSessionState) {
+    val next = _cloudAiSession.updateAndGet(transform)
     applyRestoredCloudSession(next)
 }
 
@@ -180,10 +182,10 @@ fun SanctuaryViewModel.sendCloudPrompt(promptOverride: String? = null) {
     val text = (promptOverride ?: current.draftPrompt).trim()
     if (text.isBlank() || !current.inFlightRequestId.isNullOrBlank()) return
 
-    val reqId = "req_${System.currentTimeMillis()}"
+    val reqId = DateTimeUtils.nextUniqueId("req")
     val now = System.currentTimeMillis()
     val userMsg = CloudChatMessage(
-        id = "msg_u_$now",
+        id = DateTimeUtils.nextUniqueId("msg_u", now),
         role = "user",
         text = text,
         timestamp = now,
@@ -247,11 +249,12 @@ fun SanctuaryViewModel.sendCloudPrompt(promptOverride: String? = null) {
             return@launch
         }
 
+        val replyNow = System.currentTimeMillis()
         val replyMsg = CloudChatMessage(
-            id = "msg_a_${System.currentTimeMillis()}",
+            id = DateTimeUtils.nextUniqueId("msg_a", replyNow),
             role = "assistant",
             text = res.replyText,
-            timestamp = System.currentTimeMillis(),
+            timestamp = replyNow,
             providerId = current.selectedProviderId,
             modelId = current.selectedModelId,
             proposalIds = res.proposals.map { it.id },
@@ -275,25 +278,33 @@ fun SanctuaryViewModel.approveCloudToolProposal(proposalId: String) {
     when (proposal.toolName) {
         "propose_goal_or_roadmap_adjustment" -> {
             val preview = proposal.goalPreview ?: return
-            val res = CloudAiHubEngine.applyGoalAdjustmentProposal(preview, appState.value)
-            if (!res.ok || res.nextState == null || res.undoSnapshot == null) {
-                showToast(res.error ?: "Could not apply goal adjustment")
-                return
-            }
-            updateState(toast = "Goal adjustment applied (Undo available)") { _ -> res.nextState }
-            updateCloudSession { s ->
-                s.copy(
-                    undoStack = s.undoStack + res.undoSnapshot,
-                    proposals = s.proposals.map { p ->
-                        if (p.id == proposalId) {
-                            p.copy(
-                                status = "approved_applied",
-                                undoSnapshotId = res.undoSnapshot.id,
-                                resultMessage = "Applied: ${res.undoSnapshot.label}"
-                            )
-                        } else p
-                    }
-                )
+            viewModelScope.launch(pluginIoDispatcher) {
+                var applyOutcome: com.selfcarehero.nativeapp.domain.ApplyGoalAdjustmentOutcome? = null
+                updateStateLocked(toast = "Goal adjustment applied (Undo available)") { current ->
+                    val res = CloudAiHubEngine.applyGoalAdjustmentProposal(preview, current)
+                    applyOutcome = res
+                    if (res.ok && res.nextState != null) res.nextState else null
+                }
+                val res = applyOutcome
+                if (res == null || !res.ok || res.undoSnapshot == null) {
+                    showToast(res?.error ?: "Could not apply goal adjustment")
+                    return@launch
+                }
+                val snap = res.undoSnapshot
+                updateCloudSession { s ->
+                    s.copy(
+                        undoStack = s.undoStack + snap,
+                        proposals = s.proposals.map { p ->
+                            if (p.id == proposalId) {
+                                p.copy(
+                                    status = "approved_applied",
+                                    undoSnapshotId = snap.id,
+                                    resultMessage = "Applied: ${snap.label}"
+                                )
+                            } else p
+                        }
+                    )
+                }
             }
         }
         "propose_reminder_schedule" -> {
@@ -394,31 +405,47 @@ fun SanctuaryViewModel.rejectCloudToolProposal(proposalId: String) {
 }
 
 fun SanctuaryViewModel.undoLastCloudGoalChange() {
-    val (restored, nextSession, nextState) = CloudAiHubEngine.undoLastGoalRoadmapChange(_cloudAiSession.value, appState.value)
-    if (!restored) return
-    updateState(toast = "Reverted last AI goal/roadmap change") { _ -> nextState }
-    updateCloudSession { nextSession }
+    viewModelScope.launch(pluginIoDispatcher) {
+        var nextSess: CloudAiHubSessionState? = null
+        var didRestore = false
+        updateStateLocked(toast = "Reverted last AI goal/roadmap change") { current ->
+            val (restored, s, nextState) = CloudAiHubEngine.undoLastGoalRoadmapChange(_cloudAiSession.value, current)
+            didRestore = restored
+            if (restored) {
+                nextSess = s
+                nextState
+            } else {
+                null
+            }
+        }
+        val restoredSess = nextSess
+        if (didRestore && restoredSess != null) {
+            updateCloudSession { restoredSess }
+        }
+    }
 }
 
 fun SanctuaryViewModel.applyApprovedJournalSelectionRewrite(preview: JournalRewritePreview) {
     val id = preview.entryId ?: return
-    val existingEntry = appState.value.jr.firstOrNull { it.id == id } ?: return
-    val now = System.currentTimeMillis()
-    val currentStore = _journalCompanionStore.value
-    val prevMeta = currentStore.metadataById[id] ?: JournalHubMetadata(entryId = id, createdAtMs = now)
-    val preservedOriginal = prevMeta.rewriteOriginalBody ?: existingEntry.t
-    val nextMeta = prevMeta.copy(
-        rewriteOriginalBody = preservedOriginal,
-        rewriteProviderLabel = preview.providerLabel,
-        updatedAtMs = now
-    )
-    persistJournalStore(currentStore.copy(metadataById = currentStore.metadataById + (id to nextMeta)))
-    updateState(toast = "Applied journal selection rewrite (original preserved)") { s ->
-        s.copy(
-            jr = s.jr.map { j ->
-                if (j.id == id) j.copy(t = preview.mergedFullBody) else j
-            }
-        )
+    viewModelScope.launch(pluginIoDispatcher) {
+        updateStateLocked(toast = "Applied journal selection rewrite (original preserved)") { s ->
+            val existingEntry = s.jr.firstOrNull { it.id == id } ?: return@updateStateLocked null
+            val now = System.currentTimeMillis()
+            val currentStore = _journalCompanionStore.value
+            val prevMeta = currentStore.metadataById[id] ?: JournalHubMetadata(entryId = id, createdAtMs = now)
+            val preservedOriginal = prevMeta.rewriteOriginalBody ?: existingEntry.t
+            val nextMeta = prevMeta.copy(
+                rewriteOriginalBody = preservedOriginal,
+                rewriteProviderLabel = preview.providerLabel,
+                updatedAtMs = now
+            )
+            persistJournalStore(currentStore.copy(metadataById = currentStore.metadataById + (id to nextMeta)))
+            s.copy(
+                jr = s.jr.map { j ->
+                    if (j.id == id) j.copy(t = preview.mergedFullBody) else j
+                }
+            )
+        }
     }
 }
 

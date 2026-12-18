@@ -216,9 +216,11 @@ object MindMapEngine {
     fun resolveRootPillarId(nodes: List<NodeItem>, nodeId: String): String {
         val byId = nodes.associateBy { it.id }
         var cur = byId[nodeId] ?: return "body"
+        val visited = hashSetOf(cur.id)
         var guard = 0
         while (cur.p != "0" && guard < 120) {
             val parent = byId[cur.p] ?: break
+            if (!visited.add(parent.id)) break
             cur = parent
             guard++
         }
@@ -1113,27 +1115,32 @@ object MindMapEngine {
         viewportHeightPx: Float = 600f,
         paddingPx: Float = 64f
     ): MindMapViewportTransform {
-        if (points.isEmpty()) {
+        val finitePoints = points.filter { it.x.isFinite() && it.y.isFinite() }
+        if (finitePoints.isEmpty()) {
             return MindMapViewportTransform(zoom = 1f, panX = 0f, panY = 0f)
         }
+        val safeVw = if (viewportWidthPx.isFinite() && viewportWidthPx > 0f) viewportWidthPx else 960f
+        val safeVh = if (viewportHeightPx.isFinite() && viewportHeightPx > 0f) viewportHeightPx else 600f
+        val safePad = if (paddingPx.isFinite() && paddingPx >= 0f) paddingPx else 64f
+
         var minX = Float.POSITIVE_INFINITY
         var maxX = Float.NEGATIVE_INFINITY
         var minY = Float.POSITIVE_INFINITY
         var maxY = Float.NEGATIVE_INFINITY
 
-        points.forEach { pt ->
-            val halfW = max(pt.width / 2f, pt.radius)
-            val halfH = max(pt.height / 2f, pt.radius)
+        finitePoints.forEach { pt ->
+            val halfW = max(if (pt.width.isFinite()) pt.width / 2f else 0f, if (pt.radius.isFinite()) pt.radius else 0f)
+            val halfH = max(if (pt.height.isFinite()) pt.height / 2f else 0f, if (pt.radius.isFinite()) pt.radius else 0f)
             if (pt.x - halfW < minX) minX = pt.x - halfW
             if (pt.x + halfW > maxX) maxX = pt.x + halfW
             if (pt.y - halfH < minY) minY = pt.y - halfH
             if (pt.y + halfH > maxY) maxY = pt.y + halfH
         }
 
-        val boxW = max(220f, maxX - minX + paddingPx * 2f)
-        val boxH = max(180f, maxY - minY + paddingPx * 2f)
-        val rawZoom = min(viewportWidthPx / boxW, viewportHeightPx / boxH)
-        val clampedZoom = rawZoom.coerceIn(0.42f, 1.8f)
+        val boxW = max(220f, maxX - minX + safePad * 2f)
+        val boxH = max(180f, maxY - minY + safePad * 2f)
+        val rawZoom = min(safeVw / boxW, safeVh / boxH)
+        val clampedZoom = if (rawZoom.isFinite()) rawZoom.coerceIn(0.42f, 1.8f) else 1f
         val roundedZoom = (clampedZoom * 100f).roundToInt() / 100f
         val centerX = (minX + maxX) / 2f
         val centerY = (minY + maxY) / 2f
@@ -1150,8 +1157,10 @@ object MindMapEngine {
         currentZoom: Float,
         minZoom: Float = 0.85f
     ): MindMapViewportTransform? {
-        val hit = points.firstOrNull { it.id == targetId } ?: return null
-        val nextZoom = max(minZoom, currentZoom).coerceIn(0.42f, 2.2f)
+        val hit = points.firstOrNull { it.id == targetId && it.x.isFinite() && it.y.isFinite() } ?: return null
+        val safeCurZoom = if (currentZoom.isFinite()) currentZoom else 1f
+        val safeMinZoom = if (minZoom.isFinite()) minZoom else 0.85f
+        val nextZoom = max(safeMinZoom, safeCurZoom).coerceIn(0.42f, 2.2f)
         val roundedZoom = (nextZoom * 100f).roundToInt() / 100f
         return MindMapViewportTransform(
             zoom = roundedZoom,

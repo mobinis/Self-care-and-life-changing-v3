@@ -1643,7 +1643,7 @@ object CloudAiHubEngine {
                 val name = obj["name"]?.jsonPrimitive?.content ?: return@mapIndexedNotNull null
                 val args = (obj["args"] as? JsonObject) ?: JsonObject(emptyMap())
                 convertRemoteToolCallToProposal(
-                    id = "prop_${System.currentTimeMillis()}_$index",
+                    id = DateTimeUtils.nextUniqueId("prop_$index"),
                     toolName = name,
                     args = args,
                     state = state,

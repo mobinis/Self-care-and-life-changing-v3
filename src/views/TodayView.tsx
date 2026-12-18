@@ -154,7 +154,7 @@ export const TodayView: React.FC<{
       else if (i > 0) break;
       cursor.setDate(cursor.getDate() - 1);
     }
-    return Math.max(1, streak);
+    return streak;
   }, [state.ev]);
 
   const openScheduledCount = todayBlocks.filter((b) => !b.completed).length;

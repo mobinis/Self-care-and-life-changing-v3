@@ -186,10 +186,12 @@ export function resolveRootPillarId(nodes: NodeItem[], nodeId: string): string {
   const byId = new Map(nodes.map((n) => [n.id, n]));
   let cur = byId.get(nodeId);
   if (!cur) return 'body';
+  const visited = new Set<string>([cur.id]);
   let guard = 0;
   while (cur.p !== '0' && guard < 120) {
     const parent = byId.get(cur.p);
-    if (!parent) break;
+    if (!parent || visited.has(parent.id)) break;
+    visited.add(parent.id);
     cur = parent;
     guard++;
   }
@@ -405,6 +407,8 @@ export function deleteNodeSubtree(
   };
 }
 
+let relIdSeq = 0;
+
 export function createMindMapRelationship(
   nodes: NodeItem[],
   links: HabitStackLink[],
@@ -427,11 +431,12 @@ export function createMindMapRelationship(
     return { habitStacks: links, validation: { valid: false, error: 'Cross-link already exists.' } };
   }
   const label = relationLabel.trim().slice(0, 40) || 'Supports';
+  const now = Date.now();
   const nextLink: HabitStackLink = {
-    id: `mm_rel_${Date.now()}`,
+    id: `mm_rel_${now}_${++relIdSeq}`,
     anchorLabel: src.n,
     newBehavior: `${label}: ${dst.n}`,
-    createdAt: Date.now(),
+    createdAt: now,
     triggerHabitId: sourceId,
     followUpHabitId: targetId,
     promptMessage: label,
@@ -934,19 +939,39 @@ export function computeFitToView(
   viewportHeight = 480,
   padding = 56
 ): MindMapViewportTransform {
-  if (points.length === 0) return { zoom: 1, panX: 0, panY: 0 };
+  if (
+    points.length === 0 ||
+    !Number.isFinite(viewportWidth) ||
+    !Number.isFinite(viewportHeight) ||
+    viewportWidth <= 0 ||
+    viewportHeight <= 0
+  ) {
+    return { zoom: 1, panX: 0, panY: 0 };
+  }
   let minX = Infinity;
   let maxX = -Infinity;
   let minY = Infinity;
   let maxY = -Infinity;
+  let validCount = 0;
   for (const pt of points) {
+    if (
+      !Number.isFinite(pt.x) ||
+      !Number.isFinite(pt.y) ||
+      !Number.isFinite(pt.width) ||
+      !Number.isFinite(pt.height)
+    ) {
+      continue;
+    }
+    validCount++;
     minX = Math.min(minX, pt.x - pt.width / 2);
     maxX = Math.max(maxX, pt.x + pt.width / 2);
     minY = Math.min(minY, pt.y - pt.height / 2);
     maxY = Math.max(maxY, pt.y + pt.height / 2);
   }
-  const boxW = Math.max(220, maxX - minX + padding * 2);
-  const boxH = Math.max(180, maxY - minY + padding * 2);
+  if (validCount === 0) return { zoom: 1, panX: 0, panY: 0 };
+  const safePadding = Number.isFinite(padding) ? Math.max(0, padding) : 56;
+  const boxW = Math.max(220, maxX - minX + safePadding * 2);
+  const boxH = Math.max(180, maxY - minY + safePadding * 2);
   const zoom = Math.round(Math.max(0.42, Math.min(1.4, Math.min(viewportWidth / boxW, viewportHeight / boxH))) * 100) / 100;
   const cx = (minX + maxX) / 2;
   const cy = (minY + maxY) / 2;

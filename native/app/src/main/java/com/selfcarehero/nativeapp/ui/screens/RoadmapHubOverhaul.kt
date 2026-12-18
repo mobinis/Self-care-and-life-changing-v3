@@ -1262,8 +1262,8 @@ private fun RoadmapGoalEditorDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                if (titleError != null) {
-                    Text(titleError!!, color = style.danger, style = MaterialTheme.typography.labelSmall)
+                titleError?.let { err ->
+                    Text(err, color = style.danger, style = MaterialTheme.typography.labelSmall)
                 }
                 OutlinedTextField(value = desc, onValueChange = { desc = it }, label = { Text("Description / Outcome") }, modifier = Modifier.fillMaxWidth())
 
@@ -1308,7 +1308,7 @@ private fun RoadmapGoalEditorDialog(
                         onClick = {
                             if (newTagName.isNotBlank()) {
                                 val tag = RoadmapTag(
-                                    id = "rtag_${System.currentTimeMillis()}",
+                                    id = DateTimeUtils.nextUniqueId("rtag"),
                                     name = newTagName.trim(),
                                     color = PRESET_TAG_HEX_COLORS[allTags.size % PRESET_TAG_HEX_COLORS.size].first
                                 )
@@ -1358,7 +1358,7 @@ private fun RoadmapGoalEditorDialog(
                                 titleError = "Enter a goal title."
                             } else {
                                 val now = System.currentTimeMillis()
-                                val next = (initial ?: RoadmapGoal(id = "rg_$now", createdAt = now)).copy(
+                                val next = (initial ?: RoadmapGoal(id = DateTimeUtils.nextUniqueId("rg", now), createdAt = now)).copy(
                                     title = title.trim(),
                                     description = desc.trim(),
                                     plannedStartDate = startDate.trim().takeIf { it.isNotEmpty() },
@@ -1449,8 +1449,8 @@ private fun RoadmapStepEditorDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                if (stepError != null) {
-                    Text(stepError!!, color = style.danger, style = MaterialTheme.typography.labelSmall)
+                stepError?.let { err ->
+                    Text(err, color = style.danger, style = MaterialTheme.typography.labelSmall)
                 }
                 OutlinedTextField(value = desc, onValueChange = { desc = it }, label = { Text("Details / Acceptance criteria") }, modifier = Modifier.fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1557,8 +1557,8 @@ private fun RoadmapTagsManagerDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                if (nameError != null) {
-                    Text(nameError!!, color = style.danger, style = MaterialTheme.typography.labelSmall)
+                nameError?.let { err ->
+                    Text(err, color = style.danger, style = MaterialTheme.typography.labelSmall)
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     PRESET_TAG_HEX_COLORS.forEach { (cHex, label) ->
@@ -1585,7 +1585,7 @@ private fun RoadmapTagsManagerDialog(
                         if (name.isBlank()) {
                             nameError = "Enter a tag name."
                         } else {
-                            onSaveTag(RoadmapTag(id = "rtag_${System.currentTimeMillis()}", name = name.trim(), color = hex))
+                            onSaveTag(RoadmapTag(id = DateTimeUtils.nextUniqueId("rtag"), name = name.trim(), color = hex))
                             name = ""
                         }
                     },
@@ -1712,8 +1712,8 @@ private fun RoadmapTimestampNotesDialog(
                     minLines = 2,
                     modifier = Modifier.fillMaxWidth()
                 )
-                if (noteError != null) {
-                    Text(noteError!!, color = style.danger, style = MaterialTheme.typography.labelSmall)
+                noteError?.let { err ->
+                    Text(err, color = style.danger, style = MaterialTheme.typography.labelSmall)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     CairnSecondaryButton(onClick = onSendToJournal, modifier = Modifier.weight(1f)) { Text("Send to Journal") }
@@ -1784,8 +1784,8 @@ internal fun ScheduleEntityBlockDialog(
                         modifier = Modifier.weight(1f)
                     )
                 }
-                if (timeError != null) {
-                    Text(timeError!!, color = style.danger, style = MaterialTheme.typography.labelSmall)
+                timeError?.let { err ->
+                    Text(err, color = style.danger, style = MaterialTheme.typography.labelSmall)
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(15, 25, 30, 45, 60).forEach { m ->

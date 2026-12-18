@@ -527,7 +527,7 @@ export const BackupHubModal: React.FC<{ open: boolean; onClose: () => void }> = 
     a.href = url;
     a.download = `cairn-backup-${todayStr()}.json`;
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
     showToast('Downloaded encrypted-compatible JSON snapshot');
   };
 
@@ -568,8 +568,15 @@ export const BackupHubModal: React.FC<{ open: boolean; onClose: () => void }> = 
           <button
             type="button"
             onClick={() => {
-              navigator.clipboard?.writeText(exportBackupJson());
-              showToast('Copied JSON backup to clipboard');
+              const clip = navigator.clipboard;
+              if (!clip) {
+                showToast('Clipboard unavailable — use Export JSON instead');
+                return;
+              }
+              clip
+                .writeText(exportBackupJson())
+                .then(() => showToast('Copied JSON backup to clipboard'))
+                .catch(() => showToast('Clipboard permission denied — use Export JSON instead'));
             }}
             className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] text-xs font-semibold"
           >

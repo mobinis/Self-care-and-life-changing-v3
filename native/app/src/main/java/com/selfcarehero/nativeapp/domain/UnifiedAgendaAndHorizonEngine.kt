@@ -154,7 +154,7 @@ object UnifiedAgendaAndHorizonEngine {
             h24 > 12 -> h24 - 12
             else -> h24
         }
-        return "$h12:%02d".format(m)
+        return "$h12:%02d".format(Locale.US, m)
     }
 
     fun isBreakOrRecoveryBlock(block: TimeBlockTask, categoryName: String? = null): Boolean {
@@ -452,23 +452,33 @@ object UnifiedAgendaAndHorizonEngine {
             caffeineCutoffHoursBeforeSleep = config.caffeineCutoffHoursBeforeSleep,
             screenCurfewHoursBeforeSleep = config.screenCurfewHoursBeforeSleep
         )
-        val peakCenter = (w.cortisolPeakStart + w.cortisolPeakEnd) / 2.0
-        val dipCenter = (w.postPrandialDipStart + w.postPrandialDipEnd) / 2.0
-        val afternoonPeak = (w.postPrandialDipEnd + w.melatoninStartMins) / 2.0
-        val m = minuteOfDay.toDouble()
+        fun unwrap(base: Int, raw: Int): Int {
+            val norm = ((raw % 1440) + 1440) % 1440
+            return if (norm < base) norm + 1440 else norm
+        }
+        val base = w.wakeMins
+        val pStart = unwrap(base, w.cortisolPeakStart)
+        val pEnd = max(pStart + 30, unwrap(base, w.cortisolPeakEnd))
+        val dStart = max(pEnd + 15, unwrap(base, w.postPrandialDipStart))
+        val dEnd = max(dStart + 30, unwrap(base, w.postPrandialDipEnd))
+        val mStart = max(dEnd + 30, unwrap(base, w.melatoninStartMins))
+
+        val peakCenter = (pStart + pEnd) / 2.0
+        val dipCenter = (dStart + dEnd) / 2.0
+        val afternoonPeak = (dEnd + mStart) / 2.0
+        val m = unwrap(base, minuteOfDay).toDouble()
 
         val morningBump = 0.42 * exp(-((m - peakCenter) * (m - peakCenter)) / (2.0 * 140.0 * 140.0))
         val afternoonBump = 0.28 * exp(-((m - afternoonPeak) * (m - afternoonPeak)) / (2.0 * 135.0 * 135.0))
         val dipValley = -0.22 * exp(-((m - dipCenter) * (m - dipCenter)) / (2.0 * 80.0 * 80.0))
-        val eveningSlope = if (m > w.melatoninStartMins) {
-            -0.25 * ((m - w.melatoninStartMins) / 120.0).coerceIn(0.0, 1.0)
+        val eveningSlope = if (m > mStart) {
+            -0.25 * ((m - mStart) / 120.0).coerceIn(0.0, 1.0)
         } else {
             0.0
         }
 
-        return (0.48 + morningBump + afternoonBump + dipValley + eveningSlope)
-            .toFloat()
-            .coerceIn(0.16f, 0.96f)
+        val raw = (0.48 + morningBump + afternoonBump + dipValley + eveningSlope).toFloat()
+        return if (raw.isFinite()) raw.coerceIn(0.16f, 0.96f) else 0.52f
     }
 
     fun buildHorizonPlanState(
@@ -589,7 +599,7 @@ object UnifiedAgendaAndHorizonEngine {
             val catName = categoryMap[block.category]?.name
             val isBreak = isBreakOrRecoveryBlock(block, catName)
             val isNow = isToday && !block.completed &&
-                (block.status == "in_progress" || nowMinutes in startMin until endMin)
+                (block.status == "in_progress" || block.status == "inProgress" || nowMinutes in startMin until endMin)
             val subtitlePrefix = when {
                 isBreak -> catName?.takeIf { it.isNotBlank() } ?: "Recovery buffer"
                 !catName.isNullOrBlank() -> catName

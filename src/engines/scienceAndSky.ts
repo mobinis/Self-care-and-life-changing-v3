@@ -21,17 +21,32 @@ export function todayStr(date = new Date()): string {
   return `${y}-${m}-${d}`;
 }
 
+function parseIsoDateParts(isoDate?: string): { y: number; m: number; d: number } {
+  const match = typeof isoDate === 'string' ? isoDate.trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})/) : null;
+  if (match) {
+    const y = Number(match[1]);
+    const m = Math.max(1, Math.min(12, Number(match[2])));
+    const d = Math.max(1, Math.min(31, Number(match[3])));
+    if (Number.isFinite(y) && Number.isFinite(m) && Number.isFinite(d)) {
+      return { y, m, d };
+    }
+  }
+  const now = new Date();
+  return { y: now.getFullYear(), m: now.getMonth() + 1, d: now.getDate() };
+}
+
 export function addDays(isoDate: string, deltaDays: number): string {
-  const [y, m, d] = isoDate.split('-').map(Number);
-  const dt = new Date(y, (m || 1) - 1, (d || 1) + deltaDays);
+  const { y, m, d } = parseIsoDateParts(isoDate);
+  const safeDelta = Number.isFinite(deltaDays) ? Math.trunc(deltaDays) : 0;
+  const dt = new Date(y, m - 1, d + safeDelta);
   return todayStr(dt);
 }
 
 export function daysBetween(startIso: string, endIso: string): number {
-  const [y1, m1, d1] = startIso.split('-').map(Number);
-  const [y2, m2, d2] = endIso.split('-').map(Number);
-  const t1 = Date.UTC(y1, (m1 || 1) - 1, d1 || 1);
-  const t2 = Date.UTC(y2, (m2 || 1) - 1, d2 || 1);
+  const p1 = parseIsoDateParts(startIso);
+  const p2 = parseIsoDateParts(endIso);
+  const t1 = Date.UTC(p1.y, p1.m - 1, p1.d);
+  const t2 = Date.UTC(p2.y, p2.m - 1, p2.d);
   return Math.round((t2 - t1) / 86_400_000);
 }
 
@@ -41,31 +56,34 @@ export function parseTimeToMinutes(raw?: string): number {
   const h = Number(hStr);
   const m = Number(mStr);
   if (!Number.isFinite(h) || !Number.isFinite(m)) return 0;
-  return (((h % 24) + 24) % 24) * 60 + Math.max(0, Math.min(59, m));
+  return (((Math.trunc(h) % 24) + 24) % 24) * 60 + Math.max(0, Math.min(59, Math.trunc(m)));
 }
 
 export function formatMinutes(totalMins: number): string {
-  const norm = ((Math.round(totalMins) % 1440) + 1440) % 1440;
+  const safeMins = Number.isFinite(totalMins) ? totalMins : 0;
+  const norm = ((Math.round(safeMins) % 1440) + 1440) % 1440;
   const h = Math.floor(norm / 60);
   const m = norm % 60;
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 }
 
 export function calculateEndTime(startHHMM: string, durationMinutes: number): string {
-  return formatMinutes(parseTimeToMinutes(startHHMM) + Math.max(5, durationMinutes));
+  const safeDur = Number.isFinite(durationMinutes) ? Math.max(5, durationMinutes) : 30;
+  return formatMinutes(parseTimeToMinutes(startHHMM) + safeDur);
 }
 
 export function getWeekDates(anchorIso: string): string[] {
-  const [y, m, d] = anchorIso.split('-').map(Number);
-  const dt = new Date(y, (m || 1) - 1, d || 1);
+  const { y, m, d } = parseIsoDateParts(anchorIso);
+  const safeAnchor = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  const dt = new Date(y, m - 1, d);
   const dow = (dt.getDay() + 6) % 7; // Mon = 0 .. Sun = 6
-  const monday = addDays(anchorIso, -dow);
+  const monday = addDays(safeAnchor, -dow);
   return Array.from({ length: 7 }, (_, i) => addDays(monday, i));
 }
 
 export function getMonthGridDates(anchorIso: string): { date: string; inMonth: boolean }[] {
-  const [y, m] = anchorIso.split('-').map(Number);
-  const firstDay = new Date(y, (m || 1) - 1, 1);
+  const { y, m } = parseIsoDateParts(anchorIso);
+  const firstDay = new Date(y, m - 1, 1);
   const offset = (firstDay.getDay() + 6) % 7;
   const gridStart = addDays(`${y}-${String(m).padStart(2, '0')}-01`, -offset);
   return Array.from({ length: 42 }, (_, i) => {
@@ -79,18 +97,31 @@ export function getMonthGridDates(anchorIso: string): { date: string; inMonth: b
 
 export function buildSkyHorizonBands(config: CircadianConfig): SkyHorizonBand[] {
   const wake = parseTimeToMinutes(config.wakeTimeStr || '07:00');
-  const bed = parseTimeToMinutes(config.bedTimeStr || '23:00');
-  const dayStart = Math.max(300, wake - 30); // Clamp visible planner horizon cleanly
-  const cortisolStart = Math.min(1380, wake + 45);
-  const cortisolEnd = Math.min(1380, wake + 210);
-  const dipStart = Math.min(1380, wake + 390);
-  const dipEnd = Math.min(1380, wake + 510);
+  const rawBed = parseTimeToMinutes(config.bedTimeStr || '23:00');
+  const dayStart = Math.max(240, wake - 30);
+  // Support post-midnight bedtimes (e.g. 00:30 or 01:30) without collapsing bands
+  const bed = rawBed <= dayStart ? rawBed + 1440 : rawBed;
+  const horizonMax = Math.min(bed, dayStart + 18 * 60);
+
+  const cortisolStart = Math.min(horizonMax - 90, wake + 45);
+  const cortisolEnd = Math.min(horizonMax - 60, Math.max(cortisolStart + 30, wake + 210));
+  const dipStart = Math.min(horizonMax - 45, Math.max(cortisolEnd + 30, wake + 390));
+  const dipEnd = Math.min(horizonMax - 30, Math.max(dipStart + 30, wake + 510));
+  const safeCutoffHours = Number.isFinite(config.caffeineCutoffHoursBeforeSleep)
+    ? config.caffeineCutoffHoursBeforeSleep
+    : 10;
   const cutoffOffset =
-    config.caffeineCutoffHoursBeforeSleep === 10
+    safeCutoffHours === 10
       ? 570
-      : Math.max(4, Math.min(14, config.caffeineCutoffHoursBeforeSleep)) * 60;
+      : Math.max(4, Math.min(14, safeCutoffHours)) * 60;
   const caffeineCutoff = Math.max(dipEnd, Math.min(bed - 120, bed - cutoffOffset));
-  const melatoninStart = Math.max(caffeineCutoff + 30, bed - config.screenCurfewHoursBeforeSleep * 45);
+  const curfewHours = Number.isFinite(config.screenCurfewHoursBeforeSleep)
+    ? Math.max(1, Math.min(6, config.screenCurfewHoursBeforeSleep))
+    : 2;
+  const melatoninStart = Math.min(
+    bed - 15,
+    Math.max(dipEnd + 15, Math.max(caffeineCutoff + 30, bed - curfewHours * 45))
+  );
 
   const raw: Array<Omit<SkyHorizonBand, 'startTime' | 'endTime'>> = [
     {
@@ -162,26 +193,32 @@ export function resolveCurrentSkyPhase(
   nowMinutes: number,
   config: CircadianConfig
 ): { phase: CircadianPhaseId; band: SkyHorizonBand } {
+  const safeNow = Number.isFinite(nowMinutes) ? ((Math.round(nowMinutes) % 1440) + 1440) % 1440 : 540;
   const bands = buildSkyHorizonBands(config);
-  const found = bands.find((b) => nowMinutes >= b.startMinute && nowMinutes < b.endMinute);
+  const firstStart = bands[0]?.startMinute ?? 360;
+  const unwrappedNow = safeNow < firstStart && (bands[bands.length - 1]?.endMinute ?? 1380) > 1440
+    ? safeNow + 1440
+    : safeNow;
+  const found = bands.find((b) => unwrappedNow >= b.startMinute && unwrappedNow < b.endMinute);
   if (found) return { phase: found.id, band: found };
-  if (nowMinutes < (bands[0]?.startMinute ?? 360) || nowMinutes >= parseTimeToMinutes(config.bedTimeStr)) {
-    return {
-      phase: 'sleep_rest',
-      band: {
-        id: 'sleep_rest',
-        label: 'Rest & Neural Consolidation',
-        shortLabel: 'Sleep Gate',
-        startMinute: parseTimeToMinutes(config.bedTimeStr),
-        endMinute: 1440,
-        startTime: config.bedTimeStr,
-        endTime: config.wakeTimeStr,
-        recommendedEnergy: 'calm',
-        scienceCue: 'Protect slow-wave and REM sleep consolidation; defer new cognitive work.',
-      },
-    };
+
+  const sleepBand: SkyHorizonBand = {
+    id: 'sleep_rest',
+    label: 'Rest & Neural Consolidation',
+    shortLabel: 'Sleep Gate',
+    startMinute: parseTimeToMinutes(config.bedTimeStr || '23:00'),
+    endMinute: 1440,
+    startTime: config.bedTimeStr || '23:00',
+    endTime: config.wakeTimeStr || '07:00',
+    recommendedEnergy: 'calm',
+    scienceCue: 'Protect slow-wave and REM sleep consolidation; defer new cognitive work.',
+  };
+
+  if (unwrappedNow < firstStart || unwrappedNow >= (bands[bands.length - 1]?.endMinute ?? 1380)) {
+    return { phase: 'sleep_rest', band: sleepBand };
   }
-  return { phase: bands[0]?.id ?? 'flow_band', band: bands[0] };
+  const fallback = bands[0] ?? sleepBand;
+  return { phase: fallback.id, band: fallback };
 }
 
 export interface TimelineGap {

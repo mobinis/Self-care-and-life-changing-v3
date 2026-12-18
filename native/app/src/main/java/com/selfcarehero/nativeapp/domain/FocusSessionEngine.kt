@@ -152,9 +152,9 @@ object TimeBlockTimerEngine {
         val mins = (safe % 3600) / 60
         val secs = safe % 60
         return if (hours > 0) {
-            "%d:%02d:%02d".format(hours, mins, secs)
+            "%d:%02d:%02d".format(java.util.Locale.US, hours, mins, secs)
         } else {
-            "%02d:%02d".format(mins, secs)
+            "%02d:%02d".format(java.util.Locale.US, mins, secs)
         }
     }
 

@@ -156,7 +156,7 @@ export const GrowthView: React.FC<{
 
   // Domains & Transformation state
   const [selectedDomainId, setSelectedDomainId] = useState<string>(
-    connectedDomains[0]?.id ?? 'dom_health'
+    connectedDomains[0]?.id ?? 'domain_career_earning'
   );
   const selectedDomain =
     connectedDomains.find((d) => d.id === selectedDomainId) ?? connectedDomains[0];
@@ -170,7 +170,9 @@ export const GrowthView: React.FC<{
 
   const [cycleDays, setCycleDays] = useState<7 | 30 | 60 | 90>(30);
   const [cycleCue, setCycleCue] = useState('');
-  const [selectedCycleDomains, setSelectedCycleDomains] = useState<string[]>(['dom_health', 'dom_focus']);
+  const [selectedCycleDomains, setSelectedCycleDomains] = useState<string[]>(() =>
+    connectedDomains.slice(0, 2).map((d) => d.id)
+  );
 
   // Roadmap state
   const [rmTitle, setRmTitle] = useState('');
@@ -244,6 +246,9 @@ export const GrowthView: React.FC<{
   const [virtueReflection, setVirtueReflection] = useState(
     existingVirtueRecord?.eveningReflection ?? ''
   );
+  React.useEffect(() => {
+    setVirtueReflection(existingVirtueRecord?.eveningReflection ?? '');
+  }, [existingVirtueRecord?.eveningReflection, today]);
 
   const trScience = useMemo(
     () =>
@@ -1141,7 +1146,10 @@ export const GrowthView: React.FC<{
                   title: `${selectedDomain.name.split(' ')[0]} Practice Block`,
                   date: today,
                   durationMinutes: 45,
-                  category: selectedDomain.key === 'health' ? 'health' : 'deep-work',
+                  category:
+                    selectedDomain.category === 'vitality' || selectedDomain.key === 'fitness_movement' || selectedDomain.key === 'health'
+                      ? 'health'
+                      : 'deep-work',
                   energy: selectedDomain.category === 'vitality' ? 'calm' : 'deep',
                   inTimeline: true,
                   woopObstacle: selectedDomain.baseline.woopObstacle,
@@ -1516,6 +1524,7 @@ export const GrowthView: React.FC<{
                   <button
                     type="button"
                     onClick={() => {
+                      if (!tgtTitle.trim()) return;
                       addMeasurableTarget(tgtTitle, 'focus', tgtUnit, tgtGoal, tgtDirection);
                       setTgtTitle('');
                     }}
@@ -1921,6 +1930,7 @@ export const GrowthView: React.FC<{
             <button
               type="button"
               onClick={() => {
+                if (!expTitle.trim()) return;
                 addExploration(expTitle, expDesc, 'creativity', expMins);
                 setExpTitle('');
                 setExpDesc('');

@@ -624,7 +624,7 @@ fun SettingsScreen(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = String.format("%.2fx · %s", resolvedFontScale, resolvedMotionRuntime.packName),
+                                    text = String.format(java.util.Locale.US, "%.2fx · %s", resolvedFontScale, resolvedMotionRuntime.packName),
                                     style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
                                     color = style.emberText,
                                     maxLines = 1,

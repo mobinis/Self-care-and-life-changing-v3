@@ -72,40 +72,39 @@ export const WorkoutPlayerModal: React.FC<{
     if (!open || completionResult) return;
     const id = setInterval(() => {
       setElapsedSec((s) => s + 1);
-      setRestSec((r) => {
-        if (!restRunning || r <= 0) return r;
-        if (r === 1) setRestRunning(false);
-        return r - 1;
-      });
+      setRestSec((r) => (restRunning && r > 0 ? r - 1 : r));
     }, 1000);
     return () => clearInterval(id);
   }, [open, restRunning, completionResult]);
+
+  useEffect(() => {
+    if (restRunning && restSec === 0) setRestRunning(false);
+  }, [restRunning, restSec]);
 
   useDialogEscape(open, onClose);
 
   if (!open) return null;
 
   const toggleSetDone = (exIdx: number, setIdx: number) => {
+    const targetEx = exerciseLogs[exIdx];
+    const targetSet = targetEx?.sets[setIdx];
+    const willBeDone = Boolean(targetSet && !targetSet.isCompleted);
     setExerciseLogs((prev) =>
       prev.map((ex, ei) =>
         ei !== exIdx
           ? ex
           : {
               ...ex,
-              sets: ex.sets.map((st, si) => {
-                if (si !== setIdx) return st;
-                const nextDone = !st.isCompleted;
-                if (nextDone) {
-                  const defRest =
-                    state.calisthenicsExercises.find((c) => c.id === ex.exerciseId)?.defaultRestSeconds ?? 90;
-                  setRestSec(defRest);
-                  setRestRunning(true);
-                }
-                return { ...st, isCompleted: nextDone };
-              }),
+              sets: ex.sets.map((st, si) => (si === setIdx ? { ...st, isCompleted: !st.isCompleted } : st)),
             }
       )
     );
+    if (willBeDone && targetEx) {
+      const defRest =
+        state.calisthenicsExercises.find((c) => c.id === targetEx.exerciseId)?.defaultRestSeconds ?? 90;
+      setRestSec(defRest);
+      setRestRunning(true);
+    }
   };
 
   const updateSetField = (

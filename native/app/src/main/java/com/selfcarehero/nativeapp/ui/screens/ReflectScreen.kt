@@ -488,21 +488,23 @@ fun ReflectScreen(
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
-                            if (editingEntryId != null && !editingOriginalBody.isNullOrBlank()) {
-                                CairnSecondaryButton(
-                                    onClick = {
-                                        val restored = viewModel.restoreJournalPreRewriteOriginal(editingEntryId!!)
-                                        if (restored != null) setBodyText(restored)
-                                    },
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
-                                ) {
-                                    Text("Restore Original", style = MaterialTheme.typography.labelSmall)
+                            editingEntryId?.let { activeEditingId ->
+                                if (!editingOriginalBody.isNullOrBlank()) {
+                                    CairnSecondaryButton(
+                                        onClick = {
+                                            val restored = viewModel.restoreJournalPreRewriteOriginal(activeEditingId)
+                                            if (restored != null) setBodyText(restored)
+                                        },
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                                    ) {
+                                        Text("Restore Original", style = MaterialTheme.typography.labelSmall)
+                                    }
                                 }
                             }
                         }
-                        if (entryError != null) {
+                        entryError?.let { errMsg ->
                             Text(
-                                text = entryError!!,
+                                text = errMsg,
                                 color = style.danger,
                                 style = MaterialTheme.typography.labelSmall
                             )
@@ -1096,8 +1098,7 @@ fun ReflectScreen(
         }
     }
 
-    if (reviewWizardType != null) {
-        val type = reviewWizardType!!
+    reviewWizardType?.let { type ->
         val summary = remember(appState, type) { AnalyticsAndReviewEngine.aggregateReviewPeriodData(appState, type) }
         ReviewWizardDialog(
             periodType = type,
@@ -1112,7 +1113,7 @@ fun ReflectScreen(
 
     if (reviewPinGateFor != null) {
         Dialog(onDismissRequest = { reviewPinGateFor = null }) {
-            Column(modifier = Modifier.fillMaxWidth().imePadding()) {
+            Column(modifier = Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState())) {
                 PinLockGateScreen(
                     title = "Unlock Review Synthesis",
                     subtitle = "Enter PIN to access your protected reviews",
@@ -1132,9 +1133,9 @@ fun ReflectScreen(
         }
     }
 
-    if (readerRecord != null) {
-        val currentId = readerRecord!!.entry.id
-        val rec = journalRecords.firstOrNull { it.entry.id == currentId } ?: readerRecord!!
+    readerRecord?.let { initialReader ->
+        val currentId = initialReader.entry.id
+        val rec = journalRecords.firstOrNull { it.entry.id == currentId } ?: initialReader
         var readerFieldValue by remember(rec.entry.id, rec.entry.t) {
             mutableStateOf(TextFieldValue(rec.entry.t))
         }
@@ -1249,8 +1250,7 @@ fun ReflectScreen(
         )
     }
 
-    if (confirmPurgeId != null) {
-        val targetId = confirmPurgeId!!
+    confirmPurgeId?.let { targetId ->
         Dialog(onDismissRequest = { confirmPurgeId = null }) {
             Surface(
                 shape = RoundedCornerShape(style.cardCorner),

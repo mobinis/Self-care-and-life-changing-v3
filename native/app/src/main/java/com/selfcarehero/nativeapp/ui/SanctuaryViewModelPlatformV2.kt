@@ -27,6 +27,7 @@ import com.selfcarehero.nativeapp.plugins.PluginWorkspaceV2Runtime
 import com.selfcarehero.nativeapp.plugins.PluginWorkspaceV2Templates
 import com.selfcarehero.nativeapp.plugins.PluginWorkspaceV2Validator
 import com.selfcarehero.nativeapp.plugins.ScopedCairnSnapshotForPlugin
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 
 // === PLUGIN PLATFORM V2 & ZERO-API MANUAL AI HANDOFF VIEWMODEL CONTROLLER ===
@@ -415,7 +416,7 @@ fun SanctuaryViewModel.approvePluginV2CairnAction(actionId: String) {
         "create_timeblock" -> {
             val dur = (p["durationMinutes"]?.toIntOrNull() ?: 30).coerceIn(5, 480)
             val block = TimeBlockTask(
-                id = "tb_plug_$now",
+                id = DateTimeUtils.nextUniqueId("tb_plug", now),
                 title = p["title"].orEmpty().ifBlank { "${action.pluginName} Session" },
                 category = p["category"] ?: "deep-work",
                 estimatedDurationMinutes = dur,
@@ -432,7 +433,7 @@ fun SanctuaryViewModel.approvePluginV2CairnAction(actionId: String) {
         }
         "create_goal" -> {
             val goal = ConnectedGoal(
-                id = "goal_plug_$now",
+                id = DateTimeUtils.nextUniqueId("goal_plug", now),
                 title = p["title"].orEmpty().ifBlank { "${action.pluginName} Goal" },
                 description = p["description"].orEmpty(),
                 priority = p["priority"] ?: "medium",
@@ -446,7 +447,7 @@ fun SanctuaryViewModel.approvePluginV2CairnAction(actionId: String) {
         }
         "add_learning" -> {
             val item = LearnedItem(
-                id = "lrn_plug_$now",
+                id = DateTimeUtils.nextUniqueId("lrn_plug", now),
                 title = p["title"].orEmpty().ifBlank { "Study Note" },
                 takeaway = p["takeaway"].orEmpty().ifBlank { p["notes"].orEmpty() },
                 nextReviewDate = today,
@@ -468,7 +469,7 @@ fun SanctuaryViewModel.approvePluginV2CairnAction(actionId: String) {
         }
         "create_reminder" -> {
             val rem = AlertItem(
-                id = "rem_plug_$now",
+                id = DateTimeUtils.nextUniqueId("rem_plug", now),
                 n = p["title"].orEmpty().ifBlank { "${action.pluginName} Reminder" },
                 icon = "🔔",
                 type = "custom",
@@ -494,7 +495,7 @@ fun SanctuaryViewModel.rejectPluginV2CairnAction(actionId: String) {
 private fun SanctuaryViewModel.updateManualAiSession(
     transform: (ManualAiHandoffSessionState) -> ManualAiHandoffSessionState
 ) {
-    val next = transform(_manualAiSession.value)
+    val next = _manualAiSession.updateAndGet(transform)
     persistManualAiSession(next)
 }
 
@@ -542,7 +543,7 @@ fun SanctuaryViewModel.addManualAiShortcut(name: String, url: String) {
         return
     }
     val shortcut = ManualAiConsumerShortcut(
-        id = "custom_${System.currentTimeMillis()}",
+        id = DateTimeUtils.nextUniqueId("custom"),
         name = cleanName,
         url = cleanUrl
     )
@@ -570,7 +571,7 @@ fun SanctuaryViewModel.recordManualAiBriefHandoff(brief: PreparedAiHandoffBrief,
     val now = System.currentTimeMillis()
     updateManualAiSession { prev ->
         val entry = ManualAiThreadEntry(
-            id = "brief_$now",
+            id = DateTimeUtils.nextUniqueId("brief", now),
             role = "user_brief",
             text = brief.userGoal.ifBlank { brief.intent.label },
             timestampMs = now,
@@ -600,81 +601,88 @@ fun SanctuaryViewModel.toggleManualAiLowRiskPreApproval(actionType: String) {
 }
 
 fun SanctuaryViewModel.validateAndStageManualAiReply(rawOverride: String? = null) {
-    val session = _manualAiSession.value
-    val raw = (rawOverride ?: session.pendingRawReply).trim()
-    val parsed = ManualAiHandoffEngine.parseAndValidateAiReply(raw, appState.value)
-    if (!parsed.ok) {
-        _manualAiLastParseErrors.value = parsed.errors
-        _manualAiRepairPrompt.value = parsed.repairPrompt
-        showToast(parsed.errors.firstOrNull() ?: "Could not validate AI response")
-        return
-    }
-    _manualAiLastParseErrors.value = emptyList()
-    _manualAiRepairPrompt.value = null
-    val now = System.currentTimeMillis()
-    val replyEntry = ManualAiThreadEntry(
-        id = "reply_$now",
-        role = "ai_reply",
-        text = parsed.assistantSummary,
-        timestampMs = now,
-        sourceLabel = "Imported AI Plan"
-    )
-    var workingSession = session.copy(
-        pendingRawReply = "",
-        threadEntries = (session.threadEntries + replyEntry).takeLast(80),
-        proposals = (parsed.proposals + session.proposals).take(40)
-    )
-    var workingState = appState.value
-    var autoAppliedCount = 0
-
-    // Auto-apply ONLY user pre-approved LOW_RISK actions
-    parsed.proposals.forEach { prop ->
-        if (ManualAiHandoffEngine.canAutoApply(prop, workingSession.preApprovalPolicy)) {
-            val outcome = ManualAiHandoffEngine.executeApprovedAction(
-                proposalId = prop.id,
-                appState = workingState,
-                session = workingSession,
-                autoApplied = true
-            )
-            if (outcome.ok) {
-                workingState = outcome.nextAppState
-                workingSession = outcome.nextSession
-                autoAppliedCount++
+    val raw = (rawOverride ?: _manualAiSession.value.pendingRawReply).trim()
+    viewModelScope.launch(pluginIoDispatcher) {
+        var toastText: String? = null
+        var nextSessToSave: ManualAiHandoffSessionState? = null
+        updateStateLocked { currentAppState ->
+            val session = _manualAiSession.value
+            val parsed = ManualAiHandoffEngine.parseAndValidateAiReply(raw, currentAppState)
+            if (!parsed.ok) {
+                _manualAiLastParseErrors.value = parsed.errors
+                _manualAiRepairPrompt.value = parsed.repairPrompt
+                toastText = parsed.errors.firstOrNull() ?: "Could not validate AI response"
+                return@updateStateLocked null
             }
-        }
-    }
+            _manualAiLastParseErrors.value = emptyList()
+            _manualAiRepairPrompt.value = null
+            val now = System.currentTimeMillis()
+            val replyEntry = ManualAiThreadEntry(
+                id = DateTimeUtils.nextUniqueId("reply", now),
+                role = "ai_reply",
+                text = parsed.assistantSummary,
+                timestampMs = now,
+                sourceLabel = "Imported AI Plan"
+            )
+            var workingSession = session.copy(
+                pendingRawReply = "",
+                threadEntries = (session.threadEntries + replyEntry).takeLast(80),
+                proposals = (parsed.proposals + session.proposals).take(40)
+            )
+            var workingState = currentAppState
+            var autoAppliedCount = 0
 
-    if (autoAppliedCount > 0 && workingState != appState.value) {
-        updateState { _ -> workingState }
-    }
-    persistManualAiSession(workingSession)
-    val pendingCount = parsed.proposals.size - autoAppliedCount
-    showToast(
-        when {
-            autoAppliedCount > 0 && pendingCount > 0 -> "Auto-applied $autoAppliedCount low-risk action(s); $pendingCount waiting for your approval"
-            autoAppliedCount > 0 -> "Auto-applied $autoAppliedCount pre-approved low-risk action(s) (Undo available)"
-            pendingCount > 0 -> "Validated $pendingCount proposed action(s) — review & approve below"
-            else -> parsed.assistantSummary
+            // Auto-apply ONLY user pre-approved LOW_RISK actions
+            parsed.proposals.forEach { prop ->
+                if (ManualAiHandoffEngine.canAutoApply(prop, workingSession.preApprovalPolicy)) {
+                    val outcome = ManualAiHandoffEngine.executeApprovedAction(
+                        proposalId = prop.id,
+                        appState = workingState,
+                        session = workingSession,
+                        autoApplied = true
+                    )
+                    if (outcome.ok) {
+                        workingState = outcome.nextAppState
+                        workingSession = outcome.nextSession
+                        autoAppliedCount++
+                    }
+                }
+            }
+            nextSessToSave = workingSession
+            val pendingCount = parsed.proposals.size - autoAppliedCount
+            toastText = when {
+                autoAppliedCount > 0 && pendingCount > 0 -> "Auto-applied $autoAppliedCount low-risk action(s); $pendingCount waiting for your approval"
+                autoAppliedCount > 0 -> "Auto-applied $autoAppliedCount pre-approved low-risk action(s) (Undo available)"
+                pendingCount > 0 -> "Validated $pendingCount proposed action(s) — review & approve below"
+                else -> parsed.assistantSummary
+            }
+            workingState
         }
-    )
+        nextSessToSave?.let { persistManualAiSession(it) }
+        toastText?.let { showToast(it) }
+    }
 }
 
 fun SanctuaryViewModel.approveManualAiProposal(proposalId: String) {
-    val outcome = ManualAiHandoffEngine.executeApprovedAction(
-        proposalId = proposalId,
-        appState = appState.value,
-        session = _manualAiSession.value,
-        autoApplied = false
-    )
-    persistManualAiSession(outcome.nextSession)
-    if (outcome.ok && outcome.nextAppState != appState.value) {
-        updateState(toast = outcome.message) { _ -> outcome.nextAppState }
-    } else {
+    viewModelScope.launch(pluginIoDispatcher) {
+        var finalOutcome: com.selfcarehero.nativeapp.domain.ActionExecutionOutcome? = null
+        updateStateLocked { currentAppState ->
+            val outcome = ManualAiHandoffEngine.executeApprovedAction(
+                proposalId = proposalId,
+                appState = currentAppState,
+                session = _manualAiSession.value,
+                autoApplied = false
+            )
+            finalOutcome = outcome
+            if (outcome.ok) outcome.nextAppState else null
+        }
+        val outcome = finalOutcome ?: return@launch
+        persistManualAiSession(outcome.nextSession)
         showToast(outcome.message)
-    }
-    outcome.handoffPluginDraft?.let { draft ->
-        _pluginV2BuilderDraft.value = draft
-        _manualAiPendingPluginHandoff.value = draft
+        outcome.handoffPluginDraft?.let { draft ->
+            _pluginV2BuilderDraft.value = draft
+            _manualAiPendingPluginHandoff.value = draft
+        }
     }
 }
 
@@ -689,15 +697,19 @@ fun SanctuaryViewModel.rejectManualAiProposal(proposalId: String) {
 }
 
 fun SanctuaryViewModel.undoManualAiHistoryEntry(historyEntryId: String) {
-    val outcome = ManualAiHandoffEngine.undoActionEntry(
-        historyEntryId = historyEntryId,
-        appState = appState.value,
-        session = _manualAiSession.value
-    )
-    persistManualAiSession(outcome.nextSession)
-    if (outcome.ok && outcome.nextAppState != appState.value) {
-        updateState(toast = outcome.message) { _ -> outcome.nextAppState }
-    } else {
+    viewModelScope.launch(pluginIoDispatcher) {
+        var finalOutcome: com.selfcarehero.nativeapp.domain.ActionUndoOutcome? = null
+        updateStateLocked { currentAppState ->
+            val outcome = ManualAiHandoffEngine.undoActionEntry(
+                historyEntryId = historyEntryId,
+                appState = currentAppState,
+                session = _manualAiSession.value
+            )
+            finalOutcome = outcome
+            if (outcome.ok) outcome.nextAppState else null
+        }
+        val outcome = finalOutcome ?: return@launch
+        persistManualAiSession(outcome.nextSession)
         showToast(outcome.message)
     }
 }

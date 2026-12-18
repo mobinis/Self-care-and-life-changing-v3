@@ -12,9 +12,16 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.time.temporal.ChronoUnit
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicLong
 
 object DateTimeUtils {
     private val DATE_FMT: DateTimeFormatter = DateTimeFormatter.ISO_LOCAL_DATE
+    private val idSequence = AtomicLong(0L)
+
+    fun nextUniqueId(prefix: String, nowMs: Long = System.currentTimeMillis()): String {
+        val cleanPrefix = prefix.trim().ifBlank { "id" }
+        return "${cleanPrefix}_${nowMs}_${idSequence.incrementAndGet()}"
+    }
 
     fun todayStr(clock: Clock = Clock.systemDefaultZone()): String {
         return LocalDate.now(clock).format(DATE_FMT)
@@ -22,7 +29,7 @@ object DateTimeUtils {
 
     fun nowTimeStr(clock: Clock = Clock.systemDefaultZone()): String {
         val t = LocalTime.now(clock)
-        return "%02d:%02d".format(t.hour, t.minute)
+        return "%02d:%02d".format(Locale.US, t.hour, t.minute)
     }
 
     fun daysAgoStr(days: Int, clock: Clock = Clock.systemDefaultZone()): String {
@@ -57,7 +64,7 @@ object DateTimeUtils {
     fun getCurrentTimeSlot(clock: Clock = Clock.systemDefaultZone()): String {
         val h = LocalTime.now(clock).hour
         val clamped = h.coerceIn(6, 23)
-        return "%02d:00".format(clamped)
+        return "%02d:00".format(Locale.US, clamped)
     }
 
     fun getDayLabel(dateStr: String): String {
@@ -139,7 +146,8 @@ object DateTimeUtils {
     }
 
     fun getMonthGridDays(year: Int, monthOneBased: Int): List<LocalDate> {
-        val firstOfMonth = LocalDate.of(year, monthOneBased, 1)
+        val safeMonth = monthOneBased.coerceIn(1, 12)
+        val firstOfMonth = LocalDate.of(year, safeMonth, 1)
         val startGrid = firstOfMonth.with(DayOfWeek.MONDAY)
         return (0 until 35).map { startGrid.plusDays(it.toLong()) }
     }
@@ -152,8 +160,8 @@ object DateTimeUtils {
     fun parseTimeMinutes(timeStr: String?): Int {
         if (timeStr.isNullOrBlank()) return 9 * 60 // default 09:00
         val parts = timeStr.split(":")
-        val h = parts.getOrNull(0)?.trim()?.toIntOrNull() ?: 0
-        val m = parts.getOrNull(1)?.trim()?.toIntOrNull() ?: 0
+        val h = (parts.getOrNull(0)?.trim()?.toIntOrNull() ?: 0).coerceIn(0, 23)
+        val m = (parts.getOrNull(1)?.trim()?.toIntOrNull() ?: 0).coerceIn(0, 59)
         return h * 60 + m
     }
 
@@ -161,14 +169,14 @@ object DateTimeUtils {
         val safe = ((totalMins % 1440) + 1440) % 1440
         val h = safe / 60
         val m = safe % 60
-        return "%02d:%02d".format(h, m)
+        return "%02d:%02d".format(Locale.US, h, m)
     }
 
     fun calculateEndTime(startSlot: String, durationMinutes: Int): String {
         if (startSlot.isBlank()) return ""
         val parts = startSlot.split(":")
-        val h = parts.getOrNull(0)?.trim()?.toIntOrNull() ?: 0
-        val m = parts.getOrNull(1)?.trim()?.toIntOrNull() ?: 0
+        val h = (parts.getOrNull(0)?.trim()?.toIntOrNull() ?: 0).coerceIn(0, 23)
+        val m = (parts.getOrNull(1)?.trim()?.toIntOrNull() ?: 0).coerceIn(0, 59)
         val endMins = h * 60 + m + durationMinutes
         return formatMinutesToTime(endMins)
     }
@@ -191,9 +199,9 @@ object DateTimeUtils {
         val eH = endHour.coerceIn(sH, 23)
         val out = mutableListOf<String>()
         for (h in sH..eH) {
-            out.add("%02d:00".format(h))
+            out.add("%02d:00".format(Locale.US, h))
             if (stepMinutes == 30) {
-                out.add("%02d:30".format(h))
+                out.add("%02d:30".format(Locale.US, h))
             }
         }
         return out

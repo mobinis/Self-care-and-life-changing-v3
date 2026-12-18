@@ -156,6 +156,7 @@ import com.selfcarehero.nativeapp.plugins.PluginWorkspaceValidationReport
 import com.selfcarehero.nativeapp.plugins.TimeBlockSummaryProjection
 import com.selfcarehero.nativeapp.plugins.TodaySummaryProjection
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -166,6 +167,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -223,7 +225,12 @@ class SanctuaryViewModel(
         .stateIn(viewModelScope, SharingStarted.Eagerly, UserPreferencesSnapshot())
 
     internal val companionPrefs = application.getSharedPreferences("cairn_companion_hub_v1", Context.MODE_PRIVATE)
-    private val companionStoreMutex = Mutex()
+    internal val companionStoreMutex = Mutex()
+    private val journalWriteSeq = AtomicLong(0L)
+    private val videoWriteSeq = AtomicLong(0L)
+    private val cloudSessionWriteSeq = AtomicLong(0L)
+    private val manualSessionWriteSeq = AtomicLong(0L)
+    private val toastSeq = AtomicLong(0L)
 
     internal val _journalCompanionStore = MutableStateFlow(
         JournalHubEngine.deserializeStoreSnapshot(companionPrefs.getString("journal_hub_json", null))
@@ -906,13 +913,44 @@ class SanctuaryViewModel(
     internal var lastPastLogSubmitAtMs: Long = 0L
 
     fun showToast(message: String) {
+        val seq = toastSeq.incrementAndGet()
         _toastMessage.value = message
         viewModelScope.launch {
             delay(2800)
-            if (_toastMessage.value == message) {
+            if (toastSeq.get() == seq) {
                 _toastMessage.value = null
             }
         }
+    }
+
+    internal suspend fun updateStateLocked(
+        rescheduleAlarms: Boolean = false,
+        toast: String? = null,
+        transform: (AppState) -> AppState?
+    ): Pair<AppState, AppState>? {
+        return runCatching {
+            stateMutationMutex.withLock {
+                val current = repository.getCurrentAppStateSync()
+                val next = transform(current) ?: return@withLock null
+                if (next == current) return@withLock current to current
+                val beforeLvl = XpAndStreakEngine.computeProgression(current.ev).level
+                val afterProg = XpAndStreakEngine.computeProgression(next.ev)
+                repository.persistFullState(next)
+                if (rescheduleAlarms) {
+                    scheduler.scheduleAllFromRoom()
+                    refreshAlarmHealth()
+                }
+                if (afterProg.level > beforeLvl) {
+                    showToast("🎉 Level Up! You reached Level ${afterProg.level} (${afterProg.rankTitle})!")
+                } else if (toast != null) {
+                    showToast(toast)
+                }
+                sendWidgetUpdateBroadcast()
+                current to next
+            }
+        }.onFailure { err ->
+            showToast("Could not save change locally: ${err.message ?: "try again"}")
+        }.getOrNull()
     }
 
     internal fun updateState(
@@ -977,11 +1015,15 @@ class SanctuaryViewModel(
     // === THEME, HEADER, MVD & RESILIENCE ===
     fun toggleDarkMode() {
         viewModelScope.launch(Dispatchers.IO) {
-            stateMutationMutex.withLock {
-                val curr = repository.getCurrentAppStateSync()
-                val nextDark = !(prefs.value.isDarkMode ?: curr.isDarkMode)
-                repository.settingsStore.setDarkMode(nextDark)
-                repository.persistFullState(curr.copy(isDarkMode = nextDark))
+            runCatching {
+                stateMutationMutex.withLock {
+                    val curr = repository.getCurrentAppStateSync()
+                    val nextDark = !(prefs.value.isDarkMode ?: curr.isDarkMode)
+                    repository.settingsStore.setDarkMode(nextDark)
+                    repository.persistFullState(curr.copy(isDarkMode = nextDark))
+                }
+            }.onFailure { err ->
+                showToast("Could not update theme: ${err.message ?: "try again"}")
             }
         }
     }
@@ -1704,9 +1746,11 @@ class SanctuaryViewModel(
 
     internal fun persistJournalStore(nextStore: JournalCompanionStoreSnapshot) {
         _journalCompanionStore.value = nextStore
+        val seq = journalWriteSeq.incrementAndGet()
         val serialized = JournalHubEngine.serializeStoreSnapshot(nextStore)
         viewModelScope.launch(Dispatchers.IO) {
             companionStoreMutex.withLock {
+                if (journalWriteSeq.get() != seq) return@withLock
                 runCatching {
                     repository.saveEncryptedCompanionStore(CompanionStorageContract.KEY_JOURNAL_HUB, serialized)
                     if (companionPrefs.contains(CompanionStorageContract.KEY_JOURNAL_HUB)) {
@@ -1719,9 +1763,11 @@ class SanctuaryViewModel(
 
     internal fun persistVideoProgressMap(nextMap: Map<String, VideoPlaybackProgress>) {
         _videoProgressMap.value = nextMap
+        val seq = videoWriteSeq.incrementAndGet()
         val serialized = LibraryResourceEngine.serializeVideoProgressStore(VideoProgressStoreSnapshot(items = nextMap))
         viewModelScope.launch(Dispatchers.IO) {
             companionStoreMutex.withLock {
+                if (videoWriteSeq.get() != seq) return@withLock
                 runCatching {
                     repository.saveEncryptedCompanionStore(CompanionStorageContract.KEY_VIDEO_PROGRESS, serialized)
                     if (companionPrefs.contains(CompanionStorageContract.KEY_VIDEO_PROGRESS)) {
@@ -1734,11 +1780,13 @@ class SanctuaryViewModel(
 
     internal fun applyRestoredCloudSession(nextSession: CloudAiHubSessionState) {
         _cloudAiSession.value = nextSession
+        val seq = cloudSessionWriteSeq.incrementAndGet()
         val serialized = runCatching {
             CloudAiHubEngine.hubJson.encodeToString(CloudAiHubSessionState.serializer(), nextSession)
         }.getOrNull() ?: return
         viewModelScope.launch(Dispatchers.IO) {
             companionStoreMutex.withLock {
+                if (cloudSessionWriteSeq.get() != seq) return@withLock
                 runCatching {
                     repository.saveEncryptedCompanionStore(CompanionStorageContract.KEY_CLOUD_AI_HUB, serialized)
                     if (companionPrefs.contains(CompanionStorageContract.KEY_CLOUD_AI_HUB)) {
@@ -1751,11 +1799,13 @@ class SanctuaryViewModel(
 
     internal fun persistManualAiSession(nextSession: ManualAiHandoffSessionState) {
         _manualAiSession.value = nextSession
+        val seq = manualSessionWriteSeq.incrementAndGet()
         val serialized = runCatching {
             ManualAiHandoffEngine.json.encodeToString(ManualAiHandoffSessionState.serializer(), nextSession)
         }.getOrNull() ?: return
         viewModelScope.launch(Dispatchers.IO) {
             companionStoreMutex.withLock {
+                if (manualSessionWriteSeq.get() != seq) return@withLock
                 runCatching {
                     repository.saveEncryptedCompanionStore("manual_ai_handoff_json", serialized)
                 }
@@ -2701,11 +2751,19 @@ class SanctuaryViewModel(
             "to Time Blocking pool"
         }
         // Keep alarms untouched unless user explicitly adds a reminder in Time Blocking
-        updateState(rescheduleAlarms = false, toast = "Scheduled '${sys.name}' $slotLabel") { s ->
+        updateState(rescheduleAlarms = false) { s ->
+            val liveSys = s.systems.orEmpty().firstOrNull { it.id == systemId } ?: return@updateState s
+            val liveInput = LifeSystemEngine.buildSuggestedTimeBlockInput(
+                system = liveSys,
+                targetDateStr = dateStr.ifBlank { today },
+                placement = placement,
+                scheduledTimeOverride = scheduledTimeOverride,
+                durationMinutes = durationMinutes
+            )
             val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
             val liveRes = TimeBlockLifecycleEngine.createTimeBlockTask(
                 existingTasks = tbState.tasks,
-                input = input,
+                input = liveInput,
                 todayStr = today,
                 nowMinutes = nowMinutes,
                 nowMs = nowMs
@@ -2719,6 +2777,12 @@ class SanctuaryViewModel(
                     )
                 } else item
             }
+            val liveSlotLabel = if (liveRes.created.inTimeline && liveRes.created.scheduledTime.isNotBlank()) {
+                "at ${liveRes.created.scheduledTime} (${liveRes.created.date})"
+            } else {
+                "to Time Blocking pool"
+            }
+            showToast("Scheduled '${liveSys.name}' $liveSlotLabel")
             synced.copy(systems = updatedSystems)
         }
         return preview.created.id
@@ -3275,7 +3339,7 @@ class SanctuaryViewModel(
             val inv = BackupEngine.getAppStateInventory(s)
             val unified = buildUnifiedExportState(s)
             val snap = BackupSnapshot(
-                id = "snap_$now",
+                id = DateTimeUtils.nextUniqueId("snap", now),
                 timestamp = now,
                 label = label.trim().ifBlank { "Manual Checkpoint" },
                 level = inv.level,
@@ -3334,11 +3398,11 @@ class SanctuaryViewModel(
     fun appendCopilotChat(prompt: String) {
         val trimmed = prompt.trim()
         if (trimmed.isBlank()) return
-        val reply = OfflineCopilotEngine.answerOfflinePrompt(trimmed, appState.value)
         val now = System.currentTimeMillis()
         updateState { s ->
-            val userMsg = AiChatMessage(id = "msg_u_$now", isUser = true, text = trimmed, timestamp = now)
-            val botMsg = AiChatMessage(id = "msg_a_${now + 1}", isUser = false, text = reply, timestamp = now + 1)
+            val reply = OfflineCopilotEngine.answerOfflinePrompt(trimmed, s)
+            val userMsg = AiChatMessage(id = DateTimeUtils.nextUniqueId("msg_u", now), isUser = true, text = trimmed, timestamp = now)
+            val botMsg = AiChatMessage(id = DateTimeUtils.nextUniqueId("msg_a", now + 1), isUser = false, text = reply, timestamp = now + 1)
             s.copy(aiChatHistory = (s.aiChatHistory + userMsg + botMsg).takeLast(30))
         }
     }

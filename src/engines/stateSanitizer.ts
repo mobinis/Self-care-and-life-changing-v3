@@ -76,6 +76,87 @@ function safeBool(candidate: unknown, fallback: boolean): boolean {
   return typeof candidate === 'boolean' ? candidate : fallback;
 }
 
+function sanitizeXpLedger(
+  candidate: unknown,
+  fallback: AppState['xpLimiterLedger']
+): AppState['xpLimiterLedger'] {
+  if (!isPlainRecord(candidate)) return fallback;
+  const out: AppState['xpLimiterLedger'] = {};
+  for (const [dateKey, rawDay] of Object.entries(candidate)) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey) || !isPlainRecord(rawDay)) continue;
+    const actionCounts: Record<string, number> = {};
+    if (isPlainRecord(rawDay.actionCounts)) {
+      for (const [ak, av] of Object.entries(rawDay.actionCounts)) {
+        actionCounts[ak] = safeFiniteNonNeg(av, 0, 100_000);
+      }
+    }
+    out[dateKey] = {
+      dateStr: safeString(rawDay.dateStr, dateKey, 12),
+      rawXpEarned: safeFiniteNonNeg(rawDay.rawXpEarned, 0, 1_000_000),
+      awardedXp: safeFiniteNonNeg(rawDay.awardedXp, 0, 1_000_000),
+      coinsEarned: safeFiniteNonNeg(rawDay.coinsEarned, 0, 100_000),
+      actionCounts,
+    };
+  }
+  return out;
+}
+
+function sanitizeDayNotes(candidate: unknown, fallback: Record<string, string>): Record<string, string> {
+  if (!isPlainRecord(candidate)) return fallback;
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(candidate)) {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(k) && typeof v === 'string') {
+      out[k] = v.slice(0, 4000);
+    }
+  }
+  return out;
+}
+
+function sanitizeMorningRoutine(
+  candidate: unknown,
+  fallback: AppState['morningRoutine']
+): AppState['morningRoutine'] {
+  if (!isPlainRecord(candidate)) return fallback;
+  const rawSteps = Array.isArray(candidate.steps) ? candidate.steps : [];
+  const cleanSteps = rawSteps
+    .filter((s): s is Record<string, unknown> => isPlainRecord(s))
+    .map((s, idx) => ({
+      id: safeString(s.id, `mr_s_${idx}`, 60),
+      name: safeString(s.name, 'Routine step', 160),
+      durationSeconds: Math.max(15, safeFiniteNonNeg(s.durationSeconds, 120, 7200)),
+      linkedHabitId: typeof s.linkedHabitId === 'string' ? s.linkedHabitId.slice(0, 80) : undefined,
+    }));
+  return {
+    id: safeString(candidate.id, fallback.id, 60),
+    name: safeString(candidate.name, fallback.name, 120),
+    lastCompletedDate:
+      typeof candidate.lastCompletedDate === 'string' ? candidate.lastCompletedDate.slice(0, 12) : fallback.lastCompletedDate,
+    steps: cleanSteps.length > 0 ? cleanSteps : fallback.steps,
+  };
+}
+
+function sanitizeActiveTimer(candidate: unknown): AppState['activeTimer'] {
+  if (!isPlainRecord(candidate)) return null;
+  if (typeof candidate.sessionId !== 'string' || typeof candidate.blockId !== 'string') return null;
+  const phase =
+    candidate.phase === 'work' || candidate.phase === 'rest' || candidate.phase === 'paused'
+      ? candidate.phase
+      : 'paused';
+  return {
+    sessionId: candidate.sessionId.slice(0, 80),
+    blockId: candidate.blockId.slice(0, 80),
+    title: safeString(candidate.title, 'Focus Block', 160),
+    category: safeString(candidate.category, 'deep-work', 60),
+    plannedMinutes: Math.max(1, safeFiniteNonNeg(candidate.plannedMinutes, 25, 480)),
+    remainingSeconds: safeFiniteNonNeg(candidate.remainingSeconds, 0, 86_400),
+    elapsedSeconds: safeFiniteNonNeg(candidate.elapsedSeconds, 0, 86_400),
+    phase,
+    startedAtMs: safeFiniteNonNeg(candidate.startedAtMs, Date.now(), Number.MAX_SAFE_INTEGER),
+    woopObstacle: typeof candidate.woopObstacle === 'string' ? candidate.woopObstacle.slice(0, 300) : undefined,
+    woopPlan: typeof candidate.woopPlan === 'string' ? candidate.woopPlan.slice(0, 300) : undefined,
+  };
+}
+
 /**
  * Validates and merges an untrusted snapshot (localStorage or imported backup JSON)
  * into a seeded AppState with prototype-pollution removal and structural type checks.
@@ -107,7 +188,45 @@ export function sanitizeImportedSnapshot(
     return { ok: false, error: 'Backup JSON must contain a valid Cairn state snapshot.' };
   }
 
-  const nodes = pickObjectArray(parsed.nodes, seed.nodes);
+  const nodes = pickObjectArray(parsed.nodes, seed.nodes).filter(
+    (n) => typeof n.id === 'string' && typeof n.n === 'string' && typeof n.p === 'string'
+  );
+  const ev = pickObjectArray(parsed.ev, seed.ev)
+    .filter((e) => typeof e.d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(e.d) && Number.isFinite(e.t))
+    .map((e) => ({
+      ...e,
+      t: safeFiniteNonNeg(e.t, 0, Number.MAX_SAFE_INTEGER),
+      d: safeString(e.d, '', 16),
+      n: safeString(e.n, '', 80),
+      c: safeFiniteNonNeg(e.c, 0, 10_000),
+      x: safeFiniteNonNeg(e.x, 0, 100_000),
+    }));
+  const timeBlocks = pickObjectArray(parsed.timeBlocks, seed.timeBlocks).map((b) => {
+    const est = Math.max(5, safeFiniteNonNeg(b.estimatedDurationMinutes, 30, 720));
+    return {
+      ...b,
+      estimatedDurationMinutes: est,
+      actualDurationMinutes:
+        b.actualDurationMinutes !== undefined
+          ? Math.max(1, safeFiniteNonNeg(b.actualDurationMinutes, est, 720))
+          : est,
+    };
+  });
+  const measurableTargets = pickObjectArray(parsed.measurableTargets, seed.measurableTargets).map((t) => ({
+    ...t,
+    currentValue: Number.isFinite(t.currentValue) ? Math.max(0, t.currentValue) : 0,
+    targetValue: Number.isFinite(t.targetValue) ? Math.max(1, t.targetValue) : 1,
+    milestones: Array.isArray(t.milestones) ? t.milestones.filter((m) => isPlainRecord(m)) : [],
+  }));
+  const compoundingMetrics = pickObjectArray(parsed.compoundingMetrics, seed.compoundingMetrics).map((m) => ({
+    ...m,
+    currentValue: Number.isFinite(m.currentValue) ? Math.max(0, m.currentValue) : 0,
+    targetValue: Number.isFinite(m.targetValue) ? Math.max(1, m.targetValue) : 1,
+    cumulativeHistory: Array.isArray(m.cumulativeHistory)
+      ? m.cumulativeHistory.filter((h) => isPlainRecord(h) && Number.isFinite(h.value)).slice(-365)
+      : [],
+  }));
+
   const rawTheme: Record<string, unknown> = isPlainRecord(parsed.themePersonalization)
     ? (parsed.themePersonalization as unknown as Record<string, unknown>)
     : {};
@@ -133,22 +252,22 @@ export function sanitizeImportedSnapshot(
   const sanitized: AppState = {
     ...seed,
     v: safeFiniteNonNeg(parsed.v, seed.v, 1000),
-    nodes,
-    ev: pickObjectArray(parsed.ev, seed.ev),
+    nodes: nodes.length > 0 ? nodes : seed.nodes,
+    ev,
     jr: pickObjectArray(parsed.jr, seed.jr),
     urges: pickObjectArray(parsed.urges, seed.urges),
     roadmapGoals: pickObjectArray(parsed.roadmapGoals, seed.roadmapGoals),
     habitStacks: pickObjectArray(parsed.habitStacks, seed.habitStacks),
     screenTimeSessions: pickObjectArray(parsed.screenTimeSessions, seed.screenTimeSessions),
-    measurableTargets: pickObjectArray(parsed.measurableTargets, seed.measurableTargets),
+    measurableTargets,
     goodDeeds: pickObjectArray(parsed.goodDeeds, seed.goodDeeds),
     relationshipContacts: pickObjectArray(parsed.relationshipContacts, seed.relationshipContacts),
     futureHorizonPlans: pickObjectArray(parsed.futureHorizonPlans, seed.futureHorizonPlans),
     systems: pickObjectArray(parsed.systems, seed.systems),
-    timeBlocks: pickObjectArray(parsed.timeBlocks, seed.timeBlocks),
+    timeBlocks,
     unplannedTimeLogs: pickObjectArray(parsed.unplannedTimeLogs, seed.unplannedTimeLogs),
     learnedItems: pickObjectArray(parsed.learnedItems, seed.learnedItems),
-    feynmanAttempts: pickObjectArray(parsed.feynmanAttempts, seed.feynmanAttempts),
+    feynmanAttempts: pickObjectArray(parsed.feynmanAttempts, seed.feynmanAttempts).slice(0, 200),
     calisthenicsExercises: pickObjectArray(parsed.calisthenicsExercises, seed.calisthenicsExercises),
     workoutTemplates: pickNonEmptyObjectArray(parsed.workoutTemplates, seed.workoutTemplates),
     workoutSessions: pickObjectArray(parsed.workoutSessions, seed.workoutSessions),
@@ -158,7 +277,7 @@ export function sanitizeImportedSnapshot(
     bookResources: pickObjectArray(parsed.bookResources, seed.bookResources),
     videoResources: pickObjectArray(parsed.videoResources, seed.videoResources),
     explorationItems: pickObjectArray(parsed.explorationItems, seed.explorationItems),
-    compoundingMetrics: pickObjectArray(parsed.compoundingMetrics, seed.compoundingMetrics),
+    compoundingMetrics,
     virtueRecords: pickObjectArray(parsed.virtueRecords, seed.virtueRecords),
     reminders: pickObjectArray(parsed.reminders, seed.reminders),
     plugins: pickObjectArray(parsed.plugins, seed.plugins),
@@ -166,13 +285,9 @@ export function sanitizeImportedSnapshot(
     rewardHistory: pickObjectArray(parsed.rewardHistory, seed.rewardHistory),
     weeklyQuests: pickNonEmptyObjectArray(parsed.weeklyQuests, seed.weeklyQuests),
     habitContracts: pickObjectArray(parsed.habitContracts, seed.habitContracts),
-    ecosystemFeed: pickObjectArray(parsed.ecosystemFeed, seed.ecosystemFeed),
-    xpLimiterLedger: isPlainRecord(parsed.xpLimiterLedger)
-      ? (parsed.xpLimiterLedger as AppState['xpLimiterLedger'])
-      : seed.xpLimiterLedger,
-    morningRoutine: isPlainRecord(parsed.morningRoutine)
-      ? { ...seed.morningRoutine, ...parsed.morningRoutine }
-      : seed.morningRoutine,
+    ecosystemFeed: pickObjectArray(parsed.ecosystemFeed, seed.ecosystemFeed).slice(0, 40),
+    xpLimiterLedger: sanitizeXpLedger(parsed.xpLimiterLedger, seed.xpLimiterLedger),
+    morningRoutine: sanitizeMorningRoutine(parsed.morningRoutine, seed.morningRoutine),
     circadianConfig: {
       enabled: safeBool(rawCircadian.enabled, seed.circadianConfig.enabled),
       wakeTimeStr: safeString(rawCircadian.wakeTimeStr, seed.circadianConfig.wakeTimeStr, 10),
@@ -206,9 +321,7 @@ export function sanitizeImportedSnapshot(
         learning: safeBool(rawChannels.learning, seed.quietHours.channels.learning),
       },
     },
-    dayNotes: isPlainRecord(parsed.dayNotes)
-      ? (parsed.dayNotes as Record<string, string>)
-      : seed.dayNotes,
+    dayNotes: sanitizeDayNotes(parsed.dayNotes, seed.dayNotes),
     coins: safeFiniteNonNeg(parsed.coins, seed.coins),
     restDayShields: safeFiniteNonNeg(parsed.restDayShields, seed.restDayShields, 100),
     dailyXpSoftCap: softCap,
@@ -220,7 +333,7 @@ export function sanitizeImportedSnapshot(
     mvdModeEnabled: safeBool(parsed.mvdModeEnabled, seed.mvdModeEnabled),
     pinLockEnabled: safeBool(parsed.pinLockEnabled, seed.pinLockEnabled),
     lockReviews: safeBool(parsed.lockReviews, seed.lockReviews ?? false),
-    activeTimer: isPlainRecord(parsed.activeTimer) ? (parsed.activeTimer as AppState['activeTimer']) : null,
+    activeTimer: sanitizeActiveTimer(parsed.activeTimer),
   };
 
   return { ok: true, state: sanitized };

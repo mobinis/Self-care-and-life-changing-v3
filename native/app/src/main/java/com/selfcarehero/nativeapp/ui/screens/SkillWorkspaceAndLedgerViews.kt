@@ -1629,8 +1629,8 @@ fun QuickAddSkillOrSubSkillDialog(
                     shape = RoundedCornerShape(style.controlCorner),
                     modifier = Modifier.fillMaxWidth()
                 )
-                if (titleError != null) {
-                    Text(titleError!!, style = MaterialTheme.typography.labelSmall, color = style.danger)
+                titleError?.let { err ->
+                    Text(err, style = MaterialTheme.typography.labelSmall, color = style.danger)
                 }
 
                 if (parentCandidates.isNotEmpty()) {

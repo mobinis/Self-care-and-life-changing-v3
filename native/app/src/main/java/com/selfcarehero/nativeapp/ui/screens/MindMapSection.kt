@@ -1356,10 +1356,12 @@ fun MindMapStudioSection(
                 if (pillarFilter != "all" && rootPillar != pillarFilter) {
                     pillarFilter = "all"
                 }
-                if (focusedBranchId != null && focusedBranchId != picked.id) {
-                    val focusedDescendants = MindMapEngine.collectDescendantIds(appState.nodes, focusedBranchId!!, includeArchived)
-                    if (picked.id !in focusedDescendants) {
-                        focusedBranchId = null
+                focusedBranchId?.let { branchId ->
+                    if (branchId != picked.id) {
+                        val focusedDescendants = MindMapEngine.collectDescendantIds(appState.nodes, branchId, includeArchived)
+                        if (picked.id !in focusedDescendants) {
+                            focusedBranchId = null
+                        }
                     }
                 }
                 val ancestors = MindMapEngine.collectAncestorIds(appState.nodes, picked.id)
@@ -1698,8 +1700,8 @@ private fun ScheduleConceptBlockDialog(
                     shape = RoundedCornerShape(style.controlCorner),
                     modifier = Modifier.fillMaxWidth()
                 )
-                if (timeError != null) {
-                    Text(timeError!!, style = MaterialTheme.typography.labelSmall, color = style.danger)
+                timeError?.let { err ->
+                    Text(err, style = MaterialTheme.typography.labelSmall, color = style.danger)
                 }
                 Text("Duration", style = MaterialTheme.typography.labelSmall, color = style.text2)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
@@ -1811,8 +1813,8 @@ private fun CreateRootPillarDialog(
                         modifier = Modifier.weight(0.72f)
                     )
                 }
-                if (validationError != null) {
-                    Text(validationError!!, style = MaterialTheme.typography.labelSmall, color = style.danger)
+                validationError?.let { err ->
+                    Text(err, style = MaterialTheme.typography.labelSmall, color = style.danger)
                 }
                 OutlinedTextField(
                     value = description,
@@ -1937,8 +1939,8 @@ private fun AddMindMapChildDialog(
                         modifier = Modifier.weight(0.72f)
                     )
                 }
-                if (errorMsg != null) {
-                    Text(errorMsg!!, style = MaterialTheme.typography.labelSmall, color = style.danger)
+                errorMsg?.let { err ->
+                    Text(err, style = MaterialTheme.typography.labelSmall, color = style.danger)
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     MindMapEngine.SUPPORTED_NATURES.forEach { nt ->
@@ -2439,8 +2441,8 @@ fun SkillMetadataDialog(
                         modifier = Modifier.weight(0.72f)
                     )
                 }
-                if (titleError != null) {
-                    Text(titleError!!, style = MaterialTheme.typography.labelSmall, color = style.danger)
+                titleError?.let { err ->
+                    Text(err, style = MaterialTheme.typography.labelSmall, color = style.danger)
                 }
                 if (onSaveFull != null) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

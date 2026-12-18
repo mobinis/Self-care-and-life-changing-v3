@@ -199,7 +199,8 @@ object FeatureTestRegistryEngine {
             },
             "FEAT_LOW_ENERGY_REST" to {
                 val state = AppState(restDayTokens = 2, lowEnergyMode = true, lowEnergyEssentialIds = listOf("w"))
-                val shieldUsed = XpAndStreakEngine.useRestDayToken(state, dateStr = today)!!
+                val shieldUsed = XpAndStreakEngine.useRestDayToken(state, dateStr = today)
+                    ?: error("Rest-day token application returned null")
                 val restored = roundTripHook(shieldUsed)
                 require(restored.restDayTokens == 1 && today in restored.usedRestDays && restored.lowEnergyMode) {
                     "Rest-day shield deduction or low-energy flag failed"

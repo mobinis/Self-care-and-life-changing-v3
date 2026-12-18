@@ -4,6 +4,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -58,7 +59,7 @@ data class CrossDomainCorrelationInsight(
  */
 object CrossHubSynergyEngine {
 
-    private val TIMESTAMP_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
+    private val TIMESTAMP_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.US)
 
     fun formatTimestampNotePrefix(
         nowMs: Long = System.currentTimeMillis(),
@@ -601,6 +602,7 @@ object CrossHubSynergyEngine {
         todayStr: String,
         nowMs: Long
     ): CascadeMutationResult {
+        if (!deltaValue.isFinite()) return CascadeMutationResult(state, "Invalid progress delta")
         val target = state.measurableTargets.firstOrNull { it.id == targetId }
             ?: return CascadeMutationResult(state, "Target not found")
         val nextTargets = state.measurableTargets.map { t ->
@@ -863,7 +865,7 @@ object CrossHubSynergyEngine {
         zoneId: ZoneId = ZoneId.systemDefault()
     ): CascadeMutationResult {
         val cleanTitle = title.trim()
-        val timeStr = Instant.ofEpochMilli(nowMs).atZone(zoneId).toLocalTime().format(DateTimeFormatter.ofPattern("HH:mm"))
+        val timeStr = Instant.ofEpochMilli(nowMs).atZone(zoneId).toLocalTime().format(DateTimeFormatter.ofPattern("HH:mm", Locale.US))
         val actId = "act_gd_$nowMs"
         val rewardOutcome = GamificationAndRewardEngine.evaluateAndApplyReward(
             state = state,
@@ -1512,8 +1514,10 @@ object CrossHubSynergyEngine {
         deltaValue: Double,
         nowMs: Long
     ): MeasurableTarget {
+        val safeDelta = if (deltaValue.isFinite()) deltaValue else 0.0
+        val currentSafe = if (target.currentProgress.isFinite()) target.currentProgress else 0.0
         val isReduction = target.isReductionTarget == true || target.type.equals("reduction", ignoreCase = true)
-        val nextVal = (target.currentProgress + deltaValue).coerceAtLeast(0.0)
+        val nextVal = (currentSafe + safeDelta).coerceAtLeast(0.0)
         val nextMilestones = target.milestones.map { ms ->
             if (!isReduction && !ms.isCompleted && ms.targetValue != null && nextVal >= ms.targetValue) {
                 ms.copy(isCompleted = true, completedAt = nowMs)
@@ -1553,12 +1557,14 @@ object CrossHubSynergyEngine {
                 } else {
                     deltaReps
                 }
-                if (delta > 0.0) {
+                if (delta.isFinite() && delta > 0.0) {
                     onMatched(m.goalId)
-                    val nextVal = m.currentValue + delta
+                    val curVal = if (m.currentValue.isFinite()) m.currentValue else 0.0
+                    val nextVal = curVal + delta
+                    val nextHist = (m.cumulativeHistory + CumulativeHistoryPoint(todayStr, delta, nextVal)).takeLast(365)
                     m.copy(
                         currentValue = nextVal,
-                        cumulativeHistory = m.cumulativeHistory + CumulativeHistoryPoint(todayStr, delta, nextVal)
+                        cumulativeHistory = nextHist
                     )
                 } else m
             } else m

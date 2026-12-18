@@ -529,7 +529,7 @@ object FeynmanEngine {
             ) rawCategory.trim() else "Concept"
             return RecallCategoryInfo(RecallCategoryFilter.CONCEPT, clean, sourceTypeLabel)
         }
-        return RecallCategoryInfo(RecallCategoryFilter.OTHER, rawCategory!!.trim(), sourceTypeLabel)
+        return RecallCategoryInfo(RecallCategoryFilter.OTHER, rawCategory?.trim().orEmpty().ifBlank { "Other" }, sourceTypeLabel)
     }
 
     fun classifyRecallTopicStatus(

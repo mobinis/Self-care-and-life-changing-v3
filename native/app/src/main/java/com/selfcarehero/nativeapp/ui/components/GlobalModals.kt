@@ -925,7 +925,7 @@ fun FocusSessionModal(
                     val mins = remainingSeconds / 60
                     val secs = remainingSeconds % 60
                     Text(
-                        text = "%02d:%02d".format(mins, secs),
+                        text = "%02d:%02d".format(java.util.Locale.US, mins, secs),
                         style = MaterialTheme.typography.displaySmall,
                         fontFamily = CairnMonoFamily,
                         fontWeight = FontWeight.SemiBold,

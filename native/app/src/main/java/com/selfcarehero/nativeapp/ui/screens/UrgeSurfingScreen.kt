@@ -164,7 +164,7 @@ fun UrgeSurfingScreen(
                             .height(92.dp)
                             .padding(horizontal = 12.dp, vertical = 8.dp)
                             .semantics {
-                                contentDescription = "Live urge wave visualizer, %d minutes %02d seconds left".format(secondsLeft / 60, secondsLeft % 60)
+                                contentDescription = "Live urge wave visualizer, %d minutes %02d seconds left".format(java.util.Locale.US, secondsLeft / 60, secondsLeft % 60)
                             }
                     ) {
                         val progress = (600 - secondsLeft) / 600f
@@ -186,7 +186,7 @@ fun UrgeSurfingScreen(
                 }
                 Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = "%d:%02d".format(secondsLeft / 60, secondsLeft % 60),
+                        text = "%d:%02d".format(java.util.Locale.US, secondsLeft / 60, secondsLeft % 60),
                         style = MaterialTheme.typography.displaySmall,
                         fontFamily = CairnMonoFamily,
                         fontWeight = FontWeight.SemiBold,

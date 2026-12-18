@@ -1831,8 +1831,8 @@ fun LifeSystemComposerDialog(
                         modifier = Modifier.weight(1f)
                     )
                 }
-                if (nameError != null) {
-                    Text(nameError!!, style = MaterialTheme.typography.labelSmall, color = style.danger)
+                nameError?.let { err ->
+                    Text(err, style = MaterialTheme.typography.labelSmall, color = style.danger)
                 }
 
                 OutlinedTextField(
@@ -1865,8 +1865,8 @@ fun LifeSystemComposerDialog(
                     isError = minError != null,
                     modifier = Modifier.fillMaxWidth()
                 )
-                if (minError != null) {
-                    Text(minError!!, style = MaterialTheme.typography.labelSmall, color = style.danger)
+                minError?.let { err ->
+                    Text(err, style = MaterialTheme.typography.labelSmall, color = style.danger)
                 }
 
                 OutlinedTextField(
@@ -1879,8 +1879,8 @@ fun LifeSystemComposerDialog(
                     isError = stdError != null,
                     modifier = Modifier.fillMaxWidth()
                 )
-                if (stdError != null) {
-                    Text(stdError!!, style = MaterialTheme.typography.labelSmall, color = style.danger)
+                stdError?.let { err ->
+                    Text(err, style = MaterialTheme.typography.labelSmall, color = style.danger)
                 }
 
                 OutlinedTextField(

@@ -20,6 +20,7 @@ import java.nio.charset.StandardCharsets
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /**
  * Cairn Zero-API Manual AI Handoff & Local Action Harness.
@@ -1149,7 +1150,7 @@ object ManualAiHandoffEngine {
         try {
             when (proposal.actionType) {
                 "create_goal" -> {
-                    val newId = "goal_ai_$nowMs"
+                    val newId = DateTimeUtils.nextUniqueId("goal_ai", nowMs)
                     val newGoal = ConnectedGoal(
                         id = newId,
                         title = p["title"].orEmpty(),
@@ -1186,7 +1187,7 @@ object ManualAiHandoffEngine {
                     detail = "Updated goal '${updated.title}'."
                 }
                 "create_timeblock" -> {
-                    val newId = "tb_ai_$nowMs"
+                    val newId = DateTimeUtils.nextUniqueId("tb_ai", nowMs)
                     val duration = (p["durationMinutes"]?.toIntOrNull() ?: 30).coerceIn(5, 480)
                     val startHm = p["startTime"] ?: "09:00"
                     val block = TimeBlockTask(
@@ -1228,7 +1229,7 @@ object ManualAiHandoffEngine {
                     detail = "Rescheduled '${updated.title}' to ${updated.date} at ${updated.scheduledTime}."
                 }
                 "create_habit" -> {
-                    val newId = "hab_ai_$nowMs"
+                    val newId = DateTimeUtils.nextUniqueId("hab_ai", nowMs)
                     val node = NodeItem(
                         id = newId,
                         p = "0",
@@ -1264,7 +1265,7 @@ object ManualAiHandoffEngine {
                     detail = "Logged check-in for '${habit.n}'."
                 }
                 "create_life_system" -> {
-                    val newId = "sys_ai_$nowMs"
+                    val newId = DateTimeUtils.nextUniqueId("sys_ai", nowMs)
                     val sys = LifeSystem(
                         id = newId,
                         name = p["name"].orEmpty(),
@@ -1286,7 +1287,7 @@ object ManualAiHandoffEngine {
                     detail = "Created Life System '${sys.name}'."
                 }
                 "create_learning_item" -> {
-                    val newId = "lrn_ai_$nowMs"
+                    val newId = DateTimeUtils.nextUniqueId("lrn_ai", nowMs)
                     val item = LearnedItem(
                         id = newId,
                         title = p["title"].orEmpty(),
@@ -1304,7 +1305,7 @@ object ManualAiHandoffEngine {
                     detail = "Added learning item '${item.title}'."
                 }
                 "create_non_alarm_reminder" -> {
-                    val newId = "rem_ai_$nowMs"
+                    val newId = DateTimeUtils.nextUniqueId("rem_ai", nowMs)
                     val reminder = AlertItem(
                         id = newId,
                         n = p["title"].orEmpty(),
@@ -1319,7 +1320,7 @@ object ManualAiHandoffEngine {
                     detail = "Added soft in-app reminder '${reminder.n}' at ${reminder.tm}."
                 }
                 "create_urge_recovery_plan" -> {
-                    val newId = "urge_ai_$nowMs"
+                    val newId = DateTimeUtils.nextUniqueId("urge_ai", nowMs)
                     val item = UrgeItem(
                         id = newId,
                         d = todayIso,
@@ -1337,7 +1338,7 @@ object ManualAiHandoffEngine {
                     detail = "Saved urge recovery plan for '${item.trigger}'."
                 }
                 "save_insight_note" -> {
-                    val newId = "note_ai_$nowMs"
+                    val newId = DateTimeUtils.nextUniqueId("note_ai", nowMs)
                     val note = ManualAiNoteRecord(
                         id = newId,
                         title = p["title"].orEmpty(),
@@ -1364,7 +1365,7 @@ object ManualAiHandoffEngine {
                 else -> throw IllegalStateException("Unsupported action '${proposal.actionType}'.")
             }
         } catch (err: Exception) {
-            val histId = "hist_fail_$nowMs"
+            val histId = DateTimeUtils.nextUniqueId("hist_fail", nowMs)
             val failEntry = HarnessActionHistoryEntry(
                 id = histId,
                 proposalId = proposalId,
@@ -1387,7 +1388,7 @@ object ManualAiHandoffEngine {
             return ActionExecutionOutcome(false, appState, failedSession, failEntry.detail)
         }
 
-        val histId = "hist_$nowMs"
+        val histId = DateTimeUtils.nextUniqueId("hist", nowMs)
         val entry = HarnessActionHistoryEntry(
             id = histId,
             proposalId = proposalId,
@@ -1425,7 +1426,7 @@ object ManualAiHandoffEngine {
     ): ManualAiHandoffSessionState {
         val proposal = session.proposals.firstOrNull { it.id == proposalId } ?: return session
         if (proposal.status != "pending_approval") return session
-        val histId = "hist_rej_$nowMs"
+        val histId = DateTimeUtils.nextUniqueId("hist_rej", nowMs)
         val entry = HarnessActionHistoryEntry(
             id = histId,
             proposalId = proposalId,
@@ -1554,7 +1555,7 @@ object ManualAiHandoffEngine {
     private fun computeEndTimeHm(startHm: String, durationMinutes: Int): String {
         return runCatching {
             val start = LocalTime.parse(startHm)
-            start.plusMinutes(durationMinutes.toLong()).format(DateTimeFormatter.ofPattern("HH:mm"))
+            start.plusMinutes(durationMinutes.toLong()).format(DateTimeFormatter.ofPattern("HH:mm", Locale.US))
         }.getOrDefault(startHm)
     }
 

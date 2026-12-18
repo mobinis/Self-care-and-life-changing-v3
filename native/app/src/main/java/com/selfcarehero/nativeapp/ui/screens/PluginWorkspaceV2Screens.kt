@@ -597,7 +597,10 @@ fun PluginWorkspaceV2HubContent(
                 border = BorderStroke(1.dp, style.lineStrong),
                 tonalElevation = 0.dp
             ) {
-                Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     Text("Uninstall ${uTarget.name}?", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = style.text)
                     Text("Choose what should happen to the records saved inside this plugin. Cairn never deletes plugin data without asking.", style = MaterialTheme.typography.bodySmall, color = style.text2)
                     CairnPrimaryButton(
@@ -1565,7 +1568,7 @@ private fun PluginWorkspaceV2RuntimeView(
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(block.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = style.text)
                             Text(
-                                text = "%02d:%02d".format(remainingSec / 60, remainingSec % 60),
+                                text = "%02d:%02d".format(java.util.Locale.US, remainingSec / 60, remainingSec % 60),
                                 style = MaterialTheme.typography.headlineLarge,
                                 fontFamily = CairnMonoFamily,
                                 fontWeight = FontWeight.SemiBold,

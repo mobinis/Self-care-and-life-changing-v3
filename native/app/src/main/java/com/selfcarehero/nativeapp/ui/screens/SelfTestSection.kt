@@ -79,6 +79,7 @@ import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @OptIn(ExperimentalLayoutApi::class)
 fun LazyListScope.selfTestAndChecklistItems(
@@ -1097,5 +1098,5 @@ private fun dispatchSelfTestFixAction(
 private fun formatSelfTestTimestamp(epochMs: Long): String = runCatching {
     Instant.ofEpochMilli(epochMs)
         .atZone(ZoneId.systemDefault())
-        .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"))
+        .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Locale.US))
 }.getOrDefault(epochMs.toString())

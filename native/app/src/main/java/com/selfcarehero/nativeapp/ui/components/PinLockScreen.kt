@@ -190,7 +190,7 @@ fun PinLockGateScreen(
                 remainingCooldownSec > 0 -> "Too many incorrect attempts. Try again in ${remainingCooldownSec}s."
                 isVerifying -> "Verifying PIN..."
                 isError -> "Incorrect PIN. Try again."
-                !biometricError.isNullOrBlank() -> biometricError!!
+                !biometricError.isNullOrBlank() -> biometricError.orEmpty()
                 else -> subtitle
             }
             Text(

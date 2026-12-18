@@ -680,7 +680,7 @@ object LifeSystemEngine {
                     LinkedReminderReference(
                         id = advHit.id,
                         title = advHit.title,
-                        timeLabel = "%02d:%02d".format(zdt.hour, zdt.minute),
+                        timeLabel = "%02d:%02d".format(java.util.Locale.US, zdt.hour, zdt.minute),
                         source = "advanced"
                     )
                 )

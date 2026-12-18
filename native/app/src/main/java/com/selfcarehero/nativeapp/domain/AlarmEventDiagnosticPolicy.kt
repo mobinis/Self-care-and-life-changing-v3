@@ -3,6 +3,7 @@ package com.selfcarehero.nativeapp.domain
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /**
  * Pure-Kotlin diagnostic event sanitization and clipboard report formatter for Step 2.8.
@@ -146,7 +147,7 @@ object AlarmEventDiagnosticPolicy {
 
     private fun formatUtcOrLocal(epochMs: Long, zoneId: ZoneId): String {
         return runCatching {
-            Instant.ofEpochMilli(epochMs).atZone(zoneId).format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss z"))
+            Instant.ofEpochMilli(epochMs).atZone(zoneId).format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss z", Locale.US))
         }.getOrDefault(epochMs.toString())
     }
 }

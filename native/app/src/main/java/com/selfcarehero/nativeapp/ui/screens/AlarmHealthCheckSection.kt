@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.selfcarehero.nativeapp.alarms.AlarmChannelManager
 import com.selfcarehero.nativeapp.alarms.AlarmHealthReport
+import java.util.Locale
 import com.selfcarehero.nativeapp.alarms.NativeAlarmScheduler
 import com.selfcarehero.nativeapp.data.AlarmEventEntity
 import com.selfcarehero.nativeapp.ui.components.CairnCard
@@ -659,6 +660,6 @@ private fun formatEpochShort(epochMs: Long): String {
     return runCatching {
         Instant.ofEpochMilli(epochMs)
             .atZone(ZoneId.systemDefault())
-            .format(DateTimeFormatter.ofPattern("MMM d, HH:mm:ss"))
+            .format(DateTimeFormatter.ofPattern("MMM d, HH:mm:ss", Locale.US))
     }.getOrDefault(epochMs.toString())
 }

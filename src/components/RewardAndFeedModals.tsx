@@ -47,6 +47,8 @@ export const RewardStoreModal: React.FC<{
   const pace = computeDailyPaceStatus(state, today);
   const pacePct = Math.min(100, Math.round((pace.awardedXpToday / Math.max(1, pace.hardCap)) * 100));
   const activeHabits = state.nodes.filter((n) => n.nature === 'habit' && !n.archived);
+  const effectiveContractHabitId =
+    activeHabits.some((h) => h.id === contractHabitId) ? contractHabitId : activeHabits[0]?.id ?? '';
 
   return (
     <div
@@ -304,7 +306,7 @@ export const RewardStoreModal: React.FC<{
               <p className="text-xs font-semibold text-[var(--text)]">Create Commitment Contract (2x Coins)</p>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                 <select
-                  value={contractHabitId}
+                  value={effectiveContractHabitId}
                   onChange={(e) => setContractHabitId(e.target.value)}
                   className="min-h-[36px] rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface)] px-2 text-xs"
                 >
@@ -334,7 +336,8 @@ export const RewardStoreModal: React.FC<{
               </div>
               <button
                 type="button"
-                onClick={() => createContract(contractHabitId, contractStake, contractDays)}
+                disabled={!effectiveContractHabitId}
+                onClick={() => effectiveContractHabitId && createContract(effectiveContractHabitId, contractStake, contractDays)}
                 className="flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-[var(--radius-ctrl)] bg-[var(--primary)] text-xs font-semibold text-[var(--on-primary)]"
               >
                 <Award className="h-3.5 w-3.5" /> Stake {contractStake} Coins on {contractDays} Days

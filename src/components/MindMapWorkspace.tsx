@@ -550,7 +550,6 @@ export const MindMapWorkspace: React.FC<{
                 data-testid="mindmap-canvas-surface"
                 className="relative h-[480px] w-full cursor-grab overflow-hidden active:cursor-grabbing lg:h-[540px]"
                 onWheel={(e) => {
-                  e.preventDefault();
                   const delta = e.deltaY < 0 ? 0.08 : -0.08;
                   setZoom((z) => Math.max(0.35, Math.min(1.6, Math.round((z + delta) * 100) / 100)));
                 }}

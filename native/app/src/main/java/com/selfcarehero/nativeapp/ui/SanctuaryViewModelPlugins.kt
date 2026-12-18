@@ -392,8 +392,8 @@ fun SanctuaryViewModel.approveAndActivateStagedPlugin(approvedCapabilities: List
             enableImmediately = enableImmediately,
             hostProfile = hostCompatibilityProfile
         )
-        if (res.outcome == PluginActivationOutcome.ENABLED || res.outcome == PluginActivationOutcome.DISABLED) {
-            val activated = res.record!!
+        val activated = if (res.outcome == PluginActivationOutcome.ENABLED || res.outcome == PluginActivationOutcome.DISABLED) res.record else null
+        if (activated != null) {
             _pendingStagedPluginReport.value = null
             _pendingStagedPluginRecord.value = null
             _selectedPluginId.value = activated.pluginId

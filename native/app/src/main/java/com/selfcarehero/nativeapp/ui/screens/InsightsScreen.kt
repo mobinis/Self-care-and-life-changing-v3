@@ -1511,10 +1511,10 @@ private fun MatrixDomainGridCard(
 private fun Comparative7d30dGridCard(summary: ComparativeAnalyticsSummary) {
     val style = LocalSanctuaryStyle.current
     val items = listOf(
-        Triple("Focus Hours", String.format("%.1fh", summary.period7d.focusMinutes / 60.0), String.format("%.1fh", summary.period30d.focusMinutes / 4.28 / 60.0) to summary.deltas.focusTimePercent),
+        Triple("Focus Hours", String.format(java.util.Locale.US, "%.1fh", summary.period7d.focusMinutes / 60.0), String.format(java.util.Locale.US, "%.1fh", summary.period30d.focusMinutes / 4.28 / 60.0) to summary.deltas.focusTimePercent),
         Triple("Habit Checks", "${summary.period7d.habitCompletions}", "${(summary.period30d.habitCompletions / 4.28).roundToInt()}" to summary.deltas.habitsPercent),
         Triple("Tasks Cleared", "${summary.period7d.tasksCompleted}", "${(summary.period30d.tasksCompleted / 4.28).roundToInt()}" to summary.deltas.tasksPercent),
-        Triple("Avg Mood", String.format("%.1f/4", summary.period7d.avgMood), String.format("%.1f/4", summary.period30d.avgMood) to (summary.deltas.moodDelta * 25.0).roundToInt())
+        Triple("Avg Mood", String.format(java.util.Locale.US, "%.1f/4", summary.period7d.avgMood), String.format(java.util.Locale.US, "%.1f/4", summary.period30d.avgMood) to (summary.deltas.moodDelta * 25.0).roundToInt())
     )
     SanctuarySectionCard(title = "7-DAY VS 30-DAY SUMMARY") {
         items.chunked(2).forEach { pair ->
@@ -2220,8 +2220,8 @@ private fun WeeklyQuestsAndContractsCard(
                             )
                         }
                     }
-                    if (validationError != null) {
-                        Text(validationError!!, style = MaterialTheme.typography.labelSmall, color = style.danger)
+                    validationError?.let { err ->
+                        Text(err, style = MaterialTheme.typography.labelSmall, color = style.danger)
                     }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         CairnSecondaryButton(onClick = { showCreateContract = false }, modifier = Modifier.weight(1f)) {

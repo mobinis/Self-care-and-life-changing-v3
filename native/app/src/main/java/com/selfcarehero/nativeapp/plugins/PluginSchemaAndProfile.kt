@@ -1265,7 +1265,15 @@ object PluginPackageValidator {
             )
         }
 
-        val docBytes = cleanEntries[docPath]!!
+        val docBytes = cleanEntries[docPath]
+        if (docBytes == null) {
+            issues += PluginValidationIssue(
+                "error",
+                "MISSING_DOCUMENT",
+                "Entry document missing or unsafe: ${manifest.entryDocument}"
+            )
+            return PluginValidationReport(valid = false, manifest = manifest, manifestSha256 = manifestSha, issues = issues)
+        }
         val docText = PluginCryptoAndPath.decodeUtf8Strict(docBytes)
         if (docText == null) {
             issues += PluginValidationIssue("error", "INVALID_UTF8", "$docPath is not valid UTF-8.")

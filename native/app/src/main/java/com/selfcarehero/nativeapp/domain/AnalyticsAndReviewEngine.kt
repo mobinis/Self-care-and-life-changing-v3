@@ -631,7 +631,7 @@ object AnalyticsAndReviewEngine {
         tasks.forEach { t ->
             val tagEnergy = t.tags.firstOrNull { it.startsWith("energy:") }?.removePrefix("energy:")
             val level = when {
-                tagEnergy in counts -> tagEnergy!!
+                tagEnergy != null && tagEnergy in counts -> tagEnergy
                 t.priority == "critical" || t.priority == "high" -> "high"
                 t.priority == "low" -> "low"
                 else -> "medium"
@@ -644,7 +644,7 @@ object AnalyticsAndReviewEngine {
         timeBlocks.forEach { b ->
             val tagEnergy = b.tags.firstOrNull { it.startsWith("energy:") }?.removePrefix("energy:")
             val level = when {
-                tagEnergy in counts -> tagEnergy!!
+                tagEnergy != null && tagEnergy in counts -> tagEnergy
                 b.priority == "critical" || b.priority == "high" -> "high"
                 b.priority == "low" -> "low"
                 b.category == "recovery" || b.category == "rest" -> "recovery"
@@ -1000,8 +1000,11 @@ object AnalyticsAndReviewEngine {
                 focusPlanned += (tb.durationMinutes ?: 0)
                 if (tb.outcome == "completed") {
                     focusCompleted += (tb.actualDurationMinutes ?: tb.durationMinutes ?: 0)
-                } else if ((tb.actualDurationMinutes ?: 0) > 0) {
-                    focusCompleted += tb.actualDurationMinutes!!
+                } else {
+                    val actualMins = tb.actualDurationMinutes ?: 0
+                    if (actualMins > 0) {
+                        focusCompleted += actualMins
+                    }
                 }
             }
         }
@@ -1265,7 +1268,7 @@ object AnalyticsAndReviewEngine {
         val pName = if (review.periodType == "monthly") "Monthly" else "Weekly"
         val completedText = if (review.completedAt > 0L) {
             val zdt = Instant.ofEpochMilli(review.completedAt).atZone(zoneId)
-            "${zdt.toLocalDate()} at ${"%02d:%02d".format(zdt.hour, zdt.minute)}"
+            "${zdt.toLocalDate()} at ${"%02d:%02d".format(java.util.Locale.US, zdt.hour, zdt.minute)}"
         } else {
             review.weekEndDate
         }
@@ -1294,7 +1297,7 @@ object AnalyticsAndReviewEngine {
             sb.appendLine(
                 "| **Intentional Screen-Time** | ${summary.intentionalScreenTimePercent}% (${formatMinutesToHoursMinutes(summary.screenTimeMinutesTotal)} total) |"
             )
-            sb.appendLine("| **Average Mood Score** | ${"%.1f".format(summary.averageMoodScore)} / 4.0 |")
+            sb.appendLine("| **Average Mood Score** | ${"%.1f".format(java.util.Locale.US, summary.averageMoodScore)} / 4.0 |")
             sb.appendLine()
 
             if (summary.domainMilestonesHit.isNotEmpty()) {

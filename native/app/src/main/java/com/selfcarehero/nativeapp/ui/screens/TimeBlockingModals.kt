@@ -255,7 +255,7 @@ fun CreateOrEditTimeBlockDialog(
                         ) {
                             Icon(CairnIcons.AlertTriangle, contentDescription = null, tint = style.danger, modifier = Modifier.size(18.dp))
                             Text(
-                                text = validationError!!,
+                                text = validationError.orEmpty(),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = style.danger,
                                 fontWeight = FontWeight.SemiBold
@@ -928,10 +928,10 @@ fun CreateOrEditTimeBlockDialog(
                                 validationError = error
                                 return@CairnPrimaryButton
                             }
-                            val safeDur = dur!!.coerceIn(5, 480)
+                            val safeDur = (dur ?: 30).coerceIn(5, 480)
                             val plannedEnd = if (validateExact) DateTimeUtils.calculateEndTime(cleanStart, safeDur) else null
                             val nextTags = TimeBlockLifecycleEngine.withEnergyTag(initialBlock?.tags, energy)
-                            val block = (initialBlock ?: TimeBlockTask(id = "tb_${System.currentTimeMillis()}")).copy(
+                            val block = (initialBlock ?: TimeBlockTask(id = DateTimeUtils.nextUniqueId("tb"))).copy(
                                 title = title.trim(),
                                 category = category,
                                 estimatedDurationMinutes = safeDur,
@@ -1776,7 +1776,7 @@ fun UnplannedTimeLogDialog(
                         tonalElevation = 0.dp
                     ) {
                         Text(
-                            text = validationError!!,
+                            text = validationError.orEmpty(),
                             style = MaterialTheme.typography.bodySmall,
                             color = style.danger,
                             modifier = Modifier.fillMaxWidth().padding(10.dp)

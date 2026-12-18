@@ -511,8 +511,7 @@ fun GrowthScreen(
         }
     }
 
-    if (skillEditorTarget != null) {
-        val (node, parentId) = skillEditorTarget!!
+    skillEditorTarget?.let { (node, parentId) ->
         PillarOrSkillDialog(
             initial = node,
             defaultParentId = parentId,
@@ -985,8 +984,8 @@ private fun PillarOrSkillDialog(
                         modifier = Modifier.weight(0.72f)
                     )
                 }
-                if (nameError != null) {
-                    Text(nameError!!, color = style.danger, style = MaterialTheme.typography.labelSmall)
+                nameError?.let { err ->
+                    Text(err, color = style.danger, style = MaterialTheme.typography.labelSmall)
                 }
                 if (parentId != "0") {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1020,7 +1019,7 @@ private fun PillarOrSkillDialog(
                                 nameError = "Enter a title before saving."
                             } else {
                                 val next = (initial ?: NodeItem(
-                                    id = "node_${System.currentTimeMillis()}",
+                                    id = DateTimeUtils.nextUniqueId("node"),
                                     p = parentId,
                                     isCustom = true
                                 )).copy(
@@ -1244,8 +1243,8 @@ private fun AddLearnedCardDialog(
                 )
                 OutlinedTextField(value = prompt, onValueChange = { prompt = it }, label = { Text("Recall Question (optional)") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = answer, onValueChange = { answer = it }, label = { Text("Recall Answer (optional)") }, modifier = Modifier.fillMaxWidth())
-                if (formError != null) {
-                    Text(formError!!, color = style.danger, style = MaterialTheme.typography.labelSmall)
+                formError?.let { err ->
+                    Text(err, color = style.danger, style = MaterialTheme.typography.labelSmall)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     CairnSecondaryButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Cancel") }
@@ -1903,8 +1902,7 @@ private fun TransformationStudioHubSection(
         }
     }
 
-    if (completingCycle != null) {
-        val cyc = completingCycle!!
+    completingCycle?.let { cyc ->
         var reflectionNotes by remember { mutableStateOf("") }
         Dialog(onDismissRequest = { completingCycle = null }) {
             Surface(
@@ -1955,8 +1953,7 @@ private fun TransformationStudioHubSection(
         }
     }
 
-    if (editingDomain != null) {
-        val d = editingDomain!!
+    editingDomain?.let { d ->
         var vision by remember { mutableStateOf(d.vision) }
         var outcome by remember { mutableStateOf(d.desiredOutcome) }
         var status by remember { mutableStateOf(d.baseline.status) }
@@ -2150,8 +2147,8 @@ private fun TransformationStudioHubSection(
                             }
                         }
                     }
-                    if (cycleError != null) {
-                        Text(cycleError!!, color = style.danger, style = MaterialTheme.typography.labelSmall)
+                    cycleError?.let { err ->
+                        Text(err, color = style.danger, style = MaterialTheme.typography.labelSmall)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         CairnSecondaryButton(onClick = { showCycleDialog = false }, modifier = Modifier.weight(1f)) { Text("Cancel") }
@@ -2795,8 +2792,7 @@ private fun LibraryBooksAndVideosHubSection(
         }
     }
 
-    if (logReadingBook != null) {
-        val bk = logReadingBook!!
+    logReadingBook?.let { bk ->
         var endPageStr by remember { mutableStateOf((bk.pagesRead + 20).coerceAtMost(max(bk.totalPages, bk.pagesRead + 20)).toString()) }
         var minsStr by remember { mutableStateOf("25") }
         var quote by remember { mutableStateOf("") }
@@ -2848,8 +2844,8 @@ private fun LibraryBooksAndVideosHubSection(
                             modifier = Modifier.weight(1f)
                         )
                     }
-                    if (sessionError != null) {
-                        Text(sessionError!!, color = style.danger, style = MaterialTheme.typography.labelSmall)
+                    sessionError?.let { err ->
+                        Text(err, color = style.danger, style = MaterialTheme.typography.labelSmall)
                     }
                     OutlinedTextField(value = quote, onValueChange = { quote = it }, label = { Text("Favorite Quote / Insight") }, modifier = Modifier.fillMaxWidth())
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -2883,8 +2879,7 @@ private fun LibraryBooksAndVideosHubSection(
         }
     }
 
-    if (addChapterForBook != null) {
-        val bk = addChapterForBook!!
+    addChapterForBook?.let { bk ->
         var chTitle by remember { mutableStateOf("") }
         var chSummary by remember { mutableStateOf("") }
         var chExercise by remember { mutableStateOf("") }
@@ -2923,8 +2918,8 @@ private fun LibraryBooksAndVideosHubSection(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    if (chError != null) {
-                        Text(chError!!, color = style.danger, style = MaterialTheme.typography.labelSmall)
+                    chError?.let { err ->
+                        Text(err, color = style.danger, style = MaterialTheme.typography.labelSmall)
                     }
                     OutlinedTextField(
                         value = chSummary,
@@ -3003,8 +2998,8 @@ private fun LibraryBooksAndVideosHubSection(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    if (titleError != null) {
-                        Text(titleError!!, color = style.danger, style = MaterialTheme.typography.labelSmall)
+                    titleError?.let { err ->
+                        Text(err, color = style.danger, style = MaterialTheme.typography.labelSmall)
                     }
                     OutlinedTextField(value = author, onValueChange = { author = it }, label = { Text("Author") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -3181,8 +3176,8 @@ private fun LibraryBooksAndVideosHubSection(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    if (titleError != null) {
-                        Text(titleError!!, color = style.danger, style = MaterialTheme.typography.labelSmall)
+                    titleError?.let { err ->
+                        Text(err, color = style.danger, style = MaterialTheme.typography.labelSmall)
                     }
                     OutlinedTextField(value = instructor, onValueChange = { instructor = it }, label = { Text("Instructor") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(
@@ -3597,8 +3592,8 @@ private fun ExplorationsHubSection(
                             modifier = Modifier.weight(1f)
                         )
                     }
-                    if (resError != null) {
-                        Text(resError!!, color = style.danger, style = MaterialTheme.typography.labelSmall)
+                    resError?.let { err ->
+                        Text(err, color = style.danger, style = MaterialTheme.typography.labelSmall)
                     }
                     CairnSecondaryButton(
                         onClick = {
@@ -3624,8 +3619,7 @@ private fun ExplorationsHubSection(
         }
     }
 
-    if (scheduleExpItem != null) {
-        val exp = scheduleExpItem!!
+    scheduleExpItem?.let { exp ->
         ScheduleEntityBlockDialog(
             title = exp.title,
             defaultDate = exp.desiredDate ?: exp.deadline ?: today,
@@ -3684,8 +3678,8 @@ private fun ExplorationsHubSection(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    if (titleError != null) {
-                        Text(titleError!!, color = style.danger, style = MaterialTheme.typography.labelSmall)
+                    titleError?.let { err ->
+                        Text(err, color = style.danger, style = MaterialTheme.typography.labelSmall)
                     }
                     OutlinedTextField(value = desc, onValueChange = { desc = it }, label = { Text("Description") }, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = why, onValueChange = { why = it }, label = { Text("Why It Excites You") }, modifier = Modifier.fillMaxWidth())
@@ -3914,8 +3908,7 @@ private fun CompoundingHubSection(
         }
     }
 
-    if (customLogMetric != null) {
-        val metric = customLogMetric!!
+    customLogMetric?.let { metric ->
         var deltaStr by remember { mutableStateOf("10") }
         var dateStr by remember { mutableStateOf(today) }
         var formError by remember { mutableStateOf<String?>(null) }
@@ -3961,8 +3954,8 @@ private fun CompoundingHubSection(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    if (formError != null) {
-                        Text(formError!!, color = style.danger, style = MaterialTheme.typography.labelSmall)
+                    formError?.let { err ->
+                        Text(err, color = style.danger, style = MaterialTheme.typography.labelSmall)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         CairnSecondaryButton(onClick = { customLogMetric = null }, modifier = Modifier.weight(1f)) { Text("Cancel") }
@@ -4018,8 +4011,8 @@ private fun CompoundingHubSection(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    if (titleError != null) {
-                        Text(titleError!!, color = style.danger, style = MaterialTheme.typography.labelSmall)
+                    titleError?.let { err ->
+                        Text(err, color = style.danger, style = MaterialTheme.typography.labelSmall)
                     }
                     OutlinedTextField(value = unit, onValueChange = { unit = it }, label = { Text("Unit") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(value = target, onValueChange = { target = it }, label = { Text("Cumulative Target") }, singleLine = true, modifier = Modifier.fillMaxWidth())

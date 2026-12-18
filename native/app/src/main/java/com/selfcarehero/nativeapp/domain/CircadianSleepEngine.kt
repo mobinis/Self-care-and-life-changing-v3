@@ -46,7 +46,7 @@ object CircadianSleepEngine {
         val norm = ((totalMins % 1440) + 1440) % 1440
         val h = norm / 60
         val m = norm % 60
-        return "%02d:%02d".format(h, m)
+        return "%02d:%02d".format(java.util.Locale.US, h, m)
     }
 
     fun computeCircadianWindows(
@@ -182,13 +182,18 @@ object CircadianSleepEngine {
             caffeineCutoffHoursBeforeSleep = config.caffeineCutoffHoursBeforeSleep,
             screenCurfewHoursBeforeSleep = config.screenCurfewHoursBeforeSleep
         )
-        val startDay = w.wakeMins.coerceIn(300, 540)
-        val peakStart = w.cortisolPeakStart.coerceAtLeast(startDay + 15)
-        val peakEnd = w.cortisolPeakEnd.coerceAtLeast(peakStart + 60)
-        val dipStart = w.postPrandialDipStart.coerceAtLeast(peakEnd + 30)
-        val dipEnd = w.postPrandialDipEnd.coerceAtLeast(dipStart + 45)
-        val windDown = w.melatoninStartMins.coerceAtLeast(dipEnd + 60)
-        val bedEnd = if (w.bedMins > windDown) w.bedMins else 23 * 60 + 30
+        val startDay = w.wakeMins.coerceIn(240, 720)
+        fun unwrapAfter(base: Int, rawMod: Int): Int {
+            val norm = ((rawMod % 1440) + 1440) % 1440
+            return if (norm < base) norm + 1440 else norm
+        }
+        val peakStart = maxOf(startDay + 15, unwrapAfter(startDay, w.cortisolPeakStart))
+        val peakEnd = maxOf(peakStart + 60, unwrapAfter(startDay, w.cortisolPeakEnd))
+        val dipStart = maxOf(peakEnd + 30, unwrapAfter(startDay, w.postPrandialDipStart))
+        val dipEnd = maxOf(dipStart + 45, unwrapAfter(startDay, w.postPrandialDipEnd))
+        val windDown = maxOf(dipEnd + 60, unwrapAfter(startDay, w.melatoninStartMins))
+        val rawBed = unwrapAfter(startDay, w.bedMins)
+        val bedEnd = if (rawBed > windDown + 15) rawBed else windDown + 60
 
         return listOf(
             SkyHorizonBand(
@@ -269,8 +274,11 @@ object CircadianSleepEngine {
         val bands = buildSkyHorizonBands(config)
         var aligned = 0
         for (tb in scheduled) {
-            val mins = parseTimeToMinutes(tb.scheduledTime)
-            val band = bands.firstOrNull { mins in it.startMinute until it.endMinute }
+            val mins = ((parseTimeToMinutes(tb.scheduledTime) % 1440) + 1440) % 1440
+            val band = bands.firstOrNull {
+                mins in it.startMinute until it.endMinute ||
+                    (mins + 1440) in it.startMinute until it.endMinute
+            }
             val desired = when {
                 tb.category in setOf("deep-work", "creative", "urgent", "work") -> "high"
                 tb.category in setOf("recovery", "buffer", "mindfulness", "rest") -> "recovery"

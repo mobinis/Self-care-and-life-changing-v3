@@ -739,9 +739,9 @@ fun CalisthenicsWorkoutHubSection(
         )
     }
 
-    if (editExerciseTarget != null) {
+    editExerciseTarget?.let { exTarget ->
         EditExerciseCuesDialog(
-            exercise = editExerciseTarget!!,
+            exercise = exTarget,
             onDismiss = { editExerciseTarget = null },
             onSave = { updated ->
                 viewModel.updateExerciseItem(updated)
@@ -869,7 +869,7 @@ fun WorkoutPlayerDialog(
     val libraryExercise = currentLog?.let { l -> exerciseLibrary.firstOrNull { it.id == l.exerciseId } }
     val totalSetsCount = exerciseLogs.sumOf { it.sets.size }
     val completedSetsCount = exerciseLogs.sumOf { log -> log.sets.count { it.isCompleted } }
-    val elapsedLabel = "%02d:%02d".format(elapsedTotalSeconds / 60, elapsedTotalSeconds % 60)
+    val elapsedLabel = "%02d:%02d".format(java.util.Locale.US, elapsedTotalSeconds / 60, elapsedTotalSeconds % 60)
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(

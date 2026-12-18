@@ -954,13 +954,13 @@ export const TimeBlockingView: React.FC<{
                   [
                     { id: 'morning', label: 'Morning', startMin: 360, endMin: 720, defaultSlot: '09:00' },
                     { id: 'afternoon', label: 'Afternoon', startMin: 720, endMin: 1080, defaultSlot: '14:00' },
-                    { id: 'evening', label: 'Evening', startMin: 1080, endMin: 1440, defaultSlot: '19:00' },
+                    { id: 'evening', label: 'Evening', startMin: 1080, endMin: 1440, includePreDawn: true, defaultSlot: '19:00' },
                   ]
                     .filter((p) => periodFilter === 'all' || periodFilter === p.id)
                     .map((period) => {
                       const periodBlocks = timelineBlocks.filter((b) => {
                         const m = parseTimeToMinutes(b.scheduledTime);
-                        return m >= period.startMin && m < period.endMin;
+                        return (m >= period.startMin && m < period.endMin) || ('includePreDawn' in period && period.includePreDawn && m < 360);
                       });
                       const periodMins = periodBlocks.reduce((s, b) => s + b.estimatedDurationMinutes, 0);
 

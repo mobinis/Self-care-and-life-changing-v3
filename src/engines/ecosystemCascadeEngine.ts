@@ -15,14 +15,17 @@ import {
 } from './gamificationEngine';
 import { applySm2Review } from './feynmanAndSm2Engine';
 
+let rippleIdSeq = 0;
+
 export function appendEcosystemRipple(
   feed: EcosystemRippleEvent[],
   event: Omit<EcosystemRippleEvent, 'id' | 'timestampMs' | 'isUndone'>
 ): EcosystemRippleEvent[] {
+  const now = Date.now();
   const created: EcosystemRippleEvent = {
     ...event,
-    id: `rip_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
-    timestampMs: Date.now(),
+    id: `rip_${now}_${++rippleIdSeq}`,
+    timestampMs: now,
     isUndone: false,
   };
   return [created, ...feed].slice(0, 40);
@@ -44,6 +47,8 @@ function advanceCompoundingMetrics(
   opts: { habitId?: string; category?: string; delta: number },
   today: string
 ): { metrics: CompoundingMetric[]; updatedTitles: string[] } {
+  const safeDelta = Number.isFinite(opts.delta) ? opts.delta : 0;
+  if (safeDelta <= 0) return { metrics, updatedTitles: [] };
   const updatedTitles: string[] = [];
   const next = metrics.map((m) => {
     if (!m.autoCreditEnabled) return m;
@@ -51,11 +56,12 @@ function advanceCompoundingMetrics(
     const matchCat = opts.category && m.linkedCategory === opts.category;
     if (!matchHabit && !matchCat) return m;
     updatedTitles.push(m.title);
-    const nextVal = Math.max(0, Math.round((m.currentValue + opts.delta) * 10) / 10);
+    const baseVal = Number.isFinite(m.currentValue) ? m.currentValue : 0;
+    const nextVal = Math.max(0, Math.round((baseVal + safeDelta) * 10) / 10);
     return {
       ...m,
       currentValue: nextVal,
-      cumulativeHistory: [...m.cumulativeHistory, { date: today, delta: opts.delta, value: nextVal }],
+      cumulativeHistory: [...m.cumulativeHistory, { date: today, delta: safeDelta, value: nextVal }].slice(-365),
     };
   });
   return { metrics: next, updatedTitles };
@@ -221,7 +227,8 @@ export function applyTimeBlockCompletedCascade(
   if (!blk) return { nextState: state, summary: 'Block not found.' };
 
   const outcome = opts.outcome ?? 'completed';
-  const actualMins = opts.actualMinutes ?? blk.estimatedDurationMinutes;
+  const rawActual = opts.actualMinutes ?? blk.estimatedDurationMinutes;
+  const actualMins = Number.isFinite(rawActual) ? Math.max(1, Math.round(rawActual)) : 30;
   const rawXp = outcome === 'completed' ? 20 : outcome === 'partly_done' ? 12 : 6;
   const rawCoins = outcome === 'completed' ? 3 : 1;
 

@@ -406,7 +406,7 @@ object XpAndStreakEngine {
         val safeSeconds = max(0, seconds)
         val mins = safeSeconds / 60
         val secs = safeSeconds % 60
-        return "%02d:%02d".format(mins, secs)
+        return "%02d:%02d".format(java.util.Locale.US, mins, secs)
     }
 
     fun createInitialFocusSession(
