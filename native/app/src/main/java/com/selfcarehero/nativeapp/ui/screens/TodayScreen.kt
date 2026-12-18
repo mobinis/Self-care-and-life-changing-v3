@@ -1634,7 +1634,7 @@ fun TodayScreen(
                                             onClick = {
                                                 when (act.routeKind) {
                                                     "workout_split" -> onNavigateGrowth(GrowthHub.BODY)
-                                                    "reading" -> onNavigateGrowth(GrowthHub.LIBRARY)
+                                                    "reading", "course" -> onNavigateGrowth(GrowthHub.LIBRARY)
                                                     "roadmap" -> onNavigateGrowth(GrowthHub.ROADMAP)
                                                     "relationship" -> {
                                                         viewModel.openProgressionLabTab("impact")

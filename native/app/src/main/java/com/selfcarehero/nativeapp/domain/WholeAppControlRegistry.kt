@@ -105,7 +105,7 @@ object WholeAppControlRegistry {
     }
 
     val TOOLS: List<AgentToolDefinition> = listOf(
-        // === 12 READ_ONLY TOOLS ===
+        // === 13 READ_ONLY TOOLS ===
         AgentToolDefinition(
             name = "inspect_today_overview",
             category = "today",
@@ -206,16 +206,25 @@ object WholeAppControlRegistry {
             supportsUndo = false
         ),
         AgentToolDefinition(
+            name = "list_courses_and_library",
+            category = "library",
+            label = "List Courses & Library",
+            description = "Inspect courses (with progress % and next lesson), books, masterclass videos, study queue counts, and study minutes.",
+            riskTier = ToolRiskTier.READ_ONLY,
+            parametersSchema = objSchema(mapOf("filter" to strProp("Optional filter: all, courses, books, videos, queue", listOf("all", "courses", "books", "videos", "queue")))),
+            supportsUndo = false
+        ),
+        AgentToolDefinition(
             name = "search_workspace",
             category = "search",
             label = "Search Workspace",
-            description = "Search across habits, goals, roadmap steps, time blocks, Life Systems, Life Atlas, and learned items.",
+            description = "Search across habits, goals, roadmap steps, time blocks, Life Systems, Life Atlas, courses, books, videos, and learned items.",
             riskTier = ToolRiskTier.READ_ONLY,
             parametersSchema = objSchema(mapOf("query" to strProp("Search keyword")), required = listOf("query")),
             supportsUndo = false
         ),
 
-        // === 17 WRITE & WHOLE-APP CONTROL TOOLS ===
+        // === 20 WRITE & WHOLE-APP CONTROL TOOLS ===
         AgentToolDefinition(
             name = "log_habit_checkin",
             category = "today",
@@ -447,6 +456,52 @@ object WholeAppControlRegistry {
             )
         ),
         AgentToolDefinition(
+            name = "toggle_course_lesson",
+            category = "library",
+            label = "Toggle Course Lesson",
+            description = "Complete or toggle a course lesson (defaults to the course's next incomplete lesson when lessonQuery is omitted).",
+            riskTier = ToolRiskTier.LOW_RISK,
+            parametersSchema = objSchema(
+                mapOf(
+                    "courseQuery" to strProp("Course ID or title substring"),
+                    "lessonQuery" to strProp("Optional lesson ID or title substring")
+                ),
+                required = listOf("courseQuery")
+            )
+        ),
+        AgentToolDefinition(
+            name = "log_course_study_session",
+            category = "library",
+            label = "Log Course Study",
+            description = "Record focused study minutes, optional notes, and optional spaced-recall takeaway on a course.",
+            riskTier = ToolRiskTier.LOW_RISK,
+            parametersSchema = objSchema(
+                mapOf(
+                    "courseQuery" to strProp("Course ID or title substring"),
+                    "durationMinutes" to intProp("Minutes studied (1..600, default 25)"),
+                    "lessonQuery" to strProp("Optional lesson ID or title substring"),
+                    "recallSummary" to strProp("Optional key insight to reinforce recall"),
+                    "markLessonComplete" to boolProp("Optional true to also mark the lesson completed")
+                ),
+                required = listOf("courseQuery", "durationMinutes")
+            )
+        ),
+        AgentToolDefinition(
+            name = "schedule_learning_block",
+            category = "library",
+            label = "Schedule Study Block",
+            description = "Schedule a course lesson, book reading, or masterclass video into today's next open circadian focus window.",
+            riskTier = ToolRiskTier.LOW_RISK,
+            parametersSchema = objSchema(
+                mapOf(
+                    "entityType" to strProp("Resource type: course, book, or video", listOf("course", "book", "video")),
+                    "query" to strProp("Course, book, or video ID or title substring"),
+                    "durationMinutes" to intProp("Optional duration in minutes (10..120)")
+                ),
+                required = listOf("entityType", "query")
+            )
+        ),
+        AgentToolDefinition(
             name = "navigate_or_launch_tool",
             category = "navigation",
             label = "Navigate / Launch Tool",
@@ -487,6 +542,9 @@ object WholeAppControlRegistry {
             "add_reflection_note" -> "Save reflection note (${s("text").take(42)}...)"
             "create_gentle_reminder" -> "Gentle reminder '${s("title")}' at ${s("timeHm")}"
             "update_appearance_or_mvd" -> "Update MVD=${s("mvdEnabled").ifBlank { "unchanged" }}"
+            "toggle_course_lesson" -> "Toggle lesson in '${s("courseQuery")}'"
+            "log_course_study_session" -> "Log ${s("durationMinutes")}m course study on '${s("courseQuery")}'"
+            "schedule_learning_block" -> "Schedule ${s("entityType")} block for '${s("query")}'"
             "navigate_or_launch_tool" -> "Open ${s("target")}${s("growthHub").takeIf { it.isNotBlank() }?.let { " ($it)" } ?: ""}"
             else -> "$toolName(${args.entries.take(3).joinToString { "${it.key}=${it.value}" }})"
         }
@@ -745,6 +803,74 @@ object WholeAppControlRegistry {
                 }
                 ToolExecutionResult(true, "Listed ${normal.size} gentle reminders ($hardCount hard alarms locked)", payload)
             }
+            "list_courses_and_library" -> {
+                val filter = s("filter").lowercase(Locale.US).ifBlank { "all" }
+                val summary = CourseAndLearningProgressionEngine.computeCombinedLearningSummary(state, todayStr = todayStr)
+                val courses = state.courses.orEmpty().let { list ->
+                    if (filter == "queue") list.filter { it.inStudyQueue } else list
+                }
+                val books = state.bookResources.let { list ->
+                    if (filter == "queue") list.filter { it.inStudyQueue } else list
+                }
+                val videos = state.videoResources.let { list ->
+                    if (filter == "queue") list.filter { it.inStudyQueue } else list
+                }
+                val payload = buildJsonObject {
+                    put("filter", filter)
+                    put("queuedCount", summary.queuedCount)
+                    put("totalStudyHours", summary.totalStudyHours)
+                    put("weeklyLearningMinutes", summary.weeklyLearningMinutes)
+                    put("recommendedNextAction", summary.recommendedNextAction)
+                    if (filter in setOf("all", "courses", "queue")) {
+                        put("courses", buildJsonArray {
+                            courses.take(12).forEach { c ->
+                                val snap = CourseAndLearningProgressionEngine.computeCourseProgress(c)
+                                add(buildJsonObject {
+                                    put("id", c.id)
+                                    put("title", c.title)
+                                    put("status", c.status)
+                                    put("inStudyQueue", c.inStudyQueue)
+                                    put("progressPercent", snap.progressPercent)
+                                    put("completedLessons", snap.completedLessons)
+                                    put("totalLessons", snap.totalLessons)
+                                    put("nextLesson", snap.nextLesson?.title ?: "")
+                                    put("studyMinutesLogged", c.studyMinutesLogged)
+                                })
+                            }
+                        })
+                    }
+                    if (filter in setOf("all", "books", "queue")) {
+                        put("books", buildJsonArray {
+                            books.take(12).forEach { bk ->
+                                add(buildJsonObject {
+                                    put("id", bk.id)
+                                    put("title", bk.title)
+                                    put("author", bk.author)
+                                    put("status", bk.status)
+                                    put("inStudyQueue", bk.inStudyQueue)
+                                    put("pagesRead", bk.pagesRead)
+                                    put("totalPages", bk.totalPages)
+                                    put("quotesCount", bk.favoriteQuotes.orEmpty().size)
+                                })
+                            }
+                        })
+                    }
+                    if (filter in setOf("all", "videos", "queue")) {
+                        put("videos", buildJsonArray {
+                            videos.take(12).forEach { v ->
+                                add(buildJsonObject {
+                                    put("id", v.id)
+                                    put("title", v.title)
+                                    put("instructor", v.instructor ?: "")
+                                    put("duration", v.durationLabel)
+                                    put("inStudyQueue", v.inStudyQueue)
+                                })
+                            }
+                        })
+                    }
+                }
+                ToolExecutionResult(true, "Courses (${courses.size}), Books (${books.size}), Videos (${videos.size})", payload)
+            }
             "search_workspace" -> {
                 val q = s("query").lowercase(Locale.US)
                 if (q.isBlank()) {
@@ -765,6 +891,24 @@ object WholeAppControlRegistry {
                 }
                 state.learnedItems.orEmpty().filter { it.title.lowercase(Locale.US).contains(q) || it.takeaway.lowercase(Locale.US).contains(q) }.take(6).forEach {
                     hits += "learned[${it.id}]: ${it.title}"
+                }
+                state.courses.orEmpty().filter { c ->
+                    c.title.lowercase(Locale.US).contains(q) ||
+                        c.subtitle.lowercase(Locale.US).contains(q) ||
+                        c.providerOrInstructor.lowercase(Locale.US).contains(q) ||
+                        c.modules.any { m -> m.lessons.any { l -> l.title.lowercase(Locale.US).contains(q) } }
+                }.take(6).forEach { c ->
+                    hits += "course[${c.id}]: ${c.title} (${c.status})"
+                }
+                state.bookResources.filter {
+                    it.title.lowercase(Locale.US).contains(q) || it.author.lowercase(Locale.US).contains(q)
+                }.take(6).forEach { bk ->
+                    hits += "book[${bk.id}]: ${bk.title} (${bk.pagesRead}/${bk.totalPages}p)"
+                }
+                state.videoResources.filter {
+                    it.title.lowercase(Locale.US).contains(q) || (it.instructor ?: "").lowercase(Locale.US).contains(q)
+                }.take(6).forEach { v ->
+                    hits += "video[${v.id}]: ${v.title}"
                 }
                 state.lifeAtlasItems.orEmpty().filter { it.title.lowercase(Locale.US).contains(q) }.take(6).forEach {
                     hits += "lifeAtlas[${it.id}]: ${it.title}"
@@ -1196,6 +1340,105 @@ object WholeAppControlRegistry {
                         dark?.let { put("darkMode", it) }
                     },
                     nextState = next,
+                    beforeStateJson = beforeJson
+                )
+            }
+            "toggle_course_lesson" -> {
+                val cq = s("courseQuery").lowercase(Locale.US)
+                val lq = s("lessonQuery").lowercase(Locale.US)
+                val course = state.courses.orEmpty().firstOrNull {
+                    it.id.equals(cq, ignoreCase = true) || it.title.lowercase(Locale.US).contains(cq)
+                } ?: return ToolExecutionResult(false, "No course matching '$cq'", buildJsonObject { put("error", "not_found") })
+                val allLessons = course.modules.sortedBy { it.order }.flatMap { it.lessons.sortedBy { l -> l.order } }
+                val lesson = if (lq.isNotBlank()) {
+                    allLessons.firstOrNull { it.id.equals(lq, ignoreCase = true) || it.title.lowercase(Locale.US).contains(lq) }
+                } else {
+                    CourseAndLearningProgressionEngine.computeCourseProgress(course).nextLesson ?: allLessons.lastOrNull()
+                } ?: return ToolExecutionResult(false, "No matching lesson in '${course.title}'", buildJsonObject { put("error", "lesson_not_found") })
+                val res = CourseAndLearningProgressionEngine.applyCourseLessonToggleCascade(
+                    state = state,
+                    courseId = course.id,
+                    lessonId = lesson.id,
+                    todayStr = todayStr,
+                    nowMs = nowMs
+                )
+                ToolExecutionResult(
+                    ok = true,
+                    summary = res.summaryToast,
+                    outputJson = buildJsonObject {
+                        put("courseId", course.id)
+                        put("lessonId", lesson.id)
+                        put("xpDelta", res.xpDelta)
+                    },
+                    nextState = res.nextState,
+                    beforeStateJson = beforeJson
+                )
+            }
+            "log_course_study_session" -> {
+                val cq = s("courseQuery").lowercase(Locale.US)
+                val dur = (i("durationMinutes") ?: 25).coerceIn(1, 600)
+                val lq = s("lessonQuery").lowercase(Locale.US)
+                val course = state.courses.orEmpty().firstOrNull {
+                    it.id.equals(cq, ignoreCase = true) || it.title.lowercase(Locale.US).contains(cq)
+                } ?: return ToolExecutionResult(false, "No course matching '$cq'", buildJsonObject { put("error", "not_found") })
+                val lesson = if (lq.isNotBlank()) {
+                    course.modules.flatMap { it.lessons }.firstOrNull {
+                        it.id.equals(lq, ignoreCase = true) || it.title.lowercase(Locale.US).contains(lq)
+                    }
+                } else CourseAndLearningProgressionEngine.computeCourseProgress(course).nextLesson
+                val recallSum = s("recallSummary").takeIf { it.isNotBlank() }
+                val res = CourseAndLearningProgressionEngine.applyCourseStudySessionCascade(
+                    state = state,
+                    courseId = course.id,
+                    lessonId = lesson?.id,
+                    durationMinutes = dur,
+                    recallSummary = recallSum,
+                    markLessonComplete = b("markLessonComplete") == true,
+                    saveToRecallCards = recallSum != null,
+                    todayStr = todayStr,
+                    nowMs = nowMs
+                )
+                ToolExecutionResult(
+                    ok = true,
+                    summary = res.summaryToast,
+                    outputJson = buildJsonObject {
+                        put("courseId", course.id)
+                        put("durationMinutes", dur)
+                        put("xpDelta", res.xpDelta)
+                    },
+                    nextState = res.nextState,
+                    beforeStateJson = beforeJson
+                )
+            }
+            "schedule_learning_block" -> {
+                val kind = s("entityType").lowercase(Locale.US)
+                val q = s("query").lowercase(Locale.US)
+                val dur = i("durationMinutes")
+                val targetId = when (kind) {
+                    "course" -> state.courses.orEmpty().firstOrNull {
+                        it.id.equals(q, ignoreCase = true) || it.title.lowercase(Locale.US).contains(q)
+                    }?.id
+                    "book" -> state.bookResources.firstOrNull {
+                        it.id.equals(q, ignoreCase = true) || it.title.lowercase(Locale.US).contains(q)
+                    }?.id
+                    "video" -> state.videoResources.firstOrNull {
+                        it.id.equals(q, ignoreCase = true) || it.title.lowercase(Locale.US).contains(q)
+                    }?.id
+                    else -> null
+                } ?: return ToolExecutionResult(false, "No $kind matching '$q'", buildJsonObject { put("error", "not_found") })
+                val res = CourseAndLearningProgressionEngine.scheduleNextLearningTimeBlock(
+                    state = state,
+                    entityType = kind,
+                    entityId = targetId,
+                    durationMinutes = dur,
+                    todayStr = todayStr,
+                    nowMs = nowMs
+                )
+                ToolExecutionResult(
+                    ok = res.triggeredLinks.isNotEmpty(),
+                    summary = res.summaryToast,
+                    outputJson = buildJsonObject { put("entityType", kind); put("entityId", targetId) },
+                    nextState = res.nextState,
                     beforeStateJson = beforeJson
                 )
             }

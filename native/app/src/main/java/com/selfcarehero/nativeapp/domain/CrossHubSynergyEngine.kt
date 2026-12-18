@@ -1052,6 +1052,62 @@ object CrossHubSynergyEngine {
                     triggered += "Reading: ${book.title}"
                 }
             }
+            "course", "course_lesson" -> {
+                val courses = current.courses.orEmpty()
+                val parentCourse = if (block.linkedEntityType == "course") {
+                    courses.firstOrNull { it.id == entityId }
+                } else {
+                    courses.firstOrNull { c -> c.modules.any { m -> m.lessons.any { it.id == entityId } } }
+                }
+                if (parentCourse != null) {
+                    val lesson = if (block.linkedEntityType == "course_lesson") {
+                        parentCourse.modules.flatMap { it.lessons }.firstOrNull { it.id == entityId }
+                    } else {
+                        CourseAndLearningProgressionEngine.computeCourseProgress(parentCourse).nextLesson
+                    }
+                    val mins = block.actualDurationMinutes.coerceAtLeast(15)
+                    val res = if (lesson != null && !lesson.completed) {
+                        CourseAndLearningProgressionEngine.applyCourseLessonToggleCascade(
+                            state = current,
+                            courseId = parentCourse.id,
+                            lessonId = lesson.id,
+                            todayStr = todayStr,
+                            nowMs = nowMs
+                        )
+                    } else {
+                        CourseAndLearningProgressionEngine.applyCourseStudySessionCascade(
+                            state = current,
+                            courseId = parentCourse.id,
+                            lessonId = lesson?.id,
+                            durationMinutes = mins,
+                            notes = "Completed scheduled block: ${block.title}",
+                            todayStr = todayStr,
+                            nowMs = nowMs
+                        )
+                    }
+                    current = res.nextState
+                    triggered += "Course: ${lesson?.title ?: parentCourse.title}"
+                }
+            }
+            "video" -> {
+                val video = current.videoResources.firstOrNull { it.id == entityId }
+                if (video != null) {
+                    val mins = block.actualDurationMinutes.coerceAtLeast(10)
+                    val act = ActivityRecord(
+                        id = DateTimeUtils.nextUniqueId("act_vid", nowMs),
+                        date = todayStr,
+                        timestamp = nowMs,
+                        title = "Watched: ${video.title}",
+                        domain = "learning",
+                        value = mins.toDouble(),
+                        unit = "min",
+                        durationMinutes = mins,
+                        notes = "Completed scheduled masterclass block"
+                    )
+                    current = current.copy(activityRecords = listOf(act) + current.activityRecords)
+                    triggered += "Video: ${video.title}"
+                }
+            }
             "recall", "lesson", "feynman" -> {
                 val res = EcosystemCascadeAndUndoEngine.applyRecallReviewedCascade(
                     state = current,
@@ -1396,6 +1452,23 @@ object CrossHubSynergyEngine {
             )
         }
 
+        // 2b. Active or Queued Course Next Lesson
+        val activeCourse = state.courses.orEmpty().firstOrNull { it.inStudyQueue && it.status != "completed" }
+            ?: state.courses.orEmpty().firstOrNull { it.status == "active" }
+            ?: state.courses.orEmpty().firstOrNull { it.status != "completed" }
+        if (activeCourse != null) {
+            val snap = CourseAndLearningProgressionEngine.computeCourseProgress(activeCourse)
+            val nextLes = snap.nextLesson
+            items += TodayCrossHubCommandItem(
+                id = "cmd_course",
+                categoryLabel = "COURSES",
+                title = if (nextLes != null) "Next lesson: ${nextLes.title}" else "Study ${activeCourse.title}",
+                subtitle = "${activeCourse.title} · ${snap.completedLessons}/${snap.totalLessons} lessons (${snap.progressPercent}%)",
+                actionLabel = "Study",
+                routeKind = "course"
+            )
+        }
+
         // 3. Next Open Roadmap Step
         val nextStep = state.roadmapSteps.firstOrNull { !it.isCompleted }
         if (nextStep != null) {
@@ -1438,7 +1511,7 @@ object CrossHubSynergyEngine {
                 routeKind = "recall"
             )
         }
-        return items.take(4)
+        return items.take(5)
     }
 
     fun computeCrossDomainCorrelations(state: AppState, todayStr: String): List<CrossDomainCorrelationInsight> {

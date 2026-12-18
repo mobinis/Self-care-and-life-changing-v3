@@ -1,12 +1,17 @@
 package com.selfcarehero.nativeapp
 
+import com.selfcarehero.nativeapp.domain.AnalyticsAndReviewEngine
 import com.selfcarehero.nativeapp.domain.AppState
 import com.selfcarehero.nativeapp.domain.BookResourceItem
 import com.selfcarehero.nativeapp.domain.CourseAndLearningProgressionEngine
 import com.selfcarehero.nativeapp.domain.CourseItem
 import com.selfcarehero.nativeapp.domain.CourseLesson
 import com.selfcarehero.nativeapp.domain.CourseModule
+import com.selfcarehero.nativeapp.domain.CourseStudySession
+import com.selfcarehero.nativeapp.domain.CrossHubSynergyEngine
 import com.selfcarehero.nativeapp.domain.EntityRelationEngine
+import com.selfcarehero.nativeapp.domain.JournalEntityLink
+import com.selfcarehero.nativeapp.domain.JournalHubEngine
 import com.selfcarehero.nativeapp.domain.LibraryResourceEngine
 import com.selfcarehero.nativeapp.domain.MeasurableTarget
 import com.selfcarehero.nativeapp.domain.NodeItem
@@ -18,6 +23,9 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
 
 class CourseAndLearningProgressionTest {
 
@@ -245,5 +253,93 @@ class CourseAndLearningProgressionTest {
         val decoded = SanctuaryJson.decodeFromString(AppState.serializer(), encoded)
         assertEquals(1, decoded.courses.orEmpty().size)
         assertEquals("Mindful Writing", decoded.courses.orEmpty().first().title)
+    }
+
+    @Test
+    fun todayCrossHubActionsSurfacesQueuedCourseNextLesson() {
+        val course = CourseItem(
+            id = "c_today",
+            title = "Systems Design",
+            status = "active",
+            inStudyQueue = true,
+            modules = listOf(
+                CourseModule(
+                    id = "m1",
+                    title = "Core",
+                    lessons = listOf(
+                        CourseLesson(id = "l1", title = "Partitioning Basics", durationMinutes = 25, completed = false)
+                    )
+                )
+            )
+        )
+        val actions = CrossHubSynergyEngine.computeTodayCrossHubActions(
+            state = AppState(courses = listOf(course)),
+            todayStr = "2026-12-18"
+        )
+        val courseAction = actions.firstOrNull { it.routeKind == "course" }
+        assertNotNull(courseAction)
+        assertTrue(courseAction!!.title.contains("Partitioning Basics"))
+    }
+
+    @Test
+    fun timeBlockCompletionCascadesBackIntoCourseLesson() {
+        val course = CourseItem(
+            id = "c_tb",
+            title = "Deep Focus",
+            status = "active",
+            modules = listOf(
+                CourseModule(
+                    id = "m1",
+                    title = "Module 1",
+                    lessons = listOf(
+                        CourseLesson(id = "l_tb", title = "Attention Reset", durationMinutes = 20, completed = false)
+                    )
+                )
+            )
+        )
+        val block = TimeBlockTask(
+            id = "tb_course_1",
+            date = "2026-12-18",
+            title = "Study: Attention Reset",
+            linkedEntityType = "course_lesson",
+            linkedEntityId = "l_tb",
+            actualDurationMinutes = 20,
+            completed = true
+        )
+        val base = AppState(courses = listOf(course), timeBlocks = listOf(block))
+        val cascade = CrossHubSynergyEngine.applyTimeBlockCompletedBackCascade(
+            state = base,
+            block = block,
+            todayStr = "2026-12-18",
+            nowMs = 5_000L
+        )
+        val updatedLesson = cascade.nextState.courses.orEmpty().first().modules.first().lessons.first()
+        assertTrue(updatedLesson.completed)
+        assertTrue(cascade.triggeredLinks.any { it.contains("Course:") })
+    }
+
+    @Test
+    fun pillarRadarReflectsCourseStudySessionsAndJournalResolvesCourseLinks() {
+        val fixedClock = Clock.fixed(Instant.parse("2026-12-18T12:00:00Z"), ZoneOffset.UTC)
+        val course = CourseItem(id = "c_rad", title = "Applied Logic", status = "active")
+        val session = CourseStudySession(
+            id = "cs_1",
+            courseId = "c_rad",
+            courseTitle = "Applied Logic",
+            date = "2026-12-18",
+            durationMinutes = 35
+        )
+        val state = AppState(courses = listOf(course), courseSessions = listOf(session))
+        val radar = AnalyticsAndReviewEngine.computeMultiAxisPillarRadar(state, days = 30, clock = fixedClock)
+        val learnDim = radar.dimensions.first { it.id == "learn" }
+        assertTrue(learnDim.score > 0)
+        assertTrue(learnDim.detail.contains("1 lessons (35m)"))
+
+        val resolved = JournalHubEngine.resolveLinkLabel(
+            link = JournalEntityLink(targetType = "course", targetId = "c_rad", labelSnapshot = "Applied Logic"),
+            state = state
+        )
+        assertTrue(resolved.exists)
+        assertEquals("Applied Logic", resolved.resolvedLabel)
     }
 }

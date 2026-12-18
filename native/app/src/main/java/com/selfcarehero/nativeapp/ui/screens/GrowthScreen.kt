@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -75,6 +77,9 @@ import com.selfcarehero.nativeapp.domain.AppState
 import com.selfcarehero.nativeapp.domain.BookChapter
 import com.selfcarehero.nativeapp.domain.BookResourceItem
 import com.selfcarehero.nativeapp.domain.CompoundingMetric
+import com.selfcarehero.nativeapp.domain.CourseAndLearningProgressionEngine
+import com.selfcarehero.nativeapp.domain.CourseItem
+import com.selfcarehero.nativeapp.domain.CourseLesson
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.ExplorationItem
 import com.selfcarehero.nativeapp.domain.ExplorationSubtask
@@ -2201,7 +2206,7 @@ private fun TransformationPillarBar(
     }
 }
 
-// === HUB 9: LIBRARY (BOOKS & MASTERCLASS VIDEOS) ===
+// === HUB 9: COURSES & LIBRARY STUDIO (COURSES, BOOKS, VIDEOS, STUDY QUEUE, QUOTES & NOTES) ===
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LibraryBooksAndVideosHubSection(
@@ -2212,25 +2217,52 @@ private fun LibraryBooksAndVideosHubSection(
     val style = LocalSanctuaryStyle.current
     val context = LocalContext.current
     val videoProgressMap by viewModel.videoProgressMap.collectAsState()
-    var filter by rememberSaveable { mutableStateOf("all") } // all | books | videos
+    val today = remember { DateTimeUtils.todayStr() }
+    var filter by rememberSaveable { mutableStateOf("all") } // all | courses | books | videos | queue | quotes
     var query by rememberSaveable { mutableStateOf("") }
+    var expandedCourseId by rememberSaveable { mutableStateOf<String?>(null) }
     var expandedBookId by rememberSaveable { mutableStateOf<String?>(null) }
     var expandedVideoId by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmRemoveSamples by remember { mutableStateOf(false) }
+
     var logReadingBook by remember { mutableStateOf<BookResourceItem?>(null) }
     var addChapterForBook by remember { mutableStateOf<BookResourceItem?>(null) }
     var showAddBook by remember { mutableStateOf(false) }
     var showAddVideo by remember { mutableStateOf(false) }
+    var showAddCourse by remember { mutableStateOf(false) }
+    var logCourseSessionTarget by remember { mutableStateOf<Pair<CourseItem, String?>?>(null) }
+    var addModuleForCourse by remember { mutableStateOf<CourseItem?>(null) }
+    var addLessonForCourse by remember { mutableStateOf<CourseItem?>(null) }
 
-    val filteredBooks = remember(appState.bookResources, query) {
-        val q = query.trim().lowercase()
+    val courses = appState.courses.orEmpty()
+    val summary = remember(courses, appState.bookResources, appState.videoResources, appState.courseSessions, appState.readingSessions, appState.learnedItems, videoProgressMap, today) {
+        CourseAndLearningProgressionEngine.computeCombinedLearningSummary(
+            state = appState,
+            videoProgressMap = videoProgressMap,
+            todayStr = today
+        )
+    }
+
+    val q = query.trim().lowercase()
+    val filteredCourses = remember(courses, q) {
+        if (q.isEmpty()) courses
+        else courses.filter { c ->
+            c.title.lowercase().contains(q) ||
+                c.subtitle.lowercase().contains(q) ||
+                c.providerOrInstructor.lowercase().contains(q) ||
+                c.category.lowercase().contains(q) ||
+                c.modules.any { m ->
+                    m.title.lowercase().contains(q) || m.lessons.any { l -> l.title.lowercase().contains(q) }
+                }
+        }
+    }
+    val filteredBooks = remember(appState.bookResources, q) {
         if (q.isEmpty()) appState.bookResources
         else appState.bookResources.filter {
             it.title.lowercase().contains(q) || it.author.lowercase().contains(q) || it.category.lowercase().contains(q)
         }
     }
-    val filteredVideos = remember(appState.videoResources, query) {
-        val q = query.trim().lowercase()
+    val filteredVideos = remember(appState.videoResources, q) {
         if (q.isEmpty()) appState.videoResources
         else appState.videoResources.filter {
             it.title.lowercase().contains(q) ||
@@ -2238,134 +2270,630 @@ private fun LibraryBooksAndVideosHubSection(
                 it.category.lowercase().contains(q)
         }
     }
-    val hasSampleBooks = remember(appState.bookResources) {
-        appState.bookResources.any { LibraryResourceEngine.isSeededSampleBook(it) }
-    }
-    val hasSampleVideos = remember(appState.videoResources) {
-        appState.videoResources.any { LibraryResourceEngine.isSeededSampleVideo(it) }
+
+    val queuedCourses = remember(filteredCourses) { filteredCourses.filter { it.inStudyQueue && it.status != "completed" } }
+    val queuedBooks = remember(filteredBooks) { filteredBooks.filter { it.inStudyQueue && it.status != "completed" } }
+    val queuedVideos = remember(filteredVideos, videoProgressMap) {
+        filteredVideos.filter { it.inStudyQueue && videoProgressMap[it.id]?.completed != true }
     }
 
+    val totalQuotesAndNotesCount = remember(appState.bookResources, appState.videoResources, appState.courseSessions) {
+        appState.bookResources.sumOf { it.favoriteQuotes.orEmpty().size } +
+            appState.videoResources.count { !it.userNotes.isNullOrBlank() } +
+            appState.courseSessions.orEmpty().count { !it.notes.isNullOrBlank() || !it.recallSummary.isNullOrBlank() }
+    }
+
+    val hasSampleCourses = remember(courses) { courses.any { CourseAndLearningProgressionEngine.isSeededSampleCourse(it) } }
+    val hasSampleBooks = remember(appState.bookResources) { appState.bookResources.any { LibraryResourceEngine.isSeededSampleBook(it) } }
+    val hasSampleVideos = remember(appState.videoResources) { appState.videoResources.any { LibraryResourceEngine.isSeededSampleVideo(it) } }
+
     SanctuarySectionCard(
-        title = "BOOKS & MASTERCLASS LIBRARY",
-        actionLabel = "+ Book",
-        onAction = { showAddBook = true }
+        title = "COURSES & LIBRARY STUDIO",
+        actionLabel = "+ Course",
+        onAction = { showAddCourse = true }
     ) {
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
-            label = { Text("Search books or masterclasses") },
+            label = { Text("Search courses, lessons, books, or videos") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
+
+        val studioTabs = remember(
+            filteredCourses.size,
+            filteredBooks.size,
+            filteredVideos.size,
+            summary.queuedCount,
+            totalQuotesAndNotesCount
+        ) {
+            listOf(
+                "all" to "All (${filteredCourses.size + filteredBooks.size + filteredVideos.size})",
+                "courses" to "Courses (${filteredCourses.size})",
+                "books" to "Books (${filteredBooks.size})",
+                "videos" to "Videos (${filteredVideos.size})",
+                "queue" to "Study Queue (${summary.queuedCount})",
+                "quotes" to "Quotes & Notes ($totalQuotesAndNotesCount)"
+            )
+        }
+        LazyRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            items(studioTabs, key = { it.first }) { (tabId, tabLabel) ->
+                val isSelected = filter == tabId
+                CairnSelectChip(
+                    label = tabLabel,
+                    selected = isSelected,
+                    onClick = { filter = tabId },
+                    isEmberHighlight = true,
+                    modifier = Modifier
+                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                        .semantics {
+                            role = Role.Tab
+                            selected = isSelected
+                        }
+                )
+            }
+        }
+
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            CairnSelectChip(label = "All", selected = filter == "all", onClick = { filter = "all" }, isEmberHighlight = true)
-            CairnSelectChip(
-                label = "Books (${filteredBooks.size}/${appState.bookResources.size})",
-                selected = filter == "books",
-                onClick = { filter = "books" },
-                isEmberHighlight = true
-            )
-            CairnSelectChip(
-                label = "Videos (${filteredVideos.size}/${appState.videoResources.size})",
-                selected = filter == "videos",
-                onClick = { filter = "videos" },
-                isEmberHighlight = true
-            )
+            CairnSecondaryButton(
+                onClick = { showAddBook = true },
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+            ) {
+                Text("+ Book", style = MaterialTheme.typography.labelSmall)
+            }
             CairnSecondaryButton(
                 onClick = { showAddVideo = true },
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
             ) {
-                Text("+ Video", fontSize = 11.sp)
+                Text("+ Video", style = MaterialTheme.typography.labelSmall)
             }
-            if (hasSampleBooks || hasSampleVideos) {
+            if (hasSampleCourses || hasSampleBooks || hasSampleVideos) {
                 CairnSecondaryButton(
                     onClick = { confirmRemoveSamples = !confirmRemoveSamples },
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                 ) {
-                    Text(if (confirmRemoveSamples) "Hide Sample Cleanup" else "Remove Samples", fontSize = 11.sp)
+                    Text(
+                        if (confirmRemoveSamples) "Hide Sample Cleanup" else "Remove Samples",
+                        style = MaterialTheme.typography.labelSmall
+                    )
                 }
             }
         }
 
-        if (confirmRemoveSamples && (hasSampleBooks || hasSampleVideos)) {
+        if (confirmRemoveSamples && (hasSampleCourses || hasSampleBooks || hasSampleVideos)) {
             CairnSunkenBox(borderColor = style.ember.copy(alpha = 0.45f)) {
                 Text(
-                    text = "Remove built-in starter sample books or videos while keeping all custom resources.",
+                    text = "Remove built-in starter sample courses, books, or videos while keeping all your custom items.",
                     style = MaterialTheme.typography.bodySmall,
                     color = style.text2
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    if (hasSampleCourses) {
+                        CairnSecondaryButton(
+                            onClick = {
+                                viewModel.removeSampleCourses()
+                                confirmRemoveSamples = false
+                            }
+                        ) { Text("Clear Sample Courses", style = MaterialTheme.typography.labelSmall) }
+                    }
                     if (hasSampleBooks) {
                         CairnSecondaryButton(
                             onClick = {
                                 viewModel.removeSampleBooks()
                                 confirmRemoveSamples = false
-                            },
-                            modifier = Modifier.weight(1f)
-                        ) { Text("Clear Sample Books") }
+                            }
+                        ) { Text("Clear Sample Books", style = MaterialTheme.typography.labelSmall) }
                     }
                     if (hasSampleVideos) {
                         CairnSecondaryButton(
                             onClick = {
                                 viewModel.removeSampleVideos()
                                 confirmRemoveSamples = false
-                            },
-                            modifier = Modifier.weight(1f)
-                        ) { Text("Clear Sample Videos") }
+                            }
+                        ) { Text("Clear Sample Videos", style = MaterialTheme.typography.labelSmall) }
                     }
                 }
             }
         }
 
-        val completedBooksCount = appState.bookResources.count { it.status == "completed" }
-        val completedVideosCount = appState.videoResources.count { videoProgressMap[it.id]?.completed == true }
+        // Combined Learning Studio Momentum Banner
         CairnSunkenBox(borderColor = style.ember.copy(alpha = 0.35f)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "LEARNING MOMENTUM",
+                    style = CairnSectionKicker,
+                    color = style.emberText
+                )
+                Text(
+                    text = "${summary.totalStudyHours}h total · ${summary.weeklyLearningMinutes}m/7d",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontFamily = CairnMonoFamily,
+                    color = style.emberText
+                )
+            }
             Text(
-                text = "ACTIVE READING & NOTES",
+                text = summary.recommendedNextAction,
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.Medium,
+                color = style.text
+            )
+            Text(
+                text = "${summary.completedLessons}/${summary.totalLessons} lessons · ${summary.completedBooks}/${summary.totalBooks} books · ${summary.completedVideos}/${summary.totalVideos} videos · ${summary.dueRecallCards} recall due",
+                style = MaterialTheme.typography.labelSmall,
+                fontFamily = CairnMonoFamily,
+                color = style.text2
+            )
+        }
+
+        // Starter Course Curriculum Templates Strip (shown on All & Courses tabs)
+        if (filter in setOf("all", "courses")) {
+            val templates = remember {
+                listOf(
+                    "habit_architecture" to "Habit Architecture",
+                    "communication_mastery" to "Clear Communication",
+                    "physical_foundations" to "Bodyweight Strength",
+                    "tech_sprint" to "Tech Mastery Sprint"
+                )
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = "GUIDED CURRICULUM TEMPLATES",
+                    style = CairnSectionKicker,
+                    color = style.text2
+                )
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(templates, key = { it.first }) { (tplKey, tplTitle) ->
+                        CairnSecondaryButton(
+                            onClick = { viewModel.applyCourseTemplate(tplKey) },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Text("+ $tplTitle", style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                }
+            }
+        }
+
+        val displayedCourses = when (filter) {
+            "all", "courses" -> filteredCourses
+            "queue" -> queuedCourses
+            else -> emptyList()
+        }
+        val displayedBooks = when (filter) {
+            "all", "books" -> filteredBooks
+            "queue" -> queuedBooks
+            else -> emptyList()
+        }
+        val displayedVideos = when (filter) {
+            "all", "videos" -> filteredVideos
+            "queue" -> queuedVideos
+            else -> emptyList()
+        }
+
+        when {
+            filter == "all" && courses.isEmpty() && appState.bookResources.isEmpty() && appState.videoResources.isEmpty() -> {
+                Text(
+                    "No courses, books, or masterclass videos yet. Add a resource or starter template to begin tracking.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = style.text2
+                )
+            }
+            filter == "courses" && courses.isEmpty() -> {
+                Text(
+                    "No courses yet. Tap + Course or pick a guided curriculum template above.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = style.text2
+                )
+            }
+            filter == "books" && appState.bookResources.isEmpty() -> {
+                Text(
+                    "No books in your library yet. Tap + Book to add one.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = style.text2
+                )
+            }
+            filter == "videos" && appState.videoResources.isEmpty() -> {
+                Text(
+                    "No masterclass videos saved yet. Tap + Video to add one.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = style.text2
+                )
+            }
+            filter == "queue" && displayedCourses.isEmpty() && displayedBooks.isEmpty() && displayedVideos.isEmpty() -> {
+                Text(
+                    "Your Study Queue is clear. Tap Queue on any course, book, or video to line up what to tackle next.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = style.text2
+                )
+            }
+        }
+
+        // === COURSES LIST ===
+        if (displayedCourses.isNotEmpty()) {
+            var confirmDeleteCourseId by remember { mutableStateOf<String?>(null) }
+            Text(
+                text = "COURSES (${displayedCourses.size})",
                 style = CairnSectionKicker,
                 color = style.emberText
             )
-            Text(
-                text = "$completedBooksCount/${appState.bookResources.size} books finished · $completedVideosCount/${appState.videoResources.size} courses finished · Save key lessons to your Memory Cards",
-                style = MaterialTheme.typography.labelSmall,
-                fontFamily = CairnMonoFamily,
-                color = style.text
-            )
+            displayedCourses.forEach { course ->
+                val snap = remember(course) { CourseAndLearningProgressionEngine.computeCourseProgress(course) }
+                val isSampleCourse = CourseAndLearningProgressionEngine.isSeededSampleCourse(course)
+                val isExpanded = expandedCourseId == course.id
+                val courseSessionsForItem = remember(appState.courseSessions, course.id) {
+                    appState.courseSessions.orEmpty().filter { it.courseId == course.id }
+                }
+                val isSyncedToRoadmap = !course.linkedRoadmapGoalId.isNullOrBlank() &&
+                    appState.roadmapGoals.any { it.id == course.linkedRoadmapGoalId }
+
+                CairnSunkenBox(borderColor = if (course.inStudyQueue) style.ember.copy(alpha = 0.45f) else style.line) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = CairnIcons.forEmojiOrKey(course.icon),
+                                    contentDescription = null,
+                                    tint = style.emberText,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(course.title, fontWeight = FontWeight.SemiBold, color = style.text)
+                            }
+                            Text(
+                                buildString {
+                                    append(course.providerOrInstructor.ifBlank { course.category })
+                                    append(" · ${snap.completedLessons}/${snap.totalLessons} lessons (${snap.progressPercent}%)")
+                                    if (course.studyMinutesLogged > 0) append(" · ${course.studyMinutesLogged}m")
+                                    if (course.currentStreakDays > 0) append(" · ${course.currentStreakDays}d streak")
+                                    if (isSampleCourse) append(" · Starter")
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                fontFamily = CairnMonoFamily,
+                                color = style.text2
+                            )
+                        }
+                        CairnPrimaryButton(
+                            onClick = { logCourseSessionTarget = course to snap.nextLesson?.id },
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                        ) {
+                            Text("Log Study", fontSize = 11.sp, maxLines = 1, softWrap = false)
+                        }
+                    }
+
+                    if (course.subtitle.isNotBlank()) {
+                        Text(
+                            text = course.subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = style.text2
+                        )
+                    }
+
+                    LinearProgressIndicator(
+                        progress = { (snap.progressPercent / 100f).coerceIn(0f, 1f) },
+                        color = if (snap.progressPercent == 100) style.ok else style.ember,
+                        trackColor = style.lineStrong,
+                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp))
+                    )
+
+                    snap.nextLesson?.let { nextLesson ->
+                        Surface(
+                            shape = RoundedCornerShape(style.smallCorner),
+                            color = style.surface,
+                            border = BorderStroke(1.dp, style.line),
+                            tonalElevation = 0.dp
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                    Text(
+                                        text = "NEXT LESSON${snap.nextModuleTitle?.let { " · $it" } ?: ""}",
+                                        style = CairnSectionKicker,
+                                        color = style.emberText
+                                    )
+                                    Text(
+                                        text = "${nextLesson.title} (${nextLesson.durationMinutes}m · ~${snap.estimatedSessionsLeft} left)",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.Medium,
+                                        color = style.text
+                                    )
+                                }
+                                CairnSecondaryButton(
+                                    onClick = { viewModel.toggleCourseLesson(course.id, nextLesson.id) },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                ) {
+                                    Text("Complete", style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                        }
+                    }
+
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        listOf("planned", "active", "paused", "completed").forEach { st ->
+                            CairnSelectChip(
+                                label = st.replaceFirstChar { it.uppercase() },
+                                selected = course.status == st,
+                                onClick = { viewModel.updateCourseStatus(course.id, st) },
+                                isEmberHighlight = true
+                            )
+                        }
+                        CairnSelectChip(
+                            label = if (course.inStudyQueue) "In Queue" else "+ Queue",
+                            selected = course.inStudyQueue,
+                            onClick = { viewModel.toggleCourseStudyQueue(course.id) },
+                            isEmberHighlight = true
+                        )
+                        CairnSecondaryButton(
+                            onClick = { expandedCourseId = if (isExpanded) null else course.id },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Text(
+                                if (isExpanded) "Hide Syllabus" else "Syllabus (${snap.completedLessons}/${snap.totalLessons})",
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
+                        CairnSecondaryButton(
+                            onClick = {
+                                if (isSyncedToRoadmap) {
+                                    viewModel.selectGrowthHub(GrowthHub.ROADMAP)
+                                } else {
+                                    viewModel.convertCourseSyllabusToRoadmap(course.id)
+                                }
+                            },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Text(
+                                if (isSyncedToRoadmap) "In Roadmap ✓" else "Syllabus → Roadmap",
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
+                        CairnSecondaryButton(
+                            onClick = { viewModel.scheduleLearningTimeBlock("course", course.id) },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Text("Schedule Block", style = MaterialTheme.typography.labelSmall)
+                        }
+                        CairnSecondaryButton(
+                            onClick = {
+                                viewModel.openJournalWithLink(
+                                    JournalEntityLink("course", course.id, course.title),
+                                    JournalEntryType.STUDY_NOTE.id
+                                )
+                                onNavigate(SanctuaryRoute.REFLECT)
+                            },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Text("Write Private Note", style = MaterialTheme.typography.labelSmall)
+                        }
+                        IconButton(
+                            onClick = { viewModel.toggleCourseFavorite(course.id) },
+                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                        ) {
+                            Icon(
+                                CairnIcons.Heart,
+                                contentDescription = "Favorite ${course.title}",
+                                tint = if (course.isFavorite) style.ember else style.text3,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        if (!isSampleCourse) {
+                            if (confirmDeleteCourseId == course.id) {
+                                CairnSecondaryButton(
+                                    onClick = {
+                                        viewModel.deleteCustomCourse(course.id)
+                                        confirmDeleteCourseId = null
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                ) { Text("Confirm Delete", color = style.danger, style = MaterialTheme.typography.labelSmall) }
+                            } else {
+                                IconButton(
+                                    onClick = { confirmDeleteCourseId = course.id },
+                                    modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                ) {
+                                    Icon(CairnIcons.Trash2, contentDescription = "Delete ${course.title}", tint = style.danger, modifier = Modifier.size(18.dp))
+                                }
+                            }
+                        }
+                    }
+
+                    if (isExpanded) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "MODULES & LESSONS (${course.modules.size} modules)",
+                                    style = CairnSectionKicker,
+                                    color = style.text2
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    CairnSecondaryButton(
+                                        onClick = { addModuleForCourse = course },
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                    ) { Text("+ Module", style = MaterialTheme.typography.labelSmall) }
+                                    CairnSecondaryButton(
+                                        onClick = { addLessonForCourse = course },
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                    ) { Text("+ Lesson", style = MaterialTheme.typography.labelSmall) }
+                                }
+                            }
+
+                            if (course.modules.isEmpty()) {
+                                Text(
+                                    text = "No modules or lessons yet. Tap + Module or + Lesson to structure this syllabus.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = style.text2
+                                )
+                            } else {
+                                course.modules.sortedBy { it.order }.forEach { mod ->
+                                    Surface(
+                                        shape = RoundedCornerShape(style.smallCorner),
+                                        color = style.surface,
+                                        border = BorderStroke(1.dp, style.line),
+                                        tonalElevation = 0.dp
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.fillMaxWidth().padding(10.dp),
+                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Text(
+                                                text = "${mod.title} (${mod.lessons.count { it.completed }}/${mod.lessons.size})",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = style.text
+                                            )
+                                            if (mod.summary.isNotBlank()) {
+                                                Text(
+                                                    text = mod.summary,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = style.text2
+                                                )
+                                            }
+                                            mod.lessons.sortedBy { it.order }.forEach { les ->
+                                                Column(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .clip(RoundedCornerShape(style.smallCorner))
+                                                        .clickable { viewModel.toggleCourseLesson(course.id, les.id) }
+                                                        .padding(vertical = 4.dp),
+                                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                                ) {
+                                                    Row(
+                                                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                    ) {
+                                                        Checkbox(
+                                                            checked = les.completed,
+                                                            onCheckedChange = { viewModel.toggleCourseLesson(course.id, les.id) },
+                                                            colors = CheckboxDefaults.colors(checkedColor = style.ember)
+                                                        )
+                                                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                            Text(
+                                                                text = les.title,
+                                                                style = MaterialTheme.typography.bodySmall,
+                                                                fontWeight = FontWeight.Medium,
+                                                                color = if (les.completed) style.text2 else style.text,
+                                                                textDecoration = if (les.completed) TextDecoration.LineThrough else null
+                                                            )
+                                                            Text(
+                                                                text = "${les.durationMinutes}m · ${les.lessonType}",
+                                                                style = MaterialTheme.typography.labelSmall,
+                                                                fontFamily = CairnMonoFamily,
+                                                                color = style.text2
+                                                            )
+                                                        }
+                                                    }
+                                                    if (les.keyConcept.isNotBlank()) {
+                                                        Text(
+                                                            text = "Key Idea: ${les.keyConcept}",
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = style.text2,
+                                                            modifier = Modifier.padding(start = 42.dp)
+                                                        )
+                                                    }
+                                                    if (les.practicalExercise.isNotBlank()) {
+                                                        Text(
+                                                            text = "Action: ${les.practicalExercise}",
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = style.emberText,
+                                                            modifier = Modifier.padding(start = 42.dp)
+                                                        )
+                                                    }
+                                                    Row(
+                                                        modifier = Modifier.padding(start = 42.dp),
+                                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                    ) {
+                                                        CairnSecondaryButton(
+                                                            onClick = { viewModel.extractRecallCardFromCourseLesson(course.id, les.id) },
+                                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                                                        ) {
+                                                            Text(
+                                                                if (les.recallCardCreated) "Recall Saved ✓" else "Extract Recall",
+                                                                style = MaterialTheme.typography.labelSmall
+                                                            )
+                                                        }
+                                                        CairnSecondaryButton(
+                                                            onClick = { logCourseSessionTarget = course to les.id },
+                                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                                                        ) {
+                                                            Text("Study Lesson", style = MaterialTheme.typography.labelSmall)
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            if (courseSessionsForItem.isNotEmpty()) {
+                                Text(
+                                    text = "RECENT STUDY SESSIONS (${courseSessionsForItem.size})",
+                                    style = CairnSectionKicker,
+                                    color = style.text2
+                                )
+                                courseSessionsForItem.take(3).forEach { ses ->
+                                    Text(
+                                        text = "${ses.date} · ${ses.durationMinutes}m${ses.lessonTitle?.let { " · $it" } ?: ""}${ses.recallSummary?.let { " — “$it”" } ?: ""}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = style.text2
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
 
-        val showBooks = filter == "all" || filter == "books"
-        val showVideos = filter == "all" || filter == "videos"
-        if (filter == "all" && appState.bookResources.isEmpty() && appState.videoResources.isEmpty()) {
-            Text(
-                "No books or masterclass videos yet. Add a resource to begin logging notes and pages.",
-                style = MaterialTheme.typography.bodySmall,
-                color = style.text2
-            )
-        } else if (filter == "books" && appState.bookResources.isEmpty()) {
-            Text(
-                "No books in your library yet. Tap + Book to add one.",
-                style = MaterialTheme.typography.bodySmall,
-                color = style.text2
-            )
-        } else if (filter == "videos" && appState.videoResources.isEmpty()) {
-            Text(
-                "No masterclass videos saved yet. Tap + Video to add one.",
-                style = MaterialTheme.typography.bodySmall,
-                color = style.text2
-            )
-        }
-
-        if (showBooks) {
+        // === BOOKS LIST ===
+        if (displayedBooks.isNotEmpty()) {
             var confirmDeleteBookId by remember { mutableStateOf<String?>(null) }
-            filteredBooks.forEach { book ->
+            Text(
+                text = "BOOKS (${displayedBooks.size})",
+                style = CairnSectionKicker,
+                color = style.emberText
+            )
+            displayedBooks.forEach { book ->
                 val computedPct = LibraryResourceEngine.calcReadingPercent(book.pagesRead, book.totalPages, book.chapters)
+                val velocityEta = remember(book, appState.readingSessions) {
+                    CourseAndLearningProgressionEngine.estimateBookFinishEta(book, appState.readingSessions)
+                }
                 val isSample = LibraryResourceEngine.isSeededSampleBook(book)
                 val isExpanded = expandedBookId == book.id
-                CairnSunkenBox {
+                CairnSunkenBox(borderColor = if (book.inStudyQueue) style.ember.copy(alpha = 0.45f) else style.line) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -2385,7 +2913,7 @@ private fun LibraryBooksAndVideosHubSection(
                                 Text(book.title, fontWeight = FontWeight.SemiBold, color = style.text)
                             }
                             Text(
-                                "${book.author} • ${book.pagesRead}/${book.totalPages}p ($computedPct%)${if (isSample) " · Sample Guide" else ""}",
+                                "${book.author} • ${book.pagesRead}/${book.totalPages}p ($computedPct%) • ${velocityEta.paceLabel}${if (isSample) " · Sample" else ""}",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontFamily = CairnMonoFamily,
                                 color = style.text2
@@ -2400,7 +2928,7 @@ private fun LibraryBooksAndVideosHubSection(
                     }
                     LinearProgressIndicator(
                         progress = { (computedPct / 100f).coerceIn(0f, 1f) },
-                        color = style.ember,
+                        color = if (computedPct == 100) style.ok else style.ember,
                         trackColor = style.lineStrong,
                         modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp))
                     )
@@ -2413,18 +2941,30 @@ private fun LibraryBooksAndVideosHubSection(
                                 isEmberHighlight = true
                             )
                         }
+                        CairnSelectChip(
+                            label = if (book.inStudyQueue) "In Queue" else "+ Queue",
+                            selected = book.inStudyQueue,
+                            onClick = { viewModel.toggleBookStudyQueue(book.id) },
+                            isEmberHighlight = true
+                        )
                         CairnSecondaryButton(
                             onClick = { expandedBookId = if (isExpanded) null else book.id },
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                         ) {
                             Text(
                                 when {
-                                    isExpanded -> "Hide Chapters"
-                                    book.chapters.isEmpty() -> "Chapters (0) · + Add"
+                                    isExpanded -> "Hide Details"
+                                    book.chapters.isEmpty() -> "Chapters & Quotes"
                                     else -> "Chapters (${book.chapters.count { it.read }}/${book.chapters.size})"
                                 },
                                 style = MaterialTheme.typography.labelSmall
                             )
+                        }
+                        CairnSecondaryButton(
+                            onClick = { viewModel.scheduleLearningTimeBlock("book", book.id) },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Text("Schedule Block", style = MaterialTheme.typography.labelSmall)
                         }
                         CairnSecondaryButton(
                             onClick = {
@@ -2476,44 +3016,73 @@ private fun LibraryBooksAndVideosHubSection(
                         }
                     }
                     if (isExpanded) {
-                        val bookSessions = appState.readingSessions.filter { it.bookId == book.id }
-                        val avgPagesPerSession = if (bookSessions.isNotEmpty()) {
-                            (bookSessions.sumOf { it.pagesRead }.toDouble() / bookSessions.size).roundToInt()
-                        } else 0
                         val quotes = book.favoriteQuotes.orEmpty()
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            if (bookSessions.isNotEmpty()) {
-                                Text(
-                                    text = "Reading pace: ${bookSessions.size} sessions logged · ~$avgPagesPerSession pages/session",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontFamily = CairnMonoFamily,
-                                    color = style.emberText
+                        var draftQuote by remember(book.id) { mutableStateOf("") }
+                        var quoteError by remember(book.id) { mutableStateOf<String?>(null) }
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = "Velocity ETA: ${velocityEta.paceLabel}",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontFamily = CairnMonoFamily,
+                                color = style.emberText
+                            )
+                            Text(
+                                text = "FAVORITE QUOTES (${quotes.size})",
+                                style = CairnSectionKicker,
+                                color = style.text2
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                OutlinedTextField(
+                                    value = draftQuote,
+                                    onValueChange = {
+                                        draftQuote = it
+                                        if (quoteError != null) quoteError = null
+                                    },
+                                    label = { Text("Add favorite quote or passage") },
+                                    isError = quoteError != null,
+                                    modifier = Modifier.weight(1f)
                                 )
+                                CairnSecondaryButton(
+                                    onClick = {
+                                        val qCheck = LibraryResourceEngine.validateQuoteInput(draftQuote)
+                                        if (!qCheck.ok) {
+                                            quoteError = qCheck.error
+                                        } else {
+                                            viewModel.addBookQuote(book.id, draftQuote)
+                                            draftQuote = ""
+                                            quoteError = null
+                                        }
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
+                                ) { Text("+ Quote", style = MaterialTheme.typography.labelSmall) }
                             }
-                            if (quotes.isNotEmpty()) {
-                                Text(
-                                    text = "FAVORITE QUOTES (${quotes.size})",
-                                    style = CairnSectionKicker,
-                                    color = style.text2
-                                )
-                                quotes.forEach { quoteText ->
-                                    Surface(
-                                        shape = RoundedCornerShape(style.smallCorner),
-                                        color = style.surface,
-                                        border = BorderStroke(1.dp, style.line),
-                                        tonalElevation = 0.dp
+                            quoteError?.let { err ->
+                                Text(err, color = style.danger, style = MaterialTheme.typography.labelSmall)
+                            }
+
+                            quotes.forEachIndexed { qIdx, quoteText ->
+                                Surface(
+                                    shape = RoundedCornerShape(style.smallCorner),
+                                    color = style.surface,
+                                    border = BorderStroke(1.dp, style.line),
+                                    tonalElevation = 0.dp
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(8.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth().padding(8.dp),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Text(
-                                                "“$quoteText”",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = style.text,
-                                                modifier = Modifier.weight(1f).padding(end = 8.dp)
-                                            )
+                                        Text(
+                                            "“$quoteText”",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = style.text,
+                                            modifier = Modifier.weight(1f).padding(end = 8.dp)
+                                        )
+                                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                                             CairnSecondaryButton(
                                                 onClick = {
                                                     viewModel.addLearnedItem(
@@ -2527,10 +3096,22 @@ private fun LibraryBooksAndVideosHubSection(
                                                 },
                                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
                                             ) { Text("Save Card", style = MaterialTheme.typography.labelSmall) }
+                                            IconButton(
+                                                onClick = { viewModel.removeBookQuote(book.id, qIdx) },
+                                                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                            ) {
+                                                Icon(
+                                                    CairnIcons.Trash2,
+                                                    contentDescription = "Delete quote",
+                                                    tint = style.text3,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
                                         }
                                     }
                                 }
                             }
+
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -2614,16 +3195,22 @@ private fun LibraryBooksAndVideosHubSection(
             }
         }
 
-        if (showVideos) {
+        // === VIDEOS LIST ===
+        if (displayedVideos.isNotEmpty()) {
             var confirmDeleteVideoId by remember { mutableStateOf<String?>(null) }
-            filteredVideos.forEach { vid ->
+            Text(
+                text = "MASTERCLASS VIDEOS (${displayedVideos.size})",
+                style = CairnSectionKicker,
+                color = style.emberText
+            )
+            displayedVideos.forEach { vid ->
                 val vProgress = videoProgressMap[vid.id]
                 val watchPct = LibraryResourceEngine.computeVideoProgressPercent(vid, vProgress)
                 val isCompleted = vProgress?.completed == true
                 val isSampleVideo = LibraryResourceEngine.isSeededSampleVideo(vid)
                 val urlValid = LibraryResourceEngine.validateHttpUrl(vid.url, allowEmpty = false).ok
                 val isNotesOpen = expandedVideoId == vid.id
-                CairnSunkenBox {
+                CairnSunkenBox(borderColor = if (vid.inStudyQueue) style.ember.copy(alpha = 0.45f) else style.line) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -2691,11 +3278,23 @@ private fun LibraryBooksAndVideosHubSection(
                         modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp))
                     )
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        CairnSelectChip(
+                            label = if (vid.inStudyQueue) "In Queue" else "+ Queue",
+                            selected = vid.inStudyQueue,
+                            onClick = { viewModel.toggleVideoStudyQueue(vid.id) },
+                            isEmberHighlight = true
+                        )
                         CairnSecondaryButton(
                             onClick = { viewModel.toggleVideoCompleted(vid.id) },
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                         ) {
                             Text(if (isCompleted) "Completed" else "Mark Complete", style = MaterialTheme.typography.labelSmall)
+                        }
+                        CairnSecondaryButton(
+                            onClick = { viewModel.scheduleLearningTimeBlock("video", vid.id) },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Text("Schedule Block", style = MaterialTheme.typography.labelSmall)
                         }
                         if (watchPct > 0 || isCompleted) {
                             CairnSecondaryButton(
@@ -2786,6 +3385,632 @@ private fun LibraryBooksAndVideosHubSection(
                                 ) { Text("Reflect in Journal", style = MaterialTheme.typography.labelSmall) }
                             }
                         }
+                    }
+                }
+            }
+        }
+
+        // === QUOTES & STUDY NOTES AGGREGATED VIEW ===
+        if (filter == "quotes") {
+            val bookQuotes = remember(filteredBooks) {
+                filteredBooks.flatMap { bk ->
+                    bk.favoriteQuotes.orEmpty().mapIndexed { idx, txt -> Triple(bk, idx, txt) }
+                }
+            }
+            val courseNoteSessions = remember(appState.courseSessions, q) {
+                appState.courseSessions.orEmpty().filter { ses ->
+                    (!ses.notes.isNullOrBlank() || !ses.recallSummary.isNullOrBlank()) &&
+                        (q.isEmpty() || ses.courseTitle.lowercase().contains(q) ||
+                            (ses.notes ?: "").lowercase().contains(q) ||
+                            (ses.recallSummary ?: "").lowercase().contains(q))
+                }
+            }
+            val videoNoteItems = remember(filteredVideos) {
+                filteredVideos.filter { !it.userNotes.isNullOrBlank() }
+            }
+
+            if (bookQuotes.isEmpty() && courseNoteSessions.isEmpty() && videoNoteItems.isEmpty()) {
+                Text(
+                    "No quotes or study notes saved yet. Add a favorite quote on any book or write a takeaway during a course or video session.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = style.text2
+                )
+            } else {
+                if (bookQuotes.isNotEmpty()) {
+                    Text(
+                        text = "SAVED BOOK QUOTES (${bookQuotes.size})",
+                        style = CairnSectionKicker,
+                        color = style.emberText
+                    )
+                    bookQuotes.forEach { (bk, qIdx, quoteTxt) ->
+                        CairnSunkenBox {
+                            Text("“$quoteTxt”", style = MaterialTheme.typography.bodySmall, color = style.text)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "${bk.title} · ${bk.author}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = style.text2,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    CairnSecondaryButton(
+                                        onClick = {
+                                            viewModel.addLearnedItem(
+                                                title = "Quote: ${bk.title}",
+                                                takeaway = quoteTxt,
+                                                pillarId = "learn",
+                                                category = "Book Quote",
+                                                prompt = "Which insight from '${bk.title}' does this quote reinforce?",
+                                                answer = quoteTxt
+                                            )
+                                        },
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                                    ) { Text("Save Card", style = MaterialTheme.typography.labelSmall) }
+                                    IconButton(
+                                        onClick = { viewModel.removeBookQuote(bk.id, qIdx) },
+                                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                    ) {
+                                        Icon(CairnIcons.Trash2, contentDescription = "Remove quote", tint = style.text3, modifier = Modifier.size(16.dp))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (courseNoteSessions.isNotEmpty()) {
+                    Text(
+                        text = "COURSE STUDY NOTES (${courseNoteSessions.size})",
+                        style = CairnSectionKicker,
+                        color = style.emberText
+                    )
+                    courseNoteSessions.forEach { ses ->
+                        val noteBody = ses.recallSummary ?: ses.notes.orEmpty()
+                        CairnSunkenBox {
+                            Text(
+                                text = "${ses.courseTitle}${ses.lessonTitle?.let { " · $it" } ?: ""}",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = style.text
+                            )
+                            Text(noteBody, style = MaterialTheme.typography.bodySmall, color = style.text2)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "${ses.date} · ${ses.durationMinutes}m${ses.confidenceRating?.let { " · Confidence $it/5" } ?: ""}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontFamily = CairnMonoFamily,
+                                    color = style.text2
+                                )
+                                CairnSecondaryButton(
+                                    onClick = {
+                                        viewModel.addLearnedItem(
+                                            title = ses.lessonTitle ?: ses.courseTitle,
+                                            takeaway = noteBody,
+                                            pillarId = "learn",
+                                            category = "Course Study",
+                                            prompt = "Explain this insight from '${ses.courseTitle}':",
+                                            answer = noteBody
+                                        )
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                                ) { Text("Save Card", style = MaterialTheme.typography.labelSmall) }
+                            }
+                        }
+                    }
+                }
+
+                if (videoNoteItems.isNotEmpty()) {
+                    Text(
+                        text = "VIDEO STUDY NOTES (${videoNoteItems.size})",
+                        style = CairnSectionKicker,
+                        color = style.emberText
+                    )
+                    videoNoteItems.forEach { vid ->
+                        CairnSunkenBox {
+                            Text(vid.title, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text)
+                            Text(vid.userNotes.orEmpty(), style = MaterialTheme.typography.bodySmall, color = style.text2)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                CairnSecondaryButton(
+                                    onClick = {
+                                        viewModel.addLearnedItem(
+                                            title = vid.title,
+                                            takeaway = vid.userNotes.orEmpty(),
+                                            pillarId = "learn",
+                                            category = "Video Study",
+                                            prompt = "What insight did you capture from '${vid.title}'?",
+                                            answer = vid.userNotes.orEmpty()
+                                        )
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                                ) { Text("Save Card", style = MaterialTheme.typography.labelSmall) }
+                                CairnSecondaryButton(
+                                    onClick = {
+                                        viewModel.openJournalWithLink(
+                                            JournalEntityLink("video", vid.id, vid.title),
+                                            JournalEntryType.STUDY_NOTE.id
+                                        )
+                                        onNavigate(SanctuaryRoute.REFLECT)
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                                ) { Text("Reflect in Journal", style = MaterialTheme.typography.labelSmall) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // === MODAL: CREATE CUSTOM COURSE ===
+    if (showAddCourse) {
+        var title by remember { mutableStateOf("") }
+        var subtitle by remember { mutableStateOf("") }
+        var provider by remember { mutableStateOf("") }
+        var category by remember { mutableStateOf("Personal Growth") }
+        var difficulty by remember { mutableStateOf("foundations") }
+        var hoursStr by remember { mutableStateOf("3.0") }
+        var externalUrl by remember { mutableStateOf("") }
+        var firstModule by remember { mutableStateOf("") }
+        var firstLesson by remember { mutableStateOf("") }
+        var addToQueue by remember { mutableStateOf(true) }
+        var titleError by remember { mutableStateOf<String?>(null) }
+
+        Dialog(onDismissRequest = { showAddCourse = false }) {
+            Surface(
+                shape = RoundedCornerShape(style.cardCorner),
+                color = style.surface,
+                border = BorderStroke(1.dp, style.lineStrong),
+                tonalElevation = 0.dp
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        "Create Course Track",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text,
+                        modifier = Modifier.semantics { heading() }
+                    )
+                    OutlinedTextField(
+                        value = title,
+                        onValueChange = {
+                            title = it
+                            if (titleError != null) titleError = null
+                        },
+                        label = { Text("Course Title") },
+                        isError = titleError != null,
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    titleError?.let { err ->
+                        Text(err, color = style.danger, style = MaterialTheme.typography.labelSmall)
+                    }
+                    OutlinedTextField(
+                        value = subtitle,
+                        onValueChange = { subtitle = it },
+                        label = { Text("Outcome or Subtitle (optional)") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = provider,
+                            onValueChange = { provider = it },
+                            label = { Text("Instructor / Source") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = hoursStr,
+                            onValueChange = { hoursStr = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                            label = { Text("Est. Hours") },
+                            singleLine = true,
+                            modifier = Modifier.weight(0.6f)
+                        )
+                    }
+                    OutlinedTextField(
+                        value = category,
+                        onValueChange = { category = it },
+                        label = { Text("Category") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("foundations", "intermediate", "advanced").forEach { lvl ->
+                            CairnSelectChip(
+                                label = lvl.replaceFirstChar { it.uppercase() },
+                                selected = difficulty == lvl,
+                                onClick = { difficulty = lvl },
+                                isEmberHighlight = true
+                            )
+                        }
+                        CairnSelectChip(
+                            label = if (addToQueue) "In Study Queue" else "Add to Queue",
+                            selected = addToQueue,
+                            onClick = { addToQueue = !addToQueue },
+                            isEmberHighlight = true
+                        )
+                    }
+                    OutlinedTextField(
+                        value = externalUrl,
+                        onValueChange = {
+                            externalUrl = it
+                            if (titleError != null) titleError = null
+                        },
+                        label = { Text("Course Link (optional https://...)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = firstModule,
+                        onValueChange = { firstModule = it },
+                        label = { Text("First Module Title (optional)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = firstLesson,
+                        onValueChange = { firstLesson = it },
+                        label = { Text("First Lesson Title (optional)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        CairnSecondaryButton(onClick = { showAddCourse = false }, modifier = Modifier.weight(1f)) { Text("Cancel") }
+                        CairnPrimaryButton(
+                            onClick = {
+                                val hrs = hoursStr.toDoubleOrNull() ?: 2.0
+                                val check = CourseAndLearningProgressionEngine.validateCourseInput(title, externalUrl, hrs)
+                                if (!check.ok) {
+                                    titleError = check.error
+                                } else {
+                                    viewModel.createCustomCourse(
+                                        title = title,
+                                        subtitle = subtitle,
+                                        providerOrInstructor = provider,
+                                        category = category,
+                                        difficulty = difficulty,
+                                        totalHoursEstimate = hrs,
+                                        externalUrl = check.normalizedUrl,
+                                        inStudyQueue = addToQueue,
+                                        firstModuleTitle = firstModule,
+                                        firstLessonTitle = firstLesson
+                                    )
+                                    showAddCourse = false
+                                }
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Create Course") }
+                    }
+                }
+            }
+        }
+    }
+
+    // === MODAL: LOG COURSE STUDY SESSION ===
+    logCourseSessionTarget?.let { (course, preselectedLessonId) ->
+        val allLessons = remember(course) {
+            course.modules.sortedBy { it.order }.flatMap { it.lessons.sortedBy { l -> l.order } }
+        }
+        var selectedLessonId by remember(course.id, preselectedLessonId) {
+            mutableStateOf(preselectedLessonId ?: allLessons.firstOrNull { !it.completed }?.id)
+        }
+        var minsStr by remember { mutableStateOf("25") }
+        var notes by remember { mutableStateOf("") }
+        var recallSummary by remember { mutableStateOf("") }
+        var confidence by remember { mutableIntStateOf(4) }
+        var markDone by remember { mutableStateOf(true) }
+        var saveCard by remember { mutableStateOf(false) }
+        var sessionError by remember { mutableStateOf<String?>(null) }
+
+        Dialog(onDismissRequest = { logCourseSessionTarget = null }) {
+            Surface(
+                shape = RoundedCornerShape(style.cardCorner),
+                color = style.surface,
+                border = BorderStroke(1.dp, style.lineStrong),
+                tonalElevation = 0.dp
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        "Log Study: ${course.title}",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text,
+                        modifier = Modifier.semantics { heading() }
+                    )
+                    if (allLessons.isNotEmpty()) {
+                        Text("LESSON FOCUS", style = CairnSectionKicker, color = style.text2)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(allLessons, key = { it.id }) { les ->
+                                CairnSelectChip(
+                                    label = les.title.take(26),
+                                    selected = selectedLessonId == les.id,
+                                    onClick = { selectedLessonId = if (selectedLessonId == les.id) null else les.id },
+                                    isEmberHighlight = true
+                                )
+                            }
+                        }
+                    }
+                    OutlinedTextField(
+                        value = minsStr,
+                        onValueChange = {
+                            minsStr = it.filter(Char::isDigit)
+                            if (sessionError != null) sessionError = null
+                        },
+                        label = { Text("Minutes Studied") },
+                        isError = sessionError != null,
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    sessionError?.let { err ->
+                        Text(err, color = style.danger, style = MaterialTheme.typography.labelSmall)
+                    }
+                    Text("CONFIDENCE AFTER SESSION", style = CairnSectionKicker, color = style.text2)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        (1..5).forEach { score ->
+                            CairnSelectChip(
+                                label = "$score/5",
+                                selected = confidence == score,
+                                onClick = { confidence = score },
+                                isEmberHighlight = true
+                            )
+                        }
+                    }
+                    OutlinedTextField(
+                        value = recallSummary,
+                        onValueChange = { recallSummary = it },
+                        label = { Text("Key Takeaway (optional, saved for recall)") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = notes,
+                        onValueChange = { notes = it },
+                        label = { Text("Study Notes (optional)") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (selectedLessonId != null) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().clickable { markDone = !markDone },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Checkbox(
+                                checked = markDone,
+                                onCheckedChange = { markDone = it },
+                                colors = CheckboxDefaults.colors(checkedColor = style.ember)
+                            )
+                            Text("Mark selected lesson complete", style = MaterialTheme.typography.bodySmall, color = style.text)
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clickable { saveCard = !saveCard },
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(
+                            checked = saveCard,
+                            onCheckedChange = { saveCard = it },
+                            colors = CheckboxDefaults.colors(checkedColor = style.ember)
+                        )
+                        Text("Save takeaway as Memory Card", style = MaterialTheme.typography.bodySmall, color = style.text)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        CairnSecondaryButton(onClick = { logCourseSessionTarget = null }, modifier = Modifier.weight(1f)) { Text("Cancel") }
+                        CairnPrimaryButton(
+                            onClick = {
+                                val mins = minsStr.toIntOrNull() ?: 0
+                                val check = CourseAndLearningProgressionEngine.validateCourseSessionInput(mins)
+                                if (!check.ok) {
+                                    sessionError = check.error
+                                } else {
+                                    viewModel.logCourseStudySession(
+                                        courseId = course.id,
+                                        lessonId = selectedLessonId,
+                                        durationMinutes = mins,
+                                        notes = notes.takeIf { it.isNotBlank() },
+                                        recallSummary = recallSummary.takeIf { it.isNotBlank() },
+                                        confidenceRating = confidence,
+                                        markLessonComplete = markDone,
+                                        saveToRecallCards = saveCard
+                                    )
+                                    logCourseSessionTarget = null
+                                }
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Log Session") }
+                    }
+                }
+            }
+        }
+    }
+
+    // === MODAL: ADD MODULE TO COURSE ===
+    addModuleForCourse?.let { crs ->
+        var modTitle by remember { mutableStateOf("") }
+        var modSummary by remember { mutableStateOf("") }
+        var titleError by remember { mutableStateOf<String?>(null) }
+        Dialog(onDismissRequest = { addModuleForCourse = null }) {
+            Surface(
+                shape = RoundedCornerShape(style.cardCorner),
+                color = style.surface,
+                border = BorderStroke(1.dp, style.lineStrong),
+                tonalElevation = 0.dp
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        "Add Module",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text,
+                        modifier = Modifier.semantics { heading() }
+                    )
+                    Text(crs.title, style = MaterialTheme.typography.labelSmall, color = style.text2)
+                    OutlinedTextField(
+                        value = modTitle,
+                        onValueChange = {
+                            modTitle = it
+                            if (titleError != null) titleError = null
+                        },
+                        label = { Text("Module Title") },
+                        isError = titleError != null,
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    titleError?.let { err ->
+                        Text(err, color = style.danger, style = MaterialTheme.typography.labelSmall)
+                    }
+                    OutlinedTextField(
+                        value = modSummary,
+                        onValueChange = { modSummary = it },
+                        label = { Text("Summary (optional)") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        CairnSecondaryButton(onClick = { addModuleForCourse = null }, modifier = Modifier.weight(1f)) { Text("Cancel") }
+                        CairnPrimaryButton(
+                            onClick = {
+                                val check = CourseAndLearningProgressionEngine.validateModuleInput(modTitle)
+                                if (!check.ok) {
+                                    titleError = check.error
+                                } else {
+                                    viewModel.addCourseModule(crs.id, modTitle, modSummary)
+                                    expandedCourseId = crs.id
+                                    addModuleForCourse = null
+                                }
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Add Module") }
+                    }
+                }
+            }
+        }
+    }
+
+    // === MODAL: ADD LESSON TO COURSE ===
+    addLessonForCourse?.let { crs ->
+        var selectedModId by remember(crs.id) { mutableStateOf(crs.modules.firstOrNull()?.id) }
+        var lessonTitle by remember { mutableStateOf("") }
+        var durStr by remember { mutableStateOf("20") }
+        var lessonType by remember { mutableStateOf("video") }
+        var keyConcept by remember { mutableStateOf("") }
+        var practicalExercise by remember { mutableStateOf("") }
+        var titleError by remember { mutableStateOf<String?>(null) }
+
+        Dialog(onDismissRequest = { addLessonForCourse = null }) {
+            Surface(
+                shape = RoundedCornerShape(style.cardCorner),
+                color = style.surface,
+                border = BorderStroke(1.dp, style.lineStrong),
+                tonalElevation = 0.dp
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        "Add Lesson",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text,
+                        modifier = Modifier.semantics { heading() }
+                    )
+                    Text(crs.title, style = MaterialTheme.typography.labelSmall, color = style.text2)
+                    if (crs.modules.isNotEmpty()) {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(crs.modules, key = { it.id }) { mod ->
+                                CairnSelectChip(
+                                    label = mod.title.take(24),
+                                    selected = selectedModId == mod.id,
+                                    onClick = { selectedModId = mod.id },
+                                    isEmberHighlight = true
+                                )
+                            }
+                        }
+                    }
+                    OutlinedTextField(
+                        value = lessonTitle,
+                        onValueChange = {
+                            lessonTitle = it
+                            if (titleError != null) titleError = null
+                        },
+                        label = { Text("Lesson Title") },
+                        isError = titleError != null,
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    titleError?.let { err ->
+                        Text(err, color = style.danger, style = MaterialTheme.typography.labelSmall)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = durStr,
+                            onValueChange = { durStr = it.filter(Char::isDigit) },
+                            label = { Text("Minutes") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.weight(0.5f)
+                        )
+                    }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("video", "reading", "practice", "project", "quiz").forEach { kind ->
+                            CairnSelectChip(
+                                label = kind.replaceFirstChar { it.uppercase() },
+                                selected = lessonType == kind,
+                                onClick = { lessonType = kind },
+                                isEmberHighlight = true
+                            )
+                        }
+                    }
+                    OutlinedTextField(
+                        value = keyConcept,
+                        onValueChange = { keyConcept = it },
+                        label = { Text("Key Idea (optional)") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = practicalExercise,
+                        onValueChange = { practicalExercise = it },
+                        label = { Text("Practical Exercise (optional)") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        CairnSecondaryButton(onClick = { addLessonForCourse = null }, modifier = Modifier.weight(1f)) { Text("Cancel") }
+                        CairnPrimaryButton(
+                            onClick = {
+                                val mins = durStr.toIntOrNull() ?: 20
+                                val check = CourseAndLearningProgressionEngine.validateLessonInput(lessonTitle, mins)
+                                if (!check.ok) {
+                                    titleError = check.error
+                                } else {
+                                    viewModel.addCourseLesson(
+                                        courseId = crs.id,
+                                        moduleId = selectedModId,
+                                        title = lessonTitle,
+                                        durationMinutes = mins,
+                                        lessonType = lessonType,
+                                        keyConcept = keyConcept,
+                                        practicalExercise = practicalExercise
+                                    )
+                                    expandedCourseId = crs.id
+                                    addLessonForCourse = null
+                                }
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Add Lesson") }
                     }
                 }
             }

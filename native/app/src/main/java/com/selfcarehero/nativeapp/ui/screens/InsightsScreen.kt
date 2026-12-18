@@ -255,7 +255,9 @@ fun InsightsScreen(
         val nodeById = appState.nodes.associateBy { it.id }
         val learnCount = appState.ev.count { it.d >= start7 && (nodeById[it.n]?.p == "learn" || nodeById[it.n]?.id == "learn") } +
             appState.recallAttempts.orEmpty().count { it.createdAt.take(10) >= start7 }
-        val learnScore = (learnCount * 14 + appState.readingSessions.count { it.date >= start7 } * 16).coerceIn(0, 100)
+        val courseSessions7 = appState.courseSessions.orEmpty().filter { it.date >= start7 }
+        val courseMins7 = courseSessions7.sumOf { it.durationMinutes }
+        val learnScore = (learnCount * 14 + appState.readingSessions.count { it.date >= start7 } * 16 + courseSessions7.size * 16).coerceIn(0, 100)
 
         val buildCount = appState.ev.count { it.d >= start7 && (nodeById[it.n]?.p == "build" || nodeById[it.n]?.id == "build") }
         val completedBlocks7 = appState.timeBlocks.orEmpty().count { it.date >= start7 && (it.completed || it.outcome == "completed") }
@@ -276,8 +278,13 @@ fun InsightsScreen(
         val cv = if (mean > 0.0) stdDev / mean else 1.0
         val eq = if (mean == 0.0) 0 else (100.0 * (1.0 - min(1.0, cv * 0.8))).roundToInt().coerceIn(0, 100)
 
+        val learnMeta = if (courseMins7 > 0) {
+            "${learnCount + courseSessions7.size} study acts · ${courseMins7}m courses"
+        } else {
+            "$learnCount study acts"
+        }
         listOf(
-            PolarAxisDisplay("learn", "Learn", learnScore, "$learnCount study acts", style.catLearn),
+            PolarAxisDisplay("learn", "Learn", learnScore, learnMeta, style.catLearn),
             PolarAxisDisplay("build", "Build", buildScore, "$completedBlocks7 blocks shipped", style.ember),
             PolarAxisDisplay("body", "Body", bodyScore, "$workouts7 sessions · $bodyEvents7 habits", style.ok),
             PolarAxisDisplay("mind", "Mind", mindScore, "$jr7 reflections · $urges7 surfed", style.primary)
@@ -904,6 +911,9 @@ fun InsightsScreen(
                     val windowReading = remember(appState.readingSessions, windowStart, today) {
                         appState.readingSessions.filter { it.date in windowStart..today }
                     }
+                    val windowCourses = remember(appState.courseSessions, windowStart, today) {
+                        appState.courseSessions.orEmpty().filter { it.date in windowStart..today }
+                    }
                     val windowActivities = remember(appState.activityRecords, windowStart, today) {
                         appState.activityRecords.filter { it.date in windowStart..today }
                     }
@@ -912,7 +922,8 @@ fun InsightsScreen(
                     }
                     val activeMins = windowWorkouts.sumOf { it.durationMinutes } +
                         windowReading.sumOf { it.durationMinutes } +
-                        windowActivities.filter { it.domain != "workout" && it.domain != "reading" }.sumOf { it.durationMinutes ?: 0 }
+                        windowCourses.sumOf { it.durationMinutes } +
+                        windowActivities.filter { it.domain !in setOf("workout", "reading", "learning") }.sumOf { it.durationMinutes ?: 0 }
                     val onTrackTargets = targetProjections.count { it.isOnTrack && it.target.status == "active" }
                     val totalActiveTargets = targetProjections.count { it.target.status == "active" }
 
@@ -1744,11 +1755,20 @@ private fun DomainEvidenceBreakdownCard(
 ) {
     val style = LocalSanctuaryStyle.current
     val reading = appState.readingSessions.filter { it.date in windowStart..today }
+    val courses = appState.courseSessions.orEmpty().filter { it.date in windowStart..today }
     val workouts = appState.workoutSessions.filter { it.date in windowStart..today }
     val deeds = appState.impactDeeds.filter { it.date in windowStart..today }
     val acts = appState.activityRecords.filter { it.date in windowStart..today }
+    val learnSummary = buildString {
+        append("${reading.sumOf { it.pagesRead }}p read")
+        if (courses.isNotEmpty()) {
+            append(" · ${courses.size} course logs (${courses.sumOf { it.durationMinutes }}m)")
+        } else {
+            append(" · ${reading.size} sessions")
+        }
+    }
     val cards = listOf(
-        Triple("Learn & Wisdom", "${reading.sumOf { it.pagesRead }} pages · ${reading.size} sessions", radar5.dimensions.firstOrNull { it.key == "learn" }?.score ?: 0),
+        Triple("Learn & Wisdom", learnSummary, radar5.dimensions.firstOrNull { it.key == "learn" }?.score ?: 0),
         Triple("Build & Deep Flow", "${appState.measurableTargets.count { it.status == "active" }} targets · ${acts.size} logs", radar5.dimensions.firstOrNull { it.key == "build" }?.score ?: 0),
         Triple("Body & Vitality", "${workouts.size} workouts · ${workouts.sumOf { it.durationMinutes }}m", radar5.dimensions.firstOrNull { it.key == "body" }?.score ?: 0),
         Triple("Care & Virtues", "${deeds.size} deeds · ${appState.relationshipContacts.orEmpty().size} contacts", radar5.dimensions.firstOrNull { it.key == "care" }?.score ?: 0)

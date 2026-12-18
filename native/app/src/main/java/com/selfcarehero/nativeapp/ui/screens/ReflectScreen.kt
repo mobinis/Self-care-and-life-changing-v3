@@ -352,6 +352,9 @@ fun ReflectScreen(
                         val focusVirtue = VirtueEngine.getWeeklyFocusVirtue(today).virtue
                         buildList {
                             add(JournalEntityLink("virtue", focusVirtue.key, "Virtue: ${focusVirtue.name}"))
+                            appState.courses.orEmpty().forEach {
+                                add(JournalEntityLink("course", it.id, "Course: ${it.title}"))
+                            }
                             appState.bookResources.forEach {
                                 add(JournalEntityLink("book", it.id, "Book: ${it.title}"))
                             }
@@ -786,7 +789,7 @@ fun ReflectScreen(
                                                     onClick = {
                                                         if (resolved.exists) {
                                                             when (lnk.targetType) {
-                                                                "book", "video" -> {
+                                                                "book", "video", "course" -> {
                                                                     viewModel.selectGrowthHub(GrowthHub.LIBRARY)
                                                                     onNavigate(SanctuaryRoute.GROWTH)
                                                                 }

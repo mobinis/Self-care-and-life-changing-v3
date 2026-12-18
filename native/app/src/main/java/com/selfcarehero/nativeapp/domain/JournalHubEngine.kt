@@ -174,6 +174,7 @@ object JournalHubEngine {
             "habit" -> state.nodes.firstOrNull { it.id == link.targetId }?.n
             "book" -> state.bookResources.firstOrNull { it.id == link.targetId }?.title
             "video" -> state.videoResources.firstOrNull { it.id == link.targetId }?.title
+            "course" -> state.courses.orEmpty().firstOrNull { it.id == link.targetId }?.title
             "timeblock" -> state.timeBlocks.orEmpty().firstOrNull { it.id == link.targetId }?.title
             "exploration" -> state.explorationItems.orEmpty().firstOrNull { it.id == link.targetId }?.title
             "lesson" -> state.learnedItems.orEmpty().firstOrNull { it.id == link.targetId }?.title

@@ -518,7 +518,9 @@ object AnalyticsAndReviewEngine {
 
         val learnEvents = state.ev.count { it.d >= startDate && (nodeById[it.n]?.p == "learn" || nodeById[it.n]?.id == "learn") }
         val readingSessions = state.readingSessions.count { it.date >= startDate }
-        val learnScore = ((learnEvents * 10 + readingSessions * 15) * (30.0 / days)).roundToInt().coerceIn(0, 100)
+        val courseSessions = state.courseSessions.orEmpty().filter { it.date >= startDate }
+        val courseStudyMinutes = courseSessions.sumOf { it.durationMinutes }
+        val learnScore = ((learnEvents * 10 + readingSessions * 15 + courseSessions.size * 15) * (30.0 / days)).roundToInt().coerceIn(0, 100)
 
         val buildEvents = state.ev.count { it.d >= startDate && (nodeById[it.n]?.p == "build" || nodeById[it.n]?.id == "build") }
         val completedTasks = state.connectedTasks.orEmpty().count { it.status == "done" }
@@ -537,8 +539,14 @@ object AnalyticsAndReviewEngine {
         val virtues = state.virtueRecords.orEmpty().count { it.date >= startDate }
         val careScore = ((deeds * 15 + goodDeeds * 10 + virtues * 10) * (30.0 / days)).roundToInt().coerceIn(0, 100)
 
+        val learnSummaryLabel = if (courseSessions.isNotEmpty()) {
+            "$learnEvents items · ${courseSessions.size} lessons (${courseStudyMinutes}m)"
+        } else {
+            "$learnEvents items studied"
+        }
+
         val dims = listOf(
-            MultiAxisRadarDimension("learn", "Learn & Wisdom", learnScore, "#6E5A8A", "🧠", "$learnEvents items studied"),
+            MultiAxisRadarDimension("learn", "Learn & Wisdom", learnScore, "#6E5A8A", "🧠", learnSummaryLabel),
             MultiAxisRadarDimension("build", "Build & Deep Flow", buildScore, "#B86A36", "⚡", "$completedTasks tasks shipped"),
             MultiAxisRadarDimension("body", "Body & Vitality", bodyScore, "#3D7A5A", "💪", "$workouts workouts completed"),
             MultiAxisRadarDimension("mind", "Mind & Defusion", mindScore, "#4E6E8E", "🌊", "$urgesSurfed urges surfed"),
@@ -808,6 +816,7 @@ object AnalyticsAndReviewEngine {
             val dStr = DateTimeUtils.daysAgoStr(i, clock)
             val dayWorkouts = state.workoutSessions.filter { it.date == dStr }
             val dayReading = state.readingSessions.filter { it.date == dStr }
+            val dayCourses = state.courseSessions.orEmpty().filter { it.date == dStr }
             val dayDigital = state.screenTimeSessions.filter { it.date == dStr }
             val dayImpact = state.impactDeeds.filter { it.date == dStr }
             val dayHabits = state.ev.filter { it.d == dStr }
@@ -822,7 +831,7 @@ object AnalyticsAndReviewEngine {
                 "digital" -> dayDigital.size
                 "impact" -> dayImpact.size
                 "habit" -> dayHabits.size
-                else -> dayWorkouts.size + dayReading.size + dayImpact.size + if (dayHabits.isNotEmpty()) 1 else 0
+                else -> dayWorkouts.size + dayReading.size + dayCourses.size + dayImpact.size + if (dayHabits.isNotEmpty()) 1 else 0
             }
 
             val intensity = when {
@@ -1186,15 +1195,19 @@ object AnalyticsAndReviewEngine {
             val hasReading = state.readingSessions.any {
                 it.date.ifBlank { DateTimeUtils.formatEpochToLocalDate(it.timestamp, zoneId) } == dStr
             }
+            val hasCourseStudy = state.courseSessions.orEmpty().any {
+                it.date.ifBlank { DateTimeUtils.formatEpochToLocalDate(it.timestamp, zoneId) } == dStr
+            }
             val hasTasks = state.connectedTasks.orEmpty().any {
                 it.status == "done" && (it.completedAt ?: it.updatedAt).let { ts ->
                     ts > 0 && DateTimeUtils.formatEpochToLocalDate(ts, zoneId) == dStr
                 }
             }
-            if (hasFocus || hasReading || hasTasks) {
+            if (hasFocus || hasReading || hasCourseStudy || hasTasks) {
                 pillars.add("Learn")
                 if (hasFocus) count++
                 if (hasReading) count++
+                if (hasCourseStudy) count++
                 if (hasTasks) count++
             }
 

@@ -197,7 +197,7 @@ class CairnAgentHarnessAndGeminiTest {
     }
 
     @Test
-    fun contextGraphRedactsSecretsCalculatesFreeWindowsAndCoversAll29Tools() {
+    fun contextGraphRedactsSecretsCalculatesFreeWindowsAndCoversAll33Tools() {
         val state = SeedDataFactory.createInitialState().copy(
             pinHash = "SUPER_SECRET_HASH_9999",
             jr = listOf(JournalEntry(id = "j1", d = "2026-12-18", m = 3, t = "Call Jordan at secretword", g = emptyList()))
@@ -215,9 +215,63 @@ class CairnAgentHarnessAndGeminiTest {
         )
         assertFalse(bundle.promptPrefix.contains("SUPER_SECRET_HASH_9999"))
         assertFalse(bundle.promptPrefix.contains("secretword"))
-        assertEquals(29, WholeAppControlRegistry.TOOLS.size)
-        assertEquals(12, WholeAppControlRegistry.TOOLS.count { it.riskTier == ToolRiskTier.READ_ONLY })
+        assertEquals(33, WholeAppControlRegistry.TOOLS.size)
+        assertEquals(13, WholeAppControlRegistry.TOOLS.count { it.riskTier == ToolRiskTier.READ_ONLY })
         assertTrue(AiContextGraphBuilder.computeFreeWindows(state, "2026-12-18", 9 * 60).isNotEmpty())
+    }
+
+    @Test
+    fun courseAndLibraryRegistryToolsExecuteAndSearchWorkspaceFindsCourses() {
+        val base = SeedDataFactory.createInitialState()
+        val listed = WholeAppControlRegistry.executeTool(
+            state = base,
+            toolName = "list_courses_and_library",
+            args = buildJsonObject { put("filter", "courses") },
+            todayStr = "2026-12-18",
+            nowMs = 10_000L
+        )
+        assertTrue(listed.ok)
+        assertTrue(listed.outputJson["courses"]!!.jsonArray.isNotEmpty())
+
+        val searched = WholeAppControlRegistry.executeTool(
+            state = base,
+            toolName = "search_workspace",
+            args = buildJsonObject { put("query", "Deep Focus") },
+            todayStr = "2026-12-18",
+            nowMs = 10_001L
+        )
+        assertTrue(searched.ok)
+        assertTrue(searched.outputJson["results"]!!.jsonArray.any {
+            it.jsonObject["type"]!!.jsonPrimitive.content == "course"
+        })
+
+        val toggled = WholeAppControlRegistry.executeTool(
+            state = base,
+            toolName = "toggle_course_lesson",
+            args = buildJsonObject { put("courseQuery", "Deep Focus") },
+            todayStr = "2026-12-18",
+            nowMs = 10_002L,
+            allowWrite = true
+        )
+        assertTrue(toggled.ok)
+        assertNotNull(toggled.nextState)
+
+        val scheduled = WholeAppControlRegistry.executeTool(
+            state = toggled.nextState!!,
+            toolName = "schedule_learning_block",
+            args = buildJsonObject {
+                put("entityType", "course")
+                put("query", "Deep Focus")
+                put("durationMinutes", 30)
+            },
+            todayStr = "2026-12-18",
+            nowMs = 10_003L,
+            allowWrite = true
+        )
+        assertTrue(scheduled.ok)
+        assertTrue(scheduled.nextState!!.timeBlocks.orEmpty().any {
+            it.linkedEntityType == "course" || it.linkedEntityType == "course_lesson"
+        })
     }
 
     @Test

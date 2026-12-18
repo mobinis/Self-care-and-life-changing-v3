@@ -295,8 +295,13 @@ object AiContextGraphBuilder {
         if (scope.includeRecallAndLearning) {
             val dueLearned = SpacedRepetitionEngine.getDueLearnedItems(state.learnedItems.orEmpty(), todayStr)
             val allLearned = state.learnedItems.orEmpty()
+            val courses = state.courses.orEmpty()
             val learnText = buildString {
-                appendLine("LearnedItems (${allLearned.size}), DueForReviewToday (${dueLearned.size}), Books (${state.bookResources.size}), Explorations (${state.explorationItems.orEmpty().size})")
+                appendLine("LearnedItems (${allLearned.size}), DueForReviewToday (${dueLearned.size}), Courses (${courses.size}), Books (${state.bookResources.size}), Videos (${state.videoResources.size}), Explorations (${state.explorationItems.orEmpty().size})")
+                courses.filter { it.status != "completed" }.take(4).forEach { crs ->
+                    val snap = CourseAndLearningProgressionEngine.computeCourseProgress(crs)
+                    appendLine("- Course [${crs.id}] ${crs.title} (${snap.progressPercent}%, ${snap.completedLessons}/${snap.totalLessons} lessons, next=${snap.nextLesson?.title ?: "none"})")
+                }
                 dueLearned.take(10).forEach { item ->
                     appendLine("- DUE [${item.id}] ${item.title} (${item.masteryLevel}, interval=${item.intervalDays}d): ${item.takeaway.take(120)}")
                 }
