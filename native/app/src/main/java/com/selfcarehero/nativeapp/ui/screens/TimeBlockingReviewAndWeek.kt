@@ -209,7 +209,7 @@ fun TimeBlockingPlanSection(
     onOpenSplitRange: () -> Unit,
     selectedCanvas: String = "wave",
     onSelectCanvas: (String) -> Unit = {},
-    waveDialProjection: com.selfcarehero.nativeapp.domain.WaveDialDayProjection? = null,
+    waveDialProjection: TimeBlockLifecycleEngine.WaveDialDayProjection? = null,
     ambientGradientEnabled: Boolean = true,
     onJumpToDate: (String) -> Unit = {},
     onCopyDayPlan: (String, String) -> Unit = { _, _ -> },
