@@ -176,7 +176,7 @@ fun SanctuaryViewModel.sendAgentPrompt(
             )
             val currentVault = _agentVault.value
             val effectiveBaseUrl = if (currentVault.activeProviderKind == DirectAiProviderKind.CAIRN_GATEWAY) {
-                currentVault.customBaseUrl.ifBlank { _cloudAiSession.value.serverBaseUrl }
+                currentVault.customBaseUrl.ifBlank { _cloudAiSession.value.gatewayBaseUrl }
             } else {
                 currentVault.customBaseUrl.ifBlank { currentVault.activeProviderKind.defaultBaseUrl }
             }

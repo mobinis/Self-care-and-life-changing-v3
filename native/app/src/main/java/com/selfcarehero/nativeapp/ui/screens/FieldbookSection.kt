@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -108,7 +109,6 @@ import com.selfcarehero.nativeapp.ui.restoreFieldbookRevision
 import com.selfcarehero.nativeapp.ui.saveFieldbookCreationDraft
 import com.selfcarehero.nativeapp.ui.scheduleFieldbookTimeBlock
 import com.selfcarehero.nativeapp.ui.selectFieldbookGuide
-import com.selfcarehero.nativeapp.ui.selectGrowthHub
 import com.selfcarehero.nativeapp.ui.setFieldbookLayoutMode
 import com.selfcarehero.nativeapp.ui.setFieldbookShowLearningDigest
 import com.selfcarehero.nativeapp.ui.setFieldbookShowRecentShelf
@@ -1595,6 +1595,7 @@ private fun FieldbookUsableGuideView(
     var selectedDecisionBranch by rememberSaveable(guide.id) { mutableStateOf<String?>(null) }
     var decisionOutcomeInput by rememberSaveable(guide.id) { mutableStateOf(guide.decision?.chosenOutcome ?: "") }
     var skillEvidenceInput by rememberSaveable(guide.id) { mutableStateOf("") }
+    val stepSeq = remember(allGuides, guide) { FieldbookEngine.buildStepSequence(allGuides, guide) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -1779,7 +1780,6 @@ private fun FieldbookUsableGuideView(
         }
 
         // 3. Collapsible Contents Index for longer or multi-part guides
-        val stepSeq = remember(allGuides, guide) { FieldbookEngine.buildStepSequence(allGuides, guide) }
         if (stepSeq.size >= 4 || linkedGuides.isNotEmpty()) {
             item(key = "guide_contents_${guide.id}") {
                 CairnCard {

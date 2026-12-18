@@ -272,7 +272,9 @@ data class CloudAiHubSessionState(
     val draftPrompt: String = "",
     val inFlightRequestId: String? = null,
     val lastError: CloudChatError? = null
-)
+) {
+    val serverBaseUrl: String get() = gatewayBaseUrl
+}
 
 data class SwitchModelOutcome(
     val switched: Boolean,
@@ -284,7 +286,9 @@ data class SwitchModelOutcome(
 data class RedactionResult(
     val redactedText: String,
     val count: Int
-)
+) {
+    val redactedCount: Int get() = count
+}
 
 object CloudAiHubEngine {
 

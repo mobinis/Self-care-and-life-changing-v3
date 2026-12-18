@@ -1247,12 +1247,13 @@ object BecomingEngine {
         var coinsAwarded = 0
         if (normalizedOutcome == "done" || normalizedOutcome == "adapted") {
             val idKey = "becoming_${pathwayId}_${practice?.id ?: "core"}_$todayStr"
+            val sizeMultiplier = if (normalizedSize == "stretch") 2 else 1
+            val baseRawXp = if (normalizedOutcome == "done") 15 else 10
             val reward = GamificationAndRewardEngine.evaluateAndApplyReward(
                 state = working,
                 kind = RewardActionKind.LIFE_SYSTEM_ACTION,
-                modifierInt = if (normalizedSize == "stretch") 2 else 1,
-                rawXp = if (normalizedOutcome == "done") 15 else 10,
-                rawCoins = 1,
+                rawXp = baseRawXp * sizeMultiplier,
+                rawCoins = sizeMultiplier,
                 eventNodeId = practice?.id ?: pathwayId,
                 idempotencyKey = idKey,
                 todayStr = todayStr,

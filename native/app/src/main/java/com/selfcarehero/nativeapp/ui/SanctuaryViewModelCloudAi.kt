@@ -279,7 +279,7 @@ fun SanctuaryViewModel.approveCloudToolProposal(proposalId: String) {
         "propose_goal_or_roadmap_adjustment" -> {
             val preview = proposal.goalPreview ?: return
             viewModelScope.launch(pluginIoDispatcher) {
-                var applyOutcome: com.selfcarehero.nativeapp.domain.ApplyGoalAdjustmentOutcome? = null
+                var applyOutcome: CloudAiHubEngine.GoalApplyResult? = null
                 updateStateLocked(toast = "Goal adjustment applied (Undo available)") { current ->
                     val res = CloudAiHubEngine.applyGoalAdjustmentProposal(preview, current)
                     applyOutcome = res

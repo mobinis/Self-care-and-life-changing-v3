@@ -554,16 +554,16 @@ fun SanctuaryViewModel.scheduleFieldbookTimeBlock(
     val nowMs = System.currentTimeMillis()
     updateState(rescheduleAlarms = true, toast = "Scheduled '${guide.title}' (${dur}m)") { s ->
         val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
-        val block = TimeBlockLifecycleEngine.createUnifiedBlock(
+        val createResult = TimeBlockLifecycleEngine.createTimeBlockTask(
             existingTasks = tbState.tasks,
             input = QuickCreateBlockInput(
                 title = guide.title,
-                category = "learning",
-                durationMinutes = dur,
-                placement = QuickPlacement.EXACT_SLOT,
                 date = dateStr,
+                durationMinutes = dur,
+                placement = QuickPlacement.SPECIFIC_TIME,
                 startTime = startTime,
-                energyLevel = "medium",
+                category = "learning",
+                energy = "medium",
                 notes = guide.whenToUse.ifBlank { guide.summary },
                 linkedEntityType = "fieldbook",
                 linkedEntityId = guide.id
@@ -572,7 +572,7 @@ fun SanctuaryViewModel.scheduleFieldbookTimeBlock(
             nowMs = nowMs
         )
         TimeBlockingEngine.syncTimeBlockingToAppState(
-            tbState.copy(tasks = tbState.tasks + block),
+            tbState.copy(tasks = createResult.tasks),
             s,
             nowMs
         )
@@ -594,9 +594,9 @@ fun SanctuaryViewModel.openReflectForFieldbookGuide(
     }
     openJournalWithLink(
         link = JournalEntityLink("fieldbook", guide.id, guide.title),
-        entryTypeId = JournalEntryType.STUDY_NOTE.id
+        entryType = JournalEntryType.STUDY_NOTE.id
     )
-    updateJournalDraft(
+    saveJournalDraft(
         title = "Fieldbook: ${guide.title}",
         text = promptBody,
         mood = 3,

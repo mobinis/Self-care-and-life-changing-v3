@@ -85,7 +85,6 @@ import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
 import com.selfcarehero.nativeapp.ui.dismissPostUrgeBecomingPrompt
 import com.selfcarehero.nativeapp.ui.finishPersistedTimer
 import com.selfcarehero.nativeapp.ui.hideBecomingOnToday
-import com.selfcarehero.nativeapp.ui.openBecomingPathway
 import com.selfcarehero.nativeapp.ui.openCreateTimeBlockAtSlot
 import com.selfcarehero.nativeapp.ui.openFieldbook
 import com.selfcarehero.nativeapp.ui.openFocusSession

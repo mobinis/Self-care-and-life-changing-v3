@@ -1302,7 +1302,7 @@ object CourseAndLearningProgressionEngine {
         )
         val synced = TimeBlockingEngine.syncTimeBlockingToAppState(
             tbState = tbState.copy(tasks = tbState.tasks + block),
-            state = state,
+            currentAppState = state,
             nowMs = nowMs
         )
         return CascadeMutationResult(

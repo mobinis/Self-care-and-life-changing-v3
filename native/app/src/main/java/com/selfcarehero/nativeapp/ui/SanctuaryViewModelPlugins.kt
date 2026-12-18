@@ -1488,6 +1488,7 @@ fun SanctuaryViewModel.prepareExportContextPreview(
                         SanctuaryRoute.PLUGINS -> "Offline plugin studio hub: Import ZIP/folder, sample installer, orphaned data recovery, permissions, enable/disable, rollback, uninstall, Export Context."
                         SanctuaryRoute.PLUGIN_EDITOR -> "Interactive drag-and-drop & accessible outline builder, deterministic simulator, .bloomplugin exporter, Export Context."
                         SanctuaryRoute.PLUGIN_DETAIL -> "Host-owned UI container hosting slot approved.plugin.detail."
+                        SanctuaryRoute.AI_HUB -> "AI Co-Pilot with offline harness & cloud model gateway."
                     },
                     backBehavior = if (r in setOf(SanctuaryRoute.TODAY, SanctuaryRoute.TIME_BLOCK, SanctuaryRoute.GROWTH, SanctuaryRoute.INSIGHTS)) {
                         "Root bottom-tab destination."

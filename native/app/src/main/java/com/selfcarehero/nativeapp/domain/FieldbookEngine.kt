@@ -1452,7 +1452,7 @@ object FieldbookEngine {
                     result.add(
                         FieldbookTodayCue(
                             guide = guide,
-                            reasonLabel = if (blk.isCompleted) "Practised today" else "Scheduled block",
+                            reasonLabel = if (blk.completed || blk.outcome == "completed") "Practised today" else "Scheduled block",
                             scheduledTime = blk.scheduledTime.takeIf { it.isNotBlank() },
                             linkedTimeBlockId = blk.id,
                             isDueFreshness = false
@@ -1495,8 +1495,8 @@ object FieldbookEngine {
         nowEpochMs: Long = System.currentTimeMillis()
     ): List<AdaptiveReminderItem> {
         val settings = state.adaptiveReminderSettings ?: AdaptiveReminderEngine.DEFAULT_SETTINGS
-        val quietNow = AdaptiveReminderEngine.isWithinQuietHours(nowMinutes, settings.quietHoursStart, settings.quietHoursEnd) ||
-            AdaptiveReminderEngine.isWithinMultiScheduleQuietHours(nowMinutes, state.quietHourSchedules)
+        val quietNow = AdaptiveReminderEngine.isWithinQuietHours(settings, nowEpochMs) ||
+            AdaptiveReminderEngine.isWithinMultiScheduleQuietHours(state.quietHourSchedules.orEmpty(), nowEpochMs).isQuiet
         val snoozeSet = settings.snoozedUntil.orEmpty()
         val dismissedSet = settings.dismissedToday.orEmpty()
 
