@@ -536,7 +536,7 @@ object TodayNavigationEngine {
                     targetBlock = runningTimerBlock?.block,
                     actionType = if (isPausedTimer) "resume" else "focus",
                     isEmberHighlight = true,
-                    badge = "In Progress",
+                    badge = if (isPausedTimer) "Paused" else "In Progress",
                     reason = if (isPausedTimer) "Paused gently — resume whenever you're ready." else "Already in motion — keep this stone as your single focus."
                 )
             }

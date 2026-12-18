@@ -111,7 +111,7 @@ class LifeAtlasEngineAndContractTest {
         )
         // 7. CHECKLIST (Weekly review)
         val checklist = LifeAtlasEngine.createItem(
-            id = "chk1", title = "Sunday Reset", realm = LifeRealm.MIND_SANCTUARY,
+            id = "chk1", title = "Sunday Reset", realm = LifeRealm.MIND_STILLNESS,
             trackerType = LifeTrackerType.CHECKLIST, cadence = LifeCadence.WEEKLY,
             todayStr = today, nowMs = nowMs
         )

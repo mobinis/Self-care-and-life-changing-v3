@@ -309,7 +309,7 @@ object TimeBlockLifecycleEngine {
     }
 
     fun resolveBufferMeaning(task: TimeBlockTask): String = when {
-        task.isProtectedRecovery == true || task.category == "recovery" -> "protected"
+        task.isProtectedRecovery == true || task.category == "recovery" || task.origin == "recovery" -> "protected"
         task.isFlexible == true -> "flexible"
         else -> "optional"
     }
@@ -758,7 +758,8 @@ object TimeBlockLifecycleEngine {
         val activeOrUpcoming = scheduledDerived.filter {
             it.derived.canonicalState == CanonicalBlockState.ACTIVE ||
                 it.derived.canonicalState == CanonicalBlockState.SCHEDULED ||
-                it.derived.canonicalState == CanonicalBlockState.MISSED
+                it.derived.canonicalState == CanonicalBlockState.MISSED ||
+                it.derived.canonicalState == CanonicalBlockState.COMPLETED
         }
 
         val timelineEntries = mutableListOf<TimelineAgendaEntry>()
@@ -1978,7 +1979,7 @@ object TimeBlockLifecycleEngine {
                     timeRangeLabel = derived.timeRangeLabel,
                     isFlexible = flex,
                     isMidnightContinuation = isCont,
-                    isProtectedRecovery = block.isProtectedRecovery == true || block.category == "recovery",
+                    isProtectedRecovery = block.isProtectedRecovery == true || block.category == "recovery" || block.origin == "recovery",
                     categoryColorHex = colorHex,
                     accessibleDescription = "${block.title}, ${derived.stateLabel}, ${derived.timeRangeLabel}, ${derived.durationMinutes} minutes"
                 )
@@ -1999,7 +2000,7 @@ object TimeBlockLifecycleEngine {
                     timeRangeLabel = derived.timeRangeLabel,
                     isFlexible = flex,
                     isMidnightContinuation = false,
-                    isProtectedRecovery = block.isProtectedRecovery == true || block.category == "recovery",
+                    isProtectedRecovery = block.isProtectedRecovery == true || block.category == "recovery" || block.origin == "recovery",
                     categoryColorHex = colorHex,
                     accessibleDescription = "${block.title} (part 1 through midnight), ${derived.timeRangeLabel}"
                 )
@@ -2017,7 +2018,7 @@ object TimeBlockLifecycleEngine {
                     timeRangeLabel = derived.timeRangeLabel,
                     isFlexible = flex,
                     isMidnightContinuation = true,
-                    isProtectedRecovery = block.isProtectedRecovery == true || block.category == "recovery",
+                    isProtectedRecovery = block.isProtectedRecovery == true || block.category == "recovery" || block.origin == "recovery",
                     categoryColorHex = colorHex,
                     accessibleDescription = "${block.title} (continuation past midnight), ${derived.timeRangeLabel}"
                 )

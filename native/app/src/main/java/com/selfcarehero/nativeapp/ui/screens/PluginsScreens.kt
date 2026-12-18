@@ -60,6 +60,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.selfcarehero.nativeapp.plugins.DeterministicRuleDistiller
+import com.selfcarehero.nativeapp.plugins.EditorCanvasMode.ACCESSIBLE_OUTLINE
 import com.selfcarehero.nativeapp.plugins.InstalledPluginRecord
 import com.selfcarehero.nativeapp.plugins.OrphanedPluginDataSummary
 import com.selfcarehero.nativeapp.plugins.PluginCapability

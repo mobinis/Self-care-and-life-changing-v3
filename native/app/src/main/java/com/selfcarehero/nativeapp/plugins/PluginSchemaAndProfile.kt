@@ -64,7 +64,7 @@ data class PluginQuotas(
     val maxVariableCount: Int = 24,
     val maxGraphDepth: Int = 10,
     val maxLoopIterations: Int = 64,
-    val maxExecutionMs: Long = 200L,
+    val maxExecutionMs: Long = 2000L,
     val maxInstanceStateBytes: Int = 65_536,
     val maxRecordsPerCollection: Int = 500,
     val maxPayloadStringChars: Int = 2_000,
@@ -232,6 +232,12 @@ enum class PluginSlotId(
         id = "approved.plugin.detail",
         label = "Plugin Detail Slot",
         description = "Host-owned full detail container inside PluginDetailScreen; host owns Scaffold, top bar, back navigation, lock gate, and error boundaries.",
+        isTier3Contribution = false
+    ),
+    TODAY_QUICK_ACTION(
+        id = "today_quick_action",
+        label = "Today Quick Action",
+        description = "Quick action shortcut on Today screen.",
         isTier3Contribution = false
     ),
     HOME_CARD(

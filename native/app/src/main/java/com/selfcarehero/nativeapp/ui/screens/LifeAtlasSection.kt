@@ -1008,7 +1008,7 @@ fun iconForLifeRealm(realm: LifeRealm): ImageVector = when (realm) {
     LifeRealm.GEAR_INVENTORY -> CairnIcons.FolderOpen
     LifeRealm.FOOD_NUTRITION -> CairnIcons.Utensils
     LifeRealm.MEDIA_CULTURE -> CairnIcons.Sparkles
-    LifeRealm.MIND_SANCTUARY -> CairnIcons.Sprout
+    LifeRealm.MIND_STILLNESS -> CairnIcons.Sprout
 }
 
 // === COMPOSE PREVIEW GALLERY (Ready for IDE Previews & HotSwan CI Catalog) ===

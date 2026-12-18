@@ -24,7 +24,7 @@ enum class LifeRealm(
     GEAR_INVENTORY("gear_inventory", "Gear & Inventory", "Gear", "EDC, mileage, packing kits, restocks & loaned items"),
     FOOD_NUTRITION("food_nutrition", "Food & Fuel", "Food", "Protein, hydration, recipes, groceries & limits"),
     MEDIA_CULTURE("media_culture", "Media & Culture", "Culture", "Films, music, trails, travel & creative intake"),
-    MIND_SANCTUARY("mind_sanctuary", "Mind & Sanctuary", "Mind", "Rest, boundaries, sunlight, nature & declutter")
+    MIND_STILLNESS("mind_stillness", "Mind & Stillness", "Mind", "Rest, boundaries, sunlight, nature & declutter")
 }
 
 @Serializable

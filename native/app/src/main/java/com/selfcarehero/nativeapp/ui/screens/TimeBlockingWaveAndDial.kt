@@ -166,7 +166,7 @@ fun EnergyWaveHorizonTimeline(
     }
     val recoveryCount = remember(projection.timeline.timelineEntries, projection.timeline.recoveryBlocks) {
         val fromEntries = projection.timeline.timelineEntries.count {
-            it.block.isBuffer == true || it.block.isProtectedRecovery == true || it.block.category == "recovery"
+            it.block.isBuffer == true || it.block.isProtectedRecovery == true || it.block.category == "recovery" || it.block.origin == "recovery"
         }
         max(fromEntries, projection.timeline.recoveryBlocks.size)
     }
@@ -832,9 +832,9 @@ private fun WaveBlockCard(
     val derived = entry.derived
     val catColor = parseHexColorOrNull(category?.hexColor) ?: style.primary
     val isFlex = block.isFlexible == true
-    val isRecoveryProtected = block.isProtectedRecovery == true || block.category == "recovery"
+    val isRecoveryProtected = block.isProtectedRecovery == true || block.category == "recovery" || block.origin == "recovery"
     val bufferMeaningLabel = TimeBlockLifecycleEngine.formatBufferMeaningLabel(block)
-    val showBufferBadge = (block.bufferMinutes ?: 0) > 0 || block.isBuffer == true || block.isProtectedRecovery == true
+    val showBufferBadge = (block.bufferMinutes ?: 0) > 0 || block.isBuffer == true || block.isProtectedRecovery == true || block.origin == "recovery"
     val borderCol = when {
         derived.canonicalState == CanonicalBlockState.ACTIVE -> style.ember
         derived.canonicalState == CanonicalBlockState.MISSED -> style.warn
