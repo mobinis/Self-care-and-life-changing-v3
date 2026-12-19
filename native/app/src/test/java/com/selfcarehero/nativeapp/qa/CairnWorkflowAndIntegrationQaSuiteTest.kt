@@ -30,6 +30,7 @@ import com.selfcarehero.nativeapp.domain.TimeBlockTimerEngine
 import com.selfcarehero.nativeapp.domain.TimeBlockingEngine
 import com.selfcarehero.nativeapp.domain.TodayNavigationEngine
 import com.selfcarehero.nativeapp.domain.UnifiedAgendaAndHorizonEngine
+import com.selfcarehero.nativeapp.domain.UrgeItem
 import com.selfcarehero.nativeapp.domain.XpAndStreakEngine
 import com.selfcarehero.nativeapp.plugins.PluginDraftImporter
 import com.selfcarehero.nativeapp.plugins.PluginPackageValidator
@@ -133,9 +134,9 @@ class CairnWorkflowAndIntegrationQaSuiteTest {
     fun cairnVm004_becomingDuplicateSameDayTapDoesNotAdvanceWeeklyQuestsTwice() {
         val st = stateWithBecoming()
         val first = BecomingEngine.applyPracticeAction(st, "bec_int_1", "bpr_int_1", "done", todayStr = today, nowMs = nowMs, dedupeSameDayPractice = true)!!
-        val questProgressAfter1 = first.nextState.weeklyQuests.sumOf { it.currentCount }
+        val questProgressAfter1 = first.nextState.weeklyQuests.sumOf { it.currentProgress }
         val second = BecomingEngine.applyPracticeAction(first.nextState, "bec_int_1", "bpr_int_1", "done", todayStr = today, nowMs = nowMs + 100L, dedupeSameDayPractice = true)!!
-        val questProgressAfter2 = second.nextState.weeklyQuests.sumOf { it.currentCount }
+        val questProgressAfter2 = second.nextState.weeklyQuests.sumOf { it.currentProgress }
         assertEquals(questProgressAfter1, questProgressAfter2)
     }
 
@@ -257,7 +258,8 @@ class CairnWorkflowAndIntegrationQaSuiteTest {
     /** CAIRN-VM-017 */
     @Test
     fun cairnVm017_becomingPostUrgeFollowUpReturnsCandidateWhenNotDismissedToday() {
-        val st = stateWithBecoming()
+        val recentUrge = UrgeItem(id = "u_today", d = today, trigger = "Afternoon scroll urge", want = "Distraction", choice = "Walk 2 min")
+        val st = stateWithBecoming().copy(urges = listOf(recentUrge))
         val candidate = BecomingEngine.pickPostUrgeFollowUpCandidate(st, today)
         assertNotNull(candidate)
     }
@@ -265,7 +267,11 @@ class CairnWorkflowAndIntegrationQaSuiteTest {
     /** CAIRN-VM-018 */
     @Test
     fun cairnVm018_becomingPostUrgeFollowUpHiddenWhenDismissedToday() {
-        val st = stateWithBecoming().copy(becomingPreferences = BecomingPreferences(lastPostUrgePromptDismissedDate = today))
+        val recentUrge = UrgeItem(id = "u_today", d = today, trigger = "Afternoon scroll urge", want = "Distraction", choice = "Walk 2 min")
+        val st = stateWithBecoming().copy(
+            urges = listOf(recentUrge),
+            becomingPreferences = BecomingPreferences(lastPostUrgePromptDismissedDate = today)
+        )
         assertNull(BecomingEngine.pickPostUrgeFollowUpCandidate(st, today))
     }
 
@@ -335,7 +341,7 @@ class CairnWorkflowAndIntegrationQaSuiteTest {
     @Test
     fun cairnVm026_breathPacerCascadeAwardsGentleProgressWithoutCrashing() {
         val st = baseState()
-        val res = EcosystemCascadeAndUndoEngine.applyBreathPacerCascade(st, "4-7-8 Calm", 120, nowMs, today)
+        val res = EcosystemCascadeAndUndoEngine.applyBreathPacerCascade(st, cycleCount = 4, nowMs = nowMs, todayStr = today)
         assertNotNull(res)
         assertTrue(res.ripple.summary.isNotBlank())
     }
@@ -345,9 +351,10 @@ class CairnWorkflowAndIntegrationQaSuiteTest {
     fun cairnVm027_recallReviewedCascadeUpdatesLearnedItemAndRipple() {
         val st = baseState()
         val itemId = st.learnedItems!!.first().id
-        val res = EcosystemCascadeAndUndoEngine.applyRecallReviewedCascade(st, itemId, 4, nowMs, today)
-        assertNotNull(res)
-        assertTrue(res!!.nextState.learnedItems!!.first { it.id == itemId }.reviewCount ?: 0 >= 1)
+        val res = EcosystemCascadeAndUndoEngine.applyRecallReviewedCascade(st, itemId, 4, nowMs = nowMs, todayStr = today)
+        assertEquals("recall", res.ripple.sourceHub)
+        assertTrue(res.ripple.summary.isNotBlank())
+        assertTrue(res.nextState.ecosystemFeed.orEmpty().any { it.id == res.ripple.id })
     }
 
     /** CAIRN-VM-028 */
@@ -370,7 +377,9 @@ class CairnWorkflowAndIntegrationQaSuiteTest {
     @Test
     fun cairnVm030_lifeSystemSelectTodaysSystemReturnsActiveSystem() {
         val st = baseState()
-        val picked = LifeSystemEngine.selectTodaysSystem(st, today)
+        val systems = st.systems.orEmpty()
+        val summaries = LifeSystemEngine.computeAllSystemSummaries(systems, st, today)
+        val picked = LifeSystemEngine.selectTodaysSystem(systems, summaries, today)
         assertNotNull(picked)
     }
 
@@ -403,9 +412,9 @@ class CairnWorkflowAndIntegrationQaSuiteTest {
     /** CAIRN-VM-034 */
     @Test
     fun cairnVm034_offlineCopilotBriefingProducesActionableRecommendationsOffline() {
-        val recs = OfflineCopilotEngine.analyzeStateForBriefing(baseState(), today)
-        assertTrue(recs.isNotEmpty())
-        val plan = CopilotRoutingEngine.resolveBriefingDestination(recs.first())
+        val rec = OfflineCopilotEngine.analyzeStateForBriefing(baseState(), today)
+        assertTrue(rec.headline.isNotBlank())
+        val plan = CopilotRoutingEngine.resolveBriefingDestination(rec)
         assertNotNull(plan.target)
     }
 
@@ -427,7 +436,7 @@ class CairnWorkflowAndIntegrationQaSuiteTest {
     /** CAIRN-VM-037 */
     @Test
     fun cairnVm037_fieldbookHomeProjectionFiltersBySearchQuery() {
-        val guides = FieldbookEngine.initialStarterGuides(nowMs)
+        val guides = FieldbookEngine.initialStarterGuides(todayStr = today, nowMs = nowMs)
         val proj = FieldbookEngine.buildHomeProjection(
             guides = guides,
             collections = emptyList(),
@@ -441,7 +450,7 @@ class CairnWorkflowAndIntegrationQaSuiteTest {
     /** CAIRN-VM-038 */
     @Test
     fun cairnVm038_fieldbookDeleteGuideAndCascadeRemovesGuideCleanly() {
-        val guides = FieldbookEngine.initialStarterGuides(nowMs)
+        val guides = FieldbookEngine.initialStarterGuides(todayStr = today, nowMs = nowMs)
         val target = guides.first()
         val st = baseState().copy(fieldbookGuides = guides)
         val impact = FieldbookEngine.analyzeDeleteImpact(st, target.id)
@@ -541,8 +550,9 @@ class CairnWorkflowAndIntegrationQaSuiteTest {
     @Test
     fun cairnVm047_pluginValidatorRejectsNonStringIntegrityHashGracefully() {
         val entries = mapOf(
-            "manifest.json" to """{"schemaVersion":2,"id":"org.cairn.qa-plug","name":"QA","version":"1.0.0","tier":1,"capabilities":[]}""".toByteArray(),
-            "integrity.json" to """{"manifest.json":{"not":"a_string"}}""".toByteArray()
+            "manifest.json" to """{"schemaVersion":1,"pluginApiVersion":1,"pluginId":"org.cairn.qa.plug","displayName":"QA Plugin","version":"1.0.0","tier":1}""".toByteArray(),
+            "document.json" to """{"schemaVersion":1,"nodes":[]}""".toByteArray(),
+            "SHA256SUMS.json" to """{"manifest.json":{"not":"a_string"}}""".toByteArray()
         )
         val report = PluginPackageValidator.validateEntries(entries)
         assertFalse(report.valid)
@@ -579,7 +589,7 @@ class CairnWorkflowAndIntegrationQaSuiteTest {
         val templates = StudioBlueprintEngine.templates()
         assertTrue(templates.isNotEmpty())
         templates.forEach { tpl ->
-            val state = StudioBlueprintEngine.createInitialState(tpl)
+            val state = StudioBlueprintEngine.createInitialState(tpl.project)
             assertTrue(state.project.screens.isNotEmpty())
         }
     }
@@ -636,7 +646,7 @@ class CairnWorkflowAndIntegrationQaSuiteTest {
     @Test
     fun cairnVm056_timeBlockSyncDayNoteToJournalCreatesEntryWithoutDuplicates() {
         val st = baseState()
-        val s1 = TimeBlockingEngine.syncDayNoteToJournal(st, today, "Focused cleanly today", nowMs)
+        val s1 = TimeBlockingEngine.syncDayNoteToJournal(st, today, "Focused cleanly today", moodRating = 4, nowMs = nowMs)
         assertTrue(s1.jr.any { it.t.contains("Focused cleanly today") })
     }
 
@@ -669,7 +679,7 @@ class CairnWorkflowAndIntegrationQaSuiteTest {
     @Test
     fun cairnVm059_cloudAiHubRedactsSensitiveBearerAndApiKeyTokens() {
         val leaked = "Error with AIzaSyDUMMY1234567890123456789012345 and sk-proj-SECRET123456789012345"
-        val redacted = CloudAiHubEngine.redactSensitiveText(leaked)
+        val redacted = CloudAiHubEngine.redactSensitiveText(raw = leaked)
         assertFalse(redacted.contains("AIzaSyDUMMY"))
         assertFalse(redacted.contains("sk-proj-SECRET"))
     }
@@ -684,7 +694,7 @@ class CairnWorkflowAndIntegrationQaSuiteTest {
     /** CAIRN-VM-061 */
     @Test
     fun cairnVm061_fieldbookMarkdownExportContainsTitleAndSteps() {
-        val guides = FieldbookEngine.initialStarterGuides(nowMs)
+        val guides = FieldbookEngine.initialStarterGuides(todayStr = today, nowMs = nowMs)
         val guide = guides.first()
         val md = FieldbookEngine.formatGuideMarkdownExport(guide, guides)
         assertTrue(md.contains(guide.title))

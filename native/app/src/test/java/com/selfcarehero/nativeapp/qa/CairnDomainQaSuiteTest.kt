@@ -476,7 +476,7 @@ class CairnDomainQaSuiteTest {
     fun cairnDom030_becomingEvidenceCatalogContainsZeroPseudoscienceTerms() {
         val catalog = BecomingEngine.buildEvidenceSourcesCatalog()
         assertTrue(catalog.isNotEmpty())
-        val combined = catalog.joinToString(" ") { "${it.topic} ${it.summary} ${it.boundaryNote}" }.lowercase()
+        val combined = catalog.joinToString(" ") { "${it.topic} ${it.summary} ${it.claimBoundary}" }.lowercase()
         listOf("brainwave", "theta wave", "subconscious rewire", "neural pathway rewire", "self-sabotage", "pre-program").forEach { banned ->
             assertFalse("Pseudoscience term leaked: $banned", combined.contains(banned))
         }
@@ -539,7 +539,7 @@ class CairnDomainQaSuiteTest {
     fun cairnDom036_becomingPruneMissingLinksRemovesDeletedHabitAndGoalIds() {
         val st = BecomingEngine.toggleEntityLink(stateWithPathway(pathwayId = "bec_prn"), "bec_prn", "habit", "w", nowMs)
         val pruned = BecomingEngine.pruneMissingLinksFromPathways(st, removedHabitIds = setOf("w"))
-        assertFalse(pruned.becomingPathways!!.first().linkedHabitIds.contains("w"))
+        assertFalse(pruned!!.first().linkedHabitIds.contains("w"))
     }
 
     /** CAIRN-DOM-037 */
@@ -548,10 +548,10 @@ class CairnDomainQaSuiteTest {
         val st = BecomingEngine.upsertPractice(stateWithPathway(pathwayId = "bec_cyc"), "bec_cyc", samplePractice("bpr_2", "Walk slowly"), nowMs + 1L)
         val c1 = BecomingEngine.pickTodayPracticeCandidate(st, today)
         val cycled = BecomingEngine.cycleTodayCandidatePreference(st)
-        val c2 = BecomingEngine.pickTodayPracticeCandidate(cycled, today)
+        val c2 = BecomingEngine.pickTodayPracticeCandidate(st.copy(becomingPreferences = cycled), today)
         assertNotNull(c1)
         assertNotNull(c2)
-        assertNotEquals(c1!!.practice?.id, c2!!.practice?.id)
+        assertNotEquals(c1!!.practice.id, c2!!.practice.id)
     }
 
     /** CAIRN-DOM-038 */
@@ -569,7 +569,20 @@ class CairnDomainQaSuiteTest {
     @Test
     fun cairnDom039_becomingUnicodeEmojiAndRtlTextPreserveInPathwayAndLogs() {
         val rtlDir = "أمارس الهدوء قبل الرد 🌿 日本語テスト"
-        val st = BecomingEngine.createPathway(AppState(), "calm", "الهدوء", "🌿", "values", "سلام", rtlDir, "بلا قسوة", samplePractice(), today, nowMs, "bec_rtl")
+        val st = BecomingEngine.createPathway(
+            state = AppState(),
+            domainKey = "calm",
+            domainName = "الهدوء",
+            icon = "🌿",
+            meaningFocus = "values",
+            valuesWhy = "سلام",
+            directionStatement = rtlDir,
+            boundaryNote = "بلا قسوة",
+            initialPractice = samplePractice(),
+            todayStr = today,
+            nowMs = nowMs,
+            pathwayId = "bec_rtl"
+        )
         assertEquals(rtlDir, st.becomingPathways!!.first().directionStatement)
     }
 
@@ -753,7 +766,7 @@ class CairnDomainQaSuiteTest {
     @Test
     fun cairnDom058_reverseAwardedActionRevertsCoinsWithoutGoingNegative() {
         val st = AppState(v = 25, coins = 1)
-        val rev = GamificationAndRewardEngine.reverseAwardedAction(st, "nonexistent", today, nowMs)
+        val rev = GamificationAndRewardEngine.reverseAwardedAction(st, RewardActionKind.HABIT_CHECK, "nonexistent", todayStr = today)
         assertTrue(rev.coins >= 0)
     }
 
@@ -788,9 +801,9 @@ class CairnDomainQaSuiteTest {
     /** CAIRN-DOM-062 */
     @Test
     fun cairnDom062_findTimelineGapsDetectsFreeWindowBetweenBlocks() {
-        val t1 = TimeBlockTask(id = "b1", title = "Morning", category = "work", estimatedDurationMinutes = 60, actualDurationMinutes = 60, scheduledTime = "09:00", plannedEndTime = "10:00", date = today, inTimeline = true)
-        val t2 = TimeBlockTask(id = "b2", title = "Noon", category = "work", estimatedDurationMinutes = 60, actualDurationMinutes = 60, scheduledTime = "12:00", plannedEndTime = "13:00", date = today, inTimeline = true)
-        val gaps = TimeBlockingEngine.findTimelineGaps(listOf(t1, t2), today)
+        val b1 = ConnectedTimeBlock(id = "b1", date = today, startTime = "09:00", endTime = "10:00", estimatedDurationMinutes = 60, linkedEntityType = "standalone", title = "Morning", category = "work", tags = emptyList())
+        val b2 = ConnectedTimeBlock(id = "b2", date = today, startTime = "12:00", endTime = "13:00", estimatedDurationMinutes = 60, linkedEntityType = "standalone", title = "Noon", category = "work", tags = emptyList())
+        val gaps = TimeBlockingEngine.findTimelineGaps(listOf(b1, b2), startHour = 6, endHour = 23)
         assertTrue(gaps.any { it.durationMinutes >= 120 })
     }
 
@@ -869,9 +882,9 @@ class CairnDomainQaSuiteTest {
     /** CAIRN-DOM-068 */
     @Test
     fun cairnDom068_adjustBlockDurationClampsPositiveMinimum() {
-        val t = TimeBlockTask(id = "d1", title = "Quick", category = "work", estimatedDurationMinutes = 15, actualDurationMinutes = 15, scheduledTime = "09:00", date = today, inTimeline = true)
-        val adjusted = TimeBlockingEngine.adjustBlockDuration(t, -100)
-        assertTrue(adjusted.estimatedDurationMinutes >= 5)
+        val b = ConnectedTimeBlock(id = "d1", date = today, startTime = "09:00", endTime = "09:15", estimatedDurationMinutes = 15, actualDurationMinutes = 15, linkedEntityType = "standalone", title = "Quick", category = "work", tags = emptyList())
+        val adjusted = TimeBlockingEngine.adjustBlockDuration(b, -100, nowMs = nowMs)
+        assertTrue(adjusted.estimatedDurationMinutes >= 15)
     }
 
     /** CAIRN-DOM-069 */
@@ -885,9 +898,8 @@ class CairnDomainQaSuiteTest {
     @Test
     fun cairnDom070_customCategoryAddRenameAndArchivePreserveIds() {
         val init = TimeBlockingEngine.createInitialSeedState(fixedClock)
-        val added = TimeBlockingEngine.addCustomCategory(init, "Studio", "#4A7C59")
-        val cat = added.categories.last()
-        val renamed = TimeBlockingEngine.renameCategory(added, cat.id, "Craft Studio")
+        val (addedState, cat) = TimeBlockingEngine.addCustomCategory(init, "Studio", hexColor = "#4A7C59", nowMs = nowMs)
+        val renamed = TimeBlockingEngine.renameCategory(addedState, cat.id, "Craft Studio")
         assertEquals("Craft Studio", renamed.categories.first { it.id == cat.id }.name)
         val archived = TimeBlockingEngine.archiveCategory(renamed, cat.id, true)
         assertTrue(archived.categories.first { it.id == cat.id }.isArchived == true)

@@ -47,7 +47,7 @@ class CairnSecurityPrivacyAndBackupQaSuiteTest {
     fun cairnSec001_pinHashUsesPbkdf2V2FormatWithUniqueRandomSalts() {
         val h1 = PinSecurity.hashPinWithSalt("1234", ByteArray(16) { it.toByte() }, iterations = 10_000)
         val h2 = PinSecurity.hashPinWithSalt("1234", ByteArray(16) { (it + 1).toByte() }, iterations = 10_000)
-        assertTrue(h1.startsWith("v2$"))
+        assertTrue(h1.startsWith("v2\$"))
         assertNotEquals(h1, h2)
         assertTrue(PinSecurity.verifyPin("1234", h1))
         assertFalse(PinSecurity.verifyPin("4321", h1))
@@ -57,8 +57,8 @@ class CairnSecurityPrivacyAndBackupQaSuiteTest {
     @Test
     fun cairnSec002_pinVerifyRejectsBlankAndMalformedStoredHashes() {
         assertFalse(PinSecurity.verifyPin("1234", ""))
-        assertFalse(PinSecurity.verifyPin("1234", "v2$not_an_int$aa$bb"))
-        assertFalse(PinSecurity.isValidStoredHashFormat("v2$50$0011223344556677$00"))
+        assertFalse(PinSecurity.verifyPin("1234", "v2\$not_an_int\$aa\$bb"))
+        assertFalse(PinSecurity.isValidStoredHashFormat("v2\$50\$0011223344556677\$00"))
     }
 
     /** CAIRN-SEC-003 */
@@ -270,7 +270,7 @@ class CairnSecurityPrivacyAndBackupQaSuiteTest {
     /** CAIRN-SEC-027 */
     @Test
     fun cairnSec027_zeroDynamicCodeLoadingOrRuntimeExecInMainSource() {
-        val forbidden = Regex("""\b(DexClassLoader|PathClassLoader|Runtime\.getRuntime\(\)\.exec|ProcessBuilder)\b""")
+        val forbidden = Regex("""(\b(DexClassLoader|PathClassLoader|ProcessBuilder)\s*\(|Runtime\.getRuntime\(\)\.exec\s*\()""")
         val offenders = mainSrcRoot().walkTopDown().filter { f ->
             f.isFile && f.extension == "kt" && f.readLines().any { l -> !l.trimStart().startsWith("//") && forbidden.containsMatchIn(l) }
         }.map { it.name }.toList()

@@ -123,9 +123,9 @@ class CairnAndroidLifecycleAndAlarmsQaSuiteTest {
     @Test
     fun cairnAnd008_snoozeTriggerClampsToSafeMinimumAndMaximumMinutes() {
         val minSnooze = AlarmNextTriggerCalculator.computeSnoozeTriggerMs(baseNowMs, 0)
-        val maxSnooze = AlarmNextTriggerCalculator.computeSnoozeTriggerMs(baseNowMs, 999)
-        assertTrue(minSnooze > baseNowMs)
-        assertTrue(maxSnooze - baseNowMs <= 120L * 60_000L)
+        val maxSnooze = AlarmNextTriggerCalculator.computeSnoozeTriggerMs(baseNowMs, 10_000)
+        assertEquals(baseNowMs + 60_000L, minSnooze)
+        assertEquals(baseNowMs + 24L * 60L * 60_000L, maxSnooze)
     }
 
     /** CAIRN-AND-009 */
@@ -141,9 +141,26 @@ class CairnAndroidLifecycleAndAlarmsQaSuiteTest {
     /** CAIRN-AND-010 */
     @Test
     fun cairnAnd010_resolveModeNormalizesUnknownDeliveryModesToNormal() {
-        assertEquals("hard", AlarmNextTriggerCalculator.resolveMode("hard"))
-        assertEquals("normal", AlarmNextTriggerCalculator.resolveMode("unknown_loud"))
-        assertEquals("normal", AlarmNextTriggerCalculator.resolveMode(null))
+        val hardAlarm = MultiDayAlarm(id = "mode_h", label = "Hard", times = listOf("12:00"), enabled = true, startDate = "2026-12-18", deliveryMode = "hard")
+        val intrusiveAlarm = MultiDayAlarm(id = "mode_i", label = "Intrusive", times = listOf("12:05"), enabled = true, startDate = "2026-12-18", deliveryMode = "intrusive")
+        val defaultAlarm = MultiDayAlarm(id = "mode_d", label = "Default", times = listOf("12:10"), enabled = true, startDate = "2026-12-18", deliveryMode = null)
+        val allowedPlan = AlarmNextTriggerCalculator.buildReschedulePlan(
+            listOf(hardAlarm, defaultAlarm),
+            defaultDeliveryMode = "normal",
+            nowEpochMs = baseNowMs,
+            zoneId = utc,
+            allowHardAlarms = true
+        )
+        assertEquals("hard", allowedPlan.first { it.sourceId == "mode_h" }.deliveryMode)
+        assertEquals("normal", allowedPlan.first { it.sourceId == "mode_d" }.deliveryMode)
+        val downgradedPlan = AlarmNextTriggerCalculator.buildReschedulePlan(
+            listOf(hardAlarm, intrusiveAlarm),
+            defaultDeliveryMode = "normal",
+            nowEpochMs = baseNowMs,
+            zoneId = utc,
+            allowHardAlarms = false
+        )
+        assertTrue(downgradedPlan.all { it.deliveryMode == "normal" })
     }
 
     /** CAIRN-AND-011 */

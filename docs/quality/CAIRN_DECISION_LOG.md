@@ -329,6 +329,32 @@ Scanned all `244` `.kt` files (`176` main + `68` test) with a template-aware lex
 - `python3 .github/scripts/verify_agent_skills.py`: **PASS**.
 - **Blocked in container (requires GitHub Actions CI or local JDK 17 + Android SDK 36):** Actual execution of `./gradlew :app:assembleDebug`, `:app:testDebugUnitTest`, `:app:lintDebug`, and `:app:cairnQaVerify`.
 
+---
+
+## 11. INC-06 — `:app:compileDebugUnitTestKotlin` 79 Unique Errors & 5 Proactive Runtime Fixes (2026-12-19)
+
+### 11.1 Observed CI Result (`1dfc208`, Attached Screenshots)
+- **GREEN on CI:** `:app:assembleDebug` (OOM fully resolved) and `Verify and package Debug APK` (`Cairn-v3.6.0-debug.apk` built, Room v5 schema verified, zipaligned, signed, uploaded).
+- **GREEN on CI (Tests):** All 60 other pre-existing unit-test files compiled with `0` errors.
+- **FAILED on CI:** `:app:compileDebugUnitTestKotlin` reported **79** unique error lines (82 total) across **8** test files (`SecurityHardeningRound3Test.kt` + all 7 `qa/` suites), with **zero** bypasses or test removals permitted.
+
+### 11.2 Root Causes & Fixes Across All 8 Test Files
+1. **`SecurityHardeningRound3Test.kt`:** Escaped `$` as `\$` in PBKDF2 v2 hash literal strings (lines 34–37, 51–52).
+2. **`qa/CairnSecurityPrivacyAndBackupQaSuiteTest.kt`:** Escaped `$` as `\$` in malformed PBKDF2 v2 hash test literals (lines 50, 60–61); tightened `cairnSec027` regex so policy documentation strings mentioning `ProcessBuilder` in `PluginExportContext.kt` do not cause a false runtime failure.
+3. **`qa/CairnAndroidLifecycleAndAlarmsQaSuiteTest.kt`:** Replaced calls to private local helper `resolveMode` (`cairnAnd010`) with public `AlarmNextTriggerCalculator.buildReschedulePlan(...)`; aligned `cairnAnd008` upper snooze clamp to `1..1440` min (24h).
+4. **`qa/CairnDomainQaSuiteTest.kt`:** Fixed `it.claimBoundary` (`cairnDom030`), `pruned!!.first().linkedHabitIds` (`cairnDom036`), `st.copy(becomingPreferences = cycled)` (`cairnDom037`), named arguments for `BecomingEngine.createPathway` (`cairnDom039`), `RewardActionKind.HABIT_CHECK` (`cairnDom058`), `ConnectedTimeBlock` + `startHour`/`endHour` (`cairnDom062`, `cairnDom068`), and `val (addedState, cat)` destructuring (`cairnDom070`).
+5. **`qa/CairnPerformanceReleaseAndCiQaSuiteTest.kt`:** Passed named arguments (`initialPractice`, `todayStr`, `nowMs`, `pathwayId`) to `BecomingEngine.createPathway(...)` in `cairnPerf002` and `cairnPerf013`.
+6. **`qa/CairnPersistenceAndMigrationQaSuiteTest.kt`:** Imported `DateTimeUtils` (`cairnDb067`), passed named arguments to `BecomingEngine.createPathway(...)` (`cairnDb002`, `cairnDb003`, `cairnDb046`), passed `todayStr = today, nowMs = nowMs` to `FieldbookEngine.initialStarterGuides(...)` (`cairnDb041`), and fixed `JournalDraftSnapshot.savedAtMs` (`cairnDb062`).
+7. **`qa/CairnUiNavigationAndA11yQaSuiteTest.kt`:** Imported and used `SanctuaryRoute` instead of nonexistent `NativeTab` (`cairnUi003`, `cairnUi012`), passed `nowMinutes`/`nowMs` to `buildTodayCommandCenterState`, and asserted `cmd.nextBestStep.title.isNotBlank()` (`cairnUi016`).
+8. **`qa/CairnWorkflowAndIntegrationQaSuiteTest.kt`:** Fixed `it.currentProgress` (`cairnVm004`), `applyBreathPacerCascade` (`cairnVm026`), `applyRecallReviewedCascade` (`cairnVm027`), `computeAllSystemSummaries` + `selectTodaysSystem` (`cairnVm030`), single `CopilotRecommendation` return (`cairnVm034`), 3× `FieldbookEngine.initialStarterGuides(todayStr = today, nowMs = nowMs)` (`cairnVm037`, `cairnVm038`, `cairnVm061`), `StudioBlueprintEngine.createInitialState(tpl.project)` (`cairnVm050`), `syncDayNoteToJournal` named args (`cairnVm056`), and explicit `raw = leaked` (`cairnVm059`). Proactively fixed runtime assertions in `cairnVm017`/`cairnVm018` (added today `UrgeItem`), `cairnVm027` (asserted `"recall"` ripple in `ecosystemFeed`), and `cairnVm047` (valid `manifest.json` + `document.json` + malformed `SHA256SUMS.json`).
+
+### 11.3 Verification Run in Container
+- `python3 native/scripts/check_kotlin_syntax.py native/app/src`: **PASS** (`0` syntax/duplicate traps across `244` files).
+- `python3 .github/scripts/verify_agent_skills.py`: **PASS**.
+- Full static cross-check of all 8 modified test files (imports, unescaped `$`, method signatures, positional/named args, constructors, and `cwd=native/app` file-inspection assertions including `cairnSec027`): **0** real errors; **425** QA `@Test` / **871** total `@Test` preserved intact.
+- Android Lint preflight: `19/19` XML files parse cleanly, `lint` config verified, all 4 CI Python scripts pass `py_compile`.
+- **Still Blocked in Container:** Live `./gradlew :app:testDebugUnitTest`, `:app:lintDebug`, and `:app:cairnQaVerify` require GitHub Actions CI (no JDK/Android SDK in container).
+
 
 
 

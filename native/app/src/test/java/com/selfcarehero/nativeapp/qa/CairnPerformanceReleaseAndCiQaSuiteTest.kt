@@ -73,7 +73,20 @@ class CairnPerformanceReleaseAndCiQaSuiteTest {
         val logs = (1..1500).map { i ->
             BecomingReviewEntry(id = "bl_$i", pathwayId = "bec_p", practiceId = "pr_1", dateStr = DateTimeUtils.addDays(today, -(i % 28)), timestampMs = nowMs - i * 60_000L, outcome = if (i % 3 == 0) "adapted" else "done", sizeUsed = if (i % 3 == 0) "adjusted" else "standard")
         }
-        val st = BecomingEngine.createPathway(AppState(), "focus", "Focus", "c", "habits", "w", "Dir", "B", BecomingPractice(id = "pr_1", title = "P", minimumAction = "M", standardAction = "S"), today, nowMs, "bec_p").copy(becomingLogs = logs)
+        val st = BecomingEngine.createPathway(
+            state = AppState(),
+            domainKey = "focus",
+            domainName = "Focus",
+            icon = "c",
+            meaningFocus = "habits",
+            valuesWhy = "w",
+            directionStatement = "Dir",
+            boundaryNote = "B",
+            initialPractice = BecomingPractice(id = "pr_1", title = "P", minimumAction = "M", standardAction = "S"),
+            todayStr = today,
+            nowMs = nowMs,
+            pathwayId = "bec_p"
+        ).copy(becomingLogs = logs)
         val start = System.nanoTime()
         val summary = BecomingEngine.computeInsightsSummary(st, 28, today, nowMs = nowMs)
         val elapsedMs = (System.nanoTime() - start) / 1_000_000L
@@ -192,7 +205,20 @@ class CairnPerformanceReleaseAndCiQaSuiteTest {
     /** CAIRN-PERF-013 */
     @Test
     fun cairnPerf013_becomingNoteLengthIsBoundedAgainstOversizedBlobs() {
-        val st = BecomingEngine.createPathway(AppState(), "c", "Calm", "w", "actions", "w", "Dir", "B", BecomingPractice(id = "p1", title = "P", minimumAction = "M", standardAction = "S"), today, nowMs, "bec_blob")
+        val st = BecomingEngine.createPathway(
+            state = AppState(),
+            domainKey = "c",
+            domainName = "Calm",
+            icon = "w",
+            meaningFocus = "actions",
+            valuesWhy = "w",
+            directionStatement = "Dir",
+            boundaryNote = "B",
+            initialPractice = BecomingPractice(id = "p1", title = "P", minimumAction = "M", standardAction = "S"),
+            todayStr = today,
+            nowMs = nowMs,
+            pathwayId = "bec_blob"
+        )
         val res = BecomingEngine.applyPracticeAction(st, "bec_blob", "p1", "done", note = "Z".repeat(50_000), todayStr = today, nowMs = nowMs)!!
         assertEquals(600, res.logEntry.whatMadeEasier.length)
     }

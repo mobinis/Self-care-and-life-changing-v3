@@ -20,6 +20,7 @@ import com.selfcarehero.nativeapp.domain.BecomingEngine
 import com.selfcarehero.nativeapp.domain.BecomingPractice
 import com.selfcarehero.nativeapp.domain.BecomingPreferences
 import com.selfcarehero.nativeapp.domain.BecomingRehearsalScript
+import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.EventRecord
 import com.selfcarehero.nativeapp.domain.FieldbookEngine
 import com.selfcarehero.nativeapp.domain.FutureHorizonPlan
@@ -102,8 +103,10 @@ class CairnPersistenceAndMigrationQaSuiteTest {
         val base = BecomingEngine.createPathway(
             SeedDataFactory.createInitialState(fixedClock),
             "calm", "Calm", "waves", "actions", "Steadiness", "Pause first", "No perfection",
-            BecomingPractice(id = "p1", title = "Pause", minimumAction = "1 breath", standardAction = "3s pause"),
-            today, nowMs, "bec_persist_1"
+            initialPractice = BecomingPractice(id = "p1", title = "Pause", minimumAction = "1 breath", standardAction = "3s pause"),
+            todayStr = today,
+            nowMs = nowMs,
+            pathwayId = "bec_persist_1"
         )
         repo.persistFullState(base, nowMs = nowMs)
         val loaded = repo.getCurrentAppStateSync()
@@ -114,7 +117,14 @@ class CairnPersistenceAndMigrationQaSuiteTest {
     /** CAIRN-DB-003 */
     @Test
     fun cairnDb003_persistFullStatePreservesBecomingLogsAndRehearsalScript() = runBlocking {
-        var st = BecomingEngine.createPathway(SeedDataFactory.createInitialState(fixedClock), "focus", "Focus", "c", "habits", "w", "Dir", "B", BecomingPractice(id = "p1", title = "Start", minimumAction = "Open", standardAction = "Write"), today, nowMs, "bec_p2")
+        var st = BecomingEngine.createPathway(
+            SeedDataFactory.createInitialState(fixedClock),
+            "focus", "Focus", "c", "habits", "w", "Dir", "B",
+            initialPractice = BecomingPractice(id = "p1", title = "Start", minimumAction = "Open", standardAction = "Write"),
+            todayStr = today,
+            nowMs = nowMs,
+            pathwayId = "bec_p2"
+        )
         st = BecomingEngine.saveRehearsalScript(st, "bec_p2", BecomingRehearsalScript(situation = "Desk", chosenResponse = "Open doc"), nowMs)
         st = BecomingEngine.applyPracticeAction(st, "bec_p2", "p1", "adjusted", sizeUsed = "adjusted", todayStr = today, nowMs = nowMs)!!.nextState
         repo.persistFullState(st, nowMs = nowMs)
@@ -552,7 +562,7 @@ class CairnPersistenceAndMigrationQaSuiteTest {
     /** CAIRN-DB-041 */
     @Test
     fun cairnDb041_migrationPreservesFieldbookGuidesIntact() {
-        val st = AppState(v = 24, nodes = SeedDataFactory.initialNodes(), fieldbookGuides = FieldbookEngine.initialStarterGuides(nowMs))
+        val st = AppState(v = 24, nodes = SeedDataFactory.initialNodes(), fieldbookGuides = FieldbookEngine.initialStarterGuides(todayStr = today, nowMs = nowMs))
         val migrated = BackupEngine.migrateToLatest(st, fixedClock, nowMs)
         assertEquals(st.fieldbookGuides?.size, migrated.fieldbookGuides?.size)
     }
@@ -602,7 +612,14 @@ class CairnPersistenceAndMigrationQaSuiteTest {
     /** CAIRN-DB-046 */
     @Test
     fun cairnDb046_appStateJsonRoundTripPreservesAllBecomingFields() {
-        val st = BecomingEngine.createPathway(SeedDataFactory.createInitialState(fixedClock), "calm", "Calm", "w", "values", "Peace", "Pause first", "No rush", BecomingPractice(id = "p1", title = "Breathe", minimumAction = "1 breath", standardAction = "3 breaths"), today, nowMs, "bec_json")
+        val st = BecomingEngine.createPathway(
+            SeedDataFactory.createInitialState(fixedClock),
+            "calm", "Calm", "w", "values", "Peace", "Pause first", "No rush",
+            initialPractice = BecomingPractice(id = "p1", title = "Breathe", minimumAction = "1 breath", standardAction = "3 breaths"),
+            todayStr = today,
+            nowMs = nowMs,
+            pathwayId = "bec_json"
+        )
         val raw = SanctuaryJson.encodeToString(st)
         val back = SanctuaryJson.decodeFromString(AppState.serializer(), raw)
         assertEquals(st.becomingPathways, back.becomingPathways)
@@ -745,7 +762,7 @@ class CairnPersistenceAndMigrationQaSuiteTest {
     @Test
     fun cairnDb062_journalCompanionStoreRoundTripPreservesDraft() {
         val orig = JournalHubEngine.deserializeStoreSnapshot(null).copy(
-            activeDraft = com.selfcarehero.nativeapp.domain.JournalDraftSnapshot(text = "Draft text", mood = 4, updatedAtMs = nowMs)
+            activeDraft = com.selfcarehero.nativeapp.domain.JournalDraftSnapshot(text = "Draft text", mood = 4, savedAtMs = nowMs)
         )
         val roundTrip = JournalHubEngine.deserializeStoreSnapshot(JournalHubEngine.serializeStoreSnapshot(orig))
         assertEquals("Draft text", roundTrip.activeDraft?.text)

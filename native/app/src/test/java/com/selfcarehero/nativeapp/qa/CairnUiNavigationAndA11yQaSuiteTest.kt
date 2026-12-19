@@ -6,6 +6,7 @@ import com.selfcarehero.nativeapp.domain.NavDestinationRecord
 import com.selfcarehero.nativeapp.domain.SeedDataFactory
 import com.selfcarehero.nativeapp.domain.TodayNavigationEngine
 import com.selfcarehero.nativeapp.ui.GrowthHub
+import com.selfcarehero.nativeapp.ui.SanctuaryRoute
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -58,7 +59,7 @@ class CairnUiNavigationAndA11yQaSuiteTest {
     /** CAIRN-UI-003 */
     @Test
     fun cairnUi003_resolveRouteMetaReturnsNonBlankTitleForEveryNativeTab() {
-        NativeTab.entries.forEach { tab ->
+        SanctuaryRoute.entries.forEach { tab ->
             val meta = TodayNavigationEngine.resolveRouteMeta(tab.route, null)
             assertTrue("Missing title for ${tab.route}", meta.title.isNotBlank())
         }
@@ -130,7 +131,7 @@ class CairnUiNavigationAndA11yQaSuiteTest {
     /** CAIRN-UI-012 */
     @Test
     fun cairnUi012_nativeTabRoutesAreAllUnique() {
-        val routes = NativeTab.entries.map { it.route }
+        val routes = SanctuaryRoute.entries.map { it.route }
         assertEquals(routes.size, routes.toSet().size)
     }
 
@@ -165,9 +166,13 @@ class CairnUiNavigationAndA11yQaSuiteTest {
     /** CAIRN-UI-016 */
     @Test
     fun cairnUi016_todayCommandCenterNextStepLinksToValidRoute() {
-        val cmd = TodayNavigationEngine.buildTodayCommandCenterState(SeedDataFactory.createInitialState(), "2026-12-18", 1_797_588_000_000L)
-        assertNotNull(cmd.nextBestStep)
-        assertTrue(cmd.nextBestStep!!.label.isNotBlank())
+        val cmd = TodayNavigationEngine.buildTodayCommandCenterState(
+            state = SeedDataFactory.createInitialState(),
+            todayStr = "2026-12-18",
+            nowMinutes = 600,
+            nowMs = 1_797_588_000_000L
+        )
+        assertTrue(cmd.nextBestStep.title.isNotBlank())
     }
 
     /** CAIRN-UI-017 */

@@ -31,10 +31,10 @@ class SecurityHardeningRound3Test {
         assertFalse(PinSecurity.verifyPin("0000", validHash))
 
         // Truncated v2 hash and short salt must be rejected
-        assertFalse(PinSecurity.isValidStoredHashFormat("v2$1000$0011223344556677$aabb"))
-        assertFalse(PinSecurity.verifyPin("4821", "v2$1000$0011223344556677$aabb"))
-        assertFalse(PinSecurity.isValidStoredHashFormat("v2$1000$0011$" + "aa".repeat(32)))
-        assertFalse(PinSecurity.verifyPin("4821", "v2$1000$0011$" + "aa".repeat(32)))
+        assertFalse(PinSecurity.isValidStoredHashFormat("v2\$1000\$0011223344556677\$aabb"))
+        assertFalse(PinSecurity.verifyPin("4821", "v2\$1000\$0011223344556677\$aabb"))
+        assertFalse(PinSecurity.isValidStoredHashFormat("v2\$1000\$0011\$" + "aa".repeat(32)))
+        assertFalse(PinSecurity.verifyPin("4821", "v2\$1000\$0011\$" + "aa".repeat(32)))
 
         // Truncated legacy SHA-256 hex must be rejected
         assertFalse(PinSecurity.isValidStoredHashFormat("deadbeef"))
@@ -48,8 +48,8 @@ class SecurityHardeningRound3Test {
         } catch (_: IllegalArgumentException) {
             // Expected
         }
-        assertFalse(PinSecurity.isValidStoredHashFormat("v2$500$" + "11".repeat(16) + "$" + "22".repeat(32)))
-        assertFalse(PinSecurity.isValidStoredHashFormat("v2$3000000$" + "11".repeat(16) + "$" + "22".repeat(32)))
+        assertFalse(PinSecurity.isValidStoredHashFormat("v2\$500\$" + "11".repeat(16) + "\$" + "22".repeat(32)))
+        assertFalse(PinSecurity.isValidStoredHashFormat("v2\$3000000\$" + "11".repeat(16) + "\$" + "22".repeat(32)))
     }
 
     @Test
