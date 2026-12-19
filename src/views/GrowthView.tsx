@@ -314,7 +314,7 @@ export const GrowthView: React.FC<{
               <SlidersHorizontal className="h-4 w-4 text-[var(--primary)]" />
             </div>
             <div className="min-w-0">
-              <h2 className="truncate text-sm font-semibold text-[var(--text)]">{activeHubLabel}</h2>
+              <h2 className="font-display truncate text-base font-semibold text-[var(--text)]">{activeHubLabel}</h2>
               <p className="truncate text-[11px] text-[var(--text-2)]">
                 Connected systems, domains, goals, memory & character
               </p>
@@ -323,14 +323,14 @@ export const GrowthView: React.FC<{
           <button
             type="button"
             onClick={() => setShowAllAreas((s) => !s)}
-            className="min-h-[38px] shrink-0 rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface-sunken)] px-2.5 text-xs font-semibold"
+            className="min-h-[36px] shrink-0 rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface-sunken)] px-3 text-xs font-semibold"
           >
             {showAllAreas ? 'Hide Menu' : 'All Areas (13)'}
           </button>
         </div>
 
-        {/* Always-Visible Scrollable 13 Hubs Strip */}
-        <div className="overflow-x-auto whitespace-nowrap flex gap-1.5 py-1 scrollbar-none">
+        {/* Clean Wrapped Hub Selector — zero clipped tabs */}
+        <div className="flex flex-wrap gap-1.5 pt-0.5">
           {ALL_GROWTH_HUBS.map((p) => {
             const active = hub === p.id;
             return (
@@ -340,8 +340,8 @@ export const GrowthView: React.FC<{
                 onClick={() => onChangeHub(p.id)}
                 className={`min-h-[34px] shrink-0 rounded-[var(--radius-ctrl)] border px-3 text-[11px] font-semibold transition-colors ${
                   active
-                    ? 'border-[var(--ember)] bg-[var(--ember-soft)] text-[var(--ember-text)] shadow-sm'
-                    : 'border-[var(--line)] bg-[var(--surface-sunken)] text-[var(--text-2)] hover:text-[var(--text)]'
+                    ? 'border-[var(--ember)] bg-[var(--ember-soft)] text-[var(--ember-text)] shadow-xs'
+                    : 'border-[var(--line)] bg-[var(--surface-sunken)] text-[var(--text-2)] hover:border-[var(--line-strong)] hover:text-[var(--text)]'
                 }`}
               >
                 {p.label}
@@ -1952,14 +1952,14 @@ export const GrowthView: React.FC<{
               const showContingency = openContingencyId === sys.id;
               const isReviewing = reviewingSystemId === sys.id;
               return (
-                <section key={sys.id} className="cairn-card space-y-2.5">
+                <section key={sys.id} className="cairn-card cairn-card-interactive space-y-3">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="font-mono-num text-[10px] font-bold uppercase text-[var(--ember-text)]">
-                        {sys.cadence} · {sys.streakDays}d streak · {isPaused ? 'PAUSED' : 'ACTIVE'}
+                      <p className="font-mono-num text-[11px] font-medium text-[var(--ember-text)]">
+                        {sys.cadence.charAt(0).toUpperCase() + sys.cadence.slice(1)} · {sys.streakDays}d streak · {isPaused ? 'Paused' : 'Active'}
                       </p>
-                      <h4 className="text-sm font-semibold">{sys.name}</h4>
-                      <p className="text-[11px] text-[var(--text-2)]">Anchor: {sys.anchorCue}</p>
+                      <h4 className="font-display mt-0.5 text-base font-semibold text-[var(--text)]">{sys.name}</h4>
+                      <p className="text-xs text-[var(--text-2)]">Anchor: {sys.anchorCue}</p>
                     </div>
                     <div className="flex shrink-0 items-center gap-1">
                       <button
@@ -1972,7 +1972,7 @@ export const GrowthView: React.FC<{
                           )
                         }
                         aria-label={isPaused ? `Resume ${sys.name}` : `Pause ${sys.name}`}
-                        className="flex min-h-[30px] items-center gap-1 whitespace-nowrap rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2 text-[10px] font-semibold text-[var(--text-2)]"
+                        className="flex min-h-[32px] items-center gap-1 whitespace-nowrap rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2.5 text-[11px] font-semibold text-[var(--text-2)] hover:text-[var(--text)]"
                       >
                         {isPaused ? <Play className="h-3 w-3" /> : <Pause className="h-3 w-3" />}
                         {isPaused ? 'Resume' : 'Pause'}
@@ -1980,35 +1980,47 @@ export const GrowthView: React.FC<{
                       <button
                         type="button"
                         onClick={() => setReviewingSystemId(isReviewing ? null : sys.id)}
-                        className="min-h-[30px] whitespace-nowrap rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2 text-[10px] font-semibold text-[var(--text-2)]"
+                        className="min-h-[32px] whitespace-nowrap rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2.5 text-[11px] font-semibold text-[var(--text-2)] hover:text-[var(--text)]"
                       >
                         Review
                       </button>
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-3 gap-1.5">
-                    {(['minimum', 'standard', 'stretch'] as BlockScopeVariant[]).map((lvl) => (
-                      <button
-                        key={lvl}
-                        type="button"
-                        onClick={() => logLifeSystemAction(sys.id, lvl)}
-                        className={`min-h-[46px] rounded-[var(--radius-ctrl)] border p-2 text-left text-[11px] ${
-                          sys.lastLoggedDate === today && sys.lastLoggedLevel === lvl
-                            ? 'border-[var(--ok)] bg-[var(--ok-soft)]'
-                            : 'border-[var(--line)] bg-[var(--surface-sunken)]'
-                        }`}
-                      >
-                        <p className="font-bold capitalize">{lvl}</p>
-                        <p className="line-clamp-1 text-[10px] text-[var(--text-2)]">
-                          {lvl === 'minimum'
-                            ? sys.minimumAction
-                            : lvl === 'standard'
-                            ? sys.standardAction
-                            : sys.stretchAction}
-                        </p>
-                      </button>
-                    ))}
+                  <div className="grid grid-cols-3 gap-2">
+                    {(['minimum', 'standard', 'stretch'] as BlockScopeVariant[]).map((lvl) => {
+                      const doneToday = sys.lastLoggedDate === today && sys.lastLoggedLevel === lvl;
+                      const styleVar =
+                        lvl === 'minimum'
+                          ? { bg: 'var(--cat-rest-soft)', bd: 'var(--cat-rest-border)' }
+                          : lvl === 'standard'
+                          ? { bg: 'var(--cat-body-soft)', bd: 'var(--cat-body-border)' }
+                          : { bg: 'var(--cat-work-soft)', bd: 'var(--cat-work-border)' };
+                      return (
+                        <button
+                          key={lvl}
+                          type="button"
+                          onClick={() => logLifeSystemAction(sys.id, lvl)}
+                          style={{
+                            backgroundColor: doneToday ? 'var(--ok-soft)' : styleVar.bg,
+                            borderColor: doneToday ? 'var(--ok)' : styleVar.bd,
+                          }}
+                          className="min-h-[60px] rounded-xl border p-2.5 text-left text-[11px] transition-transform hover:-translate-y-0.5"
+                        >
+                          <p className="flex items-center justify-between font-semibold capitalize text-[var(--text)]">
+                            <span>{lvl}</span>
+                            {doneToday && <Check className="h-3.5 w-3.5 text-[var(--ok)]" />}
+                          </p>
+                          <p className="mt-0.5 line-clamp-2 text-[10px] leading-snug text-[var(--text-2)]">
+                            {lvl === 'minimum'
+                              ? sys.minimumAction
+                              : lvl === 'standard'
+                              ? sys.standardAction
+                              : sys.stretchAction}
+                          </p>
+                        </button>
+                      );
+                    })}
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-3)]">
@@ -2124,9 +2136,9 @@ export const GrowthView: React.FC<{
                   setStackAnchor('');
                   setStackBehavior('');
                 }}
-                className="min-h-[38px] rounded-[var(--radius-ctrl)] bg-[var(--primary)] text-xs font-semibold text-[var(--on-primary)]"
+                className="min-h-[38px] rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface)] text-xs font-semibold text-[var(--text)] transition-colors hover:border-[var(--ember)]"
               >
-                Add Stack Link
+                + Add stack link
               </button>
             </div>
           </section>

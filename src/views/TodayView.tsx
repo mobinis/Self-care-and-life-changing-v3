@@ -7,16 +7,21 @@ import {
   Clock,
   Coins,
   Flame,
+  Grid2x2,
   Pause,
   Play,
   Plus,
+  Scale,
   Shield,
   SlidersHorizontal,
   Sparkles,
   Sunrise,
   Wind,
 } from 'lucide-react';
+import { CategoryIconTile } from '../components/BrandMark';
+import type { ToolkitTabId } from '../components/RealLifeToolkit';
 import { bandCssColor } from '../components/SvgVisuals';
+import { categoryMeta } from '../engines/almanacCalendar';
 import { computeDailyPaceStatus } from '../engines/gamificationEngine';
 import {
   calculateEndTime,
@@ -35,7 +40,17 @@ export const TodayView: React.FC<{
   onNavigate: (route: SanctuaryRouteId, hub?: GrowthHubId, tbMode?: TimeBlockingModeId) => void;
   onOpenBreathPacer: () => void;
   onOpenRewardStore: () => void;
-}> = ({ onNavigate, onOpenBreathPacer, onOpenRewardStore }) => {
+  onOpenToolkit?: (tab: ToolkitTabId) => void;
+}> = ({ onNavigate, onOpenBreathPacer, onOpenRewardStore, onOpenToolkit }) => {
+  const habitCategory = (h: { p?: string; n?: string }): string => {
+    const hay = `${h.p ?? ''} ${h.n ?? ''}`.toLowerCase();
+    if (/body|health|walk|mobility|daylight|hydration|workout|sleep|gym/.test(hay)) return 'health';
+    if (/learn|feynman|study|read|book|recall|mindmap/.test(hay)) return 'learning';
+    if (/people|relationship|check-in|warm|social|family|care/.test(hay)) return 'relationships';
+    if (/rest|evening|shutdown|journal|wind|calm|breath/.test(hay)) return 'rest';
+    if (/work|craft|deep|focus|sprint|project/.test(hay)) return 'deep-work';
+    return 'systems';
+  };
   const {
     state,
     toggleMvdMode,
@@ -253,49 +268,121 @@ export const TodayView: React.FC<{
         </section>
       )}
 
-      {/* 2. Greeting & Summary Command Card + Daily XP Pace Strip */}
-      <section className="cairn-card space-y-3">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0 space-y-1">
-            <div className="flex items-center gap-1.5 text-[var(--ember-text)]">
-              <Calendar className="h-3.5 w-3.5" />
-              <span className="text-xs font-semibold">{dateFmt}</span>
-              <span aria-hidden="true">·</span>
-              <span className="text-xs text-[var(--text-2)]">
-                {greeting} · Lv.{prog.level} {prog.rankTitle}
-              </span>
+      {/* 2. Calm Daily Sanctuary Hero Card + Daily Rhythm Ring */}
+      <section
+        className="cairn-card space-y-3.5"
+        style={{
+          background: `linear-gradient(145deg, color-mix(in srgb, ${bandCssColor(band.id)} 38%, var(--surface)) 0%, var(--surface) 62%)`,
+        }}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex min-w-0 items-center gap-3.5">
+            {(() => {
+              const totalSteps = Math.max(1, allHabits.length + todayBlocks.length);
+              const doneSteps = habitsDone + completedTodayBlocks.length;
+              const ratio = Math.max(0, Math.min(1, doneSteps / totalSteps));
+              const r = 24;
+              const c = 2 * Math.PI * r;
+              return (
+                <div className="relative flex h-14 w-14 shrink-0 items-center justify-center" aria-label={`${doneSteps} of ${totalSteps} daily anchors complete`}>
+                  <svg viewBox="0 0 60 60" className="h-14 w-14 -rotate-90">
+                    <circle cx="30" cy="30" r={r} fill="none" stroke="var(--line)" strokeWidth="5" />
+                    <circle
+                      cx="30"
+                      cy="30"
+                      r={r}
+                      fill="none"
+                      stroke="var(--ember)"
+                      strokeWidth="5"
+                      strokeLinecap="round"
+                      strokeDasharray={c}
+                      strokeDashoffset={c * (1 - ratio)}
+                      className="transition-[stroke-dashoffset] duration-500"
+                    />
+                  </svg>
+                  <span className="font-mono-num absolute text-xs font-semibold text-[var(--text)]">
+                    {doneSteps}/{totalSteps}
+                  </span>
+                </div>
+              );
+            })()}
+            <div className="min-w-0 space-y-0.5">
+              <div className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--text-2)]">
+                <Calendar className="h-3.5 w-3.5 text-[var(--ember-text)]" />
+                <span className="font-semibold text-[var(--ember-text)]">{dateFmt}</span>
+                <span aria-hidden="true">·</span>
+                <span>
+                  {greeting} · Lv.{prog.level} {prog.rankTitle}
+                </span>
+              </div>
+              <h2 className="font-display text-xl font-semibold leading-snug text-[var(--text)]">
+                {activeTimerBlock ? stateHeadline : `${greeting.replace('Good ', 'A calm ')} ahead`}
+              </h2>
+              <p className="text-xs text-[var(--text-2)]">{stateSubcopy}</p>
             </div>
-            <h2 className="font-display text-lg font-semibold leading-snug text-[var(--text)]">
-              {stateHeadline}
-            </h2>
-            <p className="text-xs text-[var(--text-2)]">{stateSubcopy}</p>
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
             <div className="cairn-sunken flex items-center gap-1.5 px-3 py-1.5">
               <Flame className="h-4 w-4 text-[var(--ember)]" />
-              <span className="font-mono-num text-xs font-bold text-[var(--ember-text)]">{streakDays}d</span>
+              <span className="font-mono-num text-xs font-semibold text-[var(--ember-text)]">{streakDays}d</span>
             </div>
             <button
               type="button"
               onClick={onOpenRewardStore}
-              className="cairn-sunken flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[var(--text)] hover:border-[var(--ember)]"
+              className="cairn-sunken flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[var(--text)] transition-colors hover:border-[var(--ember)]"
             >
               <Coins className="h-3.5 w-3.5 text-[var(--ember)]" />
               <span className="font-mono-num">{state.coins}</span>
-              <span className="text-[var(--text-3)]">· Rewards</span>
+              <span className="text-[var(--text-3)]">Rewards</span>
             </button>
           </div>
         </div>
 
+        {/* Life Toolkit Quick Strip — real-life offline helpers */}
+        {onOpenToolkit && (
+          <div className="grid grid-cols-2 gap-2 border-t border-[var(--line)]/80 pt-3 sm:grid-cols-4">
+            {(
+              [
+                { id: 'dump' as const, label: 'Brain Dump', sub: 'Clear loops → inbox', icon: Brain, bg: 'var(--cat-learn-soft)', bd: 'var(--cat-learn-border)', col: 'var(--cat-learn)' },
+                { id: 'matrix' as const, label: '2×2 Sort', sub: 'Pick what matters', icon: Grid2x2, bg: 'var(--cat-mind-soft)', bd: 'var(--cat-mind-border)', col: 'var(--cat-mind)' },
+                { id: 'reset' as const, label: 'State Reset', sub: '2–4m energy shift', icon: Wind, bg: 'var(--cat-body-soft)', bd: 'var(--cat-body-border)', col: 'var(--cat-body)' },
+                { id: 'decide' as const, label: 'Decide', sub: 'Weigh two paths', icon: Scale, bg: 'var(--cat-work-soft)', bd: 'var(--cat-work-border)', col: 'var(--cat-work)' },
+              ]
+            ).map((tool) => {
+              const Icon = tool.icon;
+              return (
+                <button
+                  key={tool.id}
+                  type="button"
+                  onClick={() => onOpenToolkit(tool.id)}
+                  className="cairn-card-interactive flex items-center gap-2.5 rounded-xl border bg-[var(--surface)]/85 px-3 py-2 text-left"
+                  style={{ borderColor: tool.bd }}
+                >
+                  <span
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
+                    style={{ backgroundColor: tool.bg, color: tool.col }}
+                  >
+                    <Icon className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-semibold text-[var(--text)]">{tool.label}</p>
+                    <p className="truncate text-[10px] text-[var(--text-2)]">{tool.sub}</p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
         {/* Daily XP Pace Limiter Bar */}
-        <div className="flex flex-wrap items-center gap-3 border-t border-[var(--line)] pt-2.5 text-xs">
-          <span className="font-semibold text-[var(--text-2)]">{pace.tierLabel}</span>
+        <div className="flex flex-wrap items-center gap-3 border-t border-[var(--line)]/70 pt-2.5 text-xs">
+          <span className="font-medium text-[var(--text-2)]">{pace.tierLabel}</span>
           <div className="h-1.5 min-w-[120px] flex-1 overflow-hidden rounded-full bg-[var(--surface-sunken)]">
-            <div className="h-full bg-[var(--ember)]" style={{ width: `${pacePct}%` }} />
+            <div className="h-full rounded-full bg-[var(--ember)] transition-[width] duration-500" style={{ width: `${pacePct}%` }} />
           </div>
           <span className="font-mono-num text-[11px] text-[var(--text-2)]">
-            {pace.awardedXpToday}/{pace.hardCap} XP today · {state.restDayShields}{' '}
+            {pace.awardedXpToday}/{pace.hardCap} XP · {state.restDayShields}{' '}
             {state.restDayShields === 1 ? 'shield' : 'shields'}
           </span>
         </div>
@@ -305,12 +392,23 @@ export const TodayView: React.FC<{
         {/* LEFT COLUMN (Desktop): Morning Flow + Unified Agenda */}
         <div className="space-y-4">
           {state.morningRoutine && !morningDoneToday && (
-            <section className="cairn-card flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-start gap-2.5">
-                <Sunrise className="mt-0.5 h-4 w-4 shrink-0 text-[var(--ember-text)]" />
-                <div>
-                  <p className="text-xs font-semibold text-[var(--text)]">{state.morningRoutine.name}</p>
-                  <p className="text-[11px] text-[var(--text-2)]">
+            <section
+              className="cairn-card flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+              style={{
+                backgroundColor: 'var(--cat-work-soft)',
+                borderColor: 'var(--cat-work-border)',
+              }}
+            >
+              <div className="flex min-w-0 flex-1 items-start gap-3">
+                <span
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--surface)]/85"
+                  style={{ color: 'var(--cat-work)' }}
+                >
+                  <Sunrise className="h-4 w-4" />
+                </span>
+                <div className="min-w-0">
+                  <p className="font-display text-sm font-semibold text-[var(--text)]">{state.morningRoutine.name}</p>
+                  <p className="text-[11px] leading-relaxed text-[var(--text-2)]">
                     {state.morningRoutine.steps.map((s) => s.name).join(' · ')}
                   </p>
                 </div>
@@ -318,9 +416,9 @@ export const TodayView: React.FC<{
               <button
                 type="button"
                 onClick={completeMorningRoutine}
-                className="min-h-[36px] shrink-0 rounded-[var(--radius-ctrl)] bg-[var(--primary)] px-3 text-xs font-semibold text-[var(--on-primary)]"
+                className="min-h-[38px] shrink-0 whitespace-nowrap rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 text-xs font-semibold text-[var(--text)] shadow-xs transition-colors hover:border-[var(--ember)]"
               >
-                Complete Morning Flow
+                Complete flow
               </button>
             </section>
           )}
@@ -334,10 +432,10 @@ export const TodayView: React.FC<{
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <p className="font-mono-num text-[10px] font-bold uppercase tracking-wider text-[var(--ember-text)]">
-              Unified Agenda · {openScheduledCount} open · {unscheduledPool.length} flex · {completedTodayBlocks.length} done
+            <h3 className="font-display text-base font-semibold text-[var(--text)]">Today&apos;s rhythm</h3>
+            <p className="font-mono-num text-[11px] text-[var(--text-2)]">
+              {openScheduledCount} open · {unscheduledPool.length} flex · {completedTodayBlocks.length} done
             </p>
-            <h3 className="text-sm font-semibold text-[var(--text)]">Today&apos;s Schedule Flow</h3>
           </div>
           <div className="flex items-center gap-1.5">
             <button
@@ -346,14 +444,14 @@ export const TodayView: React.FC<{
               className="inline-flex min-h-[36px] items-center gap-1 whitespace-nowrap rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface)] px-2.5 text-xs font-semibold text-[var(--text)]"
             >
               <Plus className="h-3.5 w-3.5 text-[var(--ember-text)]" />
-              {quickAddOpen ? 'Close' : 'Quick Add'}
+              {quickAddOpen ? 'Close' : 'Add block'}
             </button>
             <button
               type="button"
-              onClick={() => onNavigate('timeblocking', undefined, 'plan')}
+              onClick={() => onNavigate('timeblocking', undefined, 'today')}
               className="inline-flex min-h-[36px] items-center whitespace-nowrap rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2.5 text-xs font-semibold text-[var(--ember-text)]"
             >
-              Plan →
+              Day canvas →
             </button>
           </div>
         </div>
@@ -487,8 +585,8 @@ export const TodayView: React.FC<{
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
                     <Sparkles className="h-3.5 w-3.5 shrink-0 text-[var(--ember-text)]" />
-                    <span className="font-mono-num text-[10px] font-bold uppercase tracking-wider text-[var(--ember-text)]">
-                      {recBadge}
+                    <span className="text-[11px] font-semibold text-[var(--ember-text)]">
+                      {recBadge.charAt(0) + recBadge.slice(1).toLowerCase()}
                     </span>
                   </div>
                   <h4 className="mt-1 text-sm font-semibold text-[var(--text)]">{recTitle}</h4>
@@ -652,21 +750,43 @@ export const TodayView: React.FC<{
                           )}
 
                           <div
-                            className={`rounded-[var(--radius-ctrl)] border p-2.5 transition-colors ${
+                            style={
                               isTimerTarget
-                                ? 'border-[var(--ember)] bg-[var(--ember-soft)]/50'
-                                : 'border-[var(--line-strong)] bg-[var(--surface)]'
-                            }`}
+                                ? {
+                                    backgroundColor: categoryMeta(blk.category).softVar,
+                                    borderColor: categoryMeta(blk.category).colorVar,
+                                  }
+                                : {
+                                    backgroundColor: categoryMeta(blk.category).softVar,
+                                    borderColor: categoryMeta(blk.category).borderVar,
+                                    color: categoryMeta(blk.category).inkVar,
+                                  }
+                            }
+                            className="cairn-card-interactive rounded-xl border p-3 transition-colors"
                           >
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="min-w-0">
-                                <div className="flex flex-wrap items-center gap-1.5 font-mono-num text-[11px] font-semibold text-[var(--text-2)]">
-                                  <span>
-                                    {blk.scheduledTime}–{blk.plannedEndTime} · {blk.estimatedDurationMinutes}m
-                                  </span>
-                                  <span className="text-[10px] text-[var(--text-3)]">· {blk.energy}</span>
+                            <div className="flex items-center justify-between gap-2.5">
+                              <div className="flex min-w-0 items-center gap-2.5">
+                                <button
+                                  type="button"
+                                  onClick={() => toggleBlockComplete(blk.id)}
+                                  aria-label={`Complete ${blk.title}`}
+                                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border bg-[var(--surface)]/90 shadow-xs transition-transform hover:scale-105"
+                                  style={{
+                                    borderColor: categoryMeta(blk.category).borderVar,
+                                    color: categoryMeta(blk.category).colorVar,
+                                  }}
+                                >
+                                  <Check className="h-3.5 w-3.5" />
+                                </button>
+                                <div className="min-w-0">
+                                  <h4 className="truncate text-xs font-semibold text-[var(--text)]">{blk.title}</h4>
+                                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5 font-mono-num text-[11px] opacity-80">
+                                    <span>
+                                      {blk.scheduledTime}–{blk.plannedEndTime} · {blk.estimatedDurationMinutes}m
+                                    </span>
+                                    <span>· {categoryMeta(blk.category).shortLabel}</span>
+                                  </div>
                                 </div>
-                                <h4 className="mt-0.5 text-xs font-semibold text-[var(--text)]">{blk.title}</h4>
                               </div>
 
                               <div className="flex shrink-0 items-center gap-1">
@@ -676,36 +796,30 @@ export const TodayView: React.FC<{
                                     if (isTimerTarget) pauseResumeFocusTimer();
                                     else startFocusTimer(blk.id);
                                   }}
-                                  className="flex min-h-[38px] items-center gap-1 whitespace-nowrap rounded-md bg-[var(--ember)] px-2.5 text-[11px] font-semibold text-[var(--on-ember)]"
+                                  aria-label={isTimerTarget && !isPausedHere ? `Pause ${blk.title}` : `Start ${blk.title}`}
+                                  className="flex h-8 w-8 items-center justify-center rounded-lg border bg-[var(--surface)]/85 transition-transform hover:scale-105"
+                                  style={{
+                                    borderColor: categoryMeta(blk.category).borderVar,
+                                    color: categoryMeta(blk.category).colorVar,
+                                  }}
                                 >
                                   {isTimerTarget && !isPausedHere ? (
-                                    <>
-                                      <Pause className="h-3 w-3" /> Pause
-                                    </>
+                                    <Pause className="h-3.5 w-3.5" />
                                   ) : (
-                                    <>
-                                      <Play className="h-3 w-3" /> {isPausedHere ? 'Resume' : 'Start'}
-                                    </>
+                                    <Play className="h-3.5 w-3.5" />
                                   )}
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => setMovingBlockId(isMoveOpen ? null : blk.id)}
-                                  className={`flex min-h-[38px] items-center gap-1 whitespace-nowrap rounded-md border px-2 text-[11px] font-semibold ${
+                                  aria-label={`Adjust timing for ${blk.title}`}
+                                  className={`flex h-8 items-center gap-1 whitespace-nowrap rounded-lg border px-2 text-[11px] font-semibold ${
                                     isMoveOpen
-                                      ? 'border-[var(--ember)] bg-[var(--ember-soft)] text-[var(--ember-text)]'
-                                      : 'border-[var(--line)] bg-[var(--surface-sunken)] text-[var(--text-2)]'
+                                      ? 'border-[var(--ember)] bg-[var(--surface)] text-[var(--ember-text)]'
+                                      : 'border-[var(--line)] bg-[var(--surface)]/75 text-[var(--text-2)]'
                                   }`}
                                 >
-                                  <SlidersHorizontal className="h-3 w-3" /> Move
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => toggleBlockComplete(blk.id)}
-                                  aria-label={`Complete ${blk.title}`}
-                                  className="flex min-h-[38px] min-w-[38px] items-center justify-center rounded-md border border-[var(--line-strong)] bg-[var(--surface-sunken)] text-[var(--ok)]"
-                                >
-                                  <Check className="h-3.5 w-3.5" />
+                                  <SlidersHorizontal className="h-3 w-3" />
                                 </button>
                               </div>
                             </div>
@@ -953,17 +1067,23 @@ export const TodayView: React.FC<{
           {visibleHabits.map((h) => {
             const count = habitCounts[h.id] ?? 0;
             const done = count >= h.g;
+            const hCat = habitCategory(h);
+            const cat = categoryMeta(hCat);
             return (
               <div
                 key={h.id}
-                className={`flex items-center justify-between gap-2 rounded-[var(--radius-ctrl)] border px-3 py-2.5 ${
-                  done
-                    ? 'border-[var(--ok)]/40 bg-[var(--ok-soft)]'
-                    : 'border-[var(--line)] bg-[var(--surface-sunken)]'
-                }`}
+                className="cairn-card-interactive flex items-center justify-between gap-2.5 rounded-xl border px-3 py-2.5"
+                style={{
+                  backgroundColor: done ? 'var(--ok-soft)' : 'var(--surface-sunken)',
+                  borderColor: done ? 'color-mix(in srgb, var(--ok) 35%, transparent)' : 'var(--line)',
+                }}
               >
                 <div className="flex min-w-0 items-center gap-2.5">
-                  <span className="text-base">{h.e}</span>
+                  <CategoryIconTile category={hCat} size="sm">
+                    {done ? (
+                      <Check className="h-3.5 w-3.5" style={{ color: 'var(--ok)' }} />
+                    ) : undefined}
+                  </CategoryIconTile>
                   <div className="min-w-0">
                     <p
                       className={`truncate text-xs font-semibold ${
@@ -973,20 +1093,29 @@ export const TodayView: React.FC<{
                       {h.n}
                     </p>
                     {h.anchorCue && (
-                      <p className="truncate text-[10px] text-[var(--text-2)]">Cue: {h.anchorCue}</p>
+                      <p className="truncate text-[11px] text-[var(--text-2)]">{h.anchorCue}</p>
                     )}
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => logHabit(h.id)}
-                  className={`min-h-[36px] shrink-0 rounded-[var(--radius-ctrl)] px-3 text-xs font-semibold ${
+                  className="min-h-[34px] shrink-0 rounded-lg border px-3 text-xs font-semibold transition-colors"
+                  style={
                     done
-                      ? 'border border-[var(--ok)]/40 bg-[var(--surface)] text-[var(--ok)]'
-                      : 'bg-[var(--primary)] text-[var(--on-primary)]'
-                  }`}
+                      ? {
+                          borderColor: 'color-mix(in srgb, var(--ok) 40%, transparent)',
+                          backgroundColor: 'var(--surface)',
+                          color: 'var(--ok)',
+                        }
+                      : {
+                          borderColor: cat.borderVar,
+                          backgroundColor: 'var(--surface)',
+                          color: 'var(--text)',
+                        }
+                  }
                 >
-                  {done ? 'Logged ✓' : '+ Log'}
+                  {done ? 'Done ✓' : 'Check in'}
                 </button>
               </div>
             );

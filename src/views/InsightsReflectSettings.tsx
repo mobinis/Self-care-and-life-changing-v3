@@ -14,6 +14,7 @@ import {
   User,
   Wind,
 } from 'lucide-react';
+import { categoryMeta } from '../engines/almanacCalendar';
 import {
   ActivityHeatmap14w,
   LifeWheelRadar,
@@ -85,8 +86,10 @@ export const InsightsView: React.FC<{
             key={t.id}
             type="button"
             onClick={() => setSubTab(t.id)}
-            className={`min-h-[38px] rounded-[calc(var(--radius-ctrl)-3px)] text-xs font-semibold ${
-              subTab === t.id ? 'bg-[var(--primary)] text-[var(--on-primary)]' : 'text-[var(--text-2)]'
+            className={`min-h-[38px] rounded-[calc(var(--radius-ctrl)-3px)] text-xs font-semibold transition-colors ${
+              subTab === t.id
+                ? 'bg-[var(--surface)] text-[var(--text)] shadow-xs'
+                : 'text-[var(--text-2)] hover:text-[var(--text)]'
             }`}
           >
             {t.label}
@@ -125,76 +128,171 @@ export const InsightsView: React.FC<{
         </button>
       </div>
 
-      {subTab === 'radar' && (
-        <section className="cairn-card space-y-3">
-          <div className="flex items-center justify-between">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-2)]">
-              Life Balance Radar ({state.connectedDomains.length} Domains)
-            </h3>
-            <span className="font-mono-num text-xs text-[var(--text-3)]">Avg mood {avgMood}/5</span>
+      {subTab === 'radar' && (() => {
+        const rankedGaps = [...state.connectedDomains]
+          .map((d) => ({ domain: d, gap: d.baseline.targetScore - d.baseline.currentScore }))
+          .sort((a, b) => b.gap - a.gap);
+        const topOpportunities = rankedGaps.slice(0, 3);
+        const strongest = [...state.connectedDomains]
+          .sort((a, b) => b.baseline.currentScore - a.baseline.currentScore)
+          .slice(0, 2);
+
+        return (
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
+            <section className="cairn-card flex flex-col justify-between space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="font-display text-base font-semibold text-[var(--text)]">
+                    Life balance wheel
+                  </h3>
+                  <p className="text-xs text-[var(--text-2)]">
+                    {state.connectedDomains.length} domains · Avg mood {avgMood}/5
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-1 items-center justify-center py-2">
+                <LifeWheelRadar domains={state.connectedDomains} />
+              </div>
+              <div className="flex flex-wrap gap-2 border-t border-[var(--line)] pt-3">
+                <button
+                  type="button"
+                  onClick={() => onNavigate('reflect')}
+                  className="inline-flex min-h-[36px] flex-1 items-center justify-center gap-1.5 rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface-sunken)] px-3 text-xs font-semibold"
+                >
+                  <BookMarked className="h-3.5 w-3.5 text-[var(--ember-text)]" />
+                  Reflect ({state.jr.filter((j) => (j.folder ?? 'active') === 'active').length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onOpenRewardStore?.()}
+                  className="inline-flex min-h-[36px] flex-1 items-center justify-center gap-1.5 rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface-sunken)] px-3 text-xs font-semibold"
+                >
+                  <Coins className="h-3.5 w-3.5 text-[var(--ember-text)]" />
+                  Rewards
+                </button>
+                <button
+                  type="button"
+                  onClick={onOpenBackupHub}
+                  className="inline-flex min-h-[36px] flex-1 items-center justify-center gap-1.5 rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface-sunken)] px-3 text-xs font-semibold"
+                >
+                  <Database className="h-3.5 w-3.5 text-[var(--ember-text)]" />
+                  Backups
+                </button>
+              </div>
+            </section>
+
+            <div className="space-y-4">
+              <section className="cairn-card space-y-3">
+                <div>
+                  <h3 className="font-display text-base font-semibold text-[var(--text)]">
+                    Gentle areas to nurture
+                  </h3>
+                  <p className="text-xs text-[var(--text-2)]">
+                    Widest gaps between where you are and where you’d love to grow.
+                  </p>
+                </div>
+                <div className="space-y-2">
+                  {topOpportunities.map(({ domain, gap }) => {
+                    const pct = Math.max(8, Math.min(100, (domain.baseline.currentScore / Math.max(1, domain.baseline.targetScore)) * 100));
+                    return (
+                      <div
+                        key={domain.id}
+                        className="rounded-xl border border-[var(--line)] bg-[var(--surface-sunken)]/60 p-3 space-y-1.5"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-[var(--text)]">{domain.name}</span>
+                          <span className="font-mono-num text-[11px] font-semibold text-[var(--ember-text)]">
+                            {domain.baseline.currentScore}/{domain.baseline.targetScore}
+                            {gap > 0 ? ` · +${gap} room` : ''}
+                          </span>
+                        </div>
+                        <div className="h-1.5 overflow-hidden rounded-full bg-[var(--line)]">
+                          <div className="h-full rounded-full bg-[var(--ember)]" style={{ width: `${pct}%` }} />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+
+              <section className="cairn-card space-y-2.5">
+                <h3 className="font-display text-sm font-semibold text-[var(--text)]">
+                  Steady strengths
+                </h3>
+                <div className="grid grid-cols-2 gap-2">
+                  {strongest.map((d) => (
+                    <div
+                      key={d.id}
+                      className="rounded-xl border p-3"
+                      style={{
+                        backgroundColor: 'var(--cat-body-soft)',
+                        borderColor: 'var(--cat-body-border)',
+                        color: 'var(--cat-body-ink)',
+                      }}
+                    >
+                      <p className="truncate text-xs font-semibold">{d.name}</p>
+                      <p className="font-mono-num mt-0.5 text-lg font-semibold">
+                        {d.baseline.currentScore}<span className="text-xs opacity-70">/10</span>
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            </div>
           </div>
-          <LifeWheelRadar domains={state.connectedDomains} />
-          <div className="grid grid-cols-3 gap-2">
-            <button
-              type="button"
-              onClick={() => onNavigate('reflect')}
-              className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface-sunken)] text-xs font-semibold"
-            >
-              <BookMarked className="h-3.5 w-3.5 text-[var(--ember-text)]" />
-              Reflect ({state.jr.filter((j) => (j.folder ?? 'active') === 'active').length})
-            </button>
-            <button
-              type="button"
-              onClick={() => onOpenRewardStore?.()}
-              className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface-sunken)] text-xs font-semibold"
-            >
-              <Coins className="h-3.5 w-3.5 text-[var(--ember-text)]" />
-              Quests & Shop
-            </button>
-            <button
-              type="button"
-              onClick={onOpenBackupHub}
-              className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface-sunken)] text-xs font-semibold"
-            >
-              <Database className="h-3.5 w-3.5 text-[var(--ember-text)]" />
-              Backups
-            </button>
-          </div>
-        </section>
-      )}
+        );
+      })()}
 
       {subTab === 'matrix' && (
-        <section className="cairn-card space-y-2.5">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-2)]">
-            14-Week Consistency Matrix
-          </h3>
+        <section className="cairn-card space-y-3">
+          <div>
+            <h3 className="font-display text-base font-semibold text-[var(--text)]">
+              14-week consistency
+            </h3>
+            <p className="text-xs text-[var(--text-2)]">
+              Every tiny check-in leaves a warm stone on the trail.
+            </p>
+          </div>
           <ActivityHeatmap14w events={state.ev} />
         </section>
       )}
 
       {subTab === 'analytics' && (
-        <section className="cairn-card space-y-2.5">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-2)]">
-            Planned vs Actual Execution (14d)
-          </h3>
-          <p className="text-xs text-[var(--text-2)]">
-            {completedCount} of {plannedCount} scheduled blocks completed · Sky Fit: {skyFit}%
-          </p>
-          <div className="space-y-2">
+        <section className="cairn-card space-y-3.5">
+          <div>
+            <h3 className="font-display text-base font-semibold text-[var(--text)]">
+              Planned vs completed (14d)
+            </h3>
+            <p className="text-xs text-[var(--text-2)]">
+              {completedCount} of {plannedCount} scheduled blocks completed · Sky fit {skyFit}%
+            </p>
+          </div>
+          <div className="space-y-3">
             {(['deep-work', 'health', 'learning', 'systems', 'rest'] as const).map((cat) => {
               const catBlocks = blocks14.filter((b) => b.category === cat);
               const catDone = catBlocks.filter((b) => b.completed).length;
               const pct = catBlocks.length === 0 ? 0 : Math.round((catDone / catBlocks.length) * 100);
+              const meta = categoryMeta(cat);
               return (
-                <div key={cat} className="space-y-1">
+                <div key={cat} className="space-y-1.5">
                   <div className="flex justify-between text-xs">
-                    <span className="capitalize text-[var(--text)]">{cat}</span>
+                    <span className="flex items-center gap-2 font-medium text-[var(--text)]">
+                      <span
+                        className="h-2.5 w-2.5 rounded-[3px]"
+                        style={{ backgroundColor: meta.colorVar }}
+                        aria-hidden="true"
+                      />
+                      {meta.shortLabel}
+                    </span>
                     <span className="font-mono-num text-[var(--text-2)]">
                       {catDone}/{catBlocks.length} ({pct}%)
                     </span>
                   </div>
-                  <div className="h-1.5 overflow-hidden rounded-full bg-[var(--surface-sunken)]">
-                    <div className="h-full bg-[var(--ember)]" style={{ width: `${pct}%` }} />
+                  <div className="h-2 overflow-hidden rounded-full bg-[var(--surface-sunken)]">
+                    <div
+                      className="h-full rounded-full transition-[width] duration-300"
+                      style={{ width: `${pct}%`, backgroundColor: meta.colorVar }}
+                    />
                   </div>
                 </div>
               );
@@ -251,9 +349,40 @@ export const ReflectView: React.FC<{
   const [thoughtAuto, setThoughtAuto] = useState('');
   const [thoughtBalanced, setThoughtBalanced] = useState('');
   const [folderFilter, setFolderFilter] = useState<'active' | 'archived' | 'trash'>('active');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const PROMPTS: Record<JournalEntry['type'], string[]> = {
+    daily_reflection: [
+      'What felt unexpectedly calm or effortless today?',
+      'What is one small win I want to remember this week?',
+    ],
+    cbt_reframe: [
+      'What would I gently say to a close friend holding this thought?',
+    ],
+    stoic_evening: [
+      'Where did I keep my steadiness? What can I handle more lightly tomorrow?',
+      'What remained outside my control today that I can set down tonight?',
+    ],
+    gratitude: [
+      'Name one ordinary moment, place, or person that warmed today.',
+      'What comfort or ability did I rely on today without noticing?',
+    ],
+  };
+
+  const MOOD_LABELS: Record<number, string> = {
+    1: 'Heavy',
+    2: 'Low',
+    3: 'Steady',
+    4: 'Warm',
+    5: 'Bright',
+  };
 
   const combinedText = entryType === 'cbt_reframe' ? thoughtAuto : text;
   const distortions = useMemo(() => detectCognitiveDistortions(combinedText), [combinedText]);
+  const wordCount = useMemo(
+    () => (combinedText.trim() ? combinedText.trim().split(/\s+/).length : 0),
+    [combinedText]
+  );
 
   const submit = () => {
     const content =
@@ -276,42 +405,58 @@ export const ReflectView: React.FC<{
     setThoughtBalanced('');
   };
 
-  const visibleEntries = useMemo(
-    () => state.jr.filter((e) => (e.folder ?? 'active') === folderFilter),
-    [state.jr, folderFilter]
-  );
+  const visibleEntries = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return state.jr.filter((e) => {
+      if ((e.folder ?? 'active') !== folderFilter) return false;
+      if (!q) return true;
+      return `${e.t} ${e.emotionLabels?.join(' ') ?? ''} ${e.type}`.toLowerCase().includes(q);
+    });
+  }, [state.jr, folderFilter, searchQuery]);
+
+  const activePrompts = PROMPTS[entryType] ?? [];
 
   return (
-    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-      <section className="cairn-card space-y-3">
-        <div className="flex items-center justify-between">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-2)]">
-            New Reflection Entry
-          </h3>
+    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)]">
+      <section className="cairn-card space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h2 className="font-display text-xl font-semibold text-[var(--text)]">
+              Quiet writing desk
+            </h2>
+            <p className="text-xs text-[var(--text-2)]">
+              {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })} · Private & offline
+            </p>
+          </div>
           <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={onOpenBreathPacer}
-              className="rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2.5 py-1 text-[11px] font-semibold"
+              className="rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--text-2)] hover:text-[var(--text)]"
             >
-              Breath Reset
+              Breath reset
             </button>
             <button
               type="button"
               onClick={() => onNavigate('urge')}
-              className="rounded-[var(--radius-ctrl)] bg-[var(--ember-soft)] px-2.5 py-1 text-[11px] font-semibold text-[var(--ember-text)]"
+              className="rounded-[var(--radius-ctrl)] border px-2.5 py-1.5 text-[11px] font-semibold"
+              style={{
+                backgroundColor: 'var(--cat-work-soft)',
+                borderColor: 'var(--cat-work-border)',
+                color: 'var(--cat-work-ink)',
+              }}
             >
-              Urge Surf
+              Urge surf
             </button>
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-1.5">
+        <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
           {(
             [
-              { id: 'daily_reflection', label: 'Daily Reflection' },
-              { id: 'cbt_reframe', label: 'Thought Reframe' },
-              { id: 'stoic_evening', label: 'Evening Exam' },
+              { id: 'daily_reflection', label: 'Daily note' },
+              { id: 'cbt_reframe', label: 'Reframe' },
+              { id: 'stoic_evening', label: 'Evening exam' },
               { id: 'gratitude', label: 'Gratitude' },
             ] as const
           ).map((t) => (
@@ -319,10 +464,10 @@ export const ReflectView: React.FC<{
               key={t.id}
               type="button"
               onClick={() => setEntryType(t.id)}
-              className={`min-h-[36px] rounded-[var(--radius-ctrl)] border text-xs font-semibold ${
+              className={`min-h-[36px] rounded-[var(--radius-ctrl)] border px-2 text-xs font-semibold transition-colors ${
                 entryType === t.id
-                  ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--on-primary)]'
-                  : 'border-[var(--line)] bg-[var(--surface-sunken)] text-[var(--text-2)]'
+                  ? 'border-[var(--ember)] bg-[var(--ember-soft)] text-[var(--ember-text)]'
+                  : 'border-[var(--line)] bg-[var(--surface-sunken)] text-[var(--text-2)] hover:text-[var(--text)]'
               }`}
             >
               {t.label}
@@ -330,18 +475,37 @@ export const ReflectView: React.FC<{
           ))}
         </div>
 
-        <div className="flex items-center justify-between rounded-[var(--radius-ctrl)] bg-[var(--surface-sunken)] px-3 py-2 text-xs">
-          <span className="font-semibold text-[var(--text-2)]">Mood (1–5)</span>
+        {/* Clickable Prompt Spark */}
+        {activePrompts.length > 0 && entryType !== 'cbt_reframe' && (
+          <div className="flex flex-wrap gap-1.5">
+            {activePrompts.map((p) => (
+              <button
+                key={p}
+                type="button"
+                onClick={() => setText((prev) => (prev.trim() ? `${prev}\n\n${p}\n` : `${p}\n`))}
+                className="rounded-lg border border-dashed border-[var(--line-strong)] bg-[var(--surface-sunken)]/50 px-2.5 py-1.5 text-left text-[11px] text-[var(--text-2)] transition-colors hover:border-[var(--ember)] hover:text-[var(--text)]"
+              >
+                “{p}”
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--surface-sunken)]/75 px-3 py-2.5 text-xs">
+          <span className="font-medium text-[var(--text-2)]">
+            Mood: <strong className="text-[var(--text)]">{MOOD_LABELS[mood]}</strong>
+          </span>
           <div className="flex gap-1.5">
             {[1, 2, 3, 4, 5].map((m) => (
               <button
                 key={m}
                 type="button"
                 onClick={() => setMood(m)}
-                className={`h-7 w-7 rounded-md font-mono-num text-xs font-bold ${
+                aria-label={`Mood ${m} - ${MOOD_LABELS[m]}`}
+                className={`h-8 w-8 rounded-lg font-mono-num text-xs font-semibold transition-colors ${
                   mood === m
-                    ? 'bg-[var(--ember)] text-[var(--on-ember)]'
-                    : 'border border-[var(--line)] bg-[var(--surface)]'
+                    ? 'bg-[var(--ember)] text-[var(--on-ember)] shadow-xs'
+                    : 'border border-[var(--line)] bg-[var(--surface)] text-[var(--text-2)] hover:text-[var(--text)]'
                 }`}
               >
                 {m}
@@ -352,17 +516,17 @@ export const ReflectView: React.FC<{
 
         {/* Affect Labeling Strip */}
         <div className="space-y-1.5">
-          <span className="text-[11px] font-semibold text-[var(--text-2)]">Name the Emotion</span>
+          <span className="text-[11px] font-medium text-[var(--text-2)]">Name the feeling</span>
           <div className="flex flex-wrap gap-1.5">
             {LIEBERMAN_AFFECT_EMOTIONS.map((emo) => (
               <button
                 key={emo}
                 type="button"
                 onClick={() => setEmotion(emo)}
-                className={`rounded-[var(--radius-ctrl)] border px-2.5 py-1 text-[11px] font-semibold ${
+                className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium transition-colors ${
                   emotion === emo
-                    ? 'border-[var(--ember)] bg-[var(--ember-soft)] text-[var(--ember-text)]'
-                    : 'border-[var(--line)] bg-[var(--surface-sunken)] text-[var(--text-2)]'
+                    ? 'border-[var(--cat-learn-border)] bg-[var(--cat-learn-soft)] text-[var(--cat-learn-ink)]'
+                    : 'border-[var(--line)] bg-[var(--surface-sunken)] text-[var(--text-2)] hover:text-[var(--text)]'
                 }`}
               >
                 {emo}
@@ -378,31 +542,38 @@ export const ReflectView: React.FC<{
               value={thoughtAuto}
               onChange={(e) => setThoughtAuto(e.target.value)}
               placeholder="Unhelpful thought (e.g., I always fail whenever...)..."
-              className="min-h-[40px] w-full rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-3 text-xs"
+              className="min-h-[42px] w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface-sunken)]/55 px-3 text-xs"
             />
             <input
               type="text"
               value={thoughtBalanced}
               onChange={(e) => setThoughtBalanced(e.target.value)}
               placeholder="Evidence-based balanced perspective..."
-              className="min-h-[40px] w-full rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-3 text-xs"
+              className="min-h-[42px] w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface-sunken)]/55 px-3 text-xs"
             />
           </div>
         ) : (
-          <textarea
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            rows={4}
-            placeholder="Write clearly without filter..."
-            className="w-full rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] p-2.5 text-xs"
-          />
+          <div className="space-y-1">
+            <textarea
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              rows={5}
+              placeholder="Write softly and honestly..."
+              className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface-sunken)]/55 p-3.5 text-sm leading-relaxed text-[var(--text)] placeholder:text-[var(--text-3)]"
+            />
+            <div className="flex justify-end">
+              <span className="font-mono-num text-[11px] text-[var(--text-3)]">
+                {wordCount} {wordCount === 1 ? 'word' : 'words'}
+              </span>
+            </div>
+          </div>
         )}
 
         {/* Live Beck 8 Cognitive Distortion Check */}
         {distortions.length > 0 && (
-          <div className="cairn-sunken space-y-1.5 border-[var(--warn)]/40 p-2.5 text-xs">
-            <p className="flex items-center gap-1 font-semibold text-[var(--warn)]">
-              <Sparkles className="h-3.5 w-3.5" /> Thought Trap Check
+          <div className="cairn-sunken space-y-1.5 border-[var(--warn)]/40 p-3 text-xs">
+            <p className="flex items-center gap-1.5 font-semibold text-[var(--warn)]">
+              <Sparkles className="h-3.5 w-3.5" /> Gentle thought check
             </p>
             {distortions.map((d) => (
               <div key={d.id} className="space-y-0.5 text-[11px]">
@@ -418,21 +589,21 @@ export const ReflectView: React.FC<{
         <button
           type="button"
           onClick={submit}
-          className="min-h-[42px] w-full rounded-[var(--radius-ctrl)] bg-[var(--ember)] text-xs font-semibold text-[var(--on-ember)]"
+          className="min-h-[44px] w-full rounded-[var(--radius-ctrl)] bg-[var(--ember)] text-xs font-semibold text-[var(--on-ember)] shadow-xs transition-opacity hover:opacity-95"
         >
-          Save Entry (+15 XP)
+          Save reflection (+15 XP)
         </button>
       </section>
 
-      <section className="space-y-2.5">
+      <section className="space-y-3">
         <div className="grid grid-cols-3 gap-1 rounded-[var(--radius-ctrl)] bg-[var(--surface-sunken)] p-1">
           {(['active', 'archived', 'trash'] as const).map((f) => (
             <button
               key={f}
               type="button"
               onClick={() => setFolderFilter(f)}
-              className={`min-h-[34px] rounded-[calc(var(--radius-ctrl)-3px)] text-xs font-semibold capitalize ${
-                folderFilter === f ? 'bg-[var(--primary)] text-[var(--on-primary)]' : 'text-[var(--text-2)]'
+              className={`min-h-[34px] rounded-[calc(var(--radius-ctrl)-3px)] text-xs font-semibold capitalize transition-colors ${
+                folderFilter === f ? 'bg-[var(--surface)] text-[var(--text)] shadow-xs' : 'text-[var(--text-2)]'
               }`}
             >
               {f} ({state.jr.filter((e) => (e.folder ?? 'active') === f).length})
@@ -440,26 +611,56 @@ export const ReflectView: React.FC<{
           ))}
         </div>
 
+        <input
+          type="search"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          placeholder="Search past reflections or emotions..."
+          className="min-h-[38px] w-full rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface)] px-3 text-xs"
+        />
+
         {visibleEntries.length === 0 ? (
-          <div className="cairn-card text-center text-xs text-[var(--text-2)]">
-            No entries in {folderFilter}.
+          <div className="cairn-card py-10 text-center">
+            <p className="font-display text-sm font-semibold text-[var(--text)]">
+              Quiet page waiting
+            </p>
+            <p className="mt-1 text-xs text-[var(--text-2)]">
+              {searchQuery ? 'No entries match your search.' : `No reflections in ${folderFilter} yet.`}
+            </p>
           </div>
         ) : (
           visibleEntries.map((entry) => (
-            <article key={entry.id} className="cairn-card space-y-1.5">
-              <div className="flex items-center justify-between gap-2 text-[11px] font-mono-num text-[var(--text-3)]">
-                <span>
-                  {entry.d} · {entry.type.replace('_', ' ')}
-                  {entry.emotionLabels?.[0] ? ` · ${entry.emotionLabels[0]}` : ''}
-                </span>
+            <article key={entry.id} className="cairn-card cairn-card-interactive space-y-2">
+              <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--text-2)]">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="font-mono-num font-medium">{entry.d}</span>
+                  <span aria-hidden="true">·</span>
+                  <span className="capitalize">{entry.type.replace('_', ' ')}</span>
+                  {entry.emotionLabels?.[0] && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span
+                        className="rounded px-1.5 py-0.5 text-[10px] font-semibold"
+                        style={{
+                          backgroundColor: 'var(--cat-learn-soft)',
+                          color: 'var(--cat-learn-ink)',
+                        }}
+                      >
+                        {entry.emotionLabels[0]}
+                      </span>
+                    </>
+                  )}
+                </div>
                 <div className="flex items-center gap-1.5">
-                  <span>Mood {entry.m}/5</span>
+                  <span className="font-mono-num text-[11px] font-medium">
+                    {MOOD_LABELS[entry.m] ?? `${entry.m}/5`}
+                  </span>
                   {folderFilter !== 'archived' && (
                     <button
                       type="button"
                       onClick={() => updateJournalEntryFolder(entry.id, 'archived')}
                       aria-label="Archive entry"
-                      className="text-[var(--text-3)] hover:text-[var(--text)]"
+                      className="p-1 text-[var(--text-3)] hover:text-[var(--text)]"
                     >
                       <Archive className="h-3.5 w-3.5" />
                     </button>
@@ -469,7 +670,7 @@ export const ReflectView: React.FC<{
                       type="button"
                       onClick={() => updateJournalEntryFolder(entry.id, 'trash')}
                       aria-label="Move entry to trash"
-                      className="text-[var(--text-3)] hover:text-[var(--danger)]"
+                      className="p-1 text-[var(--text-3)] hover:text-[var(--danger)]"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -484,7 +685,7 @@ export const ReflectView: React.FC<{
                   )}
                 </div>
               </div>
-              <p className="text-xs leading-relaxed text-[var(--text)]">{entry.t}</p>
+              <p className="whitespace-pre-wrap text-sm leading-relaxed text-[var(--text)]">{entry.t}</p>
             </article>
           ))
         )}

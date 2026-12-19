@@ -8,6 +8,7 @@ import {
   ChevronLeft,
   Clock,
   Coins,
+  Compass,
   Lock,
   Moon,
   MoreHorizontal,
@@ -20,12 +21,14 @@ import {
   Wind,
   X,
 } from 'lucide-react';
+import { CairnLogoMark } from './components/BrandMark';
 import {
   BackupHubModal,
   BreathPacerModal,
   OfflineAssistantModal,
   SpeedDialAndCaptureModal,
 } from './components/NativeModals';
+import { RealLifeToolkitModal, type ToolkitTabId } from './components/RealLifeToolkit';
 import { EcosystemFeedModal, RewardStoreModal } from './components/RewardAndFeedModals';
 import { AppProvider, useAppStore } from './store/AppStore';
 import type {
@@ -108,6 +111,14 @@ const SanctuaryShell: React.FC = () => {
   const [backupOpen, setBackupOpen] = useState(false);
   const [rewardOpen, setRewardOpen] = useState(false);
   const [feedOpen, setFeedOpen] = useState(false);
+  const [toolkitOpen, setToolkitOpen] = useState(false);
+  const [toolkitTab, setToolkitTab] = useState<ToolkitTabId>('dump');
+
+  const openToolkit = (nextTab: ToolkitTabId = 'dump') => {
+    setToolkitTab(nextTab);
+    setToolkitOpen(true);
+    setMoreOpen(false);
+  };
 
   const navigateTo = (
     nextRoute: SanctuaryRouteId,
@@ -160,8 +171,9 @@ const SanctuaryShell: React.FC = () => {
             <button
               type="button"
               onClick={() => navigateTo('today')}
-              className="font-display whitespace-nowrap text-lg font-semibold tracking-tight text-[var(--text)]"
+              className="flex items-center gap-2 whitespace-nowrap font-display text-lg font-semibold tracking-tight text-[var(--text)]"
             >
+              <CairnLogoMark className="h-6 w-6" />
               {route === 'today' ? 'Cairn' : <span className="hidden md:inline">Cairn</span>}
               {route !== 'today' && <span className="md:hidden">{screenMeta.title}</span>}
             </button>
@@ -284,6 +296,12 @@ const SanctuaryShell: React.FC = () => {
                     onClick: () => navigateTo('reminders'),
                   },
                   {
+                    icon: Compass,
+                    title: 'Life Toolkit',
+                    sub: 'Brain dump, 2×2 sort, resets & decisions',
+                    onClick: () => openToolkit('dump'),
+                  },
+                  {
                     icon: Activity,
                     title: 'Ecosystem Ripple Feed',
                     sub: 'Recent cross-hub cascades & undo',
@@ -367,6 +385,7 @@ const SanctuaryShell: React.FC = () => {
             onNavigate={(r, h, m) => navigateTo(r, h, m)}
             onOpenBreathPacer={() => setBreathOpen(true)}
             onOpenRewardStore={() => setRewardOpen(true)}
+            onOpenToolkit={openToolkit}
           />
         )}
         {route === 'timeblocking' && (
@@ -489,6 +508,12 @@ const SanctuaryShell: React.FC = () => {
       <BackupHubModal open={backupOpen} onClose={() => setBackupOpen(false)} />
       <RewardStoreModal open={rewardOpen} onClose={() => setRewardOpen(false)} />
       <EcosystemFeedModal open={feedOpen} onClose={() => setFeedOpen(false)} />
+      <RealLifeToolkitModal
+        open={toolkitOpen}
+        initialTab={toolkitTab}
+        onClose={() => setToolkitOpen(false)}
+        onJumpToTimeline={() => navigateTo('timeblocking', undefined, 'today')}
+      />
     </div>
   );
 };
