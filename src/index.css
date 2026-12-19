@@ -56,18 +56,24 @@
   --cat-rest-soft: #f3f1ec;
   --cat-rest-border: #dad5cb;
   --cat-rest-ink: #3b3832;
+  --cat-joy: #b8841e;
+  --cat-joy-soft: #fef6dc;
+  --cat-joy-border: #efd996;
+  --cat-joy-ink: #5c4008;
 
   --font-display: 'Fraunces', Georgia, serif;
   --font-body: 'Plus Jakarta Sans', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
 
-  --radius-card: 16px;
-  --radius-ctrl: 11px;
-  --pad-card: 20px;
-  --gap-list: 14px;
+  /* Exact Native ThemePresets.kt Corner Radii */
+  --radius-card: 12px;
+  --radius-ctrl: 10px;
+  --radius-small: 8px;
+  --pad-card: 16px;
+  --gap-list: 12px;
 
-  --shadow-soft: 0 1px 2px rgba(28, 22, 17, 0.04), 0 4px 14px rgba(28, 22, 17, 0.035);
-  --shadow-lift: 0 4px 12px rgba(28, 22, 17, 0.07), 0 14px 32px rgba(28, 22, 17, 0.06);
+  --shadow-soft: none;
+  --shadow-lift: 0 2px 10px rgba(17, 17, 17, 0.05);
 }
 
 .dark {
@@ -125,9 +131,13 @@
   --cat-rest-soft: #201f1c;
   --cat-rest-border: #403d37;
   --cat-rest-ink: #e5e1d8;
+  --cat-joy: #e8b84a;
+  --cat-joy-soft: #2a2210;
+  --cat-joy-border: #5a461e;
+  --cat-joy-ink: #fbe6aa;
 
-  --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.35), 0 6px 18px rgba(0, 0, 0, 0.22);
-  --shadow-lift: 0 8px 24px rgba(0, 0, 0, 0.45);
+  --shadow-soft: none;
+  --shadow-lift: 0 4px 16px rgba(0, 0, 0, 0.35);
 }
 
 /* Editorial Paper Preset */
@@ -159,76 +169,76 @@
   --font-display: 'Fraunces', Georgia, serif;
 }
 
-/* Nordic Slate Preset */
+/* Nordic Slate Preset — Exact Native Color.kt */
 :root[data-theme="nordic_slate"] {
-  --bg: #f4f6f8;
+  --bg: #f3f5f8;
   --surface: #ffffff;
-  --surface-sunken: #e9eef3;
-  --line: #dbe2ea;
-  --line-strong: #bcc7d4;
-  --text: #0f172a;
+  --surface-sunken: #e9edf2;
+  --line: #d6dce4;
+  --line-strong: #bdc6d2;
+  --text: #101824;
   --text-2: #475569;
-  --text-3: #4e5d73;
-  --primary: #0f172a;
+  --text-3: #526072;
+  --primary: #101824;
   --on-primary: #ffffff;
   --ember: #2563eb;
   --on-ember: #ffffff;
   --ember-text: #1d4ed8;
-  --ember-soft: #dbeafe;
+  --ember-soft: #e8effd;
   --font-display: 'Plus Jakarta Sans', system-ui, sans-serif;
 }
 .dark[data-theme="nordic_slate"] {
-  --bg: #0b111a;
-  --surface: #111927;
-  --surface-raised: #182336;
-  --surface-sunken: #0d1420;
-  --line: #223047;
-  --line-strong: #324461;
-  --text: #f1f5f9;
+  --bg: #0b0f17;
+  --surface: #131924;
+  --surface-raised: #1c2433;
+  --surface-sunken: #0f141d;
+  --line: #232c3d;
+  --line-strong: #334155;
+  --text: #eef2f6;
   --text-2: #94a3b8;
-  --text-3: #8ea0b8;
-  --primary: #f1f5f9;
-  --on-primary: #0f172a;
+  --text-3: #8a9ab0;
+  --primary: #eef2f6;
+  --on-primary: #0b0f17;
   --ember: #60a5fa;
-  --on-ember: #0b111a;
+  --on-ember: #0b0f17;
   --ember-text: #93c5fd;
-  --ember-soft: #172540;
+  --ember-soft: #172338;
 }
 
-/* Solaris Warmth Preset */
+/* Solaris Warmth Preset — Exact Native Color.kt */
 :root[data-theme="solaris_warmth"] {
-  --bg: #fbf7f0;
-  --surface: #fffdf9;
-  --surface-sunken: #f3ece0;
-  --line: #e7dccb;
-  --line-strong: #d3c2a9;
-  --text: #1c1611;
-  --text-2: #625546;
-  --text-3: #665849;
-  --primary: #1c1611;
-  --on-primary: #fffdf9;
-  --ember: #c26b12;
+  --bg: #fdf8f2;
+  --surface: #ffffff;
+  --surface-sunken: #f6ece0;
+  --line: #eadbc8;
+  --line-strong: #d7c2a8;
+  --text: #1c140c;
+  --text-2: #6b5946;
+  --text-3: #6e5c4a;
+  --primary: #1c140c;
+  --on-primary: #ffffff;
+  --ember: #d97706;
   --on-ember: #ffffff;
-  --ember-text: #9a520b;
-  --ember-soft: #fae8d1;
+  --ember-text: #b45309;
+  --ember-soft: #fef3c7;
   --font-display: 'Fraunces', Georgia, serif;
 }
 .dark[data-theme="solaris_warmth"] {
-  --bg: #120f0c;
-  --surface: #1b1713;
-  --surface-raised: #241e18;
-  --surface-sunken: #15110d;
-  --line: #2e261f;
-  --line-strong: #45382d;
-  --text: #f5efe6;
-  --text-2: #b3a594;
-  --text-3: #a69685;
-  --primary: #f5efe6;
-  --on-primary: #120f0c;
+  --bg: #120e0a;
+  --surface: #1c1610;
+  --surface-raised: #261e16;
+  --surface-sunken: #16110c;
+  --line: #2e241b;
+  --line-strong: #433629;
+  --text: #f6efe6;
+  --text-2: #ae9c88;
+  --text-3: #9e8d7a;
+  --primary: #f6efe6;
+  --on-primary: #120e0a;
   --ember: #f59e0b;
-  --on-ember: #120f0c;
+  --on-ember: #120e0a;
   --ember-text: #fbbf24;
-  --ember-soft: #2e210e;
+  --ember-soft: #2d2010;
   --font-display: 'Fraunces', Georgia, serif;
 }
 
@@ -289,7 +299,6 @@ body {
 
 .font-display {
   font-family: var(--font-display);
-  text-wrap: balance;
 }
 
 .font-mono-num {

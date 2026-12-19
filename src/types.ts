@@ -14,6 +14,7 @@ export type SanctuaryRouteId =
   | 'insights'
   | 'reflect'
   | 'urge'
+  | 'ai_hub'
   | 'settings'
   | 'reminders'
   | 'plugins'

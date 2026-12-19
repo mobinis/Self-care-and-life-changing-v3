@@ -832,164 +832,7 @@ fun TimeBlockingScreen(
     }
 }
 
-@Composable
-private fun GoogleCalendarGridCompose(
-    tasks: List<TimeBlockTask>,
-    selectedDate: String,
-    isToday: Boolean,
-    currentMinutes: Int,
-    startHour: Int = 6,
-    endHour: Int = 23,
-    categoryMap: Map<String, CategoryTag>,
-    onSelectTask: (TimeBlockTask) -> Unit,
-    onEditTask: (TimeBlockTask) -> Unit,
-    onQuickCreateAtTime: (String) -> Unit,
-    onStartFocus: (TimeBlockTask) -> Unit
-) {
-    val style = LocalSanctuaryStyle.current
-    val hourHeight = 62.dp
-    val totalHeight = hourHeight * (endHour - startHour + 1)
-    val density = LocalDensity.current
-    val layoutBlocks = remember(tasks, selectedDate, startHour) {
-        TimeBlockingEngine.computeGoogleCalendarGridBlocks(tasks, selectedDate, startHour)
-    }
 
-    CairnCard(contentPadding = PaddingValues(12.dp)) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("FULL-DAY SCHEDULE", style = CairnSectionKicker, color = style.text2)
-            Text("${layoutBlocks.size} blocks · Tap slot to add", style = MaterialTheme.typography.labelSmall, color = style.text2)
-        }
-
-        Row(modifier = Modifier.fillMaxWidth().height(totalHeight)) {
-            Column(modifier = Modifier.width(46.dp)) {
-                for (h in startHour..endHour) {
-                    val lbl = when {
-                        h == 0 -> "12a"
-                        h < 12 -> "${h}a"
-                        h == 12 -> "12p"
-                        else -> "${h - 12}p"
-                    }
-                    Box(modifier = Modifier.height(hourHeight).fillMaxWidth(), contentAlignment = Alignment.TopEnd) {
-                        Text(lbl, fontSize = 10.sp, fontFamily = CairnMonoFamily, color = style.text2, modifier = Modifier.padding(end = 6.dp, top = 2.dp))
-                    }
-                }
-            }
-
-            BoxWithConstraints(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(totalHeight)
-                    .clip(RoundedCornerShape(style.controlCorner))
-                    .background(style.surfaceSunken)
-                    .pointerInput(selectedDate) {
-                        detectTapGestures { offset ->
-                            val hourPx = with(density) { hourHeight.toPx() }
-                            val clickedTotalMins = startHour * 60 + ((offset.y / hourPx) * 60f).roundToInt()
-                            val rounded15 = ((clickedTotalMins / 15) * 15).coerceIn(startHour * 60, endHour * 60)
-                            onQuickCreateAtTime(DateTimeUtils.formatMinutesToTime(rounded15))
-                        }
-                    }
-            ) {
-                val canvasW = maxWidth
-                for (h in startHour..endHour) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .offset(y = hourHeight * (h - startHour))
-                            .height(1.dp)
-                            .background(style.line)
-                    )
-                }
-
-                layoutBlocks.forEach { lb ->
-                    val blockColor = parseHexColorOrNull(categoryMap[lb.task.category]?.hexColor)
-                        ?: style.primary
-                    val blockX = canvasW * lb.leftFraction
-                    val blockW = canvasW * lb.widthFraction
-                    val blockY = hourHeight * lb.topFractionHours
-                    val blockH = (hourHeight * lb.durationHours).coerceAtLeast(32.dp)
-                    val isDone = lb.task.completed || lb.task.outcome == "completed"
-
-                    Surface(
-                        modifier = Modifier
-                            .offset(x = blockX + 2.dp, y = blockY + 1.dp)
-                            .width((blockW - 4.dp).coerceAtLeast(36.dp))
-                            .height((blockH - 2.dp).coerceAtLeast(30.dp))
-                            .clickable { onSelectTask(lb.task) },
-                        shape = RoundedCornerShape(style.smallCorner),
-                        color = if (isDone) blockColor.copy(alpha = 0.22f) else blockColor.copy(alpha = 0.88f),
-                        border = BorderStroke(1.dp, blockColor),
-                        tonalElevation = 0.dp
-                    ) {
-                        val blockInkColor = if (isDone) {
-                            style.text
-                        } else if (blockColor.luminance() > 0.45f) {
-                            CairnInkLight
-                        } else {
-                            CairnPaperDarkInk
-                        }
-                        val blockActionMinSize = if (blockH >= 48.dp) 48.dp else 32.dp
-                        Row(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(horizontal = 6.dp, vertical = 3.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "${lb.task.scheduledTime} ${lb.task.title}",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = blockInkColor,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    textDecoration = if (isDone) TextDecoration.LineThrough else TextDecoration.None
-                                )
-                                if (blockH >= 46.dp) {
-                                    Text(
-                                        text = "${lb.task.estimatedDurationMinutes}m ${if (lb.task.hardAlarmEnabled == true) "· Hard Cue" else ""}",
-                                        fontSize = 9.sp,
-                                        color = if (isDone) style.text2 else blockInkColor.copy(alpha = 0.88f)
-                                    )
-                                }
-                            }
-                            Row {
-                                IconButton(
-                                    onClick = { onEditTask(lb.task) },
-                                    modifier = Modifier.sizeIn(minWidth = blockActionMinSize, minHeight = blockActionMinSize)
-                                ) {
-                                    Icon(CairnIcons.Edit3, contentDescription = "Edit block ${lb.task.title}", tint = blockInkColor, modifier = Modifier.size(14.dp))
-                                }
-                                IconButton(
-                                    onClick = { onStartFocus(lb.task) },
-                                    modifier = Modifier.sizeIn(minWidth = blockActionMinSize, minHeight = blockActionMinSize)
-                                ) {
-                                    Icon(CairnIcons.Play, contentDescription = "Start focus on ${lb.task.title}", tint = blockInkColor, modifier = Modifier.size(14.dp))
-                                }
-                            }
-                        }
-                    }
-                }
-
-                if (isToday && currentMinutes in (startHour * 60)..((endHour + 1) * 60)) {
-                    val nowY = hourHeight * ((currentMinutes - startHour * 60) / 60f)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .offset(y = nowY),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Surface(color = style.ember, shape = RoundedCornerShape(4.dp), tonalElevation = 0.dp) {
-                            Text("NOW", fontSize = 8.sp, fontWeight = FontWeight.SemiBold, color = style.onEmber, modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp))
-                        }
-                        Box(modifier = Modifier.weight(1f).height(2.dp).background(style.ember))
-                    }
-                }
-            }
-        }
-    }
-}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -1136,7 +979,7 @@ private fun CalendarSubViewSection(
                             Column(modifier = Modifier.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(day.dayName, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = style.text)
                                 Text("${day.totalHours}h", fontSize = 11.sp, fontFamily = CairnMonoFamily, fontWeight = FontWeight.SemiBold, color = style.text)
-                                Text("${day.completedCount}/${day.taskCount}", fontSize = 9.sp, fontFamily = CairnMonoFamily, color = style.text2)
+                                Text("${day.completedCount}/${day.taskCount}", fontSize = 10.sp, fontFamily = CairnMonoFamily, color = style.text2)
                             }
                         }
                     }
@@ -1168,7 +1011,7 @@ private fun CalendarSubViewSection(
                                     )
                                     Text(
                                         if (count > 0) "${count}b" else "·",
-                                        fontSize = 9.sp,
+                                        fontSize = 10.sp,
                                         color = if (dIso == selectedDate) MaterialTheme.colorScheme.onPrimary else style.emberText
                                     )
                                 }

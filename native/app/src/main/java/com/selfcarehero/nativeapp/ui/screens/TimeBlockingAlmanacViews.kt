@@ -97,6 +97,7 @@ import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
 import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
 import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
 import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
+import com.selfcarehero.nativeapp.ui.components.Square24HourDayGrid
 import com.selfcarehero.nativeapp.ui.components.categoryIconVector
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
@@ -159,6 +160,7 @@ private val COZY_FILTER_KEYS = listOf(
     "learning" to "Learn",
     "systems" to "Systems",
     "relationships" to "Care",
+    "joy" to "Joy",
     "rest" to "Rest"
 )
 
@@ -701,7 +703,7 @@ fun AlmanacTodayTabContent(
                     )
                     Text(
                         text = if (viewMode == "cozy") {
-                            "${filteredDayBlocks.size} blocks · Long-press a block to drag"
+                            "${filteredDayBlocks.size} blocks · 24h color grid · Tap any square"
                         } else {
                             "${filteredDayBlocks.size} blocks · Compact list"
                         },
@@ -716,14 +718,18 @@ fun AlmanacTodayTabContent(
                         .padding(3.dp),
                     horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    listOf("cozy" to "Cozy", "list" to "List").forEach { (id, label) ->
+                    listOf("cozy" to "Blocks", "list" to "List").forEach { (id, label) ->
                         val active = viewMode == id
                         Box(
                             modifier = Modifier
-                                .heightIn(min = 36.dp)
+                                .heightIn(min = 40.dp)
                                 .clip(RoundedCornerShape(style.smallCorner))
                                 .background(if (active) style.surface else Color.Transparent)
-                                .clickable { viewMode = id }
+                                .clickable(role = Role.Tab) { viewMode = id }
+                                .semantics {
+                                    role = Role.Tab
+                                    selected = active
+                                }
                                 .padding(horizontal = 12.dp, vertical = 6.dp),
                             contentAlignment = Alignment.Center
                         ) {
@@ -757,7 +763,7 @@ fun AlmanacTodayTabContent(
                             if (active) style.primary else (filterPal?.border ?: style.line)
                         ),
                         modifier = Modifier
-                            .heightIn(min = 38.dp)
+                            .heightIn(min = 42.dp)
                             .clickable { canvasFilter = key }
                     ) {
                         Row(
@@ -804,9 +810,9 @@ fun AlmanacTodayTabContent(
                             fontWeight = FontWeight.SemiBold,
                             color = style.emberText,
                             modifier = Modifier
-                                .heightIn(min = 32.dp)
+                                .heightIn(min = 44.dp)
                                 .clickable(onClick = onOpenInboxTab)
-                                .padding(horizontal = 4.dp, vertical = 4.dp)
+                                .padding(horizontal = 8.dp, vertical = 10.dp)
                         )
                     }
                     Row(
@@ -972,16 +978,12 @@ fun AlmanacTodayTabContent(
             }
 
             if (viewMode == "cozy") {
-                CozyDayBlockCanvas(
+                Square24HourDayGrid(
                     selectedDate = selectedDate,
-                    today = today,
+                    isToday = selectedDate == today,
                     nowMinutes = nowMinutes,
-                    settings = settings,
-                    circadianConfig = circadianConfig,
                     laidOutBlocks = laidOutBlocks,
                     activeTimerBlockId = activeTimer?.linkedBlockId,
-                    expandedId = expandedId,
-                    onToggleExpand = { id -> expandedId = if (expandedId == id) null else id },
                     onToggleComplete = { id, wasCompleted ->
                         haptic.performIfEnabled(style.hapticsEnabled, HapticFeedbackType.LongPress)
                         if (!wasCompleted) {
@@ -994,13 +996,10 @@ fun AlmanacTodayTabContent(
                         playGentleCue(style.soundEnabled, isComplete = false)
                         onStartTimer(blk)
                     },
+                    onEditBlock = { blk -> onEditBlock(blk) },
                     onRescheduleBlock = { id, target ->
                         haptic.performIfEnabled(style.hapticsEnabled, HapticFeedbackType.TextHandleMove)
                         onRescheduleBlock(id, target)
-                    },
-                    onResizeBlock = { id, newDur ->
-                        haptic.performIfEnabled(style.hapticsEnabled, HapticFeedbackType.TextHandleMove)
-                        onResizeBlock(id, newDur)
                     },
                     onTapEmptySlot = { hhmm ->
                         quickSlotTime = hhmm
@@ -1010,7 +1009,7 @@ fun AlmanacTodayTabContent(
             } else if (filteredDayBlocks.isEmpty()) {
                 CairnSunkenBox {
                     Text(
-                        "No blocks scheduled in this view. Tap + Add or pick an open hour in Cozy mode.",
+                        "No blocks scheduled in this view. Tap + Add or pick an open hour in Blocks mode.",
                         style = MaterialTheme.typography.bodySmall,
                         color = style.text2
                     )
@@ -1243,461 +1242,6 @@ fun AlmanacTodayTabContent(
                                 },
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                             ) { Text("Delete", style = MaterialTheme.typography.labelSmall, color = style.danger) }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun CozyDayBlockCanvas(
-    selectedDate: String,
-    today: String,
-    nowMinutes: Int,
-    settings: TimeBlockingSettings,
-    circadianConfig: CircadianConfig,
-    laidOutBlocks: List<com.selfcarehero.nativeapp.domain.AlmanacLayoutBlock>,
-    activeTimerBlockId: String?,
-    expandedId: String?,
-    onToggleExpand: (String) -> Unit,
-    onToggleComplete: (String, Boolean) -> Unit,
-    onStartTimer: (TimeBlockTask) -> Unit,
-    onRescheduleBlock: (String, RescheduleTarget) -> Unit,
-    onResizeBlock: (String, Int) -> Unit,
-    onTapEmptySlot: (String) -> Unit
-) {
-    val style = LocalSanctuaryStyle.current
-    val density = LocalDensity.current
-    val isToday = selectedDate == today
-    val hourDp = 76.dp
-    val dpPerMin = hourDp / 60f
-    val pxPerMin = with(density) { dpPerMin.toPx() }.coerceAtLeast(0.5f)
-    val gutterDp = 50.dp
-
-    val baseStartHour = settings.startHour.coerceIn(4, 10)
-    val baseEndHour = settings.endHour.coerceIn(baseStartHour + 6, 23)
-    val earliestBlockHour = laidOutBlocks.minOfOrNull { (it.startMin / 60).coerceIn(0, 10) } ?: baseStartHour
-    val latestBlockHour = laidOutBlocks.maxOfOrNull { ((it.endMin + 59) / 60).coerceIn(baseStartHour + 6, 24) } ?: baseEndHour
-    val startHour = min(baseStartHour, earliestBlockHour)
-    val endHour = max(baseEndHour, latestBlockHour)
-    val startMin = startHour * 60
-    val endMin = endHour * 60
-    val totalHeightDp = hourDp * (endHour - startHour)
-
-    val bands = remember(circadianConfig) { CircadianSleepEngine.buildSkyHorizonBands(circadianConfig) }
-
-    var draggingId by remember { mutableStateOf<String?>(null) }
-    var dragDeltaY by remember { mutableFloatStateOf(0f) }
-    var resizingId by remember { mutableStateOf<String?>(null) }
-    var resizeDeltaY by remember { mutableFloatStateOf(0f) }
-
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = style.surfaceSunken.copy(alpha = if (style.isDark) 0.72f else 0.45f),
-        border = BorderStroke(1.dp, style.line),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 12.dp, bottom = 12.dp, end = 8.dp)
-                .height(totalHeightDp)
-        ) {
-            val laneWidthDp = (maxWidth - gutterDp).coerceAtLeast(160.dp)
-
-            // 1. Subtle circadian chapter wash bands
-            bands.forEach { b ->
-                val bandStart = max(startMin, b.startMinute)
-                val bandEnd = min(endMin, b.endMinute)
-                if (bandEnd > bandStart) {
-                    val topDp = dpPerMin * (bandStart - startMin)
-                    val bandHeightDp = dpPerMin * (bandEnd - bandStart)
-                    Box(
-                        modifier = Modifier
-                            .offset(x = gutterDp, y = topDp)
-                            .width(laneWidthDp)
-                            .height(bandHeightDp)
-                            .background(skyPhaseColor(style, b.id).copy(alpha = if (style.isDark) 0.16f else 0.22f))
-                    )
-                }
-            }
-
-            // 2. Whisper-quiet hourly gridlines, tappable empty hours, & chapter labels
-            (startHour..endHour).forEach { hr ->
-                val topDp = hourDp * (hr - startHour)
-                val hhmm = TimeBlockLifecycleEngine.formatMinutesToHHMM(hr * 60)
-                val chapter = when (hr) {
-                    startHour -> if (hr < 12) "Morning" else null
-                    12 -> "Afternoon"
-                    18 -> "Evening"
-                    else -> null
-                }
-                Row(
-                    modifier = Modifier
-                        .offset(y = topDp - 8.dp)
-                        .fillMaxWidth(),
-                    verticalAlignment = Alignment.Top
-                ) {
-                    Text(
-                        text = hhmm,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontFamily = CairnMonoFamily,
-                        color = style.text3,
-                        modifier = Modifier
-                            .width(gutterDp)
-                            .padding(end = 6.dp),
-                        maxLines = 1
-                    )
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(if (hr < endHour) hourDp else 16.dp)
-                            .clickable(enabled = hr < endHour) { onTapEmptySlot(hhmm) }
-                    ) {
-                        HorizontalDivider(color = style.line.copy(alpha = 0.85f))
-                        if (chapter != null) {
-                            Text(
-                                text = chapter,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = style.text3,
-                                modifier = Modifier.padding(start = 6.dp, top = 2.dp)
-                            )
-                        }
-                        if (hr < endHour) {
-                            Spacer(modifier = Modifier.weight(1f))
-                            HorizontalDivider(
-                                color = style.line.copy(alpha = 0.35f),
-                                thickness = 0.5.dp
-                            )
-                            Spacer(modifier = Modifier.weight(1f))
-                        }
-                    }
-                }
-            }
-
-            // 3. Friendly Empty State Prompt
-            if (laidOutBlocks.isEmpty()) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = style.surface.copy(alpha = 0.94f),
-                    border = BorderStroke(1.dp, style.line),
-                    modifier = Modifier
-                        .offset(x = gutterDp + 16.dp, y = 92.dp)
-                        .width((laneWidthDp - 32.dp).coerceAtLeast(120.dp))
-                ) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text(
-                            text = "Open canvas ready",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            color = style.text
-                        )
-                        Text(
-                            text = "Tap any hour to sketch a cozy block or tap a tile in Ready to place.",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = style.text2
-                        )
-                    }
-                }
-            }
-
-            // 4. Live Now Time Beacon
-            if (isToday && nowMinutes in startMin..endMin) {
-                val nowTopDp = dpPerMin * (nowMinutes - startMin)
-                Row(
-                    modifier = Modifier
-                        .offset(y = nowTopDp - 10.dp)
-                        .fillMaxWidth()
-                        .zIndex(15f),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = style.ember
-                    ) {
-                        Text(
-                            text = TimeBlockLifecycleEngine.formatMinutesToHHMM(nowMinutes),
-                            style = MaterialTheme.typography.labelSmall,
-                            fontFamily = CairnMonoFamily,
-                            fontWeight = FontWeight.SemiBold,
-                            color = style.onEmber,
-                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .size(7.dp)
-                            .clip(CircleShape)
-                            .background(style.ember)
-                    )
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(2.dp)
-                            .background(style.ember)
-                    )
-                }
-            }
-
-            // 5. Color-Coded Cozy Blocks with Side-by-Side Overlap Packing & Drag-and-Drop
-            laidOutBlocks.forEach { laid ->
-                val blk = laid.task
-                val pal = style.categoryPalette(TimeBlockingAlmanacEngine.canonicalCategoryKey(blk.category))
-                val accent = pal.main
-                val isDragging = draggingId == blk.id
-                val isResizing = resizingId == blk.id
-                val isExpanded = expandedId == blk.id
-                val isActive = activeTimerBlockId == blk.id
-
-                val originStart = laid.startMin
-                val originDur = laid.durationMin
-
-                val previewStart = if (isDragging) {
-                    TimeBlockingAlmanacEngine.snapMinutesTo15(
-                        originStart + (dragDeltaY / pxPerMin).roundToInt(),
-                        minMinutes = startMin,
-                        maxMinutes = max(startMin, endMin - originDur)
-                    )
-                } else {
-                    originStart
-                }
-                val previewDur = if (isResizing) {
-                    TimeBlockingAlmanacEngine.snapDurationTo15(
-                        originDur + (resizeDeltaY / pxPerMin).roundToInt(),
-                        minMinutes = 15,
-                        maxMinutes = min(240, max(15, endMin - originStart))
-                    )
-                } else {
-                    originDur
-                }
-
-                val topDp = dpPerMin * (previewStart - startMin)
-                val heightDp = maxOf(44.dp, dpPerMin * previewDur - 3.dp)
-                val colGapDp = 4.dp
-                val colWidthDp = (laneWidthDp - colGapDp * (laid.totalColumns - 1)) / laid.totalColumns
-                val colXDp = gutterDp + (colWidthDp + colGapDp) * laid.columnIndex
-                val startStr = TimeBlockLifecycleEngine.formatMinutesToHHMM(previewStart)
-                val endStr = TimeBlockLifecycleEngine.formatMinutesToHHMM(min(1439, previewStart + previewDur))
-
-                val fillColor = when {
-                    blk.completed -> style.surfaceSunken
-                    else -> pal.soft
-                }
-                val borderColor = when {
-                    isDragging || isResizing || isActive || isExpanded -> accent
-                    laid.hasOverlap -> style.warn
-                    blk.completed -> style.line
-                    else -> pal.border
-                }
-
-                // Origin dashed placeholder while dragging vertically
-                if (isDragging && previewStart != originStart) {
-                    Box(
-                        modifier = Modifier
-                            .offset(x = colXDp, y = dpPerMin * (originStart - startMin))
-                            .width(colWidthDp)
-                            .height(maxOf(44.dp, dpPerMin * originDur - 3.dp))
-                            .clip(RoundedCornerShape(14.dp))
-                            .border(1.dp, style.lineStrong, RoundedCornerShape(14.dp))
-                            .background(style.surfaceSunken.copy(alpha = 0.35f))
-                    )
-                }
-
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = fillColor,
-                    border = BorderStroke(if (isDragging || isActive || isExpanded) 1.5.dp else 1.dp, borderColor),
-                    shadowElevation = if (isDragging || isResizing) 6.dp else 0.dp,
-                    modifier = Modifier
-                        .offset(x = colXDp, y = topDp)
-                        .width(colWidthDp)
-                        .height(heightDp)
-                        .zIndex(if (isDragging || isResizing) 20f else if (isExpanded) 12f else if (isActive) 10f else 4f)
-                        .graphicsLayer {
-                            if (isDragging) {
-                                scaleX = 1.025f
-                                scaleY = 1.025f
-                            }
-                        }
-                        .pointerInput(blk.id, originStart, originDur, pxPerMin, startMin, endMin) {
-                            detectDragGesturesAfterLongPress(
-                                onDragStart = {
-                                    draggingId = blk.id
-                                    dragDeltaY = 0f
-                                },
-                                onDrag = { change, dragAmount ->
-                                    change.consume()
-                                    dragDeltaY += dragAmount.y
-                                },
-                                onDragEnd = {
-                                    val committedStart = TimeBlockingAlmanacEngine.snapMinutesTo15(
-                                        originStart + (dragDeltaY / pxPerMin).roundToInt(),
-                                        minMinutes = startMin,
-                                        maxMinutes = max(startMin, endMin - originDur)
-                                    )
-                                    draggingId = null
-                                    dragDeltaY = 0f
-                                    if (committedStart != originStart) {
-                                        onRescheduleBlock(
-                                            blk.id,
-                                            RescheduleTarget.Time(
-                                                dateStr = blk.date,
-                                                startTime = TimeBlockLifecycleEngine.formatMinutesToHHMM(committedStart)
-                                            )
-                                        )
-                                    }
-                                },
-                                onDragCancel = {
-                                    draggingId = null
-                                    dragDeltaY = 0f
-                                }
-                            )
-                        }
-                        .clickable { onToggleExpand(blk.id) }
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f)
-                                .padding(start = 6.dp, end = 4.dp, top = 4.dp),
-                            verticalAlignment = Alignment.Top,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            // Tactile Category Icon / Complete Checkbox
-                            Box(
-                                modifier = Modifier
-                                    .size(36.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .clickable { onToggleComplete(blk.id, blk.completed) }
-                                    .semantics {
-                                        contentDescription = if (blk.completed) "Reopen ${blk.title}" else "Complete ${blk.title}"
-                                    },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(26.dp)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(if (blk.completed) style.ok else style.surface)
-                                        .border(1.dp, if (blk.completed) style.ok else pal.border, RoundedCornerShape(8.dp)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = if (blk.completed) CairnIcons.Check else categoryIcon(blk.category),
-                                        contentDescription = null,
-                                        tint = if (blk.completed) style.onEmber else accent,
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                }
-                            }
-
-                            Column(modifier = Modifier.weight(1f).padding(top = 2.dp)) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Text(
-                                        text = blk.title,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = if (blk.completed) style.text2 else style.text,
-                                        textDecoration = if (blk.completed) TextDecoration.LineThrough else null,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f, fill = false)
-                                    )
-                                    if (laid.hasOverlap) {
-                                        Icon(
-                                            imageVector = CairnIcons.AlertTriangle,
-                                            contentDescription = "Overlapping block",
-                                            tint = style.warn,
-                                            modifier = Modifier.size(12.dp)
-                                        )
-                                    }
-                                }
-                                Text(
-                                    text = "$startStr–$endStr · ${previewDur}m",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontFamily = CairnMonoFamily,
-                                    color = if (isDragging || isResizing) accent else style.text2,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-
-                            if (!blk.completed && laid.totalColumns == 1) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .clip(RoundedCornerShape(9.dp))
-                                        .background(if (isActive) accent else style.surface.copy(alpha = 0.8f))
-                                        .clickable { onStartTimer(blk) }
-                                        .semantics { contentDescription = "Start focus for ${blk.title}" },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = CairnIcons.Play,
-                                        contentDescription = null,
-                                        tint = if (isActive) style.onEmber else accent,
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                }
-                            }
-                        }
-
-                        // Subtle tactile bottom drag handle for live 15m duration resizing
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(14.dp)
-                                .pointerInput(blk.id, originStart, originDur, pxPerMin) {
-                                    detectVerticalDragGestures(
-                                        onDragStart = {
-                                            resizingId = blk.id
-                                            resizeDeltaY = 0f
-                                        },
-                                        onVerticalDrag = { change, dragAmount ->
-                                            change.consume()
-                                            resizeDeltaY += dragAmount
-                                        },
-                                        onDragEnd = {
-                                            val committedDur = TimeBlockingAlmanacEngine.snapDurationTo15(
-                                                originDur + (resizeDeltaY / pxPerMin).roundToInt(),
-                                                minMinutes = 15,
-                                                maxMinutes = min(240, max(15, endMin - originStart))
-                                            )
-                                            resizingId = null
-                                            resizeDeltaY = 0f
-                                            if (committedDur != originDur) {
-                                                onResizeBlock(blk.id, committedDur)
-                                            }
-                                        },
-                                        onDragCancel = {
-                                            resizingId = null
-                                            resizeDeltaY = 0f
-                                        }
-                                    )
-                                }
-                                .semantics { contentDescription = "Drag to resize ${blk.title}" },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .width(30.dp)
-                                    .height(3.dp)
-                                    .clip(RoundedCornerShape(2.dp))
-                                    .background(accent.copy(alpha = if (isResizing) 0.85f else 0.32f))
-                            )
                         }
                     }
                 }
@@ -1966,7 +1510,7 @@ fun AlmanacMonthTabContent(
                                         if (cell.blockCount > 0) {
                                             Text(
                                                 text = "${cell.completedCount}/${cell.blockCount}",
-                                                fontSize = 9.sp,
+                                                fontSize = 10.sp,
                                                 fontFamily = CairnMonoFamily,
                                                 color = style.text2
                                             )

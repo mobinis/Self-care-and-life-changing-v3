@@ -1,5 +1,6 @@
 package com.selfcarehero.nativeapp.domain
 
+import com.selfcarehero.nativeapp.domain.harness.OpenSourceHarnessClient
 import com.selfcarehero.nativeapp.domain.harness.UniversalToolCallParser
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -181,6 +182,8 @@ object DirectAiTransportClient {
         turns: List<AgentConversationTurn>,
         tools: List<AgentToolDefinition>,
         cancelFlag: AtomicBoolean = AtomicBoolean(false),
+        openCodeUsername: String = "",
+        openCodePassword: String = "",
         httpExecutor: ((url: String, headers: Map<String, String>, body: String, cancelFlag: AtomicBoolean) -> Result<String>)? = null
     ): Result<DirectAiTurnResponse> {
         if (cancelFlag.get()) {
@@ -215,6 +218,7 @@ object DirectAiTransportClient {
                     parseGeminiResponse(raw, modelId, System.currentTimeMillis() - startMs)
                 }
             }
+            DirectAiProviderKind.OPENROUTER,
             DirectAiProviderKind.OPENAI_COMPATIBLE,
             DirectAiProviderKind.LOCAL_OLLAMA -> {
                 val cleanBase = effectiveUrl.trimEnd('/')
@@ -229,11 +233,29 @@ object DirectAiTransportClient {
                     put("Content-Type", "application/json; charset=utf-8")
                     put("Accept", "application/json")
                     if (apiKey.isNotBlank()) put("Authorization", "Bearer ${apiKey.trim()}")
+                    if (providerKind == DirectAiProviderKind.OPENROUTER) {
+                        put("HTTP-Referer", "https://cairn.local")
+                        put("X-Title", "Cairn")
+                    }
                 }
                 val payload = buildOpenAiChatPayload(modelId, systemPrompt, turns, tools)
                 executor(endpoint, headers, CloudAiHubEngine.hubJson.encodeToString(payload), cancelFlag).mapCatching { raw ->
                     parseOpenAiResponse(raw, modelId, providerKind.id, System.currentTimeMillis() - startMs)
                 }
+            }
+            DirectAiProviderKind.OPENCODE_SERVER -> {
+                OpenSourceHarnessClient.dispatchOpenCodeTurn(
+                    baseUrl = effectiveUrl,
+                    modelId = modelId,
+                    systemPrompt = systemPrompt,
+                    turns = turns,
+                    tools = tools,
+                    username = openCodeUsername,
+                    password = openCodePassword,
+                    apiKey = apiKey,
+                    cancelFlag = cancelFlag,
+                    httpExecutor = httpExecutor
+                )
             }
             DirectAiProviderKind.ANTHROPIC_MESSAGES -> {
                 val cleanBase = effectiveUrl.trimEnd('/')

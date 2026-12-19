@@ -48,6 +48,7 @@ import {
   SettingsView,
   UrgeView,
 } from './views/InsightsReflectSettings';
+import { AiHubView } from './views/AiHubView';
 import { TimeBlockingView } from './views/TimeBlockingView';
 import { TodayView } from './views/TodayView';
 
@@ -81,6 +82,8 @@ function resolveScreenMeta(route: SanctuaryRouteId, growthHub: GrowthHubId) {
       return { title: 'Reflect & Journal', subtitle: 'Affect labeling, CBT & folders', navGroup: 'reflect' as const };
     case 'urge':
       return { title: 'Urge Surfing', subtitle: 'Wave timer & anti-goal protection', navGroup: 'insights' as const };
+    case 'ai_hub':
+      return { title: 'AI Hub V3', subtitle: 'MCP harness, squads & OAuth PKCE', navGroup: 'today' as const };
     case 'reminders':
       return { title: 'Alarms & Reminders', subtitle: 'Schedules, quiet hours & delivery', navGroup: 'today' as const };
     case 'settings':
@@ -365,8 +368,14 @@ const SanctuaryShell: React.FC = () => {
                   },
                   {
                     icon: Bot,
-                    title: 'Offline Assistant',
-                    sub: 'Local schedule & note lookup',
+                    title: 'AI Hub & Harness V3',
+                    sub: 'Agent, squads, OpenRouter PKCE & MCP tools',
+                    onClick: () => navigateTo('ai_hub'),
+                  },
+                  {
+                    icon: Bot,
+                    title: 'Quick Offline Lookup',
+                    sub: 'Instant local schedule & note search',
                     onClick: () => {
                       setMoreOpen(false);
                       setAssistantOpen(true);
@@ -447,6 +456,7 @@ const SanctuaryShell: React.FC = () => {
           />
         )}
         {route === 'urge' && <UrgeView onOpenBreathPacer={() => setBreathOpen(true)} />}
+        {route === 'ai_hub' && <AiHubView />}
         {route === 'reminders' && <RemindersView />}
         {route === 'settings' && (
           <SettingsView

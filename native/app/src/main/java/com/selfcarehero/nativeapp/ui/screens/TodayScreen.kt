@@ -117,6 +117,7 @@ import com.selfcarehero.nativeapp.ui.components.CairnCard
 import com.selfcarehero.nativeapp.ui.components.CairnIcons
 import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
 import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
+import com.selfcarehero.nativeapp.ui.components.CairnSegmentBar
 import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
 import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
 import com.selfcarehero.nativeapp.ui.components.CairnSwitch
@@ -134,6 +135,13 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.delay
+
+private enum class TodayHomeTab {
+    NOW,
+    AGENDA,
+    PULSE,
+    HUBS
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -195,7 +203,9 @@ fun TodayScreen(
     }
     val comebackOffer = appState.comebackBonus?.takeIf { it.pending }
 
-    var showMoreForToday by rememberSaveable { mutableStateOf(false) }
+    var activeHomeTabName by rememberSaveable { mutableStateOf(TodayHomeTab.NOW.name) }
+    val activeHomeTab = TodayHomeTab.entries.firstOrNull { it.name == activeHomeTabName } ?: TodayHomeTab.NOW
+    var showMoreForToday by rememberSaveable { mutableStateOf(true) }
     var showAllRecovery by rememberSaveable { mutableStateOf(false) }
     var showCompletedBlocks by rememberSaveable { mutableStateOf(false) }
     var showCompletedHabits by rememberSaveable { mutableStateOf(true) }
@@ -277,14 +287,139 @@ fun TodayScreen(
         pluginRegistry.filter { it.lifecycleState == PluginLifecycleState.ENABLED.id }
     }
 
-    LazyColumn(
+    val openAgendaCount = cmd.quickStats.openBlocks
+
+    Column(
         modifier = modifier
             .fillMaxSize()
+            .background(style.bg)
+    ) {
+        // Sticky compact workspace header + sub-tab switcher (eliminates endless-article scrolling)
+        Surface(
+            color = style.surface,
+            border = BorderStroke(1.dp, style.line),
+            tonalElevation = 0.dp,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f).padding(end = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(1.dp)
+                    ) {
+                        Text(
+                            text = "$greeting · $dateFmt",
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontFamily = style.displayFontFamily
+                            ),
+                            fontWeight = FontWeight.SemiBold,
+                            color = style.text,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.semantics { heading() }
+                        )
+                        Text(
+                            text = "${appState.dailyThreeStreak.cur}d streak · Lv.${progression.level} · $openAgendaCount open",
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                            color = style.text3,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            color = style.emberSoft,
+                            border = BorderStroke(1.dp, style.ember.copy(alpha = 0.45f)),
+                            shape = RoundedCornerShape(style.controlCorner),
+                            modifier = Modifier
+                                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                .clip(RoundedCornerShape(style.controlCorner))
+                                .clickable(role = Role.Button) { onNavigate(SanctuaryRoute.AI_HUB) }
+                                .semantics { contentDescription = "Open AI Hub & Harness" }
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = CairnIcons.Bot,
+                                    contentDescription = null,
+                                    tint = style.emberText,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                        Surface(
+                            color = style.surfaceSunken,
+                            border = BorderStroke(1.dp, style.line),
+                            shape = RoundedCornerShape(style.controlCorner),
+                            modifier = Modifier
+                                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                .clip(RoundedCornerShape(style.controlCorner))
+                                .clickable(role = Role.Button) { viewModel.openFocusSession(null) }
+                                .semantics { contentDescription = "Start Focus Session" }
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = CairnIcons.Timer,
+                                    contentDescription = null,
+                                    tint = style.text,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                        Surface(
+                            color = style.primary,
+                            shape = RoundedCornerShape(style.controlCorner),
+                            modifier = Modifier
+                                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                .clip(RoundedCornerShape(style.controlCorner))
+                                .clickable(role = Role.Button) { showQuickAddModal = true }
+                                .semantics { contentDescription = "Quick Add" }
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = CairnIcons.Plus,
+                                    contentDescription = null,
+                                    tint = style.onPrimary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+                CairnSegmentBar(
+                    items = listOf(
+                        TodayHomeTab.NOW to "Now",
+                        TodayHomeTab.AGENDA to if (openAgendaCount > 0) "Agenda ($openAgendaCount)" else "Agenda",
+                        TodayHomeTab.PULSE to "Pulse",
+                        TodayHomeTab.HUBS to "Hubs"
+                    ),
+                    selectedValue = activeHomeTab,
+                    onSelect = { activeHomeTabName = it.name }
+                )
+            }
+        }
+
+    LazyColumn(
+        modifier = Modifier
+            .weight(1f)
+            .fillMaxWidth()
             .background(style.bg),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 20.dp),
         verticalArrangement = Arrangement.spacedBy(style.listSpacing)
     ) {
-        // 1. Contextual Banners (Ink & Ember flat cards)
+        // 1. Contextual Banners (Ink & Ember flat cards) — always shown on NOW
+        if (activeHomeTab == TodayHomeTab.NOW) {
         if (!alarmHealth.allCriticalReady) {
             item(key = "alarm-banner") {
                 CairnCard(
@@ -443,8 +578,10 @@ fun TodayScreen(
                 lowEnergyActive = cmd.lowEnergyMode
             )
         }
+        }
 
         // 1c. Interactive Living Cairn Stone Stack & Day-Season Rituals
+        if (activeHomeTab == TodayHomeTab.PULSE) {
         item(key = "living-cairn-stack") {
             val season = remember(nowMinutes) {
                 SanctuaryDepthEngine.resolveDaySeason(nowMinutes / 60)
@@ -471,8 +608,10 @@ fun TodayScreen(
                 }
             )
         }
+        }
 
         // 2. Greeting & Focus Command Card
+        if (activeHomeTab == TodayHomeTab.NOW) {
         item(key = "command-center") {
             CairnCard {
                 Row(
@@ -556,76 +695,33 @@ fun TodayScreen(
                     }
                 }
 
-                // Life Toolkit Quick Strip — offline helpers matching web TodayView.tsx
-                HorizontalDivider(color = style.line.copy(alpha = 0.75f), thickness = 1.dp)
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val toolkitItems = listOf(
-                        Triple(ToolkitTab.DUMP, "Brain Dump" to "Clear loops → inbox", "learning" to CairnIcons.Brain),
-                        Triple(ToolkitTab.MATRIX, "2×2 Sort" to "Pick what matters", "systems" to CairnIcons.Grid2x2),
-                        Triple(ToolkitTab.RESET, "State Reset" to "2–4m energy shift", "health" to CairnIcons.Wind),
-                        Triple(ToolkitTab.DECIDE, "Decide" to "Weigh two paths", "deep-work" to CairnIcons.Scale),
-                        Triple(ToolkitTab.COMPASSION, "Kindness" to "Self-compassion pause", "relationships" to CairnIcons.Heart),
-                        Triple(ToolkitTab.BOUNDARIES, "Boundaries" to "Warm copyable scripts", "joy" to CairnIcons.HeartHandshake)
-                    )
-                    toolkitItems.chunked(2).forEach { pair ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            pair.forEach { (tab, copy, stylePair) ->
-                                val (catKey, iconVec) = stylePair
-                                val pal = style.categoryPalette(catKey)
-                                Surface(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .heightIn(min = 52.dp)
-                                        .clip(RoundedCornerShape(style.cardCorner))
-                                        .clickable(role = Role.Button) { viewModel.openLifeToolkit(tab) }
-                                        .semantics(mergeDescendants = true) {
-                                            contentDescription = "${copy.first}: ${copy.second}"
-                                        },
-                                    shape = RoundedCornerShape(style.cardCorner),
-                                    color = style.surface,
-                                    border = BorderStroke(1.dp, pal.border),
-                                    tonalElevation = 0.dp
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(9.dp)
-                                    ) {
-                                        CategoryIconTile(
-                                            category = catKey,
-                                            size = CategoryTileSize.SM
-                                        ) { tint ->
-                                            Icon(
-                                                imageVector = iconVec,
-                                                contentDescription = null,
-                                                tint = tint,
-                                                modifier = Modifier.size(15.dp)
-                                            )
-                                        }
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = copy.first,
-                                                style = MaterialTheme.typography.labelMedium,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = style.text,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            Text(
-                                                text = copy.second,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = style.text2,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                // Fast jumps replacing the 6-card toolkit grid (now cleanly housed in the Hubs tab)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    CairnPrimaryButton(
+                        onClick = { activeHomeTabName = TodayHomeTab.AGENDA.name },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(
+                            if (openAgendaCount > 0) "Open Agenda ($openAgendaCount)" else "Open Agenda",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    CairnSecondaryButton(
+                        onClick = { onNavigate(SanctuaryRoute.AI_HUB) },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            imageVector = CairnIcons.Bot,
+                            contentDescription = null,
+                            tint = style.emberText,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Spacer(Modifier.width(5.dp))
+                        Text("AI Harness", maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
 
@@ -692,8 +788,10 @@ fun TodayScreen(
                 }
             }
         }
+        }
 
         // 2b. Interpersonal Warmth Pulse & Living Life Web Entry
+        if (activeHomeTab == TodayHomeTab.PULSE) {
         item(key = "warmth-pulse-card") {
             WarmthPulseTodayCard(
                 appState = appState,
@@ -734,8 +832,10 @@ fun TodayScreen(
                 }
             )
         }
+        }
 
         // 3. Today's Primary Life System Card
+        if (activeHomeTab == TodayHomeTab.NOW) {
         item(key = "primary-life-system") {
             TodaysPrimaryLifeSystemCard(
                 appState = appState,
@@ -1032,8 +1132,10 @@ fun TodayScreen(
                 }
             }
         }
+        }
 
         // 4. Option D: Unified Agenda (Next Best Step, In-Progress, and Morning/Afternoon/Evening Agenda)
+        if (activeHomeTab == TodayHomeTab.AGENDA) {
         item(key = "unified-agenda") {
             SanctuarySectionCard(
                 title = "UNIFIED AGENDA",
@@ -2050,8 +2152,10 @@ fun TodayScreen(
                 }
             }
         }
+        }
 
         // 4b. Cross-Hub Daily Priorities (live feed from Calisthenics, Library, Roadmap, Relationships, and Recall)
+        if (activeHomeTab == TodayHomeTab.HUBS) {
         item(key = "cross-hub-actions") {
             val crossHubActions = remember(appState, today) {
                 CrossHubSynergyEngine.computeTodayCrossHubActions(appState, today)
@@ -2130,8 +2234,10 @@ fun TodayScreen(
                 }
             }
         }
+        }
 
         // 4c. Calm Fieldbook Practice & Guide Cues (never a centerpiece or streak pressure)
+        if (activeHomeTab == TodayHomeTab.PULSE) {
         item(key = "fieldbook-today-cues") {
             val fieldbookCues = remember(appState.fieldbookGuides, appState.timeBlocks, today) {
                 FieldbookEngine.computeTodayFieldbookCues(appState, today)
@@ -2200,8 +2306,88 @@ fun TodayScreen(
                 }
             }
         }
+        }
 
-        // 5. Quick Access Grid (2x3 flat Ink & Ember cards aligned with cmd.quickStats)
+        // 5. Life Toolkit Grid + Quick Access Grid (HUBS tab)
+        if (activeHomeTab == TodayHomeTab.HUBS) {
+        item(key = "life-toolkit-grid") {
+            SanctuarySectionCard(
+                title = "LIFE TOOLKIT",
+                actionLabel = "All Tools",
+                onAction = { viewModel.openLifeToolkit(ToolkitTab.DUMP) }
+            ) {
+                val toolkitItems = listOf(
+                    Triple(ToolkitTab.DUMP, "Brain Dump" to "Clear loops → inbox", "learning" to CairnIcons.Brain),
+                    Triple(ToolkitTab.MATRIX, "2×2 Sort" to "Pick what matters", "systems" to CairnIcons.Grid2x2),
+                    Triple(ToolkitTab.RESET, "State Reset" to "2–4m energy shift", "health" to CairnIcons.Wind),
+                    Triple(ToolkitTab.DECIDE, "Decide" to "Weigh two paths", "deep-work" to CairnIcons.Scale),
+                    Triple(ToolkitTab.COMPASSION, "Kindness" to "Self-compassion pause", "relationships" to CairnIcons.Heart),
+                    Triple(ToolkitTab.BOUNDARIES, "Boundaries" to "Warm copyable scripts", "joy" to CairnIcons.HeartHandshake)
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    toolkitItems.chunked(2).forEach { pair ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            pair.forEach { (tab, copy, stylePair) ->
+                                val (catKey, iconVec) = stylePair
+                                val pal = style.categoryPalette(catKey)
+                                Surface(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 52.dp)
+                                        .clip(RoundedCornerShape(style.cardCorner))
+                                        .clickable(role = Role.Button) { viewModel.openLifeToolkit(tab) }
+                                        .semantics(mergeDescendants = true) {
+                                            contentDescription = "${copy.first}: ${copy.second}"
+                                        },
+                                    shape = RoundedCornerShape(style.cardCorner),
+                                    color = style.surface,
+                                    border = BorderStroke(1.dp, pal.border),
+                                    tonalElevation = 0.dp
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(9.dp)
+                                    ) {
+                                        CategoryIconTile(
+                                            category = catKey,
+                                            size = CategoryTileSize.SM
+                                        ) { tint ->
+                                            Icon(
+                                                imageVector = iconVec,
+                                                contentDescription = null,
+                                                tint = tint,
+                                                modifier = Modifier.size(15.dp)
+                                            )
+                                        }
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = copy.first,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = style.text,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = copy.second,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = style.text2,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
         item(key = "quick-access") {
             SanctuarySectionCard(
                 title = "QUICK ACCESS",
@@ -2356,8 +2542,10 @@ fun TodayScreen(
                 }
             }
         }
+        }
 
         // 5b. Weekly Quests & Rest-Day Shield Strip (subtle, zero-clutter progression pulse)
+        if (activeHomeTab == TodayHomeTab.PULSE) {
         val quests = appState.weeklyQuests
         val shieldEligible = appState.restDayTokens > 0 && today !in appState.usedRestDays
         if (quests.isNotEmpty() || shieldEligible) {
@@ -2477,8 +2665,10 @@ fun TodayScreen(
                 }
             }
         }
+        }
 
         // 6. Offline Plugins & Visual Builder Card (matches Preview)
+        if (activeHomeTab == TodayHomeTab.HUBS) {
         item(key = "plugins-launcher") {
             SanctuarySectionCard(
                 title = "PLUGINS & BUILDER (${enabledPlugins.size})",
@@ -2633,8 +2823,10 @@ fun TodayScreen(
                 }
             }
         }
+        }
 
-        // 7. More for Today (Collapsible Secondary Deck including Future Horizons)
+        // 7. More for Today (Horizons, Mode/Mood, Practices, Growth & Ritual)
+        if (activeHomeTab == TodayHomeTab.AGENDA) {
         item(key = "more-for-today") {
             val horizons = appState.futureHorizonPlans.orEmpty().sortedBy { it.startDate }
             SanctuarySectionCard(
@@ -3008,6 +3200,8 @@ fun TodayScreen(
                 }
             }
         }
+        }
+    }
     }
 
     if (showQuickAddModal) {

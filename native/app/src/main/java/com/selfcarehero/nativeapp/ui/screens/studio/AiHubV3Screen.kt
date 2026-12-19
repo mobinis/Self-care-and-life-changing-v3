@@ -49,13 +49,20 @@ import com.selfcarehero.nativeapp.domain.ToolRiskTier
 import com.selfcarehero.nativeapp.domain.WholeAppControlRegistry
 import com.selfcarehero.nativeapp.domain.harness.AgentHarnessOrchestrator
 import com.selfcarehero.nativeapp.domain.harness.AgentRolePreset
-import com.selfcarehero.nativeapp.domain.harness.DeniedActionFeedback
+import com.selfcarehero.nativeapp.domain.harness.AgentSquadPreset
+import com.selfcarehero.nativeapp.domain.harness.HarnessCliAction
+import com.selfcarehero.nativeapp.domain.harness.HarnessCliCommandParser
+import com.selfcarehero.nativeapp.domain.harness.HarnessServerHealth
 import com.selfcarehero.nativeapp.domain.harness.KeylessExternalBridge
 import com.selfcarehero.nativeapp.domain.harness.KeylessToolRoundTripResult
 import com.selfcarehero.nativeapp.domain.harness.McpProtocolKernel
+import com.selfcarehero.nativeapp.domain.harness.OAuthSupportStatus
+import com.selfcarehero.nativeapp.domain.harness.OpenRouterOAuthHelper
+import com.selfcarehero.nativeapp.domain.harness.OpenSourceHarnessClient
 import com.selfcarehero.nativeapp.domain.harness.UniversalToolCallParser
 import com.selfcarehero.nativeapp.plugins.studio.StudioBlueprintEngine
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
+import com.selfcarehero.nativeapp.ui.appendLocalAgentNote
 import com.selfcarehero.nativeapp.ui.approveAgentProposal
 import com.selfcarehero.nativeapp.ui.cancelActiveAgentRun
 import com.selfcarehero.nativeapp.ui.clearAgentThread
@@ -66,15 +73,21 @@ import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
 import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
 import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
 import com.selfcarehero.nativeapp.ui.components.ScreenSecurityEffect
+import com.selfcarehero.nativeapp.ui.configureOpenCodeBridge
 import com.selfcarehero.nativeapp.ui.consumePendingAgentPromptDraft
 import com.selfcarehero.nativeapp.ui.denyAgentProposalWithFeedback
+import com.selfcarehero.nativeapp.ui.disconnectOpenRouterOAuth
 import com.selfcarehero.nativeapp.ui.openProjectInStudio
+import com.selfcarehero.nativeapp.ui.probeHarnessServer
+import com.selfcarehero.nativeapp.ui.runAgentSquad
 import com.selfcarehero.nativeapp.ui.selectDirectAiProvider
 import com.selfcarehero.nativeapp.ui.sendAgentPrompt
+import com.selfcarehero.nativeapp.ui.setActiveSquadId
 import com.selfcarehero.nativeapp.ui.setAgentFlightMode
 import com.selfcarehero.nativeapp.ui.setDirectAiApiKey
 import com.selfcarehero.nativeapp.ui.stageExternalToolProposals
 import com.selfcarehero.nativeapp.ui.stagePluginV2DraftForReview
+import com.selfcarehero.nativeapp.ui.startOpenRouterOAuth
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import com.selfcarehero.nativeapp.ui.undoExecutedAgentAction
@@ -82,12 +95,12 @@ import com.selfcarehero.nativeapp.ui.updateAgentContextScope
 import com.selfcarehero.nativeapp.ui.updatePluginV2BuilderDraft
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 
 private enum class AiHubTab(val id: String, val label: String) {
     AGENT("agent", "Agent"),
-    BRIDGES("bridges", "No-API Bridges"),
+    SQUADS("squads", "Squads"),
+    BRIDGES("bridges", "Connect"),
     TOOLS("tools", "MCP Tools"),
     QUEUE("queue", "Queue")
 }
@@ -113,13 +126,20 @@ fun AiHubV3Screen(
     var activeTab by rememberSaveable { mutableStateOf(AiHubTab.AGENT.id) }
     var selectedPresetId by rememberSaveable { mutableStateOf(AgentRolePreset.PLANNER.id) }
     var composerText by rememberSaveable { mutableStateOf("") }
+    var squadGoalText by rememberSaveable { mutableStateOf("") }
     var pasteReplyText by rememberSaveable { mutableStateOf("") }
     var parsedProtocolLabel by rememberSaveable { mutableStateOf<String?>(null) }
     var roundTripFollowUp by rememberSaveable { mutableStateOf<String?>(null) }
     var toolSearch by rememberSaveable { mutableStateOf("") }
     var dryRunOutput by rememberSaveable { mutableStateOf<String?>(null) }
-    var customServerUrl by rememberSaveable { mutableStateOf(vault.customBaseUrl.ifBlank { "http://127.0.0.1:11434" }) }
-    var customServerModel by rememberSaveable { mutableStateOf(vault.selectedModelId.ifBlank { "llama3.2" }) }
+    var customServerUrl by rememberSaveable { mutableStateOf(vault.customBaseUrl.ifBlank { "http://127.0.0.1:4096" }) }
+    var customServerModel by rememberSaveable { mutableStateOf(vault.selectedModelId.ifBlank { "opencode-default" }) }
+    var openCodeUserDraft by rememberSaveable { mutableStateOf(vault.openCodeUsername) }
+    var openCodePassDraft by rememberSaveable { mutableStateOf(vault.openCodePassword) }
+    var showOpenCodeAuth by rememberSaveable { mutableStateOf(false) }
+    var serverHealth by remember { mutableStateOf<HarnessServerHealth?>(null) }
+    var probingServer by rememberSaveable { mutableStateOf(false) }
+    var lastOAuthUrl by rememberSaveable { mutableStateOf<String?>(null) }
     var apiKeyDraft by rememberSaveable { mutableStateOf("") }
     var showApiVault by rememberSaveable { mutableStateOf(false) }
     val denyReasonsById = remember { mutableStateMapOf<String, String>() }
@@ -135,10 +155,16 @@ fun AiHubV3Screen(
         }
     }
 
-    ScreenSecurityEffect(secure = showApiVault)
+    ScreenSecurityEffect(secure = showApiVault || showOpenCodeAuth)
 
     val activePreset = remember(selectedPresetId) {
         AgentRolePreset.fromId(selectedPresetId) ?: AgentRolePreset.PLANNER
+    }
+    val activeSquad = remember(vault.activeSquadId) {
+        AgentSquadPreset.fromId(vault.activeSquadId) ?: AgentSquadPreset.PLAN_AND_AUDIT
+    }
+    val openRouterConnected = remember(vault.apiKeysByProvider) {
+        vault.apiKeysByProvider[DirectAiProviderKind.OPENROUTER.id].orEmpty().isNotBlank()
     }
     val contextBundle = remember(appState, originRouteId, originGrowthHubId, vault.contextScope) {
         AiContextGraphBuilder.buildContextBundle(
@@ -162,6 +188,98 @@ fun AiHubV3Screen(
     }
     val recentActions = remember(vault.executedActions) {
         vault.executedActions.takeLast(8).reversed()
+    }
+
+    fun dispatchCliOrPrompt(rawInput: String) {
+        val trimmed = rawInput.trim()
+        if (trimmed.isBlank()) return
+        when (val action = HarnessCliCommandParser.parse(trimmed)) {
+            is HarnessCliAction.ForwardToAgent -> {
+                viewModel.sendAgentPrompt(action.prompt, originRouteId, originGrowthHubId, preset = activePreset)
+            }
+            is HarnessCliAction.ShowMessage -> {
+                when (action.title) {
+                    "STATUS_REQUEST" -> {
+                        val statusBody = buildString {
+                            appendLine("Provider: ${vault.activeProviderKind.label} (${vault.selectedModelId.ifBlank { vault.activeProviderKind.defaultModelId }})")
+                            appendLine("Mode: ${vault.flightMode.label} · Squad: ${activeSquad.label}")
+                            appendLine("OpenRouter OAuth: ${if (openRouterConnected) "Connected" else "Not connected"}")
+                            appendLine("Server URL: ${vault.customBaseUrl.ifBlank { vault.activeProviderKind.defaultBaseUrl.ifBlank { "On-device" } }}")
+                            appendLine("MCP Tools: ${allMcpTools.size} (${pluginSpecs.size} plugin) · Pending queue: ${pendingProposals.size}")
+                        }.trim()
+                        viewModel.appendLocalAgentNote("Harness Status", statusBody)
+                    }
+                    "TOOLS_QUERY" -> {
+                        val q = action.body.lowercase()
+                        val matches = allMcpTools.filter {
+                            q.isBlank() || it.name.lowercase().contains(q) || it.description.lowercase().contains(q)
+                        }.take(16)
+                        val body = if (matches.isEmpty()) "No MCP tools matched '$q'."
+                        else matches.joinToString("\n") { "- ${it.name} [${it.riskTier.name}]: ${it.title}" }
+                        viewModel.appendLocalAgentNote("MCP Tools (${matches.size})", body)
+                    }
+                    else -> viewModel.appendLocalAgentNote(action.title, action.body)
+                }
+            }
+            is HarnessCliAction.RunSquad -> {
+                val squad = AgentSquadPreset.fromId(action.squadId) ?: activeSquad
+                viewModel.runAgentSquad(squad, action.prompt, originRouteId, originGrowthHubId)
+            }
+            HarnessCliAction.TriggerOpenRouterOAuth -> {
+                val url = viewModel.startOpenRouterOAuth(context)
+                lastOAuthUrl = url
+                clipboard.setText(AnnotatedString(url))
+            }
+            is HarnessCliAction.ConfigureServer -> {
+                customServerUrl = action.url
+                viewModel.configureOpenCodeBridge(action.url, customServerModel, openCodeUserDraft, openCodePassDraft)
+                viewModel.appendLocalAgentNote("Server Updated", "Configured endpoint: ${action.url}\nRun /connect to verify reachability.")
+            }
+            HarnessCliAction.ProbeServer -> {
+                probingServer = true
+                viewModel.probeHarnessServer(customServerUrl, openCodeUserDraft, openCodePassDraft) { health ->
+                    serverHealth = health
+                    probingServer = false
+                    viewModel.appendLocalAgentNote("Server Probe · ${health.label}", health.detail)
+                }
+            }
+            is HarnessCliAction.DryRunMcpTool -> {
+                val rpc = CloudAiHubEngine.hubJson.encodeToString(
+                    JsonObject.serializer(),
+                    buildJsonObject {
+                        put("jsonrpc", "2.0")
+                        put("id", 1)
+                        put("method", "tools/call")
+                        put("params", buildJsonObject {
+                            put("name", action.toolName)
+                            put("arguments", action.argsJson)
+                        })
+                    }
+                )
+                val out = McpProtocolKernel.dispatchJsonRpc(
+                    rawJson = rpc,
+                    state = appState,
+                    pluginSpecs = pluginSpecs,
+                    grantedCapsByPlugin = grantedCaps,
+                    allowWrite = false
+                )
+                viewModel.appendLocalAgentNote(
+                    "MCP Dry Run · ${action.toolName}",
+                    CloudAiHubEngine.hubJson.encodeToString(JsonObject.serializer(), out).take(900)
+                )
+            }
+            is HarnessCliAction.ExportConfig -> {
+                val exported = when (action.kind) {
+                    "opencode" -> OpenSourceHarnessClient.exportOpenCodeConfigJson(includePluginCount = pluginSpecs.size)
+                    "mcp" -> McpProtocolKernel.exportMcpJsonConfig(includePluginCount = pluginSpecs.size)
+                    else -> McpProtocolKernel.exportA2aAgentCard(pluginSpecs)
+                }
+                clipboard.setText(AnnotatedString(exported))
+                viewModel.showToast("Copied ${action.kind} config JSON")
+                viewModel.appendLocalAgentNote("Exported ${action.kind}", "Copied to clipboard (${exported.length} bytes).")
+            }
+            HarnessCliAction.ClearThread -> viewModel.clearAgentThread()
+        }
     }
 
     Column(
@@ -193,11 +311,19 @@ fun AiHubV3Screen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Text("AI Hub & Harness", style = MaterialTheme.typography.titleMedium, color = style.text, fontWeight = FontWeight.SemiBold)
-                            CairnTagBadge("MCP V3", isEmber = true)
+                            Text(
+                                "AI Hub & Harness",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = style.text,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            CairnTagBadge(
+                                text = if (openRouterConnected) "OAuth Live" else "MCP V3",
+                                isEmber = true
+                            )
                         }
                         Text(
-                            "${allMcpTools.size} tools (${pluginSpecs.size} plugin) · ${activePreset.label}",
+                            "${vault.activeProviderKind.label} · ${allMcpTools.size} tools · ${vault.flightMode.label}",
                             style = MaterialTheme.typography.labelSmall,
                             color = style.text3
                         )
@@ -217,7 +343,8 @@ fun AiHubV3Screen(
                         CairnSelectChip(
                             label = label,
                             selected = activeTab == tab.id,
-                            isEmberHighlight = tab == AiHubTab.BRIDGES || (tab == AiHubTab.QUEUE && pendingProposals.isNotEmpty()),
+                            isEmberHighlight = (tab == AiHubTab.BRIDGES && !openRouterConnected) ||
+                                (tab == AiHubTab.QUEUE && pendingProposals.isNotEmpty()),
                             onClick = { activeTab = tab.id }
                         )
                     }
@@ -292,7 +419,7 @@ fun AiHubV3Screen(
                                         Text(activePreset.label, style = MaterialTheme.typography.titleSmall, color = style.text)
                                         Text(activePreset.description, style = MaterialTheme.typography.bodySmall, color = style.text2)
                                         Text(
-                                            "Works offline, with local Ollama/LM Studio, or via No-API Share Round-Trip with ChatGPT, Claude, Gemini, and DeepSeek.",
+                                            "Works offline, with 1-tap OpenRouter OAuth (:free models), OpenCode/Goose CLI bridges, BYOK keys, or Zero-API Share Round-Trip. Type /help for CLI commands.",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = style.text3
                                         )
@@ -320,7 +447,8 @@ fun AiHubV3Screen(
                                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Text(
                                                 if (isUser) "You" else "Co-Pilot (${msg.providerLabel.ifBlank { "Local" }})",
@@ -334,9 +462,12 @@ fun AiHubV3Screen(
                                                     if (expanded) "Hide trace" else "${msg.traceSteps.size} steps",
                                                     style = MaterialTheme.typography.labelSmall,
                                                     color = style.emberText,
-                                                    modifier = Modifier.clickable {
-                                                        expandedTraceIds = if (expanded) expandedTraceIds - msg.id else expandedTraceIds + msg.id
-                                                    }
+                                                    modifier = Modifier
+                                                        .heightIn(min = 32.dp)
+                                                        .clickable {
+                                                            expandedTraceIds = if (expanded) expandedTraceIds - msg.id else expandedTraceIds + msg.id
+                                                        }
+                                                        .padding(horizontal = 4.dp, vertical = 4.dp)
                                                 )
                                             }
                                         }
@@ -360,7 +491,7 @@ fun AiHubV3Screen(
                         }
                     }
 
-                    // Composer
+                    // Composer + Quick CLI Command Strip
                     Surface(
                         color = style.surface,
                         border = BorderStroke(1.dp, style.line),
@@ -370,10 +501,28 @@ fun AiHubV3Screen(
                             modifier = Modifier.padding(10.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
+                            Row(
+                                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                listOf("/help", "/status", "/oauth", "/connect", "/tools", "/squad plan_audit ").forEach { cmd ->
+                                    CairnSelectChip(
+                                        label = cmd.trim(),
+                                        selected = false,
+                                        onClick = {
+                                            if (cmd.endsWith(" ")) {
+                                                composerText = cmd
+                                            } else {
+                                                dispatchCliOrPrompt(cmd)
+                                            }
+                                        }
+                                    )
+                                }
+                            }
                             OutlinedTextField(
                                 value = composerText,
                                 onValueChange = { composerText = it },
-                                placeholder = { Text("Ask ${activePreset.shortLabel} or describe a plugin...") },
+                                placeholder = { Text("Ask ${activePreset.shortLabel}, or type /help, /squad, /mcp...") },
                                 maxLines = 3,
                                 modifier = Modifier.fillMaxWidth()
                             )
@@ -393,7 +542,7 @@ fun AiHubV3Screen(
                                     val ok = KeylessExternalBridge.shareTextViaAndroidSheet(context, "Cairn Agent Brief", brief)
                                     if (!ok) clipboard.setText(AnnotatedString(brief))
                                     activeTab = AiHubTab.BRIDGES.id
-                                    viewModel.showToast("Shared zero-API brief — paste reply in Bridges")
+                                    viewModel.showToast("Shared zero-API brief — paste reply in Connect")
                                 }) { Text("Share") }
                                 if (busy) {
                                     CairnSecondaryButton(
@@ -405,12 +554,112 @@ fun AiHubV3Screen(
                                         onClick = {
                                             val toSend = composerText.trim()
                                             if (toSend.isNotBlank()) {
-                                                viewModel.sendAgentPrompt(toSend, originRouteId, originGrowthHubId, preset = activePreset)
                                                 composerText = ""
+                                                dispatchCliOrPrompt(toSend)
                                             }
                                         },
                                         modifier = Modifier.weight(1f)
-                                    ) { Text("Run Harness") }
+                                    ) { Text(if (composerText.trim().startsWith("/")) "Run CLI" else "Run Harness") }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            AiHubTab.SQUADS -> {
+                LazyColumn(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    contentPadding = PaddingValues(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    item {
+                        CairnCard(borderColor = style.ember) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text("Multi-Agent Tool Squads", style = MaterialTheme.typography.titleSmall, color = style.text)
+                                    CairnTagBadge("Blackboard", isEmber = true)
+                                }
+                                Text(
+                                    "Chains Cairn specialists over a shared blackboard. Proposals are deduplicated and Safe Auditor closes every squad read-only.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = style.text2
+                                )
+                                OutlinedTextField(
+                                    value = squadGoalText,
+                                    onValueChange = { squadGoalText = it },
+                                    label = { Text("Squad Goal") },
+                                    placeholder = { Text("e.g. Plan a realistic focus sprint around my energy & due recall") },
+                                    minLines = 2,
+                                    maxLines = 4,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                if (busy) {
+                                    CairnSecondaryButton(
+                                        onClick = { viewModel.cancelActiveAgentRun() },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) { Text("Stop Active Squad") }
+                                } else {
+                                    CairnPrimaryButton(
+                                        onClick = {
+                                            viewModel.runAgentSquad(
+                                                squad = activeSquad,
+                                                prompt = squadGoalText.ifBlank { "Analyze my current day and build a calm, high-leverage plan." },
+                                                routeId = originRouteId,
+                                                growthHubId = originGrowthHubId
+                                            )
+                                            activeTab = AiHubTab.AGENT.id
+                                        },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) { Text("Run ${activeSquad.label}") }
+                                }
+                            }
+                        }
+                    }
+
+                    items(AgentSquadPreset.entries, key = { it.id }) { squad ->
+                        val selected = activeSquad.id == squad.id
+                        CairnCard(borderColor = if (selected) style.ember else style.line) {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(squad.label, style = MaterialTheme.typography.titleSmall, color = style.text, modifier = Modifier.weight(1f))
+                                    CairnTagBadge("${squad.roles.size} agents", isEmber = selected)
+                                }
+                                Text(squad.description, style = MaterialTheme.typography.bodySmall, color = style.text2)
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    squad.roles.forEachIndexed { idx, role ->
+                                        CairnTagBadge("${idx + 1}. ${role.shortLabel}", isEmber = role == AgentRolePreset.SAFE_AUDITOR)
+                                    }
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    CairnSecondaryButton(
+                                        onClick = { viewModel.setActiveSquadId(squad.id) },
+                                        modifier = Modifier.weight(1f)
+                                    ) { Text(if (selected) "Selected" else "Select Squad") }
+                                    CairnPrimaryButton(
+                                        onClick = {
+                                            viewModel.setActiveSquadId(squad.id)
+                                            viewModel.runAgentSquad(
+                                                squad = squad,
+                                                prompt = squadGoalText.ifBlank { "Analyze my current day and propose a calm plan." },
+                                                routeId = originRouteId,
+                                                growthHubId = originGrowthHubId
+                                            )
+                                            activeTab = AiHubTab.AGENT.id
+                                        },
+                                        modifier = Modifier.weight(1f)
+                                    ) { Text("Run Now") }
                                 }
                             }
                         }
@@ -424,9 +673,228 @@ fun AiHubV3Screen(
                     contentPadding = PaddingValues(12.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    // 1. Zero-API Share-Sheet Round-Trip
+                    // 1. Compliant 1-Tap OpenRouter OAuth 2.0 PKCE Card
                     item {
-                        CairnCard(borderColor = style.ember) {
+                        CairnCard(borderColor = if (openRouterConnected) style.ok else style.ember) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text("OpenRouter OAuth (PKCE)", style = MaterialTheme.typography.titleSmall, color = style.text)
+                                    CairnTagBadge(
+                                        text = if (openRouterConnected) "Connected" else "1-Tap Free",
+                                        isEmber = !openRouterConnected
+                                    )
+                                }
+                                Text(
+                                    "Official public-client OAuth 2.0 PKCE (S256). Issues a scoped key stored in Cairn's Keystore-encrypted vault and unlocks free (:free) & paid models with zero manual key copying.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = style.text2
+                                )
+                                if (openRouterConnected) {
+                                    val uid = vault.openRouterUserId?.take(24)
+                                    if (!uid.isNullOrBlank()) {
+                                        Text("Account: $uid", style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily), color = style.ok)
+                                    }
+                                    Text("Pick a model:", style = MaterialTheme.typography.labelSmall, color = style.text3)
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        OpenRouterOAuthHelper.OPENROUTER_RECOMMENDED_MODELS.forEach { (modelId, label) ->
+                                            CairnSelectChip(
+                                                label = label.substringBefore(" ("),
+                                                selected = vault.activeProviderKind == DirectAiProviderKind.OPENROUTER && vault.selectedModelId == modelId,
+                                                isEmberHighlight = modelId.endsWith(":free"),
+                                                onClick = {
+                                                    viewModel.selectDirectAiProvider(
+                                                        kind = DirectAiProviderKind.OPENROUTER,
+                                                        modelId = modelId,
+                                                        baseUrl = DirectAiProviderKind.OPENROUTER.defaultBaseUrl
+                                                    )
+                                                    viewModel.showToast("Active OpenRouter model: $modelId")
+                                                }
+                                            )
+                                        }
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        CairnPrimaryButton(
+                                            onClick = {
+                                                viewModel.selectDirectAiProvider(DirectAiProviderKind.OPENROUTER, vault.selectedModelId.ifBlank { DirectAiProviderKind.OPENROUTER.defaultModelId })
+                                                activeTab = AiHubTab.AGENT.id
+                                            },
+                                            modifier = Modifier.weight(1f)
+                                        ) { Text("Use in Agent") }
+                                        CairnSecondaryButton(
+                                            onClick = { viewModel.disconnectOpenRouterOAuth() },
+                                            modifier = Modifier.weight(1f)
+                                        ) { Text("Disconnect") }
+                                    }
+                                } else {
+                                    CairnPrimaryButton(
+                                        onClick = {
+                                            val url = viewModel.startOpenRouterOAuth(context)
+                                            lastOAuthUrl = url
+                                            clipboard.setText(AnnotatedString(url))
+                                        },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) { Text("Sign in with OpenRouter (Browser)") }
+                                    lastOAuthUrl?.let { url ->
+                                        CairnSecondaryButton(
+                                            onClick = {
+                                                clipboard.setText(AnnotatedString(url))
+                                                viewModel.showToast("Copied OpenRouter OAuth link")
+                                            },
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) { Text("Copy OAuth Link Fallback") }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // 2. Open-Source CLI Harness Bridge (OpenCode / Goose / Ollama)
+                    item {
+                        CairnCard {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text("Open-Source Harness Bridge", style = MaterialTheme.typography.titleSmall, color = style.text)
+                                    CairnTagBadge("CLI / REST")
+                                }
+                                Text(
+                                    "Connect Cairn directly to headless OpenCode (`opencode serve`), Goose/ACP gateways, or Ollama. Plain HTTP is restricted to localhost / 127.0.0.1 / 10.0.2.2; use HTTPS (e.g. Tailscale Serve) remotely.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = style.text2
+                                )
+                                OpenSourceHarnessClient.CLI_LAUNCH_RECIPES.forEach { recipe ->
+                                    CairnSunkenBox {
+                                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            Text(recipe.title, style = MaterialTheme.typography.labelMedium, color = style.text, fontWeight = FontWeight.SemiBold)
+                                            Text(recipe.subtitle, style = MaterialTheme.typography.labelSmall, color = style.text3)
+                                            Text(recipe.command, style = MaterialTheme.typography.bodySmall.copy(fontFamily = CairnMonoFamily), color = style.text2)
+                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                CairnSecondaryButton(
+                                                    onClick = {
+                                                        clipboard.setText(AnnotatedString(recipe.command))
+                                                        viewModel.showToast("Copied launch command")
+                                                    },
+                                                    modifier = Modifier.weight(1f)
+                                                ) { Text("Copy Cmd") }
+                                                CairnSecondaryButton(
+                                                    onClick = {
+                                                        customServerUrl = recipe.defaultUrl
+                                                        if (recipe.id == "ollama_usb") {
+                                                            customServerModel = "llama3.2"
+                                                        } else {
+                                                            customServerModel = "opencode-default"
+                                                        }
+                                                        viewModel.showToast("Loaded ${recipe.title} URL")
+                                                    },
+                                                    modifier = Modifier.weight(1f)
+                                                ) { Text("Use URL") }
+                                            }
+                                        }
+                                    }
+                                }
+                                OutlinedTextField(
+                                    value = customServerUrl,
+                                    onValueChange = { customServerUrl = it },
+                                    label = { Text("Harness Base URL") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                OutlinedTextField(
+                                    value = customServerModel,
+                                    onValueChange = { customServerModel = it },
+                                    label = { Text("Model ID (or opencode-default)") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
+                                        .clickable { showOpenCodeAuth = !showOpenCodeAuth },
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text("Optional HTTP Basic Auth", style = MaterialTheme.typography.labelMedium, color = style.text2)
+                                    Text(if (showOpenCodeAuth) "Hide" else "Configure", style = MaterialTheme.typography.labelSmall, color = style.emberText)
+                                }
+                                if (showOpenCodeAuth) {
+                                    OutlinedTextField(
+                                        value = openCodeUserDraft,
+                                        onValueChange = { openCodeUserDraft = it },
+                                        label = { Text("Username") },
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    OutlinedTextField(
+                                        value = openCodePassDraft,
+                                        onValueChange = { openCodePassDraft = it },
+                                        label = { Text("Password (encrypted in vault)") },
+                                        visualTransformation = PasswordVisualTransformation(),
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+                                serverHealth?.let { health ->
+                                    CairnSunkenBox(borderColor = if (health.reachable) style.ok else style.danger) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            Text(health.label, style = MaterialTheme.typography.labelSmall, color = if (health.reachable) style.ok else style.danger, fontWeight = FontWeight.SemiBold)
+                                            Text(health.detail, style = MaterialTheme.typography.bodySmall, color = style.text2)
+                                        }
+                                    }
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    CairnSecondaryButton(
+                                        onClick = {
+                                            probingServer = true
+                                            viewModel.probeHarnessServer(customServerUrl, openCodeUserDraft, openCodePassDraft) { res ->
+                                                serverHealth = res
+                                                probingServer = false
+                                            }
+                                        },
+                                        modifier = Modifier.weight(1f)
+                                    ) { Text(if (probingServer) "Testing..." else "Test Connection") }
+                                    CairnPrimaryButton(
+                                        onClick = {
+                                            if (customServerUrl.contains("11434")) {
+                                                val err = KeylessExternalBridge.validateKeylessEndpointUrl(customServerUrl)
+                                                if (err != null) viewModel.showToast(err)
+                                                else {
+                                                    viewModel.selectDirectAiProvider(
+                                                        kind = DirectAiProviderKind.LOCAL_OLLAMA,
+                                                        modelId = customServerModel,
+                                                        baseUrl = customServerUrl
+                                                    )
+                                                    viewModel.showToast("Activated Ollama endpoint")
+                                                }
+                                            } else {
+                                                viewModel.configureOpenCodeBridge(
+                                                    baseUrl = customServerUrl,
+                                                    modelId = customServerModel,
+                                                    username = openCodeUserDraft,
+                                                    password = openCodePassDraft
+                                                )
+                                            }
+                                        },
+                                        modifier = Modifier.weight(1f)
+                                    ) { Text("Activate Bridge") }
+                                }
+                            }
+                        }
+                    }
+
+                    // 3. Zero-API Share-Sheet Round-Trip
+                    item {
+                        CairnCard(borderColor = style.line) {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text("Zero-API Chat Round-Trip", style = MaterialTheme.typography.titleSmall, color = style.text)
@@ -587,106 +1055,45 @@ fun AiHubV3Screen(
                         }
                     }
 
-                    // 2. Keyless Local Servers (Ollama / LM Studio / llama.cpp / Jan / Tailscale HTTPS)
-                    item {
-                        CairnCard {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("Keyless Local & LAN Servers", style = MaterialTheme.typography.titleSmall, color = style.text)
-                                Text(
-                                    "Connect straight to local open-source models with zero API keys. Android allows plain HTTP strictly on localhost, 127.0.0.1, or 10.0.2.2; use HTTPS (e.g. Tailscale Serve) over Wi-Fi.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = style.text2
-                                )
-                                FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    KeylessExternalBridge.LOCAL_PRESETS.forEach { preset ->
-                                        CairnSelectChip(
-                                            label = preset.label,
-                                            selected = customServerUrl == preset.baseUrl,
-                                            onClick = {
-                                                customServerUrl = preset.baseUrl
-                                                customServerModel = preset.defaultModel
-                                                viewModel.showToast(preset.setupHint)
-                                            }
-                                        )
-                                    }
-                                }
-                                OutlinedTextField(
-                                    value = customServerUrl,
-                                    onValueChange = { customServerUrl = it },
-                                    label = { Text("Server Base URL") },
-                                    singleLine = true,
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                                OutlinedTextField(
-                                    value = customServerModel,
-                                    onValueChange = { customServerModel = it },
-                                    label = { Text("Model ID") },
-                                    singleLine = true,
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                                CairnPrimaryButton(
-                                    onClick = {
-                                        val err = KeylessExternalBridge.validateKeylessEndpointUrl(customServerUrl)
-                                        if (err != null) {
-                                            viewModel.showToast(err)
-                                        } else {
-                                            viewModel.selectDirectAiProvider(
-                                                kind = DirectAiProviderKind.LOCAL_OLLAMA,
-                                                modelId = customServerModel,
-                                                baseUrl = customServerUrl
-                                            )
-                                            viewModel.showToast("Connected preset: $customServerModel")
-                                        }
-                                    },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) { Text("Activate Local Endpoint") }
-                            }
-                        }
-                    }
-
-                    // 3. Exportable .mcp.json & A2A Agent Card
-                    item {
-                        CairnCard {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("Open-Source Config Exports", style = MaterialTheme.typography.titleSmall, color = style.text)
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    CairnSecondaryButton(
-                                        onClick = {
-                                            clipboard.setText(AnnotatedString(McpProtocolKernel.exportMcpJsonConfig(includePluginCount = pluginSpecs.size)))
-                                            viewModel.showToast("Copied .mcp.json")
-                                        },
-                                        modifier = Modifier.weight(1f)
-                                    ) { Text("Copy .mcp.json") }
-                                    CairnSecondaryButton(
-                                        onClick = {
-                                            clipboard.setText(AnnotatedString(McpProtocolKernel.exportA2aAgentCard(pluginSpecs)))
-                                            viewModel.showToast("Copied A2A Agent Card")
-                                        },
-                                        modifier = Modifier.weight(1f)
-                                    ) { Text("Copy A2A Card") }
-                                }
-                            }
-                        }
-                    }
-
-                    // 4. Optional API Key Vault (never required)
+                    // 4. BYOK Provider Vault (OpenRouter, Groq, DeepSeek, Mistral, Together, Fireworks, xAI, Gemini, Anthropic)
                     item {
                         CairnCard {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
                                         .clickable { showApiVault = !showApiVault },
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text("Optional Direct API Keys", style = MaterialTheme.typography.titleSmall, color = style.text)
+                                    Text("BYOK Provider Vault (Encrypted)", style = MaterialTheme.typography.titleSmall, color = style.text)
                                     Text(if (showApiVault) "Hide" else "Expand", style = MaterialTheme.typography.labelSmall, color = style.emberText)
                                 }
                                 if (showApiVault) {
+                                    Text("1-Tap OpenAI-Compatible Presets", style = MaterialTheme.typography.labelSmall, color = style.text3)
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        OpenRouterOAuthHelper.BYOK_PRESETS.forEach { preset ->
+                                            CairnSelectChip(
+                                                label = preset.label,
+                                                selected = vault.customBaseUrl == preset.baseUrl,
+                                                onClick = {
+                                                    val kind = if (preset.id == "openrouter") DirectAiProviderKind.OPENROUTER
+                                                    else DirectAiProviderKind.OPENAI_COMPATIBLE
+                                                    viewModel.selectDirectAiProvider(
+                                                        kind = kind,
+                                                        modelId = preset.defaultModel,
+                                                        baseUrl = preset.baseUrl
+                                                    )
+                                                    viewModel.showToast(preset.freeModelHint)
+                                                }
+                                            )
+                                        }
+                                    }
+                                    HorizontalDivider(color = style.line)
                                     FlowRow(
                                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                                         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -700,19 +1107,93 @@ fun AiHubV3Screen(
                                         }
                                     }
                                     if (vault.activeProviderKind.requiresApiKey) {
+                                        val hasKey = vault.apiKeysByProvider[vault.activeProviderKind.id].orEmpty().isNotBlank()
                                         OutlinedTextField(
                                             value = apiKeyDraft,
                                             onValueChange = { apiKeyDraft = it },
-                                            label = { Text("${vault.activeProviderKind.label} Key (encrypted)") },
+                                            label = { Text("${vault.activeProviderKind.label} Key (${if (hasKey) "Saved" else "Encrypted"})") },
                                             visualTransformation = PasswordVisualTransformation(),
                                             singleLine = true,
                                             modifier = Modifier.fillMaxWidth()
                                         )
-                                        CairnPrimaryButton(onClick = {
-                                            viewModel.setDirectAiApiKey(vault.activeProviderKind, apiKeyDraft)
-                                            apiKeyDraft = ""
-                                        }) { Text("Save to Encrypted Vault") }
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            CairnPrimaryButton(
+                                                onClick = {
+                                                    viewModel.setDirectAiApiKey(vault.activeProviderKind, apiKeyDraft)
+                                                    apiKeyDraft = ""
+                                                },
+                                                modifier = Modifier.weight(1f)
+                                            ) { Text("Save Key") }
+                                            if (hasKey) {
+                                                CairnSecondaryButton(
+                                                    onClick = { viewModel.setDirectAiApiKey(vault.activeProviderKind, "") }
+                                                ) { Text("Clear") }
+                                            }
+                                        }
                                     }
+                                }
+                            }
+                        }
+                    }
+
+                    // 5. Honest Provider OAuth Policy Matrix
+                    item {
+                        CairnCard {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Provider OAuth Compatibility Matrix", style = MaterialTheme.typography.titleSmall, color = style.text)
+                                Text(
+                                    "Cairn only implements ToS-compliant auth. Scraping consumer CLI/web OAuth tokens risks account bans.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = style.text2
+                                )
+                                OpenRouterOAuthHelper.PROVIDER_OAUTH_POLICY_MATRIX.forEach { policy ->
+                                    val restricted = policy.status == OAuthSupportStatus.TOS_RESTRICTED.name
+                                    CairnSunkenBox(borderColor = if (restricted) style.danger else style.line) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(policy.providerName, style = MaterialTheme.typography.labelMedium, color = style.text, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                                                CairnTagBadge(policy.badge, isEmber = !restricted)
+                                            }
+                                            Text(policy.summary, style = MaterialTheme.typography.bodySmall, color = style.text2)
+                                            Text(policy.recommendedWorkaround, style = MaterialTheme.typography.labelSmall, color = if (restricted) style.danger else style.ok)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // 6. Exportable opencode.json, .mcp.json & A2A Agent Card
+                    item {
+                        CairnCard {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Open-Source Config Exports", style = MaterialTheme.typography.titleSmall, color = style.text)
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    CairnSecondaryButton(
+                                        onClick = {
+                                            clipboard.setText(AnnotatedString(OpenSourceHarnessClient.exportOpenCodeConfigJson(includePluginCount = pluginSpecs.size)))
+                                            viewModel.showToast("Copied opencode.json")
+                                        }
+                                    ) { Text("Copy opencode.json") }
+                                    CairnSecondaryButton(
+                                        onClick = {
+                                            clipboard.setText(AnnotatedString(McpProtocolKernel.exportMcpJsonConfig(includePluginCount = pluginSpecs.size)))
+                                            viewModel.showToast("Copied .mcp.json")
+                                        }
+                                    ) { Text("Copy .mcp.json") }
+                                    CairnSecondaryButton(
+                                        onClick = {
+                                            clipboard.setText(AnnotatedString(McpProtocolKernel.exportA2aAgentCard(pluginSpecs)))
+                                            viewModel.showToast("Copied A2A Agent Card")
+                                        }
+                                    ) { Text("Copy A2A Card") }
                                 }
                             }
                         }

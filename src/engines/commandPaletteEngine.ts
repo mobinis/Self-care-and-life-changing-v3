@@ -129,6 +129,7 @@ export const STATIC_COMMAND_ITEMS: CommandPaletteItem[] = [
   { id: 'nav-tb-now', group: 'Navigate', title: 'Time Block — Focus Timer', subtitle: 'Single-task active session view', action: { kind: 'route', route: 'timeblocking', tbMode: 'now' } },
   { id: 'nav-reflect', group: 'Navigate', title: 'Reflect & Journal', subtitle: 'Quiet writing desk & CBT reframing', action: { kind: 'route', route: 'reflect' } },
   { id: 'nav-insights', group: 'Navigate', title: 'Insights', subtitle: '14-week heatmap, radar & follow-through', action: { kind: 'route', route: 'insights' } },
+  { id: 'nav-ai-hub', group: 'Navigate', title: 'AI Hub & Harness V3', subtitle: 'Agent, squads, OpenRouter PKCE, MCP tools & queue', keywords: 'ai bot mcp oauth openrouter squad harness opencode', action: { kind: 'route', route: 'ai_hub' } },
   { id: 'nav-urge', group: 'Navigate', title: 'Urge Surfing & Anti-Goals', subtitle: 'Wave timer & protective boundaries', action: { kind: 'route', route: 'urge' } },
   { id: 'nav-reminders', group: 'Navigate', title: 'Alarms & Quiet Hours', subtitle: 'Schedules, exact alarms & wind-down rules', action: { kind: 'route', route: 'reminders' } },
   { id: 'nav-settings', group: 'Navigate', title: 'Settings', subtitle: 'Themes, pace limits & privacy defaults', action: { kind: 'route', route: 'settings' } },

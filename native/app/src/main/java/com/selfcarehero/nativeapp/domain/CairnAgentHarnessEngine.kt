@@ -48,7 +48,12 @@ data class AiAgentVaultStore(
     val messages: List<AgentTurnMessage> = emptyList(),
     val pendingProposals: List<AgentPendingActionProposal> = emptyList(),
     val executedActions: List<AgentExecutedActionRecord> = emptyList(),
-    val deniedFeedback: List<DeniedActionFeedback> = emptyList()
+    val deniedFeedback: List<DeniedActionFeedback> = emptyList(),
+    val pendingOAuthVerifier: String? = null,
+    val openRouterUserId: String? = null,
+    val openCodeUsername: String = "",
+    val openCodePassword: String = "",
+    val activeSquadId: String = "plan_audit"
 )
 
 data class HarnessExecutionOutcome(
@@ -116,6 +121,8 @@ object CairnAgentHarnessEngine {
         cancelFlag: AtomicBoolean = AtomicBoolean(false),
         deniedFeedback: List<DeniedActionFeedback> = emptyList(),
         preset: AgentRolePreset = AgentRolePreset.PLANNER,
+        openCodeUsername: String = "",
+        openCodePassword: String = "",
         httpExecutor: ((url: String, headers: Map<String, String>, body: String, cancelFlag: AtomicBoolean) -> Result<String>)? = null
     ): HarnessExecutionOutcome {
         val cleanPrompt = userPrompt.trim()
@@ -139,7 +146,7 @@ object CairnAgentHarnessEngine {
         // Fallback to rich local deterministic multi-intent agent if Offline Planner or missing remote key
         val useOffline = providerKind == DirectAiProviderKind.OFFLINE_PLANNER ||
             (providerKind.requiresApiKey && apiKey.isBlank()) ||
-            (providerKind == DirectAiProviderKind.CAIRN_GATEWAY && baseUrl.isBlank())
+            ((providerKind == DirectAiProviderKind.CAIRN_GATEWAY || providerKind == DirectAiProviderKind.OPENCODE_SERVER) && baseUrl.isBlank())
         if (useOffline) {
             return runOfflineDeterministicHarness(
                 initialState = initialState,
@@ -155,7 +162,11 @@ object CairnAgentHarnessEngine {
         val systemPrompt = buildSystemPrompt(
             flightMode = flightMode,
             contextBundle = contextBundle,
-            usePolyglotHint = providerKind == DirectAiProviderKind.LOCAL_OLLAMA || providerKind == DirectAiProviderKind.CAIRN_GATEWAY || preset == AgentRolePreset.PLUGIN_ARCHITECT,
+            usePolyglotHint = providerKind == DirectAiProviderKind.LOCAL_OLLAMA ||
+                providerKind == DirectAiProviderKind.OPENCODE_SERVER ||
+                providerKind == DirectAiProviderKind.OPENROUTER ||
+                providerKind == DirectAiProviderKind.CAIRN_GATEWAY ||
+                preset == AgentRolePreset.PLUGIN_ARCHITECT,
             deniedFeedback = deniedFeedback,
             preset = preset
         )
@@ -210,6 +221,8 @@ object CairnAgentHarnessEngine {
                 turns = AgentHarnessOrchestrator.compactConversation(turns),
                 tools = WholeAppControlRegistry.TOOLS,
                 cancelFlag = cancelFlag,
+                openCodeUsername = openCodeUsername,
+                openCodePassword = openCodePassword,
                 httpExecutor = httpExecutor
             )
             if (respResult.isFailure) {

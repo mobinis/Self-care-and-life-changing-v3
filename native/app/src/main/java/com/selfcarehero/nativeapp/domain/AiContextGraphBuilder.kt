@@ -52,6 +52,13 @@ enum class DirectAiProviderKind(
         defaultModelId = "gemini-4-hydrogen",
         requiresApiKey = true
     ),
+    OPENROUTER(
+        id = "openrouter",
+        label = "OpenRouter (OAuth)",
+        defaultBaseUrl = "https://openrouter.ai/api",
+        defaultModelId = "meta-llama/llama-3.3-70b-instruct:free",
+        requiresApiKey = true
+    ),
     OPENAI_COMPATIBLE(
         id = "openai_compatible",
         label = "OpenAI / Compatible",
@@ -65,6 +72,13 @@ enum class DirectAiProviderKind(
         defaultBaseUrl = "https://api.anthropic.com",
         defaultModelId = "claude-3-7-sonnet-latest",
         requiresApiKey = true
+    ),
+    OPENCODE_SERVER(
+        id = "opencode_server",
+        label = "OpenCode CLI Server",
+        defaultBaseUrl = "http://127.0.0.1:4096",
+        defaultModelId = "opencode-default",
+        requiresApiKey = false
     ),
     LOCAL_OLLAMA(
         id = "local_ollama",

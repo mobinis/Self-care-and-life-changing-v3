@@ -1,11 +1,6 @@
 package com.selfcarehero.nativeapp.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -98,7 +93,7 @@ fun WaveDialCanvasSwitcher(
         items = listOf(
             "wave" to "Horizon",
             "dial" to "Radial Dial",
-            "grid" to "24h Schedule"
+            "grid" to "24h Blocks"
         ),
         selectedValue = selectedCanvas,
         onSelect = onSelectCanvas
@@ -131,17 +126,6 @@ fun EnergyWaveHorizonTimeline(
     onPlaceFlexibleAtSlot: ((blockId: String, startTime: String) -> Unit)? = null
 ) {
     val style = LocalSanctuaryStyle.current
-    val pulseTransition = rememberInfiniteTransition(label = "waveNowPulse")
-    val pulseAlpha by if (style.reducedMotion) {
-        remember { androidx.compose.runtime.mutableFloatStateOf(1f) }
-    } else {
-        pulseTransition.animateFloat(
-            initialValue = 0.55f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(1200), RepeatMode.Reverse),
-            label = "nowDotAlpha"
-        )
-    }
 
     val circadianStatus = remember(projection.currentMinuteInDay, circadianConfig) {
         CircadianSleepEngine.evaluateCircadianStatus(projection.currentMinuteInDay, circadianConfig)
@@ -246,7 +230,7 @@ fun EnergyWaveHorizonTimeline(
                                 modifier = Modifier
                                     .size(7.dp)
                                     .clip(CircleShape)
-                                    .background(style.ember.copy(alpha = pulseAlpha))
+                                    .background(style.ember)
                             )
                             Text(
                                 text = "Now ${DateTimeUtils.formatMinutesToTime(projection.currentMinuteInDay)} · ${circadianStatus.label}",

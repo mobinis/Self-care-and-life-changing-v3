@@ -1,5 +1,8 @@
 package com.selfcarehero.nativeapp.ui
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import androidx.lifecycle.viewModelScope
 import com.selfcarehero.nativeapp.domain.AgentExecutedActionRecord
 import com.selfcarehero.nativeapp.domain.AgentFlightMode
@@ -15,15 +18,22 @@ import com.selfcarehero.nativeapp.domain.ParsedToolInvocation
 import com.selfcarehero.nativeapp.domain.WholeAppControlRegistry
 import com.selfcarehero.nativeapp.domain.harness.AgentHarnessOrchestrator
 import com.selfcarehero.nativeapp.domain.harness.AgentRolePreset
+import com.selfcarehero.nativeapp.domain.harness.AgentSquadPreset
+import com.selfcarehero.nativeapp.domain.harness.HarnessServerHealth
 import com.selfcarehero.nativeapp.domain.harness.McpProtocolKernel
 import com.selfcarehero.nativeapp.domain.harness.McpToolDescriptor
+import com.selfcarehero.nativeapp.domain.harness.MultiAgentSwarmEngine
+import com.selfcarehero.nativeapp.domain.harness.OpenRouterOAuthHelper
+import com.selfcarehero.nativeapp.domain.harness.OpenSourceHarnessClient
 import com.selfcarehero.nativeapp.plugins.PluginWorkspaceCapability
 import com.selfcarehero.nativeapp.plugins.PluginWorkspaceV2Runtime
 import com.selfcarehero.nativeapp.plugins.studio.StudioBlueprintEngine
 import com.selfcarehero.nativeapp.plugins.studio.StudioEditorState
 import com.selfcarehero.nativeapp.plugins.studio.StudioProject
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -237,7 +247,9 @@ fun SanctuaryViewModel.sendAgentPrompt(
                 priorConversation = currentVault.messages.dropLast(1),
                 cancelFlag = runCancelFlag,
                 deniedFeedback = currentVault.deniedFeedback,
-                preset = preset
+                preset = preset,
+                openCodeUsername = currentVault.openCodeUsername,
+                openCodePassword = currentVault.openCodePassword
             )
 
             val updated = outcome.updatedState
@@ -511,3 +523,259 @@ fun SanctuaryViewModel.undoExecutedAgentAction(actionId: String) {
         }
     }
 }
+
+fun SanctuaryViewModel.setActiveSquadId(squadId: String) {
+    val squad = AgentSquadPreset.fromId(squadId) ?: return
+    updateAgentVault { it.copy(activeSquadId = squad.id) }
+}
+
+/**
+ * Starts compliant OpenRouter OAuth 2.0 PKCE (S256) flow in the user's system browser.
+ * Returns the authorization URL so callers can offer clipboard fallback if no browser resolves.
+ */
+fun SanctuaryViewModel.startOpenRouterOAuth(context: Context): String {
+    val session = OpenRouterOAuthHelper.createPkceSession()
+    updateAgentVault { it.copy(pendingOAuthVerifier = session.codeVerifier) }
+    _agentErrorBanner.value = null
+    val launched = runCatching {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(session.authorizationUrl)).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+    }.isSuccess
+    if (launched) {
+        showToast("Finish sign-in in browser — returns to Cairn automatically")
+    } else {
+        showToast("No browser found — copied OpenRouter sign-in link")
+    }
+    return session.authorizationUrl
+}
+
+fun SanctuaryViewModel.handleOpenRouterOAuthCallback(code: String) {
+    val cleanCode = code.trim()
+    if (cleanCode.isBlank()) return
+    val verifier = _agentVault.value.pendingOAuthVerifier.orEmpty().trim()
+    if (verifier.length < 16) {
+        _agentErrorBanner.value = "OAuth session expired or missing verifier — tap Sign in with OpenRouter again."
+        showToast("Restart OpenRouter sign-in")
+        return
+    }
+    _agentBusy.value = true
+    _agentErrorBanner.value = null
+    viewModelScope.launch(pluginIoDispatcher) {
+        try {
+            val res = OpenRouterOAuthHelper.exchangeCodeForApiKey(
+                authCode = cleanCode,
+                codeVerifier = verifier
+            )
+            res.onSuccess { exchanged ->
+                updateAgentVault { current ->
+                    val nextModel = if (current.activeProviderKind == DirectAiProviderKind.OPENROUTER &&
+                        current.selectedModelId.isNotBlank()
+                    ) {
+                        current.selectedModelId
+                    } else {
+                        DirectAiProviderKind.OPENROUTER.defaultModelId
+                    }
+                    current.copy(
+                        activeProviderKind = DirectAiProviderKind.OPENROUTER,
+                        selectedModelId = nextModel,
+                        customBaseUrl = DirectAiProviderKind.OPENROUTER.defaultBaseUrl,
+                        apiKeysByProvider = current.apiKeysByProvider + (DirectAiProviderKind.OPENROUTER.id to exchanged.apiKey),
+                        pendingOAuthVerifier = null,
+                        openRouterUserId = exchanged.userId
+                    )
+                }
+                showToast("OpenRouter connected! Free & paid models ready.")
+            }.onFailure { err ->
+                updateAgentVault { it.copy(pendingOAuthVerifier = null) }
+                val safeMsg = CloudAiHubEngine.redactSensitiveText(err.message ?: "OAuth token exchange failed.")
+                _agentErrorBanner.value = safeMsg
+                showToast(safeMsg)
+            }
+        } finally {
+            _agentBusy.value = false
+        }
+    }
+}
+
+fun SanctuaryViewModel.disconnectOpenRouterOAuth() {
+    updateAgentVault { current ->
+        val nextKeys = current.apiKeysByProvider - DirectAiProviderKind.OPENROUTER.id
+        val nextProvider = if (current.activeProviderKind == DirectAiProviderKind.OPENROUTER) {
+            DirectAiProviderKind.OFFLINE_PLANNER
+        } else current.activeProviderKind
+        current.copy(
+            apiKeysByProvider = nextKeys,
+            activeProviderKind = nextProvider,
+            openRouterUserId = null,
+            pendingOAuthVerifier = null
+        )
+    }
+    showToast("Disconnected OpenRouter & cleared key from vault")
+}
+
+fun SanctuaryViewModel.configureOpenCodeBridge(
+    baseUrl: String,
+    modelId: String,
+    username: String = "",
+    password: String = ""
+) {
+    val cleanBase = baseUrl.trim().trimEnd('/')
+    if (!CloudAiHubEngine.isSafeServerBaseUrl(cleanBase)) {
+        _agentErrorBanner.value = "Endpoint URL must be HTTPS (public host) or localhost / 127.0.0.1 / 10.0.2.2."
+        showToast("Rejected unsafe server URL")
+        return
+    }
+    val cleanUser = username.trim().take(128)
+    val cleanPass = password.take(256)
+    val nextModel = modelId.trim().ifBlank { DirectAiProviderKind.OPENCODE_SERVER.defaultModelId }
+    updateAgentVault { current ->
+        current.copy(
+            activeProviderKind = DirectAiProviderKind.OPENCODE_SERVER,
+            customBaseUrl = cleanBase,
+            selectedModelId = nextModel,
+            openCodeUsername = cleanUser,
+            openCodePassword = cleanPass
+        )
+    }
+    _agentErrorBanner.value = null
+    showToast("Activated OpenCode bridge: $cleanBase")
+}
+
+fun SanctuaryViewModel.probeHarnessServer(
+    baseUrl: String? = null,
+    username: String? = null,
+    password: String? = null,
+    onResult: (HarnessServerHealth) -> Unit
+) {
+    val current = _agentVault.value
+    val targetUrl = (baseUrl ?: current.customBaseUrl.ifBlank { current.activeProviderKind.defaultBaseUrl }).trim()
+    val targetUser = username ?: current.openCodeUsername
+    val targetPass = password ?: current.openCodePassword
+    viewModelScope.launch(pluginIoDispatcher) {
+        val health = OpenSourceHarnessClient.probeServerHealth(
+            baseUrl = targetUrl,
+            username = targetUser,
+            password = targetPass
+        )
+        withContext(Dispatchers.Main) {
+            onResult(health)
+        }
+    }
+}
+
+fun SanctuaryViewModel.appendLocalAgentNote(title: String, body: String) {
+    val now = System.currentTimeMillis()
+    val msg = AgentTurnMessage(
+        id = DateTimeUtils.nextUniqueId("cli_msg", now),
+        role = "assistant",
+        text = if (title.isBlank()) body else "**$title**\n$body",
+        flightMode = _agentVault.value.flightMode,
+        providerLabel = "Harness CLI",
+        modelId = "local",
+        timestampMs = now
+    )
+    updateAgentVault { current ->
+        current.copy(messages = (current.messages + msg).takeLast(40))
+    }
+}
+
+fun SanctuaryViewModel.runAgentSquad(
+    squad: AgentSquadPreset,
+    prompt: String,
+    routeId: String,
+    growthHubId: String?
+) {
+    val clean = prompt.trim().ifBlank { "Build a realistic, low-friction plan for today." }
+    if (_agentBusy.value) return
+
+    activeAgentCancelFlag.set(false)
+    val runCancelFlag = activeAgentCancelFlag
+    val now = System.currentTimeMillis()
+    val vaultSnapshot = _agentVault.value
+    val bundle = AiContextGraphBuilder.buildContextBundle(
+        state = appState.value,
+        routeId = routeId,
+        growthHubId = growthHubId,
+        scope = vaultSnapshot.contextScope,
+        journalMetadataById = _journalCompanionStore.value.metadataById
+    )
+    val userMessage = AgentTurnMessage(
+        id = DateTimeUtils.nextUniqueId("sq_user", now),
+        role = "user",
+        text = "[Squad: ${squad.shortLabel}] $clean",
+        flightMode = vaultSnapshot.flightMode,
+        routeContext = bundle.routeFocusSummary,
+        timestampMs = now
+    )
+
+    _agentBusy.value = true
+    _agentErrorBanner.value = null
+    updateAgentVault { current ->
+        current.copy(
+            activeSquadId = squad.id,
+            messages = (current.messages + userMessage).takeLast(40)
+        )
+    }
+
+    viewModelScope.launch(pluginIoDispatcher) {
+        try {
+            val baseState = repository.getCurrentAppStateSync()
+            val refreshedBundle = AiContextGraphBuilder.buildContextBundle(
+                state = baseState,
+                routeId = routeId,
+                growthHubId = growthHubId,
+                scope = _agentVault.value.contextScope,
+                journalMetadataById = _journalCompanionStore.value.metadataById
+            )
+            val currentVault = _agentVault.value
+            val effectiveBaseUrl = if (currentVault.activeProviderKind == DirectAiProviderKind.CAIRN_GATEWAY) {
+                currentVault.customBaseUrl.ifBlank { _cloudAiSession.value.gatewayBaseUrl }
+            } else {
+                currentVault.customBaseUrl.ifBlank { currentVault.activeProviderKind.defaultBaseUrl }
+            }
+            val apiKey = currentVault.apiKeysByProvider[currentVault.activeProviderKind.id].orEmpty()
+
+            val outcome = MultiAgentSwarmEngine.runSquad(
+                squad = squad,
+                initialState = baseState,
+                userPrompt = clean,
+                flightMode = currentVault.flightMode,
+                providerKind = currentVault.activeProviderKind,
+                baseUrl = effectiveBaseUrl,
+                modelId = currentVault.selectedModelId.ifBlank { currentVault.activeProviderKind.defaultModelId },
+                apiKey = apiKey,
+                contextBundle = refreshedBundle,
+                cancelFlag = runCancelFlag,
+                deniedFeedback = currentVault.deniedFeedback,
+                openCodeUsername = currentVault.openCodeUsername,
+                openCodePassword = currentVault.openCodePassword
+            )
+
+            val updated = outcome.updatedState
+            if (updated != null) {
+                val remindersChanged = updated.rm != baseState.rm ||
+                    updated.advancedReminders != baseState.advancedReminders ||
+                    updated.multiDayAlarms != baseState.multiDayAlarms
+                updateStateLocked(rescheduleAlarms = remindersChanged) { updated }
+            }
+
+            updateAgentVault { latest ->
+                latest.copy(
+                    messages = (latest.messages + outcome.assistantMessage).takeLast(40),
+                    pendingProposals = (latest.pendingProposals + outcome.newProposals).takeLast(30),
+                    executedActions = (latest.executedActions + outcome.executedActions).takeLast(30)
+                )
+            }
+            _agentErrorBanner.value = outcome.errorBanner
+            outcome.hostEffects.forEach { effect ->
+                _agentHostEffects.tryEmit(effect)
+            }
+            showToast("${squad.shortLabel} squad finished · ${outcome.newProposals.size} staged")
+        } finally {
+            _agentBusy.value = false
+        }
+    }
+}
+

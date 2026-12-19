@@ -20,17 +20,20 @@ import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -118,7 +121,7 @@ fun SanctuaryHeaderBar(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -180,10 +183,10 @@ fun SanctuaryHeaderBar(
                     }
                 }
 
-                // Preview HeaderBar utility cluster: Shield (MVD) | Bell (Badge) | Sun/Moon | MoreHorizontal
+                // HeaderBar utility cluster: Shield (MVD) | Bell (Badge) | Sun/Moon | MoreHorizontal
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     HeaderSquareButton(
                         icon = CairnIcons.Shield,
@@ -217,15 +220,15 @@ fun SanctuaryHeaderBar(
                             Box(
                                 modifier = Modifier
                                     .align(Alignment.TopEnd)
-                                    .offset(x = (-2).dp, y = 2.dp)
-                                    .size(16.dp)
+                                    .offset(x = (-1).dp, y = 1.dp)
+                                    .size(18.dp)
                                     .clip(CircleShape)
                                     .background(style.ember),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
                                     text = if (activeReminderCount > 9) "9+" else "$activeReminderCount",
-                                    fontSize = 9.sp,
+                                    fontSize = 10.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = style.onEmber
                                 )
@@ -243,207 +246,501 @@ fun SanctuaryHeaderBar(
                         }
                     )
 
-                    Box(contentAlignment = Alignment.Center) {
-                        HeaderSquareButton(
-                            icon = CairnIcons.MoreHorizontal,
-                            contentDescription = "More Options",
-                            isActiveInk = moreExpanded,
-                            onClick = {
-                                haptic.performIfEnabled(style.hapticsEnabled)
-                                moreExpanded = !moreExpanded
-                            }
-                        )
-                        DropdownMenu(
-                            expanded = moreExpanded,
-                            onDismissRequest = { moreExpanded = false },
-                            containerColor = style.surfaceRaised
-                        ) {
-                            Text(
-                                text = "Tools & Settings",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = style.text2,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-                            )
-                            HorizontalDivider(color = style.line)
-                            DropdownMenuItem(
-                                leadingIcon = {
-                                    Icon(CairnIcons.Settings, contentDescription = null, tint = style.text2, modifier = Modifier.size(18.dp))
-                                },
-                                text = {
-                                    Column {
-                                        Text("Settings & Controls", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = style.text)
-                                        Text("Appearance, backups & defaults", style = MaterialTheme.typography.bodySmall, color = style.text2)
-                                    }
-                                },
-                                onClick = {
-                                    moreExpanded = false
-                                    onOpenSettings()
-                                }
-                            )
-                            DropdownMenuItem(
-                                leadingIcon = {
-                                    Icon(
-                                        CairnIcons.Shield,
-                                        contentDescription = null,
-                                        tint = if (lowEnergyOrMvdOn) style.emberText else style.text2,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                },
-                                text = {
-                                    Column {
-                                        Text(
-                                            if (lowEnergyOrMvdOn) "Exit Low-Energy / MVD" else "Low-Energy / MVD Mode",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = FontWeight.Medium,
-                                            color = style.text
-                                        )
-                                        Text("Essential items & smaller daily actions", style = MaterialTheme.typography.bodySmall, color = style.text2)
-                                    }
-                                },
-                                onClick = {
-                                    moreExpanded = false
-                                    onToggleLowEnergyMvd()
-                                }
-                            )
-                            DropdownMenuItem(
-                                leadingIcon = {
-                                    Icon(CairnIcons.Compass, contentDescription = null, tint = style.catMind, modifier = Modifier.size(18.dp))
-                                },
-                                text = {
-                                    Column {
-                                        Text("Life Toolkit", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = style.text)
-                                        Text("Brain dump, 2×2 sort, resets & decisions", style = MaterialTheme.typography.bodySmall, color = style.text2)
-                                    }
-                                },
-                                onClick = {
-                                    moreExpanded = false
-                                    onOpenLifeToolkit()
-                                }
-                            )
-                            DropdownMenuItem(
-                                leadingIcon = {
-                                    Icon(CairnIcons.Share2, contentDescription = null, tint = style.categoryPalette("relationships").main, modifier = Modifier.size(18.dp))
-                                },
-                                text = {
-                                    Column {
-                                        Text("Living Life Web", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = style.text)
-                                        Text("See how people, habits & systems connect", style = MaterialTheme.typography.bodySmall, color = style.text2)
-                                    }
-                                },
-                                onClick = {
-                                    moreExpanded = false
-                                    onOpenLifeConstellation()
-                                }
-                            )
-                            DropdownMenuItem(
-                                leadingIcon = {
-                                    Icon(CairnIcons.Sparkles, contentDescription = null, tint = style.categoryPalette("joy").main, modifier = Modifier.size(18.dp))
-                                },
-                                text = {
-                                    Column {
-                                        Text("Pocket Wins Jar", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = style.text)
-                                        Text("Pull a real win or drop a kind note", style = MaterialTheme.typography.bodySmall, color = style.text2)
-                                    }
-                                },
-                                onClick = {
-                                    moreExpanded = false
-                                    onOpenPocketWinsJar()
-                                }
-                            )
-                            DropdownMenuItem(
-                                leadingIcon = {
-                                    Icon(CairnIcons.Brain, contentDescription = null, tint = style.categoryPalette("learning").main, modifier = Modifier.size(18.dp))
-                                },
-                                text = {
-                                    Column {
-                                        Text("Thought Reframe", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = style.text)
-                                        Text("Soften harsh thoughts into calm clarity", style = MaterialTheme.typography.bodySmall, color = style.text2)
-                                    }
-                                },
-                                onClick = {
-                                    moreExpanded = false
-                                    onOpenThoughtReframe()
-                                }
-                            )
-                            DropdownMenuItem(
-                                leadingIcon = {
-                                    Icon(CairnIcons.Moon, contentDescription = null, tint = style.categoryPalette("rest").main, modifier = Modifier.size(18.dp))
-                                },
-                                text = {
-                                    Column {
-                                        Text("Evening Closure", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = style.text)
-                                        Text("Park open loops & rest with gratitude", style = MaterialTheme.typography.bodySmall, color = style.text2)
-                                    }
-                                },
-                                onClick = {
-                                    moreExpanded = false
-                                    onOpenEveningShutdown()
-                                }
-                            )
-                            DropdownMenuItem(
-                                leadingIcon = {
-                                    Icon(CairnIcons.Wind, contentDescription = null, tint = style.text2, modifier = Modifier.size(18.dp))
-                                },
-                                text = {
-                                    Column {
-                                        Text("Breath Pacer (4-4-4-4)", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = style.text)
-                                        Text("Guided breathing reset", style = MaterialTheme.typography.bodySmall, color = style.text2)
-                                    }
-                                },
-                                onClick = {
-                                    moreExpanded = false
-                                    onOpenBreathPacer()
-                                }
-                            )
-                            DropdownMenuItem(
-                                leadingIcon = {
-                                    Icon(CairnIcons.Bot, contentDescription = null, tint = style.emberText, modifier = Modifier.size(18.dp))
-                                },
-                                text = {
-                                    Column {
-                                        Text("AI Co-Pilot & Agents", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = style.text)
-                                        Text("Gemini bot · Freefall · OpenSky · Spacedive", style = MaterialTheme.typography.bodySmall, color = style.text2)
-                                    }
-                                },
-                                onClick = {
-                                    moreExpanded = false
-                                    onOpenCopilot()
-                                }
-                            )
-                            DropdownMenuItem(
-                                leadingIcon = {
-                                    Icon(CairnIcons.Smartphone, contentDescription = null, tint = style.text2, modifier = Modifier.size(18.dp))
-                                },
-                                text = {
-                                    Column {
-                                        Text("Export & Backups", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = style.text)
-                                        Text("Encrypted .scb & JSON archive", style = MaterialTheme.typography.bodySmall, color = style.text2)
-                                    }
-                                },
-                                onClick = {
-                                    moreExpanded = false
-                                    onOpenBackupHub()
-                                }
-                            )
-                            if (appState.pinLockEnabled) {
-                                DropdownMenuItem(
-                                    leadingIcon = {
-                                        Icon(CairnIcons.Lock, contentDescription = null, tint = style.danger, modifier = Modifier.size(18.dp))
-                                    },
-                                    text = {
-                                        Text("Lock App Now", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = style.danger)
-                                    },
-                                    onClick = {
-                                        moreExpanded = false
-                                        onLockApp()
-                                    }
-                                )
-                            }
+                    HeaderSquareButton(
+                        icon = CairnIcons.MoreHorizontal,
+                        contentDescription = "More Options",
+                        isActiveInk = moreExpanded,
+                        onClick = {
+                            haptic.performIfEnabled(style.hapticsEnabled)
+                            moreExpanded = !moreExpanded
                         }
-                    }
+                    )
                 }
             }
         }
+    }
+
+    if (moreExpanded) {
+        SanctuaryMoreMenuSheet(
+            lowEnergyOrMvdOn = lowEnergyOrMvdOn,
+            pinLockEnabled = appState.pinLockEnabled,
+            onDismiss = { moreExpanded = false },
+            onToggleLowEnergyMvd = {
+                moreExpanded = false
+                onToggleLowEnergyMvd()
+            },
+            onOpenBreathPacer = {
+                moreExpanded = false
+                onOpenBreathPacer()
+            },
+            onOpenPocketWinsJar = {
+                moreExpanded = false
+                onOpenPocketWinsJar()
+            },
+            onOpenThoughtReframe = {
+                moreExpanded = false
+                onOpenThoughtReframe()
+            },
+            onOpenLifeToolkit = {
+                moreExpanded = false
+                onOpenLifeToolkit()
+            },
+            onOpenEveningShutdown = {
+                moreExpanded = false
+                onOpenEveningShutdown()
+            },
+            onOpenLifeConstellation = {
+                moreExpanded = false
+                onOpenLifeConstellation()
+            },
+            onOpenCopilot = {
+                moreExpanded = false
+                onOpenCopilot()
+            },
+            onOpenSettings = {
+                moreExpanded = false
+                onOpenSettings()
+            },
+            onOpenBackupHub = {
+                moreExpanded = false
+                onOpenBackupHub()
+            },
+            onLockApp = {
+                moreExpanded = false
+                onLockApp()
+            }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SanctuaryMoreMenuSheet(
+    lowEnergyOrMvdOn: Boolean,
+    pinLockEnabled: Boolean,
+    onDismiss: () -> Unit,
+    onToggleLowEnergyMvd: () -> Unit,
+    onOpenBreathPacer: () -> Unit,
+    onOpenPocketWinsJar: () -> Unit,
+    onOpenThoughtReframe: () -> Unit,
+    onOpenLifeToolkit: () -> Unit,
+    onOpenEveningShutdown: () -> Unit,
+    onOpenLifeConstellation: () -> Unit,
+    onOpenCopilot: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onOpenBackupHub: () -> Unit,
+    onLockApp: () -> Unit
+) {
+    val style = LocalSanctuaryStyle.current
+    val haptic = LocalHapticFeedback.current
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val joyPal = style.categoryPalette("joy")
+    val learnPal = style.categoryPalette("learning")
+    val restPal = style.categoryPalette("rest")
+    val carePal = style.categoryPalette("relationships")
+    val mindPal = style.categoryPalette("systems")
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = style.surface,
+        contentColor = style.text,
+        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+        tonalElevation = 0.dp,
+        dragHandle = {
+            Box(
+                modifier = Modifier
+                    .padding(top = 10.dp, bottom = 4.dp)
+                    .size(width = 40.dp, height = 4.dp)
+                    .clip(CircleShape)
+                    .background(style.lineStrong)
+            )
+        }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            // Sheet Header
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Tools & Settings",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text
+                    )
+                    Text(
+                        text = "Quick resets, reflection, AI & app controls",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = style.text2
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(style.controlCorner))
+                        .clickable(role = Role.Button, onClick = onDismiss)
+                        .semantics { contentDescription = "Close tools menu" },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = CairnIcons.X,
+                        contentDescription = null,
+                        tint = style.text2,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+
+            // Section 1: Quick Resets (2x2 cute color-coded square tiles)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Quick resets",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = style.text2,
+                    modifier = Modifier
+                        .padding(horizontal = 2.dp)
+                        .semantics { heading() }
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    MoreMenuQuickTile(
+                        title = if (lowEnergyOrMvdOn) "Low-Energy On" else "Low-Energy Mode",
+                        subtitle = if (lowEnergyOrMvdOn) "Tap for full day" else "Essentials only",
+                        icon = CairnIcons.Shield,
+                        tileBg = if (lowEnergyOrMvdOn) style.emberSoft else style.surfaceSunken,
+                        tileBorder = if (lowEnergyOrMvdOn) style.ember else style.line,
+                        iconTint = if (lowEnergyOrMvdOn) style.emberText else style.text,
+                        iconBg = style.surface,
+                        onClick = {
+                            haptic.performIfEnabled(style.hapticsEnabled)
+                            onToggleLowEnergyMvd()
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                    MoreMenuQuickTile(
+                        title = "Breath Pacer",
+                        subtitle = "4-4-4-4 reset",
+                        icon = CairnIcons.Wind,
+                        tileBg = restPal.soft,
+                        tileBorder = restPal.border,
+                        iconTint = restPal.main,
+                        iconBg = style.surface,
+                        onClick = {
+                            haptic.performIfEnabled(style.hapticsEnabled)
+                            onOpenBreathPacer()
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    MoreMenuQuickTile(
+                        title = "Pocket Wins",
+                        subtitle = "Pull a kind note",
+                        icon = CairnIcons.Sparkles,
+                        tileBg = joyPal.soft,
+                        tileBorder = joyPal.border,
+                        iconTint = joyPal.main,
+                        iconBg = style.surface,
+                        onClick = {
+                            haptic.performIfEnabled(style.hapticsEnabled)
+                            onOpenPocketWinsJar()
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                    MoreMenuQuickTile(
+                        title = "Thought Reframe",
+                        subtitle = "Calm perspective",
+                        icon = CairnIcons.Brain,
+                        tileBg = learnPal.soft,
+                        tileBorder = learnPal.border,
+                        iconTint = learnPal.main,
+                        iconBg = style.surface,
+                        onClick = {
+                            haptic.performIfEnabled(style.hapticsEnabled)
+                            onOpenThoughtReframe()
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+
+            // Section 2: Mind & Reflection
+            MoreMenuGroupCard(title = "Mind & reflection") {
+                MoreMenuRowItem(
+                    title = "Life Toolkit",
+                    subtitle = "Brain dump, 2×2 sort, resets & decisions",
+                    icon = CairnIcons.Compass,
+                    iconBg = mindPal.soft,
+                    iconBorder = mindPal.border,
+                    iconTint = mindPal.main,
+                    onClick = {
+                        haptic.performIfEnabled(style.hapticsEnabled)
+                        onOpenLifeToolkit()
+                    }
+                )
+                HorizontalDivider(color = style.line, modifier = Modifier.padding(start = 60.dp))
+                MoreMenuRowItem(
+                    title = "Evening Closure",
+                    subtitle = "Park open loops & rest with gratitude",
+                    icon = CairnIcons.Moon,
+                    iconBg = restPal.soft,
+                    iconBorder = restPal.border,
+                    iconTint = restPal.main,
+                    onClick = {
+                        haptic.performIfEnabled(style.hapticsEnabled)
+                        onOpenEveningShutdown()
+                    }
+                )
+                HorizontalDivider(color = style.line, modifier = Modifier.padding(start = 60.dp))
+                MoreMenuRowItem(
+                    title = "Living Life Web",
+                    subtitle = "How people, habits & systems connect",
+                    icon = CairnIcons.Share2,
+                    iconBg = carePal.soft,
+                    iconBorder = carePal.border,
+                    iconTint = carePal.main,
+                    onClick = {
+                        haptic.performIfEnabled(style.hapticsEnabled)
+                        onOpenLifeConstellation()
+                    }
+                )
+            }
+
+            // Section 3: AI & Workspace
+            MoreMenuGroupCard(title = "AI & workspace") {
+                MoreMenuRowItem(
+                    title = "AI Hub & Agents",
+                    subtitle = "Assistant, squads, MCP tools & connected accounts",
+                    icon = CairnIcons.Bot,
+                    iconBg = style.emberSoft,
+                    iconBorder = style.ember.copy(alpha = 0.45f),
+                    iconTint = style.emberText,
+                    onClick = {
+                        haptic.performIfEnabled(style.hapticsEnabled)
+                        onOpenCopilot()
+                    }
+                )
+            }
+
+            // Section 4: App & Safety
+            MoreMenuGroupCard(title = "App & safety") {
+                MoreMenuRowItem(
+                    title = "Settings & Controls",
+                    subtitle = "Themes, pace limits & defaults",
+                    icon = CairnIcons.Settings,
+                    iconBg = style.surfaceSunken,
+                    iconBorder = style.line,
+                    iconTint = style.text2,
+                    onClick = {
+                        haptic.performIfEnabled(style.hapticsEnabled)
+                        onOpenSettings()
+                    }
+                )
+                HorizontalDivider(color = style.line, modifier = Modifier.padding(start = 60.dp))
+                MoreMenuRowItem(
+                    title = "Export & Backups",
+                    subtitle = "Encrypted .scb & JSON archive",
+                    icon = CairnIcons.Smartphone,
+                    iconBg = style.surfaceSunken,
+                    iconBorder = style.line,
+                    iconTint = style.text2,
+                    onClick = {
+                        haptic.performIfEnabled(style.hapticsEnabled)
+                        onOpenBackupHub()
+                    }
+                )
+                if (pinLockEnabled) {
+                    HorizontalDivider(color = style.line, modifier = Modifier.padding(start = 60.dp))
+                    MoreMenuRowItem(
+                        title = "Lock App Now",
+                        subtitle = "Require PIN or biometric to re-enter",
+                        icon = CairnIcons.Lock,
+                        iconBg = style.dangerSoft,
+                        iconBorder = style.danger.copy(alpha = 0.35f),
+                        iconTint = style.danger,
+                        titleColor = style.danger,
+                        onClick = {
+                            haptic.performIfEnabled(style.hapticsEnabled, HapticFeedbackType.LongPress)
+                            onLockApp()
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MoreMenuQuickTile(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    tileBg: androidx.compose.ui.graphics.Color,
+    tileBorder: androidx.compose.ui.graphics.Color,
+    iconTint: androidx.compose.ui.graphics.Color,
+    iconBg: androidx.compose.ui.graphics.Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val style = LocalSanctuaryStyle.current
+    Surface(
+        modifier = modifier
+            .heightIn(min = 76.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(role = Role.Button, onClick = onClick),
+        shape = RoundedCornerShape(14.dp),
+        color = tileBg,
+        border = BorderStroke(1.dp, tileBorder),
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(iconBg),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = iconTint,
+                    modifier = Modifier.size(17.dp)
+                )
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = style.text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = style.text2,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MoreMenuGroupCard(
+    title: String,
+    content: @Composable () -> Unit
+) {
+    val style = LocalSanctuaryStyle.current
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = style.text2,
+            modifier = Modifier
+                .padding(horizontal = 2.dp)
+                .semantics { heading() }
+        )
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp),
+            color = style.surfaceRaised,
+            border = BorderStroke(1.dp, style.line),
+            tonalElevation = 0.dp,
+            shadowElevation = 0.dp
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                content()
+            }
+        }
+    }
+}
+
+@Composable
+private fun MoreMenuRowItem(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    iconBg: androidx.compose.ui.graphics.Color,
+    iconBorder: androidx.compose.ui.graphics.Color,
+    iconTint: androidx.compose.ui.graphics.Color,
+    titleColor: androidx.compose.ui.graphics.Color? = null,
+    onClick: () -> Unit
+) {
+    val style = LocalSanctuaryStyle.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 58.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Surface(
+            modifier = Modifier.size(36.dp),
+            shape = RoundedCornerShape(10.dp),
+            color = iconBg,
+            border = BorderStroke(1.dp, iconBorder),
+            tonalElevation = 0.dp
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = iconTint,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+                color = titleColor ?: style.text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = style.text2,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Icon(
+            imageVector = CairnIcons.ChevronRight,
+            contentDescription = null,
+            tint = style.text3,
+            modifier = Modifier.size(16.dp)
+        )
     }
 }
 

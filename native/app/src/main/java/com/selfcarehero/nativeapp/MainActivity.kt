@@ -63,6 +63,7 @@ import com.selfcarehero.nativeapp.domain.LocalCrashReporter
 import com.selfcarehero.nativeapp.domain.PinLockoutState
 import com.selfcarehero.nativeapp.domain.TodayNavigationEngine
 import com.selfcarehero.nativeapp.domain.ToolkitTab
+import com.selfcarehero.nativeapp.domain.harness.OpenRouterOAuthHelper
 import com.selfcarehero.nativeapp.plugins.PluginPlacementOption
 import com.selfcarehero.nativeapp.ui.*
 import com.selfcarehero.nativeapp.ui.components.BreathPacerModal
@@ -110,6 +111,7 @@ object NativeCoreMetadata {
 class MainActivity : FragmentActivity() {
     private val pendingOpenRoute = mutableStateOf<String?>(null)
     private val pendingOpenHub = mutableStateOf<String?>(null)
+    private val pendingOAuthCode = mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
@@ -120,11 +122,20 @@ class MainActivity : FragmentActivity() {
         }
         pendingOpenRoute.value = sanitizeNavExtra(intent?.getStringExtra(EXTRA_OPEN_ROUTE))
         pendingOpenHub.value = sanitizeNavExtra(intent?.getStringExtra(EXTRA_OPEN_HUB))
+        pendingOAuthCode.value = OpenRouterOAuthHelper.parseCallbackCode(intent?.dataString)
 
         setContent {
             val viewModel: SanctuaryViewModel = viewModel()
             val pendingRoute by pendingOpenRoute
             val pendingHub by pendingOpenHub
+            val oauthCode by pendingOAuthCode
+            LaunchedEffect(oauthCode) {
+                val code = oauthCode
+                if (!code.isNullOrBlank()) {
+                    pendingOAuthCode.value = null
+                    viewModel.handleOpenRouterOAuthCallback(code)
+                }
+            }
             SanctuaryAppRoot(
                 viewModel = viewModel,
                 pendingRoute = pendingRoute,
@@ -140,6 +151,10 @@ class MainActivity : FragmentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        OpenRouterOAuthHelper.parseCallbackCode(intent.dataString)?.let { code ->
+            pendingOAuthCode.value = code
+            pendingOpenRoute.value = "ai_hub"
+        }
         sanitizeNavExtra(intent.getStringExtra(EXTRA_OPEN_ROUTE))?.let { route ->
             pendingOpenRoute.value = route
             pendingOpenHub.value = sanitizeNavExtra(intent.getStringExtra(EXTRA_OPEN_HUB))

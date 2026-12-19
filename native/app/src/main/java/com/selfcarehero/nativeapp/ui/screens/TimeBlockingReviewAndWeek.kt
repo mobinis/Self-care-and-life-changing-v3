@@ -1192,7 +1192,7 @@ fun TimeBlockingWeekTabSection(
                     ) {
                         Text(
                             formatMinsShort(day.totalMinutesSpent),
-                            fontSize = 9.sp,
+                            fontSize = 10.sp,
                             fontFamily = CairnMonoFamily,
                             color = style.text2
                         )
