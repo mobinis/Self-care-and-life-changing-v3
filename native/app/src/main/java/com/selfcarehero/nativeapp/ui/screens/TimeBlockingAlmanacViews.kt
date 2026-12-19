@@ -268,10 +268,11 @@ fun AlmanacHeaderCard(
     }
     val weekdayLabel = remember(parsed, selectedDate, today) {
         val wd = parsed.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.US)
+        val todayDate = runCatching { LocalDate.parse(today) }.getOrElse { LocalDate.now() }
         when (selectedDate) {
             today -> "Today · $wd"
-            LocalDate.parse(today).plusDays(1).toString() -> "Tomorrow · $wd"
-            LocalDate.parse(today).minusDays(1).toString() -> "Yesterday · $wd"
+            todayDate.plusDays(1).toString() -> "Tomorrow · $wd"
+            todayDate.minusDays(1).toString() -> "Yesterday · $wd"
             else -> wd
         }
     }
@@ -1849,7 +1850,8 @@ fun AlmanacMonthTabContent(
     var showYearHeatmap by rememberSaveable { mutableStateOf(false) }
     var monthOffset by rememberSaveable { mutableIntStateOf(0) }
     val monthAnchor = remember(today, monthOffset) {
-        YearMonth.from(LocalDate.parse(today)).plusMonths(monthOffset.toLong()).atDay(1).toString()
+        val base = runCatching { LocalDate.parse(today) }.getOrElse { LocalDate.now() }
+        YearMonth.from(base).plusMonths(monthOffset.toLong()).atDay(1).toString()
     }
     val cells = remember(allTasks, monthAnchor, today, unplannedLogs) {
         TimeBlockingAlmanacEngine.buildMonthCalendarMatrix(allTasks, monthAnchor, today, unplannedLogs)
@@ -1883,7 +1885,8 @@ fun AlmanacMonthTabContent(
 
             if (!showYearHeatmap) {
                 val monthTitle = remember(monthAnchor) {
-                    LocalDate.parse(monthAnchor).format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.US))
+                    val parsedAnchor = runCatching { LocalDate.parse(monthAnchor) }.getOrElse { LocalDate.now() }
+                    parsedAnchor.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.US))
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),

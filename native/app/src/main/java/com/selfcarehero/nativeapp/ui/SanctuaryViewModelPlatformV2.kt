@@ -110,7 +110,10 @@ fun SanctuaryViewModel.loadInstalledPluginV2IntoBuilder(pluginId: String) {
         val pkg = pluginV2Store.loadInstalledPackage(pluginId)
         if (pkg != null) {
             _pluginV2BuilderDraft.value = pkg
-            showToast("Editing '${pkg.name}' in Visual Studio")
+            _studioEditorState.value = com.selfcarehero.nativeapp.plugins.studio.StudioBlueprintEngine.createInitialState(
+                com.selfcarehero.nativeapp.plugins.studio.StudioBlueprintEngine.fromPluginWorkspaceV2Package(pkg)
+            )
+            showToast("Editing '${pkg.name}' in Studio V3")
         } else {
             showToast("Could not load plugin '$pluginId'")
         }

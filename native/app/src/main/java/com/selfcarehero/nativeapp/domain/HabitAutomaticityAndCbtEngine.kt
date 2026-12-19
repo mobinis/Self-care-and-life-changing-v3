@@ -224,7 +224,7 @@ object HabitAutomaticityAndCbtEngine {
             phase == AutomaticityPhase.INITIATION -> "$activeDays66/66 repetitions logged. Early initiation focuses on lowering friction at the trigger cue."
             phase == AutomaticityPhase.CONSOLIDATION -> "$activeDays66/66 repetitions logged. Context-cue automaticity is steadily consolidating."
             phase == AutomaticityPhase.ASYMPTOTIC -> "66+ repetitions reached — behavior operates near automatic asymptotic efficiency."
-            else -> "Start with one small cue-linked repetition to begin neural pathway formation."
+            else -> "Start with one small, cue-linked repetition to begin building familiarity in this context."
         }
 
         return HabitAutomaticityReport(

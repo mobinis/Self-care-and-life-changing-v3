@@ -528,6 +528,9 @@ private fun SanctuaryAppRoot(
                             onNavigateToBecoming = {
                                 viewModel.selectGrowthHub(GrowthHub.STUDIO)
                                 navigateTo(SanctuaryRoute.GROWTH)
+                            },
+                            onNavigateToReflect = {
+                                navigateTo(SanctuaryRoute.REFLECT)
                             }
                         )
                     }
@@ -635,7 +638,8 @@ private fun SanctuaryAppRoot(
                             AiCommandCenterScreen(
                                 viewModel = viewModel,
                                 originRouteId = lastWorkspaceRouteId,
-                                originGrowthHubId = lastWorkspaceGrowthHubId
+                                originGrowthHubId = lastWorkspaceGrowthHubId,
+                                onOpenStudio = { navigateTo(SanctuaryRoute.PLUGIN_EDITOR) }
                             )
                         }
                     }
@@ -659,7 +663,8 @@ private fun SanctuaryAppRoot(
                     composable(SanctuaryRoute.PLUGIN_EDITOR.route) {
                         PluginVisualEditorScreen(
                             viewModel = viewModel,
-                            onOpenManager = { navigateTo(SanctuaryRoute.PLUGINS) }
+                            onOpenManager = { navigateTo(SanctuaryRoute.PLUGINS) },
+                            onOpenAiHub = { navigateTo(SanctuaryRoute.AI_HUB) }
                         )
                     }
                 }

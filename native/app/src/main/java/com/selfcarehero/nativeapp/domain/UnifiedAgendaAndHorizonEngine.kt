@@ -263,7 +263,7 @@ object UnifiedAgendaAndHorizonEngine {
         if (activeTimer != null && activeTimer.phase != "ended") {
             val isPaused = activeTimer.phase == "paused"
             val liveDeltaSec = if (!isPaused && activeTimer.phaseStartedAtEpochMs > 0L && nowEpochMs > activeTimer.phaseStartedAtEpochMs) {
-                ((nowEpochMs - activeTimer.phaseStartedAtEpochMs) / 1000L).toInt().coerceAtLeast(0)
+                ((nowEpochMs - activeTimer.phaseStartedAtEpochMs) / 1000L).coerceIn(0L, 24L * 3600L).toInt()
             } else {
                 0
             }

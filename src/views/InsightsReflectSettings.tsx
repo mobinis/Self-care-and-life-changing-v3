@@ -414,6 +414,38 @@ export const ReflectView: React.FC<{
     });
   }, [state.jr, folderFilter, searchQuery]);
 
+  const handlePullTodaySummary = () => {
+    const today = todayStr();
+    const doneBlocks = state.timeBlocks.filter((b) => b.date === today && b.completed);
+    const todayEvents = state.ev.filter((e) => e.d === today);
+    const counts: Record<string, number> = {};
+    for (const ev of todayEvents) counts[ev.n] = (counts[ev.n] ?? 0) + ev.c;
+    const doneHabits = state.nodes.filter(
+      (n) => n.nature === 'habit' && !n.archived && (counts[n.id] ?? 0) >= n.g
+    );
+    const cleanGoals = state.antiGoals.filter((ag) => ag.lastCleanDate === today);
+
+    const lines: string[] = [`Today's gentle check-in (${today}):`];
+    if (doneBlocks.length > 0) {
+      lines.push(`Completed blocks: ${doneBlocks.map((b) => b.title).join(', ')}`);
+    } else {
+      lines.push('Completed blocks: none logged yet');
+    }
+    if (doneHabits.length > 0) {
+      lines.push(`Daily anchors kept: ${doneHabits.map((h) => h.n).join(', ')}`);
+    }
+    if (cleanGoals.length > 0) {
+      lines.push(
+        `Boundaries protected: ${cleanGoals
+          .map((ag) => `${ag.name} (${ag.cleanStreakDays}d)`)
+          .join(', ')}`
+      );
+    }
+    const block = lines.join('\n');
+    setEntryType((prev) => (prev === 'cbt_reframe' ? 'daily_reflection' : prev));
+    setText((prev) => (prev.trim() ? `${prev.trim()}\n\n${block}\n` : `${block}\n`));
+  };
+
   const activePrompts = PROMPTS[entryType] ?? [];
 
   return (
@@ -475,10 +507,17 @@ export const ReflectView: React.FC<{
           ))}
         </div>
 
-        {/* Clickable Prompt Spark */}
-        {activePrompts.length > 0 && entryType !== 'cbt_reframe' && (
-          <div className="flex flex-wrap gap-1.5">
-            {activePrompts.map((p) => (
+        {/* Clickable Prompt Spark + Pull Today's Summary */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={handlePullTodaySummary}
+            className="inline-flex min-h-[32px] items-center gap-1.5 rounded-lg border border-[var(--ember)]/45 bg-[var(--ember-soft)] px-2.5 py-1 text-[11px] font-semibold text-[var(--ember-text)] transition-opacity hover:opacity-90"
+          >
+            <Sparkles className="h-3 w-3" /> Pull today&apos;s summary
+          </button>
+          {entryType !== 'cbt_reframe' &&
+            activePrompts.map((p) => (
               <button
                 key={p}
                 type="button"
@@ -488,8 +527,7 @@ export const ReflectView: React.FC<{
                 “{p}”
               </button>
             ))}
-          </div>
-        )}
+        </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--surface-sunken)]/75 px-3 py-2.5 text-xs">
           <span className="font-medium text-[var(--text-2)]">

@@ -7,6 +7,7 @@ import kotlinx.serialization.json.JsonObject
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.InputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.file.Files
@@ -35,6 +36,31 @@ object PluginArchiveValidator {
         val compressedSize: Long,
         val uncompressedSize: Long
     )
+
+    /**
+     * Reads an InputStream strictly up to [maxBytes] bytes, failing fast with SecurityException
+     * before unbounded heap allocation can trigger OutOfMemoryError.
+     */
+    fun readStreamBounded(
+        stream: InputStream,
+        maxBytes: Long,
+        limitLabel: String = "stream"
+    ): ByteArray {
+        val safeMax = maxBytes.coerceAtLeast(0L)
+        val out = ByteArrayOutputStream()
+        val buf = ByteArray(8192)
+        var total = 0L
+        while (true) {
+            val read = stream.read(buf)
+            if (read <= 0) break
+            total += read
+            if (total > safeMax) {
+                throw SecurityException("SIZE_LIMIT_EXCEEDED: $limitLabel exceeds $safeMax bytes.")
+            }
+            out.write(buf, 0, read)
+        }
+        return out.toByteArray()
+    }
 
     fun inspectZipCentralDirectory(
         zipBytes: ByteArray,
@@ -258,12 +284,12 @@ object PluginArchiveValidator {
                         throw SecurityException("Forbidden executable/binary artifact rejected: $norm")
                     }
                     val declaredLength = child.length()
-                    if (declaredLength > quotas.maxPackageBytes - totalBytes) {
+                    val remainingBudget = quotas.maxPackageBytes - totalBytes
+                    if (declaredLength > remainingBudget) {
                         throw SecurityException("Folder size exceeds ${quotas.maxPackageBytes} bytes.")
                     }
-                    val bytes = child.readBytes()
-                    if (bytes.size.toLong() > quotas.maxPackageBytes - totalBytes) {
-                        throw SecurityException("Folder size exceeds ${quotas.maxPackageBytes} bytes.")
+                    val bytes = child.inputStream().use { stream ->
+                        readStreamBounded(stream, remainingBudget, limitLabel = norm)
                     }
                     totalBytes += bytes.size
                     if (PluginCryptoAndPath.hasBinaryMagicHeader(bytes)) {

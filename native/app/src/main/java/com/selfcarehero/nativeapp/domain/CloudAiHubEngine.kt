@@ -25,8 +25,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 import java.net.HttpURLConnection
 import java.net.InetAddress
@@ -346,9 +345,10 @@ object CloudAiHubEngine {
                     status = "not_configured",
                     statusDetail = statusDetail,
                     models = listOf(
-                        CloudModelSpec("gemini-4-hydrogen", "google_gemini", "Gemini 4 Hydrogen", true, true, 1_000_000, "Balanced agentic tier"),
-                        CloudModelSpec("gemini-4-neon", "google_gemini", "Gemini 4 Neon", true, true, 1_000_000, "Deep reasoning & tools"),
-                        CloudModelSpec("gemini-3.5-flash-lite", "google_gemini", "Gemini 3.5 Flash Lite", true, true, 1_000_000, "Low-latency lightweight tier"),
+                        CloudModelSpec("gemini-4-hydrogen", "google_gemini", "Gemini 4 Hydrogen (Free Tier)", true, true, 1_000_000, "Balanced agentic default"),
+                        CloudModelSpec("gemini-helium", "google_gemini", "Gemini Helium (Free Tier)", true, true, 1_000_000, "Fast everyday text & Q&A"),
+                        CloudModelSpec("gemini-3.5-flash-lite", "google_gemini", "Gemini 3.5 Flash Lite (Free Tier)", true, true, 1_000_000, "Low-latency lightweight tier"),
+                        CloudModelSpec("gemini-4-neon", "google_gemini", "Gemini 4 Neon (Paid Key)", true, true, 1_000_000, "Deep reasoning (requires paid API key)"),
                         CloudModelSpec("gemini-2.5-flash", "google_gemini", "Gemini 2.5 Flash (Legacy)", true, true, 1_000_000, "Legacy Gemini 2.5")
                     )
                 ),
@@ -714,7 +714,12 @@ object CloudAiHubEngine {
             map[p.id] = p.copy(models = p.models.toList())
         }
         customPlatforms.forEach { cp ->
-            val isLocal = cp.baseUrl.startsWith("http://") || cp.apiKeyEnvVar == "NONE"
+            val parsedUri = runCatching { URI(cp.baseUrl.trim()) }.getOrNull()
+            val parsedHost = parsedUri?.host?.lowercase(Locale.ROOT)
+            val isLoopbackHttp = parsedUri?.scheme?.equals("http", ignoreCase = true) == true &&
+                parsedUri.userInfo == null &&
+                (parsedHost == "localhost" || parsedHost == "127.0.0.1" || parsedHost == "10.0.2.2" || parsedHost == "::1" || parsedHost == "[::1]")
+            val isLocal = isLoopbackHttp || cp.apiKeyEnvVar == "NONE"
             map[cp.id] = CloudProviderSpec(
                 id = cp.id,
                 label = cp.label,
@@ -1377,7 +1382,7 @@ object CloudAiHubEngine {
 
         nodesArray.forEachIndexed { idx, el ->
             val obj = el as? JsonObject
-            val rawType = obj?.get("type")?.jsonPrimitive?.content ?: "card"
+            val rawType = (obj?.get("type") as? JsonPrimitive)?.contentOrNull ?: "card"
             val mappedType = PluginNodeType.fromId(rawType) ?: when (rawType) {
                 "stat" -> PluginNodeType.CARD
                 "checklist" -> PluginNodeType.RECORD_LIST
@@ -1387,22 +1392,22 @@ object CloudAiHubEngine {
             val nType = mappedType.id
             mappedType.requiredCapabilityDefault?.let { derivedCaps += it }
 
-            val nId = (obj?.get("nodeId")?.jsonPrimitive?.content ?: "node_${idx + 1}")
+            val nId = ((obj?.get("nodeId") as? JsonPrimitive)?.contentOrNull ?: "node_${idx + 1}")
                 .lowercase()
                 .replace(Regex("[^a-z0-9_-]"), "_")
                 .ifBlank { "node_${idx + 1}" }
-            val nTitle = sanitizePlainText(obj?.get("title")?.jsonPrimitive?.content ?: "Block ${idx + 1}", 96, false)
+            val nTitle = sanitizePlainText((obj?.get("title") as? JsonPrimitive)?.contentOrNull ?: "Block ${idx + 1}", 96, false)
                 .ifBlank { "Block ${idx + 1}" }
-            val nBody = sanitizePlainText(obj?.get("body")?.jsonPrimitive?.content ?: "", 1200, true)
+            val nBody = sanitizePlainText((obj?.get("body") as? JsonPrimitive)?.contentOrNull ?: "", 1200, true)
             val nEmpty = sanitizePlainText(
-                obj?.get("emptyStateMessage")?.jsonPrimitive?.content ?: "No entries recorded yet.",
+                (obj?.get("emptyStateMessage") as? JsonPrimitive)?.contentOrNull ?: "No entries recorded yet.",
                 160,
                 false
             ).ifBlank { "No entries recorded yet." }
-            val nDuration = (obj?.get("durationMinutes")?.jsonPrimitive?.content?.toIntOrNull()
-                ?: obj?.get("timerMinutes")?.jsonPrimitive?.content?.toIntOrNull()
+            val nDuration = ((obj?.get("durationMinutes") as? JsonPrimitive)?.contentOrNull?.toIntOrNull()
+                ?: (obj?.get("timerMinutes") as? JsonPrimitive)?.contentOrNull?.toIntOrNull()
                 ?: 5).coerceIn(1, 30)
-            val nCollection = obj?.get("recordCollection")?.jsonPrimitive?.content?.trim()?.takeIf { it.isNotEmpty() }
+            val nCollection = (obj?.get("recordCollection") as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
                 ?: if (nType == "form" || nType == "record_list" || nType == "state_write" || nType == "delete_record") "entries" else null
             if (nCollection != null && !collectionsMap.containsKey(nCollection)) {
                 collectionsMap[nCollection] = PluginCollectionDef(
@@ -1413,10 +1418,10 @@ object CloudAiHubEngine {
             val nFields = (obj?.get("fields") as? JsonArray)?.mapIndexedNotNull { fIdx, fel ->
                 val fObj = fel as? JsonObject ?: return@mapIndexedNotNull null
                 PluginFieldDef(
-                    fieldId = sanitizePlainText(fObj["fieldId"]?.jsonPrimitive?.content ?: "field_${fIdx + 1}", 40, false),
-                    label = sanitizePlainText(fObj["label"]?.jsonPrimitive?.content ?: "Field ${fIdx + 1}", 64, false),
-                    targetVariable = sanitizePlainText(fObj["targetVariable"]?.jsonPrimitive?.content ?: "var_${fIdx + 1}", 40, false),
-                    valueType = fObj["valueType"]?.jsonPrimitive?.content ?: "text"
+                    fieldId = sanitizePlainText((fObj["fieldId"] as? JsonPrimitive)?.contentOrNull ?: "field_${fIdx + 1}", 40, false),
+                    label = sanitizePlainText((fObj["label"] as? JsonPrimitive)?.contentOrNull ?: "Field ${fIdx + 1}", 64, false),
+                    targetVariable = sanitizePlainText((fObj["targetVariable"] as? JsonPrimitive)?.contentOrNull ?: "var_${fIdx + 1}", 40, false),
+                    valueType = (fObj["valueType"] as? JsonPrimitive)?.contentOrNull ?: "text"
                 )
             } ?: emptyList()
 
@@ -1654,22 +1659,22 @@ object CloudAiHubEngine {
             }
             val rawStream = if (code in 200..299) conn.inputStream else (conn.errorStream ?: conn.inputStream)
             val bodyText = DirectAiTransportClient.readStreamBounded(rawStream, DirectAiTransportClient.MAX_HTTP_RESPONSE_BYTES)
-            val jsonObj = runCatching { Json.parseToJsonElement(bodyText).jsonObject }.getOrNull()
-            if (code !in 200..299 || jsonObj?.get("ok")?.jsonPrimitive?.content != "true") {
-                val errCode = jsonObj?.get("code")?.jsonPrimitive?.content ?: "HTTP_$code"
-                val rawErrMsg = jsonObj?.get("error")?.jsonPrimitive?.content ?: "Provider request failed (HTTP $code)"
+            val jsonObj = runCatching { Json.parseToJsonElement(bodyText) as? JsonObject }.getOrNull()
+            if (code !in 200..299 || (jsonObj?.get("ok") as? JsonPrimitive)?.contentOrNull != "true") {
+                val errCode = (jsonObj?.get("code") as? JsonPrimitive)?.contentOrNull ?: "HTTP_$code"
+                val rawErrMsg = (jsonObj?.get("error") as? JsonPrimitive)?.contentOrNull ?: "Provider request failed (HTTP $code)"
                 val errMsg = redactSensitiveText(rawErrMsg).take(240)
                 return RemoteChatResponse(ok = false, errorCode = errCode, errorMessage = errMsg, retryable = code >= 500 || code == 429)
             }
 
-            val replyText = jsonObj["replyText"]?.jsonPrimitive?.content ?: "Completed."
+            val replyText = (jsonObj["replyText"] as? JsonPrimitive)?.contentOrNull ?: "Completed."
             val parsedTrace = jsonObj["harnessTrace"]?.let { traceEl ->
                 runCatching { hubJson.decodeFromJsonElement(HarnessTraceSummary.serializer(), traceEl) }.getOrNull()
             }
             val toolArray = (jsonObj["toolCalls"] as? JsonArray) ?: JsonArray(emptyList())
             val parsedProposals = toolArray.mapIndexedNotNull { index, el ->
                 val obj = el as? JsonObject ?: return@mapIndexedNotNull null
-                val name = obj["name"]?.jsonPrimitive?.content ?: return@mapIndexedNotNull null
+                val name = (obj["name"] as? JsonPrimitive)?.contentOrNull ?: return@mapIndexedNotNull null
                 val args = (obj["args"] as? JsonObject) ?: JsonObject(emptyMap())
                 convertRemoteToolCallToProposal(
                     id = DateTimeUtils.nextUniqueId("prop_$index"),

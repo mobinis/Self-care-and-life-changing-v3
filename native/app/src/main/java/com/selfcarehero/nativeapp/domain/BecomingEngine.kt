@@ -1,5 +1,6 @@
 package com.selfcarehero.nativeapp.domain
 
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.max
 
 data class BecomingValidationResult(
@@ -167,7 +168,36 @@ data class BecomingDirectionTemplate(
     val isRelationship: Boolean = false
 )
 
+data class BecomingRehearsalStep(
+    val id: String,
+    val title: String,
+    val prompt: String,
+    val textContent: String,
+    val isOptional: Boolean = false
+)
+
 object BecomingEngine {
+
+    private val idSequence = AtomicLong(0L)
+
+    fun generateId(prefix: String, nowMs: Long = System.currentTimeMillis()): String =
+        "${prefix}_${nowMs}_${idSequence.incrementAndGet()}"
+
+    val IDENTITY_TEMPLATE_STARTERS: List<String> = listOf(
+        "I'm practising being someone who ",
+        "I want to get better at ",
+        "A quality I want to express is ",
+        "I'm not sure yet — exploring gently: "
+    )
+
+    val PATTERN_PAUSE_FEELING_LABELS: List<String> = listOf(
+        "Tense",
+        "Tired",
+        "Restless",
+        "Stuck",
+        "Overwhelmed",
+        "Not sure"
+    )
 
     val MEANING_CHOOSER_OPTIONS: List<BecomingMeaningOption> = listOf(
         BecomingMeaningOption(
@@ -449,7 +479,7 @@ object BecomingEngine {
         return BecomingSafetyCheckResult(
             triggered = true,
             noticeTitle = "Gentle check-in & pause",
-            noticeBody = "Your note mentions sharply reduced sleep, intense activation, or heavy distress. Cairn is pausing goal pushes here. If things feel overwhelming or unsafe, consider reaching out to someone you trust or a qualified healthcare professional or local support line.",
+            noticeBody = "Your note mentions sharply reduced sleep, intense activation, or heavy distress. Cairn is pausing goal pushes here. If you feel overwhelmed or unsafe, consider reaching out to someone you trust, a qualified healthcare professional, or your local emergency services.",
             pauseEscalationPrompts = true
         )
     }
@@ -561,14 +591,15 @@ object BecomingEngine {
         futureSelfNote: String = "",
         initialPractice: BecomingPractice? = null,
         todayStr: String = DateTimeUtils.todayStr(),
-        nowMs: Long = System.currentTimeMillis()
+        nowMs: Long = System.currentTimeMillis(),
+        pathwayId: String? = null
     ): AppState {
         val cleanKey = domainKey.trim().ifBlank { "self_mastery" }
         val cleanName = domainName.trim().ifBlank { "Personal Mastery" }
         val cleanDir = directionStatement.trim()
-        val id = "bec_${nowMs}_${state.becomingPathways.orEmpty().size}"
+        val id = pathwayId?.trim()?.takeIf { it.isNotBlank() } ?: generateId("bec", nowMs)
         val initialRev = BecomingRevision(
-            id = "brev_$nowMs",
+            id = generateId("brev", nowMs),
             directionStatement = cleanDir,
             valuesWhy = valuesWhy.trim(),
             boundaryNote = boundaryNote.trim(),
@@ -577,13 +608,14 @@ object BecomingEngine {
         )
         val normalizedPractice = initialPractice?.let { pr ->
             pr.copy(
-                id = pr.id.ifBlank { "bpr_${nowMs}_0" },
+                id = pr.id.ifBlank { generateId("bpr", nowMs) },
                 title = pr.title.trim(),
                 minimumAction = pr.minimumAction.trim().ifBlank { pr.standardAction.trim() },
                 standardAction = pr.standardAction.trim().ifBlank { pr.minimumAction.trim() },
                 stretchAction = pr.stretchAction.trim(),
                 cueText = pr.cueText.trim(),
                 planBAction = pr.planBAction.trim(),
+                goodEnoughDefinition = pr.goodEnoughDefinition.trim().take(240),
                 durationMinutes = pr.durationMinutes.coerceIn(1, 240),
                 weeklyTargetCount = pr.weeklyTargetCount.coerceIn(1, 7),
                 updatedAtMs = nowMs
@@ -646,7 +678,7 @@ object BecomingEngine {
                     p.boundaryNote != boundaryNote.trim()
                 val nextRevisions = if (changedMeaning) {
                     val snap = BecomingRevision(
-                        id = "brev_${nowMs}_${p.revisions.size}",
+                        id = generateId("brev", nowMs),
                         directionStatement = directionStatement.trim(),
                         valuesWhy = valuesWhy.trim(),
                         boundaryNote = boundaryNote.trim(),
@@ -735,7 +767,7 @@ object BecomingEngine {
     ): AppState {
         if (title.isBlank()) return state
         val tp = BecomingTurningPoint(
-            id = "btp_$nowMs",
+            id = generateId("btp", nowMs),
             dateStr = dateStr,
             title = title.trim().take(120),
             note = note.trim().take(500),
@@ -815,7 +847,7 @@ object BecomingEngine {
         practice: BecomingPractice,
         nowMs: Long = System.currentTimeMillis()
     ): AppState {
-        val cleanId = practice.id.ifBlank { "bpr_$nowMs" }
+        val cleanId = practice.id.ifBlank { generateId("bpr", nowMs) }
         val cleanMin = practice.minimumAction.trim().ifBlank { practice.standardAction.trim() }
         val cleanStd = practice.standardAction.trim().ifBlank { cleanMin }
         val targetFreq = practice.weeklyTargetCount.coerceIn(1, 7)
@@ -836,6 +868,7 @@ object BecomingEngine {
             woopPlan = practice.woopPlan.trim(),
             suggestedAdjustment = practice.suggestedAdjustment.trim(),
             planBAction = practice.planBAction.trim(),
+            goodEnoughDefinition = practice.goodEnoughDefinition.trim().take(240),
             updatedAtMs = nowMs
         )
         val nextPathways = state.becomingPathways.orEmpty().map { p ->
@@ -867,6 +900,136 @@ object BecomingEngine {
             )
         }
         return state.copy(becomingPathways = nextPathways)
+    }
+
+    /**
+     * Reorders a non-archived practice within its pathway without affecting archived items or IDs.
+     */
+    fun movePractice(
+        state: AppState,
+        pathwayId: String,
+        practiceId: String,
+        delta: Int,
+        nowMs: Long = System.currentTimeMillis()
+    ): AppState {
+        if (delta == 0) return state
+        val nextPathways = state.becomingPathways.orEmpty().map { p ->
+            if (p.id != pathwayId) p
+            else {
+                val active = p.practices.filter { !it.isArchived }.toMutableList()
+                val archived = p.practices.filter { it.isArchived }
+                val fromIdx = active.indexOfFirst { it.id == practiceId }
+                if (fromIdx < 0) return@map p
+                val toIdx = (fromIdx + delta).coerceIn(0, active.lastIndex)
+                if (toIdx == fromIdx) return@map p
+                val moved = active.removeAt(fromIdx)
+                active.add(toIdx, moved)
+                p.copy(practices = active + archived, updatedAtMs = nowMs)
+            }
+        }
+        return state.copy(becomingPathways = nextPathways)
+    }
+
+    fun validateRehearsalScript(script: BecomingRehearsalScript): BecomingValidationResult {
+        val fields = listOf(
+            script.situation,
+            script.realisticScene,
+            script.chosenResponse,
+            script.likelyDifficulty,
+            script.flexibleResponse,
+            script.takeaway
+        )
+        if (fields.any { it.indexOf('\u0000') >= 0 }) {
+            return BecomingValidationResult(false, "Invalid control character in rehearsal script.")
+        }
+        if (script.situation.trim().length > 240 || fields.any { it.trim().length > 600 }) {
+            return BecomingValidationResult(false, "Keep each rehearsal step concise (under 600 characters).")
+        }
+        if (script.durationMinutes !in 1..15) {
+            return BecomingValidationResult(false, "Rehearsal duration must be between 1 and 15 minutes.")
+        }
+        return BecomingValidationResult(true)
+    }
+
+    fun saveRehearsalScript(
+        state: AppState,
+        pathwayId: String,
+        script: BecomingRehearsalScript,
+        nowMs: Long = System.currentTimeMillis()
+    ): AppState {
+        val clean = script.copy(
+            situation = script.situation.trim().take(240),
+            realisticScene = script.realisticScene.trim().take(600),
+            chosenResponse = script.chosenResponse.trim().take(600),
+            likelyDifficulty = script.likelyDifficulty.trim().take(600),
+            flexibleResponse = script.flexibleResponse.trim().take(600),
+            takeaway = script.takeaway.trim().take(400),
+            durationMinutes = script.durationMinutes.coerceIn(1, 15),
+            updatedAtMs = nowMs
+        )
+        return updatePathwayDetails(
+            state = state,
+            pathwayId = pathwayId,
+            transform = { it.copy(rehearsalScript = clean) },
+            nowMs = nowMs
+        )
+    }
+
+    /**
+     * Builds readable, text-only mental rehearsal steps with NO forced breathwork
+     * and NO unsupported brainwave or neuroscience claims.
+     */
+    fun buildRehearsalSteps(
+        script: BecomingRehearsalScript,
+        includeGrounding: Boolean = script.includeGrounding
+    ): List<BecomingRehearsalStep> {
+        val steps = mutableListOf<BecomingRehearsalStep>()
+        if (includeGrounding) {
+            steps += BecomingRehearsalStep(
+                id = "grounding",
+                title = "Optional settling moment",
+                prompt = "Only if it feels comfortable, notice the chair or floor beneath you and soften your shoulders. Skip anytime.",
+                textContent = "Take a quiet moment before reading on — no special breathing pattern required.",
+                isOptional = true
+            )
+        }
+        steps += BecomingRehearsalStep(
+            id = "situation",
+            title = "Real situation",
+            prompt = "Name the specific everyday moment you want to prepare for.",
+            textContent = script.situation.ifBlank { "Pick one ordinary situation coming up soon." }
+        )
+        steps += BecomingRehearsalStep(
+            id = "realistic_scene",
+            title = "Realistic picture",
+            prompt = "Walk through what actually tends to happen — ordinary, imperfect, and human.",
+            textContent = script.realisticScene.ifBlank { "Picture where you are, what is happening, and the first small cue." }
+        )
+        steps += BecomingRehearsalStep(
+            id = "chosen_response",
+            title = "Chosen response",
+            prompt = "Picture taking one calm, doable step that fits how you want to show up.",
+            textContent = script.chosenResponse.ifBlank { "Imagine starting the smallest useful version of your response." }
+        )
+        steps += BecomingRehearsalStep(
+            id = "difficulty_plan_b",
+            title = "Likely snag & flexible Plan B",
+            prompt = "If something gets awkward or tiring, decide your kind fallback in advance.",
+            textContent = buildString {
+                append(script.likelyDifficulty.ifBlank { "Notice one realistic distraction or hesitation." })
+                if (script.flexibleResponse.isNotBlank()) {
+                    append("\n\nPlan B: ")
+                    append(script.flexibleResponse)
+                }
+            }
+        )
+        steps += BecomingRehearsalStep(
+            id = "takeaway",
+            title = "One short takeaway",
+            prompt = "Close with one plain reminder you can carry back into your day.",
+            textContent = script.takeaway.ifBlank { "I only need to try one realistic step — I can adjust anytime." }
+        )
+        return steps
     }
 
     fun toggleEntityLink(
@@ -1130,9 +1293,16 @@ object BecomingEngine {
         val resetMs = pathway.compassionateResetAtMs ?: 0L
         val pathwayLogs = logs.filter { it.pathwayId == pathway.id }
         val activeRunLogs = pathwayLogs.filter { it.timestampMs >= resetMs }
-        val weekLogs = activeRunLogs.filter { it.dateStr >= cutoff }
-        val completedWeek = weekLogs.count { it.outcome == "done" }
-        val adaptedWeek = weekLogs.count { it.outcome == "adapted" }
+        val weekLogs = activeRunLogs.filter { it.dateStr >= cutoff && it.dateStr <= todayStr }
+        // Deduplicate per (dateStr, practiceId) so rapid taps or linked-block cascades do not double-count weekly totals.
+        val distinctDayOutcome = weekLogs
+            .filter { it.outcome == "done" || it.outcome == "adapted" }
+            .groupBy { it.dateStr to (it.practiceId ?: "_core") }
+            .mapValues { (_, entries) ->
+                if (entries.any { it.outcome == "done" }) "done" else "adapted"
+            }
+        val completedWeek = distinctDayOutcome.values.count { it == "done" }
+        val adaptedWeek = distinctDayOutcome.values.count { it == "adapted" }
 
         // Count returns after a miss/gap without counting misses as moral failures.
         val chronological = activeRunLogs
@@ -1158,13 +1328,19 @@ object BecomingEngine {
             ?: pathway.practices.firstOrNull { !it.isArchived }?.weeklyTargetCount
             ?: 3
 
+        val distinctActiveRun = activeRunLogs
+            .filter { it.outcome == "done" || it.outcome == "adapted" }
+            .map { it.dateStr to (it.practiceId ?: "_core") }
+            .distinct()
+            .size
+
         return BecomingRepeatStats(
             completedThisWeek = completedWeek,
             adaptedThisWeek = adaptedWeek,
             totalThisWeek = completedWeek + adaptedWeek,
             weeklyTarget = target.coerceIn(1, 7),
             returnsAfterMissCount = returnsAfterMiss,
-            activeRunCountSinceReset = activeRunLogs.count { it.outcome == "done" || it.outcome == "adapted" }
+            activeRunCountSinceReset = distinctActiveRun
         )
     }
 
@@ -1193,36 +1369,75 @@ object BecomingEngine {
         }
     }
 
+    fun resolveTimeOfDayBucketForEpoch(
+        epochMs: Long,
+        zoneId: java.time.ZoneId = java.time.ZoneId.systemDefault()
+    ): String {
+        val localTime = java.time.Instant.ofEpochMilli(epochMs).atZone(zoneId).toLocalTime()
+        return when {
+            localTime.hour < 12 -> "morning"
+            localTime.hour < 17 -> "afternoon"
+            else -> "evening"
+        }
+    }
+
     fun applyPracticeAction(
         state: AppState,
         pathwayId: String,
         practiceId: String?,
-        actionType: String, // "done" | "adapted" | "not_today"
+        actionType: String, // "done" | "adapted" | "adjusted" | "not_today"
         sizeUsed: String = if (actionType == "adapted") "minimum" else "standard",
         frictionTags: List<String> = emptyList(),
         note: String = "",
         contextLabel: String = "",
         entryKind: String = "practice_log",
         todayStr: String = DateTimeUtils.todayStr(),
-        nowMs: Long = System.currentTimeMillis()
+        nowMs: Long = System.currentTimeMillis(),
+        dedupeSameDayPractice: Boolean = false
     ): BecomingActionOutcome? {
         val pathway = state.becomingPathways.orEmpty().firstOrNull { it.id == pathwayId } ?: return null
         val practice = practiceId?.let { id -> pathway.practices.firstOrNull { it.id == id } }
             ?: pathway.practices.firstOrNull { !it.isArchived }
-        val normalizedOutcome = when (actionType.lowercase()) {
-            "adapted" -> "adapted"
+        val rawType = actionType.lowercase()
+        val normalizedOutcome = when (rawType) {
+            "adapted", "adjusted" -> "adapted"
             "not_today", "skip", "skipped" -> "not_today"
             else -> "done"
         }
         val normalizedSize = when (sizeUsed.lowercase()) {
             "minimum", "min" -> "minimum"
             "plan_b", "planb" -> "plan_b"
+            "adjusted" -> "adjusted"
             "stretch" -> "stretch"
-            else -> if (normalizedOutcome == "adapted") "minimum" else "standard"
+            else -> when (rawType) {
+                "adjusted" -> "adjusted"
+                "adapted" -> "minimum"
+                else -> "standard"
+            }
         }
-        val safety = detectActivationOrDistress(note)
+        val boundedNote = note.trim().take(600)
+        if (dedupeSameDayPractice && (normalizedOutcome == "done" || normalizedOutcome == "adapted")) {
+            val existingToday = state.becomingLogs.orEmpty().firstOrNull {
+                it.pathwayId == pathwayId &&
+                    it.practiceId == practice?.id &&
+                    it.dateStr == todayStr &&
+                    (it.outcome == "done" || it.outcome == "adapted")
+            }
+            if (existingToday != null) {
+                val label = practice?.title?.ifBlank { pathway.domainName } ?: pathway.domainName
+                return BecomingActionOutcome(
+                    nextState = state,
+                    logEntry = existingToday,
+                    xpAwarded = 0,
+                    coinsAwarded = 0,
+                    safetyTriggered = false,
+                    toastSummary = "Already logged '$label' today — no duplicate added"
+                )
+            }
+        }
+        val safety = detectActivationOrDistress(boundedNote)
         val entry = BecomingReviewEntry(
-            id = "blog_$nowMs",
+            id = generateId("blog", nowMs),
             pathwayId = pathwayId,
             practiceId = practice?.id,
             dateStr = todayStr,
@@ -1230,11 +1445,11 @@ object BecomingEngine {
             entryKind = entryKind,
             outcome = normalizedOutcome,
             sizeUsed = normalizedSize,
-            timeOfDayBucket = resolveTimeOfDayBucket(),
+            timeOfDayBucket = resolveTimeOfDayBucketForEpoch(nowMs),
             contextLabel = contextLabel.trim().take(60),
             frictionTags = frictionTags.distinct(),
-            whatMadeEasier = if (normalizedOutcome == "done" || normalizedOutcome == "adapted") note.trim() else "",
-            whatGotInTheWay = if (normalizedOutcome == "not_today") note.trim() else "",
+            whatMadeEasier = if (normalizedOutcome == "done" || normalizedOutcome == "adapted") boundedNote else "",
+            whatGotInTheWay = if (normalizedOutcome == "not_today") boundedNote else "",
             fitRating = "unsure",
             safetyFlagTriggered = safety.triggered
         )
@@ -1292,10 +1507,11 @@ object BecomingEngine {
         }
 
         val label = practice?.title?.ifBlank { pathway.domainName } ?: pathway.domainName
-        val toast = when (normalizedOutcome) {
-            "adapted" -> "Adapted '$label' ($normalizedSize)${if (xpAwarded > 0) " (+${xpAwarded} XP)" else ""}"
-            "not_today" -> "Paused '$label' for today — zero penalty"
-            else -> "Practiced '$label'${if (xpAwarded > 0) " (+${xpAwarded} XP)" else ""}"
+        val toast = when {
+            normalizedOutcome == "not_today" -> "Not today for '$label' — zero penalty"
+            normalizedSize == "adjusted" || normalizedSize == "plan_b" -> "Adjusted '$label'${if (xpAwarded > 0) " (+${xpAwarded} XP)" else ""}"
+            normalizedOutcome == "adapted" -> "Tried a smaller version of '$label'${if (xpAwarded > 0) " (+${xpAwarded} XP)" else ""}"
+            else -> "Practised '$label'${if (xpAwarded > 0) " (+${xpAwarded} XP)" else ""}"
         }
         return BecomingActionOutcome(
             nextState = working,
@@ -1331,7 +1547,7 @@ object BecomingEngine {
         val safeFit = if (fitRating in setOf("useful", "neutral", "unhelpful", "unsure")) fitRating else "unsure"
         val safeOutcome = if (outcome in setOf("done", "adapted", "not_today", "skipped_review")) outcome else "done"
         val entry = BecomingReviewEntry(
-            id = "brev_log_$nowMs",
+            id = generateId("brev_log", nowMs),
             pathwayId = pathwayId,
             practiceId = practiceId,
             dateStr = todayStr,
@@ -1339,7 +1555,7 @@ object BecomingEngine {
             entryKind = entryKind,
             outcome = safeOutcome,
             sizeUsed = sizeUsed,
-            timeOfDayBucket = resolveTimeOfDayBucket(),
+            timeOfDayBucket = resolveTimeOfDayBucketForEpoch(nowMs),
             contextLabel = contextLabel.trim().take(60),
             difficultyInterpretation = difficultyInterpretation,
             stillWantedCheck = stillWantedCheck,
@@ -1425,11 +1641,16 @@ object BecomingEngine {
     fun computeInsightsSummary(
         state: AppState,
         windowDays: Int = 30,
-        todayStr: String = DateTimeUtils.todayStr()
+        todayStr: String = DateTimeUtils.todayStr(),
+        sinceMs: Long? = state.becomingPreferences?.progressSummaryResetAtMs,
+        nowMs: Long = System.currentTimeMillis()
     ): BecomingInsightsSummary {
         val pathways = state.becomingPathways.orEmpty()
         val cutoff = DateTimeUtils.addDays(todayStr, -max(1, windowDays))
-        val windowLogs = state.becomingLogs.orEmpty().filter { it.dateStr.isBlank() || it.dateStr >= cutoff }
+        val minTs = sinceMs ?: 0L
+        val windowLogs = state.becomingLogs.orEmpty().filter {
+            (it.dateStr.isBlank() || (it.dateStr >= cutoff && it.dateStr <= todayStr)) && it.timestampMs >= minTs
+        }
 
         val frictionCounts = mutableMapOf<String, Int>()
         windowLogs.forEach { log ->
@@ -1476,11 +1697,11 @@ object BecomingEngine {
                 notTodayCount = subset.count { it.outcome == "not_today" }
             )
         }
-        val sizeBreakdown = listOf("minimum", "standard", "stretch", "plan_b").map { sz ->
+        val sizeBreakdown = listOf("minimum", "standard", "stretch", "plan_b", "adjusted").map { sz ->
             sz to windowLogs.count { (it.outcome == "done" || it.outcome == "adapted") && it.sizeUsed == sz }
         }.filter { it.second > 0 }
 
-        val cutoffMs = System.currentTimeMillis() - max(1, windowDays).toLong() * 86_400_000L
+        val cutoffMs = nowMs - max(1, windowDays).toLong() * 86_400_000L
         val recentRevs = pathways.sumOf { p -> p.revisions.count { it.editedAtMs >= cutoffMs } }
 
         return BecomingInsightsSummary(
@@ -1666,12 +1887,21 @@ object BecomingEngine {
                     appendLine("- **${pr.title}** (${pr.frequencyLabel})")
                     if (pr.minimumAction.isNotBlank()) appendLine("  - Minimum: ${pr.minimumAction}")
                     if (pr.standardAction.isNotBlank()) appendLine("  - Standard: ${pr.standardAction}")
+                    if (pr.goodEnoughDefinition.isNotBlank()) appendLine("  - Good enough: ${pr.goodEnoughDefinition}")
                     if (pr.planBAction.isNotBlank()) appendLine("  - Plan B: ${pr.planBAction}")
                     if (pr.cueText.isNotBlank()) appendLine("  - Cue: ${pr.cueText}")
                     if (pr.woopObstacle.isNotBlank() || pr.woopPlan.isNotBlank()) {
                         appendLine("  - WOOP: Obstacle='${pr.woopObstacle}' -> If-Then='${pr.woopPlan}'")
                     }
                 }
+            }
+            pathway.rehearsalScript?.takeIf { it.situation.isNotBlank() || it.takeaway.isNotBlank() }?.let { rs ->
+                appendLine()
+                appendLine("## Mental Rehearsal Note")
+                if (rs.situation.isNotBlank()) appendLine("- Situation: ${rs.situation}")
+                if (rs.chosenResponse.isNotBlank()) appendLine("- Chosen response: ${rs.chosenResponse}")
+                if (rs.flexibleResponse.isNotBlank()) appendLine("- Plan B: ${rs.flexibleResponse}")
+                if (rs.takeaway.isNotBlank()) appendLine("- Takeaway: ${rs.takeaway}")
             }
             if (pathway.turningPoints.isNotEmpty()) {
                 appendLine()

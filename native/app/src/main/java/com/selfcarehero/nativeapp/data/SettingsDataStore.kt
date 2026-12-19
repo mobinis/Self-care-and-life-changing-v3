@@ -15,8 +15,8 @@ import com.selfcarehero.nativeapp.domain.PinSecurity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonPrimitive
 
 private val Context.sanctuaryDataStore by preferencesDataStore(name = "selfcare_hero_settings")
 
@@ -246,7 +246,7 @@ class SettingsDataStore(context: Context) {
             prefs[Keys.QUIET_HOURS_END] = rem?.quietHoursEnd ?: "07:00"
             prefs[Keys.HAS_DARK_PREF] = true
             prefs[Keys.IS_DARK_MODE] = state.isDarkMode
-            state.userSettings?.get("name")?.jsonPrimitive?.contentOrNull
+            (state.userSettings?.get("name") as? JsonPrimitive)?.contentOrNull
                 ?.takeIf { it.isNotBlank() }
                 ?.let { prefs[Keys.USER_NAME] = it }
             (state.themePersonalization?.activePreset ?: state.themePersonalization?.preset)

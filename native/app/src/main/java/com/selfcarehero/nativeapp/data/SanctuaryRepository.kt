@@ -462,11 +462,15 @@ class SanctuaryRepository(
         return EncryptedBackupCodec.encryptBackupArchive(current, passphrase)
     }
 
-    suspend fun commitValidatedImport(validation: BackupValidationResult): Result<AppState> {
+    suspend fun <T> withStateLock(block: suspend () -> T): T = writeMutex.withLock {
+        block()
+    }
+
+    suspend fun commitValidatedImport(validation: BackupValidationResult): Result<AppState> = writeMutex.withLock {
         val parsed = validation.parsedState
-            ?: return Result.failure(IllegalArgumentException(validation.error ?: "Invalid backup payload"))
+            ?: return@withLock Result.failure(IllegalArgumentException(validation.error ?: "Invalid backup payload"))
         persistFullState(parsed, importSource = validation.sourceFormat)
-        return Result.success(parsed)
+        Result.success(parsed)
     }
 
     suspend fun buildNativeExportJson(): String {

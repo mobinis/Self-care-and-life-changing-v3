@@ -866,7 +866,7 @@ object ManualAiHandoffEngine {
             repairPrompt = buildRepairPrompt("Include an 'actions' array inside 'cairn_action_plan'.")
         )
         if (actionsEl.isEmpty()) {
-            val summaryText = planObj["summary"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+            val summaryText = (planObj["summary"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
             return AiReplyParseResult(
                 ok = true,
                 assistantSummary = summaryText.ifBlank { "The AI reply had no workspace actions to apply." },
@@ -892,7 +892,7 @@ object ManualAiHandoffEngine {
                 errors += "Action #${idx + 1} must be a JSON object."
                 return@forEachIndexed
             }
-            val typeRaw = obj["type"]?.jsonPrimitive?.contentOrNull?.trim()?.lowercase().orEmpty()
+            val typeRaw = (obj["type"] as? JsonPrimitive)?.contentOrNull?.trim()?.lowercase().orEmpty()
             val spec = capabilitySpec(typeRaw)
             if (spec == null) {
                 errors += "Action #${idx + 1} uses unsupported type '$typeRaw'."
@@ -906,8 +906,8 @@ object ManualAiHandoffEngine {
                     if (str.isNotBlank()) flatParams[k] = sanitizeText(str, 1000, true)
                 }
             }
-            val customTitle = sanitizeText(obj["title"]?.jsonPrimitive?.contentOrNull.orEmpty(), 120, false)
-            val rationale = sanitizeText(obj["rationale"]?.jsonPrimitive?.contentOrNull.orEmpty(), 280, false)
+            val customTitle = sanitizeText((obj["title"] as? JsonPrimitive)?.contentOrNull.orEmpty(), 120, false)
+            val rationale = sanitizeText((obj["rationale"] as? JsonPrimitive)?.contentOrNull.orEmpty(), 280, false)
 
             val (validated, actionErrors, proposal) = validateSingleAction(
                 index = idx,
@@ -938,7 +938,7 @@ object ManualAiHandoffEngine {
         }
 
         val summary = sanitizeText(
-            planObj["summary"]?.jsonPrimitive?.contentOrNull.orEmpty()
+            (planObj["summary"] as? JsonPrimitive)?.contentOrNull.orEmpty()
                 .ifBlank { "Validated ${proposals.size} proposed Cairn action(s) ready for review." },
             400,
             true

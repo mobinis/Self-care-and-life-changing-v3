@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   BookMarked,
+  BookOpen,
   Brain,
   Calendar,
   Check,
@@ -160,7 +161,7 @@ export const TodayView: React.FC<{
   const streakDays = useMemo(() => {
     const activeDates = new Set(state.ev.map((e) => e.d));
     let streak = 0;
-    const cursor = new Date(now);
+    const cursor = new Date(`${today}T00:00:00`);
     for (let i = 0; i < 30; i++) {
       const iso = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}-${String(
         cursor.getDate()
@@ -170,7 +171,7 @@ export const TodayView: React.FC<{
       cursor.setDate(cursor.getDate() - 1);
     }
     return streak;
-  }, [state.ev]);
+  }, [state.ev, today]);
 
   const openScheduledCount = todayBlocks.filter((b) => !b.completed).length;
 
@@ -307,11 +308,11 @@ export const TodayView: React.FC<{
               );
             })()}
             <div className="min-w-0 space-y-0.5">
-              <div className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--text-2)]">
+              <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-[var(--text-2)]">
                 <Calendar className="h-3.5 w-3.5 text-[var(--ember-text)]" />
                 <span className="font-semibold text-[var(--ember-text)]">{dateFmt}</span>
-                <span aria-hidden="true">·</span>
-                <span>
+                <span className="hidden sm:inline" aria-hidden="true">·</span>
+                <span className="w-full sm:w-auto">
                   {greeting} · Lv.{prog.level} {prog.rankTitle}
                 </span>
               </div>
@@ -341,22 +342,25 @@ export const TodayView: React.FC<{
 
         {/* Life Toolkit Quick Strip — real-life offline helpers */}
         {onOpenToolkit && (
-          <div className="grid grid-cols-2 gap-2 border-t border-[var(--line)]/80 pt-3 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2 border-t border-[var(--line)]/80 pt-3 sm:grid-cols-3 lg:grid-cols-5">
             {(
               [
-                { id: 'dump' as const, label: 'Brain Dump', sub: 'Clear loops → inbox', icon: Brain, bg: 'var(--cat-learn-soft)', bd: 'var(--cat-learn-border)', col: 'var(--cat-learn)' },
+                { id: 'playbook' as const, label: 'Playbook', sub: 'Scripts & guides', icon: BookOpen, bg: 'var(--cat-rest-soft)', bd: 'var(--cat-rest-border)', col: 'var(--cat-rest)' },
+                { id: 'dump' as const, label: 'Brain Dump', sub: 'Clear open loops', icon: Brain, bg: 'var(--cat-learn-soft)', bd: 'var(--cat-learn-border)', col: 'var(--cat-learn)' },
                 { id: 'matrix' as const, label: '2×2 Sort', sub: 'Pick what matters', icon: Grid2x2, bg: 'var(--cat-mind-soft)', bd: 'var(--cat-mind-border)', col: 'var(--cat-mind)' },
                 { id: 'reset' as const, label: 'State Reset', sub: '2–4m energy shift', icon: Wind, bg: 'var(--cat-body-soft)', bd: 'var(--cat-body-border)', col: 'var(--cat-body)' },
                 { id: 'decide' as const, label: 'Decide', sub: 'Weigh two paths', icon: Scale, bg: 'var(--cat-work-soft)', bd: 'var(--cat-work-border)', col: 'var(--cat-work)' },
               ]
-            ).map((tool) => {
+            ).map((tool, idx) => {
               const Icon = tool.icon;
               return (
                 <button
                   key={tool.id}
                   type="button"
                   onClick={() => onOpenToolkit(tool.id)}
-                  className="cairn-card-interactive flex items-center gap-2.5 rounded-xl border bg-[var(--surface)]/85 px-3 py-2 text-left"
+                  className={`cairn-card-interactive flex items-center gap-2.5 rounded-xl border bg-[var(--surface)]/85 px-3 py-2 text-left ${
+                    idx === 4 ? 'col-span-2 sm:col-span-1' : ''
+                  }`}
                   style={{ borderColor: tool.bd }}
                 >
                   <span
@@ -424,13 +428,13 @@ export const TodayView: React.FC<{
           )}
 
       {/* 4. Unified Agenda (Option D) */}
-      <section
-        style={{
-          background: `linear-gradient(155deg, ${bandCssColor(band.id)} 0%, var(--surface) 45%)`,
-        }}
-        className="cairn-card space-y-3.5"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      <section className="cairn-card relative space-y-3.5 overflow-hidden">
+        <div
+          className="absolute inset-x-0 top-0 h-1"
+          style={{ backgroundColor: bandCssColor(band.id) }}
+          aria-hidden="true"
+        />
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
           <div>
             <h3 className="font-display text-base font-semibold text-[var(--text)]">Today&apos;s rhythm</h3>
             <p className="font-mono-num text-[11px] text-[var(--text-2)]">
@@ -677,7 +681,7 @@ export const TodayView: React.FC<{
             return (
               <div key={period.id} className="space-y-1.5">
                 <div className="flex items-center justify-between px-1">
-                  <span className="font-mono-num text-[10px] font-bold uppercase tracking-wider text-[var(--text-2)]">
+                  <span className="font-mono-num text-[11px] font-semibold text-[var(--text-2)]">
                     {period.label} · {periodBlocks.length} ({periodMins}m)
                   </span>
                   <button
@@ -874,8 +878,8 @@ export const TodayView: React.FC<{
         {/* Flexible Pool + Completed Archive */}
         {unscheduledPool.length > 0 && (
           <div className="space-y-1.5 border-t border-[var(--line)] pt-2.5">
-            <p className="font-mono-num text-[10px] font-bold uppercase tracking-wider text-[var(--text-2)]">
-              Flexible Pool ({unscheduledPool.length})
+            <p className="font-mono-num text-[11px] font-semibold text-[var(--text-2)]">
+              Flexible pool ({unscheduledPool.length})
             </p>
             {unscheduledPool.slice(0, 3).map((item) => (
               <div key={item.id} className="cairn-sunken flex items-center justify-between gap-2 px-2.5 py-2">
@@ -929,22 +933,14 @@ export const TodayView: React.FC<{
           </div>
         )}
 
-        <div className="flex items-center gap-2 border-t border-[var(--line)] pt-2">
+        <div className="flex items-center border-t border-[var(--line)] pt-2.5">
           <button
             type="button"
             onClick={() => onNavigate('timeblocking', undefined, 'plan')}
-            className="flex min-h-[44px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface-sunken)] text-xs font-semibold text-[var(--text)]"
+            className="flex min-h-[42px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface-sunken)] text-xs font-semibold text-[var(--text)] transition-colors hover:border-[var(--ember)]"
           >
             <Clock className="h-3.5 w-3.5 text-[var(--ember-text)]" />
             Open Full Horizon Plan
-          </button>
-          <button
-            type="button"
-            onClick={() => setQuickAddOpen(true)}
-            className="flex min-h-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface)] px-3.5 text-xs font-semibold text-[var(--text)]"
-          >
-            <Plus className="h-3.5 w-3.5 text-[var(--ember-text)]" />
-            Quick Add
           </button>
         </div>
       </section>
@@ -970,7 +966,7 @@ export const TodayView: React.FC<{
                 </button>
               </div>
               <p className="text-[11px] text-[var(--text-2)]">Cue: {primarySystem.anchorCue}</p>
-              <div className="grid grid-cols-3 gap-1.5">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                 {(
                   [
                     { level: 'minimum', label: 'Minimum', sub: primarySystem.minimumAction },
@@ -985,14 +981,14 @@ export const TodayView: React.FC<{
                       key={opt.level}
                       type="button"
                       onClick={() => logLifeSystemAction(primarySystem.id, opt.level)}
-                      className={`flex min-h-[48px] flex-col items-start justify-center rounded-[var(--radius-ctrl)] border p-2 text-left transition-colors ${
+                      className={`flex min-h-[58px] flex-col items-start justify-start gap-0.5 rounded-[var(--radius-ctrl)] border p-2.5 text-left transition-colors ${
                         activeToday
                           ? 'border-[var(--ok)] bg-[var(--ok-soft)]'
                           : 'border-[var(--line)] bg-[var(--surface-sunken)] hover:border-[var(--ember)]'
                       }`}
                     >
-                      <span className="text-[11px] font-bold text-[var(--text)]">{opt.label}</span>
-                      <span className="line-clamp-1 text-[10px] text-[var(--text-2)]">{opt.sub}</span>
+                      <span className="text-xs font-semibold text-[var(--text)]">{opt.label}</span>
+                      <span className="text-[11px] leading-snug text-[var(--text-2)]">{opt.sub}</span>
                     </button>
                   );
                 })}
@@ -1004,8 +1000,8 @@ export const TodayView: React.FC<{
       <section className="cairn-card space-y-2.5">
         <div className="flex items-center justify-between">
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-3)]">
-              Daily Practices ({habitsDone}/{allHabits.length})
+            <p className="text-[11px] font-medium text-[var(--text-2)]">
+              Daily practices ({habitsDone}/{allHabits.length})
             </p>
             <h3 className="text-sm font-semibold text-[var(--text)]">Steady Anchors</h3>
           </div>
@@ -1164,8 +1160,8 @@ export const TodayView: React.FC<{
       {activePlugins.map((plg) => (
         <section key={plg.id} className="cairn-card flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-3)]">
-              Offline Plugin · {plg.runsCount} runs
+            <p className="text-[11px] font-medium text-[var(--text-2)]">
+              Offline plugin · {plg.runsCount} runs
             </p>
             <p className="truncate text-xs font-semibold text-[var(--text)]">{plg.name}</p>
             <p className="truncate text-[11px] text-[var(--text-2)]">{plg.steps.join(' → ')}</p>
@@ -1183,8 +1179,8 @@ export const TodayView: React.FC<{
       {/* 8. Future Horizon & Reflect Strip */}
       <section className="cairn-card flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-3)]">
-            Future Horizon & Evening Journal
+          <p className="text-[11px] font-medium text-[var(--text-2)]">
+            Future horizon &amp; evening note
           </p>
           {state.futureHorizonPlans[0] ? (
             <button

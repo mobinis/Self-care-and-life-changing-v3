@@ -180,3 +180,49 @@ dependencies {
     testImplementation(libs.androidx.test.ext.junit)
     debugImplementation(libs.androidx.ui.tooling)
 }
+
+tasks.register("cairnQaReport") {
+    group = "verification"
+    description = "Generates JSON, Markdown, and HTML Cairn QA summary reports from JUnit XML and Android Lint results, failing non-zero on any failure."
+    mustRunAfter("testDebugUnitTest", "lintDebug")
+    doLast {
+        val junitDir = layout.buildDirectory.dir("test-results/testDebugUnitTest").get().asFile
+        val lintXml = layout.buildDirectory.file("reports/lint-results-debug.xml").get().asFile
+        val outputDir = layout.buildDirectory.dir("reports/cairn-qa").get().asFile
+        val scriptFile = rootDir.resolve("scripts/generate_qa_report.py")
+        val catalogueFile = rootDir.parentFile.resolve("docs/quality/cairn_qa_test_catalogue.json")
+        outputDir.mkdirs()
+
+        val cmd = mutableListOf(
+            "python3",
+            scriptFile.absolutePath,
+            "--junit-dir", junitDir.absolutePath,
+            "--output-dir", outputDir.absolutePath,
+            "--variant", "debug",
+            "--min-tests", "400"
+        )
+        if (lintXml.exists()) {
+            cmd.addAll(listOf("--lint-xml", lintXml.absolutePath))
+        }
+        if (catalogueFile.exists()) {
+            cmd.addAll(listOf("--catalogue-json", catalogueFile.absolutePath))
+        }
+
+        val process = ProcessBuilder(cmd)
+            .redirectErrorStream(true)
+            .start()
+        val outputText = process.inputStream.bufferedReader().use { it.readText() }
+        val exitCode = process.waitFor()
+        logger.lifecycle(outputText)
+        if (exitCode != 0) {
+            throw GradleException("cairnQaReport failed (exit code $exitCode). Inspect ${outputDir.absolutePath}/summary.md")
+        }
+    }
+}
+
+tasks.register("cairnQaVerify") {
+    group = "verification"
+    description = "Runs Cairn's full debug unit test suite (including all 7 QA suites), Android Lint, and generates verified QA summary reports."
+    dependsOn("testDebugUnitTest", "lintDebug", "cairnQaReport")
+}
+

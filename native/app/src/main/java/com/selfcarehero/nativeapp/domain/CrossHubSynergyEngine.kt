@@ -7,6 +7,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.max
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 
 data class WorkoutPrEvaluationResult(
     val updatedExercises: List<ExerciseItem>,
@@ -1096,7 +1097,8 @@ object CrossHubSynergyEngine {
                         sizeUsed = block.activeScopeVariant ?: "standard",
                         note = "Completed scheduled block: ${block.title}",
                         todayStr = todayStr,
-                        nowMs = nowMs
+                        nowMs = nowMs,
+                        dedupeSameDayPractice = true
                     )
                     if (res != null) {
                         current = res.nextState
@@ -1758,7 +1760,16 @@ object CrossHubSynergyEngine {
     }
 
     private fun formatNum(value: Double): String {
-        return if (value % 1.0 == 0.0) value.toInt().toString()
-        else (((value * 10.0).roundToInt() / 10.0).toString())
+        if (!value.isFinite()) return "0"
+        return if (value % 1.0 == 0.0 && value >= Long.MIN_VALUE.toDouble() && value <= Long.MAX_VALUE.toDouble()) {
+            value.toLong().toString()
+        } else {
+            val scaled = value * 10.0
+            if (scaled.isFinite() && scaled >= Long.MIN_VALUE.toDouble() && scaled <= Long.MAX_VALUE.toDouble()) {
+                (scaled.roundToLong() / 10.0).toString()
+            } else {
+                value.toString()
+            }
+        }
     }
 }

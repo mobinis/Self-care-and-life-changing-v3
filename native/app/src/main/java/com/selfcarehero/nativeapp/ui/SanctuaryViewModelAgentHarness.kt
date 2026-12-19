@@ -11,13 +11,24 @@ import com.selfcarehero.nativeapp.domain.CairnAgentHarnessEngine
 import com.selfcarehero.nativeapp.domain.CloudAiHubEngine
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.DirectAiProviderKind
+import com.selfcarehero.nativeapp.domain.ParsedToolInvocation
 import com.selfcarehero.nativeapp.domain.WholeAppControlRegistry
+import com.selfcarehero.nativeapp.domain.harness.AgentHarnessOrchestrator
+import com.selfcarehero.nativeapp.domain.harness.AgentRolePreset
+import com.selfcarehero.nativeapp.domain.harness.McpProtocolKernel
+import com.selfcarehero.nativeapp.domain.harness.McpToolDescriptor
+import com.selfcarehero.nativeapp.plugins.PluginWorkspaceCapability
+import com.selfcarehero.nativeapp.plugins.PluginWorkspaceV2Runtime
+import com.selfcarehero.nativeapp.plugins.studio.StudioBlueprintEngine
+import com.selfcarehero.nativeapp.plugins.studio.StudioEditorState
+import com.selfcarehero.nativeapp.plugins.studio.StudioProject
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.contentOrNull
 import java.util.concurrent.atomic.AtomicBoolean
 
 internal fun SanctuaryViewModel.updateAgentVault(transform: (AiAgentVaultStore) -> AiAgentVaultStore) {
@@ -136,16 +147,36 @@ fun SanctuaryViewModel.clearAgentThread() {
         it.copy(
             messages = emptyList(),
             pendingProposals = emptyList(),
-            executedActions = emptyList()
+            executedActions = emptyList(),
+            deniedFeedback = emptyList()
         )
     }
     showToast("Cleared AI conversation & staged actions")
 }
 
+fun SanctuaryViewModel.setPendingAgentPromptDraft(prompt: String?) {
+    _pendingAgentPromptDraft.value = prompt?.trim()?.takeIf { it.isNotBlank() }?.take(2000)
+}
+
+fun SanctuaryViewModel.consumePendingAgentPromptDraft(): String? {
+    val current = _pendingAgentPromptDraft.value
+    _pendingAgentPromptDraft.value = null
+    return current
+}
+
+fun SanctuaryViewModel.updateStudioEditorState(next: StudioEditorState) {
+    _studioEditorState.value = next
+}
+
+fun SanctuaryViewModel.openProjectInStudio(project: StudioProject) {
+    _studioEditorState.value = StudioBlueprintEngine.createInitialState(project)
+}
+
 fun SanctuaryViewModel.sendAgentPrompt(
     prompt: String,
     routeId: String,
-    growthHubId: String?
+    growthHubId: String?,
+    preset: AgentRolePreset = AgentRolePreset.PLANNER
 ) {
     val clean = prompt.trim()
     if (clean.isBlank() || _agentBusy.value) return
@@ -204,7 +235,9 @@ fun SanctuaryViewModel.sendAgentPrompt(
                 apiKey = apiKey,
                 contextBundle = refreshedBundle,
                 priorConversation = currentVault.messages.dropLast(1),
-                cancelFlag = runCancelFlag
+                cancelFlag = runCancelFlag,
+                deniedFeedback = currentVault.deniedFeedback,
+                preset = preset
             )
 
             val updated = outcome.updatedState
@@ -238,8 +271,114 @@ fun SanctuaryViewModel.approveAgentProposal(proposalId: String) {
 
     viewModelScope.launch(pluginIoDispatcher) {
         val argsObj: JsonObject = runCatching {
-            CloudAiHubEngine.hubJson.parseToJsonElement(proposal.argsJson).jsonObject
-        }.getOrDefault(buildJsonObject {})
+            CloudAiHubEngine.hubJson.parseToJsonElement(proposal.argsJson) as? JsonObject
+        }.getOrNull() ?: buildJsonObject {}
+
+        // Route plugin-contributed MCP tools (`plugin_*`) through the sandboxed Plugin V2 runtime
+        if (proposal.toolName.startsWith("plugin_")) {
+            val registrySnapshot = pluginV2Store.loadRegistrySafe().plugins
+            val packagesById = registrySnapshot.filter { it.enabled }.mapNotNull { rec ->
+                pluginV2Store.loadInstalledPackage(rec.pluginId)?.let { rec.pluginId to it }
+            }.toMap()
+            val specs = McpProtocolKernel.extractPluginToolSpecs(registrySnapshot, packagesById)
+            val matched = specs.firstOrNull { spec ->
+                proposal.toolName == McpProtocolKernel.buildPluginToolName(spec.pluginId, spec.workflowId)
+            }
+            if (matched == null) {
+                val errMsg = "Plugin tool '${proposal.toolName}' is disabled or removed."
+                updateAgentVault { current ->
+                    current.copy(
+                        pendingProposals = current.pendingProposals.map {
+                            if (it.id == proposalId) it.copy(status = "failed", validationError = errMsg) else it
+                        }
+                    )
+                }
+                showToast(errMsg)
+                return@launch
+            }
+            val installed = registrySnapshot.firstOrNull { it.pluginId == matched.pluginId }
+            val permitted = installed != null && installed.enabled && (
+                matched.requiredCapability == PluginWorkspaceCapability.PLUGIN_STORAGE.id ||
+                    matched.requiredCapability in installed.grantedCapabilities
+                )
+            if (!permitted || installed == null) {
+                val errMsg = "Grant capability '${matched.requiredCapability}' to '${matched.pluginName}' first."
+                updateAgentVault { current ->
+                    current.copy(
+                        pendingProposals = current.pendingProposals.map {
+                            if (it.id == proposalId) it.copy(status = "failed", validationError = errMsg) else it
+                        }
+                    )
+                }
+                showToast(errMsg)
+                return@launch
+            }
+            val pkg = packagesById[matched.pluginId]
+            val workflow = pkg?.workflows?.firstOrNull { it.id == matched.workflowId }
+            val summaryText = if (pkg != null && workflow != null) {
+                val curState = pluginV2Store.loadState(matched.pluginId, pkg)
+                val inputs = buildMap {
+                    argsObj.forEach { (k, v) ->
+                        (v as? JsonPrimitive)?.contentOrNull?.let { put(k, it) }
+                    }
+                }
+                val wfRes = PluginWorkspaceV2Runtime.executeWorkflow(
+                    pkg = pkg,
+                    workflow = workflow,
+                    state = curState,
+                    grantedCapabilities = installed.grantedCapabilities.toSet(),
+                    inputs = inputs
+                )
+                if (!wfRes.ok) {
+                    val errMsg = wfRes.errorMessage ?: "Plugin workflow failed."
+                    updateAgentVault { current ->
+                        current.copy(
+                            pendingProposals = current.pendingProposals.map {
+                                if (it.id == proposalId) it.copy(status = "failed", validationError = errMsg) else it
+                            }
+                        )
+                    }
+                    showToast(errMsg)
+                    return@launch
+                }
+                pluginV2Store.saveState(wfRes.nextState)
+                if (_activePluginV2Id.value == matched.pluginId) {
+                    _activePluginV2State.value = wfRes.nextState
+                }
+                if (wfRes.pendingHostActions.isNotEmpty()) {
+                    _pendingPluginV2CairnActions.value = (_pendingPluginV2CairnActions.value + wfRes.pendingHostActions).takeLast(12)
+                }
+                wfRes.messages.firstOrNull()
+                    ?: if (wfRes.pendingHostActions.isNotEmpty()) {
+                        "Ran '${matched.workflowTitle}' — review ${wfRes.pendingHostActions.size} proposed Cairn action(s)."
+                    } else {
+                        "Ran plugin workflow '${matched.workflowTitle}'"
+                    }
+            } else {
+                openPluginWorkspaceV2(matched.pluginId)
+                "Opened plugin workspace '${matched.pluginName}'"
+            }
+            val rec = AgentExecutedActionRecord(
+                id = DateTimeUtils.nextUniqueId("act_plug", System.currentTimeMillis()),
+                toolName = proposal.toolName,
+                category = proposal.category,
+                riskTier = proposal.riskTier,
+                summary = summaryText,
+                beforeStateJson = null,
+                afterSummary = summaryText,
+                timestampMs = System.currentTimeMillis()
+            )
+            updateAgentVault { current ->
+                current.copy(
+                    pendingProposals = current.pendingProposals.map {
+                        if (it.id == proposalId) it.copy(status = "approved", validationError = null) else it
+                    },
+                    executedActions = (current.executedActions + rec).takeLast(30)
+                )
+            }
+            showToast(summaryText)
+            return@launch
+        }
 
         var execResult = WholeAppControlRegistry.executeTool(
             state = repository.getCurrentAppStateSync(),
@@ -316,6 +455,36 @@ fun SanctuaryViewModel.rejectAgentProposal(proposalId: String) {
         )
     }
     showToast("Dismissed staged action")
+}
+
+fun SanctuaryViewModel.denyAgentProposalWithFeedback(proposalId: String, reason: String) {
+    val cleanReason = reason.trim().take(240)
+    updateAgentVault { current ->
+        val prop = current.pendingProposals.firstOrNull { it.id == proposalId } ?: return@updateAgentVault current
+        val nextFeedback = (current.deniedFeedback + AgentHarnessOrchestrator.buildDenyFeedbackEntry(prop, cleanReason)).takeLast(12)
+        current.copy(
+            pendingProposals = current.pendingProposals.map {
+                if (it.id == proposalId) it.copy(status = "rejected") else it
+            },
+            deniedFeedback = nextFeedback
+        )
+    }
+    showToast("Denied & saved feedback for next turn")
+}
+
+fun SanctuaryViewModel.stageExternalToolProposals(
+    proposals: List<Pair<ParsedToolInvocation, McpToolDescriptor>>
+): Int {
+    if (proposals.isEmpty()) return 0
+    val now = System.currentTimeMillis()
+    val staged = proposals.mapIndexed { idx, (call, tool) ->
+        AgentHarnessOrchestrator.stageProposalFromCall(call, tool, nowMs = now, index = idx)
+    }
+    updateAgentVault { current ->
+        current.copy(pendingProposals = (current.pendingProposals + staged).takeLast(30))
+    }
+    showToast("Staged ${staged.size} action(s) in Queue for approval")
+    return staged.size
 }
 
 fun SanctuaryViewModel.undoExecutedAgentAction(actionId: String) {

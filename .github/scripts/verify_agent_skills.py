@@ -30,6 +30,7 @@ EXPECTED_SKILLS = [
     "cairn/coroutines-stateflow-safety/SKILL.md",
     "cairn/compose-performance-stability/SKILL.md",
     "cairn/mobile-ai-agent-harness/SKILL.md",
+    "cairn/defensive-security-bug-hunt/SKILL.md",
 ]
 
 EXPECTED_LICENSES = [

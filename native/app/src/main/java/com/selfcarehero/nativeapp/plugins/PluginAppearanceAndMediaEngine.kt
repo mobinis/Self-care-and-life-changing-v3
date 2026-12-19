@@ -694,7 +694,7 @@ object PluginAppearanceAndMediaEngine {
             track.play()
             Thread {
                 runCatching {
-                    Thread.sleep(totalMs.toLong() + 120L)
+                    Thread.sleep(totalMs.coerceIn(50, 15_000).toLong() + 120L)
                     if (previewGeneration.get() == generation && activePreviewTrack.compareAndSet(track, null)) {
                         runCatching { track.stop() }
                         runCatching { track.release() }

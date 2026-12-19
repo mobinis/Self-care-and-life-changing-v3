@@ -85,6 +85,7 @@ import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
 import com.selfcarehero.nativeapp.ui.components.CairnSwitch
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
+import com.selfcarehero.nativeapp.ui.screens.studio.PluginHubV3Screen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -99,11 +100,12 @@ fun PluginsManagerScreen(
 ) {
     var showLegacyV1 by rememberSaveable { mutableStateOf(false) }
     if (!showLegacyV1) {
-        PluginWorkspaceV2HubContent(
+        PluginHubV3Screen(
             viewModel = viewModel,
-            onOpenWorkspaceRunner = onOpenRunner,
-            onOpenVisualStudio = onOpenVisualEditor,
-            onSwitchToLegacyV1 = { showLegacyV1 = true }
+            onOpenRunner = onOpenRunner,
+            onOpenStudio = onOpenVisualEditor,
+            onSwitchToLegacyV1 = { showLegacyV1 = true },
+            modifier = modifier
         )
         return
     }
@@ -267,7 +269,7 @@ fun PluginsManagerScreen(
                     contentPadding = PaddingValues(10.dp)
                 ) {
                     Text(
-                        text = "Protected boundaries enforced: zero code execution, zero WebView, zero internet permissions, zero alarm or Room table mutations.",
+                        text = "Protected boundaries enforced: zero code execution, zero WebView, zero internet access for plugins, zero alarm or Room table mutations.",
                         style = MaterialTheme.typography.labelSmall,
                         color = style.emberText
                     )

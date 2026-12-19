@@ -1738,7 +1738,21 @@ data class BecomingPractice(
     val linkedResourceType: String? = null, // "course" | "book" | "video" | "learned"
     val linkedResourceId: String? = null,
     val linkedResourceTitle: String? = null,
+    val goodEnoughDefinition: String = "",
     val isArchived: Boolean = false,
+    val updatedAtMs: Long = 0L
+)
+
+@Serializable
+data class BecomingRehearsalScript(
+    val situation: String = "",
+    val realisticScene: String = "",
+    val chosenResponse: String = "",
+    val likelyDifficulty: String = "",
+    val flexibleResponse: String = "",
+    val takeaway: String = "",
+    val includeGrounding: Boolean = false,
+    val durationMinutes: Int = 3,
     val updatedAtMs: Long = 0L
 )
 
@@ -1765,6 +1779,7 @@ data class BecomingPathway(
     val socialSupportNote: String = "",
     val relationshipValues: List<String> = emptyList(),
     val rehearsalDraft: String = "",
+    val rehearsalScript: BecomingRehearsalScript? = null,
     val userOutcomeLabel: String = "",
     val userOutcomeTargetPerWeek: Int = 3,
     val reviewCadenceDays: Int = 7,
@@ -1831,7 +1846,9 @@ data class BecomingPreferences(
     val meaningChooserSelection: String = "habits",
     val lastPostUrgePromptDismissedDate: String? = null,
     val savedObstaclePatterns: List<String> = emptyList(),
-    val showEvidenceCards: Boolean = true
+    val showEvidenceCards: Boolean = true,
+    val hideProgressSummaries: Boolean = false,
+    val progressSummaryResetAtMs: Long? = null
 )
 
 @Serializable

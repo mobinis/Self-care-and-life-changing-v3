@@ -5,6 +5,7 @@ import com.selfcarehero.nativeapp.domain.BecomingEngine
 import com.selfcarehero.nativeapp.domain.BecomingPathway
 import com.selfcarehero.nativeapp.domain.BecomingPractice
 import com.selfcarehero.nativeapp.domain.BecomingPreferences
+import com.selfcarehero.nativeapp.domain.BecomingRehearsalScript
 import com.selfcarehero.nativeapp.domain.CircadianConfig
 import com.selfcarehero.nativeapp.domain.ConnectedTask
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
@@ -344,7 +345,7 @@ fun SanctuaryViewModel.convertTransformationDomainToBecoming(domain: Transformat
     }
     val starterPractice = if (domain.desiredOutcome.isNotBlank() || domain.baseline.ifThenCue != null) {
         BecomingPractice(
-            id = "bpr_dom_$now",
+            id = BecomingEngine.generateId("bpr_dom", now),
             title = "${domain.name} small practice",
             minimumAction = "2-minute check-in on ${domain.name}",
             standardAction = domain.desiredOutcome.ifBlank { "10-minute intentional step toward ${domain.name}" },
@@ -355,6 +356,7 @@ fun SanctuaryViewModel.convertTransformationDomainToBecoming(domain: Transformat
         )
     } else null
 
+    val targetPathwayId = BecomingEngine.generateId("bec_dom", now)
     updateState(toast = "Started Becoming pathway from ${domain.name}") { s ->
         BecomingEngine.createPathway(
             state = s,
@@ -367,11 +369,13 @@ fun SanctuaryViewModel.convertTransformationDomainToBecoming(domain: Transformat
             boundaryNote = "No all-or-nothing expectations.",
             initialPractice = starterPractice,
             todayStr = today,
-            nowMs = now
+            nowMs = now,
+            pathwayId = targetPathwayId
         )
     }
+    selectBecomingPathway(targetPathwayId)
     selectGrowthHub(GrowthHub.STUDIO)
-    return null
+    return targetPathwayId
 }
 
 fun SanctuaryViewModel.linkLearningResourceToBecoming(
@@ -393,7 +397,7 @@ fun SanctuaryViewModel.linkLearningResourceToBecoming(
             val toggled = if (alreadyLinked) s else BecomingEngine.toggleEntityLink(s, pathwayId, resourceType, resourceId, now)
             if (suggestedPracticeTitle.isNotBlank()) {
                 val practice = BecomingPractice(
-                    id = "bpr_res_$now",
+                    id = BecomingEngine.generateId("bpr_res", now),
                     title = suggestedPracticeTitle.trim().take(80),
                     minimumAction = "Spend 2 minutes applying 1 idea from '$resourceTitle'",
                     standardAction = "Practice 10 minutes using insights from '$resourceTitle'",
@@ -421,7 +425,7 @@ fun SanctuaryViewModel.promoteBecomingWoopToFutureHorizon(
     val now = System.currentTimeMillis()
     val pathway = appState.value.becomingPathways.orEmpty().firstOrNull { it.id == pathwayId } ?: return
     val plan = FutureHorizonPlan(
-        id = "fhp_bec_$now",
+        id = BecomingEngine.generateId("fhp_bec", now),
         title = "${pathway.domainName}: ${practice.title}",
         description = pathway.directionStatement,
         category = if (pathway.isRelationshipDomain) "relationship" else "growth",
@@ -456,7 +460,7 @@ fun SanctuaryViewModel.createBecomingEnvPrepTask(
     val today = DateTimeUtils.todayStr()
     val now = System.currentTimeMillis()
     updateState(toast = "Added setup task & linked to pathway") { s ->
-        val taskId = "ct_bec_$now"
+        val taskId = BecomingEngine.generateId("ct_bec", now)
         val task = ConnectedTask(
             id = taskId,
             title = taskTitle.trim().take(120),
@@ -525,8 +529,13 @@ fun SanctuaryViewModel.recordBecomingPracticeAction(
             contextLabel = contextLabel,
             entryKind = entryKind,
             todayStr = today,
-            nowMs = now
+            nowMs = now,
+            dedupeSameDayPractice = true
         ) ?: return@updateStateWithRipple null
+        if (outcome.nextState == s) {
+            showToast(outcome.toastSummary)
+            return@updateStateWithRipple null
+        }
         EcosystemCascadeAndUndoEngine.wrapExistingCascadeWithRipple(
             state = s,
             sourceHub = "becoming",
@@ -635,7 +644,7 @@ fun SanctuaryViewModel.scheduleBecomingPracticeBlock(
             category = "learning",
             config = s.circadianConfig ?: CircadianConfig()
         )
-        val blockId = "tb_bec_$now"
+        val blockId = BecomingEngine.generateId("tb_bec", now)
         val block = TimeBlockTask(
             id = blockId,
             title = practice.title.ifBlank { "${pathway.domainName} Practice" },
@@ -677,9 +686,12 @@ fun SanctuaryViewModel.toggleBecomingGentleReminder(
 ) {
     val now = System.currentTimeMillis()
     val remId = "rm_bec_$pathwayId"
+    val validTime = timeHHMM.trim().takeIf {
+        Regex("^([01]\\d|2[0-3]):[0-5]\\d$").matches(it)
+    } ?: "09:00"
     updateState(
         rescheduleAlarms = true,
-        toast = if (enabled) "Added gentle normal reminder at $timeHHMM" else "Removed Becoming gentle reminder"
+        toast = if (enabled) "Added gentle normal reminder at $validTime" else "Removed Becoming gentle reminder"
     ) { s ->
         val pathway = s.becomingPathways.orEmpty().firstOrNull { it.id == pathwayId } ?: return@updateState s
         val nextRm = if (enabled) {
@@ -689,7 +701,7 @@ fun SanctuaryViewModel.toggleBecomingGentleReminder(
                 icon = pathway.icon,
                 type = "routine",
                 active = true,
-                tm = timeHHMM.ifBlank { "09:00" },
+                tm = validTime,
                 deliveryMode = "normal" // Strictly gentle normal reminder, never hard alarm
             )
             if (s.rm.any { it.id == remId }) s.rm.map { if (it.id == remId) alert else it } else listOf(alert) + s.rm
@@ -705,3 +717,45 @@ fun SanctuaryViewModel.toggleBecomingGentleReminder(
         s.copy(rm = nextRm, becomingPathways = nextPathways)
     }
 }
+
+fun SanctuaryViewModel.moveBecomingPractice(pathwayId: String, practiceId: String, delta: Int) {
+    val now = System.currentTimeMillis()
+    updateState(toast = "Updated practice order") { s ->
+        BecomingEngine.movePractice(s, pathwayId, practiceId, delta, nowMs = now)
+    }
+}
+
+fun SanctuaryViewModel.saveBecomingRehearsalScript(pathwayId: String, script: BecomingRehearsalScript) {
+    val check = BecomingEngine.validateRehearsalScript(script)
+    if (!check.ok) {
+        updateState(toast = check.error ?: "Could not save rehearsal script") { it }
+        return
+    }
+    val now = System.currentTimeMillis()
+    updateState(toast = "Saved mental rehearsal script locally") { s ->
+        BecomingEngine.saveRehearsalScript(s, pathwayId, script, nowMs = now)
+    }
+}
+
+fun SanctuaryViewModel.setBecomingProgressSummaryHidden(hidden: Boolean) {
+    updateState(toast = if (hidden) "Progress summary hidden" else "Progress summary visible") { s ->
+        val prefs = s.becomingPreferences ?: BecomingPreferences()
+        s.copy(becomingPreferences = prefs.copy(hideProgressSummaries = hidden))
+    }
+}
+
+fun SanctuaryViewModel.resetBecomingProgressSummaryWindow() {
+    val now = System.currentTimeMillis()
+    updateState(toast = "Summary reset to start fresh — personal notes kept") { s ->
+        val prefs = s.becomingPreferences ?: BecomingPreferences()
+        s.copy(becomingPreferences = prefs.copy(progressSummaryResetAtMs = now, hideProgressSummaries = false))
+    }
+}
+
+fun SanctuaryViewModel.restoreBecomingProgressSummaryWindow() {
+    updateState(toast = "Showing full history window again") { s ->
+        val prefs = s.becomingPreferences ?: BecomingPreferences()
+        s.copy(becomingPreferences = prefs.copy(progressSummaryResetAtMs = null, hideProgressSummaries = false))
+    }
+}
+

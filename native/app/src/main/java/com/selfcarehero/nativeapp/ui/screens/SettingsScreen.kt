@@ -93,8 +93,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonPrimitive
 
 private data class SettingsTabDef(
     val id: String,
@@ -166,16 +166,16 @@ fun SettingsScreen(
 
     // Profile drafts
     val savedName = remember(appState.userSettings, prefs.userName) {
-        appState.userSettings?.get("name")?.jsonPrimitive?.contentOrNull ?: prefs.userName
+        (appState.userSettings?.get("name") as? JsonPrimitive)?.contentOrNull ?: prefs.userName
     }
     val savedAvatar = remember(appState.userSettings, prefs.userAvatarPath) {
-        appState.userSettings?.get("avatarPath")?.jsonPrimitive?.contentOrNull ?: prefs.userAvatarPath
+        (appState.userSettings?.get("avatarPath") as? JsonPrimitive)?.contentOrNull ?: prefs.userAvatarPath
     }
     val savedStatement = remember(appState.identityCompass) {
-        appState.identityCompass?.get("coreStatement")?.jsonPrimitive?.contentOrNull ?: ""
+        (appState.identityCompass?.get("coreStatement") as? JsonPrimitive)?.contentOrNull ?: ""
     }
     val savedSprint = remember(appState.sprintGoal) {
-        appState.sprintGoal?.get("title")?.jsonPrimitive?.contentOrNull ?: ""
+        (appState.sprintGoal?.get("title") as? JsonPrimitive)?.contentOrNull ?: ""
     }
     var userName by remember(savedName) { mutableStateOf(savedName) }
     var coreStatement by remember(savedStatement) { mutableStateOf(savedStatement) }
@@ -871,7 +871,7 @@ fun SettingsScreen(
                             }
                         }
                         Text(
-                            text = "Privacy & Architecture: 100% offline-first native Kotlin + Jetpack Compose app. Zero WebView, zero web asset bundle, zero network trackers or ads.",
+                            text = "Privacy & Architecture: Offline-first native Kotlin + Jetpack Compose app. Zero WebView, zero web asset bundle, zero trackers or ads. Network stays inactive unless you opt in to an AI provider.",
                             style = MaterialTheme.typography.bodySmall,
                             color = style.text2
                         )

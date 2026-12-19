@@ -8,6 +8,8 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
+import com.selfcarehero.nativeapp.plugins.studio.StudioBlueprintEngine
+import com.selfcarehero.nativeapp.plugins.studio.StudioEditorState
 import com.selfcarehero.nativeapp.alarms.AlarmChannelManager
 import com.selfcarehero.nativeapp.alarms.AlarmHealthReport
 import com.selfcarehero.nativeapp.alarms.AlarmPermissionSnapshot
@@ -309,6 +311,12 @@ class SanctuaryViewModel(
 
     internal val _agentHostEffects = MutableSharedFlow<AgentHostEffect>(extraBufferCapacity = 8)
     val agentHostEffects: SharedFlow<AgentHostEffect> = _agentHostEffects.asSharedFlow()
+
+    internal val _pendingAgentPromptDraft = MutableStateFlow<String?>(null)
+    val pendingAgentPromptDraft: StateFlow<String?> = _pendingAgentPromptDraft.asStateFlow()
+
+    internal val _studioEditorState = MutableStateFlow(StudioBlueprintEngine.createInitialState())
+    val studioEditorState: StateFlow<StudioEditorState> = _studioEditorState.asStateFlow()
 
     internal var activeAgentCancelFlag = AtomicBoolean(false)
 
@@ -1007,18 +1015,34 @@ class SanctuaryViewModel(
     ): Pair<AppState, AppState>? {
         return runCatching {
             stateMutationMutex.withLock {
-                val current = repository.getCurrentAppStateSync()
-                val next = transform(current) ?: return@withLock null
-                if (next == current) return@withLock current to current
-                val beforeLvl = XpAndStreakEngine.computeProgression(current.ev).level
-                val afterProg = XpAndStreakEngine.computeProgression(next.ev)
-                repository.persistFullState(next)
+                var currentState: AppState? = null
+                var nextState: AppState? = null
+                var unchanged = false
+                var beforeLvl = 0
+                var afterProg: com.selfcarehero.nativeapp.domain.XpProgressionSummary? = null
+                repository.withStateLock {
+                    val cur = repository.getCurrentAppStateSync()
+                    val nxt = transform(cur) ?: return@withStateLock
+                    currentState = cur
+                    nextState = nxt
+                    if (nxt == cur) {
+                        unchanged = true
+                        return@withStateLock
+                    }
+                    beforeLvl = XpAndStreakEngine.computeProgression(cur.ev).level
+                    afterProg = XpAndStreakEngine.computeProgression(nxt.ev)
+                    repository.persistFullState(nxt)
+                }
+                val current = currentState ?: return@withLock null
+                val next = nextState ?: return@withLock null
+                if (unchanged) return@withLock current to current
+                val committedProg = afterProg ?: XpAndStreakEngine.computeProgression(next.ev)
                 if (rescheduleAlarms) {
                     scheduler.scheduleAllFromRoom()
                     refreshAlarmHealth()
                 }
-                if (afterProg.level > beforeLvl) {
-                    showToast("🎉 Level Up! You reached Level ${afterProg.level} (${afterProg.rankTitle})!")
+                if (committedProg.level > beforeLvl) {
+                    showToast("🎉 Level Up! You reached Level ${committedProg.level} (${committedProg.rankTitle})!")
                 } else if (toast != null) {
                     showToast(toast)
                 }
@@ -1038,11 +1062,14 @@ class SanctuaryViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             runCatching {
                 stateMutationMutex.withLock {
-                    val current = repository.getCurrentAppStateSync()
-                    val next = transform(current)
-                    val beforeLvl = XpAndStreakEngine.computeProgression(current.ev).level
-                    val afterProg = XpAndStreakEngine.computeProgression(next.ev)
-                    repository.persistFullState(next)
+                    val (beforeLvl, afterProg) = repository.withStateLock {
+                        val current = repository.getCurrentAppStateSync()
+                        val next = transform(current)
+                        val bLvl = XpAndStreakEngine.computeProgression(current.ev).level
+                        val aProg = XpAndStreakEngine.computeProgression(next.ev)
+                        repository.persistFullState(next)
+                        bLvl to aProg
+                    }
                     if (rescheduleAlarms) {
                         scheduler.scheduleAllFromRoom()
                         refreshAlarmHealth()

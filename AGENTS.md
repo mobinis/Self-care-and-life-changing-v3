@@ -85,6 +85,7 @@ Load and apply these skills **only** when the changed code or risk profile calls
 | **ViewModel, Room, Keystore or async companion store changes** | [Cairn Coroutines & StateFlow Safety](.agents/skills/cairn/coroutines-stateflow-safety/SKILL.md) | Keep `updateState` lambdas pure, guard startup hydration against write-seq overwrites, fail-closed Keystore on Android, cancel prior audio tracks. |
 | **Compose layout, redesign, scroll, or styling changes** | [Cairn Compose Performance & Stability](.agents/skills/cairn/compose-performance-stability/SKILL.md) | Zero raw colors or `FontWeight.Black` outside `ui/theme/`, flat `LazyColumn` scroll, `imePadding()` inside inner container, 48dp hitboxes. |
 | **AI agent, Gemini bot, or whole-app control changes** | [Cairn Mobile AI Agent Harness](.agents/skills/cairn/mobile-ai-agent-harness/SKILL.md) | Direct `x-goog-api-key` Gemini + OpenAI/Anthropic/local transport, `Freefall`/`OpenSky`/`Spacedive` autonomy modes, encrypted key vault, hard-alarm immutability. |
+| **Security audits, bug hunts, URL/ZIP/storage hardening** | [Cairn Defensive Security & Bug Hunt](.agents/skills/cairn/defensive-security-bug-hunt/SKILL.md) | Strictly defensive audit across Android & web preview: strict URI parsing, ZIP bounds, AtomicFile, monotonic timers, prototype-pollution guards, honest privacy copy. |
 
 ## 5. Protected Invariants (Do Not Alter Unless Explicitly Requested)
 

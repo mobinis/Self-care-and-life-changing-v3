@@ -31,6 +31,7 @@ This directory stores the 12 Android engineering skills and 4 upstream repositor
 | Coroutines & StateFlow safety | [`cairn/coroutines-stateflow-safety/SKILL.md`](cairn/coroutines-stateflow-safety/SKILL.md) | **State, Room & Crypto changes.** Prevents companion-store hydration races, side-effects inside `updateState`, optimistic proposal updates, Keystore fallback leaks, and audio thread leaks. |
 | Compose performance & stability | [`cairn/compose-performance-stability/SKILL.md`](cairn/compose-performance-stability/SKILL.md) | **Compose screen/layout changes.** Enforces Ink & Ember token discipline, edge-to-edge/IME inset order, flat scroll hierarchies, 48dp hitboxes, and reduced-motion `snap()`. |
 | Mobile AI agent harness | [`cairn/mobile-ai-agent-harness/SKILL.md`](cairn/mobile-ai-agent-harness/SKILL.md) | **AI hub & whole-app control changes.** Direct Gemini/OpenAI/Anthropic/local transport, `Freefall`/`OpenSky`/`Spacedive` autonomy modes, encrypted BYOK key vault, transactional undo, and hard-alarm boundaries. |
+| Defensive security & bug hunt | [`cairn/defensive-security-bug-hunt/SKILL.md`](cairn/defensive-security-bug-hunt/SKILL.md) | **Audits, bug hunts & hardening passes.** Strictly defensive OWASP MASVS v2.0 + Android URI/archive/URL/alarm-race + React state/storage/XSS checklist tailored to Cairn. |
 
 ## Upstream Licenses & Companion Files
 

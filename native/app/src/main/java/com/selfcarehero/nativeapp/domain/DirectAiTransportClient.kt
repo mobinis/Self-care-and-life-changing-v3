@@ -1,5 +1,6 @@
 package com.selfcarehero.nativeapp.domain
 
+import com.selfcarehero.nativeapp.domain.harness.UniversalToolCallParser
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.JsonArray
@@ -8,9 +9,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import java.io.InputStream
 import java.net.HttpURLConnection
@@ -262,9 +260,12 @@ object DirectAiTransportClient {
                     put("context", systemPrompt)
                 }
                 executor(endpoint, headers, CloudAiHubEngine.hubJson.encodeToString(body), cancelFlag).mapCatching { raw ->
-                    val root = CloudAiHubEngine.hubJson.parseToJsonElement(raw).jsonObject
-                    val replyText = root["replyText"]?.jsonPrimitive?.contentOrNull
-                        ?: root["text"]?.jsonPrimitive?.contentOrNull
+                    val root = runCatching {
+                        if (com.selfcarehero.nativeapp.domain.harness.McpProtocolKernel.exceedsJsonNestingDepth(raw)) null
+                        else CloudAiHubEngine.hubJson.parseToJsonElement(raw) as? JsonObject
+                    }.getOrNull()
+                    val replyText = (root?.get("replyText") as? JsonPrimitive)?.contentOrNull
+                        ?: (root?.get("text") as? JsonPrimitive)?.contentOrNull
                         ?: raw
                     val calls = parsePolyglotJsonToolCalls(replyText)
                     DirectAiTurnResponse(
@@ -396,19 +397,27 @@ object DirectAiTransportClient {
         }
     }
 
+    private fun safeRootObject(rawJson: String): JsonObject {
+        if (com.selfcarehero.nativeapp.domain.harness.McpProtocolKernel.exceedsJsonNestingDepth(rawJson)) {
+            throw IllegalStateException("Provider response exceeded safe JSON nesting depth.")
+        }
+        return CloudAiHubEngine.hubJson.parseToJsonElement(rawJson) as? JsonObject
+            ?: throw IllegalStateException("Provider response was not a JSON object.")
+    }
+
     internal fun parseGeminiResponse(rawJson: String, modelId: String, latencyMs: Long): DirectAiTurnResponse {
-        val root = CloudAiHubEngine.hubJson.parseToJsonElement(rawJson).jsonObject
-        val candidate = root["candidates"]?.jsonArray?.firstOrNull()?.jsonObject
+        val root = safeRootObject(rawJson)
+        val candidate = (root["candidates"] as? JsonArray)?.firstOrNull() as? JsonObject
             ?: throw IllegalStateException("Gemini response contained no candidates.")
-        val parts = candidate["content"]?.jsonObject?.get("parts")?.jsonArray ?: JsonArray(emptyList())
+        val parts = ((candidate["content"] as? JsonObject)?.get("parts") as? JsonArray) ?: JsonArray(emptyList())
         val textParts = mutableListOf<String>()
         val toolCalls = mutableListOf<ParsedToolInvocation>()
         parts.forEachIndexed { idx, el ->
-            val part = el.jsonObject
-            part["text"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }?.let { textParts += it }
-            val fc = part["functionCall"]?.jsonObject
+            val part = el as? JsonObject ?: return@forEachIndexed
+            (part["text"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }?.let { textParts += it }
+            val fc = part["functionCall"] as? JsonObject
             if (fc != null) {
-                val name = fc["name"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                val name = (fc["name"] as? JsonPrimitive)?.contentOrNull.orEmpty()
                 val args = fc["args"] as? JsonObject ?: buildJsonObject {}
                 if (name.isNotBlank()) {
                     toolCalls += ParsedToolInvocation(callId = "gem_$idx", name = name, args = args)
@@ -427,19 +436,29 @@ object DirectAiTransportClient {
     }
 
     internal fun parseOpenAiResponse(rawJson: String, modelId: String, protocol: String, latencyMs: Long): DirectAiTurnResponse {
-        val root = CloudAiHubEngine.hubJson.parseToJsonElement(rawJson).jsonObject
-        val msg = root["choices"]?.jsonArray?.firstOrNull()?.jsonObject?.get("message")?.jsonObject
+        val root = safeRootObject(rawJson)
+        val msg = ((root["choices"] as? JsonArray)?.firstOrNull() as? JsonObject)?.get("message") as? JsonObject
             ?: throw IllegalStateException("Response missing choices[0].message.")
-        val text = msg["content"]?.jsonPrimitive?.contentOrNull.orEmpty().trim()
-        val nativeCalls = msg["tool_calls"]?.jsonArray.orEmpty().mapIndexedNotNull { idx, item ->
-            val obj = item.jsonObject
-            val fn = obj["function"]?.jsonObject ?: return@mapIndexedNotNull null
-            val name = fn["name"]?.jsonPrimitive?.contentOrNull.orEmpty()
+        val text = (msg["content"] as? JsonPrimitive)?.contentOrNull.orEmpty().trim()
+        val nativeCalls = (msg["tool_calls"] as? JsonArray).orEmpty().mapIndexedNotNull { idx, item ->
+            val obj = item as? JsonObject ?: return@mapIndexedNotNull null
+            val fn = obj["function"] as? JsonObject ?: return@mapIndexedNotNull null
+            val name = (fn["name"] as? JsonPrimitive)?.contentOrNull.orEmpty()
             if (name.isBlank()) return@mapIndexedNotNull null
-            val rawArgs = fn["arguments"]?.jsonPrimitive?.contentOrNull.orEmpty()
-            val parsedArgs = runCatching { CloudAiHubEngine.hubJson.parseToJsonElement(rawArgs).jsonObject }.getOrDefault(buildJsonObject {})
+            val rawArgsEl = fn["arguments"]
+            val parsedArgs = when (rawArgsEl) {
+                is JsonObject -> rawArgsEl
+                is JsonPrimitive -> {
+                    val rawArgs = rawArgsEl.contentOrNull.orEmpty()
+                    runCatching {
+                        if (com.selfcarehero.nativeapp.domain.harness.McpProtocolKernel.exceedsJsonNestingDepth(rawArgs)) null
+                        else CloudAiHubEngine.hubJson.parseToJsonElement(rawArgs) as? JsonObject
+                    }.getOrNull() ?: buildJsonObject {}
+                }
+                else -> buildJsonObject {}
+            }
             ParsedToolInvocation(
-                callId = obj["id"]?.jsonPrimitive?.contentOrNull ?: "oa_$idx",
+                callId = (obj["id"] as? JsonPrimitive)?.contentOrNull ?: "oa_$idx",
                 name = name,
                 args = parsedArgs
             )
@@ -455,20 +474,20 @@ object DirectAiTransportClient {
     }
 
     internal fun parseAnthropicResponse(rawJson: String, modelId: String, latencyMs: Long): DirectAiTurnResponse {
-        val root = CloudAiHubEngine.hubJson.parseToJsonElement(rawJson).jsonObject
-        val blocks = root["content"]?.jsonArray ?: JsonArray(emptyList())
+        val root = safeRootObject(rawJson)
+        val blocks = (root["content"] as? JsonArray) ?: JsonArray(emptyList())
         val textParts = mutableListOf<String>()
         val calls = mutableListOf<ParsedToolInvocation>()
         blocks.forEachIndexed { idx, el ->
-            val b = el.jsonObject
-            when (b["type"]?.jsonPrimitive?.contentOrNull) {
-                "text" -> b["text"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }?.let { textParts += it }
+            val b = el as? JsonObject ?: return@forEachIndexed
+            when ((b["type"] as? JsonPrimitive)?.contentOrNull) {
+                "text" -> (b["text"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }?.let { textParts += it }
                 "tool_use" -> {
-                    val name = b["name"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                    val name = (b["name"] as? JsonPrimitive)?.contentOrNull.orEmpty()
                     val args = b["input"] as? JsonObject ?: buildJsonObject {}
                     if (name.isNotBlank()) {
                         calls += ParsedToolInvocation(
-                            callId = b["id"]?.jsonPrimitive?.contentOrNull ?: "ant_$idx",
+                            callId = (b["id"] as? JsonPrimitive)?.contentOrNull ?: "ant_$idx",
                             name = name,
                             args = args
                         )
@@ -487,33 +506,13 @@ object DirectAiTransportClient {
         )
     }
 
-    internal fun parsePolyglotJsonToolCalls(text: String): List<ParsedToolInvocation> {
-        val jsonMatch = Regex("\\{[\\s\\S]*\"toolCalls\"\\s*:[\\s\\S]*\\}").find(text)?.value ?: return emptyList()
-        return runCatching {
-            val obj = CloudAiHubEngine.hubJson.parseToJsonElement(jsonMatch).jsonObject
-            obj["toolCalls"]?.jsonArray.orEmpty().mapIndexedNotNull { idx, item ->
-                val tc = item.jsonObject
-                val name = tc["name"]?.jsonPrimitive?.contentOrNull.orEmpty()
-                if (name.isBlank()) null else ParsedToolInvocation(
-                    callId = "poly_$idx",
-                    name = name,
-                    args = tc["args"] as? JsonObject ?: buildJsonObject {},
-                    rationale = tc["rationale"]?.jsonPrimitive?.contentOrNull.orEmpty()
-                )
-            }
-        }.getOrDefault(emptyList())
-    }
+    internal fun parsePolyglotJsonToolCalls(text: String): List<ParsedToolInvocation> =
+        UniversalToolCallParser.parse(text).toolCalls
 
     private fun stripJsonCodeBlockIfNeeded(text: String, hadPolyglotCalls: Boolean): String {
         if (!hadPolyglotCalls) return text
-        val match = Regex("\\{[\\s\\S]*\"replyText\"\\s*:[\\s\\S]*\\}").find(text)?.value
-        if (match != null) {
-            runCatching {
-                val obj = CloudAiHubEngine.hubJson.parseToJsonElement(match).jsonObject
-                obj["replyText"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }?.let { return it }
-            }
-        }
-        return text
+        val parsed = UniversalToolCallParser.parse(text)
+        return parsed.replyText.ifBlank { text }
     }
 
     private fun executeHttpPostWithRetry(
@@ -579,14 +578,14 @@ object DirectAiTransportClient {
 
     internal fun extractErrorDetail(code: Int, raw: String): String {
         val parsedMsg = runCatching {
-            val root = CloudAiHubEngine.hubJson.parseToJsonElement(raw).jsonObject
+            val root = CloudAiHubEngine.hubJson.parseToJsonElement(raw) as? JsonObject ?: return@runCatching null
             root["error"]?.let { el ->
                 when (el) {
-                    is JsonObject -> el["message"]?.jsonPrimitive?.contentOrNull
+                    is JsonObject -> (el["message"] as? JsonPrimitive)?.contentOrNull
                     is JsonPrimitive -> el.contentOrNull
                     else -> null
                 }
-            } ?: root["message"]?.jsonPrimitive?.contentOrNull
+            } ?: (root["message"] as? JsonPrimitive)?.contentOrNull
         }.getOrNull()
         val detail = CloudAiHubEngine.redactSensitiveText(parsedMsg ?: raw).take(200)
         return "HTTP $code: $detail"

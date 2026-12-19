@@ -1505,9 +1505,13 @@ object PluginPackageValidator {
             return
         }
         val expectedMap = linkedMapOf<String, String>()
-        obj.forEach { (k, v) ->
-            val hex = v.jsonPrimitive.content
-            expectedMap[k] = hex.lowercase()
+        for ((k, v) in obj) {
+            val prim = v as? JsonPrimitive
+            if (prim == null || !prim.isString) {
+                issues += PluginValidationIssue("error", "MALFORMED_INTEGRITY", "$integrityPath entry '$k' must be a hex hash string.")
+                return
+            }
+            expectedMap[k] = prim.content.lowercase()
         }
         for ((relPath, expectedHex) in expectedMap) {
             val fileBytes = entries[relPath]

@@ -251,6 +251,26 @@ jobs:
             exit "$GRADLE_RC"
           fi
 
+      - name: Generate and verify Cairn QA report
+        id: cairn_qa_verify
+        if: ${{ always() && inputs.skip_tests != true && steps.build_debug.outcome == 'success' }}
+        shell: bash
+        run: |
+          set +e
+          python3 scripts/generate_qa_report.py \
+            --junit-dir app/build/test-results/testDebugUnitTest \
+            --lint-xml app/build/reports/lint-results-debug.xml \
+            --catalogue-json ../docs/quality/cairn_qa_test_catalogue.json \
+            --output-dir app/build/reports/cairn-qa \
+            --variant debug \
+            --min-tests 400
+          QA_RC=$?
+          set -e
+          if [ -f app/build/reports/cairn-qa/summary.md ]; then
+            cat app/build/reports/cairn-qa/summary.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "$QA_RC"
+
       - name: Build signed Release APK (if keystore secret is configured)
         id: release_apk
         env:
@@ -390,6 +410,7 @@ jobs:
             native/build-tests.log
             native/build-lint.log
             native/build-release.log
+            native/app/build/reports/cairn-qa/
             native/app/build/reports/tests/
             native/app/build/reports/lint-results-debug.*
           if-no-files-found: ignore

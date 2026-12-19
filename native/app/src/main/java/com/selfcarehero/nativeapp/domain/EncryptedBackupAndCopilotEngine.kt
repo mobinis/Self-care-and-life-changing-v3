@@ -304,19 +304,25 @@ object EncryptedBackupCodec {
                 }
                 if (!entry.isDirectory) {
                     val name = entry.name
-                    if (name.contains("..") || name.startsWith("/") || name.startsWith("\\") || name.contains('\\')) {
+                    if (name.contains("..") || name.startsWith("/") || name.startsWith("\\") || name.contains('\\') ||
+                        name.any { it.code < 0x20 || it.code == 0x7F }
+                    ) {
                         throw IllegalArgumentException("Unsafe zip path rejected.")
                     }
                     if (name == ZIP_ENTRY_NAME || (fallbackJson == null && name.endsWith(".json"))) {
                         val out = ByteArrayOutputStream()
                         val buf = ByteArray(8192)
                         var total = 0
+                        val compSize = entry.compressedSize
                         while (true) {
                             val read = zis.read(buf)
                             if (read <= 0) break
                             total += read
                             if (total > maxBytes) {
                                 throw IllegalArgumentException("Decompressed backup exceeds safe size limit.")
+                            }
+                            if (compSize > 0L && total.toLong() > compSize * 100L && total > 1024 * 1024) {
+                                throw IllegalArgumentException("Suspicious backup compression ratio rejected.")
                             }
                             out.write(buf, 0, read)
                         }

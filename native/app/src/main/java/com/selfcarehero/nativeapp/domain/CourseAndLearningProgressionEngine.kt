@@ -607,9 +607,10 @@ object CourseAndLearningProgressionEngine {
             ?: courses.firstOrNull { it.status != "completed" }?.let { it to computeCourseProgress(it) }
         val nextBook = state.bookResources.firstOrNull { it.inStudyQueue && it.status != "completed" }
             ?: state.bookResources.firstOrNull { it.status == "reading" }
+        val nextLesson = nextCourseSnap?.second?.nextLesson
         val recommended = when {
-            nextCourseSnap?.second?.nextLesson != null ->
-                "Next lesson: ${nextCourseSnap.second.nextLesson!!.title} (${nextCourseSnap.first.title})"
+            nextCourseSnap != null && nextLesson != null ->
+                "Next lesson: ${nextLesson.title} (${nextCourseSnap.first.title})"
             nextBook != null ->
                 "Continue reading ${nextBook.title} (${nextBook.pagesRead}/${nextBook.totalPages}p)"
             dueRecall > 0 ->

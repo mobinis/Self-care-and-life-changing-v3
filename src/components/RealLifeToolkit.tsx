@@ -1,31 +1,63 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
+  BookOpen,
   Brain,
   Check,
   Clock,
   Compass,
+  Copy,
   Grid2x2,
   Inbox,
   Pause,
   Play,
   RotateCcw,
   Scale,
+  Search,
   Sparkles,
   Wind,
   X,
 } from 'lucide-react';
+import {
+  DEFAULT_DECISION_DRAFT,
+  DEFAULT_MATRIX_ITEMS,
+  LIFE_SKILL_PLAYBOOKS,
+  PLAYBOOK_CATEGORIES,
+  sanitizeDecisionDraft,
+  sanitizeMatrixItems,
+  sanitizePlaybookChecks,
+  type PersistedMatrixItem,
+  type PlaybookCategoryId,
+} from '../data/lifeSkillsPlaybook';
 import { useAppStore } from '../store/AppStore';
 import { findTimelineGaps, todayStr } from '../engines/scienceAndSky';
 import { useDialogEscape } from './useDialogA11y';
 import type { TimeBlockEnergy } from '../types';
 
-export type ToolkitTabId = 'dump' | 'matrix' | 'reset' | 'decide';
+export type ToolkitTabId = 'dump' | 'matrix' | 'reset' | 'decide' | 'playbook';
 
-interface MatrixItem {
-  id: string;
-  text: string;
-  quadrant: 'do' | 'schedule' | 'batch' | 'drop';
+type MatrixItem = PersistedMatrixItem;
+
+const MATRIX_STORAGE_KEY = 'cairn_toolkit_matrix_v1';
+const DECISION_STORAGE_KEY = 'cairn_toolkit_decision_v1';
+const PLAYBOOK_CHECKS_KEY = 'cairn_playbook_checks_v1';
+
+function readJsonStorage(key: string): unknown {
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return null;
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+function writeJsonStorage(key: string, value: unknown): void {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Ignore storage quota or restricted-mode errors gracefully
+  }
 }
 
 interface ResetPreset {
@@ -130,17 +162,39 @@ function inferQuickBlockMeta(line: string): { category: string; energy: TimeBloc
 export const RealLifeToolkitModal: React.FC<{
   open: boolean;
   initialTab?: ToolkitTabId;
+  initialPlaybookId?: string;
   onClose: () => void;
   onJumpToTimeline?: () => void;
-}> = ({ open, initialTab = 'dump', onClose, onJumpToTimeline }) => {
-  const { state, createTimeBlock, saveJournalEntry, showToast } = useAppStore();
+}> = ({ open, initialTab = 'dump', initialPlaybookId, onClose, onJumpToTimeline }) => {
+  const { state, createTimeBlock, addLearnedItem, saveJournalEntry, showToast } = useAppStore();
   useDialogEscape(open, onClose);
   const [tab, setTab] = useState<ToolkitTabId>(initialTab);
   const today = todayStr();
 
+  // Playbook browsing & step check-offs
+  const [pbCategory, setPbCategory] = useState<'all' | PlaybookCategoryId>('all');
+  const [pbQuery, setPbQuery] = useState('');
+  const [activePlaybookId, setActivePlaybookId] = useState<string>(
+    initialPlaybookId ?? LIFE_SKILL_PLAYBOOKS[0].id
+  );
+  const [pbChecks, setPbChecks] = useState<Record<string, boolean>>(() =>
+    sanitizePlaybookChecks(readJsonStorage(PLAYBOOK_CHECKS_KEY))
+  );
+
   useEffect(() => {
-    if (open) setTab(initialTab);
-  }, [open, initialTab]);
+    if (open) {
+      setTab(initialTab);
+      if (initialPlaybookId) {
+        setActivePlaybookId(initialPlaybookId);
+        setPbCategory('all');
+        setPbQuery('');
+      }
+    }
+  }, [open, initialTab, initialPlaybookId]);
+
+  useEffect(() => {
+    writeJsonStorage(PLAYBOOK_CHECKS_KEY, pbChecks);
+  }, [pbChecks]);
 
   // 1. Brain Dump state
   const [dumpText, setDumpText] = useState('');
@@ -155,14 +209,17 @@ export const RealLifeToolkitModal: React.FC<{
     [dumpText]
   );
 
-  // 2. Eisenhower 2×2 Matrix (local interactive session)
+  // 2. Eisenhower 2×2 Matrix (persisted safely in localStorage)
   const [matrixInput, setMatrixInput] = useState('');
   const [matrixQuad, setMatrixQuad] = useState<MatrixItem['quadrant']>('do');
-  const [matrixItems, setMatrixItems] = useState<MatrixItem[]>(() => [
-    { id: 'mx-1', text: 'Finish today’s single highest-leverage deliverable', quadrant: 'do' },
-    { id: 'mx-2', text: 'Block 45m for strategic weekly planning', quadrant: 'schedule' },
-    { id: 'mx-3', text: 'Batch quick messages after lunch dip', quadrant: 'batch' },
-  ]);
+  const [matrixItems, setMatrixItems] = useState<MatrixItem[]>(() => {
+    const stored = readJsonStorage(MATRIX_STORAGE_KEY);
+    return stored ? sanitizeMatrixItems(stored) : DEFAULT_MATRIX_ITEMS;
+  });
+
+  useEffect(() => {
+    writeJsonStorage(MATRIX_STORAGE_KEY, matrixItems);
+  }, [matrixItems]);
 
   // 3. State Reset timer
   const [selectedResetId, setSelectedResetId] = useState('scattered');
@@ -190,18 +247,44 @@ export const RealLifeToolkitModal: React.FC<{
     return () => window.clearInterval(id);
   }, [resetRunning, open, showToast]);
 
-  // 4. 5-Min Decision Matrix
-  const [decTitle, setDecTitle] = useState('');
-  const [optA, setOptA] = useState('Option A');
-  const [optB, setOptB] = useState('Option B');
-  const [scoresA, setScoresA] = useState<Record<string, number>>({ energy: 4, growth: 4, values: 4, reversible: 3 });
-  const [scoresB, setScoresB] = useState<Record<string, number>>({ energy: 3, growth: 3, values: 4, reversible: 5 });
+  // 4. 5-Min Decision Matrix (persisted safely in localStorage)
+  const [initialDecision] = useState(() =>
+    sanitizeDecisionDraft(readJsonStorage(DECISION_STORAGE_KEY))
+  );
+  const [decTitle, setDecTitle] = useState(initialDecision.decTitle || DEFAULT_DECISION_DRAFT.decTitle);
+  const [optA, setOptA] = useState(initialDecision.optA);
+  const [optB, setOptB] = useState(initialDecision.optB);
+  const [scoresA, setScoresA] = useState<Record<string, number>>(initialDecision.scoresA);
+  const [scoresB, setScoresB] = useState<Record<string, number>>(initialDecision.scoresB);
+
+  useEffect(() => {
+    writeJsonStorage(DECISION_STORAGE_KEY, { decTitle, optA, optB, scoresA, scoresB });
+  }, [decTitle, optA, optB, scoresA, scoresB]);
 
   const totalA = DECISION_CRITERIA.reduce((sum, c) => sum + (scoresA[c.id] ?? 3) * c.weight, 0);
   const totalB = DECISION_CRITERIA.reduce((sum, c) => sum + (scoresB[c.id] ?? 3) * c.weight, 0);
   const sumAB = Math.max(1, totalA + totalB);
   const pctA = Math.round((totalA / sumAB) * 100);
-  const winnerLabel = Math.abs(totalA - totalB) < 0.5 ? 'Near tie — run a small 48h test' : totalA > totalB ? optA : optB;
+  const isNearTie = Math.abs(totalA - totalB) < 0.5;
+  const winnerOptionName = isNearTie ? `Test ${optA} vs ${optB}` : totalA > totalB ? optA : optB;
+  const winnerLabel = isNearTie ? 'Near tie — run a small 48h test' : winnerOptionName;
+
+  const filteredPlaybooks = useMemo(() => {
+    const q = pbQuery.trim().toLowerCase();
+    return LIFE_SKILL_PLAYBOOKS.filter((pb) => {
+      if (pbCategory !== 'all' && pb.category !== pbCategory) return false;
+      if (!q) return true;
+      return `${pb.title} ${pb.whenToUse} ${pb.steps.join(' ')} ${pb.scripts.map((s) => s.text).join(' ')}`
+        .toLowerCase()
+        .includes(q);
+    });
+  }, [pbCategory, pbQuery]);
+
+  const activePlaybook =
+    filteredPlaybooks.find((p) => p.id === activePlaybookId) ??
+    filteredPlaybooks[0] ??
+    LIFE_SKILL_PLAYBOOKS.find((p) => p.id === activePlaybookId) ??
+    LIFE_SKILL_PLAYBOOKS[0];
 
   if (!open) return null;
 
@@ -279,10 +362,64 @@ export const RealLifeToolkitModal: React.FC<{
     setDecTitle('');
   };
 
+  const handleScheduleDecision = () => {
+    const title = decTitle.trim() ? `${decTitle.trim()}: ${winnerOptionName}` : winnerOptionName;
+    const gaps = findTimelineGaps(state.timeBlocks, today, state.circadianConfig, 25);
+    createTimeBlock({
+      title,
+      date: today,
+      scheduledTime: gaps[0]?.startTime,
+      durationMinutes: 30,
+      category: 'deep-work',
+      energy: 'steady',
+      inTimeline: Boolean(gaps[0]),
+    });
+    showToast(
+      gaps[0] ? `Scheduled '${title}' at ${gaps[0].startTime}` : `Added '${title}' to Ready to place`
+    );
+    onClose();
+    onJumpToTimeline?.();
+  };
+
+  const handleCopyScript = (text: string) => {
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard
+        .writeText(text)
+        .then(() => showToast('Copied script to clipboard'))
+        .catch(() => showToast('Select the script text to copy'));
+      return;
+    }
+    showToast('Select the script text to copy');
+  };
+
+  const handleSchedulePlaybook = (pb: (typeof LIFE_SKILL_PLAYBOOKS)[number]) => {
+    const gaps = findTimelineGaps(state.timeBlocks, today, state.circadianConfig, pb.durationMinutes);
+    createTimeBlock({
+      title: pb.title,
+      date: today,
+      scheduledTime: gaps[0]?.startTime,
+      durationMinutes: Math.max(15, pb.durationMinutes),
+      category: pb.blockCategory,
+      energy: 'calm',
+      inTimeline: Boolean(gaps[0]),
+    });
+    showToast(
+      gaps[0]
+        ? `Scheduled '${pb.title}' at ${gaps[0].startTime}`
+        : `Added '${pb.title}' to Ready to place`
+    );
+  };
+
+  const handleSavePlaybookRecall = (pb: (typeof LIFE_SKILL_PLAYBOOKS)[number]) => {
+    addLearnedItem(pb.title, pb.whenToUse, pb.recallPrompt, pb.recallAnswer, pb.pillarId, 'Life Skill');
+    showToast(`Saved '${pb.title}' to Feynman Recall`);
+  };
+
   const tabs: Array<{ id: ToolkitTabId; label: string; icon: React.ComponentType<{ className?: string }> }> = [
-    { id: 'dump', label: 'Brain Dump', icon: Brain },
+    { id: 'playbook', label: 'Playbook', icon: BookOpen },
+    { id: 'dump', label: 'Dump', icon: Brain },
     { id: 'matrix', label: '2×2 Sort', icon: Grid2x2 },
-    { id: 'reset', label: 'State Reset', icon: Wind },
+    { id: 'reset', label: 'Reset', icon: Wind },
     { id: 'decide', label: 'Decide', icon: Scale },
   ];
 
@@ -301,7 +438,7 @@ export const RealLifeToolkitModal: React.FC<{
         aria-modal="true"
         aria-label="Practical Life Toolkit"
         tabIndex={-1}
-        className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-[20px] border border-[var(--line-strong)] bg-[var(--surface)] shadow-2xl sm:rounded-[20px]"
+        className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-[20px] border border-[var(--line-strong)] bg-[var(--surface)] shadow-2xl sm:rounded-[20px]"
       >
         {/* Header */}
         <div className="flex items-start justify-between gap-3 border-b border-[var(--line)] px-5 py-4">
@@ -336,8 +473,8 @@ export const RealLifeToolkitModal: React.FC<{
         </div>
 
         {/* Segmented Tabs */}
-        <div className="border-b border-[var(--line)] bg-[var(--surface-sunken)]/55 px-4 py-2.5">
-          <div className="grid grid-cols-4 gap-1 rounded-[var(--radius-ctrl)] bg-[var(--surface-sunken)] p-1">
+        <div className="border-b border-[var(--line)] bg-[var(--surface-sunken)]/55 px-3 py-2.5 sm:px-4">
+          <div className="grid grid-cols-5 gap-1 rounded-[var(--radius-ctrl)] bg-[var(--surface-sunken)] p-1">
             {tabs.map((item) => {
               const Icon = item.icon;
               const active = tab === item.id;
@@ -361,7 +498,7 @@ export const RealLifeToolkitModal: React.FC<{
         </div>
 
         {/* Body */}
-        <div className="flex-1 space-y-4 overflow-y-auto p-5">
+        <div className="flex-1 space-y-4 overflow-y-auto p-4 pb-6 sm:p-5">
           {tab === 'dump' && (
             <div className="space-y-4">
               <p className="text-xs leading-relaxed text-[var(--text-2)]">
@@ -681,14 +818,191 @@ export const RealLifeToolkitModal: React.FC<{
                     <Sparkles className="h-3.5 w-3.5 text-[var(--ember)]" />
                     Leaning: {winnerLabel}
                   </p>
-                  <button
-                    type="button"
-                    onClick={handleSaveDecision}
-                    className="inline-flex min-h-[34px] items-center gap-1 rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface-sunken)] px-3 text-xs font-semibold text-[var(--text)] hover:border-[var(--ember)]"
-                  >
-                    <Check className="h-3.5 w-3.5 text-[var(--ok)]" /> Save to Reflect
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleScheduleDecision}
+                      className="inline-flex min-h-[34px] items-center gap-1 rounded-[var(--radius-ctrl)] bg-[var(--ember)] px-3 text-xs font-semibold text-[var(--on-ember)]"
+                    >
+                      <Clock className="h-3.5 w-3.5" /> Schedule
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleSaveDecision}
+                      className="inline-flex min-h-[34px] items-center gap-1 rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface-sunken)] px-3 text-xs font-semibold text-[var(--text)] hover:border-[var(--ember)]"
+                    >
+                      <Check className="h-3.5 w-3.5 text-[var(--ok)]" /> Save to Reflect
+                    </button>
+                  </div>
                 </div>
+              </div>
+            </div>
+          )}
+
+          {tab === 'playbook' && (
+            <div className="space-y-3.5">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <div className="relative flex-1">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-3)]" />
+                  <input
+                    type="search"
+                    value={pbQuery}
+                    onChange={(e) => setPbQuery(e.target.value)}
+                    placeholder="Search real-life guides & scripts (e.g., say no, sleep, money)..."
+                    className="min-h-[38px] w-full rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface-sunken)]/60 pl-8 pr-3 text-xs"
+                  />
+                </div>
+                <select
+                  value={pbCategory}
+                  onChange={(e) => setPbCategory(e.target.value as 'all' | PlaybookCategoryId)}
+                  aria-label="Filter Playbook category"
+                  className="min-h-[38px] rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface)] px-2.5 text-xs"
+                >
+                  <option value="all">All areas ({LIFE_SKILL_PLAYBOOKS.length})</option>
+                  {PLAYBOOK_CATEGORIES.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.shortLabel}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-[210px_minmax(0,1fr)]">
+                <div className="max-h-[200px] space-y-1 overflow-y-auto pr-0.5 md:max-h-[380px]">
+                  {filteredPlaybooks.length === 0 ? (
+                    <p className="rounded-lg border border-dashed border-[var(--line)] p-3 text-xs text-[var(--text-2)]">
+                      No guides matched. Try &ldquo;calm&rdquo;, &ldquo;focus&rdquo;, or &ldquo;warm&rdquo;.
+                    </p>
+                  ) : (
+                    filteredPlaybooks.map((pb) => {
+                      const active = activePlaybook.id === pb.id;
+                      const catLabel =
+                        PLAYBOOK_CATEGORIES.find((c) => c.id === pb.category)?.shortLabel ?? pb.category;
+                      return (
+                        <button
+                          key={pb.id}
+                          type="button"
+                          onClick={() => setActivePlaybookId(pb.id)}
+                          className={`w-full rounded-xl border px-3 py-2 text-left transition-colors ${
+                            active
+                              ? 'border-[var(--ember)]/55 bg-[var(--ember-soft)] text-[var(--text)]'
+                              : 'border-[var(--line)] bg-[var(--surface-sunken)]/55 text-[var(--text-2)] hover:text-[var(--text)]'
+                          }`}
+                        >
+                          <p className="text-xs font-semibold leading-snug text-[var(--text)]">
+                            {pb.title}
+                          </p>
+                          <p className="font-mono-num mt-0.5 text-[10px] text-[var(--text-2)]">
+                            {catLabel} · {pb.durationMinutes}m
+                          </p>
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+
+                {activePlaybook && (
+                  <div className="space-y-2.5 rounded-2xl border border-[var(--line)] bg-[var(--surface-sunken)]/45 p-3.5">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <h3 className="font-display text-base font-semibold text-[var(--text)]">
+                          {activePlaybook.title}
+                        </h3>
+                        <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-2)]">
+                          {activePlaybook.whenToUse}
+                        </p>
+                      </div>
+                      <span className="font-mono-num shrink-0 text-[11px] font-medium text-[var(--text-2)]">
+                        {activePlaybook.durationMinutes}m
+                      </span>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <p className="text-[11px] font-semibold text-[var(--text-2)]">
+                        Step-by-step checklist
+                      </p>
+                      {activePlaybook.steps.map((step, idx) => {
+                        const key = `${activePlaybook.id}:${idx}`;
+                        const checked = Boolean(pbChecks[key]);
+                        return (
+                          <button
+                            key={key}
+                            type="button"
+                            onClick={() =>
+                              setPbChecks((prev) => ({
+                                ...prev,
+                                [key]: !prev[key],
+                              }))
+                            }
+                            className={`flex min-h-[38px] w-full items-start gap-2.5 rounded-xl border px-3 py-2 text-left text-xs transition-colors ${
+                              checked
+                                ? 'border-[var(--ok)]/35 bg-[var(--ok-soft)] text-[var(--text-2)] line-through'
+                                : 'border-[var(--line)] bg-[var(--surface)] text-[var(--text)]'
+                            }`}
+                          >
+                            <span
+                              className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
+                                checked
+                                  ? 'border-[var(--ok)] bg-[var(--ok)] text-white'
+                                  : 'border-[var(--line-strong)] bg-[var(--surface-sunken)]'
+                              }`}
+                            >
+                              {checked && <Check className="h-3 w-3" />}
+                            </span>
+                            <span className="leading-relaxed">{step}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {activePlaybook.scripts.length > 0 && (
+                      <div className="space-y-1.5">
+                        <p className="text-[11px] font-semibold text-[var(--text-2)]">
+                          Ready-to-use wording
+                        </p>
+                        {activePlaybook.scripts.map((sc) => (
+                          <div
+                            key={sc.label}
+                            className="space-y-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[11px] font-semibold text-[var(--ember-text)]">
+                                {sc.label}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => handleCopyScript(sc.text)}
+                                className="inline-flex min-h-[28px] items-center gap-1 rounded-md border border-[var(--line)] bg-[var(--surface-sunken)] px-2 text-[11px] font-medium text-[var(--text)] hover:border-[var(--ember)]"
+                              >
+                                <Copy className="h-3 w-3" /> Copy
+                              </button>
+                            </div>
+                            <p className="text-xs leading-relaxed text-[var(--text)]">
+                              &ldquo;{sc.text}&rdquo;
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="flex flex-wrap items-center gap-2 border-t border-[var(--line)] pt-3">
+                      <button
+                        type="button"
+                        onClick={() => handleSchedulePlaybook(activePlaybook)}
+                        className="inline-flex min-h-[38px] items-center gap-1.5 rounded-[var(--radius-ctrl)] bg-[var(--ember)] px-3.5 text-xs font-semibold text-[var(--on-ember)]"
+                      >
+                        <Clock className="h-3.5 w-3.5" /> Schedule today
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleSavePlaybookRecall(activePlaybook)}
+                        className="inline-flex min-h-[38px] items-center gap-1.5 rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--text)] hover:border-[var(--ember)]"
+                      >
+                        <Sparkles className="h-3.5 w-3.5 text-[var(--ember-text)]" /> Save to Recall
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           )}

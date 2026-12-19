@@ -1,0 +1,157 @@
+# Cairn Native Android — Architecture, Product & Quality Decision Log
+
+This log records the tool/capability map, official platform research sources, multi-option trade-off comparisons (including explicit counterarguments against each preferred option), and verified deep-audit evidence for `io.github.mobinis.cairn` (`v3.6.0`, `targetSdk = 36`, `minSdk = 26`).
+
+**Verification Reality:** Static code, contract, manifest, and catalog checks run in this container. Native Gradle compilation, JVM unit/Robolectric execution, Android Lint, APK assembly, and physical Samsung Galaxy M31s (`360x800 dp`, Android 12 / One UI 4.1) testing are `BLOCKED` here because no JDK, Android SDK, `adb`, or emulator is installed. No separate subagents were spawned; all review passes were performed directly by the primary agent.
+
+---
+
+## 1. Tool, Capability & Skill Map
+
+| Category | Checked | Available | Unavailable / Blocker | Notes / Alternative Used |
+|---|---|---|---|---|
+| Container CLI & Runtime | Yes | `python3`, `node`, `npm`, `npx`, `playwright-cli`, `git`, `sha256sum` | `java`, `javac`, `kotlinc`, `gradle`, `adb`, `emulator`, `android`, global `tsc` | Project-local `tsc --noEmit` runs via `npm run lint` (`lint_applet`). Python used for Kotlin brace/lexer balance, Room schema parity, and catalogue reconciliation checks. |
+| Android Env Vars | Yes | — | `JAVA_HOME`, `ANDROID_HOME`, `ANDROID_SDK_ROOT` unset; no `/usr/lib/jvm/*` or `/opt/android*` | Native builds and tests delegated to `.github/workflows/native.yml` (JDK 17 + Android SDK 36). |
+| Repository Skills (`.agents/skills/`) | Yes | 16 `SKILL.md` files (4 `cairn`, 5 `android`, 4 `chrisbanes`, 1 `liuyi0808`, 2 `skydoves`) | Automated AI review in CI (skills are human/agent-applied) | Deterministic integrity checked via `python3 .github/scripts/verify_agent_skills.py`. |
+| Official Docs Research | Yes | `search_web` against `developer.android.com` | Live Play Console policy checker | Completed 3 targeted searches covering exact alarms, edge-to-edge/IME/predictive back, and Direct Boot/`goAsync()`/Room migrations. |
+| Independent Subagents | Yes | — | None spawned | All 3 whole-app review passes executed directly by this agent; clearly disclosed in final report. |
+| On-Device / Emulator | Yes | — | No `adb`, no emulator, no Samsung Galaxy M31s attached | Galaxy M31s layout, TalkBack, font scaling, One UI 4.1 Doze/background kills, and reboot/Direct Boot timing remain `BLOCKED`. |
+
+---
+
+## 2. Official Research Sources Consulted
+
+1. **Exact Alarms & Android 14–16 Permission Rules (`developer.android.com`):**
+   - `SCHEDULE_EXACT_ALARM` vs `USE_EXACT_ALARM` behavior on Android 12–16 (Android 14+ denies `SCHEDULE_EXACT_ALARM` by default for new installs unless the app fits alarm/calendar criteria or the user grants it; `setAlarmClock` / `setExactAndAllowWhileIdle` throw `SecurityException` without permission).
+   - `ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED` handling requirement.
+2. **Edge-to-Edge, WindowInsets, IME & Predictive Back on `targetSdk = 36` (`developer.android.com`):**
+   - Unconditional edge-to-edge enforcement on API 35+, `enableEdgeToEdge()`, `imePadding()`, `adjustResize`, and `android:enableOnBackInvokedCallback="true"` with Compose `BackHandler`.
+3. **Direct Boot, `BroadcastReceiver.goAsync()` & Room Migrations (`developer.android.com`):**
+   - `LOCKED_BOOT_COMPLETED` execution before first unlock, `createDeviceProtectedStorageContext()` restrictions (never persist sensitive journals/PINs/credentials in DPS), `goAsync()` + WakeLock + `pendingResult.finish()` inside `finally` under the 10-second ANR budget, and non-destructive Room migrations with exported JSON schemas.
+4. **Gemini Free-Tier Model Catalog (workspace `/skills/system_skills/gemini_api/SKILL.md`):**
+   - Free-tier models: `gemini-helium`, `gemini-4-hydrogen`, `gemini-3.5-flash-lite`.
+   - Paid-only models: `gemini-4-carbon`, `gemini-4-neon`, `gemini-4-argon`.
+
+---
+
+## 3. Major Decisions — 3-Option Comparisons & Counterarguments
+
+### D-01: Exact Alarm Permission Strategy (`AndroidManifest.xml:6-8`)
+
+| Dimension | Option A: Dual `SCHEDULE_EXACT_ALARM` + `USE_EXACT_ALARM` *(Current)* | Option B: `SCHEDULE_EXACT_ALARM` Only | Option C: `USE_EXACT_ALARM` Only (`maxSdkVersion` fallback) |
+|---|---|---|---|
+| **User benefit / cost** | Auto-granted exact alarms on sideload/alarm-class installs; fallback works if revoked | Zero Play policy risk for non-alarm apps, but new Android 14+ installs miss exact alarms until user toggles a hidden setting | Cleanest for pure alarm clock apps; less control if distributed as wellness app |
+| **Reliability / offline** | Highest out-of-box exact firing (`BootReceiver` + `AlarmInstanceRouter` handle permission changes & `SecurityException`) | Lower out-of-box reliability on Android 14–16 without onboarding friction | High on alarm-category distribution |
+| **Security / privacy** | Minimal extra data exposure; explicit exported flags & redacted lockscreen notifications | Same | Same |
+| **Play Store policy risk** | **Medium-High** if distributed outside Alarm/Clock/Calendar category | **Low** | **High** if not strictly Alarm/Clock/Calendar |
+| **Migration / reversibility** | High (single manifest line removal + existing fallback already tested) | High (code already catches `SecurityException` and listens to permission state changes) | Medium (API < 33 still needs `SCHEDULE_EXACT_ALARM` or legacy path) |
+| **Effort** | None (already implemented) | Small (remove line 8 + verify onboarding prompt on Android 14+) | Small–Medium |
+
+- **Preferred Option Today:** **Option A** (retained for sideloaded APK / direct GitHub release distribution where exact alarm reliability is core to Cairn's Hard Alarms, with the inline warning comment in `AndroidManifest.xml:7` preserved).
+- **Counterargument Against Preferred Option:** If the owner later publishes Cairn on Google Play under *Health & Fitness* rather than *Clock / Alarm / Calendar*, Play Console review can reject `USE_EXACT_ALARM`. On Android 14+, some OEMs also scrutinize apps requesting both permissions.
+- **How to Detect Failure:** Google Play pre-launch/policy review rejection, or `EVENT_ERROR` / `fgs_start_rejected_fallback_fsi` / inexact fallback entries appearing in Cairn's alarm diagnostic log.
+
+---
+
+### D-02: AI Studio Free-Plan Model Defaults & Zero-Backend AI Strategy
+
+| Dimension | Option A: Offline-First + Manual Handoff + Free-Tier Gemini Defaults (`gemini-4-hydrogen` default) *(Chosen)* | Option B: Paid-Key Gemini Flagships Default (`gemini-4-neon`/`carbon`) | Option C: Bundled Local LLM Runtime |
+|---|---|---|---|
+| **User benefit / cost** | Zero mandatory cost or backend; free-plan users avoid `429` quota errors; paid models still selectable and clearly labeled `(Paid Key)` | Immediate `429`/billing failures for free-plan users | Zero network ever, but multi-GB APK/download and severe battery/RAM strain on Galaxy M31s |
+| **Privacy / offline** | Best privacy: core app works offline; private journals omitted from AI handoff by default | Same transport privacy, higher cost friction | Strongest theoretical privacy, unusable footprint on 6 GB RAM Exynos 9611 |
+| **Maintainability** | High; pre-existing tests asserting `gemini-4-hydrogen` remain intact | Same | Low (native C++/Vulkan/NNAPI build complexity) |
+| **Effort / reversibility** | Already implemented & reversible | Trivial | Very high |
+
+- **Preferred Option:** **Option A** (`CloudAiHubEngine.kt:347-353`, `AiContextGraphBuilder.kt:138-144`).
+- **Counterargument Against Preferred Option:** Model IDs and free-tier quotas evolve rapidly over time; hard-coded labels like `(Paid Key)` can drift out of date when provider pricing changes.
+- **How to Detect Failure:** Users reporting `404 model_not_found` or unexpected `429` responses on the default model; re-verify model catalog periodically against official API docs.
+
+---
+
+### D-03: Encrypted Vault Failure Handling (`SanctuaryRepository.kt` + `MainActivity.kt`)
+
+| Dimension | Option A: Fail-Closed Blocking Recovery Dialog *(Current)* | Option B: Quarantine Corrupt File & Re-init Blank State | Option C: Silent Reset / Plaintext Fallback |
+|---|---|---|---|
+| **Data integrity** | **Highest** — never silently overwrites or destroys encrypted user records | Preserves corrupt copy for forensic recovery, but risks user thinking data vanished | **Unacceptable** — permanent silent data loss or plaintext leak |
+| **User experience** | Scary when triggered, mitigated by clear `"Open Backups"` & `"Retry Restore"` actions | Gentler launch, higher confusion with duplicate/empty states | Looks "smooth" while hiding catastrophic loss |
+| **Security / privacy** | Zero plaintext fallback on Android Keystore error | Safe if quarantine remains encrypted | Violates core privacy promise |
+| **Maintainability / effort** | Already implemented & verified | Medium (extra file lifecycle & UX copy) | Anti-pattern |
+
+- **Preferred Option:** **Option A** (`SanctuaryRepository.kt:57-73`, `MainActivity.kt:1242-1287`).
+- **Counterargument Against Preferred Option:** A transient Android Keystore glitch after an OS update or battery crash can temporarily lock a user out of their Today screen until they retry or restore a backup.
+- **How to Detect Failure:** Real-device testing across OS upgrades and backup-restore flows; monitor whether users hit `"Encrypted Vault Attention Needed"` on healthy devices.
+
+---
+
+### D-04: Hybrid Persistence (`AppState` Encrypted JSON Vault + Room Projection Tables)
+
+| Dimension | Option A: Encrypted JSON Vault + 13 Room Projection Tables *(Current)* | Option B: Pure Normalized Room SQL Schema | Option C: SharedPreferences / Flat JSON Only |
+|---|---|---|---|
+| **Data integrity** | Atomic `replaceAllAtomically`, `writeMutex`, full 114-field backup round-trip, exact 13/13 `5.json` parity | Strongest relational constraints & partial updates | Weak atomicity, poor query/index support |
+| **Performance** | Fast reads via indexed projection tables; full JSON serialize overhead grows linearly with years of logs | Lowest write amplification for large datasets | Degrades severely at high volume |
+| **Migration risk** | Low (4 additive migrations; zero destructive fallback) | Very high (rewriting 176 files / 168k lines risks regressions) | High |
+| **Reversibility** | High for projections; moderate for vault format | Low once shipped | N/A |
+
+- **Preferred Option:** **Option A** (retained; zero schema version bump needed, preserving Room schema `5.json`).
+- **Counterargument Against Preferred Option:** Dual storage (`StateVaultEntity` JSON + projection rows) can drift if a new feature forgets to update a projection table or backup summary (as we caught with Becoming/Fieldguide/Courses/Life Atlas counts in `ExportInventorySummary`).
+- **How to Detect Failure:** `CAIRN-DB-001`..`083` round-trip and backup preview-diff regression tests, plus periodic `5.json` ↔ `Entities.kt` parity checks.
+
+---
+
+### D-05: Direct Boot Storage Privacy Boundary & Galaxy M31s Dialog/IME Ergonomics
+
+| Dimension | Option A: Minimal Alarm Snapshot in DPS + `.imePadding()` / `.verticalScroll()` / `48.dp` Dialogs *(Current)* | Option B: Generic Placeholder Only in DPS (Strip Alarm Title Too) | Option C: Full Alarm Payload in DPS |
+|---|---|---|---|
+| **Privacy before unlock** | High: `message` stripped to generic string, `customAudioUrl` limited to `no_backup`/`de://`, zero journals/PINs/keys | **Highest**: even alarm title hidden pre-unlock | **Weak**: leaks potentially sensitive health/habit notes before unlock |
+| **Pre-unlock usability** | Clear: user sees which alarm rang (up to 64-char title) | Low: user wakes up to `"Scheduled Alarm"` with no context | Clear, but unsafe |
+| **M31s (`360x800 dp`) ergonomics** | Dialogs scroll cleanly above soft keyboard with `48.dp` touch targets (verified statically) | Same | Same |
+
+- **Preferred Option:** **Option A** (`DeviceProtectedAlarmStore.kt:47-60`, `StudioCanvasV3Screen.kt`, `PluginHubV3Screen.kt`).
+- **Counterargument Against Preferred Option:** A user who writes a sensitive phrase directly in an alarm *title* (e.g., medication name) still has that up-to-64-char title stored in Device-Protected Storage before first unlock. Additionally, real One UI 4.1 keyboard height, TalkBack focus order, and font-scale `1.3x`/`1.5x` cannot be guaranteed by static Compose modifiers alone.
+- **How to Detect Failure:** Audit alarm title creation UX copy if private titles become a concern; run real Galaxy M31s IME/font-scale/TalkBack verification once device/emulator is available.
+
+---
+
+## 4. Deep-Audit Evidence Log (Final Security & Alarm Pass)
+
+Files inspected directly during Pass 3:
+
+1. **`MainActivity.kt` (lines 110–159):**
+   - Calls `enableEdgeToEdge()` and sets `window.isNavigationBarContrastEnforced = false` on API 29+.
+   - Intent extras (`EXTRA_OPEN_ROUTE`, `EXTRA_OPEN_HUB`) pass through `sanitizeNavExtra(...)` enforcing strict allowlist regex `^[a-z0-9_]{1,48}$` on both `onCreate` and `onNewIntent`.
+   - **Result:** Verified safe. No defect requiring edit.
+2. **`AndroidManifest.xml` (lines 1–101):**
+   - `allowBackup="false"`, `usesCleartextTraffic="false"`, `networkSecurityConfig="@xml/network_security_config"`, `enableOnBackInvokedCallback="true"`.
+   - Explicit `android:exported` flags on all 6 components (`.MainActivity`, `.alarms.BootReceiver`, `.widget.SelfCareHeroWidgetProvider` exported; `.alarms.HardAlarmActivity`, `.alarms.AlarmRingingService`, `.alarms.AlarmReceiver` unexported).
+   - Declares `ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED` on `BootReceiver`.
+   - **Result:** Verified safe; dual exact-alarm permission trade-off captured in **D-01**.
+3. **`alarms/AlarmReceiver.kt` (lines 1–491):**
+   - Rejects unknown actions before `goAsync()`.
+   - Uses `PARTIAL_WAKE_LOCK` (10s max) + `withTimeoutOrNull(8_500L)` and releases WakeLock + calls `pendingResult.finish()` inside `finally`.
+   - Dispatches ringing/notification before Room/Keystore work; gates Room access behind `UserManagerCompat.isUserUnlocked(appContext)`.
+   - All `PendingIntent`s use `FLAG_UPDATE_CURRENT or FLAG_IMMUTABLE`; notifications use `VISIBILITY_PRIVATE` with redacted `publicVersion`.
+   - `offsetRequestCode` bounds request codes below `180_000_000` (no integer overflow).
+   - **Result:** Verified safe. No defect requiring edit.
+4. **`alarms/AlarmRingingService.kt` (lines 1–644):**
+   - Calls `ServiceCompat.startForeground(...)` with `FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK` before WakeLock/DB work.
+   - All `PendingIntent`s use `FLAG_IMMUTABLE`; checks `nm.canUseFullScreenIntent()` (API 34+) and `POST_NOTIFICATIONS` (API 33+).
+   - `ACTION_ALARM_RINGING_STOPPED` broadcast scopes via `setPackage(packageName)`.
+   - `stopRinging()` and `onDestroy()` clean up runnables, audio player, WakeLock, and notification safely.
+   - **Result:** Verified safe. Minor maintainability note: `donePi`/`snoozePi`/`dismissPi` share repeated intent-building boilerplate (deferred — no functional bug).
+5. **`alarms/DeviceProtectedAlarmStore.kt` (lines 1–263):**
+   - Writes exclusively to `createDeviceProtectedStorageContext().noBackupFilesDir` via `AtomicFile` under `synchronized(fileLock)`.
+   - Strips `message` to generic labels, filters `customAudioUrl` to `no_backup`/`de://`, caps alarms to 32 and events to 40, caps decoded size at `512_000L` bytes. Zero journals, PINs, or credentials stored in DPS.
+   - **Result:** Verified safe. Two minor documented observations (no edit needed):
+     1. Up-to-64-char alarm `title` is retained in DPS for pre-unlock clarity (see **D-05**).
+     2. `atomicFile.readFully()` checks `bytes.size > MAX_DE_FILE_BYTES` *after* reading bytes into memory (low risk since the file is app-private and bounded by `buildSnapshot`/`takeLast`).
+
+---
+
+## 5. Open Uncertainties & Blocked Checks
+
+- **Blocked by missing container toolchain (`java`, `javac`, `kotlinc`, `gradle`, `adb`, `emulator`, `android`, unset `JAVA_HOME`/`ANDROID_HOME`):**
+  - `./gradlew :app:cairnQaVerify`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, `:app:assembleRelease`.
+  - Robolectric runtime tests and real Room SQLite migration execution.
+  - Physical Samsung Galaxy M31s (`360x800 dp`, Android 12 / One UI 4.1) verification: soft-keyboard overlap, TalkBack focus order, dark/light contrast, font scale `1.3x`/`1.5x`, Doze/One UI battery killer behavior, lockscreen FSI, reboot Direct Boot firing.
+- **Play Store distribution ambiguity:** Owner must confirm whether distribution stays direct GitHub APK / sideloaded or targets Google Play (determines **D-01** `USE_EXACT_ALARM` decision).
+- **Upstream deleted history:** Legacy `docs/quality/catalog/` (1,450 JSONL records) was deleted upstream in commit `c4042e5` prior to this snapshot and is intentionally not fabricated.

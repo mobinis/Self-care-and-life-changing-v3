@@ -30,10 +30,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,6 +54,7 @@ import com.selfcarehero.nativeapp.domain.AppState
 import com.selfcarehero.nativeapp.domain.BecomingEngine
 import com.selfcarehero.nativeapp.domain.BecomingPathway
 import com.selfcarehero.nativeapp.domain.BecomingPractice
+import com.selfcarehero.nativeapp.domain.BecomingRehearsalScript
 import com.selfcarehero.nativeapp.domain.BecomingReviewEntry
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.FieldbookEngine
@@ -77,14 +80,19 @@ import com.selfcarehero.nativeapp.ui.deleteBecomingPathway
 import com.selfcarehero.nativeapp.ui.deleteBecomingPractice
 import com.selfcarehero.nativeapp.ui.deleteBecomingTurningPoint
 import com.selfcarehero.nativeapp.ui.dismissBecomingIntro
+import com.selfcarehero.nativeapp.ui.moveBecomingPractice
 import com.selfcarehero.nativeapp.ui.openFieldbook
 import com.selfcarehero.nativeapp.ui.pinBecomingPathwayOnToday
 import com.selfcarehero.nativeapp.ui.promoteBecomingWoopToFutureHorizon
 import com.selfcarehero.nativeapp.ui.recordBecomingPracticeAction
+import com.selfcarehero.nativeapp.ui.resetBecomingProgressSummaryWindow
+import com.selfcarehero.nativeapp.ui.restoreBecomingProgressSummaryWindow
 import com.selfcarehero.nativeapp.ui.saveBecomingExtendedDetails
+import com.selfcarehero.nativeapp.ui.saveBecomingRehearsalScript
 import com.selfcarehero.nativeapp.ui.scheduleBecomingPracticeBlock
 import com.selfcarehero.nativeapp.ui.setBecomingMeaningChooser
 import com.selfcarehero.nativeapp.ui.setBecomingPathwayStatus
+import com.selfcarehero.nativeapp.ui.setBecomingProgressSummaryHidden
 import com.selfcarehero.nativeapp.ui.submitBecomingReview
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
 import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
@@ -105,7 +113,18 @@ fun BecomingStudioSection(
 ) {
     val style = LocalSanctuaryStyle.current
     val clipboard = LocalClipboardManager.current
-    val today = remember { DateTimeUtils.todayStr() }
+    var today by remember { mutableStateOf(DateTimeUtils.todayStr()) }
+    LaunchedEffect(appState.becomingLogs?.size) {
+        val current = DateTimeUtils.todayStr()
+        if (current != today) today = current
+    }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(60_000L)
+            val current = DateTimeUtils.todayStr()
+            if (current != today) today = current
+        }
+    }
     val pathways = appState.becomingPathways.orEmpty()
     val logs = appState.becomingLogs.orEmpty()
     val prefs = appState.becomingPreferences
@@ -126,6 +145,8 @@ fun BecomingStudioSection(
     var showNotWorkingDialogFor by remember { mutableStateOf<BecomingPathway?>(null) }
     var editingPractice by remember { mutableStateOf<Pair<BecomingPathway, BecomingPractice?>?>(null) }
     var showFutureSelfSheet by remember { mutableStateOf(false) }
+    var showRehearsalDialog by remember { mutableStateOf(false) }
+    var showPatternPauseDialog by remember { mutableStateOf(false) }
     var showExportDialog by remember { mutableStateOf<BecomingPathway?>(null) }
     var showRevisions by rememberSaveable { mutableStateOf(false) }
 
@@ -186,11 +207,11 @@ fun BecomingStudioSection(
             }
         }
 
-        // Global pause-all prompts toggle & Today visibility banner
-        Row(
+        // Global pause-all prompts toggle, voluntary Pause & Choose & Today visibility banner
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             val allPaused = prefs?.allPromptsPaused == true
             CairnSecondaryButton(
@@ -203,6 +224,13 @@ fun BecomingStudioSection(
                     text = if (allPaused) "All Prompts Paused (Resume)" else "Pause All Prompts",
                     style = MaterialTheme.typography.labelSmall
                 )
+            }
+            CairnSecondaryButton(
+                onClick = { showPatternPauseDialog = true },
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text("Pause & Choose", style = MaterialTheme.typography.labelSmall)
             }
             if (prefs?.hideTodaySurface == true || prefs?.todaySnoozedDate == today) {
                 CairnSecondaryButton(
@@ -286,7 +314,7 @@ fun BecomingStudioSection(
                     color = style.warn
                 )
                 Text(
-                    text = "A recent note mentioned sharply reduced sleep, intense racing energy, or heavy distress. Cairn is pausing goal pushes here — resting comes first, and talking with someone you trust or a qualified healthcare professional can help.",
+                    text = "A recent note mentioned sharply reduced sleep, intense racing energy, or heavy distress. Cairn is pausing goal pushes here — resting comes first. If you feel overwhelmed or unsafe, consider reaching out to someone you trust, a qualified healthcare professional, or your local emergency services.",
                     style = MaterialTheme.typography.bodySmall,
                     color = style.text
                 )
@@ -367,7 +395,7 @@ fun BecomingStudioSection(
                 onSelectMeaning = { viewModel.setBecomingMeaningChooser(it) },
                 onPickTemplate = { tpl ->
                     val practice = BecomingPractice(
-                        id = "bpr_tpl_${System.currentTimeMillis()}",
+                        id = BecomingEngine.generateId("bpr_tpl"),
                         title = tpl.practiceTitle,
                         minimumAction = tpl.minimumAction,
                         standardAction = tpl.standardAction,
@@ -402,6 +430,7 @@ fun BecomingStudioSection(
                     onCompassionateReset = { viewModel.compassionateResetBecomingPathway(selectedPathway.id) },
                     onPinToday = { viewModel.pinBecomingPathwayOnToday(selectedPathway.id) },
                     onOpenFutureSelf = { showFutureSelfSheet = true },
+                    onOpenRehearsal = { showRehearsalDialog = true },
                     onSaveRelationshipDraft = { relValues, rehearsalDraft ->
                         viewModel.saveBecomingExtendedDetails(
                             pathwayId = selectedPathway.id,
@@ -413,7 +442,7 @@ fun BecomingStudioSection(
                         viewModel.upsertBecomingPractice(
                             selectedPathway.id,
                             BecomingPractice(
-                                id = "bpr_comm_${System.currentTimeMillis()}",
+                                id = BecomingEngine.generateId("bpr_comm"),
                                 title = prompt.title,
                                 minimumAction = prompt.minimumAction,
                                 standardAction = prompt.standardAction,
@@ -434,6 +463,8 @@ fun BecomingStudioSection(
                     onAddPractice = { editingPractice = selectedPathway to null },
                     onEditPractice = { pr -> editingPractice = selectedPathway to pr },
                     onDeletePractice = { pr -> viewModel.deleteBecomingPractice(selectedPathway.id, pr.id) },
+                    onMovePractice = { pr, delta -> viewModel.moveBecomingPractice(selectedPathway.id, pr.id, delta) },
+                    onOpenRehearsal = { showRehearsalDialog = true },
                     onLogAction = { pr, outcome, size ->
                         viewModel.recordBecomingPracticeAction(
                             pathwayId = selectedPathway.id,
@@ -455,7 +486,12 @@ fun BecomingStudioSection(
 
                 "review" -> BecomingReviewTabBody(
                     pathway = selectedPathway,
+                    appState = appState,
+                    todayStr = today,
                     logs = logs.filter { it.pathwayId == selectedPathway.id },
+                    onToggleSummaryHidden = { hidden -> viewModel.setBecomingProgressSummaryHidden(hidden) },
+                    onResetSummaryWindow = { viewModel.resetBecomingProgressSummaryWindow() },
+                    onRestoreSummaryWindow = { viewModel.restoreBecomingProgressSummaryWindow() },
                     onSubmitReview = { entryKind, outcome, ctx, diff, stillWanted, tags, easier, obstacle, learned, change, gratitude, fit ->
                         viewModel.submitBecomingReview(
                             pathwayId = selectedPathway.id,
@@ -606,6 +642,36 @@ fun BecomingStudioSection(
                 )
                 showFutureSelfSheet = false
             }
+        )
+    }
+
+    // Dialog: Optional Text-Only Mental Rehearsal Flow (user-controlled, no forced breathwork)
+    if (showRehearsalDialog && selectedPathway != null) {
+        BecomingMentalRehearsalDialog(
+            pathway = selectedPathway,
+            onSaveScript = { script -> viewModel.saveBecomingRehearsalScript(selectedPathway.id, script) },
+            onLeave = { showRehearsalDialog = false }
+        )
+    }
+
+    // Dialog: Voluntary Pattern Pause ("Pause and choose")
+    if (showPatternPauseDialog) {
+        BecomingPatternPauseDialog(
+            pathway = selectedPathway,
+            appState = appState,
+            viewModel = viewModel,
+            onOpenBecoming = { showPatternPauseDialog = false },
+            onOpenReflect = {
+                selectedPathway?.let { pw ->
+                    viewModel.openJournalWithLink(
+                        JournalEntityLink("becoming", pw.id, "Becoming: ${pw.domainName}"),
+                        JournalEntryType.DAILY_REFLECTION.id
+                    )
+                }
+                showPatternPauseDialog = false
+                onNavigate(SanctuaryRoute.REFLECT)
+            },
+            onDismiss = { showPatternPauseDialog = false }
         )
     }
 
@@ -867,6 +933,7 @@ private fun BecomingDirectionTabBody(
     onCompassionateReset: () -> Unit,
     onPinToday: () -> Unit,
     onOpenFutureSelf: () -> Unit,
+    onOpenRehearsal: () -> Unit,
     onSaveRelationshipDraft: (List<String>, String) -> Unit,
     onAddCommPractice: (com.selfcarehero.nativeapp.domain.BecomingCommunicationPrompt) -> Unit,
     onExportSummary: () -> Unit,
@@ -1005,6 +1072,9 @@ private fun BecomingDirectionTabBody(
                         Text("Not Working", style = MaterialTheme.typography.labelSmall)
                     }
                 }
+                CairnSecondaryButton(onClick = onOpenRehearsal, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp), modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text("Mental Rehearsal", style = MaterialTheme.typography.labelSmall)
+                }
                 CairnSecondaryButton(onClick = onOpenFutureSelf, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)) {
                     Text("Future-Self / Letter", style = MaterialTheme.typography.labelSmall)
                 }
@@ -1119,6 +1189,8 @@ private fun BecomingPracticesTabBody(
     onAddPractice: () -> Unit,
     onEditPractice: (BecomingPractice) -> Unit,
     onDeletePractice: (BecomingPractice) -> Unit,
+    onMovePractice: (BecomingPractice, Int) -> Unit,
+    onOpenRehearsal: () -> Unit,
     onLogAction: (BecomingPractice, String, String) -> Unit,
     onScheduleBlock: (BecomingPractice) -> Unit
 ) {
@@ -1184,8 +1256,9 @@ private fun BecomingPracticesTabBody(
                 )
             }
         } else {
-            activePractices.forEach { pr ->
-                val latestToday = todayLogs.lastOrNull { it.practiceId == pr.id }?.outcome
+            activePractices.forEachIndexed { idx, pr ->
+                val latestEntry = todayLogs.lastOrNull { it.practiceId == pr.id }
+                val latestToday = latestEntry?.outcome
                 val linkedSkill = pr.linkedSkillId?.let { nodeMap[it] }
                 CairnSunkenBox(borderColor = if (latestToday == "done" || latestToday == "adapted") style.ok.copy(alpha = 0.5f) else style.line) {
                     Row(
@@ -1208,9 +1281,10 @@ private fun BecomingPracticesTabBody(
                         }
                         if (latestToday != null) {
                             CairnTagBadge(
-                                text = when (latestToday) {
-                                    "done" -> "Practiced today"
-                                    "adapted" -> "Adapted today"
+                                text = when {
+                                    latestToday == "done" -> "Practised today"
+                                    latestEntry?.sizeUsed == "adjusted" || latestEntry?.sizeUsed == "plan_b" -> "Adjusted today"
+                                    latestToday == "adapted" -> "Smaller version today"
                                     else -> "Not today"
                                 },
                                 isEmber = latestToday != "not_today"
@@ -1240,6 +1314,9 @@ private fun BecomingPracticesTabBody(
                     if (pr.standardAction.isNotBlank()) {
                         Text("Standard: ${pr.standardAction}", style = MaterialTheme.typography.bodySmall, color = style.text)
                     }
+                    if (pr.goodEnoughDefinition.isNotBlank()) {
+                        Text("Good enough: ${pr.goodEnoughDefinition}", style = MaterialTheme.typography.labelSmall, color = style.ok)
+                    }
                     if (pr.stretchAction.isNotBlank()) {
                         Text("Stretch (optional): ${pr.stretchAction}", style = MaterialTheme.typography.labelSmall, color = style.text2)
                     }
@@ -1260,33 +1337,59 @@ private fun BecomingPracticesTabBody(
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         CairnPrimaryButton(
                             onClick = { onLogAction(pr, "done", if (lowEnergy) "minimum" else "standard") },
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
-                        ) { Text("Done", style = MaterialTheme.typography.labelSmall) }
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) { Text("Practised", style = MaterialTheme.typography.labelSmall) }
                         CairnSecondaryButton(
                             onClick = { onLogAction(pr, "adapted", "minimum") },
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
-                        ) { Text("Adapt Smaller", style = MaterialTheme.typography.labelSmall) }
-                        if (pr.planBAction.isNotBlank()) {
-                            CairnSecondaryButton(
-                                onClick = { onLogAction(pr, "adapted", "plan_b") },
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
-                            ) { Text("Use Plan B", style = MaterialTheme.typography.labelSmall) }
-                        }
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) { Text("Tried a smaller version", style = MaterialTheme.typography.labelSmall) }
+                        CairnSecondaryButton(
+                            onClick = { onLogAction(pr, "adjusted", if (pr.planBAction.isNotBlank()) "plan_b" else "adjusted") },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) { Text("Adjusted it", style = MaterialTheme.typography.labelSmall) }
                         CairnSecondaryButton(
                             onClick = { onLogAction(pr, "not_today", "minimum") },
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
-                        ) { Text("Not Today", style = MaterialTheme.typography.labelSmall) }
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) { Text("Not today", style = MaterialTheme.typography.labelSmall) }
+                        CairnSecondaryButton(
+                            onClick = onOpenRehearsal,
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) { Text("Rehearse", style = MaterialTheme.typography.labelSmall) }
                         CairnSecondaryButton(
                             onClick = { onScheduleBlock(pr) },
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                            modifier = Modifier.heightIn(min = 48.dp)
                         ) { Text("Schedule Block", style = MaterialTheme.typography.labelSmall) }
+                        if (activePractices.size > 1) {
+                            if (idx > 0) {
+                                CairnSecondaryButton(
+                                    onClick = { onMovePractice(pr, -1) },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                ) { Text("Move Up", style = MaterialTheme.typography.labelSmall) }
+                            }
+                            if (idx < activePractices.lastIndex) {
+                                CairnSecondaryButton(
+                                    onClick = { onMovePractice(pr, 1) },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                ) { Text("Move Down", style = MaterialTheme.typography.labelSmall) }
+                            }
+                        }
                         CairnSecondaryButton(
                             onClick = { onEditPractice(pr) },
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                            modifier = Modifier.heightIn(min = 48.dp)
                         ) { Text("Edit", style = MaterialTheme.typography.labelSmall) }
                         CairnSecondaryButton(
                             onClick = { onDeletePractice(pr) },
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                            modifier = Modifier.heightIn(min = 48.dp)
                         ) { Text("Remove", style = MaterialTheme.typography.labelSmall, color = style.danger) }
                     }
                 }
@@ -1643,7 +1746,12 @@ private fun BecomingPlanAndLinksTabBody(
 @Composable
 private fun BecomingReviewTabBody(
     pathway: BecomingPathway,
+    appState: AppState,
+    todayStr: String,
     logs: List<BecomingReviewEntry>,
+    onToggleSummaryHidden: (Boolean) -> Unit,
+    onResetSummaryWindow: () -> Unit,
+    onRestoreSummaryWindow: () -> Unit,
     onSubmitReview: (
         entryKind: String,
         outcome: String,
@@ -1665,6 +1773,18 @@ private fun BecomingReviewTabBody(
 ) {
     val style = LocalSanctuaryStyle.current
     var subMode by rememberSaveable(pathway.id) { mutableStateOf("checkin") } // checkin | turning_points | experiment
+    var summaryWindowDays by rememberSaveable { mutableIntStateOf(28) } // 7 or 28 (4 weeks, non-clinical)
+    val prefs = appState.becomingPreferences
+    val summaryHidden = prefs?.hideProgressSummaries == true
+    val resetAtMs = prefs?.progressSummaryResetAtMs
+    val summary = remember(appState, summaryWindowDays, todayStr, resetAtMs) {
+        BecomingEngine.computeInsightsSummary(
+            state = appState,
+            windowDays = summaryWindowDays,
+            todayStr = todayStr,
+            sinceMs = resetAtMs
+        )
+    }
     var contextLabel by rememberSaveable(pathway.id) { mutableStateOf(pathway.roleContexts.firstOrNull().orEmpty()) }
     var diffMeaning by rememberSaveable(pathway.id) { mutableStateOf("") }
     var stillWanted by rememberSaveable(pathway.id) { mutableStateOf("") }
@@ -1684,6 +1804,78 @@ private fun BecomingReviewTabBody(
     var expObs by remember(pathway.id, pathway.experimentObservation) { mutableStateOf(pathway.experimentObservation) }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // Optional Progress Summary: Observed activity clearly separated from self-reports
+        CairnSunkenBox(borderColor = style.lineStrong) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "OPTIONAL PROGRESS SUMMARY",
+                    style = CairnSectionKicker,
+                    color = style.emberText,
+                    modifier = Modifier.weight(1f)
+                )
+                CairnSecondaryButton(
+                    onClick = { onToggleSummaryHidden(!summaryHidden) },
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text(if (summaryHidden) "Show" else "Hide", style = MaterialTheme.typography.labelSmall)
+                }
+            }
+            if (!summaryHidden) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CairnSelectChip(
+                        label = "Last 7 days",
+                        selected = summaryWindowDays == 7,
+                        onClick = { summaryWindowDays = 7 },
+                        isEmberHighlight = true
+                    )
+                    CairnSelectChip(
+                        label = "4-week view (28d)",
+                        selected = summaryWindowDays == 28,
+                        onClick = { summaryWindowDays = 28 },
+                        isEmberHighlight = true
+                    )
+                    CairnSecondaryButton(
+                        onClick = onResetSummaryWindow,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) { Text("Reset summary view", style = MaterialTheme.typography.labelSmall) }
+                    if (resetAtMs != null) {
+                        CairnSecondaryButton(
+                            onClick = onRestoreSummaryWindow,
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) { Text("Show full history", style = MaterialTheme.typography.labelSmall) }
+                    }
+                }
+                Text(
+                    text = "Observed activity (no clinical claims): ${summary.completionsInWindow} practised · ${summary.adaptationsInWindow} smaller/adjusted · ${summary.notTodayInWindow} not today · ${summary.returnsAfterMissInWindow} calm return(s) after a break · ${summary.completedBlocksInWindow}/${summary.scheduledBlocksInWindow} linked blocks done.",
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                    color = style.text
+                )
+                Text(
+                    text = "Self-reports & reflections: ${summary.fitUsefulCount} helpful · ${summary.fitNeutralCount} neutral · ${summary.fitUnhelpfulCount} heavy · ${summary.fitUnsureCount} unsure · ${pathway.turningPoints.size} turning point(s).",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = style.text2
+                )
+                Text(
+                    text = "Resetting only starts this summary fresh — your past logs and private journals stay untouched.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = style.text3
+                )
+            } else {
+                Text(
+                    text = "Summary hidden at your request. Logging still works whenever you want it.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = style.text2
+                )
+            }
+        }
+
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf(
                 "checkin" to "Check-In Review",
@@ -2112,12 +2304,14 @@ private fun BecomingPathwayEditorDialog(
     var domainName by remember { mutableStateOf(existing?.domainName ?: domainOptions.first().name) }
     var icon by remember { mutableStateOf(existing?.icon ?: domainOptions.first().icon) }
     var focus by remember { mutableStateOf(existing?.meaningFocus ?: defaultFocus) }
-    var direction by remember { mutableStateOf(existing?.directionStatement ?: "I want to practice being someone who ") }
+    var direction by remember { mutableStateOf(existing?.directionStatement ?: "") }
     var valuesWhy by remember { mutableStateOf(existing?.valuesWhy ?: "") }
     var boundary by remember { mutableStateOf(existing?.boundaryNote ?: "") }
     val futureSelf = existing?.futureSelfNote ?: ""
     var revNote by remember { mutableStateOf("Adjusted wording") }
     var titleError by remember { mutableStateOf<String?>(null) }
+    var guidedMode by remember { mutableStateOf(existing == null) }
+    var guidedStep by remember { mutableIntStateOf(0) } // 0: area, 1: direction, 2: why/boundary, 3: review
 
     val isRel = BecomingEngine.isRelationshipDomainKey(selectedDomainKey, domainName)
     val relationshipControlFlag = remember(direction, valuesWhy) {
@@ -2139,111 +2333,214 @@ private fun BecomingPathwayEditorDialog(
                     .padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text(
-                    text = if (existing == null) "New Becoming Pathway" else "Edit Becoming Pathway",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = style.text,
-                    modifier = Modifier.semantics { heading() }
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (existing == null) "Identity Blueprint" else "Edit Becoming Pathway",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text,
+                        modifier = Modifier.weight(1f).semantics { heading() }
+                    )
+                    CairnSecondaryButton(
+                        onClick = { guidedMode = !guidedMode },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
+                        Text(if (guidedMode) "Full form" else "Guided steps", style = MaterialTheme.typography.labelSmall)
+                    }
+                }
 
-                Text("Choose life domain", style = MaterialTheme.typography.labelSmall, color = style.text2)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    domainOptions.take(8).forEach { dom ->
+                if (guidedMode) {
+                    Text(
+                        text = "Step ${guidedStep + 1} of 4 · Skip, choose 'Not sure', or edit freely anytime.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = style.text2
+                    )
+                }
+
+                if (!guidedMode || guidedStep == 0) {
+                    Text("Choose life area (or pick Other below)", style = MaterialTheme.typography.labelSmall, color = style.text2)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        domainOptions.take(8).forEach { dom ->
+                            CairnSelectChip(
+                                label = dom.name,
+                                selected = selectedDomainKey == dom.key,
+                                onClick = {
+                                    selectedDomainKey = dom.key
+                                    domainName = dom.name
+                                    icon = dom.icon
+                                },
+                                isEmberHighlight = true
+                            )
+                        }
                         CairnSelectChip(
-                            label = dom.name,
-                            selected = selectedDomainKey == dom.key,
+                            label = "Other",
+                            selected = selectedDomainKey == "custom",
                             onClick = {
-                                selectedDomainKey = dom.key
-                                domainName = dom.name
-                                icon = dom.icon
-                            },
-                            isEmberHighlight = true
+                                selectedDomainKey = "custom"
+                                domainName = ""
+                            }
                         )
-                    }
-                }
-
-                OutlinedTextField(
-                    value = domainName,
-                    onValueChange = { domainName = it },
-                    label = { Text("Life area label") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                OutlinedTextField(
-                    value = direction,
-                    onValueChange = {
-                        direction = it
-                        if (titleError != null) titleError = null
-                    },
-                    label = { Text("Direction (e.g., I want to practice being someone who...)") },
-                    isError = titleError != null,
-                    supportingText = titleError?.let { msg -> { Text(msg, color = style.danger) } },
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                if (isRel || relationshipControlFlag) {
-                    CairnSunkenBox(borderColor = style.warn.copy(alpha = 0.6f)) {
-                        Text(
-                            text = if (relationshipControlFlag) {
-                                "Notice: this reads like trying to steer another person's reaction. Reframe it around your own communication, boundaries, or care."
-                            } else {
-                                "Keep relationship practices anchored in your own listening, honesty, and boundaries — never another person's response."
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = style.warn
-                        )
-                    }
-                }
-
-                Text("Primary meaning lens", style = MaterialTheme.typography.labelSmall, color = style.text2)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    BecomingEngine.MEANING_FOCUSES.forEach { (k, label) ->
                         CairnSelectChip(
-                            label = label,
-                            selected = focus == k,
-                            onClick = { focus = k },
-                            isEmberHighlight = true
+                            label = "Not sure",
+                            selected = selectedDomainKey == "exploring",
+                            onClick = {
+                                selectedDomainKey = "exploring"
+                                domainName = "Exploring Gently"
+                            }
                         )
                     }
-                }
-
-                OutlinedTextField(
-                    value = valuesWhy,
-                    onValueChange = { valuesWhy = it },
-                    label = { Text("Why this matters to you (optional)") },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = boundary,
-                    onValueChange = { boundary = it },
-                    label = { Text("What I will NOT sacrifice (optional)") },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                if (existing != null) {
                     OutlinedTextField(
-                        value = revNote,
-                        onValueChange = { revNote = it },
-                        label = { Text("Revision note") },
+                        value = domainName,
+                        onValueChange = { domainName = it },
+                        label = { Text("Life area label") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    CairnSecondaryButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Cancel") }
-                    CairnPrimaryButton(
-                        onClick = {
-                            val check = BecomingEngine.validatePathwayDraft(domainName, direction, valuesWhy, boundary)
-                            if (!check.ok) {
-                                titleError = check.error
-                            } else {
-                                onSave(selectedDomainKey, domainName, icon, focus, valuesWhy, direction, boundary, futureSelf, revNote)
-                            }
+                if (!guidedMode || guidedStep == 1) {
+                    Text("Optional starter phrasing", style = MaterialTheme.typography.labelSmall, color = style.text2)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        BecomingEngine.IDENTITY_TEMPLATE_STARTERS.forEach { starter ->
+                            CairnSelectChip(
+                                label = starter.trim(),
+                                selected = direction.startsWith(starter),
+                                onClick = {
+                                    direction = starter
+                                    if (titleError != null) titleError = null
+                                },
+                                isEmberHighlight = true
+                            )
+                        }
+                    }
+                    OutlinedTextField(
+                        value = direction,
+                        onValueChange = {
+                            direction = it
+                            if (titleError != null) titleError = null
                         },
-                        modifier = Modifier.weight(1f)
-                    ) { Text("Save") }
+                        label = { Text("Direction in your own words") },
+                        isError = titleError != null,
+                        supportingText = titleError?.let { msg -> { Text(msg, color = style.danger) } },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (isRel || relationshipControlFlag) {
+                        CairnSunkenBox(borderColor = style.warn.copy(alpha = 0.6f)) {
+                            Text(
+                                text = if (relationshipControlFlag) {
+                                    "Notice: this reads like trying to steer another person's reaction. Reframe it around your own communication, boundaries, or care."
+                                } else {
+                                    "Keep relationship practices anchored in your own listening, honesty, and boundaries — never another person's response."
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = style.warn
+                            )
+                        }
+                    }
+                }
+
+                if (!guidedMode || guidedStep == 2) {
+                    Text("Primary meaning lens (optional)", style = MaterialTheme.typography.labelSmall, color = style.text2)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        BecomingEngine.MEANING_FOCUSES.forEach { (k, label) ->
+                            CairnSelectChip(
+                                label = label,
+                                selected = focus == k,
+                                onClick = { focus = k },
+                                isEmberHighlight = true
+                            )
+                        }
+                    }
+                    OutlinedTextField(
+                        value = valuesWhy,
+                        onValueChange = { valuesWhy = it },
+                        label = { Text("Why this matters to you (optional)") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = boundary,
+                        onValueChange = { boundary = it },
+                        label = { Text("What I will NOT sacrifice (optional)") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
+                if (!guidedMode || guidedStep == 3) {
+                    if (guidedMode) {
+                        CairnSunkenBox {
+                            Text("Life area: ${domainName.ifBlank { "(choose a name)" }}", style = MaterialTheme.typography.labelMedium, color = style.text)
+                            Text("Direction: ${direction.ifBlank { "(add a short phrase)" }}", style = MaterialTheme.typography.bodySmall, color = style.text2)
+                            if (valuesWhy.isNotBlank()) Text("Why: $valuesWhy", style = MaterialTheme.typography.labelSmall, color = style.text2)
+                            if (boundary.isNotBlank()) Text("Boundary: $boundary", style = MaterialTheme.typography.labelSmall, color = style.emberText)
+                        }
+                    }
+                    if (existing != null) {
+                        OutlinedTextField(
+                            value = revNote,
+                            onValueChange = { revNote = it },
+                            label = { Text("Revision note") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+
+                if (guidedMode) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        if (guidedStep > 0) {
+                            CairnSecondaryButton(onClick = { guidedStep -= 1 }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Back") }
+                        } else {
+                            CairnSecondaryButton(onClick = onDismiss, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Cancel") }
+                        }
+                        if (guidedStep < 3) {
+                            CairnSecondaryButton(
+                                onClick = {
+                                    if (guidedStep == 1 && direction.isBlank()) {
+                                        direction = "I'm not sure yet — exploring gently"
+                                    }
+                                    guidedStep += 1
+                                },
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                            ) { Text("Skip") }
+                            CairnPrimaryButton(
+                                onClick = { guidedStep += 1 },
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                            ) { Text("Next") }
+                        } else {
+                            CairnPrimaryButton(
+                                onClick = {
+                                    val check = BecomingEngine.validatePathwayDraft(domainName, direction, valuesWhy, boundary)
+                                    if (!check.ok) {
+                                        titleError = check.error
+                                        guidedStep = if (domainName.trim().isEmpty()) 0 else 1
+                                    } else {
+                                        onSave(selectedDomainKey, domainName, icon, focus, valuesWhy, direction, boundary, futureSelf, revNote)
+                                    }
+                                },
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                            ) { Text("Save") }
+                        }
+                    }
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        CairnSecondaryButton(onClick = onDismiss, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Cancel") }
+                        CairnPrimaryButton(
+                            onClick = {
+                                val check = BecomingEngine.validatePathwayDraft(domainName, direction, valuesWhy, boundary)
+                                if (!check.ok) {
+                                    titleError = check.error
+                                } else {
+                                    onSave(selectedDomainKey, domainName, icon, focus, valuesWhy, direction, boundary, futureSelf, revNote)
+                                }
+                            },
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        ) { Text("Save") }
+                    }
                 }
             }
         }
@@ -2415,6 +2712,7 @@ private fun BecomingPracticeEditorDialog(
     var standardAction by remember { mutableStateOf(existing?.standardAction ?: "") }
     var stretchAction by remember { mutableStateOf(existing?.stretchAction ?: "") }
     var planBAction by remember { mutableStateOf(existing?.planBAction ?: "") }
+    var goodEnough by remember { mutableStateOf(existing?.goodEnoughDefinition ?: "") }
     var cueText by remember { mutableStateOf(existing?.cueText ?: "") }
     var weeklyTargetStr by remember { mutableStateOf((existing?.weeklyTargetCount ?: 3).toString()) }
     var durationStr by remember { mutableStateOf((existing?.durationMinutes ?: 10).toString()) }
@@ -2467,13 +2765,19 @@ private fun BecomingPracticeEditorDialog(
                 OutlinedTextField(
                     value = minimumAction,
                     onValueChange = { minimumAction = it },
-                    label = { Text("Minimum version (2–5m for low-energy days)") },
+                    label = { Text("Smaller fallback version (optional, any length)") },
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = standardAction,
                     onValueChange = { standardAction = it },
                     label = { Text("Standard version") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = goodEnough,
+                    onValueChange = { goodEnough = it },
+                    label = { Text("'Good enough' definition (optional)") },
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
@@ -2582,6 +2886,7 @@ private fun BecomingPracticeEditorDialog(
                                         standardAction = standardAction,
                                         stretchAction = stretchAction,
                                         planBAction = planBAction,
+                                        goodEnoughDefinition = goodEnough,
                                         cueText = cueText,
                                         weeklyTargetCount = targetW,
                                         frequencyLabel = "${targetW}x/week · flexible",
@@ -2690,6 +2995,433 @@ private fun BecomingFutureSelfDialog(
                     ) {
                         Text("Save Note", style = MaterialTheme.typography.labelSmall)
                     }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun BecomingMentalRehearsalDialog(
+    pathway: BecomingPathway,
+    onSaveScript: (BecomingRehearsalScript) -> Unit,
+    onLeave: () -> Unit
+) {
+    val style = LocalSanctuaryStyle.current
+    val initial = pathway.rehearsalScript ?: BecomingRehearsalScript(
+        situation = pathway.practices.firstOrNull { !it.isArchived }?.cueText.orEmpty(),
+        chosenResponse = pathway.practices.firstOrNull { !it.isArchived }?.standardAction.orEmpty(),
+        likelyDifficulty = pathway.practices.firstOrNull { !it.isArchived }?.woopObstacle.orEmpty(),
+        flexibleResponse = pathway.practices.firstOrNull { !it.isArchived }?.planBAction.orEmpty()
+    )
+    var editing by remember { mutableStateOf(initial.situation.isBlank() && initial.chosenResponse.isBlank()) }
+    var situation by remember { mutableStateOf(initial.situation) }
+    var realisticScene by remember { mutableStateOf(initial.realisticScene) }
+    var chosenResponse by remember { mutableStateOf(initial.chosenResponse) }
+    var likelyDifficulty by remember { mutableStateOf(initial.likelyDifficulty) }
+    var flexibleResponse by remember { mutableStateOf(initial.flexibleResponse) }
+    var takeaway by remember { mutableStateOf(initial.takeaway) }
+    var includeGrounding by remember { mutableStateOf(initial.includeGrounding) }
+    var durationMinutes by remember { mutableIntStateOf(initial.durationMinutes.coerceIn(1, 15)) }
+    var scriptError by remember { mutableStateOf<String?>(null) }
+
+    var running by remember { mutableStateOf(false) }
+    var paused by remember { mutableStateOf(false) }
+    var stepIndex by remember { mutableIntStateOf(0) }
+    var remainingSeconds by remember { mutableIntStateOf(durationMinutes * 60) }
+
+    val draftScript = remember(situation, realisticScene, chosenResponse, likelyDifficulty, flexibleResponse, takeaway, includeGrounding, durationMinutes) {
+        BecomingRehearsalScript(
+            situation = situation,
+            realisticScene = realisticScene,
+            chosenResponse = chosenResponse,
+            likelyDifficulty = likelyDifficulty,
+            flexibleResponse = flexibleResponse,
+            takeaway = takeaway,
+            includeGrounding = includeGrounding,
+            durationMinutes = durationMinutes
+        )
+    }
+    val steps = remember(draftScript, includeGrounding) {
+        BecomingEngine.buildRehearsalSteps(draftScript, includeGrounding)
+    }
+    val safeStepIdx = stepIndex.coerceIn(0, (steps.size - 1).coerceAtLeast(0))
+
+    LaunchedEffect(running, paused, durationMinutes) {
+        if (!running || paused) return@LaunchedEffect
+        while (running && !paused && remainingSeconds > 0) {
+            delay(1_000L)
+            remainingSeconds -= 1
+        }
+        if (remainingSeconds <= 0) {
+            running = false
+            paused = false
+        }
+    }
+
+    Dialog(onDismissRequest = onLeave) {
+        Surface(
+            shape = RoundedCornerShape(style.cardCorner),
+            color = style.surface,
+            border = BorderStroke(1.dp, style.lineStrong),
+            tonalElevation = 0.dp
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .imePadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Optional Mental Rehearsal",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text,
+                        modifier = Modifier.weight(1f).semantics { heading() }
+                    )
+                    CairnSecondaryButton(
+                        onClick = onLeave,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) { Text("Leave", style = MaterialTheme.typography.labelSmall) }
+                }
+                Text(
+                    text = "Readable text-only walk-through. No breathing exercise required, no audio recorded, leave anytime.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = style.text2
+                )
+
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(1, 3, 5, 10).forEach { mins ->
+                        CairnSelectChip(
+                            label = "${mins}m",
+                            selected = durationMinutes == mins,
+                            onClick = {
+                                durationMinutes = mins
+                                if (!running) remainingSeconds = mins * 60
+                            },
+                            isEmberHighlight = true
+                        )
+                    }
+                    CairnSelectChip(
+                        label = if (includeGrounding) "Grounding step: On" else "Skip breathing / grounding",
+                        selected = includeGrounding,
+                        onClick = {
+                            includeGrounding = !includeGrounding
+                            stepIndex = 0
+                        }
+                    )
+                }
+
+                if (editing) {
+                    OutlinedTextField(
+                        value = situation,
+                        onValueChange = { situation = it; scriptError = null },
+                        label = { Text("Real situation") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = realisticScene,
+                        onValueChange = { realisticScene = it; scriptError = null },
+                        label = { Text("Realistic version of the moment (optional)") },
+                        minLines = 2,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = chosenResponse,
+                        onValueChange = { chosenResponse = it; scriptError = null },
+                        label = { Text("Chosen response") },
+                        minLines = 2,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = likelyDifficulty,
+                        onValueChange = { likelyDifficulty = it; scriptError = null },
+                        label = { Text("Likely difficulty or snag (optional)") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = flexibleResponse,
+                        onValueChange = { flexibleResponse = it; scriptError = null },
+                        label = { Text("Flexible Plan B response (optional)") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = takeaway,
+                        onValueChange = { takeaway = it; scriptError = null },
+                        label = { Text("Short closing takeaway (optional)") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    scriptError?.let { err ->
+                        Text(err, style = MaterialTheme.typography.labelSmall, color = style.danger)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        CairnSecondaryButton(
+                            onClick = { editing = false },
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        ) { Text("Walk through") }
+                        CairnPrimaryButton(
+                            onClick = {
+                                val check = BecomingEngine.validateRehearsalScript(draftScript)
+                                if (!check.ok) {
+                                    scriptError = check.error
+                                } else {
+                                    onSaveScript(draftScript)
+                                    editing = false
+                                }
+                            },
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        ) { Text("Save Script") }
+                    }
+                } else {
+                    val step = steps[safeStepIdx]
+                    val mm = remainingSeconds / 60
+                    val ss = remainingSeconds % 60
+                    CairnSunkenBox(borderColor = style.lineStrong) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Step ${safeStepIdx + 1}/${steps.size} · ${step.title}",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = style.emberText,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                text = "${mm}:${ss.toString().padStart(2, '0')}",
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                                color = style.text2
+                            )
+                        }
+                        Text(step.prompt, style = MaterialTheme.typography.labelSmall, color = style.text2)
+                        Text(step.textContent, style = MaterialTheme.typography.bodyMedium, color = style.text)
+                    }
+
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (!running) {
+                            CairnPrimaryButton(
+                                onClick = {
+                                    remainingSeconds = durationMinutes * 60
+                                    running = true
+                                    paused = false
+                                },
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) { Text("Start", style = MaterialTheme.typography.labelSmall) }
+                        } else {
+                            CairnPrimaryButton(
+                                onClick = { paused = !paused },
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) { Text(if (paused) "Resume" else "Pause", style = MaterialTheme.typography.labelSmall) }
+                            CairnSecondaryButton(
+                                onClick = {
+                                    running = false
+                                    paused = false
+                                    remainingSeconds = durationMinutes * 60
+                                },
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) { Text("Stop", style = MaterialTheme.typography.labelSmall) }
+                        }
+                        if (safeStepIdx < steps.lastIndex) {
+                            CairnSecondaryButton(
+                                onClick = { stepIndex = safeStepIdx + 1 },
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) { Text(if (step.isOptional) "Skip step" else "Next step", style = MaterialTheme.typography.labelSmall) }
+                        } else {
+                            CairnSecondaryButton(
+                                onClick = {
+                                    onSaveScript(draftScript)
+                                    onLeave()
+                                },
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) { Text("Finish & Save", style = MaterialTheme.typography.labelSmall) }
+                        }
+                        if (safeStepIdx > 0) {
+                            CairnSecondaryButton(
+                                onClick = { stepIndex = safeStepIdx - 1 },
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) { Text("Previous", style = MaterialTheme.typography.labelSmall) }
+                        }
+                        CairnSecondaryButton(
+                            onClick = { editing = true; running = false; paused = false },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) { Text("Edit script", style = MaterialTheme.typography.labelSmall) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun BecomingPatternPauseDialog(
+    pathway: BecomingPathway?,
+    appState: AppState,
+    viewModel: SanctuaryViewModel,
+    onOpenBecoming: () -> Unit,
+    onOpenReflect: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val style = LocalSanctuaryStyle.current
+    var selectedFeeling by remember { mutableStateOf<String?>(null) }
+    var customFeeling by remember { mutableStateOf("") }
+    var showTrustedNote by remember { mutableStateOf(false) }
+
+    val linkedGuide = remember(appState.fieldbookGuides, pathway?.id) {
+        if (pathway != null) FieldbookEngine.findGuidesForPathway(appState, pathway.id).firstOrNull()
+        else appState.fieldbookGuides.orEmpty().firstOrNull()
+    }
+    val smallPractice = pathway?.practices?.firstOrNull { !it.isArchived }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(style.cardCorner),
+            color = style.surface,
+            border = BorderStroke(1.dp, style.lineStrong),
+            tonalElevation = 0.dp
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .imePadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Pause and choose",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text,
+                        modifier = Modifier.weight(1f).semantics { heading() }
+                    )
+                    CairnSecondaryButton(
+                        onClick = onDismiss,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) { Text("Leave", style = MaterialTheme.typography.labelSmall) }
+                }
+
+                Text(
+                    text = "Optional feeling label (skip freely — no breathwork required)",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = style.text2
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    BecomingEngine.PATTERN_PAUSE_FEELING_LABELS.forEach { lbl ->
+                        CairnSelectChip(
+                            label = lbl,
+                            selected = selectedFeeling == lbl,
+                            onClick = { selectedFeeling = if (selectedFeeling == lbl) null else lbl },
+                            isEmberHighlight = true
+                        )
+                    }
+                    CairnSelectChip(
+                        label = "Other",
+                        selected = selectedFeeling == "Other",
+                        onClick = { selectedFeeling = if (selectedFeeling == "Other") null else "Other" }
+                    )
+                }
+                if (selectedFeeling == "Other") {
+                    OutlinedTextField(
+                        value = customFeeling,
+                        onValueChange = { customFeeling = it },
+                        label = { Text("Your own word (optional)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
+                Text(
+                    text = "What would help in the next few minutes?",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = style.text
+                )
+
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (pathway != null && smallPractice != null) {
+                        CairnPrimaryButton(
+                            onClick = {
+                                val feelingNote = when (selectedFeeling) {
+                                    "Other" -> customFeeling.trim()
+                                    null, "Not sure" -> ""
+                                    else -> selectedFeeling.orEmpty()
+                                }
+                                viewModel.recordBecomingPracticeAction(
+                                    pathwayId = pathway.id,
+                                    practiceId = smallPractice.id,
+                                    actionType = "adapted",
+                                    sizeUsed = "minimum",
+                                    note = feelingNote
+                                )
+                                onDismiss()
+                            },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        ) { Text("Try a small action: ${smallPractice.title}", style = MaterialTheme.typography.labelSmall) }
+                    } else {
+                        CairnSecondaryButton(
+                            onClick = {
+                                onDismiss()
+                                onOpenBecoming()
+                            },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        ) { Text("Open Becoming Studio", style = MaterialTheme.typography.labelSmall) }
+                    }
+
+                    if (linkedGuide != null) {
+                        CairnSecondaryButton(
+                            onClick = {
+                                viewModel.openFieldbook(linkedGuide.id)
+                                onDismiss()
+                            },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        ) { Text("Open linked guide: ${linkedGuide.title}", style = MaterialTheme.typography.labelSmall) }
+                    }
+
+                    CairnSecondaryButton(
+                        onClick = {
+                            onDismiss()
+                            onOpenReflect()
+                        },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    ) { Text("Write a private reflection", style = MaterialTheme.typography.labelSmall) }
+
+                    CairnSecondaryButton(
+                        onClick = { showTrustedNote = !showTrustedNote },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    ) { Text("Reach out to someone I trust", style = MaterialTheme.typography.labelSmall) }
+
+                    if (showTrustedNote) {
+                        CairnSunkenBox(borderColor = style.lineStrong) {
+                            Text(
+                                text = "Sending a short message to a friend, family member, or professional you trust can take pressure off. If you are in immediate danger, contact your local emergency services.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = style.text2
+                            )
+                        }
+                    }
+
+                    CairnSecondaryButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    ) { Text("Leave for now", style = MaterialTheme.typography.labelSmall) }
                 }
             }
         }

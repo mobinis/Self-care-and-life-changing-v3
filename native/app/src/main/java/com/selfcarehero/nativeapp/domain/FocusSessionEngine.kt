@@ -203,7 +203,7 @@ object TimeBlockTimerEngine {
             return monotonicElapsedDeltaSeconds.coerceIn(0, 12 * 3600)
         }
         if (session.phaseStartedAtEpochMs <= 0L) return 0
-        return ((nowEpochMs - session.phaseStartedAtEpochMs) / 1000L).toInt().coerceIn(0, 12 * 3600)
+        return ((nowEpochMs - session.phaseStartedAtEpochMs) / 1000L).coerceIn(0L, 12L * 3600L).toInt()
     }
 
     fun commitActivePhaseDelta(

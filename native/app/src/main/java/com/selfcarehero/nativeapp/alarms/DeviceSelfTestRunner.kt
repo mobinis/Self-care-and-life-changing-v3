@@ -336,6 +336,9 @@ class DeviceSelfTestRunner(
 
     private fun deleteTestDatabaseCleanly(testDb: AppDatabase, dbName: String) {
         runCatching { testDb.close() }
+        if (!dbName.startsWith("__selftest_") || dbName == "selfcare_hero_sanctuary.db") {
+            return
+        }
         runCatching { appContext.deleteDatabase(dbName) }
         runCatching {
             val dbFile = appContext.getDatabasePath(dbName)

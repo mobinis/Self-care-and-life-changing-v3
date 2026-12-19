@@ -104,8 +104,8 @@ import com.selfcarehero.nativeapp.ui.theme.CairnStatusWarn
 import com.selfcarehero.nativeapp.ui.theme.InkEmberDarkWarn
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import kotlinx.coroutines.delay
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonPrimitive
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -149,7 +149,7 @@ fun CalisthenicsWorkoutHubSection(
             "Sun" to "mobility"
         )
     }
-    val savedSplitStr = appState.userSettings?.get("workoutSplit")?.jsonPrimitive?.contentOrNull
+    val savedSplitStr = (appState.userSettings?.get("workoutSplit") as? JsonPrimitive)?.contentOrNull
     val weeklySplit = remember(savedSplitStr) {
         val parsed = savedSplitStr
             ?.split(",")

@@ -103,6 +103,7 @@ import com.selfcarehero.nativeapp.ui.components.CairnSwitch
 import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
+import com.selfcarehero.nativeapp.ui.screens.studio.StudioCanvasV3Screen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -115,14 +116,17 @@ import kotlin.math.roundToInt
 fun PluginVisualEditorScreen(
     viewModel: SanctuaryViewModel,
     onOpenManager: () -> Unit,
+    onOpenAiHub: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var showLegacyV1Editor by rememberSaveable { mutableStateOf(false) }
     if (!showLegacyV1Editor) {
-        PluginWorkspaceV2StudioScreen(
+        StudioCanvasV3Screen(
             viewModel = viewModel,
-            onOpenHub = onOpenManager,
-            onSwitchToLegacyEditor = { showLegacyV1Editor = true }
+            onOpenManager = onOpenManager,
+            onOpenAiHub = onOpenAiHub,
+            onSwitchToLegacy = { showLegacyV1Editor = true },
+            modifier = modifier
         )
         return
     }

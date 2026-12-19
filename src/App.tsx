@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Activity,
   BarChart3,
   Bell,
+  BookOpen,
   Bot,
   CalendarCheck,
   ChevronLeft,
@@ -14,6 +15,7 @@ import {
   MoreHorizontal,
   Plus,
   Puzzle,
+  Search,
   Settings,
   Shield,
   Sprout,
@@ -22,6 +24,7 @@ import {
   X,
 } from 'lucide-react';
 import { CairnLogoMark } from './components/BrandMark';
+import { CommandPaletteModal } from './components/CommandPalette';
 import {
   BackupHubModal,
   BreathPacerModal,
@@ -112,10 +115,25 @@ const SanctuaryShell: React.FC = () => {
   const [rewardOpen, setRewardOpen] = useState(false);
   const [feedOpen, setFeedOpen] = useState(false);
   const [toolkitOpen, setToolkitOpen] = useState(false);
-  const [toolkitTab, setToolkitTab] = useState<ToolkitTabId>('dump');
+  const [toolkitTab, setToolkitTab] = useState<ToolkitTabId>('playbook');
+  const [toolkitPlaybookId, setToolkitPlaybookId] = useState<string | undefined>(undefined);
+  const [paletteOpen, setPaletteOpen] = useState(false);
 
-  const openToolkit = (nextTab: ToolkitTabId = 'dump') => {
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPaletteOpen((open) => !open);
+        setMoreOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const openToolkit = (nextTab: ToolkitTabId = 'playbook', playbookId?: string) => {
     setToolkitTab(nextTab);
+    setToolkitPlaybookId(playbookId);
     setToolkitOpen(true);
     setMoreOpen(false);
   };
@@ -210,12 +228,14 @@ const SanctuaryShell: React.FC = () => {
           <div className="relative flex shrink-0 items-center gap-1.5">
             <button
               type="button"
-              onClick={() => setRewardOpen(true)}
-              aria-label="Open Reward Store and Coins"
-              className="flex h-9 items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2.5 font-mono-num text-xs font-semibold text-[var(--ember-text)] hover:border-[var(--ember)]"
+              onClick={() => setPaletteOpen(true)}
+              aria-label="Search and Command Palette"
+              title="Search & quick actions (⌘K)"
+              className="flex h-9 items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2.5 text-xs font-medium text-[var(--text-2)] transition-colors hover:border-[var(--ember)] hover:text-[var(--text)]"
             >
-              <Coins className="h-3.5 w-3.5" />
-              {state.coins}
+              <Search className="h-3.5 w-3.5 text-[var(--ember-text)]" />
+              <span className="hidden sm:inline">Search</span>
+              <span className="hidden lg:inline font-mono-num text-[10px] text-[var(--text-3)]">⌘K</span>
             </button>
 
             <button
@@ -296,10 +316,25 @@ const SanctuaryShell: React.FC = () => {
                     onClick: () => navigateTo('reminders'),
                   },
                   {
+                    icon: BookOpen,
+                    title: 'Real-Life Playbook',
+                    sub: 'Scripts, calm checklists & practical skills',
+                    onClick: () => openToolkit('playbook'),
+                  },
+                  {
                     icon: Compass,
                     title: 'Life Toolkit',
                     sub: 'Brain dump, 2×2 sort, resets & decisions',
                     onClick: () => openToolkit('dump'),
+                  },
+                  {
+                    icon: Coins,
+                    title: `Reward Store (${state.coins} coins)`,
+                    sub: 'Trade coins for calm rests & treats',
+                    onClick: () => {
+                      setMoreOpen(false);
+                      setRewardOpen(true);
+                    },
                   },
                   {
                     icon: Activity,
@@ -511,8 +546,19 @@ const SanctuaryShell: React.FC = () => {
       <RealLifeToolkitModal
         open={toolkitOpen}
         initialTab={toolkitTab}
+        initialPlaybookId={toolkitPlaybookId}
         onClose={() => setToolkitOpen(false)}
         onJumpToTimeline={() => navigateTo('timeblocking', undefined, 'today')}
+      />
+      <CommandPaletteModal
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        onNavigate={(r, h, m) => navigateTo(r, h, m)}
+        onOpenToolkit={openToolkit}
+        onOpenBreathPacer={() => setBreathOpen(true)}
+        onOpenBackupHub={() => setBackupOpen(true)}
+        onOpenRewardStore={() => setRewardOpen(true)}
+        onOpenQuickCapture={() => setSpeedDialOpen(true)}
       />
     </div>
   );

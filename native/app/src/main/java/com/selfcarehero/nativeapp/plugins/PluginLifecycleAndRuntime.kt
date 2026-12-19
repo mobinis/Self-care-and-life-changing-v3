@@ -3,13 +3,14 @@ package com.selfcarehero.nativeapp.plugins
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 import java.text.Normalizer
 import java.time.Instant
@@ -1049,11 +1050,20 @@ object PluginTestRunner {
             ?: "checkins"
         val defaultDeleteNode = doc.nodes.firstOrNull { it.type == PluginNodeType.DELETE_RECORD.id }
 
+        fun JsonElement?.asObj(): JsonObject? = this as? JsonObject
+        fun JsonElement?.asArr(): JsonArray? = this as? JsonArray
+        fun JsonElement?.asPrim(): JsonPrimitive? = this as? JsonPrimitive
+        fun JsonElement?.asStr(): String? = (this as? JsonPrimitive)?.contentOrNull
+        fun JsonElement?.asInt(): Int? = (this as? JsonPrimitive)?.intOrNull
+        fun JsonElement?.asBool(): Boolean? = (this as? JsonPrimitive)?.booleanOrNull
+        fun parseClockMs(rawIso: String?, fallbackMs: Long = 1_765_000_000_000L): Long =
+            rawIso?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() } ?: fallbackMs
+
         fun decodeFixtureJson(path: String): JsonObject? {
             val bytes = packageEntries[path] ?: return null
             val text = PluginCryptoAndPath.decodeUtf8Strict(bytes) ?: return null
             if (PluginJsonStrictScanner.findDuplicateKey(text) != null) return null
-            return runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull()
+            return runCatching { Json.parseToJsonElement(text) as? JsonObject }.getOrNull()
         }
 
         // 1. tests/valid-submit.json
@@ -1061,33 +1071,33 @@ object PluginTestRunner {
         if (validObj == null) {
             results += PluginFixtureStepResult("tests/valid-submit.json", "parse", false, "Missing or invalid JSON")
         } else {
-            val clockIso = validObj["deterministicClockUtc"]?.jsonPrimitive?.content ?: "2026-12-06T22:30:00Z"
-            val clockMs = Instant.parse(clockIso).toEpochMilli()
+            val clockIso = validObj["deterministicClockUtc"].asStr() ?: "2026-12-06T22:30:00Z"
+            val clockMs = parseClockMs(clockIso)
             var state = PluginInstanceState(
                 pluginId = manifest.pluginId,
                 installationId = "inst_test_valid",
                 activeRouteId = doc.routes.firstOrNull()?.routeId ?: "main"
             )
-            val steps = validObj["steps"]?.jsonArray.orEmpty()
+            val steps = validObj["steps"].asArr().orEmpty()
             for (stepEl in steps) {
-                val step = stepEl.jsonObject
-                val stepId = step["stepId"]?.jsonPrimitive?.content.orEmpty()
-                val input = step["input"]?.jsonObject ?: buildJsonObject {}
-                val exp = step["expectedOutcome"]?.jsonObject ?: buildJsonObject {}
-                val targetNodeId = step["nodeId"]?.jsonPrimitive?.content
+                val step = stepEl.asObj() ?: continue
+                val stepId = step["stepId"].asStr().orEmpty()
+                val input = step["input"].asObj() ?: buildJsonObject {}
+                val exp = step["expectedOutcome"].asObj() ?: buildJsonObject {}
+                val targetNodeId = step["nodeId"].asStr()
                     ?: defaultFormNode?.nodeId
                     ?: "form_checkin"
                 val stepNode = doc.nodes.firstOrNull { it.nodeId == targetNodeId }
-                val stepCol = step["collection"]?.jsonPrimitive?.content
+                val stepCol = step["collection"].asStr()
                     ?: stepNode?.recordCollection
                     ?: defaultCollection
                 val formMap = linkedMapOf<String, String>()
                 input.forEach { (k, v) ->
                     if (k != "correlationId") {
-                        formMap[k] = v.jsonPrimitive.content
+                        v.asStr()?.let { formMap[k] = it }
                     }
                 }
-                val corrId = input["correlationId"]?.jsonPrimitive?.content ?: "corr_$stepId"
+                val corrId = input["correlationId"].asStr() ?: "corr_$stepId"
                 val res = PluginInterpreter.executeAction(
                     manifest = manifest,
                     document = doc,
@@ -1109,14 +1119,14 @@ object PluginTestRunner {
                 state = res.nextState
                 val afterCount = state.records[stepCol]?.size ?: 0
                 val delta = afterCount - beforeCount
-                val expStatus = exp["status"]?.jsonPrimitive?.content ?: "saved"
+                val expStatus = exp["status"].asStr() ?: "saved"
                 val mappedStatus = when (res.status) {
                     "applied" -> if (stepNode?.type == PluginNodeType.NAVIGATE_ROUTE.id) "navigated" else "saved"
                     "duplicate" -> "duplicateIgnored"
                     else -> res.status
                 }
-                val expDelta = exp["recordsCreated"]?.jsonPrimitive?.intOrNull ?: delta
-                val expTotal = exp["totalPluginRecords"]?.jsonPrimitive?.intOrNull ?: afterCount
+                val expDelta = exp["recordsCreated"].asInt() ?: delta
+                val expTotal = exp["totalPluginRecords"].asInt() ?: afterCount
                 val ok = mappedStatus == expStatus && delta == expDelta && afterCount == expTotal
                 results += PluginFixtureStepResult(
                     "tests/valid-submit.json",
@@ -1132,19 +1142,19 @@ object PluginTestRunner {
         if (invalidObj == null) {
             results += PluginFixtureStepResult("tests/invalid-submit.json", "parse", false, "Missing or invalid JSON")
         } else {
-            val clockIso = invalidObj["deterministicClockUtc"]?.jsonPrimitive?.content ?: "2026-12-06T22:30:00Z"
-            val clockMs = Instant.parse(clockIso).toEpochMilli()
-            val cases = invalidObj["cases"]?.jsonArray.orEmpty()
+            val clockIso = invalidObj["deterministicClockUtc"].asStr() ?: "2026-12-06T22:30:00Z"
+            val clockMs = parseClockMs(clockIso)
+            val cases = invalidObj["cases"].asArr().orEmpty()
             for (cEl in cases) {
-                val c = cEl.jsonObject
-                val caseId = c["caseId"]?.jsonPrimitive?.content.orEmpty()
-                val mut = c["syntheticPackageMutation"]?.jsonObject
+                val c = cEl.asObj() ?: continue
+                val caseId = c["caseId"].asStr().orEmpty()
+                val mut = c["syntheticPackageMutation"].asObj()
                 if (mut != null) {
                     val badNode = PluginNodeDef(
                         nodeId = "bad_mut",
-                        type = mut["screenNodeType"]?.jsonPrimitive?.content ?: "unknown",
+                        type = mut["screenNodeType"].asStr() ?: "unknown",
                         title = "Bad Node",
-                        capabilityRequired = mut["requestedCapability"]?.jsonPrimitive?.content
+                        capabilityRequired = mut["requestedCapability"].asStr()
                     )
                     val badManifest = manifest.copy(
                         entryDocument = "document.json",
@@ -1170,22 +1180,22 @@ object PluginTestRunner {
                         "valid=${badRep.valid}, issues=${badRep.issues.map { it.code }}"
                     )
                 } else {
-                    val input = c["input"]?.jsonObject ?: buildJsonObject {}
-                    val targetNodeId = c["nodeId"]?.jsonPrimitive?.content
+                    val input = c["input"].asObj() ?: buildJsonObject {}
+                    val targetNodeId = c["nodeId"].asStr()
                         ?: defaultFormNode?.nodeId
                         ?: "form_checkin"
-                    val targetCol = c["collection"]?.jsonPrimitive?.content
+                    val targetCol = c["collection"].asStr()
                         ?: doc.nodes.firstOrNull { it.nodeId == targetNodeId }?.recordCollection
                         ?: defaultCollection
                     val formMap = linkedMapOf<String, String>()
                     input.forEach { (k, v) ->
                         if (k == "noteLengthChars") {
-                            v.jsonPrimitive.intOrNull?.let { formMap["note"] = "a".repeat(it) }
+                            v.asInt()?.let { formMap["note"] = "a".repeat(it.coerceIn(0, 100_000)) }
                         } else if (k != "correlationId") {
-                            formMap[k] = v.jsonPrimitive.content
+                            v.asStr()?.let { formMap[k] = it }
                         }
                     }
-                    val corrId = input["correlationId"]?.jsonPrimitive?.content ?: "corr_bad_$caseId"
+                    val corrId = input["correlationId"].asStr() ?: "corr_bad_$caseId"
                     val baseState = PluginInstanceState(manifest.pluginId, "inst_test_invalid")
                     val res = PluginInterpreter.executeAction(
                         manifest = manifest,
@@ -1236,52 +1246,50 @@ object PluginTestRunner {
                 hostProfile = hostProfile,
                 nowEpochMs = 1_765_000_000_000L
             )
-            val initStorage = offlineObj["initialPluginStorage"]?.jsonObject
-            val singleSeed = offlineObj["seededRecord"]?.jsonObject
-            val seedCollection = initStorage?.get("collection")?.jsonPrimitive?.content
-                ?: offlineObj["collection"]?.jsonPrimitive?.content
+            val initStorage = offlineObj["initialPluginStorage"].asObj()
+            val singleSeed = offlineObj["seededRecord"].asObj()
+            val seedCollection = initStorage?.get("collection").asStr()
+                ?: offlineObj["collection"].asStr()
                 ?: defaultCollection
             val seededRecords = if (initStorage != null) {
-                initStorage["records"]?.jsonArray.orEmpty().map { el ->
-                    val r = el.jsonObject
+                initStorage["records"].asArr().orEmpty().mapNotNull { el ->
+                    val r = el.asObj() ?: return@mapNotNull null
                     val knownKeys = setOf("id", "pluginId", "schemaVersion", "createdAtUtc", "updatedAtUtc", "correlationId", "summary")
                     val fieldsMap = linkedMapOf<String, String>()
                     r.forEach { (k, v) ->
-                        if (k !in knownKeys && v is kotlinx.serialization.json.JsonPrimitive) {
-                            fieldsMap[k] = v.content
+                        if (k !in knownKeys) {
+                            v.asPrim()?.contentOrNull?.let { fieldsMap[k] = it }
                         }
                     }
                     PluginRecordItem(
-                        id = r["id"]?.jsonPrimitive?.content ?: "rec-1",
-                        pluginId = r["pluginId"]?.jsonPrimitive?.content ?: manifest.pluginId,
-                        schemaVersion = r["schemaVersion"]?.jsonPrimitive?.intOrNull ?: 1,
+                        id = r["id"].asStr() ?: "rec-1",
+                        pluginId = r["pluginId"].asStr() ?: manifest.pluginId,
+                        schemaVersion = r["schemaVersion"].asInt() ?: 1,
                         fields = fieldsMap,
-                        summary = r["summary"]?.jsonPrimitive?.content
+                        summary = r["summary"].asStr()
                             ?: fieldsMap.entries.joinToString(": ") { it.value }.ifBlank { "Seeded record" },
-                        createdAt = r["createdAtUtc"]?.jsonPrimitive?.content ?: "2026-12-06T22:30:00Z",
-                        updatedAt = r["updatedAtUtc"]?.jsonPrimitive?.content ?: "2026-12-06T22:30:00Z",
-                        idempotencyKey = r["correlationId"]?.jsonPrimitive?.content ?: "corr_seed",
+                        createdAt = r["createdAtUtc"].asStr() ?: "2026-12-06T22:30:00Z",
+                        updatedAt = r["updatedAtUtc"].asStr() ?: "2026-12-06T22:30:00Z",
+                        idempotencyKey = r["correlationId"].asStr() ?: "corr_seed",
                         wikiLinks = PluginWikiLinkEngine.extractTargetTitles(fieldsMap.values.joinToString(" "))
                     )
                 }
             } else if (singleSeed != null) {
                 val fieldsMap = linkedMapOf<String, String>()
-                singleSeed["fields"]?.jsonObject?.forEach { (k, v) ->
-                    if (v is kotlinx.serialization.json.JsonPrimitive) {
-                        fieldsMap[k] = v.content
-                    }
+                singleSeed["fields"].asObj()?.forEach { (k, v) ->
+                    v.asPrim()?.contentOrNull?.let { fieldsMap[k] = it }
                 }
                 listOf(
                     PluginRecordItem(
-                        id = singleSeed["id"]?.jsonPrimitive?.content ?: "rec-seed-1",
+                        id = singleSeed["id"].asStr() ?: "rec-seed-1",
                         pluginId = manifest.pluginId,
                         schemaVersion = 1,
                         fields = fieldsMap,
-                        summary = singleSeed["summary"]?.jsonPrimitive?.content
+                        summary = singleSeed["summary"].asStr()
                             ?: fieldsMap.entries.joinToString(": ") { it.value }.ifBlank { "Seeded record" },
                         createdAt = "2026-12-07T08:00:00Z",
                         updatedAt = "2026-12-07T08:00:00Z",
-                        idempotencyKey = singleSeed["correlationId"]?.jsonPrimitive?.content ?: "corr_seed",
+                        idempotencyKey = singleSeed["correlationId"].asStr() ?: "corr_seed",
                         wikiLinks = PluginWikiLinkEngine.extractTargetTitles(fieldsMap.values.joinToString(" "))
                     )
                 )
@@ -1309,13 +1317,13 @@ object PluginTestRunner {
             var liveState = reopenedRec?.let { store2.loadInstanceState(manifest.pluginId, it.installationId) }
                 ?: PluginInstanceState(manifest.pluginId, instId)
 
-            val steps = offlineObj["steps"]?.jsonArray.orEmpty()
+            val steps = offlineObj["steps"].asArr().orEmpty()
             if (steps.isNotEmpty()) {
                 for (stepEl in steps) {
-                    val step = stepEl.jsonObject
-                    val stepId = step["stepId"]?.jsonPrimitive?.content.orEmpty()
-                    val action = step["action"]?.jsonPrimitive?.content
-                    val cmd = step["command"]?.jsonPrimitive?.content
+                    val step = stepEl.asObj() ?: continue
+                    val stepId = step["stepId"].asStr().orEmpty()
+                    val action = step["action"].asStr()
+                    val cmd = step["command"].asStr()
                     if (action == "reopenHostScreenOffline") {
                         val render = if (reopenedBundle != null && reopenedRec != null) {
                             PluginInterpreter.render(reopenedBundle.manifest, reopenedBundle.document, liveState, reopenedRec.approvedCapabilities.toSet(), hostProfile)
@@ -1324,13 +1332,13 @@ object PluginTestRunner {
                         val ok = render?.ok == true && cnt == seededRecords.size
                         results += PluginFixtureStepResult("tests/offline-reopen.json", stepId, ok, "reopenCount=$cnt")
                     } else if (cmd == "command.deleteCheckin" || cmd == "command.deleteRecord") {
-                        val input = step["input"]?.jsonObject ?: buildJsonObject {}
-                        val exp = step["expectedOutcome"]?.jsonObject ?: buildJsonObject {}
-                        val targetNs = input["targetNamespace"]?.jsonPrimitive?.content
-                        val targetId = input["recordId"]?.jsonPrimitive?.content
-                        val confirmed = input["userConfirmed"]?.jsonPrimitive?.booleanOrNull ?: false
-                        val corrId = input["correlationId"]?.jsonPrimitive?.content ?: "corr_del"
-                        val delNodeId = step["nodeId"]?.jsonPrimitive?.content ?: defaultDeleteNode?.nodeId ?: "delete_checkin"
+                        val input = step["input"].asObj() ?: buildJsonObject {}
+                        val exp = step["expectedOutcome"].asObj() ?: buildJsonObject {}
+                        val targetNs = input["targetNamespace"].asStr()
+                        val targetId = input["recordId"].asStr()
+                        val confirmed = input["userConfirmed"].asBool() ?: false
+                        val corrId = input["correlationId"].asStr() ?: "corr_del"
+                        val delNodeId = step["nodeId"].asStr() ?: defaultDeleteNode?.nodeId ?: "delete_checkin"
                         val delRes = if (targetNs != null && targetNs != manifest.pluginId) {
                             PluginExecutionResult("rejected", "CROSS_NAMESPACE_DENIED: Cannot mutate '$targetNs'.", liveState)
                         } else {
@@ -1356,8 +1364,8 @@ object PluginTestRunner {
                         }
                         liveState = delRes.nextState
                         val remaining = liveState.records[seedCollection]?.size ?: 0
-                        val expStatus = exp["status"]?.jsonPrimitive?.content
-                            ?: exp["statusIfHostImplementsConfirmedPluginDelete"]?.jsonPrimitive?.content
+                        val expStatus = exp["status"].asStr()
+                            ?: exp["statusIfHostImplementsConfirmedPluginDelete"].asStr()
                         val mapped = if (delRes.status == "applied") "deleted" else delRes.status
                         val ok = mapped == expStatus
                         results += PluginFixtureStepResult(
@@ -1380,7 +1388,7 @@ object PluginTestRunner {
                     "reopenCount=$reopenCount"
                 )
                 val targetId = seededRecords.firstOrNull()?.id
-                val delNodeId = offlineObj["deleteNodeId"]?.jsonPrimitive?.content ?: defaultDeleteNode?.nodeId
+                val delNodeId = offlineObj["deleteNodeId"].asStr() ?: defaultDeleteNode?.nodeId
                 if (targetId != null && delNodeId != null) {
                     val unconfirmed = PluginInterpreter.executeAction(
                         manifest = manifest,
@@ -1443,23 +1451,23 @@ object PluginTestRunner {
         if (expectedObj == null) {
             results += PluginFixtureStepResult("tests/expected-results.json", "parse", false, "Missing or invalid JSON")
         } else {
-            val inv = expectedObj["globalInvariants"]?.jsonObject
-            val matrixCount = expectedObj["proofMatrix"]?.jsonArray?.size ?: 0
-            val fixtureTier = expectedObj["tier"]?.jsonPrimitive?.intOrNull ?: manifest.tier
-            val requiresDisclaimer = inv?.get("nonClinicalDisclaimerRequired")?.jsonPrimitive?.booleanOrNull ?: false
+            val inv = expectedObj["globalInvariants"].asObj()
+            val matrixCount = expectedObj["proofMatrix"].asArr()?.size ?: 0
+            val fixtureTier = expectedObj["tier"].asInt() ?: manifest.tier
+            val requiresDisclaimer = inv?.get("nonClinicalDisclaimerRequired").asBool() ?: false
             val disclaimerOk = !requiresDisclaimer || doc.nodes.any {
                 val combined = "${it.title} ${it.body}"
                 combined.contains("non-clinical", ignoreCase = true) ||
                     combined.contains("does not diagnose", ignoreCase = true) ||
                     combined.contains("reflection tool", ignoreCase = true)
             }
-            val requiresNoAiDistill = inv?.get("ruleBasedDistillerNoAi")?.jsonPrimitive?.booleanOrNull ?: false
+            val requiresNoAiDistill = inv?.get("ruleBasedDistillerNoAi").asBool() ?: false
             val distillOk = !requiresNoAiDistill || DeterministicRuleDistiller.distill("Claim: Practice daily.\n- Decide action now").noticeBanner == DeterministicRuleDistiller.NON_AI_NOTICE
             val invOk = inv != null &&
-                inv["hostDataRead"]?.jsonPrimitive?.content == "none" &&
-                inv["hostDataWritten"]?.jsonPrimitive?.content == "none" &&
-                inv["networkCallsAllowed"]?.jsonPrimitive?.intOrNull == 0 &&
-                inv["alarmAccess"]?.jsonPrimitive?.content == "denied" &&
+                inv["hostDataRead"].asStr() == "none" &&
+                inv["hostDataWritten"].asStr() == "none" &&
+                inv["networkCallsAllowed"].asInt() == 0 &&
+                inv["alarmAccess"].asStr() == "denied" &&
                 !manifest.networkAllowed &&
                 !manifest.alarmsAllowed &&
                 !manifest.notificationsAllowed &&

@@ -81,19 +81,22 @@ object DateTimeUtils {
         return try {
             val date1 = LocalDate.parse(d1, DATE_FMT)
             val date2 = LocalDate.parse(d2, DATE_FMT)
-            ChronoUnit.DAYS.between(date1, date2).toInt()
+            ChronoUnit.DAYS.between(date1, date2)
+                .coerceIn(Int.MIN_VALUE.toLong(), Int.MAX_VALUE.toLong())
+                .toInt()
         } catch (_: Exception) {
             0
         }
     }
 
-    fun getDatesBetween(startDateStr: String, endDateStr: String): List<String> {
+    fun getDatesBetween(startDateStr: String, endDateStr: String, maxDays: Int = 3660): List<String> {
         return try {
             var cur = LocalDate.parse(startDateStr, DATE_FMT)
             val end = LocalDate.parse(endDateStr, DATE_FMT)
             if (cur.isAfter(end)) return emptyList()
+            val safeCap = maxDays.coerceIn(1, 36_600)
             val out = mutableListOf<String>()
-            while (!cur.isAfter(end)) {
+            while (!cur.isAfter(end) && out.size < safeCap) {
                 out.add(cur.format(DATE_FMT))
                 cur = cur.plusDays(1)
             }

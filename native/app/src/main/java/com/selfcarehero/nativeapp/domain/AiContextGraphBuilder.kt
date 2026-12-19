@@ -136,10 +136,11 @@ data class AiContextGraphBundle(
 object AiContextGraphBuilder {
 
     val GEMINI_RECOMMENDED_MODELS: List<Pair<String, String>> = listOf(
-        "gemini-4-hydrogen" to "Gemini 4 Hydrogen (Fast & Capable)",
-        "gemini-4-neon" to "Gemini 4 Neon (Deep Planning)",
-        "gemini-4-carbon" to "Gemini 4 Carbon (Max Reasoning)",
-        "gemini-3.5-flash-lite" to "Gemini 3.5 Flash Lite (Low Latency)"
+        "gemini-4-hydrogen" to "Gemini 4 Hydrogen (Free Tier · Default)",
+        "gemini-helium" to "Gemini Helium (Free Tier · Fast)",
+        "gemini-3.5-flash-lite" to "Gemini 3.5 Flash Lite (Free Tier · Low Latency)",
+        "gemini-4-neon" to "Gemini 4 Neon (Paid Key · Deep Planning)",
+        "gemini-4-carbon" to "Gemini 4 Carbon (Paid Key · Max Reasoning)"
     )
 
     fun describeActiveDestination(routeId: String, growthHubId: String?): String {

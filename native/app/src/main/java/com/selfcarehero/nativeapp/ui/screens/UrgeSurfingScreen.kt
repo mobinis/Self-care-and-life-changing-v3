@@ -83,12 +83,14 @@ fun UrgeSurfingScreen(
     onOpenBreathPacer: () -> Unit,
     onBack: () -> Unit,
     onNavigateToBecoming: () -> Unit = {},
+    onNavigateToReflect: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val style = LocalSanctuaryStyle.current
     val appState by viewModel.appState.collectAsState()
     val prefs by viewModel.prefs.collectAsState()
     val isUnlocked by viewModel.isUnlocked.collectAsState()
+    var showPatternPause by rememberSaveable { mutableStateOf(false) }
 
     if (appState.pinLockEnabled && appState.lockUrges && !isUnlocked) {
         PinLockGateScreen(
@@ -562,6 +564,10 @@ fun UrgeSurfingScreen(
                             ) { Text("Explore Becoming", style = MaterialTheme.typography.labelMedium) }
                         }
                         CairnSecondaryButton(
+                            onClick = { showPatternPause = true },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) { Text("Pause & choose", style = MaterialTheme.typography.labelMedium) }
+                        CairnSecondaryButton(
                             onClick = { viewModel.dismissPostUrgeBecomingPrompt() },
                             modifier = Modifier.heightIn(min = 48.dp)
                         ) { Text("Not now", style = MaterialTheme.typography.labelMedium) }
@@ -569,6 +575,17 @@ fun UrgeSurfingScreen(
                 }
             }
         }
+    }
+
+    if (showPatternPause) {
+        BecomingPatternPauseDialog(
+            pathway = appState.becomingPathways.orEmpty().firstOrNull { it.status == "active" },
+            appState = appState,
+            viewModel = viewModel,
+            onOpenBecoming = onNavigateToBecoming,
+            onOpenReflect = onNavigateToReflect,
+            onDismiss = { showPatternPause = false }
+        )
     }
 
     if (showAddAntiGoal) {

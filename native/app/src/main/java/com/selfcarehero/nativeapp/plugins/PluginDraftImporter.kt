@@ -147,8 +147,8 @@ object PluginDraftImporter {
             val rawManifest = envelope.files.firstOrNull {
                 PluginCryptoAndPath.normalizeRelativePath(it.path) == "manifest.json"
             }?.content ?: return@runCatching 1
-            val obj = Json.parseToJsonElement(rawManifest).jsonObject
-            obj["tier"]?.jsonPrimitive?.intOrNull ?: 1
+            val obj = Json.parseToJsonElement(rawManifest) as? JsonObject ?: return@runCatching 1
+            (obj["tier"] as? JsonPrimitive)?.intOrNull ?: 1
         }.getOrDefault(1)
         val quotas = hostProfile.quotasForTier(if (peekedTier in hostProfile.supportedTiers) peekedTier else 1)
 
@@ -356,7 +356,8 @@ object PluginDraftImporter {
 
         // Always enforce local/unsigned provenance metadata on imported AI drafts
         val rawManifestText = PluginCryptoAndPath.decodeUtf8Strict(result["manifest.json"] ?: ByteArray(0)).orEmpty()
-        val manifestObj = Json.parseToJsonElement(rawManifestText).jsonObject
+        val manifestObj = (runCatching { Json.parseToJsonElement(rawManifestText) as? JsonObject }.getOrNull())
+            ?: JsonObject(emptyMap())
         val patchedManifest = buildJsonObject {
             manifestObj.forEach { (k, v) ->
                 when (k) {

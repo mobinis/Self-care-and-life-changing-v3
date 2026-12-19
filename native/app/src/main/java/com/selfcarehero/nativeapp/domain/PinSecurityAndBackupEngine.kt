@@ -2,11 +2,11 @@ package com.selfcarehero.nativeapp.domain
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import java.security.SecureRandom
@@ -36,6 +36,10 @@ data class ExportInventorySummary(
     val explorationsCount: Int = 0,
     val compoundingCount: Int = 0,
     val systemsCount: Int = 0,
+    val becomingPathwaysCount: Int = 0,
+    val fieldbookGuidesCount: Int = 0,
+    val coursesCount: Int = 0,
+    val lifeAtlasItemsCount: Int = 0,
     val level: Int = 1,
     val xp: Int = 0,
     val coins: Int = 0,
@@ -253,7 +257,8 @@ object BackupEngine {
 
         val rawString = SanctuaryJson.encodeToString(state)
         val estimatedSizeBytes = rawString.toByteArray(StandardCharsets.UTF_8).size.toLong()
-        val totalXp = state.ev.sumOf { it.x }
+        val totalXpLong = max(0L, state.ev.sumOf { it.x.toLong() })
+        val totalXp = totalXpLong.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
 
         return ExportInventorySummary(
             tasksCount = tasksCount,
@@ -270,7 +275,11 @@ object BackupEngine {
             explorationsCount = explorationsCount,
             compoundingCount = compoundingCount,
             systemsCount = systemsCount,
-            level = max(1, floor(sqrt(totalXp / 50.0)).toInt()),
+            becomingPathwaysCount = state.becomingPathways.orEmpty().size,
+            fieldbookGuidesCount = state.fieldbookGuides.orEmpty().size,
+            coursesCount = state.courses.orEmpty().size,
+            lifeAtlasItemsCount = state.lifeAtlasItems.orEmpty().size,
+            level = max(1, floor(sqrt(totalXpLong.toDouble() / 50.0)).toInt()),
             xp = totalXp,
             coins = state.coins,
             estimatedSizeBytes = estimatedSizeBytes
@@ -349,9 +358,7 @@ object BackupEngine {
 
         val nodesEl = candidateObj["nodes"]
         if (nodesEl != null) {
-            try {
-                nodesEl.jsonArray
-            } catch (_: Exception) {
+            if (nodesEl !is JsonArray) {
                 return BackupValidationResult(valid = false, error = "Schema corruption: nodes must be an array.")
             }
         } else {
@@ -374,7 +381,7 @@ object BackupEngine {
 
         val checksumVerified: Boolean? = when {
             rootObj["checksum"] != null -> {
-                val expected = rootObj["checksum"]?.jsonPrimitive?.content
+                val expected = (rootObj["checksum"] as? JsonPrimitive)?.contentOrNull
                 val rawStateStr = stateEl?.let { SanctuaryJson.encodeToString(JsonObject.serializer(), it) }
                 val canonicalStateStr = SanctuaryJson.encodeToString(AppState.serializer(), decodedState)
                 val rawMatch = rawStateStr != null && computeDeterministicChecksum(rawStateStr) == expected
@@ -382,8 +389,8 @@ object BackupEngine {
                 !expected.isNullOrBlank() && (rawMatch || canonicalMatch)
             }
             rootObj["integrityChecksum"] != null -> {
-                val expected = rootObj["integrityChecksum"]?.jsonPrimitive?.content
-                computeLegacySnapshotChecksum(decodedState) == expected
+                val expected = (rootObj["integrityChecksum"] as? JsonPrimitive)?.contentOrNull
+                !expected.isNullOrBlank() && computeLegacySnapshotChecksum(decodedState) == expected
             }
             else -> null
         }
@@ -404,6 +411,10 @@ object BackupEngine {
                 InventoryDiffItem("learnedItems", "Knowledge Cards", curInv.learnedItemsCount, incomingInv.learnedItemsCount),
                 InventoryDiffItem("horizonPlans", "Future Horizon Plans", curInv.horizonPlansCount, incomingInv.horizonPlansCount),
                 InventoryDiffItem("systems", "Life Systems", curInv.systemsCount, incomingInv.systemsCount),
+                InventoryDiffItem("becomingPathways", "Becoming Directions", curInv.becomingPathwaysCount, incomingInv.becomingPathwaysCount),
+                InventoryDiffItem("fieldbookGuides", "Fieldguide Guides", curInv.fieldbookGuidesCount, incomingInv.fieldbookGuidesCount),
+                InventoryDiffItem("courses", "Courses", curInv.coursesCount, incomingInv.coursesCount),
+                InventoryDiffItem("lifeAtlasItems", "Life Atlas Items", curInv.lifeAtlasItemsCount, incomingInv.lifeAtlasItemsCount),
                 InventoryDiffItem("reviews", "Period Reviews", curInv.reviewsCount, incomingInv.reviewsCount)
             )
         } else {

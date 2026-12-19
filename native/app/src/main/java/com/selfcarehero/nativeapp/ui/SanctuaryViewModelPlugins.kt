@@ -24,6 +24,7 @@ import com.selfcarehero.nativeapp.plugins.PluginActionExecutionContext
 import com.selfcarehero.nativeapp.plugins.PluginActivationOutcome
 import com.selfcarehero.nativeapp.plugins.PluginAppearanceAndMediaEngine
 import com.selfcarehero.nativeapp.plugins.PluginAppearancePackBundle
+import com.selfcarehero.nativeapp.plugins.PluginArchiveValidator
 import com.selfcarehero.nativeapp.plugins.PluginCapability
 import com.selfcarehero.nativeapp.plugins.PluginCapabilityBroker
 import com.selfcarehero.nativeapp.plugins.PluginCryptoAndPath
@@ -233,8 +234,9 @@ fun SanctuaryViewModel.loadBundledSamplePlugin(assetFileName: String = "daily-ca
     val app = getApplication<Application>()
     viewModelScope.launch(pluginIoDispatcher) {
         runCatching {
+            val maxSampleBytes = hostCompatibilityProfile.quotasForTier(2).maxPackageBytes.toLong() * 2L
             app.assets.open("sample_plugins/$safeName").use { input ->
-                val bytes = input.readBytes()
+                val bytes = PluginArchiveValidator.readStreamBounded(input, maxSampleBytes, limitLabel = safeName)
                 stageImportedZipBytes(bytes)
             }
         }.onFailure { err ->
@@ -247,21 +249,10 @@ fun SanctuaryViewModel.importPluginZipFromUri(uri: Uri) {
     val app = getApplication<Application>()
     viewModelScope.launch(pluginIoDispatcher) {
         runCatching {
-            val maxRead = hostCompatibilityProfile.quotasForTier(2).maxPackageBytes * 2
+            val maxRead = hostCompatibilityProfile.quotasForTier(2).maxPackageBytes.toLong() * 2L
             app.contentResolver.openInputStream(uri)?.use { stream ->
-                val baos = ByteArrayOutputStream()
-                val buf = ByteArray(8192)
-                var total = 0
-                var read = stream.read(buf)
-                while (read > 0) {
-                    total += read
-                    if (total > maxRead) {
-                        throw SecurityException("Package exceeds size limit")
-                    }
-                    baos.write(buf, 0, read)
-                    read = stream.read(buf)
-                }
-                stageImportedZipBytes(baos.toByteArray())
+                val bytes = PluginArchiveValidator.readStreamBounded(stream, maxRead, limitLabel = "package")
+                stageImportedZipBytes(bytes)
             } ?: showToast("Unable to open selected .bloomplugin file")
         }.onFailure { err ->
             showToast("Import rejected: ${err.message ?: "malformed package"}")
@@ -314,11 +305,11 @@ fun SanctuaryViewModel.importPluginFolderFromTreeUri(treeUri: Uri) {
                                 throw SecurityException("Forbidden executable/binary artifact rejected: $norm")
                             }
                             val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, childId)
-                            val bytes = resolver.openInputStream(docUri)?.use { it.readBytes() } ?: ByteArray(0)
+                            val remaining = maxBytes - totalBytes
+                            val bytes = resolver.openInputStream(docUri)?.use { stream ->
+                                PluginArchiveValidator.readStreamBounded(stream, remaining, limitLabel = norm)
+                            } ?: ByteArray(0)
                             totalBytes += bytes.size
-                            if (totalBytes > maxBytes) {
-                                throw SecurityException("Folder exceeds package size limit ($maxBytes bytes)")
-                            }
                             entries[norm] = bytes
                         }
                     }

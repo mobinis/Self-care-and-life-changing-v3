@@ -1300,8 +1300,9 @@ object WholeAppControlRegistry {
             "create_gentle_reminder" -> {
                 val title = s("title").take(84)
                 val timeHm = s("timeHm")
-                val mode = s("deliveryMode").lowercase(Locale.US)
-                if (mode == "hard" || mode == "intrusive") {
+                val mode = s("deliveryMode").trim().lowercase(Locale.US)
+                val hardFlag = b("hardAlarmEnabled") == true || s("hardAlarmEnabled") == "1"
+                if (hardFlag || mode in setOf("hard", "intrusive", "alarm", "wakeup", "wake_up", "medicine", "urgent")) {
                     return ToolExecutionResult(
                         ok = false,
                         summary = "Blocked hard alarm creation by AI safety rule",

@@ -43,25 +43,9 @@ import type {
   WorkoutRoutineTemplate,
 } from '../types';
 
-const ALL_GROWTH_HUBS: Array<{ id: GrowthHubId; label: string }> = [
-  { id: 'systems', label: 'Life Systems' },
-  { id: 'domains', label: 'Domains' },
-  { id: 'roadmap', label: 'Roadmap' },
-  { id: 'recall', label: 'Feynman Recall' },
-  { id: 'library', label: 'Library' },
-  { id: 'body', label: 'Calisthenics' },
-  { id: 'mindmap', label: 'Mind Map' },
-  { id: 'compounding', label: 'Compounding' },
-  { id: 'lab', label: 'Progression Lab' },
-  { id: 'studio', label: 'Transformation' },
-  { id: 'exploration', label: 'Explorations' },
-  { id: 'things_learned', label: 'Things I Learned' },
-  { id: 'virtues', label: 'Franklin Virtues' },
-];
-
 const HUB_GROUPS: Array<{ title: string; hubs: Array<{ id: GrowthHubId; label: string }> }> = [
   {
-    title: 'HABITS & SYSTEMS',
+    title: 'Core Practice',
     hubs: [
       { id: 'systems', label: 'Life Systems' },
       { id: 'domains', label: 'Domains' },
@@ -70,7 +54,7 @@ const HUB_GROUPS: Array<{ title: string; hubs: Array<{ id: GrowthHubId; label: s
     ],
   },
   {
-    title: 'GOALS & PLANS',
+    title: 'Goals & Plans',
     hubs: [
       { id: 'roadmap', label: 'Roadmap' },
       { id: 'lab', label: 'Progression Lab' },
@@ -79,7 +63,7 @@ const HUB_GROUPS: Array<{ title: string; hubs: Array<{ id: GrowthHubId; label: s
     ],
   },
   {
-    title: 'LEARNING & MEMORY',
+    title: 'Learning & Memory',
     hubs: [
       { id: 'things_learned', label: 'Things I Learned' },
       { id: 'recall', label: 'Feynman Recall' },
@@ -87,7 +71,7 @@ const HUB_GROUPS: Array<{ title: string; hubs: Array<{ id: GrowthHubId; label: s
     ],
   },
   {
-    title: 'BODY & CHARACTER',
+    title: 'Body & Character',
     hubs: [
       { id: 'body', label: 'Calisthenics' },
       { id: 'virtues', label: 'Franklin Virtues' },
@@ -329,33 +313,63 @@ export const GrowthView: React.FC<{
           </button>
         </div>
 
-        {/* Clean Wrapped Hub Selector — zero clipped tabs */}
-        <div className="flex flex-wrap gap-1.5 pt-0.5">
-          {ALL_GROWTH_HUBS.map((p) => {
-            const active = hub === p.id;
-            return (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => onChangeHub(p.id)}
-                className={`min-h-[34px] shrink-0 rounded-[var(--radius-ctrl)] border px-3 text-[11px] font-semibold transition-colors ${
-                  active
-                    ? 'border-[var(--ember)] bg-[var(--ember-soft)] text-[var(--ember-text)] shadow-xs'
-                    : 'border-[var(--line)] bg-[var(--surface-sunken)] text-[var(--text-2)] hover:border-[var(--line-strong)] hover:text-[var(--text)]'
-                }`}
-              >
-                {p.label}
-              </button>
-            );
-          })}
-        </div>
+        {/* 4-Chapter Segmented Selector + Focused Chapter Sub-Tabs */}
+        {(() => {
+          const activeGroup =
+            HUB_GROUPS.find((g) => g.hubs.some((h) => h.id === hub)) ?? HUB_GROUPS[0];
+          return (
+            <div className="space-y-2 pt-0.5">
+              <div className="grid grid-cols-2 gap-1 rounded-[var(--radius-ctrl)] bg-[var(--surface-sunken)] p-1 sm:grid-cols-4">
+                {HUB_GROUPS.map((grp) => {
+                  const selected = grp.title === activeGroup.title;
+                  return (
+                    <button
+                      key={grp.title}
+                      type="button"
+                      onClick={() => {
+                        if (!selected && grp.hubs[0]) onChangeHub(grp.hubs[0].id);
+                      }}
+                      className={`min-h-[34px] rounded-[calc(var(--radius-ctrl)-3px)] px-2 text-xs font-semibold transition-all ${
+                        selected
+                          ? 'bg-[var(--surface)] text-[var(--text)] shadow-xs'
+                          : 'text-[var(--text-2)] hover:text-[var(--text)]'
+                      }`}
+                    >
+                      {grp.title}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                {activeGroup.hubs.map((p) => {
+                  const active = hub === p.id;
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => onChangeHub(p.id)}
+                      className={`min-h-[34px] shrink-0 rounded-[var(--radius-ctrl)] border px-3 text-xs font-medium transition-colors ${
+                        active
+                          ? 'border-[var(--ember)]/55 bg-[var(--ember-soft)] font-semibold text-[var(--ember-text)]'
+                          : 'border-[var(--line)] bg-[var(--surface)] text-[var(--text-2)] hover:border-[var(--line-strong)] hover:text-[var(--text)]'
+                      }`}
+                    >
+                      {p.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })()}
 
         {/* Categorized All Areas (13) Grid matching Native GrowthScreen.kt */}
         {showAllAreas && (
           <div className="space-y-3 border-t border-[var(--line)] pt-2.5">
             {HUB_GROUPS.map((grp) => (
               <div key={grp.title} className="space-y-1.5">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-3)]">
+                <p className="text-[11px] font-semibold text-[var(--text-2)]">
                   {grp.title}
                 </p>
                 <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">

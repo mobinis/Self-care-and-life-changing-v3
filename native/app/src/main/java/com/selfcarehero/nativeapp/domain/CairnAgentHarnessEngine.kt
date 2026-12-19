@@ -1,5 +1,9 @@
 package com.selfcarehero.nativeapp.domain
 
+import com.selfcarehero.nativeapp.domain.harness.AgentHarnessOrchestrator
+import com.selfcarehero.nativeapp.domain.harness.AgentRolePreset
+import com.selfcarehero.nativeapp.domain.harness.DeniedActionFeedback
+import com.selfcarehero.nativeapp.domain.harness.McpProtocolKernel
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.JsonObject
@@ -43,7 +47,8 @@ data class AiAgentVaultStore(
     val contextScope: AiContextScope = AiContextScope(),
     val messages: List<AgentTurnMessage> = emptyList(),
     val pendingProposals: List<AgentPendingActionProposal> = emptyList(),
-    val executedActions: List<AgentExecutedActionRecord> = emptyList()
+    val executedActions: List<AgentExecutedActionRecord> = emptyList(),
+    val deniedFeedback: List<DeniedActionFeedback> = emptyList()
 )
 
 data class HarnessExecutionOutcome(
@@ -60,9 +65,12 @@ object CairnAgentHarnessEngine {
     fun buildSystemPrompt(
         flightMode: AgentFlightMode,
         contextBundle: AiContextGraphBundle,
-        usePolyglotHint: Boolean
+        usePolyglotHint: Boolean,
+        deniedFeedback: List<DeniedActionFeedback> = emptyList(),
+        preset: AgentRolePreset = AgentRolePreset.PLANNER
     ): String = buildString {
-        appendLine("You are Cairn Co-Pilot — an integrated, compassionate personal planning & action agent inside the Cairn Android app.")
+        appendLine("You are Cairn Co-Pilot — Preset: ${preset.label} — an integrated, compassionate personal planning & action agent inside the Cairn Android app.")
+        appendLine(preset.systemInstruction)
         appendLine("Tone: calm, concise, practical, Ink & Ember discipline. Zero guilt or hype.")
         appendLine("Active Autonomy Mode: ${flightMode.label} (${flightMode.shortSummary}).")
         when (flightMode) {
@@ -82,6 +90,13 @@ object CairnAgentHarnessEngine {
         if (usePolyglotHint) {
             appendLine("""If native tool calling is unavailable, reply with JSON: {"replyText":"...","toolCalls":[{"name":"tool_name","args":{},"rationale":"..."}]}""")
         }
+        if (deniedFeedback.isNotEmpty()) {
+            appendLine()
+            appendLine("Recent user feedback on denied actions (adapt your next plan):")
+            deniedFeedback.takeLast(6).forEach { fb ->
+                appendLine("- Denied `${fb.toolName}`: ${fb.userReason.ifBlank { "Declined by user" }}")
+            }
+        }
         appendLine()
         appendLine(contextBundle.promptPrefix)
     }.trim()
@@ -99,6 +114,8 @@ object CairnAgentHarnessEngine {
         todayStr: String = DateTimeUtils.todayStr(),
         nowMs: Long = System.currentTimeMillis(),
         cancelFlag: AtomicBoolean = AtomicBoolean(false),
+        deniedFeedback: List<DeniedActionFeedback> = emptyList(),
+        preset: AgentRolePreset = AgentRolePreset.PLANNER,
         httpExecutor: ((url: String, headers: Map<String, String>, body: String, cancelFlag: AtomicBoolean) -> Result<String>)? = null
     ): HarnessExecutionOutcome {
         val cleanPrompt = userPrompt.trim()
@@ -130,14 +147,17 @@ object CairnAgentHarnessEngine {
                 flightMode = flightMode,
                 contextBundle = contextBundle,
                 todayStr = todayStr,
-                nowMs = nowMs
+                nowMs = nowMs,
+                preset = preset
             )
         }
 
         val systemPrompt = buildSystemPrompt(
             flightMode = flightMode,
             contextBundle = contextBundle,
-            usePolyglotHint = providerKind == DirectAiProviderKind.LOCAL_OLLAMA || providerKind == DirectAiProviderKind.CAIRN_GATEWAY
+            usePolyglotHint = providerKind == DirectAiProviderKind.LOCAL_OLLAMA || providerKind == DirectAiProviderKind.CAIRN_GATEWAY || preset == AgentRolePreset.PLUGIN_ARCHITECT,
+            deniedFeedback = deniedFeedback,
+            preset = preset
         )
         val turns = mutableListOf<AgentConversationTurn>()
         priorConversation.takeLast(6).forEach { msg ->
@@ -156,6 +176,7 @@ object CairnAgentHarnessEngine {
         val textSegments = mutableListOf<String>()
         var lastModelUsed = modelId
         var lastProtocol = providerKind.id
+        val seenCallFingerprints = mutableSetOf<String>()
 
         for (loopIdx in 1..flightMode.maxLoops) {
             if (cancelFlag.get()) {
@@ -186,7 +207,7 @@ object CairnAgentHarnessEngine {
                 modelId = modelId,
                 apiKey = apiKey,
                 systemPrompt = systemPrompt,
-                turns = turns,
+                turns = AgentHarnessOrchestrator.compactConversation(turns),
                 tools = WholeAppControlRegistry.TOOLS,
                 cancelFlag = cancelFlag,
                 httpExecutor = httpExecutor
@@ -245,6 +266,12 @@ object CairnAgentHarnessEngine {
             var executedReadOnlyInStep = false
 
             resp.toolCalls.forEachIndexed { callIdx, call ->
+                if (AgentHarnessOrchestrator.isDuplicateCall(call, seenCallFingerprints)) {
+                    val dupPayload = buildJsonObject { put("skipped", "Duplicate call prevented to avoid loop") }
+                    traces += AgentStepTrace(traces.size + 1, "blocked", call.name, "Duplicate call skipped (cycle guard)", ok = false)
+                    toolResultEnvelopes += ToolCallResultEnvelope(call.callId, call.name, dupPayload)
+                    return@forEachIndexed
+                }
                 val def = WholeAppControlRegistry.findTool(call.name)
                 if (def == null) {
                     val errPayload = buildJsonObject { put("error", "Unknown tool ${call.name}") }
@@ -265,6 +292,10 @@ object CairnAgentHarnessEngine {
                     )
                     traces += AgentStepTrace(traces.size + 1, "read", call.name, res.summary, res.ok)
                     toolResultEnvelopes += ToolCallResultEnvelope(call.callId, call.name, res.outputJson)
+                } else if (preset == AgentRolePreset.SAFE_AUDITOR) {
+                    val blockMsg = "Safe Auditor preset is strictly read-only — switch presets to apply or stage edits."
+                    traces += AgentStepTrace(traces.size + 1, "blocked", call.name, blockMsg, ok = false)
+                    toolResultEnvelopes += ToolCallResultEnvelope(call.callId, call.name, buildJsonObject { put("blocked", blockMsg) })
                 } else {
                     val canAutoExecute = flightMode == AgentFlightMode.FREEFALL && def.riskTier == ToolRiskTier.LOW_RISK
                     if (canAutoExecute) {
@@ -373,7 +404,8 @@ object CairnAgentHarnessEngine {
         flightMode: AgentFlightMode,
         contextBundle: AiContextGraphBundle,
         todayStr: String = DateTimeUtils.todayStr(),
-        nowMs: Long = System.currentTimeMillis()
+        nowMs: Long = System.currentTimeMillis(),
+        preset: AgentRolePreset = AgentRolePreset.PLANNER
     ): HarnessExecutionOutcome {
         val lower = userPrompt.lowercase(Locale.US)
         val traces = mutableListOf<AgentStepTrace>()
@@ -383,12 +415,22 @@ object CairnAgentHarnessEngine {
         var workingState = initialState
         var stateChanged = false
 
-        // Helper to apply or propose a planned tool call matching flightMode rules
+        // Helper to apply or propose a planned tool call matching flightMode & role preset rules
         fun handleTool(toolName: String, args: JsonObject, rationale: String) {
             val def = WholeAppControlRegistry.findTool(toolName) ?: return
             if (def.riskTier == ToolRiskTier.READ_ONLY) {
                 val res = WholeAppControlRegistry.executeTool(workingState, toolName, args, todayStr, nowMs, allowWrite = false)
                 traces += AgentStepTrace(traces.size + 1, "read", toolName, res.summary, res.ok)
+                return
+            }
+            if (preset == AgentRolePreset.SAFE_AUDITOR) {
+                traces += AgentStepTrace(
+                    traces.size + 1,
+                    "blocked",
+                    toolName,
+                    "Safe Auditor mode is strictly read-only — mutation skipped.",
+                    ok = false
+                )
                 return
             }
             val boundaryErr = validateSafetyBoundary(toolName, args)
@@ -618,11 +660,8 @@ object CairnAgentHarnessEngine {
     }
 
     internal fun validateSafetyBoundary(toolName: String, args: JsonObject): String? {
-        if (toolName == "create_gentle_reminder") {
-            val mode = (args["deliveryMode"] as? JsonPrimitive)?.content?.trim()?.lowercase(Locale.US).orEmpty()
-            if (mode == "hard" || mode == "intrusive") {
-                return "Hard wake-up and medicine alarms are protected on-device and cannot be altered or silenced by AI."
-            }
+        if (McpProtocolKernel.isHardAlarmMutationAttempt(toolName, args)) {
+            return "Hard wake-up and medicine alarms are protected on-device and cannot be altered or silenced by AI."
         }
         return null
     }

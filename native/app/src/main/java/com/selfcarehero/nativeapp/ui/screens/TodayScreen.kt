@@ -785,7 +785,7 @@ fun TodayScreen(
                             becomingCandidate.loggedTodayOutcome?.let { logged ->
                                 CairnTagBadge(
                                     text = when (logged) {
-                                        "done" -> "Practiced"
+                                        "done" -> "Practised"
                                         "adapted" -> "Adapted"
                                         else -> "Not today"
                                     },
@@ -894,7 +894,7 @@ fun TodayScreen(
                             },
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                             modifier = Modifier.heightIn(min = 48.dp)
-                        ) { Text("Done", style = MaterialTheme.typography.labelSmall) }
+                        ) { Text("Practised", style = MaterialTheme.typography.labelSmall) }
                         CairnSecondaryButton(
                             onClick = {
                                 viewModel.recordBecomingPracticeAction(
@@ -906,7 +906,19 @@ fun TodayScreen(
                             },
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                             modifier = Modifier.heightIn(min = 48.dp)
-                        ) { Text("Adapt Smaller", style = MaterialTheme.typography.labelSmall) }
+                        ) { Text("Tried a smaller version", style = MaterialTheme.typography.labelSmall) }
+                        CairnSecondaryButton(
+                            onClick = {
+                                viewModel.recordBecomingPracticeAction(
+                                    pathwayId = p.id,
+                                    practiceId = pr.id,
+                                    actionType = "adjusted",
+                                    sizeUsed = if (pr.planBAction.isNotBlank()) "plan_b" else "adjusted"
+                                )
+                            },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) { Text("Adjusted it", style = MaterialTheme.typography.labelSmall) }
                         CairnSecondaryButton(
                             onClick = {
                                 viewModel.recordBecomingPracticeAction(
