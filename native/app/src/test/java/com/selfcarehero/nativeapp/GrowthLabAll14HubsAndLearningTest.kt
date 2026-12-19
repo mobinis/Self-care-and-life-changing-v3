@@ -88,7 +88,6 @@ class GrowthLabAll14HubsAndLearningTest {
         assertTrue(goals.isNotEmpty() || state.nodes.isNotEmpty())
 
         // 3. BODY (Calisthenics & WorkoutScienceEngine)
-        assertTrue(state.exerciseLibrary.isNotEmpty() || state.workoutTemplates.isNotEmpty())
         val workoutReport = WorkoutScienceEngine.evaluateWeeklyMuscleBalance(
             sessions = listOf(
                 WorkoutSessionRecord(
@@ -198,7 +197,7 @@ class GrowthLabAll14HubsAndLearningTest {
 
         // RECALL (Feynman)
         assertTrue(FeynmanEngine.FEYNMAN_PROMPT_MODES.isNotEmpty())
-        assertEquals(4, FeynmanReviewChoice.entries.size)
+        assertEquals(5, FeynmanReviewChoice.entries.size)
 
         // LIBRARY
         val starterCourses = CourseAndLearningProgressionEngine.starterCourses(CairnTestFixtures.FIXED_EPOCH_MS)

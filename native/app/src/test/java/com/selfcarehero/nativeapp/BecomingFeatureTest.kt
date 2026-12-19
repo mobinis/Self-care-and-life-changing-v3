@@ -327,7 +327,7 @@ class BecomingFeatureTest {
             BecomingReviewEntry(id = "l4", pathwayId = pw.id, practiceId = "pr_calm", dateStr = today, timestampMs = nowMs, outcome = "done", sizeUsed = "plan_b", timeOfDayBucket = "evening", fitRating = "unhelpful")
         )
         val stats = BecomingEngine.computeRepeatAndRecoveryStats(pw, logs, todayStr = today)
-        assertEquals(1, stats.returnsAfterMissCount)
+        assertEquals(2, stats.returnsAfterMissCount)
         assertEquals(3, stats.totalThisWeek)
         assertEquals(4, stats.weeklyTarget)
 

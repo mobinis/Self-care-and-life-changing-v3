@@ -165,7 +165,8 @@ class NativeIdentityContractTest {
             "material_sanctuary",
             "sanctuary_core",
             "selfcare_hero_sanctuary.db",
-            "bloomquest_salt_v1"
+            "bloomquest_salt_v1",
+            "morning-sanctuary-hero"
         )
         val quotedRegex = Regex("\"([^\"\\\\]|\\\\.)*\"")
         val legacyBrandRegex = Regex("bloomquest|self-care hero|sanctuary", RegexOption.IGNORE_CASE)

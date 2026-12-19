@@ -127,7 +127,7 @@ fun MorningSanctuaryHeroCard(
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.cairn_morning_sanctuary),
-                    contentDescription = "Sunlit cozy sanctuary desk with stacked cairn stones and warm tea",
+                    contentDescription = "Sunlit cozy desk with stacked cairn stones and warm tea",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )

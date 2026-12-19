@@ -26,10 +26,10 @@ This document provides a transparent, exhaustive post-mortem of every CI failure
 
 ---
 
-## 3. Web Workflow Dependency Install Failure (`npm ci`)
-- **What Failed:** The Web CI workflow (`.github/workflows/web.yml`) failed when attempting `npm ci`.
-- **Root Cause / Mistake:** The project uses `bun.lock` (Bun package manager lockfile) rather than `package-lock.json`. `npm ci` strictly requires `package-lock.json` and fails immediately if it is missing.
-- **Right Solution:** Update the workflow to use Bun:
+## 3. Repository Checks Dependency Install Failure (`npm ci`)
+- **What Failed:** The repository checks workflow failed during `npm ci` with `ERESOLVE` because the root `package.json` requires `@vitejs/plugin-react` 6.x and Vite 8.x while the legacy npm lock still pinned plugin-react 4.x and Vite 6.x.
+- **Root Cause / Mistake:** The project uses the committed `bun.lock` as its authoritative lockfile. A stale npm lock from the older Self-care Hero 3.5.0 dependency graph remained after the package manifest moved to Cairn 3.6.0 and was no longer safe to install from.
+- **Right Solution:** Keep Bun as the single source of dependency resolution, remove the stale npm lock, and use Node 22 plus Bun in CI:
   ```yaml
   - name: Set up Bun (matches bun.lock)
     uses: oven-sh/setup-bun@v2

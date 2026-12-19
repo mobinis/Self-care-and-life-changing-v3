@@ -389,26 +389,30 @@ class CairnPersistenceAndMigrationQaSuiteTest {
 
     /** CAIRN-DB-029 */
     @Test
-    fun cairnDb029_migration2To3CreatesAlarmInstancesAndEventsTables() {
+    fun cairnDb029_migration2To3CreatesAlarmInstancesTable() {
         val name = "qa_mig_2_3.db"
         helper.createDatabase(name, 2).close()
         val m = helper.runMigrationsAndValidate(name, 3, true, AppDatabase.MIGRATION_2_3)
-        m.query("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('alarm_instances','alarm_events')").use { c ->
-            val names = mutableSetOf<String>()
-            while (c.moveToNext()) names += c.getString(0)
-            assertEquals(setOf("alarm_instances", "alarm_events"), names)
+        m.query("SELECT name FROM sqlite_master WHERE type='table' AND name='alarm_instances'").use { c ->
+            assertTrue(c.moveToFirst())
+        }
+        m.query("SELECT name FROM sqlite_master WHERE type='table' AND name='alarm_events'").use { c ->
+            assertFalse(c.moveToFirst())
         }
         m.close()
     }
 
     /** CAIRN-DB-030 */
     @Test
-    fun cairnDb030_migration3To4CreatesCompanionStoresTable() {
+    fun cairnDb030_migration3To4CreatesAlarmEventsTable() {
         val name = "qa_mig_3_4.db"
         helper.createDatabase(name, 3).close()
         val m = helper.runMigrationsAndValidate(name, 4, true, AppDatabase.MIGRATION_3_4)
-        m.query("SELECT name FROM sqlite_master WHERE type='table' AND name='companion_stores'").use { c ->
+        m.query("SELECT name FROM sqlite_master WHERE type='table' AND name='alarm_events'").use { c ->
             assertTrue(c.moveToFirst())
+        }
+        m.query("SELECT name FROM sqlite_master WHERE type='table' AND name='companion_stores'").use { c ->
+            assertFalse(c.moveToFirst())
         }
         m.close()
     }

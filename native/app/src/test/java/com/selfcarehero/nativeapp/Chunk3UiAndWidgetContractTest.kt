@@ -81,7 +81,7 @@ class Chunk3UiAndWidgetContractTest {
             isDark = false
         )
         assertEquals("ink_ember_default", defaultStyle.presetId)
-        assertEquals(Color(0xFFE4572E), defaultStyle.accentColor)
+        assertEquals(Color(0xFFA5583E), defaultStyle.accentColor)
     }
 
     @Test

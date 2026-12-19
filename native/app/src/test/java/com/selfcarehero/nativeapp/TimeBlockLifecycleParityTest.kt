@@ -454,18 +454,23 @@ class TimeBlockLifecycleParityTest {
         val rwSrc = reviewAndWeekFile.readText()
         val uhSrc = unifiedHorizonFile.readText()
 
-        // Consolidated 3-tab Now / Plan / Review architecture
-        assertTrue(screenSrc.contains("TimeBlockingMode.entries"))
-        assertTrue(screenSrc.contains("TimeBlockingNowSection("))
-        assertTrue(screenSrc.contains("TimeBlockingPlanSection("))
+        // Current Almanac architecture: Today, Week, Month, Inbox, and Review.
+        assertTrue(screenSrc.contains("AlmanacTab.TODAY"))
+        assertTrue(screenSrc.contains("AlmanacTab.WEEK"))
+        assertTrue(screenSrc.contains("AlmanacTab.MONTH"))
+        assertTrue(screenSrc.contains("AlmanacTab.INBOX"))
+        assertTrue(screenSrc.contains("AlmanacTab.REVIEW"))
+        assertTrue(screenSrc.contains("AlmanacBottomTabBar("))
+        assertTrue(screenSrc.contains("AlmanacTodayTabContent("))
+        assertTrue(screenSrc.contains("AlmanacWeekTabContent("))
+        assertTrue(screenSrc.contains("AlmanacMonthTabContent("))
+        assertTrue(screenSrc.contains("AlmanacInboxTabContent("))
         assertTrue(screenSrc.contains("TimeBlockingReviewTabSection("))
-        assertTrue(screenSrc.contains("Role.Tab"))
 
-        // Option D "Unified Agenda" (Now) + Option B "Horizon" (Plan) delegation and real controls
-        assertTrue(rwSrc.contains("fun TimeBlockingNowSection("))
-        assertTrue(rwSrc.contains("fun TimeBlockingPlanSection("))
-        assertTrue(rwSrc.contains("UnifiedAgendaNowContent("))
-        assertTrue(rwSrc.contains("HorizonPlanContent("))
+        // Planning and review surfaces remain split into focused, composable sections.
+        assertTrue(rwSrc.contains("fun TimeBlockingReviewTabSection("))
+        assertTrue(rwSrc.contains("Day Summary"))
+        assertTrue(rwSrc.contains("Week & 28-Day Patterns"))
         assertTrue(uhSrc.contains("Next best step"))
         assertTrue(uhSrc.contains("Low energy"))
         assertTrue(uhSrc.contains("Quick add"))
@@ -475,11 +480,9 @@ class TimeBlockLifecycleParityTest {
         assertTrue(uhSrc.contains("Flexible"))
         assertTrue(uhSrc.contains("Open time"))
 
-        // Preserved Honest Review Ledger & 28-day patterns
-        assertTrue(rwSrc.contains("HONEST REVIEW LEDGER"))
-        assertTrue(rwSrc.contains("Day Summary"))
-        assertTrue(rwSrc.contains("Week & 28-Day Patterns"))
-        assertTrue(rwSrc.contains("Open Day in Now"))
+        val almanacViews = File(resolveNativeAppDir(), "src/main/java/com/selfcarehero/nativeapp/ui/screens/TimeBlockingAlmanacViews.kt").readText()
+        assertTrue(almanacViews.contains("Role.Tab"))
+        assertTrue(almanacViews.contains("heightIn(min = 54.dp)"))
 
         // Missed/paused block styling must use calm warm amber (CairnStatusWarn) rather than punitive CairnTimeAlertRed
         val canonicalPillBlock = rwSrc.substringAfter("fun CanonicalStatePill(").substringBefore("private fun HierarchicalTimelineBlockCard(")
@@ -694,7 +697,8 @@ class TimeBlockLifecycleParityTest {
         assertTrue(uhSrc.contains("\"Evening\""))
         assertTrue(uhSrc.contains("onCopyDayPlan"))
         assertTrue(uhSrc.contains("Find open time"))
-        assertTrue(screenSrc.contains("FULL-DAY SCHEDULE"))
+        assertTrue(screenSrc.contains("AlmanacTodayTabContent("))
+        assertTrue(screenSrc.contains("AlmanacWeekTabContent("))
         assertFalse(screenSrc.contains("GOOGLE-STYLE HOURLY GRID"))
     }
 }

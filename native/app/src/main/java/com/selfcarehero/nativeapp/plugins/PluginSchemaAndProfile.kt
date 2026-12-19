@@ -170,7 +170,8 @@ object ProtectedBoundaryRegistry {
     val forbiddenExtensions: Set<String> = setOf(
         "apk", "aab", "dex", "jar", "so", "elf", "dll", "exe", "sh", "bat", "cmd",
         "ps1", "js", "mjs", "cjs", "ts", "tsx", "jsx", "html", "htm", "xhtml",
-        "class", "wasm", "py", "rb", "pl", "php", "kt", "java"
+        "class", "wasm", "py", "rb", "pl", "php", "kt", "java",
+        "zip", "7z", "rar", "tar", "gz", "bz2", "xz"
     )
 
     val forbiddenPaths: Set<String> = setOf(

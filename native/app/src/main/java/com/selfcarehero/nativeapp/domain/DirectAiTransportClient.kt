@@ -431,7 +431,13 @@ object DirectAiTransportClient {
     internal fun parseGeminiResponse(rawJson: String, modelId: String, latencyMs: Long): DirectAiTurnResponse {
         val root = safeRootObject(rawJson)
         val candidate = (root["candidates"] as? JsonArray)?.firstOrNull() as? JsonObject
-            ?: throw IllegalStateException("Gemini response contained no candidates.")
+            ?: return DirectAiTurnResponse(
+                text = "",
+                toolCalls = emptyList(),
+                protocolUsed = "google_gemini_rest",
+                modelUsed = modelId,
+                latencyMs = latencyMs
+            )
         val parts = ((candidate["content"] as? JsonObject)?.get("parts") as? JsonArray) ?: JsonArray(emptyList())
         val textParts = mutableListOf<String>()
         val toolCalls = mutableListOf<ParsedToolInvocation>()

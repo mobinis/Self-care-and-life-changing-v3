@@ -298,7 +298,7 @@ class CairnUiNavigationAndA11yQaSuiteTest {
     @Test
     fun cairnUi025_becomingUiProvidesHideSummaryAndResetSummaryWithoutDataLoss() {
         val src = readUiFile("screens/BecomingStudioSection.kt")
-        assertTrue(src.contains("OPTIONAL PROGRESS SUMMARY"))
+        assertTrue(src.contains("Optional progress summary", ignoreCase = true))
         assertTrue(src.contains("Reset summary view"))
         assertTrue(src.contains("Show full history"))
     }

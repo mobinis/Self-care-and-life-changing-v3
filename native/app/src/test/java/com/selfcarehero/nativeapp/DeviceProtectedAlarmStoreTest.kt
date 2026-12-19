@@ -2,6 +2,7 @@ package com.selfcarehero.nativeapp
 
 import com.selfcarehero.nativeapp.alarms.DeviceProtectedAlarmStore
 import com.selfcarehero.nativeapp.alarms.DirectBootAlarmCodec
+import com.selfcarehero.nativeapp.domain.AlarmInstanceStateMachine
 import com.selfcarehero.nativeapp.domain.ScheduledAlarmInstance
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -34,7 +35,7 @@ class DeviceProtectedAlarmStoreTest {
             val store = DeviceProtectedAlarmStore(file)
             val nowMs = 1_700_000_000_000L
 
-            val past = sampleInstance("past", nowMs - 120_000L)
+            val past = sampleInstance("past", nowMs - AlarmInstanceStateMachine.DEFAULT_MISSED_GRACE_MS - 1L)
             val second = sampleInstance("second", nowMs + 90_000L)
             val first = sampleInstance("first", nowMs + 30_000L)
             val dupFirst = sampleInstance("first", nowMs + 30_000L)

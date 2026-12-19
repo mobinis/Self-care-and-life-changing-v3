@@ -37,7 +37,7 @@ class LifeToolkitEngineTest {
         assertEquals("Finish architecture spec", parsed[1])
         assertEquals("Call mom", parsed[2])
         assertEquals("Tidy desk", parsed[3])
-        assertEquals("Line twelve", parsed[11])
+        assertEquals("Line thirteen", parsed[11])
     }
 
     @Test

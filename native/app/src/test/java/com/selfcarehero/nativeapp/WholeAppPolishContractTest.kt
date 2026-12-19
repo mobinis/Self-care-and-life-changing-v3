@@ -66,8 +66,15 @@ class WholeAppPolishContractTest {
         )
         screensWithTabs.forEach { rel ->
             val src = readSource(rel)
-            assertTrue("$rel must expose Role.Tab semantics", src.contains("Role.Tab"))
-            assertTrue("$rel must enforce 48.dp touch targets", src.contains("48.dp"))
+            if (rel == "ui/screens/GrowthHubBodyAndMindMap.kt") {
+                assertTrue("$rel must use the shared accessible tab strip", src.contains("CairnDomainTabStrip("))
+                val sharedTabStrip = readSource("ui/components/CairnDesignKit.kt")
+                assertTrue(sharedTabStrip.contains("role = Role.Tab"))
+                assertTrue(sharedTabStrip.contains("heightIn(min = 48.dp)"))
+            } else {
+                assertTrue("$rel must expose Role.Tab semantics", src.contains("Role.Tab"))
+                assertTrue("$rel must enforce 48.dp touch targets", src.contains("48.dp"))
+            }
         }
 
         val growth = readSource("ui/screens/GrowthScreen.kt")
@@ -81,9 +88,11 @@ class WholeAppPolishContractTest {
     @Test
     fun darkModeContrastAndReducedMotionContractsAreRespected() {
         val timeBlocking = readSource("ui/screens/TimeBlockingScreen.kt")
-        assertTrue(timeBlocking.contains("MaterialTheme.colorScheme.onPrimary"))
-        assertTrue(timeBlocking.contains("luminance()"))
+        assertTrue(timeBlocking.contains("LocalSanctuaryStyle.current"))
+        assertTrue(timeBlocking.contains("style.onEmber"))
         assertTrue(timeBlocking.contains("48.dp"))
+        val themeTokens = readSource("ui/theme/ThemePresets.kt")
+        assertTrue("Primary foregrounds must be selected using luminance", themeTokens.contains("luminance()"))
 
         val bodyStudio = readSource("ui/screens/GrowthHubBodyAndMindMap.kt")
         assertTrue(bodyStudio.contains("InkEmberDarkWarn"))

@@ -215,8 +215,17 @@ class CairnAndroidLifecycleAndAlarmsQaSuiteTest {
     /** CAIRN-AND-016 */
     @Test
     fun cairnAnd016_stateMachineRejectsTerminalDismissedBackToRinging() {
+        val dismissed = AlarmInstanceStateMachine.createScheduled(sampleInstance(), baseNowMs)
+            .let { AlarmInstanceStateMachine.transitionToDismissed(it, baseNowMs + 1L) }
+        val missed = AlarmInstanceStateMachine.createScheduled(sampleInstance("mda:missed", "missed"), baseNowMs)
+            .let { AlarmInstanceStateMachine.transitionToMissed(it, baseNowMs + 1L) }
+
         assertFalse(AlarmInstanceStateMachine.isValidTransition(AlarmInstanceState.DISMISSED, AlarmInstanceState.RINGING))
         assertFalse(AlarmInstanceStateMachine.isValidTransition(AlarmInstanceState.MISSED, AlarmInstanceState.RINGING))
+        assertEquals(dismissed, AlarmInstanceStateMachine.transitionToRinging(dismissed, baseNowMs + 2L))
+        assertEquals(missed, AlarmInstanceStateMachine.transitionToRinging(missed, baseNowMs + 2L))
+        assertEquals(dismissed, AlarmInstanceStateMachine.transitionToSnoozed(dismissed, 5, baseNowMs + 2L))
+        assertEquals(dismissed, AlarmInstanceStateMachine.transitionToMissed(dismissed, baseNowMs + 2L))
     }
 
     /** CAIRN-AND-017 */

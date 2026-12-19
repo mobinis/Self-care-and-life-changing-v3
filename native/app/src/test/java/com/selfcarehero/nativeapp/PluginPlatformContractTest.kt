@@ -208,7 +208,78 @@ class PluginPlatformContractTest {
             "docs/README.md" to "# Daily Calm Check-in\nOffline S2 plugin fixture.\n".toByteArray(Charsets.UTF_8),
             "docs/PRIVACY.md" to "# Privacy\nAll data stays local inside plugin namespace.\n".toByteArray(Charsets.UTF_8),
             "assets/icon.svg" to "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"12\" r=\"9\"/></svg>".toByteArray(Charsets.UTF_8),
-            "SIGNATURE_STATUS.txt" to "DEVELOPMENT / UNSIGNED / HUMAN REVIEW REQUIRED\n".toByteArray(Charsets.UTF_8)
+            "SIGNATURE_STATUS.txt" to "DEVELOPMENT / UNSIGNED / HUMAN REVIEW REQUIRED\n".toByteArray(Charsets.UTF_8),
+            "tests/valid-submit.json" to """
+                {
+                  "suite": "daily-calm-checkin-conformance",
+                  "deterministicClockUtc": "2026-12-18T08:00:00Z",
+                  "steps": [
+                    {
+                      "stepId": "valid-calm-checkin",
+                      "nodeId": "form_checkin",
+                      "input": { "state": "calm", "note": "A steady start", "correlationId": "valid-calm-1" },
+                      "expectedOutcome": { "status": "saved", "recordsCreated": 1, "totalPluginRecords": 1 }
+                    },
+                    {
+                      "stepId": "valid-steady-checkin",
+                      "nodeId": "form_checkin",
+                      "input": { "state": "steady", "note": "A grounded afternoon", "correlationId": "valid-steady-1" },
+                      "expectedOutcome": { "status": "saved", "recordsCreated": 1, "totalPluginRecords": 2 }
+                    }
+                  ]
+                }
+            """.trimIndent().toByteArray(Charsets.UTF_8),
+            "tests/invalid-submit.json" to """
+                {
+                  "suite": "daily-calm-checkin-conformance",
+                  "deterministicClockUtc": "2026-12-18T08:00:00Z",
+                  "cases": [
+                    {
+                      "caseId": "reject-unknown-mood",
+                      "nodeId": "form_checkin",
+                      "input": { "state": "mixed", "note": "Not in declared enum", "correlationId": "invalid-mood-1" }
+                    },
+                    {
+                      "caseId": "reject-missing-required-mood",
+                      "nodeId": "form_checkin",
+                      "input": { "state": "", "note": "Required value is missing", "correlationId": "invalid-empty-mood-1" }
+                    }
+                  ]
+                }
+            """.trimIndent().toByteArray(Charsets.UTF_8),
+            "tests/offline-reopen.json" to """
+                {
+                  "suite": "daily-calm-checkin-conformance",
+                  "collection": "checkins",
+                  "seededRecord": {
+                    "id": "seed-checkin-1",
+                    "fields": { "state": "calm", "note": "Saved before reopen" },
+                    "summary": "Calm check-in before offline reopen",
+                    "correlationId": "offline-seed-1"
+                  },
+                  "deleteNodeId": "delete_checkin"
+                }
+            """.trimIndent().toByteArray(Charsets.UTF_8),
+            "tests/expected-results.json" to """
+                {
+                  "suite": "daily-calm-checkin-conformance",
+                  "tier": 1,
+                  "globalInvariants": {
+                    "hostDataRead": "none",
+                    "hostDataWritten": "none",
+                    "networkCallsAllowed": 0,
+                    "alarmAccess": "denied",
+                    "nonClinicalDisclaimerRequired": false
+                  },
+                  "proofMatrix": [
+                    { "id": "offline-only" },
+                    { "id": "host-read-denied" },
+                    { "id": "host-write-denied" },
+                    { "id": "alarm-denied" },
+                    { "id": "local-storage-only" }
+                  ]
+                }
+            """.trimIndent().toByteArray(Charsets.UTF_8)
         )
         val checksums = raw.keys.sorted().joinToString("\n") { rel -> "${sha256(raw[rel]!!)}  $rel" } + "\n"
         raw["checksums.sha256"] = checksums.toByteArray(Charsets.UTF_8)
@@ -1011,10 +1082,13 @@ class PluginPlatformContractTest {
         )
         assertTrue(spoken.startsWith("Block 1 of"))
 
-        val pluginsScreenSrc = File(resolveNativeAppDir(), "src/main/java/com/selfcarehero/nativeapp/ui/screens/PluginsScreens.kt").readText()
-        assertTrue(pluginsScreenSrc.contains("ACCESSIBLE_OUTLINE"))
-        assertTrue(pluginsScreenSrc.contains("48.dp"))
-        assertTrue(pluginsScreenSrc.contains("Role.RadioButton"))
+        val appDir = resolveNativeAppDir()
+        val editorScreenSrc = File(appDir, "src/main/java/com/selfcarehero/nativeapp/ui/screens/PluginVisualEditorScreen.kt").readText()
+        val pluginsScreenSrc = File(appDir, "src/main/java/com/selfcarehero/nativeapp/ui/screens/PluginsScreens.kt").readText()
+        assertTrue(editorScreenSrc.contains("ACCESSIBLE_OUTLINE"))
+        assertTrue(editorScreenSrc.contains("48.dp"))
+        assertTrue(editorScreenSrc.contains("Role.Tab"))
+        assertTrue(editorScreenSrc.contains("LiveRegionMode.Polite"))
         assertTrue(pluginsScreenSrc.contains("LiveRegionMode.Polite"))
     }
 
@@ -2222,7 +2296,7 @@ class PluginPlatformContractTest {
                 currentState = store.loadInstanceState(staged.pluginId, activated.record!!.installationId),
                 approvedCapabilities = activated.record!!.approvedCapabilities.toSet(),
                 nodeId = "form_checkin",
-                formInputs = mapOf("state" to "mixed", "note" to "Draft imported and verified"),
+                formInputs = mapOf("state" to "calm", "note" to "Draft imported and verified"),
                 context = PluginActionExecutionContext(
                     pluginId = staged.pluginId,
                     installationId = activated.record!!.installationId,

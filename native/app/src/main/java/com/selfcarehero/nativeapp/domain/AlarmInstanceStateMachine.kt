@@ -82,12 +82,10 @@ object AlarmInstanceStateMachine {
             )
             AlarmInstanceState.DISMISSED -> to in setOf(
                 AlarmInstanceState.SCHEDULED,
-                AlarmInstanceState.RINGING,
                 AlarmInstanceState.DISMISSED
             )
             AlarmInstanceState.MISSED -> to in setOf(
                 AlarmInstanceState.SCHEDULED,
-                AlarmInstanceState.RINGING,
                 AlarmInstanceState.DISMISSED,
                 AlarmInstanceState.MISSED
             )
@@ -151,7 +149,7 @@ object AlarmInstanceStateMachine {
             AlarmInstanceState.SNOOZED,
             AlarmInstanceState.RINGING -> AlarmInstanceState.RINGING
             AlarmInstanceState.DISMISSED,
-            AlarmInstanceState.MISSED -> AlarmInstanceState.RINGING
+            AlarmInstanceState.MISSED -> return record
         }
         return record.copy(state = next, updatedAtMs = nowMs)
     }
@@ -161,6 +159,7 @@ object AlarmInstanceStateMachine {
         snoozeMinutes: Int,
         nowMs: Long
     ): AlarmInstanceRecord {
+        if (!isValidTransition(record.state, AlarmInstanceState.SNOOZED)) return record
         val clampedMins = snoozeMinutes.coerceIn(1, 24 * 60)
         val snoozeUntil = AlarmNextTriggerCalculator.computeSnoozeTriggerMs(nowMs, clampedMins)
         return record.copy(
@@ -186,6 +185,7 @@ object AlarmInstanceStateMachine {
         record: AlarmInstanceRecord,
         nowMs: Long
     ): AlarmInstanceRecord {
+        if (!isValidTransition(record.state, AlarmInstanceState.MISSED)) return record
         return record.copy(
             state = AlarmInstanceState.MISSED,
             updatedAtMs = nowMs

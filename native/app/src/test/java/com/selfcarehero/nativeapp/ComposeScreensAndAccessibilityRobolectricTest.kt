@@ -77,7 +77,7 @@ class ComposeScreensAndAccessibilityRobolectricTest {
 
     @Test
     fun pinLockGateDisablesKeypadDuringLockoutAndExposesBackAction() {
-        var dismissed = false
+        var dismissed by mutableStateOf(false)
         val lockedState = PinLockoutState(
             failedAttempts = 5,
             lockedUntilEpochMs = System.currentTimeMillis() + 30_000L
@@ -95,7 +95,8 @@ class ComposeScreensAndAccessibilityRobolectricTest {
 
         composeTestRule.onNodeWithText("1").assertIsNotEnabled()
         composeTestRule.onNodeWithText("Go Back").assertIsEnabled().performClick()
-        assertTrue(dismissed)
+        composeTestRule.waitForIdle()
+        composeTestRule.runOnIdle { assertTrue(dismissed) }
     }
 
     @Test

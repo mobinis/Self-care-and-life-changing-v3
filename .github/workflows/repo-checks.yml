@@ -32,20 +32,24 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
-          cache: "npm"
+          node-version: "22"
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies from the committed Bun lockfile
+        run: bun install --frozen-lockfile
 
       - name: TypeScript typecheck
-        run: npm run lint
+        run: bun run lint
 
       - name: Run TypeScript engine tests
-        run: npm test
+        run: bun run test
 
       - name: Build web preview bundle
-        run: npm run build
+        run: bun run build
 
       - name: Verify Kotlin syntax & static quality policy
         run: |

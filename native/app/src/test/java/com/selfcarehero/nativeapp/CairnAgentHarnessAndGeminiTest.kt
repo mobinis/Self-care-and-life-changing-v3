@@ -241,8 +241,8 @@ class CairnAgentHarnessAndGeminiTest {
             nowMs = 10_001L
         )
         assertTrue(searched.ok)
-        assertTrue(searched.outputJson["results"]!!.jsonArray.any {
-            it.jsonObject["type"]!!.jsonPrimitive.content == "course"
+        assertTrue(searched.outputJson["hits"]!!.jsonArray.any {
+            it.jsonPrimitive.content.contains("course[") && it.jsonPrimitive.content.contains("Deep Focus")
         })
 
         val toggled = WholeAppControlRegistry.executeTool(

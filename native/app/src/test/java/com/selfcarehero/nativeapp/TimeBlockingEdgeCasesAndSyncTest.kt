@@ -78,7 +78,7 @@ class TimeBlockingEdgeCasesAndSyncTest {
             nowMinutes = 23 * 60 + 40
         )
 
-        assertEquals(CanonicalBlockState.SCHEDULED, derived.canonicalState)
+        assertEquals(CanonicalBlockState.ACTIVE, derived.canonicalState)
         assertEquals(23 * 60 + 30, derived.startMinute)
         assertEquals(24 * 60 + 30, derived.endMinute)
         assertEquals("23:30 - 00:30", derived.timeRangeLabel)

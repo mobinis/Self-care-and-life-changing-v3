@@ -942,6 +942,9 @@ object BecomingEngine {
         if (fields.any { it.indexOf('\u0000') >= 0 }) {
             return BecomingValidationResult(false, "Invalid control character in rehearsal script.")
         }
+        if (script.situation.isBlank() || script.chosenResponse.isBlank()) {
+            return BecomingValidationResult(false, "Add the situation and the response you want to practise.")
+        }
         if (script.situation.trim().length > 240 || fields.any { it.trim().length > 600 }) {
             return BecomingValidationResult(false, "Keep each rehearsal step concise (under 600 characters).")
         }

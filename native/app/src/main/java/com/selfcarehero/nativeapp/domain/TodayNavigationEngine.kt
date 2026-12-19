@@ -1,5 +1,7 @@
 package com.selfcarehero.nativeapp.domain
 
+import java.util.Locale
+
 /**
  * Pure Kotlin Today command-center derivation and navigation-stack policy.
  * Zero Android dependencies so unit tests execute fast on JVM.
@@ -98,10 +100,28 @@ data class NextBestStepRecommendation(
 object TodayNavigationEngine {
 
     private const val MAX_NAV_HISTORY = 16
+    private val supportedRouteIds = setOf(
+        "today", "timeblocking", "growth", "insights", "reflect", "urge",
+        "settings", "reminders", "ai_hub", "plugins", "plugin_editor", "plugin_detail"
+    )
+    private val supportedGrowthHubIds = setOf(
+        "domains", "systems", "things_learned", "roadmap", "mindmap", "body",
+        "studio", "lab", "recall", "library", "exploration", "compounding", "virtues", "life_atlas"
+    )
 
     fun normalizeDestination(routeId: String, growthHubId: String? = null): NavDestinationRecord {
-        val cleanRoute = routeId.ifBlank { "today" }
-        val cleanHub = if (cleanRoute == "growth") growthHubId?.takeIf { it.isNotBlank() } else null
+        val requestedRoute = routeId.trim().lowercase(Locale.ROOT)
+        val canonicalRoute = when (requestedRoute) {
+            "timeblock", "time_block" -> "timeblocking"
+            "home" -> "today"
+            else -> requestedRoute
+        }
+        val cleanRoute = canonicalRoute.takeIf { it in supportedRouteIds } ?: "today"
+        val cleanHub = if (cleanRoute == "growth") {
+            growthHubId?.trim()?.lowercase(Locale.ROOT)?.takeIf { it in supportedGrowthHubIds }
+        } else {
+            null
+        }
         return NavDestinationRecord(routeId = cleanRoute, growthHubId = cleanHub)
     }
 
@@ -274,14 +294,11 @@ object TodayNavigationEngine {
      * so Home never falsely stays highlighted while browsing settings or alerts.
      */
     fun resolveBottomNavGroup(routeId: String): BottomNavGroupId? {
-        if (routeId == "settings" ||
-            routeId == "reminders" ||
-            routeId == "ai_hub" ||
-            routeId == "plugins" ||
-            routeId == "plugin_editor" ||
-            routeId == "plugin_detail"
-        ) return null
-        return resolveRouteMeta(routeId, null).navGroup
+        val canonicalRoute = normalizeDestination(routeId).routeId
+        if (canonicalRoute in setOf("settings", "reminders", "ai_hub", "plugins", "plugin_editor", "plugin_detail")) {
+            return null
+        }
+        return resolveRouteMeta(canonicalRoute, null).navGroup
     }
 
     fun pushNavHistory(
@@ -345,18 +362,24 @@ object TodayNavigationEngine {
     fun deserializeNavHistory(raw: String): List<NavDestinationRecord> {
         if (raw.isBlank()) return emptyList()
         return raw.lineSequence()
-            .filter { it.isNotBlank() }
+            .map(String::trim)
+            .filter(String::isNotBlank)
             .mapNotNull { line ->
-                val idx = line.indexOf('|')
-                if (idx < 0) {
-                    normalizeDestination(line.trim(), null)
+                val separator = line.indexOf('|')
+                if (separator != line.lastIndexOf('|')) return@mapNotNull null
+                val route = if (separator < 0) line else line.substring(0, separator).trim()
+                val hub = if (separator < 0) null else line.substring(separator + 1).trim().ifBlank { null }
+                val normalized = normalizeDestination(route, hub)
+                val requestedRoute = route.lowercase(Locale.ROOT)
+                val isKnownRoute = requestedRoute in supportedRouteIds || requestedRoute in setOf("timeblock", "time_block", "home")
+                if (!isKnownRoute || normalized.routeId == "today" && requestedRoute !in setOf("today", "home")) {
+                    null
                 } else {
-                    val route = line.substring(0, idx).trim()
-                    val hub = line.substring(idx + 1).trim().ifBlank { null }
-                    if (route.isBlank()) null else normalizeDestination(route, hub)
+                    normalized
                 }
             }
             .toList()
+            .takeLast(MAX_NAV_HISTORY)
     }
 
     fun buildTodayCommandCenterState(
