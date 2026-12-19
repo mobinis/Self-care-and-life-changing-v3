@@ -52,6 +52,8 @@ import androidx.compose.ui.window.Dialog
 import com.selfcarehero.nativeapp.domain.AnalyticsAndReviewEngine
 import com.selfcarehero.nativeapp.domain.BecomingEngine
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
+import com.selfcarehero.nativeapp.domain.SelfCarePsychologyEngine
+import com.selfcarehero.nativeapp.domain.ToolkitTab
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
 import com.selfcarehero.nativeapp.ui.components.CairnIcons
 import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
@@ -61,6 +63,9 @@ import com.selfcarehero.nativeapp.ui.components.CairnSlider
 import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
 import com.selfcarehero.nativeapp.ui.components.PinLockGateScreen
 import com.selfcarehero.nativeapp.ui.dismissPostUrgeBecomingPrompt
+import com.selfcarehero.nativeapp.ui.openLifeToolkit
+import com.selfcarehero.nativeapp.ui.openThoughtReframe
+import com.selfcarehero.nativeapp.ui.openWarmConnectionSheet
 import com.selfcarehero.nativeapp.ui.recordBecomingPracticeAction
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
 import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
@@ -85,7 +90,7 @@ fun UrgeSurfingScreen(
     val prefs by viewModel.prefs.collectAsState()
     val isUnlocked by viewModel.isUnlocked.collectAsState()
 
-    if (appState.pinLockEnabled && appState.lockUrges && !isUnlocked && appState.pinHash.isNotBlank()) {
+    if (appState.pinLockEnabled && appState.lockUrges && !isUnlocked) {
         PinLockGateScreen(
             modifier = modifier,
             title = "Urge Surfing",
@@ -334,6 +339,84 @@ fun UrgeSurfingScreen(
                         onClick = { viewModel.logUrgeWave(trigger, preIntensity, postIntensity, selectedSensations, selectedContexts, want, choice, note, "FULL_LAPSE", duration) },
                         modifier = Modifier.weight(1f)
                     ) { Text("Full Lapse", style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                }
+
+                // Non-shaming synchronized recovery strip connecting to Compassion, Reframe & Relationships
+                val recoveryToday = remember { DateTimeUtils.todayStr() }
+                val warmContact = remember(appState.relationshipContacts, appState.systems, appState.connectedDomains, recoveryToday) {
+                    SelfCarePsychologyEngine.computeLifeEcosystemGraph(appState, recoveryToday).primaryDuePerson
+                        ?: appState.relationshipContacts.firstOrNull()
+                }
+                val rosePal = style.categoryPalette("relationships")
+                val calmPal = style.categoryPalette("rest")
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(style.smallCorner + 2.dp),
+                    color = rosePal.soft,
+                    border = BorderStroke(1.dp, rosePal.border),
+                    tonalElevation = 0.dp
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = "After the wave — steady yourself with kindness",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = rosePal.ink
+                        )
+                        Text(
+                            text = "A lapse is data, not a verdict. Repair, reframe, or lean on someone warm.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = rosePal.ink.copy(alpha = 0.80f)
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            CairnSecondaryButton(
+                                onClick = { viewModel.openLifeToolkit(ToolkitTab.COMPASSION) },
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Icon(CairnIcons.Heart, contentDescription = null, tint = rosePal.main, modifier = Modifier.size(14.dp))
+                                Spacer(Modifier.width(5.dp))
+                                Text("Self-Compassion", style = MaterialTheme.typography.labelMedium)
+                            }
+                            CairnSecondaryButton(
+                                onClick = { viewModel.openThoughtReframe() },
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Icon(CairnIcons.Compass, contentDescription = null, tint = calmPal.main, modifier = Modifier.size(14.dp))
+                                Spacer(Modifier.width(5.dp))
+                                Text("Thought Reframe", style = MaterialTheme.typography.labelMedium)
+                            }
+                            CairnSecondaryButton(
+                                onClick = {
+                                    if (warmContact != null) {
+                                        viewModel.openWarmConnectionSheet(warmContact.id)
+                                    } else {
+                                        viewModel.openLifeToolkit(ToolkitTab.BOUNDARIES)
+                                    }
+                                },
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Icon(CairnIcons.HeartHandshake, contentDescription = null, tint = rosePal.main, modifier = Modifier.size(14.dp))
+                                Spacer(Modifier.width(5.dp))
+                                Text(
+                                    text = if (warmContact != null) {
+                                        "Reach ${warmContact.name.substringBefore(" ")}"
+                                    } else {
+                                        "Kind Scripts"
+                                    },
+                                    style = MaterialTheme.typography.labelMedium
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }

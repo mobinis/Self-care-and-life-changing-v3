@@ -21,6 +21,7 @@ import com.selfcarehero.nativeapp.domain.AlarmPresetWavSynthesizer
 import com.selfcarehero.nativeapp.domain.AlarmRingingPolicy
 import com.selfcarehero.nativeapp.domain.BuiltInSoundPreset
 import java.io.File
+import java.util.Locale
 
 /**
  * Background-thread alarm sound & vibration controller adapted from AOSP DeskClock
@@ -111,7 +112,6 @@ object AlarmKlaxonPlayer {
     }
 
     fun stopPreview(context: Context) {
-        val appContext = context.applicationContext
         synchronized(lock) {
             val h = handler
             if (h != null) {
@@ -122,8 +122,6 @@ object AlarmKlaxonPlayer {
                 stopPreviewOnWorkerThread()
             }
         }
-        // Keep appContext referenced cleanly if needed
-        appContext.packageName
     }
 
     fun setUserSilenced(silenced: Boolean) {
@@ -135,6 +133,7 @@ object AlarmKlaxonPlayer {
     fun stop(context: Context) {
         val appContext = context.applicationContext
         synchronized(lock) {
+            isPlaying = false
             currentConfig = null
             focusState = AlarmRingingPolicy.AudioFocusState(isRinging = false, userSilenced = false)
             val h = handler
@@ -206,7 +205,12 @@ object AlarmKlaxonPlayer {
                     setDataSource(context, uri)
                     isLooping = true
                     setOnErrorListener { _, _, _ ->
-                        startEmergencyToneFallback()
+                        val shouldFallback = synchronized(lock) {
+                            isPlaying && !focusState.userSilenced && !focusState.pausedByTransientFocus
+                        }
+                        if (shouldFallback) {
+                            startEmergencyToneFallback()
+                        }
                         true
                     }
                     prepare()
@@ -311,7 +315,10 @@ object AlarmKlaxonPlayer {
 
     private fun adjustVolumeStep(): Boolean {
         val player = mediaPlayer ?: return false
-        if (focusState.pausedByTransientFocus || focusState.duckedByFocus || focusState.userSilenced) {
+        val blocked = synchronized(lock) {
+            !isPlaying || focusState.pausedByTransientFocus || focusState.duckedByFocus || focusState.userSilenced
+        }
+        if (blocked) {
             return false
         }
         val gain = AlarmRingingPolicy.crescendoGain(
@@ -320,6 +327,45 @@ object AlarmKlaxonPlayer {
         )
         runCatching { player.setVolume(gain, gain) }
         return gain < 1.0f
+    }
+
+    private fun resolveSafeCustomAudioUri(context: Context, rawUrl: String): Uri? {
+        val raw = rawUrl.trim()
+        if (raw.isEmpty()) return null
+        val allowedRoots = buildList {
+            runCatching { context.filesDir.canonicalPath }.getOrNull()?.let { add(it) }
+            runCatching { context.noBackupFilesDir.canonicalPath }.getOrNull()?.let { add(it) }
+            runCatching { context.cacheDir.canonicalPath }.getOrNull()?.let { add(it) }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                runCatching { context.createDeviceProtectedStorageContext().noBackupFilesDir.canonicalPath }
+                    .getOrNull()
+                    ?.let { add(it) }
+            }
+        }.distinct()
+
+        fun validateLocalFile(path: String): Uri? {
+            val file = File(path)
+            val canonical = file.canonicalPath
+            val insideAppRoot = allowedRoots.any { root ->
+                canonical == root || canonical.startsWith(root + File.separator)
+            }
+            return if (insideAppRoot && file.exists() && file.isFile && file.canRead() && file.length() > 0L) {
+                Uri.fromFile(file)
+            } else {
+                null
+            }
+        }
+
+        return if (raw.startsWith("/")) {
+            validateLocalFile(raw)
+        } else {
+            val parsed = Uri.parse(raw)
+            when (parsed.scheme?.lowercase(Locale.ROOT)) {
+                "content", "android.resource" -> parsed
+                "file" -> parsed.path?.let { validateLocalFile(it) }
+                else -> null
+            }
+        }
     }
 
     private fun buildCandidateUris(
@@ -332,17 +378,7 @@ object AlarmKlaxonPlayer {
         var customFailed = false
         if (!customAudioUrl.isNullOrBlank()) {
             val resolved = runCatching {
-                val raw = customAudioUrl.trim()
-                if (raw.startsWith("/")) {
-                    val file = File(raw)
-                    if (file.exists() && file.canRead() && file.length() > 0L) {
-                        Uri.fromFile(file)
-                    } else {
-                        null
-                    }
-                } else {
-                    Uri.parse(raw)
-                }
+                resolveSafeCustomAudioUri(context, customAudioUrl)
             }.getOrNull()
             if (resolved != null) {
                 list.add(resolved)
@@ -463,6 +499,11 @@ object AlarmKlaxonPlayer {
         try {
             val appContext = context.applicationContext
             val am = appContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            // Abandon any prior request so repeated start() calls never leak focus registrations
+            audioFocusRequest?.let { prev ->
+                runCatching { am.abandonAudioFocusRequest(prev) }
+                audioFocusRequest = null
+            }
             val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
                 .setAudioAttributes(
                     AudioAttributes.Builder()

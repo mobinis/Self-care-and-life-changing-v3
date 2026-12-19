@@ -3,6 +3,7 @@ package com.selfcarehero.nativeapp.domain
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.net.URI
+import java.util.Locale
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -97,20 +98,18 @@ object LibraryResourceEngine {
             }
         }
         return try {
-            val uri = URI(trimmed)
-            val scheme = (uri.scheme ?: "").lowercase()
-            if (scheme != "http" && scheme != "https") {
-                LibraryValidationResult(
-                    ok = false,
-                    error = "Unsupported URL scheme '$scheme'. Only https:// and http:// links are allowed."
-                )
-            } else {
-                val host = uri.host ?: ""
-                if (host.length < 2) {
-                    LibraryValidationResult(ok = false, error = "URL must include a valid website host.")
+            val safeNormalized = SafeExternalLinkPolicy.normalizeSafeHttpUrl(trimmed)
+            if (safeNormalized == null) {
+                val uri = URI(trimmed)
+                val scheme = (uri.scheme ?: "").lowercase(Locale.ROOT)
+                val err = if (scheme != "http" && scheme != "https") {
+                    "Unsupported URL scheme '$scheme'. Only https:// and http:// links are allowed."
                 } else {
-                    LibraryValidationResult(ok = true, normalizedUrl = uri.toString())
+                    "URL must include a valid website host without embedded credentials or control characters."
                 }
+                LibraryValidationResult(ok = false, error = err)
+            } else {
+                LibraryValidationResult(ok = true, normalizedUrl = safeNormalized)
             }
         } catch (_: Exception) {
             LibraryValidationResult(

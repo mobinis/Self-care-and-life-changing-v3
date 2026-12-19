@@ -18,6 +18,8 @@ import com.selfcarehero.nativeapp.domain.SpacedRepetitionEngine
 import com.selfcarehero.nativeapp.domain.XpAndStreakEngine
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.encodeToString
 
 class SanctuaryRepository(
@@ -290,25 +292,25 @@ class SanctuaryRepository(
         dao.deleteCompanionStore(key)
     }
 
-    suspend fun toggleHabitById(habitId: String, customXp: Int = 15): AppState {
+    suspend fun toggleHabitById(habitId: String, customXp: Int = 15): AppState = writeMutex.withLock {
         val current = getCurrentAppStateSync()
         val updated = XpAndStreakEngine.toggleHabit(current, habitId, customXp = customXp)
         persistFullState(updated)
-        return updated
+        updated
     }
 
-    suspend fun togglePillarById(pillarId: String): AppState {
+    suspend fun togglePillarById(pillarId: String): AppState = writeMutex.withLock {
         val current = getCurrentAppStateSync()
         val updated = XpAndStreakEngine.togglePillar(current, pillarId)
         persistFullState(updated)
-        return updated
+        updated
     }
 
-    suspend fun reviewFirstDueLearnedItem(grade: Int): Pair<AppState, SM2ReviewOutput?> {
+    suspend fun reviewFirstDueLearnedItem(grade: Int): Pair<AppState, SM2ReviewOutput?> = writeMutex.withLock {
         val current = getCurrentAppStateSync()
         val items = current.learnedItems.orEmpty()
         val target = SpacedRepetitionEngine.getDueLearnedItems(items).firstOrNull() ?: items.firstOrNull()
-        if (target == null) return current to null
+        if (target == null) return@withLock current to null
 
         val out = SpacedRepetitionEngine.calculateSM2(
             com.selfcarehero.nativeapp.domain.SM2ReviewInput(
@@ -335,10 +337,10 @@ class SanctuaryRepository(
         }
         val nextState = current.copy(learnedItems = updatedItems)
         persistFullState(nextState)
-        return nextState to out
+        nextState to out
     }
 
-    suspend fun upsertMultiDayAlarm(alarm: MultiDayAlarm): AppState {
+    suspend fun upsertMultiDayAlarm(alarm: MultiDayAlarm): AppState = writeMutex.withLock {
         val current = getCurrentAppStateSync()
         val existing = current.multiDayAlarms.orEmpty()
         val replaced = if (existing.any { it.id == alarm.id }) {
@@ -348,10 +350,10 @@ class SanctuaryRepository(
         }
         val updated = current.copy(multiDayAlarms = replaced)
         persistFullState(updated)
-        return updated
+        updated
     }
 
-    suspend fun toggleAlarmByEntityId(entityId: String, enabled: Boolean): AppState {
+    suspend fun toggleAlarmByEntityId(entityId: String, enabled: Boolean): AppState = writeMutex.withLock {
         val current = getCurrentAppStateSync()
         val updated = when {
             entityId.startsWith("mda:") -> {
@@ -373,10 +375,10 @@ class SanctuaryRepository(
             else -> current
         }
         persistFullState(updated)
-        return updated
+        updated
     }
 
-    suspend fun deleteAlarmByEntityId(entityId: String): AppState {
+    suspend fun deleteAlarmByEntityId(entityId: String): AppState = writeMutex.withLock {
         val current = getCurrentAppStateSync()
         val updated = when {
             entityId.startsWith("mda:") -> {
@@ -390,14 +392,14 @@ class SanctuaryRepository(
             else -> current
         }
         persistFullState(updated)
-        return updated
+        updated
     }
 
-    suspend fun addSampleAlertItem(alert: AlertItem): AppState {
+    suspend fun addSampleAlertItem(alert: AlertItem): AppState = writeMutex.withLock {
         val current = getCurrentAppStateSync()
         val updated = current.copy(rm = current.rm + alert)
         persistFullState(updated)
-        return updated
+        updated
     }
 
     suspend fun logAlarmActionAndFriction(
@@ -407,7 +409,7 @@ class SanctuaryRepository(
         reason: String,
         snoozeMinutes: Int? = null,
         note: String? = null
-    ) {
+    ) = writeMutex.withLock {
         val now = System.currentTimeMillis()
         val today = DateTimeUtils.todayStr()
         val current = getCurrentAppStateSync()
@@ -491,5 +493,10 @@ class SanctuaryRepository(
             ),
             maxRows = com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy.MAX_EVENT_ROWS
         )
+    }
+
+    companion object {
+        // Shared across all SanctuaryRepository instances so concurrent alarm/UI mutations never overwrite each other
+        private val writeMutex = Mutex()
     }
 }

@@ -12,8 +12,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
-import java.io.BufferedReader
-import java.io.InputStreamReader
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -131,9 +130,47 @@ object DirectAiTransportClient {
         "x-goog-api-key" to apiKey.trim()
     )
 
+    const val MAX_HTTP_RESPONSE_BYTES = 2 * 1024 * 1024
+    private val SAFE_MODEL_ID_REGEX = Regex("^[A-Za-z0-9._:\\-]{1,128}$")
+    private val HEADER_CONTROL_CHAR_REGEX = Regex("[\\r\\n\\u0000-\\u001F\\u007F]")
+
+    internal fun validateHeaderMap(headers: Map<String, String>) {
+        headers.forEach { (key, value) ->
+            if (key.isBlank() || HEADER_CONTROL_CHAR_REGEX.containsMatchIn(key)) {
+                throw SecurityException("Rejected unsafe HTTP header name.")
+            }
+            if (HEADER_CONTROL_CHAR_REGEX.containsMatchIn(value)) {
+                throw SecurityException("Rejected unsafe HTTP header value.")
+            }
+        }
+    }
+
+    internal fun readStreamBounded(stream: InputStream?, maxBytes: Int = MAX_HTTP_RESPONSE_BYTES): String {
+        if (stream == null) return ""
+        val out = java.io.ByteArrayOutputStream()
+        stream.use { input ->
+            val buf = ByteArray(8_192)
+            var total = 0
+            while (true) {
+                val read = input.read(buf)
+                if (read <= 0) break
+                total += read
+                if (total > maxBytes) {
+                    throw IllegalStateException("Response exceeded safe size limit (${maxBytes / (1024 * 1024)} MiB).")
+                }
+                out.write(buf, 0, read)
+            }
+        }
+        return out.toString(StandardCharsets.UTF_8.name())
+    }
+
     fun buildGeminiUrl(baseUrl: String, modelId: String): String {
         val cleanBase = baseUrl.trim().trimEnd('/').ifBlank { "https://generativelanguage.googleapis.com" }
-        val encodedModel = URLEncoder.encode(modelId.trim().ifBlank { "gemini-4-hydrogen" }, "UTF-8")
+        val cleanModel = modelId.trim().ifBlank { "gemini-4-hydrogen" }
+        if (!SAFE_MODEL_ID_REGEX.matches(cleanModel) || cleanModel.contains("..")) {
+            throw IllegalArgumentException("Invalid model identifier format.")
+        }
+        val encodedModel = URLEncoder.encode(cleanModel, "UTF-8").replace("+", "%20")
         return "$cleanBase/v1beta/models/$encodedModel:generateContent"
     }
 
@@ -157,6 +194,15 @@ object DirectAiTransportClient {
         }
         if (providerKind.requiresApiKey && apiKey.isBlank()) {
             return Result.failure(IllegalStateException("Enter an API key in Provider Vault or switch to On-Device Planner."))
+        }
+        if (HEADER_CONTROL_CHAR_REGEX.containsMatchIn(apiKey.trim())) {
+            return Result.failure(IllegalArgumentException("API key contains invalid control characters."))
+        }
+        val safeModelId = modelId.trim().ifBlank { providerKind.defaultModelId }
+        if (providerKind == DirectAiProviderKind.GOOGLE_GEMINI &&
+            (!SAFE_MODEL_ID_REGEX.matches(safeModelId) || safeModelId.contains(".."))
+        ) {
+            return Result.failure(IllegalArgumentException("Invalid Gemini model identifier."))
         }
 
         val executor = httpExecutor ?: ::executeHttpPostWithRetry
@@ -490,6 +536,7 @@ object DirectAiTransportClient {
                     readTimeout = 45_000
                     doOutput = true
                     doInput = true
+                    validateHeaderMap(headers)
                     headers.forEach { (k, v) -> setRequestProperty(k, v) }
                 }
                 try {
@@ -498,8 +545,11 @@ object DirectAiTransportClient {
                         os.flush()
                     }
                     val code = conn.responseCode
+                    if (code in 300..399) {
+                        throw SecurityException("HTTP redirects are blocked for security (HTTP $code).")
+                    }
                     val stream = if (code in 200..299) conn.inputStream else (conn.errorStream ?: conn.inputStream)
-                    val responseBody = BufferedReader(InputStreamReader(stream, StandardCharsets.UTF_8)).use { it.readText() }
+                    val responseBody = readStreamBounded(stream, MAX_HTTP_RESPONSE_BYTES)
                     if (code in 200..299) {
                         responseBody
                     } else if (code == 429 || code == 503) {
@@ -516,7 +566,10 @@ object DirectAiTransportClient {
             lastError = err
             if (err is TransientHttpException && attempt < 2 && !cancelFlag.get()) {
                 attempt++
-                Thread.sleep(600L * attempt)
+                val sleepEndMs = System.currentTimeMillis() + (600L * attempt)
+                while (System.currentTimeMillis() < sleepEndMs && !cancelFlag.get()) {
+                    Thread.sleep(minOf(100L, (sleepEndMs - System.currentTimeMillis()).coerceAtLeast(1L)))
+                }
                 continue
             }
             return res
@@ -524,7 +577,7 @@ object DirectAiTransportClient {
         return Result.failure(lastError ?: IllegalStateException("Request failed"))
     }
 
-    private fun extractErrorDetail(code: Int, raw: String): String {
+    internal fun extractErrorDetail(code: Int, raw: String): String {
         val parsedMsg = runCatching {
             val root = CloudAiHubEngine.hubJson.parseToJsonElement(raw).jsonObject
             root["error"]?.let { el ->
@@ -535,7 +588,7 @@ object DirectAiTransportClient {
                 }
             } ?: root["message"]?.jsonPrimitive?.contentOrNull
         }.getOrNull()
-        val detail = parsedMsg?.take(200) ?: raw.take(200)
+        val detail = CloudAiHubEngine.redactSensitiveText(parsedMsg ?: raw).take(200)
         return "HTTP $code: $detail"
     }
 

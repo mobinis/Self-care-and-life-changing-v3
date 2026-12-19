@@ -728,8 +728,8 @@ object AlarmNextTriggerCalculator {
     }
 
     fun stableRequestCode(uniqueKey: String): Int {
-        // Positive deterministic 31-bit hash suitable for PendingIntent requestCode
-        return uniqueKey.hashCode() and 0x7FFFFFFF
+        // Positive deterministic bounded hash so offsetRequestCode (+10k..+60k) can never overflow signed Int
+        return ((uniqueKey.hashCode() and 0x7FFFFFFF) % 99_999_999) + 1
     }
 
     fun toScheduledInstance(

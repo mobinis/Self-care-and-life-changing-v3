@@ -61,6 +61,7 @@ import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
 import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
 import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
 import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
+import com.selfcarehero.nativeapp.ui.components.ContactCadenceRing
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
 import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
@@ -773,6 +774,13 @@ internal fun ImpactAndRelationshipsFullHubSection(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            ContactCadenceRing(
+                                daysSince = daysSince,
+                                targetCadenceDays = contact.targetCadenceDays,
+                                isOverdue = isOverdue,
+                                size = 40.dp
+                            )
+                            Spacer(Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -816,6 +824,14 @@ internal fun ImpactAndRelationshipsFullHubSection(
                                 ) {
                                     Text(label, style = MaterialTheme.typography.labelSmall)
                                 }
+                            }
+                            CairnSecondaryButton(
+                                onClick = { viewModel.openWarmConnectionSheet(contact.id) },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                            ) {
+                                Icon(CairnIcons.Sparkles, contentDescription = null, tint = style.categoryPalette("relationships").main, modifier = Modifier.size(14.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Draft Note", style = MaterialTheme.typography.labelSmall)
                             }
                             CairnSecondaryButton(
                                 onClick = { scheduleContactTarget = ContactScheduleTarget(contact) },

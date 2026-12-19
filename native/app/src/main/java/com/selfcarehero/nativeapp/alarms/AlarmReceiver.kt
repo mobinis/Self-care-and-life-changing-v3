@@ -46,12 +46,18 @@ class AlarmReceiver : BroadcastReceiver() {
                 val title = intent.getStringExtra(EXTRA_TITLE) ?: "Cairn"
                 val message = intent.getStringExtra(EXTRA_MESSAGE) ?: "Time for your scheduled check-in."
                 val deliveryMode = intent.getStringExtra(EXTRA_DELIVERY_MODE) ?: "normal"
-                val snoozeMins = intent.getIntExtra(EXTRA_SNOOZE_MINUTES, 10)
+                val snoozeMins = intent.getIntExtra(EXTRA_SNOOZE_MINUTES, 10).coerceIn(1, 180)
                 val soundPreset = intent.getStringExtra(EXTRA_SOUND_PRESET) ?: "chime"
                 val customAudioUrl = intent.getStringExtra(EXTRA_CUSTOM_AUDIO_URL)
                 val vibrationPattern = intent.getStringExtra(EXTRA_VIBRATION_PATTERN) ?: "pulse"
-                val reqCode = intent.getIntExtra(EXTRA_REQUEST_CODE, sourceId.hashCode() and 0x7FFFFFFF)
-                val notifId = intent.getIntExtra(EXTRA_NOTIFICATION_ID, (reqCode % 900_000) + 1000)
+                val reqCode = intent.getIntExtra(
+                    EXTRA_REQUEST_CODE,
+                    ((sourceId.hashCode() and 0x7FFFFFFF) % 99_999_999) + 1
+                )
+                val notifId = intent.getIntExtra(
+                    EXTRA_NOTIFICATION_ID,
+                    ((reqCode and 0x7FFFFFFF) % 900_000) + 1000
+                )
 
                 val scheduler = NativeAlarmScheduler(appContext)
 
@@ -61,12 +67,14 @@ class AlarmReceiver : BroadcastReceiver() {
                         scheduler.clearPendingSnooze(sourceId)
                         scheduler.markInstanceDismissed(uniqueKey.ifBlank { null }, sourceId)
                         if (UserManagerCompat.isUserUnlocked(appContext)) {
-                            SanctuaryRepository(appContext).logAlarmActionAndFriction(
-                                taskId = sourceId,
-                                taskTitle = title,
-                                actionTaken = "complete",
-                                reason = "completed_from_notification"
-                            )
+                            runCatching {
+                                SanctuaryRepository(appContext).logAlarmActionAndFriction(
+                                    taskId = sourceId,
+                                    taskTitle = title,
+                                    actionTaken = "complete",
+                                    reason = "completed_from_notification"
+                                )
+                            }
                         }
                         val nm = appContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                         runCatching { nm.cancel(notifId) }
@@ -75,25 +83,29 @@ class AlarmReceiver : BroadcastReceiver() {
                     ACTION_SNOOZE -> {
                         AlarmRingingService.stopRinging(appContext)
                         if (UserManagerCompat.isUserUnlocked(appContext)) {
-                            SanctuaryRepository(appContext).logAlarmActionAndFriction(
-                                taskId = sourceId,
-                                taskTitle = title,
-                                actionTaken = "snooze",
-                                reason = "notification_quick_snooze",
-                                snoozeMinutes = snoozeMins
+                            runCatching {
+                                SanctuaryRepository(appContext).logAlarmActionAndFriction(
+                                    taskId = sourceId,
+                                    taskTitle = title,
+                                    actionTaken = "snooze",
+                                    reason = "notification_quick_snooze",
+                                    snoozeMinutes = snoozeMins
+                                )
+                            }
+                        }
+                        runCatching {
+                            scheduler.scheduleSnooze(
+                                sourceId = sourceId,
+                                sourceType = sourceType,
+                                title = title,
+                                message = message,
+                                deliveryMode = deliveryMode,
+                                snoozeMinutes = snoozeMins,
+                                soundPreset = soundPreset,
+                                customAudioUrl = customAudioUrl,
+                                vibrationPattern = vibrationPattern
                             )
                         }
-                        scheduler.scheduleSnooze(
-                            sourceId = sourceId,
-                            sourceType = sourceType,
-                            title = title,
-                            message = message,
-                            deliveryMode = deliveryMode,
-                            snoozeMinutes = snoozeMins,
-                            soundPreset = soundPreset,
-                            customAudioUrl = customAudioUrl,
-                            vibrationPattern = vibrationPattern
-                        )
                         val nm = appContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                         runCatching { nm.cancel(notifId) }
                     }
@@ -103,12 +115,14 @@ class AlarmReceiver : BroadcastReceiver() {
                         scheduler.clearPendingSnooze(sourceId)
                         scheduler.markInstanceDismissed(uniqueKey.ifBlank { null }, sourceId)
                         if (UserManagerCompat.isUserUnlocked(appContext)) {
-                            SanctuaryRepository(appContext).logAlarmActionAndFriction(
-                                taskId = sourceId,
-                                taskTitle = title,
-                                actionTaken = "dismiss",
-                                reason = "dismissed_from_notification"
-                            )
+                            runCatching {
+                                SanctuaryRepository(appContext).logAlarmActionAndFriction(
+                                    taskId = sourceId,
+                                    taskTitle = title,
+                                    actionTaken = "dismiss",
+                                    reason = "dismissed_from_notification"
+                                )
+                            }
                         }
                         val nm = appContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                         runCatching { nm.cancel(notifId) }
@@ -121,43 +135,8 @@ class AlarmReceiver : BroadcastReceiver() {
                         val driftSuffix = if (plannedMs > 0L) {
                             ";plannedMs=$plannedMs;driftMs=${nowMs - plannedMs}"
                         } else ""
-                        if (uniqueKey.startsWith("snooze:")) {
-                            scheduler.clearPendingSnooze(sourceId)
-                        }
-                        if (sourceType == "test" && uniqueKey.isNotBlank()) {
-                            scheduler.removeFromDirectBootStore(uniqueKey)
-                        }
-                        scheduler.recordAlarmFired(title = title, mode = deliveryMode, firedAtMs = nowMs)
-                        scheduler.recordEventSync(
-                            alarmId = uniqueKey.ifBlank { sourceId },
-                            eventType = com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy.EVENT_FIRED,
-                            detail = "mode=$deliveryMode;sourceType=$sourceType$driftSuffix",
-                            timestampMs = nowMs
-                        )
 
-                        if (UserManagerCompat.isUserUnlocked(appContext)) {
-                            val repo = SanctuaryRepository(appContext)
-                            repo.dao.updateAlarmTriggerAudit(
-                                id = if (sourceType == "multi_day_alarm") "mda:$sourceId" else if (sourceType == "alert_item") "rm:$sourceId" else sourceId,
-                                firedAt = nowMs,
-                                status = "fired:$deliveryMode",
-                                nextTrigger = null
-                            )
-                            if (uniqueKey.isNotBlank()) {
-                                repo.dao.updateAlarmInstanceStateByKey(
-                                    uniqueKey = uniqueKey,
-                                    state = if (isHard) AlarmInstanceState.RINGING.name else AlarmInstanceState.DISMISSED.name,
-                                    snoozeUntilMs = null,
-                                    updatedAtMs = nowMs
-                                )
-                            }
-
-                            if (sourceType != "test") {
-                                // Advance minimum lead by 65 seconds so exact-minute / slight early wakeup never loops same occurrence
-                                scheduler.scheduleAllFromRoom(minLeadMs = 65_000L)
-                            }
-                        }
-
+                        // 1. Dispatch ringing / notification FIRST so cold-start DB/Keystore work never delays or drops an alarm.
                         if (isHard) {
                             val startedService = runCatching {
                                 ContextCompat.startForegroundService(
@@ -166,13 +145,13 @@ class AlarmReceiver : BroadcastReceiver() {
                                 )
                             }.isSuccess
                             if (!startedService) {
-                                scheduler.recordEventSync(
-                                    alarmId = uniqueKey.ifBlank { sourceId },
-                                    eventType = com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy.EVENT_ERROR,
-                                    detail = "fgs_start_rejected_fallback_fsi"
-                                )
-                                // Android 12+ may reject background FGS if SCHEDULE_EXACT_ALARM was denied (inexact fallback).
-                                // Post high-priority FSI notification + best-effort klaxon so the user never silently misses the alarm.
+                                runCatching {
+                                    scheduler.recordEventSync(
+                                        alarmId = uniqueKey.ifBlank { sourceId },
+                                        eventType = com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy.EVENT_ERROR,
+                                        detail = "fgs_start_rejected_fallback_fsi"
+                                    )
+                                }
                                 postHardFallbackNotification(
                                     context = appContext,
                                     notifId = notifId,
@@ -213,8 +192,60 @@ class AlarmReceiver : BroadcastReceiver() {
                                 requestCode = reqCode
                             )
                         }
+
+                        // 2. Clean up fired snooze/test keys and record diagnostic events safely.
+                        if (uniqueKey.startsWith("snooze:")) {
+                            runCatching { scheduler.clearPendingSnooze(sourceId) }
+                        }
+                        if (sourceType == "test" && uniqueKey.isNotBlank()) {
+                            runCatching { scheduler.removeFromDirectBootStore(uniqueKey) }
+                        }
+                        runCatching { scheduler.recordAlarmFired(title = title, mode = deliveryMode, firedAtMs = nowMs) }
+                        runCatching {
+                            scheduler.recordEventSync(
+                                alarmId = uniqueKey.ifBlank { sourceId },
+                                eventType = com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy.EVENT_FIRED,
+                                detail = "mode=$deliveryMode;sourceType=$sourceType$driftSuffix",
+                                timestampMs = nowMs
+                            )
+                        }
+
+                        // 3. Persist audit state and advance recurring schedule without cancelling the live firing key.
+                        if (UserManagerCompat.isUserUnlocked(appContext)) {
+                            runCatching {
+                                val repo = SanctuaryRepository(appContext)
+                                val auditId = when (sourceType) {
+                                    "multi_day_alarm" -> "mda:$sourceId"
+                                    "alert_item" -> "rm:$sourceId"
+                                    else -> null
+                                }
+                                if (auditId != null) {
+                                    repo.dao.updateAlarmTriggerAudit(
+                                        id = auditId,
+                                        firedAt = nowMs,
+                                        status = "fired:$deliveryMode",
+                                        nextTrigger = null
+                                    )
+                                }
+                                if (uniqueKey.isNotBlank()) {
+                                    repo.dao.updateAlarmInstanceStateByKey(
+                                        uniqueKey = uniqueKey,
+                                        state = if (isHard) AlarmInstanceState.RINGING.name else AlarmInstanceState.DISMISSED.name,
+                                        snoozeUntilMs = null,
+                                        updatedAtMs = nowMs
+                                    )
+                                }
+                                if (sourceType != "test") {
+                                    val liveSet = setOfNotNull(uniqueKey.ifBlank { null }.takeIf { isHard })
+                                    // Advance minimum lead by 65 seconds so exact-minute / slight early wakeup never loops same occurrence
+                                    scheduler.scheduleAllFromRoom(minLeadMs = 65_000L, excludeLiveKeys = liveSet)
+                                }
+                            }
+                        }
                     }
                 }
+            } catch (_: Exception) {
+                // Swallow unexpected receiver exceptions so WakeLock and PendingResult always finish cleanly
             } finally {
                 if (wakeLock.isHeld) {
                     wakeLock.release()
@@ -274,14 +305,21 @@ class AlarmReceiver : BroadcastReceiver() {
 
         val fullScreenPi = PendingIntent.getActivity(
             context,
-            requestCode + 20_000,
+            offsetRequestCode(requestCode, 20_000),
             activityIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val donePi = buildActionPi(context, ACTION_MARK_DONE, requestCode + 40_000, uniqueKey, sourceId, sourceType, title, message, deliveryMode, snoozeMins, soundPreset, customAudioUrl, vibrationPattern, notifId, requestCode)
-        val snoozePi = buildActionPi(context, ACTION_SNOOZE, requestCode + 50_000, uniqueKey, sourceId, sourceType, title, message, deliveryMode, snoozeMins, soundPreset, customAudioUrl, vibrationPattern, notifId, requestCode)
-        val dismissPi = buildActionPi(context, ACTION_DISMISS, requestCode + 60_000, uniqueKey, sourceId, sourceType, title, message, deliveryMode, snoozeMins, soundPreset, customAudioUrl, vibrationPattern, notifId, requestCode)
+        val donePi = buildActionPi(context, ACTION_MARK_DONE, offsetRequestCode(requestCode, 40_000), uniqueKey, sourceId, sourceType, title, message, deliveryMode, snoozeMins, soundPreset, customAudioUrl, vibrationPattern, notifId, requestCode)
+        val snoozePi = buildActionPi(context, ACTION_SNOOZE, offsetRequestCode(requestCode, 50_000), uniqueKey, sourceId, sourceType, title, message, deliveryMode, snoozeMins, soundPreset, customAudioUrl, vibrationPattern, notifId, requestCode)
+        val dismissPi = buildActionPi(context, ACTION_DISMISS, offsetRequestCode(requestCode, 60_000), uniqueKey, sourceId, sourceType, title, message, deliveryMode, snoozeMins, soundPreset, customAudioUrl, vibrationPattern, notifId, requestCode)
+
+        val publicHard = NotificationCompat.Builder(context, AlarmChannelManager.CHANNEL_HARD_ALARMS)
+            .setSmallIcon(R.drawable.ic_stat_cairn)
+            .setContentTitle("Cairn · Scheduled Alarm")
+            .setContentText("Unlock to view alarm details.")
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .build()
 
         val notification = NotificationCompat.Builder(context, AlarmChannelManager.CHANNEL_HARD_ALARMS)
             .setSmallIcon(R.drawable.ic_stat_cairn)
@@ -290,7 +328,8 @@ class AlarmReceiver : BroadcastReceiver() {
             .setStyle(NotificationCompat.BigTextStyle().bigText(message))
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(publicHard)
             .setAutoCancel(false)
             .setContentIntent(fullScreenPi)
             .setFullScreenIntent(fullScreenPi, true)
@@ -322,7 +361,7 @@ class AlarmReceiver : BroadcastReceiver() {
 
         val openAppPi = PendingIntent.getActivity(
             context,
-            requestCode + 30_000,
+            offsetRequestCode(requestCode, 30_000),
             Intent(context, MainActivity::class.java).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                 putExtra(MainActivity.EXTRA_OPEN_ROUTE, "reminders")
@@ -330,8 +369,15 @@ class AlarmReceiver : BroadcastReceiver() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val donePi = buildActionPi(context, ACTION_MARK_DONE, requestCode + 40_000, uniqueKey, sourceId, sourceType, title, message, deliveryMode, snoozeMins, soundPreset, customAudioUrl, vibrationPattern, notifId, requestCode)
-        val snoozePi = buildActionPi(context, ACTION_SNOOZE, requestCode + 50_000, uniqueKey, sourceId, sourceType, title, message, deliveryMode, snoozeMins, soundPreset, customAudioUrl, vibrationPattern, notifId, requestCode)
+        val donePi = buildActionPi(context, ACTION_MARK_DONE, offsetRequestCode(requestCode, 40_000), uniqueKey, sourceId, sourceType, title, message, deliveryMode, snoozeMins, soundPreset, customAudioUrl, vibrationPattern, notifId, requestCode)
+        val snoozePi = buildActionPi(context, ACTION_SNOOZE, offsetRequestCode(requestCode, 50_000), uniqueKey, sourceId, sourceType, title, message, deliveryMode, snoozeMins, soundPreset, customAudioUrl, vibrationPattern, notifId, requestCode)
+
+        val publicReminder = NotificationCompat.Builder(context, AlarmChannelManager.CHANNEL_NORMAL_REMINDERS)
+            .setSmallIcon(R.drawable.ic_stat_cairn)
+            .setContentTitle("Cairn · Reminder")
+            .setContentText("Unlock to view reminder details.")
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .build()
 
         val notification = NotificationCompat.Builder(context, AlarmChannelManager.CHANNEL_NORMAL_REMINDERS)
             .setSmallIcon(R.drawable.ic_stat_cairn)
@@ -340,7 +386,8 @@ class AlarmReceiver : BroadcastReceiver() {
             .setStyle(NotificationCompat.BigTextStyle().bigText(message))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(publicReminder)
             .setAutoCancel(true)
             .setContentIntent(openAppPi)
             .addAction(0, "Complete (+20 XP)", donePi)
@@ -391,7 +438,11 @@ class AlarmReceiver : BroadcastReceiver() {
     }
 
     companion object {
-        fun offsetRequestCode(base: Int, offset: Int): Int = base + offset
+        fun offsetRequestCode(base: Int, offset: Int): Int =
+            ((base and 0x7FFFFFFF) % 90_000_000) + (offset and 0x7FFFFFFF) % 90_000_000
+
+        fun missedNotificationId(baseId: Int): Int =
+            ((baseId and 0x7FFFFFFF) % 800_000) + 1_100_000
 
         const val ACTION_TRIGGER_ALARM = "com.selfcarehero.nativeapp.ACTION_TRIGGER_ALARM"
         const val ACTION_MARK_DONE = "com.selfcarehero.nativeapp.ACTION_MARK_DONE"

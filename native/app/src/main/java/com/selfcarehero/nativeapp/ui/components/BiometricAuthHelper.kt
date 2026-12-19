@@ -6,12 +6,11 @@ import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 
 /**
- * AndroidX BiometricPrompt wrapper (Apache-2.0) supporting BIOMETRIC_STRONG and BIOMETRIC_WEAK
- * without bypassing local PIN fallback or inventing insecure crypto workarounds.
+ * AndroidX BiometricPrompt wrapper (Apache-2.0) enforcing Class 3 BIOMETRIC_STRONG authenticators
+ * without weakening vault unlock or bypassing local 4-digit PIN fallback.
  */
 object BiometricAuthHelper {
-    private const val ALLOWED_AUTHENTICATORS =
-        BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.BIOMETRIC_WEAK
+    private const val ALLOWED_AUTHENTICATORS = BiometricManager.Authenticators.BIOMETRIC_STRONG
 
     fun canAuthenticate(context: Context): Boolean {
         val manager = BiometricManager.from(context)

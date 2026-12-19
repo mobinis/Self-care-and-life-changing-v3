@@ -39,31 +39,41 @@ class BootReceiver : BroadcastReceiver() {
             }
             try {
                 bootMutex.withLock {
-                    AlarmChannelManager.recreateDeletedChannelsIfNeeded(appContext)
-                    AlarmChannelManager.ensureChannels(appContext)
+                    runCatching {
+                        AlarmChannelManager.recreateDeletedChannelsIfNeeded(appContext)
+                        AlarmChannelManager.ensureChannels(appContext)
+                    }
                     val scheduler = NativeAlarmScheduler(appContext)
                     // Always reschedule from device-protected storage FIRST (milliseconds, works before unlock
                     // AND immediately at BOOT_COMPLETED prior to slower Room/Keystore cold-start initialization).
-                    val directBootCount = scheduler.scheduleFromDeviceProtectedStore()
+                    val directBootCount = runCatching {
+                        scheduler.scheduleFromDeviceProtectedStore()
+                    }.getOrDefault(0)
                     if (UserManagerCompat.isUserUnlocked(appContext)) {
-                        scheduler.flushDirectBootEventsToRoom()
-                        scheduler.recordEventSync(
-                            alarmId = "boot_receiver",
-                            eventType = com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy.EVENT_RESCHEDULED,
-                            detail = "trigger=$actionShort;directBoot=$directBootCount"
-                        )
-                        scheduler.scheduleAllFromRoom()
-                        AlarmWatchdogWorker.ensureScheduled(appContext)
+                        runCatching { scheduler.flushDirectBootEventsToRoom() }
+                        runCatching {
+                            scheduler.recordEventSync(
+                                alarmId = "boot_receiver",
+                                eventType = com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy.EVENT_RESCHEDULED,
+                                detail = "trigger=$actionShort;directBoot=$directBootCount"
+                            )
+                        }
+                        runCatching { scheduler.scheduleAllFromRoom() }
+                        runCatching { AlarmWatchdogWorker.ensureScheduled(appContext) }
                     } else {
                         // Direct Boot window before first unlock: CE storage is locked, so record event
                         // safely into DeviceProtectedAlarmStore (flushed into Room as soon as user unlocks).
-                        scheduler.recordEventSync(
-                            alarmId = "boot_receiver",
-                            eventType = com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy.EVENT_RESCHEDULED,
-                            detail = "trigger=$actionShort;directBoot=$directBootCount"
-                        )
+                        runCatching {
+                            scheduler.recordEventSync(
+                                alarmId = "boot_receiver",
+                                eventType = com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy.EVENT_RESCHEDULED,
+                                detail = "trigger=$actionShort;directBoot=$directBootCount"
+                            )
+                        }
                     }
                 }
+            } catch (_: Exception) {
+                // Swallow unexpected broadcast errors so WakeLock and finish() always execute cleanly
             } finally {
                 if (wakeLock.isHeld) {
                     wakeLock.release()

@@ -97,6 +97,7 @@ import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
 import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
 import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
 import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
+import com.selfcarehero.nativeapp.ui.components.categoryIconVector
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import com.selfcarehero.nativeapp.ui.theme.SanctuaryStyleConfig
@@ -136,24 +137,10 @@ private fun skyPhaseColor(style: SanctuaryStyleConfig, id: String): Color = when
 }
 
 private fun categoryAccentColor(style: SanctuaryStyleConfig, categoryId: String): Color =
-    when (TimeBlockingAlmanacEngine.canonicalCategoryKey(categoryId)) {
-        "health" -> style.catBody
-        "systems" -> style.catMind
-        "deep-work" -> style.catWork
-        "learning" -> style.catLearn
-        "relationships" -> style.catPeople
-        else -> style.catRest
-    }
+    style.categoryPalette(TimeBlockingAlmanacEngine.canonicalCategoryKey(categoryId)).main
 
 private fun categoryIcon(categoryId: String): ImageVector =
-    when (TimeBlockingAlmanacEngine.canonicalCategoryKey(categoryId)) {
-        "deep-work" -> CairnIcons.Flame
-        "health" -> CairnIcons.Activity
-        "learning" -> CairnIcons.BookOpen
-        "relationships" -> CairnIcons.Heart
-        "rest" -> CairnIcons.Moon
-        else -> CairnIcons.Compass
-    }
+    categoryIconVector(TimeBlockingAlmanacEngine.canonicalCategoryKey(categoryId))
 
 private fun categoryShortLabel(categoryId: String): String =
     when (TimeBlockingAlmanacEngine.canonicalCategoryKey(categoryId)) {
@@ -314,6 +301,7 @@ fun AlmanacHeaderCard(
                     Text(
                         text = dayTitle,
                         style = MaterialTheme.typography.titleMedium,
+                        fontFamily = style.displayFontFamily,
                         fontWeight = FontWeight.SemiBold,
                         color = style.text,
                         maxLines = 1,
@@ -758,13 +746,14 @@ fun AlmanacTodayTabContent(
             ) {
                 COZY_FILTER_KEYS.forEach { (key, label) ->
                     val active = canvasFilter == key
-                    val swatch = if (key == "all") style.primary else categoryAccentColor(style, key)
+                    val filterPal = if (key == "all") null else style.categoryPalette(TimeBlockingAlmanacEngine.canonicalCategoryKey(key))
+                    val swatch = filterPal?.main ?: style.primary
                     Surface(
                         shape = RoundedCornerShape(style.controlCorner),
-                        color = if (active) style.primary else swatch.copy(alpha = if (style.isDark) 0.16f else 0.10f),
+                        color = if (active) style.primary else (filterPal?.soft ?: style.surfaceSunken),
                         border = BorderStroke(
                             1.dp,
-                            if (active) style.primary else swatch.copy(alpha = if (style.isDark) 0.36f else 0.24f)
+                            if (active) style.primary else (filterPal?.border ?: style.line)
                         ),
                         modifier = Modifier
                             .heightIn(min = 38.dp)
@@ -826,7 +815,8 @@ fun AlmanacTodayTabContent(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         inboxTasks.take(5).forEach { item ->
-                            val accent = categoryAccentColor(style, item.category)
+                            val pal = style.categoryPalette(TimeBlockingAlmanacEngine.canonicalCategoryKey(item.category))
+                            val accent = pal.main
                             val suggestion = remember(item, allTasks, selectedDate, settings, circadianConfig, nowMinutes) {
                                 TimeBlockingAlmanacEngine.suggestBestGapForTask(
                                     item,
@@ -839,8 +829,8 @@ fun AlmanacTodayTabContent(
                             }
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = accent.copy(alpha = if (style.isDark) 0.20f else 0.12f),
-                                border = BorderStroke(1.dp, accent.copy(alpha = if (style.isDark) 0.42f else 0.30f)),
+                                color = pal.soft,
+                                border = BorderStroke(1.dp, pal.border),
                                 modifier = Modifier
                                     .width(208.dp)
                                     .heightIn(min = 56.dp)
@@ -1029,20 +1019,21 @@ fun AlmanacTodayTabContent(
                     filteredDayBlocks.forEach { blk ->
                         val isExpanded = expandedId == blk.id
                         val hasOverlap = blk.id in overlaps
-                        val accent = categoryAccentColor(style, blk.category)
+                        val pal = style.categoryPalette(TimeBlockingAlmanacEngine.canonicalCategoryKey(blk.category))
+                        val accent = pal.main
                         val startMin = DateTimeUtils.parseTimeMinutes(blk.scheduledTime.ifBlank { "09:00" })
                         val endStr = TimeBlockLifecycleEngine.formatMinutesToHHMM(min(1439, startMin + max(15, blk.estimatedDurationMinutes)))
 
                         Surface(
                             shape = RoundedCornerShape(14.dp),
-                            color = if (blk.completed) style.surfaceSunken else accent.copy(alpha = if (style.isDark) 0.19f else 0.11f),
+                            color = if (blk.completed) style.surfaceSunken else pal.soft,
                             border = BorderStroke(
                                 1.dp,
                                 when {
                                     isExpanded -> accent
                                     hasOverlap -> style.warn
                                     blk.completed -> style.line
-                                    else -> accent.copy(alpha = if (style.isDark) 0.42f else 0.30f)
+                                    else -> pal.border
                                 }
                             ),
                             modifier = Modifier.fillMaxWidth()
@@ -1079,7 +1070,7 @@ fun AlmanacTodayTabContent(
                                             .background(if (blk.completed) style.ok else style.surface)
                                             .border(
                                                 1.dp,
-                                                if (blk.completed) style.ok else accent.copy(alpha = 0.45f),
+                                                if (blk.completed) style.ok else pal.border,
                                                 RoundedCornerShape(8.dp)
                                             ),
                                         contentAlignment = Alignment.Center
@@ -1144,12 +1135,13 @@ fun AlmanacTodayTabContent(
             val selectedBlock = expandedId?.let { id -> dayBlocks.firstOrNull { it.id == id } }
             if (selectedBlock != null) {
                 val selStartMin = DateTimeUtils.parseTimeMinutes(selectedBlock.scheduledTime.ifBlank { "09:00" })
-                val selAccent = categoryAccentColor(style, selectedBlock.category)
+                val selPal = style.categoryPalette(TimeBlockingAlmanacEngine.canonicalCategoryKey(selectedBlock.category))
+                val selAccent = selPal.main
                 val fieldbookId = selectedBlock.linkedEntityId?.takeIf { selectedBlock.linkedEntityType == "fieldbook" && it.isNotBlank() }
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = selAccent.copy(alpha = if (style.isDark) 0.16f else 0.08f),
-                    border = BorderStroke(1.dp, selAccent.copy(alpha = 0.45f)),
+                    color = selPal.soft,
+                    border = BorderStroke(1.dp, selPal.border),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -1455,7 +1447,8 @@ private fun CozyDayBlockCanvas(
             // 5. Color-Coded Cozy Blocks with Side-by-Side Overlap Packing & Drag-and-Drop
             laidOutBlocks.forEach { laid ->
                 val blk = laid.task
-                val accent = categoryAccentColor(style, blk.category)
+                val pal = style.categoryPalette(TimeBlockingAlmanacEngine.canonicalCategoryKey(blk.category))
+                val accent = pal.main
                 val isDragging = draggingId == blk.id
                 val isResizing = resizingId == blk.id
                 val isExpanded = expandedId == blk.id
@@ -1493,13 +1486,13 @@ private fun CozyDayBlockCanvas(
 
                 val fillColor = when {
                     blk.completed -> style.surfaceSunken
-                    else -> accent.copy(alpha = if (style.isDark) 0.23f else 0.14f)
+                    else -> pal.soft
                 }
                 val borderColor = when {
                     isDragging || isResizing || isActive || isExpanded -> accent
                     laid.hasOverlap -> style.warn
                     blk.completed -> style.line
-                    else -> accent.copy(alpha = if (style.isDark) 0.48f else 0.34f)
+                    else -> pal.border
                 }
 
                 // Origin dashed placeholder while dragging vertically
@@ -1595,7 +1588,7 @@ private fun CozyDayBlockCanvas(
                                         .size(26.dp)
                                         .clip(RoundedCornerShape(8.dp))
                                         .background(if (blk.completed) style.ok else style.surface)
-                                        .border(1.dp, if (blk.completed) style.ok else accent.copy(alpha = 0.4f), RoundedCornerShape(8.dp)),
+                                        .border(1.dp, if (blk.completed) style.ok else pal.border, RoundedCornerShape(8.dp)),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(

@@ -1573,7 +1573,36 @@ object CrossHubSynergyEngine {
                 routeKind = "recall"
             )
         }
-        return items.take(5)
+
+        // 6. Whole-Self Inner Weather & Closure Synergy Cue (synced from AppState.userSettings)
+        val persistedWeather = SanctuaryDepthEngine.readPersistedWeather(state, todayStr)
+        val hasCompassionToday = state.jr.any {
+            it.d == todayStr && it.g.any { tag -> tag.contains("compassion", true) || tag.contains("reframe", true) }
+        }
+        val hasClosureToday = state.jr.any {
+            it.d == todayStr && it.g.any { tag -> tag.contains("evening-closure", true) }
+        }
+        if (persistedWeather.suggestLowEnergy && !hasCompassionToday) {
+            items += TodayCrossHubCommandItem(
+                id = "cmd_compassion",
+                categoryLabel = "SELF-CARE",
+                title = "Gentle pause for a ${persistedWeather.label.lowercase(java.util.Locale.ROOT)} day",
+                subtitle = "3-step self-compassion break or kind thought reframe",
+                actionLabel = "Pause",
+                routeKind = "compassion"
+            )
+        } else if (!hasClosureToday && state.timeBlocks.orEmpty().any { it.date == todayStr && !it.completed }) {
+            val openCount = state.timeBlocks.orEmpty().count { it.date == todayStr && !it.completed }
+            items += TodayCrossHubCommandItem(
+                id = "cmd_evening_closure",
+                categoryLabel = "CLOSURE",
+                title = "Evening closure for $openCount open loop${if (openCount == 1) "" else "s"}",
+                subtitle = "Carry forward or release gently so your mind can rest",
+                actionLabel = "Close Day",
+                routeKind = "evening_closure"
+            )
+        }
+        return items.take(6)
     }
 
     fun computeCrossDomainCorrelations(state: AppState, todayStr: String): List<CrossDomainCorrelationInsight> {

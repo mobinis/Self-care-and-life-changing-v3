@@ -61,6 +61,7 @@ object EncryptedBackupCodec {
     private const val SALT_BYTES = 16
     private const val IV_BYTES = 12
     private const val ZIP_ENTRY_NAME = "backup.json"
+    private const val MAX_ZIP_ENTRIES = 64
 
     fun encryptAppState(
         state: AppState,
@@ -114,7 +115,11 @@ object EncryptedBackupCodec {
         val iv = hexToBytes(payload.ivHex)
         val ciphertext = hexToBytes(payload.ciphertextHex)
 
-        val key = deriveAesKey(passphrase, salt, payload.iterations.coerceAtLeast(1000))
+        require(salt.size >= 8) { "Corrupted salt length in backup payload." }
+        require(iv.size in 12..16) { "Corrupted IV length in backup payload." }
+        require(ciphertext.size > 16) { "Corrupted or truncated ciphertext in backup payload." }
+        require(payload.iterations in 1_000..2_000_000) { "Corrupted KDF iteration count in backup payload." }
+        val key = deriveAesKey(passphrase, salt, payload.iterations)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(GCM_TAG_BITS, iv))
         val plaintextBytes = try {
@@ -133,9 +138,23 @@ object EncryptedBackupCodec {
 
     fun importSyncToken(token: String): EncryptedCloudPayload {
         val cleaned = token.trim()
+        require(cleaned.isNotEmpty()) { "Sync token is empty." }
+        require(cleaned.length.toLong() <= ((MAX_BACKUP_BYTES.toLong() * 4L) / 3L) + 16L) {
+            "Sync token exceeds maximum allowed size."
+        }
         val jsonText = runCatching {
-            String(Base64.getDecoder().decode(cleaned), StandardCharsets.UTF_8)
-        }.getOrElse { cleaned }
+            val decoded = Base64.getDecoder().decode(cleaned)
+            require(decoded.size <= MAX_BACKUP_BYTES) { "Decoded sync token exceeds maximum allowed size." }
+            String(decoded, StandardCharsets.UTF_8)
+        }.getOrElse { err ->
+            if (err is IllegalArgumentException && err.message?.contains("exceeds maximum") == true) {
+                throw err
+            }
+            require(cleaned.toByteArray(StandardCharsets.UTF_8).size <= MAX_BACKUP_BYTES) {
+                "Sync token exceeds maximum allowed size."
+            }
+            cleaned
+        }
         return SanctuaryJson.decodeFromString(EncryptedCloudPayload.serializer(), jsonText)
     }
 
@@ -274,15 +293,21 @@ object EncryptedBackupCodec {
     }
 
     private fun extractJsonFromZipBounded(zipBytes: ByteArray, maxBytes: Int): String {
+        var fallbackJson: String? = null
+        var entryCount = 0
         ZipInputStream(ByteArrayInputStream(zipBytes)).use { zis ->
             var entry = zis.nextEntry
             while (entry != null) {
+                entryCount++
+                if (entryCount > MAX_ZIP_ENTRIES) {
+                    throw IllegalArgumentException("Encrypted archive contains too many entries.")
+                }
                 if (!entry.isDirectory) {
                     val name = entry.name
-                    if (name.contains("..") || name.startsWith("/") || name.startsWith("\\")) {
+                    if (name.contains("..") || name.startsWith("/") || name.startsWith("\\") || name.contains('\\')) {
                         throw IllegalArgumentException("Unsafe zip path rejected.")
                     }
-                    if (name == ZIP_ENTRY_NAME || name.endsWith(".json")) {
+                    if (name == ZIP_ENTRY_NAME || (fallbackJson == null && name.endsWith(".json"))) {
                         val out = ByteArrayOutputStream()
                         val buf = ByteArray(8192)
                         var total = 0
@@ -295,14 +320,18 @@ object EncryptedBackupCodec {
                             }
                             out.write(buf, 0, read)
                         }
-                        return String(out.toByteArray(), StandardCharsets.UTF_8)
+                        val decoded = String(out.toByteArray(), StandardCharsets.UTF_8)
+                        if (name == ZIP_ENTRY_NAME) {
+                            return decoded
+                        }
+                        fallbackJson = decoded
                     }
                 }
                 zis.closeEntry()
                 entry = zis.nextEntry
             }
         }
-        throw IllegalArgumentException("Missing backup.json inside encrypted archive.")
+        return fallbackJson ?: throw IllegalArgumentException("Missing backup.json inside encrypted archive.")
     }
 
     private fun deriveAesKey(passphrase: String, salt: ByteArray, iterations: Int): SecretKeySpec {
@@ -392,7 +421,7 @@ object OfflineCopilotEngine {
     }
 
     fun answerOfflinePrompt(prompt: String, state: AppState, todayStr: String = DateTimeUtils.todayStr()): String {
-        val q = prompt.trim().lowercase()
+        val q = prompt.trim().lowercase(Locale.ROOT)
         val prog = XpAndStreakEngine.computeProgression(state.ev)
         val todayBlocks = state.timeBlocks.orEmpty().filter { it.date == todayStr && it.inTimeline }
         val freeSlot = TimeBlockingEngine.findNextFreeSlot(
@@ -437,8 +466,8 @@ data class CopilotBriefingActionPlan(
 
 object CopilotRoutingEngine {
     fun resolveBriefingDestination(rec: CopilotRecommendation): CopilotBriefingActionPlan {
-        val actionType = rec.suggestedActionType.trim().lowercase()
-        val label = rec.suggestedActionLabel.trim().lowercase()
+        val actionType = rec.suggestedActionType.trim().lowercase(Locale.ROOT)
+        val label = rec.suggestedActionLabel.trim().lowercase(Locale.ROOT)
         return when (actionType) {
             "urge_surf" -> CopilotBriefingActionPlan(
                 target = CopilotBriefingTarget.BREATH_PACER,

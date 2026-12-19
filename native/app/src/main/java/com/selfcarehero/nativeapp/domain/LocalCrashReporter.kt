@@ -2,10 +2,13 @@ package com.selfcarehero.nativeapp.domain
 
 import android.content.Context
 import java.io.File
+import java.io.FileOutputStream
 import java.io.PrintWriter
 import java.io.StringWriter
+import java.nio.charset.StandardCharsets
 import java.time.Instant
 import java.time.format.DateTimeFormatter
+import java.util.UUID
 
 data class CrashReportSnapshot(
     val crashedAtUtc: String = "",
@@ -23,6 +26,41 @@ object LocalCrashReporter {
     private const val CRASH_FILE = "crash_log_last.txt"
     private const val TOUR_PROGRESS_FILE = "screen_tour_in_progress.txt"
     private const val MAX_STACK_CHARS = 6_000
+    private val HEADER_BREAK_REGEX = Regex("[\\r\\n\\u0000]+")
+
+    internal fun sanitizeHeaderField(raw: String, maxLen: Int = 200): String {
+        return CloudAiHubEngine.redactSensitiveText(raw)
+            .replace(HEADER_BREAK_REGEX, " ")
+            .trim()
+            .take(maxLen)
+    }
+
+    internal fun redactStackTrace(raw: String): String {
+        return CloudAiHubEngine.redactSensitiveText(raw)
+            .replace(Regex("[\r\n]+"), "\n")
+            .take(MAX_STACK_CHARS)
+    }
+
+    private fun writeTextAtomically(target: File, text: String) {
+        val dir = target.parentFile ?: return
+        dir.mkdirs()
+        val tmp = File(dir, ".${target.name}.${UUID.randomUUID()}.tmp")
+        try {
+            FileOutputStream(tmp).use { out ->
+                out.write(text.toByteArray(StandardCharsets.UTF_8))
+                out.flush()
+                runCatching { out.fd.sync() }
+            }
+            if (!tmp.renameTo(target)) {
+                if (target.exists()) target.delete()
+                if (!tmp.renameTo(target)) {
+                    target.writeText(text, StandardCharsets.UTF_8)
+                }
+            }
+        } finally {
+            if (tmp.exists()) runCatching { tmp.delete() }
+        }
+    }
 
     fun installGlobalHandler(context: Context, buildInfoLine: String) {
         val appContext = context.applicationContext
@@ -44,27 +82,30 @@ object LocalCrashReporter {
     ) {
         val sw = StringWriter()
         throwable.printStackTrace(PrintWriter(sw))
-        val stack = sw.toString()
-            .replace(Regex("[\r\n]+"), "\n")
-            .take(MAX_STACK_CHARS)
-        val activeTour = readActiveTourRoute(context)
+        val stack = redactStackTrace(sw.toString())
+        val activeTour = readActiveTourRoute(context)?.let { sanitizeHeaderField(it, maxLen = 120) }
         val ts = DateTimeFormatter.ISO_INSTANT.format(Instant.ofEpochMilli(nowMs))
+        val safeThread = sanitizeHeaderField(thread.name, maxLen = 120)
+        val safeBuild = sanitizeHeaderField(buildInfoLine, maxLen = 200)
         val content = buildString {
             appendLine("TIME_UTC=$ts")
-            appendLine("THREAD=${thread.name}")
-            appendLine("BUILD=$buildInfoLine")
+            appendLine("THREAD=$safeThread")
+            appendLine("BUILD=$safeBuild")
             if (!activeTour.isNullOrBlank()) {
                 appendLine("TOUR_ROUTE=$activeTour")
             }
             appendLine("TRACE:")
             append(stack)
         }
-        File(context.filesDir, CRASH_FILE).writeText(content, Charsets.UTF_8)
+        writeTextAtomically(File(context.filesDir, CRASH_FILE), content)
     }
 
     fun saveScreenTourRouteBeforeVisit(context: Context, route: String) {
         runCatching {
-            File(context.filesDir, TOUR_PROGRESS_FILE).writeText(route.trim(), Charsets.UTF_8)
+            writeTextAtomically(
+                File(context.filesDir, TOUR_PROGRESS_FILE),
+                sanitizeHeaderField(route, maxLen = 120)
+            )
         }
     }
 

@@ -1,6 +1,7 @@
 package com.selfcarehero.nativeapp.ui
 
 import android.app.Application
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -339,7 +340,7 @@ class SanctuaryViewModel(
     )
     val selectedBecomingPathwayId: StateFlow<String?> = _selectedBecomingPathwayId.asStateFlow()
 
-    private val _isUnlocked = MutableStateFlow(savedStateHandle.get<Boolean>("isUnlocked") ?: false)
+    private val _isUnlocked = MutableStateFlow(false)
     val isUnlocked: StateFlow<Boolean> = _isUnlocked.asStateFlow()
 
     private val _permissionSnapshot = MutableStateFlow(
@@ -420,6 +421,30 @@ class SanctuaryViewModel(
 
     internal val _fieldbookStepSessionTimeBlockId = MutableStateFlow(savedStateHandle.get<String>("fieldbookStepSessionBlockId"))
     val fieldbookStepSessionTimeBlockId: StateFlow<String?> = _fieldbookStepSessionTimeBlockId.asStateFlow()
+
+    internal val _showLifeToolkit = MutableStateFlow(false)
+    val showLifeToolkit: StateFlow<Boolean> = _showLifeToolkit.asStateFlow()
+
+    internal val _lifeToolkitInitialTab = MutableStateFlow("dump")
+    val lifeToolkitInitialTab: StateFlow<String> = _lifeToolkitInitialTab.asStateFlow()
+
+    internal val _selectedWeatherId = MutableStateFlow(savedStateHandle.get<String>("selectedWeatherId") ?: "breezy")
+    val selectedWeatherId: StateFlow<String> = _selectedWeatherId.asStateFlow()
+
+    internal val _showLifeConstellation = MutableStateFlow(false)
+    val showLifeConstellation: StateFlow<Boolean> = _showLifeConstellation.asStateFlow()
+
+    internal val _showPocketWinsJar = MutableStateFlow(false)
+    val showPocketWinsJar: StateFlow<Boolean> = _showPocketWinsJar.asStateFlow()
+
+    internal val _showThoughtReframe = MutableStateFlow(false)
+    val showThoughtReframe: StateFlow<Boolean> = _showThoughtReframe.asStateFlow()
+
+    internal val _showEveningShutdown = MutableStateFlow(false)
+    val showEveningShutdown: StateFlow<Boolean> = _showEveningShutdown.asStateFlow()
+
+    internal val _activeWarmContactId = MutableStateFlow<String?>(null)
+    val activeWarmContactId: StateFlow<String?> = _activeWarmContactId.asStateFlow()
 
     data class ActiveRippleToastState(
         val message: String,
@@ -860,7 +885,6 @@ class SanctuaryViewModel(
 
     fun markUnlocked() {
         _isUnlocked.value = true
-        savedStateHandle["isUnlocked"] = true
         viewModelScope.launch(Dispatchers.IO) {
             repository.settingsStore.resetPinAttempts()
         }
@@ -907,7 +931,6 @@ class SanctuaryViewModel(
 
     fun lockSession() {
         _isUnlocked.value = false
-        savedStateHandle["isUnlocked"] = false
     }
 
     fun selectRemindersSubTab(tab: String) {
@@ -1069,10 +1092,14 @@ class SanctuaryViewModel(
 
     internal fun sendWidgetUpdateBroadcast() {
         runCatching {
+            val app = getApplication<Application>()
             val intent = Intent("com.selfcarehero.nativeapp.ACTION_WIDGET_UPDATE").apply {
-                setPackage(getApplication<Application>().packageName)
+                component = ComponentName(
+                    app,
+                    com.selfcarehero.nativeapp.widget.SelfCareHeroWidgetProvider::class.java
+                )
             }
-            getApplication<Application>().sendBroadcast(intent)
+            app.sendBroadcast(intent)
         }
     }
 
@@ -2131,11 +2158,23 @@ class SanctuaryViewModel(
                 activeDraft = null
             )
         )
-        updateState { s ->
+        updateStateWithRipple(nowMs = now) { s ->
             val withEntry = s.copy(jr = listOf(entry) + s.jr)
+            val actionLabel = validation.cleanTitle.ifBlank {
+                JournalEntryType.fromId(entryType).label
+            }
             if (!awardReward) {
-                showToast("Saved to Journal Hub")
-                withEntry
+                EcosystemCascadeAndUndoEngine.wrapExistingCascadeWithRipple(
+                    state = s,
+                    sourceHub = "reflect",
+                    actionTitle = actionLabel,
+                    summary = "Saved to Journal Hub",
+                    affectedHubs = listOf("reflect", "insights", "today"),
+                    xpDelta = 0,
+                    coinsDelta = 0,
+                    nowMs = now,
+                    todayStr = today
+                ) { withEntry }
             } else {
                 val reward = GamificationAndRewardEngine.evaluateAndApplyReward(
                     state = withEntry,
@@ -2153,8 +2192,18 @@ class SanctuaryViewModel(
                     amount = 1,
                     todayStr = today
                 )
-                showToast("Reflection saved ${GamificationAndRewardEngine.formatRewardSuffix(reward)}")
-                withQuest
+                val suffix = GamificationAndRewardEngine.formatRewardSuffix(reward)
+                EcosystemCascadeAndUndoEngine.wrapExistingCascadeWithRipple(
+                    state = s,
+                    sourceHub = "reflect",
+                    actionTitle = actionLabel,
+                    summary = "Reflection saved $suffix".trim(),
+                    affectedHubs = listOf("reflect", "insights", "today", "progression"),
+                    xpDelta = reward.awardedXp,
+                    coinsDelta = reward.awardedCoins,
+                    nowMs = now,
+                    todayStr = today
+                ) { withQuest }
             }
         }
     }
@@ -3177,6 +3226,10 @@ class SanctuaryViewModel(
         biometricEnabled: Boolean = false
     ) {
         val cleanPin = rawPin.trim()
+        if (cleanPin.isNotEmpty() && (cleanPin.length != 4 || !cleanPin.all { it.isDigit() })) {
+            showToast("PIN must be exactly 4 digits (or leave blank to disable).")
+            return
+        }
         val enabled = cleanPin.length == 4
         viewModelScope.launch(Dispatchers.Default) {
             val hash = if (enabled) com.selfcarehero.nativeapp.domain.PinSecurity.hashPin(cleanPin) else ""
@@ -3241,9 +3294,26 @@ class SanctuaryViewModel(
                         editor.apply()
                     }
                 }
+                runCatching {
+                    repository.settingsStore.setPin(
+                        rawPin = "",
+                        lockApp = false,
+                        lockJournal = false,
+                        lockUrges = false,
+                        lockReviews = false,
+                        biometricEnabled = false,
+                        precomputedHash = ""
+                    )
+                }
+                _isUnlocked.value = false
+                runCatching { safManager.clearPreImportRestorePoint() }
+                _preImportRestorePointMs.value = null
+                runCatching { com.selfcarehero.nativeapp.domain.LocalCrashReporter.clearCrashLog(getApplication<Application>()) }
+                _crashReport.value = null
                 repository.persistFullState(fresh)
                 scheduler.scheduleAllFromRoom()
                 refreshAlarmHealthInternal()
+                sendWidgetUpdateBroadcast()
                 showToast("Reset to clean Cairn starter state")
             }
         }
@@ -3304,21 +3374,23 @@ class SanctuaryViewModel(
     fun commitPendingImport() {
         val preview = _pendingImportPreview.value ?: return
         viewModelScope.launch(Dispatchers.IO) {
-            val snapshotJson = runCatching { buildUnifiedExportJson() }.getOrNull()
-            if (snapshotJson != null) {
-                safManager.savePreImportRestorePoint(snapshotJson).onSuccess { ts ->
-                    _preImportRestorePointMs.value = ts
+            stateMutationMutex.withLock {
+                val snapshotJson = runCatching { buildUnifiedExportJson() }.getOrNull()
+                if (snapshotJson != null) {
+                    safManager.savePreImportRestorePoint(snapshotJson).onSuccess { ts ->
+                        _preImportRestorePointMs.value = ts
+                    }
                 }
-            }
-            repository.commitValidatedImport(preview).onSuccess { imported ->
-                applyRestoredCompanionStores(imported)
-                scheduler.scheduleAllFromRoom()
-                refreshAlarmHealth()
-                _pendingImportPreview.value = null
-                showToast("✅ Restored cleanly! (Pre-import restore point saved)")
-                sendWidgetUpdateBroadcast()
-            }.onFailure { err ->
-                showToast("Import error: ${err.message}")
+                repository.commitValidatedImport(preview).onSuccess { imported ->
+                    applyRestoredCompanionStores(imported)
+                    scheduler.scheduleAllFromRoom()
+                    refreshAlarmHealth()
+                    _pendingImportPreview.value = null
+                    showToast("✅ Restored cleanly! (Pre-import restore point saved)")
+                    sendWidgetUpdateBroadcast()
+                }.onFailure { err ->
+                    showToast("Import error: ${err.message}")
+                }
             }
         }
     }

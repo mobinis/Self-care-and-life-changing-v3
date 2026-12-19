@@ -1028,6 +1028,45 @@ object CairnIcons {
         }
     }
 
+    val Inbox: ImageVector by lazy {
+        lucideIcon("Inbox") { stroke, w ->
+            path(stroke = stroke, strokeLineWidth = w, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(22f, 12f); horizontalLineTo(16f); lineTo(14f, 15f); horizontalLineTo(10f); lineTo(8f, 12f); horizontalLineTo(2f)
+                moveTo(5.45f, 5.11f); lineTo(2f, 12f); verticalLineTo(18f)
+                curveTo(2f, 19.1f, 2.9f, 20f, 4f, 20f); horizontalLineTo(20f)
+                curveTo(21.1f, 20f, 22f, 19.1f, 22f, 18f); verticalLineTo(12f)
+                lineTo(18.55f, 5.11f)
+                curveTo(18.21f, 4.43f, 17.52f, 4f, 16.76f, 4f); horizontalLineTo(7.24f)
+                curveTo(6.48f, 4f, 5.79f, 4.43f, 5.45f, 5.11f); close()
+            }
+        }
+    }
+
+    val Grid2x2: ImageVector by lazy {
+        lucideIcon("Grid2x2") { stroke, w ->
+            path(stroke = stroke, strokeLineWidth = w, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(12f, 3f); verticalLineTo(21f)
+                moveTo(3f, 12f); horizontalLineTo(21f)
+                moveTo(5f, 3f); horizontalLineTo(19f)
+                curveTo(20.1f, 3f, 21f, 3.9f, 21f, 5f); verticalLineTo(19f)
+                curveTo(21f, 20.1f, 20.1f, 21f, 19f, 21f); horizontalLineTo(5f)
+                curveTo(3.9f, 21f, 3f, 20.1f, 3f, 19f); verticalLineTo(5f)
+                curveTo(3f, 3.9f, 3.9f, 3f, 5f, 3f); close()
+            }
+        }
+    }
+
+    val RotateCcw: ImageVector by lazy {
+        lucideIcon("RotateCcw") { stroke, w ->
+            path(stroke = stroke, strokeLineWidth = w, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(3f, 12f)
+                arcTo(9f, 9f, 0f, isMoreThanHalf = true, isPositiveArc = false, 12f, 3f)
+                curveTo(9.48f, 3.01f, 7.06f, 3.99f, 5.26f, 5.74f); lineTo(3f, 8f)
+                moveTo(3f, 3f); verticalLineTo(8f); horizontalLineTo(8f)
+            }
+        }
+    }
+
     fun forEmojiOrKey(raw: String?): ImageVector = when (raw?.trim()) {
         "✨", "🌟", "⭐", "💫", "sparkles" -> Sparkles
         "💪", "🏋️", "🏋", "dumbbell" -> Dumbbell

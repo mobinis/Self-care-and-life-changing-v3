@@ -21,8 +21,10 @@ import com.selfcarehero.nativeapp.domain.SeedDataFactory
 import kotlinx.serialization.encodeToString
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileOutputStream
 import java.io.OutputStreamWriter
 import java.nio.charset.StandardCharsets
+import java.util.UUID
 
 class BackupSafManager(
     private val context: Context,
@@ -97,20 +99,39 @@ class BackupSafManager(
         return File(dir, PRE_IMPORT_FILENAME)
     }
 
+    private fun writeBytesAtomically(target: File, bytes: ByteArray) {
+        val dir = target.parentFile ?: throw IllegalStateException("Missing parent directory.")
+        dir.mkdirs()
+        val tmp = File(dir, ".${target.name}.${UUID.randomUUID()}.tmp")
+        try {
+            FileOutputStream(tmp).use { out ->
+                out.write(bytes)
+                out.flush()
+                runCatching { out.fd.sync() }
+            }
+            if (!tmp.renameTo(target)) {
+                if (target.exists()) target.delete()
+                if (!tmp.renameTo(target)) {
+                    FileOutputStream(target).use { out ->
+                        out.write(bytes)
+                        out.flush()
+                        runCatching { out.fd.sync() }
+                    }
+                }
+            }
+        } finally {
+            if (tmp.exists()) runCatching { tmp.delete() }
+        }
+    }
+
     /**
      * Atomically writes an encrypted-at-rest local snapshot before committing any backup import.
      */
     fun savePreImportRestorePoint(rawExportJson: String, nowMs: Long = System.currentTimeMillis()): Result<Long> {
         return try {
             val target = restorePointFile()
-            val tmp = File(target.parentFile, "$PRE_IMPORT_FILENAME.tmp")
             val sealed = atRestCipher.encrypt(rawExportJson)
-            tmp.writeText(sealed, StandardCharsets.UTF_8)
-            if (target.exists()) target.delete()
-            if (!tmp.renameTo(target)) {
-                target.writeText(sealed, StandardCharsets.UTF_8)
-                tmp.delete()
-            }
+            writeBytesAtomically(target, sealed.toByteArray(StandardCharsets.UTF_8))
             target.setLastModified(nowMs)
             Result.success(nowMs)
         } catch (err: Exception) {
@@ -131,9 +152,14 @@ class BackupSafManager(
         }
     }
 
+    fun clearPreImportRestorePoint(): Boolean {
+        val target = restorePointFile()
+        return !target.exists() || target.delete()
+    }
+
     fun getPreImportRestorePointTimestamp(): Long? {
         val target = restorePointFile()
-        return if (target.exists() && target.length() > 0L) target.lastModified() else null
+        return if (target.exists() && target.isFile && target.length() > 0L) target.lastModified() else null
     }
 
     fun buildSampleLegacyV23Json(): String {
@@ -219,13 +245,18 @@ class BackupSafManager(
             }
             val dir = File(baseDir, "ringtones").apply { mkdirs() }
             val safePrefix = sanitizeStorageSegment(filePrefix, fallback = "alarm")
-            val finalFile = File(dir, "${safePrefix}_${System.currentTimeMillis()}.$ext")
-            val candidateTmp = File(dir, ".tmp_${safePrefix}_${System.currentTimeMillis()}.$ext")
+            val stamp = "${System.currentTimeMillis()}_${UUID.randomUUID().toString().take(8)}"
+            val finalFile = File(dir, "${safePrefix}_$stamp.$ext")
+            val candidateTmp = File(dir, ".tmp_${safePrefix}_$stamp.$ext")
             if (finalFile.canonicalFile.parentFile != dir.canonicalFile) {
                 return Result.failure(SecurityException("Resolved destination outside app storage directory."))
             }
             tmpFile = candidateTmp
-            candidateTmp.writeBytes(rawBytes)
+            FileOutputStream(candidateTmp).use { out ->
+                out.write(rawBytes)
+                out.flush()
+                runCatching { out.fd.sync() }
+            }
 
             val durationMs = extractAudioDurationMs(candidateTmp)
             val playbackOk = verifyAudioPlaybackCompatible(candidateTmp)
@@ -237,7 +268,7 @@ class BackupSafManager(
             }
 
             if (!candidateTmp.renameTo(finalFile)) {
-                finalFile.writeBytes(rawBytes)
+                writeBytesAtomically(finalFile, rawBytes)
                 candidateTmp.delete()
             }
             Result.success(finalFile.absolutePath)
@@ -251,7 +282,6 @@ class BackupSafManager(
         uri: Uri,
         filePrefix: String = "avatar"
     ): Result<String> {
-        var tmpFile: File? = null
         return try {
             val (displayName, reportedSize) = queryUriMetadata(uri)
             val mime = context.contentResolver.getType(uri)
@@ -280,20 +310,14 @@ class BackupSafManager(
 
             val dir = File(context.filesDir, "icons").apply { mkdirs() }
             val safePrefix = sanitizeStorageSegment(filePrefix, fallback = "avatar")
-            val finalFile = File(dir, "${safePrefix}_${System.currentTimeMillis()}.$ext")
-            val candidateTmp = File(dir, ".tmp_${safePrefix}_${System.currentTimeMillis()}.$ext")
+            val stamp = "${System.currentTimeMillis()}_${UUID.randomUUID().toString().take(8)}"
+            val finalFile = File(dir, "${safePrefix}_$stamp.$ext")
             if (finalFile.canonicalFile.parentFile != dir.canonicalFile) {
                 return Result.failure(SecurityException("Resolved destination outside app storage directory."))
             }
-            tmpFile = candidateTmp
-            candidateTmp.writeBytes(rawBytes)
-            if (!candidateTmp.renameTo(finalFile)) {
-                finalFile.writeBytes(rawBytes)
-                candidateTmp.delete()
-            }
+            writeBytesAtomically(finalFile, rawBytes)
             Result.success(finalFile.absolutePath)
         } catch (err: Exception) {
-            runCatching { tmpFile?.delete() }
             Result.failure(err)
         }
     }
@@ -384,7 +408,7 @@ class BackupSafManager(
         fun isMediaFileReadable(path: String?): Boolean {
             if (path.isNullOrBlank()) return false
             val f = File(path.trim())
-            return f.exists() && f.canRead() && f.length() > 0L
+            return f.exists() && f.isFile && f.canRead() && f.length() > 0L
         }
 
         fun sanitizeStorageSegment(raw: String, fallback: String): String {

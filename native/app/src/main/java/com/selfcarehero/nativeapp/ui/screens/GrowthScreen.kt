@@ -111,6 +111,8 @@ import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
 import com.selfcarehero.nativeapp.ui.components.CairnSlider
 import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
 import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
+import com.selfcarehero.nativeapp.ui.components.CategoryIconTile
+import com.selfcarehero.nativeapp.ui.components.CategoryTileSize
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
 import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
@@ -161,26 +163,24 @@ fun GrowthScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(42.dp)
-                                .clip(RoundedCornerShape(style.controlCorner))
-                                .background(style.surfaceSunken)
-                                .border(1.dp, style.line, RoundedCornerShape(style.controlCorner)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = CairnIcons.SlidersHorizontal,
-                                contentDescription = null,
-                                tint = style.primary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
                         val hubMeta = remember(selectedHub) { TodayNavigationEngine.resolveGrowthHubMeta(selectedHub.id) }
+                        val hubCategoryKey = remember(selectedHub) {
+                            when (selectedHub) {
+                                GrowthHub.BODY -> "health"
+                                GrowthHub.LIBRARY, GrowthHub.LEARN, GrowthHub.MIND_MAP -> "learning"
+                                GrowthHub.CARE -> "relationships"
+                                GrowthHub.FAITH, GrowthHub.STUDIO -> "rest"
+                                GrowthHub.BUILD, GrowthHub.PROJECTS, GrowthHub.SKILLS -> "deep-work"
+                                else -> "systems"
+                            }
+                        }
+                        CategoryIconTile(category = hubCategoryKey, size = CategoryTileSize.MD)
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = hubMeta.title,
-                                style = MaterialTheme.typography.titleMedium,
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontFamily = style.displayFontFamily
+                                ),
                                 fontWeight = FontWeight.SemiBold,
                                 color = style.text,
                                 modifier = Modifier.semantics { heading() }
@@ -3391,14 +3391,14 @@ private fun LibraryBooksAndVideosHubSection(
                                     if (!urlValid) {
                                         viewModel.showToast("Unsafe or invalid external video URL.")
                                     } else {
-                                        runCatching {
-                                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(vid.url)))
+                                        val opened = com.selfcarehero.nativeapp.domain.SafeExternalLinkPolicy.openSafeHttpUrl(context, vid.url)
+                                        if (opened) {
                                             viewModel.updateVideoPlaybackProgress(
                                                 vid.id,
                                                 max(vProgress?.watchedSeconds ?: 0, 60),
                                                 LibraryResourceEngine.parseDurationLabelToSeconds(vid.durationLabel)
                                             )
-                                        }.onFailure {
+                                        } else {
                                             viewModel.showToast("Could not open video link on this device.")
                                         }
                                     }
@@ -4922,9 +4922,10 @@ private fun ExplorationsHubSection(
                             if (urlOk) {
                                 CairnSecondaryButton(
                                     onClick = {
-                                        runCatching {
-                                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(sr.url)))
-                                        }.onFailure {
+                                        val opened = sr.url?.let {
+                                            com.selfcarehero.nativeapp.domain.SafeExternalLinkPolicy.openSafeHttpUrl(context, it)
+                                        } == true
+                                        if (!opened) {
                                             viewModel.showToast("Could not open link on this device.")
                                         }
                                     },

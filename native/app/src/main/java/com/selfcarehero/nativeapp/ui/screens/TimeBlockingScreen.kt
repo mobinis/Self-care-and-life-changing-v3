@@ -68,8 +68,11 @@ import com.selfcarehero.nativeapp.domain.TimeBlockTask
 import com.selfcarehero.nativeapp.domain.TimeBlockingAnalytics
 import com.selfcarehero.nativeapp.domain.TimeBlockingEngine
 import com.selfcarehero.nativeapp.domain.AlmanacTab
+import com.selfcarehero.nativeapp.domain.EmotionalWeather
+import com.selfcarehero.nativeapp.domain.SanctuaryDepthEngine
 import com.selfcarehero.nativeapp.domain.TimeBlockingAlmanacEngine
 import com.selfcarehero.nativeapp.domain.TimeBlockingMode
+import com.selfcarehero.nativeapp.domain.ToolkitTab
 import com.selfcarehero.nativeapp.plugins.PluginSlotId
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
@@ -87,7 +90,9 @@ import com.selfcarehero.nativeapp.ui.dismissTimerRecoveredNotice
 import com.selfcarehero.nativeapp.ui.duplicateTimeBlock
 import com.selfcarehero.nativeapp.ui.extendPersistedTimer
 import com.selfcarehero.nativeapp.ui.finishPersistedTimer
+import com.selfcarehero.nativeapp.ui.openEveningShutdown
 import com.selfcarehero.nativeapp.ui.openFocusSession
+import com.selfcarehero.nativeapp.ui.openLifeToolkit
 import com.selfcarehero.nativeapp.ui.pauseOrRetireTimeBlock
 import com.selfcarehero.nativeapp.ui.pausePersistedTimer
 import com.selfcarehero.nativeapp.ui.pauseTimeBlock
@@ -337,6 +342,118 @@ fun TimeBlockingScreen(
                     onOpenSettings = { showScheduleSettings = true },
                     onOpenAddBlock = openCreateBlockModal
                 )
+            }
+
+            item(key = "synced_rhythm_strip") {
+                val syncedWeather = remember(appState.userSettings, today) {
+                    SanctuaryDepthEngine.readPersistedWeather(appState, today)
+                }
+                val season = remember(currentMinutes) {
+                    SanctuaryDepthEngine.resolveDaySeason(currentMinutes / 60)
+                }
+                val openTodayLoops = remember(appState.timeBlocks, today) {
+                    appState.timeBlocks.orEmpty().count { it.date == today && !it.completed }
+                }
+                val wPal = style.categoryPalette(syncedWeather.categoryKey)
+                val weatherGlyph = when (syncedWeather) {
+                    EmotionalWeather.SUNNY -> CairnIcons.Sun
+                    EmotionalWeather.BREEZY -> CairnIcons.Wind
+                    EmotionalWeather.CLOUDY -> CairnIcons.Compass
+                    EmotionalWeather.RAINY -> CairnIcons.CloudRain
+                    EmotionalWeather.TENDER -> CairnIcons.Heart
+                }
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(style.cardCorner),
+                    color = wPal.soft,
+                    border = BorderStroke(1.dp, wPal.border),
+                    tonalElevation = 0.dp
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = weatherGlyph,
+                                    contentDescription = null,
+                                    tint = wPal.main,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Column {
+                                    Text(
+                                        text = "${syncedWeather.label} · ${season.title}",
+                                        style = MaterialTheme.typography.labelLarge.copy(
+                                            fontFamily = style.displayFontFamily
+                                        ),
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = wPal.ink,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = buildString {
+                                            if (openTodayLoops > 0) {
+                                                append("$openTodayLoops open loop${if (openTodayLoops == 1) "" else "s"} today")
+                                            } else {
+                                                append("Today loops clear")
+                                            }
+                                            if (syncedWeather.suggestLowEnergy) {
+                                                append(" · pace gently")
+                                            }
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = wPal.ink.copy(alpha = 0.80f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                            if (SanctuaryDepthEngine.hasWeatherCheckInToday(appState, today)) {
+                                CairnTagBadge(
+                                    text = "Synced",
+                                    tint = wPal.ink,
+                                    background = style.surface.copy(alpha = 0.72f),
+                                    border = wPal.border
+                                )
+                            }
+                        }
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            CairnSecondaryButton(
+                                onClick = { viewModel.openLifeToolkit(ToolkitTab.DUMP) },
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Icon(CairnIcons.Sparkles, contentDescription = null, tint = wPal.main, modifier = Modifier.size(14.dp))
+                                Spacer(Modifier.width(5.dp))
+                                Text("Life Toolkit", style = MaterialTheme.typography.labelMedium)
+                            }
+                            CairnSecondaryButton(
+                                onClick = { viewModel.openEveningShutdown() },
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Icon(CairnIcons.Moon, contentDescription = null, tint = style.text2, modifier = Modifier.size(14.dp))
+                                Spacer(Modifier.width(5.dp))
+                                Text("Close Day", style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+                    }
+                }
             }
             if (isStateLoading && appState.timeBlocks == null) {
                 item {

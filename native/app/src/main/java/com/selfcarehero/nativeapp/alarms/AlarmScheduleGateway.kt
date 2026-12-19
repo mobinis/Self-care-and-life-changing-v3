@@ -11,6 +11,7 @@ import androidx.work.WorkManager
 import com.selfcarehero.nativeapp.MainActivity
 import com.selfcarehero.nativeapp.domain.AlarmNextTriggerCalculator
 import com.selfcarehero.nativeapp.domain.ScheduledAlarmInstance
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 enum class ScheduleDispatchMethod(val modeLabel: String) {
@@ -33,7 +34,7 @@ object AlarmRoutingPolicy {
         deliveryMode: String,
         canScheduleExactAlarms: Boolean
     ): ScheduleDispatchMethod {
-        val normalized = deliveryMode.trim().lowercase()
+        val normalized = deliveryMode.trim().lowercase(Locale.ROOT)
         return when {
             normalized == "nudge" || normalized == "gentle" ->
                 ScheduleDispatchMethod.NUDGE_WORK

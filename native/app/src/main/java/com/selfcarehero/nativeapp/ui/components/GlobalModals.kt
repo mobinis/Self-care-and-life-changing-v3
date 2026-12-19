@@ -112,6 +112,7 @@ fun QuickActionSpeedDialSheet(
     onOpenBackupHub: () -> Unit,
     onOpenRewardStore: () -> Unit = {},
     onOpenFieldbook: () -> Unit = {},
+    onOpenLifeToolkit: () -> Unit = {},
     quickActionPlugins: List<InstalledPluginWorkspaceV2> = emptyList(),
     onOpenPluginWorkspace: (String) -> Unit = {}
 ) {
@@ -181,6 +182,7 @@ fun QuickActionSpeedDialSheet(
             HorizontalDivider(color = style.line, thickness = 1.dp)
 
             val gridTiles = listOf(
+                QuickActionTile("Life Toolkit", "Brain dump, 2×2 sort, resets & decide", CairnIcons.Compass, isEmber = true) { onOpenLifeToolkit() },
                 QuickActionTile("Fieldbook", "Guides, recipes, repairs & playbooks", CairnIcons.BookOpen, isEmber = true) { onOpenFieldbook() },
                 QuickActionTile("Life Atlas", "Track 120+ IRL, metrics & skills", CairnIcons.LayoutGrid, isEmber = true) { onNavigate(SanctuaryRoute.GROWTH, GrowthHub.LIFE_ATLAS) },
                 QuickActionTile("Focus Timer", "Start timed focus sprint", CairnIcons.Timer, isEmber = true) { onOpenFocusTimer() },

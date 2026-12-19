@@ -69,12 +69,15 @@ import com.selfcarehero.nativeapp.domain.NodeItem
 import com.selfcarehero.nativeapp.domain.RescheduleTarget
 import com.selfcarehero.nativeapp.domain.RoutineFlow
 import com.selfcarehero.nativeapp.domain.RoutineStep
+import com.selfcarehero.nativeapp.domain.SanctuaryDepthEngine
+import com.selfcarehero.nativeapp.domain.SelfCarePsychologyEngine
 import com.selfcarehero.nativeapp.domain.TimeBlockLifecycleEngine
 import com.selfcarehero.nativeapp.domain.TimeBlockTimerEngine
 import com.selfcarehero.nativeapp.domain.TimeBlockingEngine
 import com.selfcarehero.nativeapp.domain.TimelineAgendaEntry
 import com.selfcarehero.nativeapp.domain.TodayNavigationEngine
 import com.selfcarehero.nativeapp.domain.TodayScheduleStatus
+import com.selfcarehero.nativeapp.domain.ToolkitTab
 import com.selfcarehero.nativeapp.domain.UnscheduledAgendaItem
 import com.selfcarehero.nativeapp.domain.XpAndStreakEngine
 import com.selfcarehero.nativeapp.plugins.PluginLifecycleState
@@ -82,20 +85,28 @@ import com.selfcarehero.nativeapp.plugins.PluginSlotId
 import com.selfcarehero.nativeapp.ui.GrowthHub
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
+import com.selfcarehero.nativeapp.ui.checkInRelationshipContact
 import com.selfcarehero.nativeapp.ui.dismissPostUrgeBecomingPrompt
 import com.selfcarehero.nativeapp.ui.finishPersistedTimer
 import com.selfcarehero.nativeapp.ui.hideBecomingOnToday
 import com.selfcarehero.nativeapp.ui.openCreateTimeBlockAtSlot
+import com.selfcarehero.nativeapp.ui.openEveningShutdown
 import com.selfcarehero.nativeapp.ui.openFieldbook
 import com.selfcarehero.nativeapp.ui.openFocusSession
+import com.selfcarehero.nativeapp.ui.openLifeConstellation
+import com.selfcarehero.nativeapp.ui.openLifeToolkit
+import com.selfcarehero.nativeapp.ui.openPocketWinsJar
 import com.selfcarehero.nativeapp.ui.openPluginRunner
 import com.selfcarehero.nativeapp.ui.openPluginWorkspaceV2
+import com.selfcarehero.nativeapp.ui.openThoughtReframe
+import com.selfcarehero.nativeapp.ui.openWarmConnectionSheet
 import com.selfcarehero.nativeapp.ui.pausePersistedTimer
 import com.selfcarehero.nativeapp.ui.pauseTimeBlock
 import com.selfcarehero.nativeapp.ui.recordBecomingPracticeAction
 import com.selfcarehero.nativeapp.ui.rescheduleTimeBlock
 import com.selfcarehero.nativeapp.ui.resumePersistedTimer
 import com.selfcarehero.nativeapp.ui.resumeTimeBlock
+import com.selfcarehero.nativeapp.ui.setDailyWeather
 import com.selfcarehero.nativeapp.ui.startFieldbookStepMode
 import com.selfcarehero.nativeapp.ui.startTimeBlock
 import com.selfcarehero.nativeapp.ui.swapTodayBecomingPractice
@@ -110,6 +121,12 @@ import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
 import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
 import com.selfcarehero.nativeapp.ui.components.CairnSwitch
 import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
+import com.selfcarehero.nativeapp.ui.components.CategoryIconTile
+import com.selfcarehero.nativeapp.ui.components.CategoryTileSize
+import com.selfcarehero.nativeapp.ui.components.LivingCairnStackCard
+import com.selfcarehero.nativeapp.ui.components.MorningSanctuaryHeroCard
+import com.selfcarehero.nativeapp.ui.components.SdtNourishmentCard
+import com.selfcarehero.nativeapp.ui.components.WarmthPulseTodayCard
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
 import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
@@ -139,6 +156,9 @@ fun TodayScreen(
     val searchProviderCount by viewModel.searchProviderCount.collectAsState()
 
     val today = remember { DateTimeUtils.todayStr() }
+    val persistedWeatherId = remember(appState.userSettings, today) {
+        SanctuaryDepthEngine.readPersistedWeather(appState, today).id
+    }
     val dateFmt = remember(today) {
         runCatching {
             DateTimeUtils.parseDateISO(today).format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.US))
@@ -407,6 +427,51 @@ fun TodayScreen(
             }
         }
 
+        // 1b. Illustrated Morning Sanctuary Hero & Emotional Weather Check-In
+        item(key = "morning-sanctuary-hero") {
+            MorningSanctuaryHeroCard(
+                weatherId = persistedWeatherId,
+                greeting = greeting,
+                dateFmt = dateFmt,
+                levelText = "Lv.${progression.level} ${progression.rankTitle}",
+                onSelectWeather = { viewModel.setDailyWeather(it) },
+                onOpenToolkitTab = { tab -> viewModel.openLifeToolkit(tab) },
+                onOpenPocketWins = { viewModel.openPocketWinsJar() },
+                onEnableLowEnergy = {
+                    if (!cmd.lowEnergyMode) viewModel.toggleLowEnergy()
+                },
+                lowEnergyActive = cmd.lowEnergyMode
+            )
+        }
+
+        // 1c. Interactive Living Cairn Stone Stack & Day-Season Rituals
+        item(key = "living-cairn-stack") {
+            val season = remember(nowMinutes) {
+                SanctuaryDepthEngine.resolveDaySeason(nowMinutes / 60)
+            }
+            LivingCairnStackCard(
+                appState = appState,
+                todayIso = today,
+                daySeason = season,
+                onOpenThoughtReframe = { viewModel.openThoughtReframe() },
+                onOpenEveningShutdown = { viewModel.openEveningShutdown() },
+                onOpenPocketWins = { viewModel.openPocketWinsJar() },
+                onOpenStoneSource = { sourceKind, entityId ->
+                    when (sourceKind) {
+                        "habit" -> onNavigateGrowth(GrowthHub.SYSTEMS)
+                        "timeblock" -> onNavigate(SanctuaryRoute.TIME_BLOCK)
+                        "kindness" -> viewModel.openPocketWinsJar()
+                        "reflect" -> onNavigate(SanctuaryRoute.REFLECT)
+                        "relationship" -> {
+                            if (entityId.isNotBlank()) viewModel.openWarmConnectionSheet(entityId)
+                            else viewModel.openLifeConstellation()
+                        }
+                        else -> viewModel.openLifeConstellation()
+                    }
+                }
+            )
+        }
+
         // 2. Greeting & Focus Command Card
         item(key = "command-center") {
             CairnCard {
@@ -419,34 +484,18 @@ fun TodayScreen(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(
-                                CairnIcons.Calendar,
-                                contentDescription = null,
-                                tint = style.emberText,
-                                modifier = Modifier.size(13.dp)
-                            )
-                            Text(
-                                text = dateFmt,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Medium,
-                                color = style.emberText,
-                                maxLines = 1
-                            )
-                        }
                         Text(
-                            text = "$greeting · Lv.${progression.level} ${progression.rankTitle}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = style.text2,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
+                            text = "TODAY'S FOCUS",
+                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                            fontWeight = FontWeight.SemiBold,
+                            color = style.emberText,
+                            maxLines = 1
                         )
                         Text(
                             text = cmd.stateHeadline,
-                            style = MaterialTheme.typography.headlineSmall,
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontFamily = style.displayFontFamily
+                            ),
                             fontWeight = FontWeight.SemiBold,
                             color = style.text,
                             modifier = Modifier.semantics { heading() }
@@ -503,6 +552,79 @@ fun TodayScreen(
                                 style = MaterialTheme.typography.labelSmall,
                                 color = style.text
                             )
+                        }
+                    }
+                }
+
+                // Life Toolkit Quick Strip — offline helpers matching web TodayView.tsx
+                HorizontalDivider(color = style.line.copy(alpha = 0.75f), thickness = 1.dp)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val toolkitItems = listOf(
+                        Triple(ToolkitTab.DUMP, "Brain Dump" to "Clear loops → inbox", "learning" to CairnIcons.Brain),
+                        Triple(ToolkitTab.MATRIX, "2×2 Sort" to "Pick what matters", "systems" to CairnIcons.Grid2x2),
+                        Triple(ToolkitTab.RESET, "State Reset" to "2–4m energy shift", "health" to CairnIcons.Wind),
+                        Triple(ToolkitTab.DECIDE, "Decide" to "Weigh two paths", "deep-work" to CairnIcons.Scale),
+                        Triple(ToolkitTab.COMPASSION, "Kindness" to "Self-compassion pause", "relationships" to CairnIcons.Heart),
+                        Triple(ToolkitTab.BOUNDARIES, "Boundaries" to "Warm copyable scripts", "joy" to CairnIcons.HeartHandshake)
+                    )
+                    toolkitItems.chunked(2).forEach { pair ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            pair.forEach { (tab, copy, stylePair) ->
+                                val (catKey, iconVec) = stylePair
+                                val pal = style.categoryPalette(catKey)
+                                Surface(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 52.dp)
+                                        .clip(RoundedCornerShape(style.cardCorner))
+                                        .clickable(role = Role.Button) { viewModel.openLifeToolkit(tab) }
+                                        .semantics(mergeDescendants = true) {
+                                            contentDescription = "${copy.first}: ${copy.second}"
+                                        },
+                                    shape = RoundedCornerShape(style.cardCorner),
+                                    color = style.surface,
+                                    border = BorderStroke(1.dp, pal.border),
+                                    tonalElevation = 0.dp
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(9.dp)
+                                    ) {
+                                        CategoryIconTile(
+                                            category = catKey,
+                                            size = CategoryTileSize.SM
+                                        ) { tint ->
+                                            Icon(
+                                                imageVector = iconVec,
+                                                contentDescription = null,
+                                                tint = tint,
+                                                modifier = Modifier.size(15.dp)
+                                            )
+                                        }
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = copy.first,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = style.text,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = copy.second,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = style.text2,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -569,6 +691,48 @@ fun TodayScreen(
                     }
                 }
             }
+        }
+
+        // 2b. Interpersonal Warmth Pulse & Living Life Web Entry
+        item(key = "warmth-pulse-card") {
+            WarmthPulseTodayCard(
+                appState = appState,
+                todayIso = today,
+                onCheckInPerson = { personId ->
+                    viewModel.checkInRelationshipContact(personId)
+                },
+                onDraftNote = { personId ->
+                    viewModel.openWarmConnectionSheet(personId)
+                },
+                onOpenConstellation = { viewModel.openLifeConstellation() },
+                onOpenPocketWins = { viewModel.openPocketWinsJar() },
+                onOpenBoundaries = { viewModel.openLifeToolkit(ToolkitTab.BOUNDARIES) }
+            )
+        }
+
+        // 2c. Self-Determination Theory 3-Need Nourishment Pulse
+        item(key = "sdt-nourishment-pulse") {
+            val sdtPulse = remember(appState.jr, appState.timeBlocks, appState.systems, appState.ev, appState.learnedItems, appState.goodDeeds, appState.impactDeeds, appState.relationshipContacts, today) {
+                SanctuaryDepthEngine.computeSdtNourishmentPulse(appState, today)
+            }
+            SdtNourishmentCard(
+                pulse = sdtPulse,
+                onRefillNeed = { needId ->
+                    when (needId) {
+                        "autonomy" -> viewModel.openLifeToolkit(ToolkitTab.RESET)
+                        "competence" -> onNavigate(SanctuaryRoute.TIME_BLOCK)
+                        else -> {
+                            val targetContact = SelfCarePsychologyEngine.computeLifeEcosystemGraph(appState, today).primaryDuePerson
+                                ?: appState.relationshipContacts.firstOrNull()
+                            if (targetContact != null) {
+                                viewModel.openWarmConnectionSheet(targetContact.id)
+                            } else {
+                                viewModel.openLifeToolkit(ToolkitTab.BOUNDARIES)
+                            }
+                        }
+                    }
+                }
+            )
         }
 
         // 3. Today's Primary Life System Card
@@ -1938,6 +2102,8 @@ fun TodayScreen(
                                                         onNavigate(SanctuaryRoute.GROWTH)
                                                     }
                                                     "recall" -> onNavigateGrowth(GrowthHub.RECALL)
+                                                    "compassion" -> viewModel.openLifeToolkit(ToolkitTab.COMPASSION)
+                                                    "evening_closure" -> viewModel.openEveningShutdown()
                                                 }
                                             },
                                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)

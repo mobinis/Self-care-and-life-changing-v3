@@ -8,6 +8,11 @@
         <exclude domain="file" path="restore_points" />
         <exclude domain="file" path="imported_media" />
         <exclude domain="file" path="direct_boot_alarm_snapshot.json" />
+        <exclude domain="file" path="direct_boot_alarm_events.json" />
+        <exclude domain="file" path="cairn_plugins_v1" />
+        <exclude domain="file" path="icons" />
+        <exclude domain="file" path="crash_log_last.txt" />
+        <exclude domain="file" path="screen_tour_in_progress.txt" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="database" path="." />
@@ -16,5 +21,10 @@
         <exclude domain="file" path="restore_points" />
         <exclude domain="file" path="imported_media" />
         <exclude domain="file" path="direct_boot_alarm_snapshot.json" />
+        <exclude domain="file" path="direct_boot_alarm_events.json" />
+        <exclude domain="file" path="cairn_plugins_v1" />
+        <exclude domain="file" path="icons" />
+        <exclude domain="file" path="crash_log_last.txt" />
+        <exclude domain="file" path="screen_tour_in_progress.txt" />
     </device-transfer>
 </data-extraction-rules>

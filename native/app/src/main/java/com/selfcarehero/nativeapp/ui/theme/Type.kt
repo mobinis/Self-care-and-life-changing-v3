@@ -54,9 +54,17 @@ data class FontPresetMeta(
 
 val CairnFontPresets: List<FontPresetMeta> = listOf(
     FontPresetMeta(
+        id = "warm_editorial",
+        title = "Warm Editorial (Default)",
+        subtitle = "Expressive Noto Serif Display headings paired with crisp Inter body (offline Fraunces pairing).",
+        specimen = "Quiet clarity · 08:30",
+        bodyFamily = CairnSansFamily,
+        displayFamily = CairnDisplaySerifFamily
+    ),
+    FontPresetMeta(
         id = "inter",
-        title = "Inter Crisp (Default)",
-        subtitle = "Preview-matched modern neo-grotesque for high legibility.",
+        title = "Inter Crisp",
+        subtitle = "Modern neo-grotesque for high legibility across dense lists.",
         specimen = "Quiet clarity · 08:30",
         bodyFamily = CairnSansFamily,
         displayFamily = CairnSansFamily
@@ -97,7 +105,7 @@ val CairnFontPresets: List<FontPresetMeta> = listOf(
 
 fun normalizeFontPresetId(raw: String?): String {
     val clean = raw?.trim()?.lowercase()
-    return CairnFontPresets.firstOrNull { it.id == clean }?.id ?: "inter"
+    return CairnFontPresets.firstOrNull { it.id == clean }?.id ?: "warm_editorial"
 }
 
 fun resolveFontPresetMeta(raw: String?): FontPresetMeta {
@@ -200,7 +208,7 @@ fun buildTypographyForPreset(fontPresetId: String?, fontScaleFactor: Float = 1.0
     )
 }
 
-val SageTypography = buildTypographyForPreset("inter", 1.0f)
+val SageTypography = buildTypographyForPreset("warm_editorial", 1.0f)
 
 val CairnMonospaceNumber = TextStyle(
     fontFamily = CairnMonoFamily,

@@ -48,9 +48,17 @@ fun SanctuaryViewModel.selectDirectAiProvider(
     modelId: String? = null,
     baseUrl: String? = null
 ) {
+    val cleanBase = baseUrl?.trim()
+    if (kind != DirectAiProviderKind.OFFLINE_PLANNER && !cleanBase.isNullOrBlank() &&
+        !CloudAiHubEngine.isSafeServerBaseUrl(cleanBase)
+    ) {
+        _agentErrorBanner.value = "Endpoint URL must be https:// (public host) or localhost / 10.0.2.2."
+        showToast("Rejected unsafe provider endpoint URL")
+        return
+    }
     updateAgentVault { current ->
         val nextModel = modelId?.trim()?.takeIf { it.isNotBlank() } ?: kind.defaultModelId
-        val nextBase = baseUrl?.trim() ?: if (current.activeProviderKind == kind) current.customBaseUrl else kind.defaultBaseUrl
+        val nextBase = cleanBase ?: if (current.activeProviderKind == kind) current.customBaseUrl else kind.defaultBaseUrl
         current.copy(
             activeProviderKind = kind,
             selectedModelId = nextModel,
@@ -62,6 +70,11 @@ fun SanctuaryViewModel.selectDirectAiProvider(
 
 fun SanctuaryViewModel.setDirectAiApiKey(providerKind: DirectAiProviderKind, apiKey: String) {
     val clean = apiKey.trim()
+    if (clean.isNotEmpty() && (clean.length > 512 || clean.any { it.isWhitespace() || it.code < 0x20 || it.code == 0x7F })) {
+        _agentErrorBanner.value = "API key contains invalid characters or exceeds maximum length."
+        showToast("Invalid API key format")
+        return
+    }
     updateAgentVault { current ->
         val nextMap = if (clean.isBlank()) {
             current.apiKeysByProvider - providerKind.id
@@ -74,8 +87,7 @@ fun SanctuaryViewModel.setDirectAiApiKey(providerKind: DirectAiProviderKind, api
     if (clean.isBlank()) {
         showToast("Removed ${providerKind.label} key from encrypted vault")
     } else {
-        val masked = if (clean.length >= 8) "${clean.take(4)}...${clean.takeLast(3)}" else "••••"
-        showToast("Saved ${providerKind.label} key ($masked) in Android Keystore vault")
+        showToast("Saved ${providerKind.label} key securely in encrypted vault")
     }
 }
 

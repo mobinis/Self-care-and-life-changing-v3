@@ -1,10 +1,12 @@
 package com.selfcarehero.nativeapp.alarms
 
+import android.Manifest
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.Handler
@@ -13,6 +15,7 @@ import android.os.Looper
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
 import androidx.core.os.UserManagerCompat
 import com.selfcarehero.nativeapp.MainActivity
 import com.selfcarehero.nativeapp.R
@@ -118,12 +121,12 @@ class AlarmRingingService : Service() {
         val message = intent?.getStringExtra(AlarmReceiver.EXTRA_MESSAGE)
             ?: "Full-Screen Intent alarm active. Complete or log friction to dismiss."
         val deliveryMode = intent?.getStringExtra(AlarmReceiver.EXTRA_DELIVERY_MODE) ?: "hard"
-        val snoozeMins = intent?.getIntExtra(AlarmReceiver.EXTRA_SNOOZE_MINUTES, 5) ?: 5
+        val snoozeMins = (intent?.getIntExtra(AlarmReceiver.EXTRA_SNOOZE_MINUTES, 5) ?: 5).coerceIn(1, 180)
         val soundPreset = intent?.getStringExtra(AlarmReceiver.EXTRA_SOUND_PRESET) ?: "chime"
         val customAudioUrl = intent?.getStringExtra(AlarmReceiver.EXTRA_CUSTOM_AUDIO_URL)
         val vibrationPattern = intent?.getStringExtra(AlarmReceiver.EXTRA_VIBRATION_PATTERN) ?: "continuous"
         val reqCode = intent?.getIntExtra(AlarmReceiver.EXTRA_REQUEST_CODE, 7001) ?: 7001
-        val notifId = ((reqCode % 900_000) + 1000).coerceAtLeast(1000)
+        val notifId = (((reqCode and 0x7FFFFFFF) % 900_000) + 1000).coerceAtLeast(1000)
         val requestedTimeoutMs = if (sourceType == "test") {
             intent?.getLongExtra(AlarmReceiver.EXTRA_RING_TIMEOUT_MS, 0L)
                 ?.takeIf { it > 0L }
@@ -136,7 +139,7 @@ class AlarmRingingService : Service() {
         if (isRinging && currentNotifId != notifId) {
             val supersededKey = currentUniqueKey
             postMissedAlarmNotification(
-                missedNotifId = currentNotifId + 50_000,
+                missedNotifId = AlarmReceiver.missedNotificationId(currentNotifId),
                 title = currentTitle,
                 detailText = "$currentMessage (superseded by $title)"
             )
@@ -193,20 +196,26 @@ class AlarmRingingService : Service() {
 
         val fullScreenPi = PendingIntent.getActivity(
             applicationContext,
-            reqCode + 20_000,
+            AlarmReceiver.offsetRequestCode(reqCode, 20_000),
             activityIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
         val donePi = PendingIntent.getBroadcast(
             applicationContext,
-            reqCode + 40_000,
+            AlarmReceiver.offsetRequestCode(reqCode, 40_000),
             Intent(applicationContext, AlarmReceiver::class.java).apply {
                 action = AlarmReceiver.ACTION_MARK_DONE
                 putExtra(AlarmReceiver.EXTRA_UNIQUE_KEY, uniqueKey)
                 putExtra(AlarmReceiver.EXTRA_SOURCE_ID, sourceId)
                 putExtra(AlarmReceiver.EXTRA_SOURCE_TYPE, sourceType)
                 putExtra(AlarmReceiver.EXTRA_TITLE, title)
+                putExtra(AlarmReceiver.EXTRA_MESSAGE, message)
+                putExtra(AlarmReceiver.EXTRA_DELIVERY_MODE, deliveryMode)
+                putExtra(AlarmReceiver.EXTRA_SNOOZE_MINUTES, snoozeMins)
+                putExtra(AlarmReceiver.EXTRA_SOUND_PRESET, soundPreset)
+                putExtra(AlarmReceiver.EXTRA_CUSTOM_AUDIO_URL, customAudioUrl)
+                putExtra(AlarmReceiver.EXTRA_VIBRATION_PATTERN, vibrationPattern)
                 putExtra(AlarmReceiver.EXTRA_REQUEST_CODE, reqCode)
                 putExtra(AlarmReceiver.EXTRA_NOTIFICATION_ID, notifId)
             },
@@ -215,7 +224,7 @@ class AlarmRingingService : Service() {
 
         val snoozePi = PendingIntent.getBroadcast(
             applicationContext,
-            reqCode + 50_000,
+            AlarmReceiver.offsetRequestCode(reqCode, 50_000),
             Intent(applicationContext, AlarmReceiver::class.java).apply {
                 action = AlarmReceiver.ACTION_SNOOZE
                 putExtra(AlarmReceiver.EXTRA_UNIQUE_KEY, uniqueKey)
@@ -236,18 +245,31 @@ class AlarmRingingService : Service() {
 
         val dismissPi = PendingIntent.getBroadcast(
             applicationContext,
-            reqCode + 60_000,
+            AlarmReceiver.offsetRequestCode(reqCode, 60_000),
             Intent(applicationContext, AlarmReceiver::class.java).apply {
                 action = AlarmReceiver.ACTION_DISMISS
                 putExtra(AlarmReceiver.EXTRA_UNIQUE_KEY, uniqueKey)
                 putExtra(AlarmReceiver.EXTRA_SOURCE_ID, sourceId)
                 putExtra(AlarmReceiver.EXTRA_SOURCE_TYPE, sourceType)
                 putExtra(AlarmReceiver.EXTRA_TITLE, title)
+                putExtra(AlarmReceiver.EXTRA_MESSAGE, message)
+                putExtra(AlarmReceiver.EXTRA_DELIVERY_MODE, deliveryMode)
+                putExtra(AlarmReceiver.EXTRA_SNOOZE_MINUTES, snoozeMins)
+                putExtra(AlarmReceiver.EXTRA_SOUND_PRESET, soundPreset)
+                putExtra(AlarmReceiver.EXTRA_CUSTOM_AUDIO_URL, customAudioUrl)
+                putExtra(AlarmReceiver.EXTRA_VIBRATION_PATTERN, vibrationPattern)
                 putExtra(AlarmReceiver.EXTRA_REQUEST_CODE, reqCode)
                 putExtra(AlarmReceiver.EXTRA_NOTIFICATION_ID, notifId)
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+
+        val publicRinging = NotificationCompat.Builder(applicationContext, AlarmChannelManager.CHANNEL_HARD_ALARMS)
+            .setSmallIcon(R.drawable.ic_stat_cairn)
+            .setContentTitle("Cairn · Scheduled Alarm")
+            .setContentText("Unlock to view alarm details.")
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .build()
 
         val notification = NotificationCompat.Builder(applicationContext, AlarmChannelManager.CHANNEL_HARD_ALARMS)
             .setSmallIcon(R.drawable.ic_stat_cairn)
@@ -256,7 +278,8 @@ class AlarmRingingService : Service() {
             .setStyle(NotificationCompat.BigTextStyle().bigText(message))
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(publicRinging)
             .setOngoing(true)
             .setAutoCancel(false)
             .setLocalOnly(true)
@@ -306,7 +329,7 @@ class AlarmRingingService : Service() {
                     eventDetail = "auto_silence_timeout_$label"
                 )
                 postMissedAlarmNotification(
-                    missedNotifId = currentNotifId + 50_000,
+                    missedNotifId = AlarmReceiver.missedNotificationId(currentNotifId),
                     title = currentTitle,
                     detailText = "$currentMessage (silenced after $label)"
                 )
@@ -356,16 +379,43 @@ class AlarmRingingService : Service() {
     }
 
     private fun postMissedAlarmNotification(missedNotifId: Int, title: String, detailText: String) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(
+                applicationContext,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val openPi = PendingIntent.getActivity(
+            applicationContext,
+            missedNotifId,
+            Intent(applicationContext, MainActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                putExtra(MainActivity.EXTRA_OPEN_ROUTE, "reminders")
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
         val bodyText = detailText.ifBlank { "Missed: $title. Pick it up whenever you are ready." }
+        val publicMissed = NotificationCompat.Builder(applicationContext, AlarmChannelManager.CHANNEL_MISSED_ALARMS)
+            .setSmallIcon(R.drawable.ic_stat_cairn)
+            .setContentTitle("Cairn · Missed Alarm")
+            .setContentText("Unlock to view missed alarm details.")
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .build()
+
         val missedNotif = NotificationCompat.Builder(applicationContext, AlarmChannelManager.CHANNEL_MISSED_ALARMS)
             .setSmallIcon(R.drawable.ic_stat_cairn)
             .setContentTitle("Cairn · Missed: $title")
-            .setContentText("Missed: $title. Pick it up whenever you are ready.")
+            .setContentText(bodyText)
             .setStyle(NotificationCompat.BigTextStyle().bigText(bodyText))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(publicMissed)
             .setAutoCancel(true)
+            .setContentIntent(openPi)
             .build()
         runCatching { nm.notify(missedNotifId, missedNotif) }
     }
@@ -459,7 +509,31 @@ class AlarmRingingService : Service() {
         fun buildStartIntent(context: Context, sourceIntent: Intent): Intent {
             return Intent(context, AlarmRingingService::class.java).apply {
                 action = ACTION_START_RINGING
-                putExtras(sourceIntent)
+                putExtra(AlarmReceiver.EXTRA_UNIQUE_KEY, sourceIntent.getStringExtra(AlarmReceiver.EXTRA_UNIQUE_KEY))
+                putExtra(AlarmReceiver.EXTRA_SOURCE_ID, sourceIntent.getStringExtra(AlarmReceiver.EXTRA_SOURCE_ID))
+                putExtra(AlarmReceiver.EXTRA_SOURCE_TYPE, sourceIntent.getStringExtra(AlarmReceiver.EXTRA_SOURCE_TYPE))
+                putExtra(AlarmReceiver.EXTRA_TITLE, sourceIntent.getStringExtra(AlarmReceiver.EXTRA_TITLE))
+                putExtra(AlarmReceiver.EXTRA_MESSAGE, sourceIntent.getStringExtra(AlarmReceiver.EXTRA_MESSAGE))
+                putExtra(AlarmReceiver.EXTRA_DELIVERY_MODE, sourceIntent.getStringExtra(AlarmReceiver.EXTRA_DELIVERY_MODE))
+                putExtra(
+                    AlarmReceiver.EXTRA_SNOOZE_MINUTES,
+                    sourceIntent.getIntExtra(AlarmReceiver.EXTRA_SNOOZE_MINUTES, 5).coerceIn(1, 180)
+                )
+                putExtra(AlarmReceiver.EXTRA_SOUND_PRESET, sourceIntent.getStringExtra(AlarmReceiver.EXTRA_SOUND_PRESET))
+                putExtra(AlarmReceiver.EXTRA_CUSTOM_AUDIO_URL, sourceIntent.getStringExtra(AlarmReceiver.EXTRA_CUSTOM_AUDIO_URL))
+                putExtra(AlarmReceiver.EXTRA_VIBRATION_PATTERN, sourceIntent.getStringExtra(AlarmReceiver.EXTRA_VIBRATION_PATTERN))
+                if (sourceIntent.hasExtra(AlarmReceiver.EXTRA_REQUEST_CODE)) {
+                    putExtra(AlarmReceiver.EXTRA_REQUEST_CODE, sourceIntent.getIntExtra(AlarmReceiver.EXTRA_REQUEST_CODE, 7001))
+                }
+                if (sourceIntent.hasExtra(AlarmReceiver.EXTRA_NOTIFICATION_ID)) {
+                    putExtra(AlarmReceiver.EXTRA_NOTIFICATION_ID, sourceIntent.getIntExtra(AlarmReceiver.EXTRA_NOTIFICATION_ID, DEFAULT_RINGING_NOTIF_ID))
+                }
+                if (sourceIntent.hasExtra(AlarmReceiver.EXTRA_RING_TIMEOUT_MS)) {
+                    putExtra(AlarmReceiver.EXTRA_RING_TIMEOUT_MS, sourceIntent.getLongExtra(AlarmReceiver.EXTRA_RING_TIMEOUT_MS, 0L))
+                }
+                if (sourceIntent.hasExtra(AlarmReceiver.EXTRA_PREVIEW_ONLY)) {
+                    putExtra(AlarmReceiver.EXTRA_PREVIEW_ONLY, sourceIntent.getBooleanExtra(AlarmReceiver.EXTRA_PREVIEW_ONLY, false))
+                }
             }
         }
 

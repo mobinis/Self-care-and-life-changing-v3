@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -43,7 +44,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,8 +53,11 @@ import androidx.core.content.ContextCompat
 import androidx.core.os.UserManagerCompat
 import com.selfcarehero.nativeapp.data.SanctuaryRepository
 import com.selfcarehero.nativeapp.ui.theme.SelfCareHeroNativeTheme
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Lockscreen full-screen alarm UI. Audio & vibration are owned by [AlarmRingingService] so
@@ -65,11 +68,15 @@ class HardAlarmActivity : ComponentActivity() {
     private var payloadState = mutableStateOf(AlarmUiPayload())
     private var silencedState = mutableStateOf(false)
     private var receiverRegistered = false
+    private val isSubmitting = AtomicBoolean(false)
 
     private val stopBroadcastReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action == AlarmRingingService.ACTION_ALARM_RINGING_STOPPED) {
-                finish()
+                val stoppedSourceId = intent.getStringExtra(AlarmReceiver.EXTRA_SOURCE_ID)
+                if (stoppedSourceId.isNullOrBlank() || stoppedSourceId == payloadState.value.sourceId) {
+                    finish()
+                }
             }
         }
     }
@@ -118,7 +125,6 @@ class HardAlarmActivity : ComponentActivity() {
         val scheduler = NativeAlarmScheduler(applicationContext)
 
         setContent {
-            val scope = rememberCoroutineScope()
             val p by payloadState
             val isMuted by silencedState
             SelfCareHeroNativeTheme(isDarkMode = true) {
@@ -154,27 +160,31 @@ class HardAlarmActivity : ComponentActivity() {
                                 finish()
                                 return@HardAlarmScreen
                             }
-                            AlarmRingingService.stopRinging(applicationContext)
+                            if (!isSubmitting.compareAndSet(false, true)) return@HardAlarmScreen
+                            val appCtx = applicationContext
+                            AlarmRingingService.stopRinging(appCtx)
                             scheduler.clearPendingSnooze(current.sourceId)
                             scheduler.markInstanceDismissed(current.uniqueKey.ifBlank { null }, current.sourceId)
                             clearNotification(current.notifId)
-                            if (UserManagerCompat.isUserUnlocked(applicationContext)) {
-                                scope.launch(Dispatchers.IO) {
+                            actionScope.launch {
+                                if (UserManagerCompat.isUserUnlocked(appCtx)) {
                                     runCatching {
-                                        SanctuaryRepository(applicationContext).logAlarmActionAndFriction(
+                                        SanctuaryRepository(appCtx).logAlarmActionAndFriction(
                                             taskId = current.sourceId,
                                             taskTitle = current.title,
                                             actionTaken = "complete",
                                             reason = "completed_on_hard_alarm"
                                         )
                                     }
+                                } else {
+                                    runCatching {
+                                        scheduler.recordEventSync(
+                                            alarmId = current.uniqueKey.ifBlank { current.sourceId },
+                                            eventType = com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy.EVENT_DISMISSED,
+                                            detail = "source=${current.sourceId};preUnlock=complete"
+                                        )
+                                    }
                                 }
-                            } else {
-                                scheduler.recordEventAsync(
-                                    alarmId = current.uniqueKey.ifBlank { current.sourceId },
-                                    eventType = com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy.EVENT_DISMISSED,
-                                    detail = "source=${current.sourceId};preUnlock=complete"
-                                )
                             }
                             finish()
                         },
@@ -184,12 +194,14 @@ class HardAlarmActivity : ComponentActivity() {
                                 finish()
                                 return@HardAlarmScreen
                             }
-                            AlarmRingingService.stopRinging(applicationContext)
+                            if (!isSubmitting.compareAndSet(false, true)) return@HardAlarmScreen
+                            val appCtx = applicationContext
+                            AlarmRingingService.stopRinging(appCtx)
                             clearNotification(current.notifId)
-                            scope.launch(Dispatchers.IO) {
-                                if (UserManagerCompat.isUserUnlocked(applicationContext)) {
+                            actionScope.launch {
+                                if (UserManagerCompat.isUserUnlocked(appCtx)) {
                                     runCatching {
-                                        SanctuaryRepository(applicationContext).logAlarmActionAndFriction(
+                                        SanctuaryRepository(appCtx).logAlarmActionAndFriction(
                                             taskId = current.sourceId,
                                             taskTitle = current.title,
                                             actionTaken = "snooze",
@@ -199,23 +211,27 @@ class HardAlarmActivity : ComponentActivity() {
                                         )
                                     }
                                 } else {
-                                    scheduler.recordEventSync(
-                                        alarmId = current.uniqueKey.ifBlank { current.sourceId },
-                                        eventType = com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy.EVENT_SNOOZED,
-                                        detail = "minutes=$minutes;reason=$reasonKey;preUnlock=true"
+                                    runCatching {
+                                        scheduler.recordEventSync(
+                                            alarmId = current.uniqueKey.ifBlank { current.sourceId },
+                                            eventType = com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy.EVENT_SNOOZED,
+                                            detail = "minutes=$minutes;reason=$reasonKey;preUnlock=true"
+                                        )
+                                    }
+                                }
+                                runCatching {
+                                    scheduler.scheduleSnooze(
+                                        sourceId = current.sourceId,
+                                        sourceType = current.sourceType,
+                                        title = current.title,
+                                        message = current.message,
+                                        deliveryMode = current.deliveryMode,
+                                        snoozeMinutes = minutes,
+                                        soundPreset = current.soundPreset,
+                                        customAudioUrl = current.customAudioUrl,
+                                        vibrationPattern = current.vibrationPattern
                                     )
                                 }
-                                scheduler.scheduleSnooze(
-                                    sourceId = current.sourceId,
-                                    sourceType = current.sourceType,
-                                    title = current.title,
-                                    message = current.message,
-                                    deliveryMode = current.deliveryMode,
-                                    snoozeMinutes = minutes,
-                                    soundPreset = current.soundPreset,
-                                    customAudioUrl = current.customAudioUrl,
-                                    vibrationPattern = current.vibrationPattern
-                                )
                             }
                             finish()
                         },
@@ -225,14 +241,16 @@ class HardAlarmActivity : ComponentActivity() {
                                 finish()
                                 return@HardAlarmScreen
                             }
-                            AlarmRingingService.stopRinging(applicationContext)
+                            if (!isSubmitting.compareAndSet(false, true)) return@HardAlarmScreen
+                            val appCtx = applicationContext
+                            AlarmRingingService.stopRinging(appCtx)
                             scheduler.clearPendingSnooze(current.sourceId)
                             scheduler.markInstanceDismissed(current.uniqueKey.ifBlank { null }, current.sourceId)
                             clearNotification(current.notifId)
-                            if (UserManagerCompat.isUserUnlocked(applicationContext)) {
-                                scope.launch(Dispatchers.IO) {
+                            actionScope.launch {
+                                if (UserManagerCompat.isUserUnlocked(appCtx)) {
                                     runCatching {
-                                        SanctuaryRepository(applicationContext).logAlarmActionAndFriction(
+                                        SanctuaryRepository(appCtx).logAlarmActionAndFriction(
                                             taskId = current.sourceId,
                                             taskTitle = current.title,
                                             actionTaken = "dismiss",
@@ -240,13 +258,15 @@ class HardAlarmActivity : ComponentActivity() {
                                             note = customNote
                                         )
                                     }
+                                } else {
+                                    runCatching {
+                                        scheduler.recordEventSync(
+                                            alarmId = current.uniqueKey.ifBlank { current.sourceId },
+                                            eventType = com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy.EVENT_DISMISSED,
+                                            detail = "source=${current.sourceId};reason=$reasonKey;preUnlock=true"
+                                        )
+                                    }
                                 }
-                            } else {
-                                scheduler.recordEventAsync(
-                                    alarmId = current.uniqueKey.ifBlank { current.sourceId },
-                                    eventType = com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy.EVENT_DISMISSED,
-                                    detail = "source=${current.sourceId};reason=$reasonKey;preUnlock=true"
-                                )
                             }
                             finish()
                         },
@@ -262,6 +282,7 @@ class HardAlarmActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        isSubmitting.set(false)
         payloadState.value = extractPayload(intent)
         silencedState.value = AlarmRingingService.isSilenced
     }
@@ -296,7 +317,7 @@ class HardAlarmActivity : ComponentActivity() {
             message = src.getStringExtra(AlarmReceiver.EXTRA_MESSAGE)
                 ?: "Full-Screen Intent alarm active. Complete or log friction to dismiss.",
             deliveryMode = src.getStringExtra(AlarmReceiver.EXTRA_DELIVERY_MODE) ?: "hard",
-            snoozeMins = src.getIntExtra(AlarmReceiver.EXTRA_SNOOZE_MINUTES, 5),
+            snoozeMins = src.getIntExtra(AlarmReceiver.EXTRA_SNOOZE_MINUTES, 5).coerceIn(1, 180),
             notifId = src.getIntExtra(AlarmReceiver.EXTRA_NOTIFICATION_ID, -1),
             soundPreset = src.getStringExtra(AlarmReceiver.EXTRA_SOUND_PRESET) ?: "chime",
             customAudioUrl = src.getStringExtra(AlarmReceiver.EXTRA_CUSTOM_AUDIO_URL),
@@ -333,6 +354,11 @@ class HardAlarmActivity : ComponentActivity() {
             val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             nm.cancel(notifId)
         }
+    }
+
+    companion object {
+        // Detached from Activity lifecycle so finish() never cancels snooze scheduling or XP/friction writes
+        private val actionScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     }
 }
 
@@ -372,6 +398,7 @@ private fun HardAlarmScreen(
     Box(
         modifier = modifier
             .background(MaterialTheme.colorScheme.background)
+            .imePadding()
             .verticalScroll(rememberScrollState())
             .padding(20.dp)
     ) {
@@ -456,7 +483,7 @@ private fun HardAlarmScreen(
 
                     OutlinedTextField(
                         value = customNote,
-                        onValueChange = { customNote = it },
+                        onValueChange = { customNote = it.take(280) },
                         label = { Text("Optional context note") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()

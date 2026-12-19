@@ -8,6 +8,8 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.encodeToString
 import java.io.File
+import java.io.FileOutputStream
+import java.util.UUID
 
 @Serializable
 data class DirectBootAlarmSnapshot(
@@ -114,87 +116,106 @@ class DeviceProtectedAlarmStore(
         eventsFile = resolveDeviceProtectedEventsFile(context)
     )
 
-    @Synchronized
     fun savePlan(
         instances: List<ScheduledAlarmInstance>,
         nowMs: Long = System.currentTimeMillis(),
         maxItems: Int = DirectBootAlarmCodec.DEFAULT_MAX_CACHED_ALARMS
-    ): DirectBootAlarmSnapshot {
+    ): DirectBootAlarmSnapshot = synchronized(fileLock) {
         val snapshot = DirectBootAlarmCodec.buildSnapshot(instances, nowMs, maxItems)
         writeAtomic(storeFile, DirectBootAlarmCodec.encode(snapshot))
-        return snapshot
+        snapshot
     }
 
-    @Synchronized
     fun upsertSingleInstance(
         instance: ScheduledAlarmInstance,
         nowMs: Long = System.currentTimeMillis()
-    ): DirectBootAlarmSnapshot {
-        val current = loadSnapshot().instances.filterNot { it.uniqueKey == instance.uniqueKey }
-        return savePlan(current + instance, nowMs)
+    ): DirectBootAlarmSnapshot = synchronized(fileLock) {
+        val current = loadSnapshotLocked().instances.filterNot { it.uniqueKey == instance.uniqueKey }
+        val snapshot = DirectBootAlarmCodec.buildSnapshot(current + instance, nowMs, DirectBootAlarmCodec.DEFAULT_MAX_CACHED_ALARMS)
+        writeAtomic(storeFile, DirectBootAlarmCodec.encode(snapshot))
+        snapshot
     }
 
-    @Synchronized
-    fun removeByKey(uniqueKey: String, nowMs: Long = System.currentTimeMillis()): DirectBootAlarmSnapshot {
-        val current = loadSnapshot().instances.filterNot { it.uniqueKey == uniqueKey }
-        return savePlan(current, nowMs)
+    fun removeByKey(
+        uniqueKey: String,
+        nowMs: Long = System.currentTimeMillis()
+    ): DirectBootAlarmSnapshot = synchronized(fileLock) {
+        val current = loadSnapshotLocked().instances.filterNot { it.uniqueKey == uniqueKey }
+        val snapshot = DirectBootAlarmCodec.buildSnapshot(current, nowMs, DirectBootAlarmCodec.DEFAULT_MAX_CACHED_ALARMS)
+        writeAtomic(storeFile, DirectBootAlarmCodec.encode(snapshot))
+        snapshot
     }
 
-    @Synchronized
-    fun loadSnapshot(): DirectBootAlarmSnapshot {
-        if (!storeFile.exists()) return DirectBootAlarmSnapshot()
+    fun loadSnapshot(): DirectBootAlarmSnapshot = synchronized(fileLock) {
+        loadSnapshotLocked()
+    }
+
+    private fun loadSnapshotLocked(): DirectBootAlarmSnapshot {
+        if (!storeFile.exists() || storeFile.length() > MAX_DE_FILE_BYTES) return DirectBootAlarmSnapshot()
         val raw = runCatching { storeFile.readText() }.getOrNull()
         return DirectBootAlarmCodec.decode(raw)
     }
 
-    @Synchronized
-    fun loadUpcoming(nowMs: Long = System.currentTimeMillis()): List<ScheduledAlarmInstance> {
-        return DirectBootAlarmCodec.upcomingForReschedule(loadSnapshot(), nowMs)
+    fun loadUpcoming(nowMs: Long = System.currentTimeMillis()): List<ScheduledAlarmInstance> = synchronized(fileLock) {
+        DirectBootAlarmCodec.upcomingForReschedule(loadSnapshotLocked(), nowMs)
     }
 
-    @Synchronized
     fun appendEvent(
         alarmId: String,
         eventType: String,
         detail: String = "",
         timestampMs: Long = System.currentTimeMillis()
-    ) {
+    ) = synchronized(fileLock) {
         val current = loadEventsLocked()
         val updated = (current + DirectBootEventEntry(timestampMs, alarmId, eventType, detail))
             .takeLast(DirectBootAlarmCodec.DEFAULT_MAX_EVENTS)
         writeAtomic(eventsFile, DirectBootAlarmCodec.encodeEvents(updated))
     }
 
-    @Synchronized
-    fun drainEvents(): List<DirectBootEventEntry> {
+    fun drainEvents(): List<DirectBootEventEntry> = synchronized(fileLock) {
         val events = loadEventsLocked()
         if (events.isNotEmpty()) {
             runCatching { eventsFile.delete() }
         }
-        return events
+        events
     }
 
     private fun loadEventsLocked(): List<DirectBootEventEntry> {
-        if (!eventsFile.exists()) return emptyList()
+        if (!eventsFile.exists() || eventsFile.length() > MAX_DE_FILE_BYTES) return emptyList()
         val raw = runCatching { eventsFile.readText() }.getOrNull()
         return DirectBootAlarmCodec.decodeEvents(raw)
     }
 
     private fun writeAtomic(target: File, encoded: String) {
-        runCatching {
-            target.parentFile?.mkdirs()
-            val tmpFile = File(target.parentFile, "${target.name}.tmp")
-            tmpFile.writeText(encoded)
-            if (!tmpFile.renameTo(target)) {
-                target.writeText(encoded)
-                tmpFile.delete()
+        val parent = target.parentFile ?: File(".")
+        val tmpFile = File(parent, "${target.name}.${UUID.randomUUID()}.tmp")
+        try {
+            parent.mkdirs()
+            val bytes = encoded.toByteArray(Charsets.UTF_8)
+            FileOutputStream(tmpFile).use { fos ->
+                fos.write(bytes)
+                fos.flush()
+                fos.fd.sync()
             }
+            if (!tmpFile.renameTo(target)) {
+                // On filesystems where renameTo cannot overwrite an existing file, replace cleanly after removing target
+                if (target.exists()) {
+                    target.delete()
+                }
+                if (!tmpFile.renameTo(target)) {
+                    throw java.io.IOException("Atomic rename failed for ${target.name}")
+                }
+            }
+        } catch (_: Exception) {
+            runCatching { tmpFile.delete() }
         }
     }
 
     companion object {
         const val STORE_FILENAME = "direct_boot_alarm_snapshot.json"
         const val EVENTS_FILENAME = "direct_boot_alarm_events.json"
+        const val MAX_DE_FILE_BYTES = 512_000L
+        private val fileLock = Any()
 
         fun resolveDeviceProtectedFile(context: Context): File {
             val deviceContext = context.createDeviceProtectedStorageContext()

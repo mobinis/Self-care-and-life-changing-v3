@@ -396,13 +396,15 @@ fun ManualAiHandoffContent(
                                 clipboard.setText(AnnotatedString(preparedBrief.fullBriefText))
                                 onRecordHandoff(preparedBrief, shortcut.name)
                                 if (ManualAiHandoffEngine.isSafeExternalWebUrl(shortcut.url)) {
-                                    runCatching {
-                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(shortcut.url)))
-                                    }.onFailure {
-                                        onShowToast("Copied brief. Open ${shortcut.url} in your browser.")
+                                    val opened = com.selfcarehero.nativeapp.domain.SafeExternalLinkPolicy.openSafeHttpUrl(context, shortcut.url)
+                                    if (opened) {
+                                        onShowToast("Copied brief & opened ${shortcut.name}")
+                                    } else {
+                                        onShowToast("Copied brief. Open ${shortcut.name} in your browser.")
                                     }
+                                } else {
+                                    onShowToast("Copied brief. Blocked unsafe shortcut link for ${shortcut.name}.")
                                 }
-                                onShowToast("Copied brief & opened ${shortcut.name}")
                             }
                         )
                     }

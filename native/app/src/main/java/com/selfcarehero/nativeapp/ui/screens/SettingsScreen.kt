@@ -1023,7 +1023,7 @@ fun SettingsScreen(
         var resetText by remember { mutableStateOf("") }
         var pinInput by remember { mutableStateOf("") }
         var verifyingPin by remember { mutableStateOf(false) }
-        val needsPin = appState.pinLockEnabled && appState.pinHash.isNotBlank()
+        val needsPin = appState.pinLockEnabled
         val lockoutState = PinLockoutState(
             failedAttempts = prefs.pinFailedAttempts,
             lockedUntilEpochMs = prefs.pinLockedUntilEpochMs

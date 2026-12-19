@@ -146,6 +146,12 @@ class SettingsDataStore(context: Context) {
         biometricEnabled: Boolean = false,
         precomputedHash: String? = null
     ) {
+        if (precomputedHash == null && rawPin.isNotBlank()) {
+            require(rawPin.length == 4 && rawPin.all { it.isDigit() }) { "PIN must be exactly 4 digits." }
+        }
+        if (precomputedHash != null && precomputedHash.isNotBlank()) {
+            require(PinSecurity.isValidStoredHashFormat(precomputedHash)) { "Invalid PIN hash format." }
+        }
         val hash = precomputedHash ?: if (rawPin.isBlank()) "" else PinSecurity.hashPin(rawPin)
         dataStore.edit { prefs ->
             prefs[Keys.PIN_LOCK_ENABLED] = hash.isNotBlank()
@@ -185,7 +191,14 @@ class SettingsDataStore(context: Context) {
         dataStore.edit { prefs ->
             if (userName.isNotBlank()) prefs[Keys.USER_NAME] = userName.trim()
             if (stylePreset.isNotBlank()) prefs[Keys.STYLE_PRESET] = stylePreset
-            if (avatarPath != null) prefs[Keys.USER_AVATAR_PATH] = avatarPath.trim()
+            if (avatarPath != null) {
+                val trimmed = avatarPath.trim()
+                val hasControlChars = trimmed.any { it.code < 0x20 || it.code == 0x7F }
+                val hasTraversal = trimmed.replace('\\', '/').split('/').any { it == ".." }
+                if (!hasControlChars && !hasTraversal) {
+                    prefs[Keys.USER_AVATAR_PATH] = trimmed
+                }
+            }
         }
     }
 
@@ -239,7 +252,7 @@ class SettingsDataStore(context: Context) {
             (state.themePersonalization?.activePreset ?: state.themePersonalization?.preset)
                 ?.takeIf { it.isNotBlank() }
                 ?.let { prefs[Keys.STYLE_PRESET] = it }
-            if (state.pinLockEnabled == true && !state.pinHash.isNullOrBlank()) {
+            if (state.pinLockEnabled == true && !state.pinHash.isNullOrBlank() && PinSecurity.isValidStoredHashFormat(state.pinHash)) {
                 prefs[Keys.PIN_LOCK_ENABLED] = true
                 prefs[Keys.PIN_HASH] = state.pinHash
                 prefs[Keys.LOCK_APP_LAUNCH] = state.lockAppLaunch == true

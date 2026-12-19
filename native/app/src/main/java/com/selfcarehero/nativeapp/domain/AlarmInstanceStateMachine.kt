@@ -1,5 +1,7 @@
 package com.selfcarehero.nativeapp.domain
 
+import java.util.Locale
+
 /**
  * Pure alarm occurrence state machine adapted from AOSP DeskClock's AlarmInstance pattern
  * (Apache-2.0 License): SCHEDULED -> RINGING -> SNOOZED -> DISMISSED | MISSED.
@@ -205,7 +207,7 @@ object AlarmInstanceStateMachine {
     }
 
     private fun deliveryModeRank(mode: String): Int {
-        return when (mode.trim().lowercase()) {
+        return when (mode.trim().lowercase(Locale.ROOT)) {
             "hard", "intrusive" -> 0
             "normal" -> 1
             else -> 2

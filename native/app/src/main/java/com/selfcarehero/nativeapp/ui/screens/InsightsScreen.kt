@@ -82,6 +82,8 @@ import com.selfcarehero.nativeapp.domain.GamificationAndRewardEngine
 import com.selfcarehero.nativeapp.domain.HabitMoodTrendPoint
 import com.selfcarehero.nativeapp.domain.LifeSystemEngine
 import com.selfcarehero.nativeapp.domain.PinLockoutState
+import com.selfcarehero.nativeapp.domain.SanctuaryDepthEngine
+import com.selfcarehero.nativeapp.domain.SelfCarePsychologyEngine
 import com.selfcarehero.nativeapp.domain.TargetProjection
 import com.selfcarehero.nativeapp.domain.UnifiedHeatmapDay
 import com.selfcarehero.nativeapp.domain.XpAndStreakEngine
@@ -89,6 +91,8 @@ import com.selfcarehero.nativeapp.plugins.PluginSlotId
 import com.selfcarehero.nativeapp.ui.GrowthHub
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
+import com.selfcarehero.nativeapp.ui.openLifeToolkit
+import com.selfcarehero.nativeapp.ui.openWarmConnectionSheet
 import com.selfcarehero.nativeapp.ui.components.BoundIsolatedHostSlotSection
 import com.selfcarehero.nativeapp.ui.components.CairnCard
 import com.selfcarehero.nativeapp.ui.components.CairnIcons
@@ -98,9 +102,15 @@ import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
 import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
 import com.selfcarehero.nativeapp.ui.components.CairnSwitch
 import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
+import com.selfcarehero.nativeapp.ui.components.CareCorrelationsCard
+import com.selfcarehero.nativeapp.ui.components.CategoryIconTile
+import com.selfcarehero.nativeapp.ui.components.CategoryTileSize
 import com.selfcarehero.nativeapp.ui.components.DataSafeguardsPanel
 import com.selfcarehero.nativeapp.ui.components.PinLockGateScreen
+import com.selfcarehero.nativeapp.ui.components.SdtNourishmentCard
+import com.selfcarehero.nativeapp.ui.components.StrengthMirrorCard
 import com.selfcarehero.nativeapp.ui.components.ThemePersonalizationPanel
+import com.selfcarehero.nativeapp.domain.ToolkitTab
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
 import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
@@ -159,7 +169,7 @@ fun InsightsScreen(
     val insightsSlotContributions by viewModel.insightsSlotContributions.collectAsState()
     val progression = remember(appState.ev) { XpAndStreakEngine.computeProgression(appState.ev) }
 
-    if (appState.pinLockEnabled && appState.lockReviews == true && !isUnlocked && appState.pinHash.isNotBlank()) {
+    if (appState.pinLockEnabled && appState.lockReviews == true && !isUnlocked) {
         val lockoutState = PinLockoutState(
             failedAttempts = prefs.pinFailedAttempts,
             lockedUntilEpochMs = prefs.pinLockedUntilEpochMs
@@ -323,24 +333,33 @@ fun InsightsScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                        Text(
-                            text = "Progression",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = style.text2
-                        )
-                        Text(
-                            text = progression.rankTitle,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Medium,
-                            color = style.text,
-                            modifier = Modifier.semantics { heading() }
-                        )
-                        Text(
-                            text = "Level ${progression.level} · ${appState.dailyThreeStreak.cur}d rhythm · ${appState.coins} coins",
-                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
-                            color = style.text2
-                        )
+                    Row(
+                        modifier = Modifier.weight(1f).padding(end = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        CategoryIconTile(category = "learning", size = CategoryTileSize.MD)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Progression",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = style.text2
+                            )
+                            Text(
+                                text = progression.rankTitle,
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontFamily = style.displayFontFamily
+                                ),
+                                fontWeight = FontWeight.SemiBold,
+                                color = style.text,
+                                modifier = Modifier.semantics { heading() }
+                            )
+                            Text(
+                                text = "Level ${progression.level} · ${appState.dailyThreeStreak.cur}d rhythm · ${appState.coins} coins",
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                                color = style.text2
+                            )
+                        }
                     }
                     CairnSecondaryButton(
                         onClick = { viewModel.setRewardStoreOpen(true) },
@@ -791,7 +810,12 @@ fun InsightsScreen(
                         CairnCard {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text("Multi-Heat Map Contribution Matrix", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = style.text)
+                                    Text(
+                                        "Multi-Heat Map Contribution Matrix",
+                                        style = MaterialTheme.typography.titleMedium.copy(fontFamily = style.displayFontFamily),
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = style.text
+                                    )
                                     Text("Density grid tracking daily focus, calisthenics, habits, and virtues", style = MaterialTheme.typography.labelSmall, color = style.text2)
                                 }
                                 CairnTagBadge(text = "${matrixDaysCount}D")
@@ -931,7 +955,12 @@ fun InsightsScreen(
                     CairnCard {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Visual Analytics & Equilibrium", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = style.text)
+                                Text(
+                                    "Visual Analytics & Equilibrium",
+                                    style = MaterialTheme.typography.titleMedium.copy(fontFamily = style.displayFontFamily),
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = style.text
+                                )
                                 Text(
                                     "Empirical habit correlations, 5-pillar equilibrium radar & milestone trajectories",
                                     style = MaterialTheme.typography.labelSmall,
@@ -1344,6 +1373,40 @@ fun InsightsScreen(
                                 MetricMiniPill("Peak Window", friction.peakWindowLabel, Modifier.weight(1f))
                             }
                         }
+                    }
+                }
+
+                item(key = "insights_whole_life_nourishment") {
+                    val sdtPulse = remember(appState, today) {
+                        SanctuaryDepthEngine.computeSdtNourishmentPulse(appState, today)
+                    }
+                    val strengths = remember(appState) {
+                        SanctuaryDepthEngine.computeStrengthMirror(appState)
+                    }
+                    val careCorrelations = remember(appState) {
+                        SanctuaryDepthEngine.computeCareCorrelations(appState)
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(style.listSpacing)) {
+                        SdtNourishmentCard(
+                            pulse = sdtPulse,
+                            onRefillNeed = { needId ->
+                                when (needId) {
+                                    "autonomy" -> viewModel.openLifeToolkit(ToolkitTab.RESET)
+                                    "competence" -> onNavigate(SanctuaryRoute.TIME_BLOCK)
+                                    else -> {
+                                        val targetContact = SelfCarePsychologyEngine.computeLifeEcosystemGraph(appState, today).primaryDuePerson
+                                            ?: appState.relationshipContacts.firstOrNull()
+                                        if (targetContact != null) {
+                                            viewModel.openWarmConnectionSheet(targetContact.id)
+                                        } else {
+                                            viewModel.openLifeToolkit(ToolkitTab.BOUNDARIES)
+                                        }
+                                    }
+                                }
+                            }
+                        )
+                        CareCorrelationsCard(insights = careCorrelations)
+                        StrengthMirrorCard(strengths = strengths)
                     }
                 }
 

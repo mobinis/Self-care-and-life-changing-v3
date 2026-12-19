@@ -6,6 +6,7 @@ import com.selfcarehero.nativeapp.domain.AesGcmJournalEnvelope
 import com.selfcarehero.nativeapp.domain.JournalTextCipher
 import java.security.KeyStore
 import java.util.Base64
+import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -22,11 +23,10 @@ class AndroidKeystoreJournalCipher(
     private val keyAlias: String = DEFAULT_KEY_ALIAS
 ) : JournalTextCipher {
 
-    @Synchronized
-    private fun getOrCreateKey(): SecretKey {
+    private fun getOrCreateKey(): SecretKey = synchronized(keystoreLock) {
         val ks = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
         val existing = (ks.getEntry(keyAlias, null) as? KeyStore.SecretKeyEntry)?.secretKey
-        if (existing != null) return existing
+        if (existing != null) return@synchronized existing
 
         val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
         val spec = KeyGenParameterSpec.Builder(
@@ -39,7 +39,7 @@ class AndroidKeystoreJournalCipher(
             .setRandomizedEncryptionRequired(true)
             .build()
         generator.init(spec)
-        return generator.generateKey()
+        generator.generateKey()
     }
 
     private fun hasAndroidKeyStoreProvider(): Boolean = runCatching {
@@ -78,30 +78,57 @@ class AndroidKeystoreJournalCipher(
             return storedText
         }
         val payloadB64 = storedText.removePrefix(AesGcmJournalEnvelope.PREFIX_V1)
-        val combined = Base64.getDecoder().decode(payloadB64)
+        val combined = try {
+            Base64.getDecoder().decode(payloadB64)
+        } catch (err: IllegalArgumentException) {
+            throw IllegalArgumentException("Corrupted encrypted journal payload encoding", err)
+        }
         require(combined.size > 16) { "Truncated encrypted journal payload" }
 
-        // Support both keystore format [ivLen(1), iv(12), ct...] and standard 12-byte IV format
-        val ivLen = combined[0].toInt() and 0xFF
-        val (iv, ciphertext) = if (ivLen in 12..16 && combined.size > 1 + ivLen + 16) {
-            combined.copyOfRange(1, 1 + ivLen) to combined.copyOfRange(1 + ivLen, combined.size)
-        } else {
-            combined.copyOfRange(0, 12) to combined.copyOfRange(12, combined.size)
-        }
-
+        // Support both keystore format [ivLen(1), iv(12..16), ct...] and legacy raw 12-byte IV format
         val ks = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
         val key = (ks.getEntry(keyAlias, null) as? KeyStore.SecretKeyEntry)?.secretKey
             ?: throw IllegalStateException("AndroidKeyStore key '$keyAlias' is missing.")
 
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, iv))
-        val plain = cipher.doFinal(ciphertext)
+        fun decryptWith(iv: ByteArray, ct: ByteArray): ByteArray {
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, iv))
+            return cipher.doFinal(ct)
+        }
+
+        val ivLen = combined[0].toInt() and 0xFF
+        val hasLengthPrefixCandidate = ivLen in 12..16 && combined.size > 1 + ivLen + 16
+        val plain = if (hasLengthPrefixCandidate) {
+            try {
+                decryptWith(
+                    iv = combined.copyOfRange(1, 1 + ivLen),
+                    ct = combined.copyOfRange(1 + ivLen, combined.size)
+                )
+            } catch (err: AEADBadTagException) {
+                // Rare (~2%) legacy raw 12-byte IV whose first random byte happens to be 12..16
+                if (combined.size > 12 + 16) {
+                    decryptWith(
+                        iv = combined.copyOfRange(0, 12),
+                        ct = combined.copyOfRange(12, combined.size)
+                    )
+                } else {
+                    throw err
+                }
+            }
+        } else {
+            require(combined.size > 12 + 16) { "Truncated encrypted journal payload" }
+            decryptWith(
+                iv = combined.copyOfRange(0, 12),
+                ct = combined.copyOfRange(12, combined.size)
+            )
+        }
         return String(plain, Charsets.UTF_8)
     }
 
     companion object {
         private const val ANDROID_KEYSTORE = "AndroidKeyStore"
         private const val DEFAULT_KEY_ALIAS = "selfcare_hero_journal_aes_v1"
+        private val keystoreLock = Any()
 
         fun default(): AndroidKeystoreJournalCipher = AndroidKeystoreJournalCipher()
     }

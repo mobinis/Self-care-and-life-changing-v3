@@ -1,9 +1,11 @@
 package com.selfcarehero.nativeapp.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -12,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -40,7 +43,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -70,7 +76,10 @@ import com.selfcarehero.nativeapp.domain.JournalFolder
 import com.selfcarehero.nativeapp.domain.JournalHubEngine
 import com.selfcarehero.nativeapp.domain.JournalHubRecord
 import com.selfcarehero.nativeapp.domain.JournalRewritePreview
+import com.selfcarehero.nativeapp.R
 import com.selfcarehero.nativeapp.domain.LifeSystemEngine
+import com.selfcarehero.nativeapp.domain.SanctuaryDepthEngine
+import com.selfcarehero.nativeapp.domain.ToolkitTab
 import com.selfcarehero.nativeapp.domain.VirtueEngine
 import com.selfcarehero.nativeapp.ui.*
 import kotlinx.coroutines.Dispatchers
@@ -84,7 +93,10 @@ import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
 import com.selfcarehero.nativeapp.ui.components.CairnSlider
 import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
 import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
+import com.selfcarehero.nativeapp.ui.components.CategoryIconTile
+import com.selfcarehero.nativeapp.ui.components.CategoryTileSize
 import com.selfcarehero.nativeapp.ui.components.PinLockGateScreen
+import com.selfcarehero.nativeapp.ui.components.StrengthMirrorCard
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
 import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
@@ -117,7 +129,7 @@ fun ReflectScreen(
     )
     val biometricEnabled = appState.biometricUnlockEnabled == true || prefs.biometricUnlockEnabled
 
-    if (appState.pinLockEnabled && appState.lockJournal && !isUnlocked && appState.pinHash.isNotBlank()) {
+    if (appState.pinLockEnabled && appState.lockJournal && !isUnlocked) {
         PinLockGateScreen(
             modifier = modifier,
             title = "Private Reflection",
@@ -219,6 +231,144 @@ fun ReflectScreen(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(style.listSpacing)
     ) {
+        item(key = "reflect-header") {
+            val rosePal = style.categoryPalette("relationships")
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(style.cardCorner + 2.dp),
+                color = style.surface,
+                border = BorderStroke(1.dp, style.line),
+                tonalElevation = 0.dp
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(116.dp)
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.cairn_desk_journal),
+                            contentDescription = "Open journal with pressed chamomile and lavender flowers beside a warm mug",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(
+                                            style.surface.copy(alpha = 0.14f),
+                                            style.surface.copy(alpha = 0.94f)
+                                        )
+                                    )
+                                )
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .align(Alignment.BottomStart)
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            CategoryIconTile(category = "rest", size = CategoryTileSize.MD)
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = "Reflect & Journal",
+                                    style = MaterialTheme.typography.titleLarge.copy(
+                                        fontFamily = style.displayFontFamily
+                                    ),
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = style.text,
+                                    modifier = Modifier.semantics { heading() }
+                                )
+                                Text(
+                                    text = "Private space for meaning-making, kindness, and calm clarity.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = style.text2,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        CairnSecondaryButton(
+                            onClick = { viewModel.openLifeToolkit(ToolkitTab.COMPASSION) },
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        ) {
+                            Icon(
+                                imageVector = CairnIcons.Heart,
+                                contentDescription = null,
+                                tint = rosePal.main,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(Modifier.width(5.dp))
+                            Text("Self-Compassion", style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        CairnSecondaryButton(
+                            onClick = { viewModel.openPocketWinsJar() },
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        ) {
+                            Icon(
+                                imageVector = CairnIcons.Sparkles,
+                                contentDescription = null,
+                                tint = style.categoryPalette("joy").main,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(Modifier.width(5.dp))
+                            Text("Pocket Wins", style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        CairnSecondaryButton(
+                            onClick = { viewModel.openThoughtReframe() },
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        ) {
+                            Icon(
+                                imageVector = CairnIcons.Brain,
+                                contentDescription = null,
+                                tint = style.categoryPalette("learning").main,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(Modifier.width(5.dp))
+                            Text("Thought Reframe", style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        CairnSecondaryButton(
+                            onClick = { viewModel.openEveningShutdown() },
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        ) {
+                            Icon(
+                                imageVector = CairnIcons.Moon,
+                                contentDescription = null,
+                                tint = style.categoryPalette("rest").main,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(Modifier.width(5.dp))
+                            Text("Evening Closure", style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+        }
         item {
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
@@ -961,7 +1111,7 @@ fun ReflectScreen(
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             CairnPrimaryButton(
                                 onClick = {
-                                    if (appState.pinLockEnabled && appState.lockReviews == true && !isUnlocked && appState.pinHash.isNotBlank()) {
+                                    if (appState.pinLockEnabled && appState.lockReviews == true && !isUnlocked) {
                                         reviewPinGateFor = "weekly"
                                     } else {
                                         reviewWizardType = "weekly"
@@ -971,7 +1121,7 @@ fun ReflectScreen(
                             ) { Text("Weekly Review", maxLines = 1, overflow = TextOverflow.Ellipsis) }
                             CairnSecondaryButton(
                                 onClick = {
-                                    if (appState.pinLockEnabled && appState.lockReviews == true && !isUnlocked && appState.pinHash.isNotBlank()) {
+                                    if (appState.pinLockEnabled && appState.lockReviews == true && !isUnlocked) {
                                         reviewPinGateFor = "monthly"
                                     } else {
                                         reviewWizardType = "monthly"
@@ -1132,6 +1282,10 @@ fun ReflectScreen(
                             }
                         }
                     }
+                }
+                item {
+                    val strengths = remember(appState) { SanctuaryDepthEngine.computeStrengthMirror(appState) }
+                    StrengthMirrorCard(strengths = strengths)
                 }
             }
         }

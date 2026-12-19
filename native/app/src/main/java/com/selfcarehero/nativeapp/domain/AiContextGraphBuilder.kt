@@ -338,6 +338,7 @@ object AiContextGraphBuilder {
             val recentMoods = state.jr.take(7).map { it.m }
             val avgMood = if (recentMoods.isNotEmpty()) String.format(Locale.US, "%.1f", recentMoods.average()) else "n/a"
             val moodText = buildString {
+                appendLine(SanctuaryDepthEngine.buildEcosystemPulseSummary(state, todayStr))
                 appendLine("RecentMoodAvg=$avgMood/5 (${recentMoods.size} recent entries), UrgesTotal=${state.urges.size} (Resisted/Surfed=$surfed)")
                 recentUrges.take(5).forEach { u ->
                     appendLine("- Urge [${u.d} ${u.tm}] trigger='${u.trigger.ifBlank { "unspecified" }}' outcome=${u.outcomeStatus} pre=${u.preIntensity}->post=${u.postIntensity ?: u.preIntensity}")

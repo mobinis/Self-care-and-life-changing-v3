@@ -464,14 +464,15 @@ object ManualAiHandoffEngine {
         "shell.exec"
     )
 
-    fun capabilitySpec(type: String): CairnActionCapabilitySpec? = capabilityByType[type.trim().lowercase()]
+    fun capabilitySpec(type: String): CairnActionCapabilitySpec? = capabilityByType[type.trim().lowercase(Locale.ROOT)]
 
     fun isSafeExternalWebUrl(rawUrl: String): Boolean {
         val clean = rawUrl.trim()
         if (clean.isBlank() || clean.length > 512) return false
-        val uri = runCatching { URI(clean) }.getOrNull() ?: return false
-        val scheme = uri.scheme?.lowercase() ?: return false
-        val host = uri.host?.lowercase() ?: return false
+        val normalized = SafeExternalLinkPolicy.normalizeSafeHttpUrl(clean) ?: return false
+        val uri = runCatching { URI(normalized) }.getOrNull() ?: return false
+        val scheme = uri.scheme?.lowercase(Locale.ROOT) ?: return false
+        val host = uri.host?.lowercase(Locale.ROOT) ?: return false
         if (scheme != "https") return false
         if (!uri.userInfo.isNullOrBlank()) return false
         if (host == "localhost" || host == "127.0.0.1" || host.endsWith(".local")) return false

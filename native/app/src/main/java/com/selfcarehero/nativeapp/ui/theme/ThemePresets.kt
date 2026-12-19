@@ -13,12 +13,23 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.selfcarehero.nativeapp.domain.ThemePersonalizationSettings
 import com.selfcarehero.nativeapp.plugins.PluginAppearanceAndMediaEngine
 import com.selfcarehero.nativeapp.plugins.PluginFontPack
 import com.selfcarehero.nativeapp.plugins.PluginThemePack
+
+data class CategoryColorSet(
+    val key: String,
+    val label: String,
+    val shortLabel: String,
+    val main: Color,
+    val soft: Color,
+    val border: Color,
+    val ink: Color
+)
 
 data class SanctuaryStyleConfig(
     val presetId: String = "ink_ember_default",
@@ -27,7 +38,7 @@ data class SanctuaryStyleConfig(
     val reducedMotion: Boolean = false,
     val hapticsEnabled: Boolean = true,
     val soundEnabled: Boolean = true,
-    val fontFamilyPreset: String = "inter",
+    val fontFamilyPreset: String = "warm_editorial",
     val fontScaleFactor: Float = 1.0f,
     val isDark: Boolean = false,
     val accentColor: Color = InkEmberLightEmber,
@@ -59,11 +70,33 @@ data class SanctuaryStyleConfig(
     val danger: Color = InkEmberLightDanger,
     val dangerSoft: Color = InkEmberLightDangerSoft,
     val catBody: Color = CatBodyLight,
+    val catBodySoft: Color = CatBodySoftLight,
+    val catBodyBorder: Color = CatBodyBorderLight,
+    val catBodyInk: Color = CatBodyInkLight,
     val catMind: Color = CatMindLight,
+    val catMindSoft: Color = CatMindSoftLight,
+    val catMindBorder: Color = CatMindBorderLight,
+    val catMindInk: Color = CatMindInkLight,
     val catWork: Color = CatWorkLight,
+    val catWorkSoft: Color = CatWorkSoftLight,
+    val catWorkBorder: Color = CatWorkBorderLight,
+    val catWorkInk: Color = CatWorkInkLight,
     val catLearn: Color = CatLearnLight,
+    val catLearnSoft: Color = CatLearnSoftLight,
+    val catLearnBorder: Color = CatLearnBorderLight,
+    val catLearnInk: Color = CatLearnInkLight,
     val catRest: Color = CatRestLight,
+    val catRestSoft: Color = CatRestSoftLight,
+    val catRestBorder: Color = CatRestBorderLight,
+    val catRestInk: Color = CatRestInkLight,
     val catPeople: Color = CatPeopleLight,
+    val catPeopleSoft: Color = CatPeopleSoftLight,
+    val catPeopleBorder: Color = CatPeopleBorderLight,
+    val catPeopleInk: Color = CatPeopleInkLight,
+    val catJoy: Color = CatJoyLight,
+    val catJoySoft: Color = CatJoySoftLight,
+    val catJoyBorder: Color = CatJoyBorderLight,
+    val catJoyInk: Color = CatJoyInkLight,
     val heat0: Color = HeatLight0,
     val heat1: Color = HeatLight1,
     val heat2: Color = HeatLight2,
@@ -79,12 +112,31 @@ data class SanctuaryStyleConfig(
     val cardCorner: Dp get() = (12f * borderRadiusFactor).dp
     val controlCorner: Dp get() = (10f * borderRadiusFactor).dp
     val smallCorner: Dp get() = (8f * borderRadiusFactor).dp
+    val displayFontFamily: FontFamily get() = resolveFontPresetMeta(fontFamilyPreset).displayFamily
     fun heatColor(step: Int): Color = when (step.coerceIn(0, 4)) {
         0 -> heat0
         1 -> heat1
         2 -> heat2
         3 -> heat3
         else -> heat4
+    }
+    fun canonicalCategoryKey(categoryId: String): String = when (categoryId.trim().lowercase()) {
+        "deep-work", "work", "focus", "craft", "build" -> "deep-work"
+        "learning", "learn", "study", "course", "books" -> "learning"
+        "health", "body", "fitness", "vitality", "workout" -> "health"
+        "relationships", "people", "care", "social", "family" -> "relationships"
+        "joy", "wins", "self_love", "self-love", "sun", "sunny", "gratitude", "kindness" -> "joy"
+        "rest", "recovery", "sleep", "calm", "faith" -> "rest"
+        else -> "systems"
+    }
+    fun categoryPalette(categoryId: String): CategoryColorSet = when (canonicalCategoryKey(categoryId)) {
+        "deep-work" -> CategoryColorSet("deep-work", "Deep Craft", "Craft", catWork, catWorkSoft, catWorkBorder, catWorkInk)
+        "learning" -> CategoryColorSet("learning", "Learning", "Learn", catLearn, catLearnSoft, catLearnBorder, catLearnInk)
+        "health" -> CategoryColorSet("health", "Vitality", "Vitality", catBody, catBodySoft, catBodyBorder, catBodyInk)
+        "relationships" -> CategoryColorSet("relationships", "Care", "Care", catPeople, catPeopleSoft, catPeopleBorder, catPeopleInk)
+        "joy" -> CategoryColorSet("joy", "Joy & Wins", "Joy", catJoy, catJoySoft, catJoyBorder, catJoyInk)
+        "rest" -> CategoryColorSet("rest", "Rest", "Rest", catRest, catRestSoft, catRestBorder, catRestInk)
+        else -> CategoryColorSet("systems", "Systems", "Systems", catMind, catMindSoft, catMindBorder, catMindInk)
     }
 }
 
@@ -201,7 +253,15 @@ fun buildScreenStyleConfig(
         "compact" -> 8.dp
         else -> 10.dp
     }
-    val resolvedFontPreset = normalizeFontPresetId(mapTier4FontPackToPresetId(tier4FontPack) ?: settings?.fontFamilyPreset)
+    val defaultFontForPreset = when (preset) {
+        "nordic_slate", "compact_grid" -> "inter"
+        else -> "warm_editorial"
+    }
+    val resolvedFontPreset = normalizeFontPresetId(
+        mapTier4FontPackToPresetId(tier4FontPack)
+            ?: settings?.fontFamilyPreset?.takeIf { it.isNotBlank() }
+            ?: defaultFontForPreset
+    )
     val resolvedFontScale = (tier4FontScale ?: (settings?.fontScaleFactor ?: 1.0).toFloat()).coerceIn(0.85f, 2.0f)
     val effectiveReducedMotion = (settings?.reducedMotion == true) || tier4ReducedMotion
 
@@ -367,11 +427,33 @@ fun buildScreenStyleConfig(
             danger = InkEmberDarkDanger,
             dangerSoft = InkEmberDarkDangerSoft,
             catBody = CatBodyDark,
+            catBodySoft = CatBodySoftDark,
+            catBodyBorder = CatBodyBorderDark,
+            catBodyInk = CatBodyInkDark,
             catMind = CatMindDark,
+            catMindSoft = CatMindSoftDark,
+            catMindBorder = CatMindBorderDark,
+            catMindInk = CatMindInkDark,
             catWork = CatWorkDark,
+            catWorkSoft = CatWorkSoftDark,
+            catWorkBorder = CatWorkBorderDark,
+            catWorkInk = CatWorkInkDark,
             catLearn = CatLearnDark,
+            catLearnSoft = CatLearnSoftDark,
+            catLearnBorder = CatLearnBorderDark,
+            catLearnInk = CatLearnInkDark,
             catRest = CatRestDark,
+            catRestSoft = CatRestSoftDark,
+            catRestBorder = CatRestBorderDark,
+            catRestInk = CatRestInkDark,
             catPeople = CatPeopleDark,
+            catPeopleSoft = CatPeopleSoftDark,
+            catPeopleBorder = CatPeopleBorderDark,
+            catPeopleInk = CatPeopleInkDark,
+            catJoy = CatJoyDark,
+            catJoySoft = CatJoySoftDark,
+            catJoyBorder = CatJoyBorderDark,
+            catJoyInk = CatJoyInkDark,
             heat0 = HeatDark0,
             heat1 = HeatDark1,
             heat2 = HeatDark2,
@@ -537,11 +619,33 @@ fun buildScreenStyleConfig(
             danger = InkEmberLightDanger,
             dangerSoft = InkEmberLightDangerSoft,
             catBody = CatBodyLight,
+            catBodySoft = CatBodySoftLight,
+            catBodyBorder = CatBodyBorderLight,
+            catBodyInk = CatBodyInkLight,
             catMind = CatMindLight,
+            catMindSoft = CatMindSoftLight,
+            catMindBorder = CatMindBorderLight,
+            catMindInk = CatMindInkLight,
             catWork = CatWorkLight,
+            catWorkSoft = CatWorkSoftLight,
+            catWorkBorder = CatWorkBorderLight,
+            catWorkInk = CatWorkInkLight,
             catLearn = CatLearnLight,
+            catLearnSoft = CatLearnSoftLight,
+            catLearnBorder = CatLearnBorderLight,
+            catLearnInk = CatLearnInkLight,
             catRest = CatRestLight,
+            catRestSoft = CatRestSoftLight,
+            catRestBorder = CatRestBorderLight,
+            catRestInk = CatRestInkLight,
             catPeople = CatPeopleLight,
+            catPeopleSoft = CatPeopleSoftLight,
+            catPeopleBorder = CatPeopleBorderLight,
+            catPeopleInk = CatPeopleInkLight,
+            catJoy = CatJoyLight,
+            catJoySoft = CatJoySoftLight,
+            catJoyBorder = CatJoyBorderLight,
+            catJoyInk = CatJoyInkLight,
             heat0 = HeatLight0,
             heat1 = HeatLight1,
             heat2 = HeatLight2,

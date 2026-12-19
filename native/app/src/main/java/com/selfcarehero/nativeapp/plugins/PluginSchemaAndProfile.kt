@@ -12,6 +12,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileOutputStream
 import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
 import java.nio.charset.CodingErrorAction
@@ -19,6 +20,7 @@ import java.security.MessageDigest
 import java.text.Normalizer
 import java.time.Instant
 import java.util.Locale
+import java.util.UUID
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
@@ -1115,13 +1117,19 @@ internal object PluginCryptoAndPath {
     }
 
     fun isForbiddenArtifactPath(relPath: String): Boolean {
-        val lower = relPath.lowercase()
+        val lower = relPath.lowercase(Locale.ROOT)
         if (lower in ProtectedBoundaryRegistry.forbiddenPaths) return true
         val ext = lower.substringAfterLast('.', "")
         return ext.isNotEmpty() && ext in ProtectedBoundaryRegistry.forbiddenExtensions
     }
 
     fun hasBinaryMagicHeader(bytes: ByteArray): Boolean {
+        if (bytes.size >= 2) {
+            // PE / DOS executable (MZ)
+            if (bytes[0] == 'M'.code.toByte() && bytes[1] == 'Z'.code.toByte()) return true
+            // GZIP nested archive
+            if (bytes[0] == 0x1F.toByte() && bytes[1] == 0x8B.toByte()) return true
+        }
         if (bytes.size >= 4) {
             // ELF
             if (bytes[0] == 0x7F.toByte() && bytes[1] == 'E'.code.toByte() && bytes[2] == 'L'.code.toByte() && bytes[3] == 'F'.code.toByte()) return true
@@ -1129,6 +1137,11 @@ internal object PluginCryptoAndPath {
             if (bytes[0] == 'd'.code.toByte() && bytes[1] == 'e'.code.toByte() && bytes[2] == 'x'.code.toByte() && bytes[3] == '\n'.code.toByte()) return true
             // Embedded ZIP/JAR/APK/AAB
             if (bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte() && bytes[2] == 0x03.toByte() && bytes[3] == 0x04.toByte()) return true
+            // WebAssembly
+            if (bytes[0] == 0x00.toByte() && bytes[1] == 'a'.code.toByte() && bytes[2] == 's'.code.toByte() && bytes[3] == 'm'.code.toByte()) return true
+            // Java class / Mach-O universal or 32/64-bit binary
+            if (bytes[0] == 0xCA.toByte() && bytes[1] == 0xFE.toByte() && bytes[2] == 0xBA.toByte() && bytes[3] == 0xBE.toByte()) return true
+            if (bytes[0] == 0xFE.toByte() && bytes[1] == 0xED.toByte() && bytes[2] == 0xFA.toByte() && (bytes[3] == 0xCE.toByte() || bytes[3] == 0xCF.toByte())) return true
         }
         return false
     }
@@ -1146,20 +1159,26 @@ internal object PluginCryptoAndPath {
         val text = decodeUtf8Strict(bytes) ?: return false
         val trimmed = text.trim()
         if (!trimmed.contains("<svg", ignoreCase = true)) return false
-        val lower = trimmed.lowercase()
+        val lower = trimmed.lowercase(Locale.ROOT)
             .replace("xmlns=\"http://www.w3.org/2000/svg\"", "")
             .replace("xmlns='http://www.w3.org/2000/svg'", "")
         if (!lower.contains("</svg>") && !lower.contains("/>")) return false
-        if (lower.contains("<script") ||
+        if (lower.contains("<!doctype") ||
+            lower.contains("<!entity") ||
+            lower.contains("<script") ||
             lower.contains("<foreignobject") ||
             lower.contains("<iframe") ||
             lower.contains("<embed") ||
             lower.contains("<object") ||
             svgEventAttrRegex.containsMatchIn(lower) ||
+            lower.contains("xlink:href") ||
+            lower.contains("@import") ||
+            lower.contains("url(") ||
             lower.contains("javascript:") ||
             lower.contains("vbscript:") ||
-            lower.contains("data:text/html") ||
-            lower.contains("data:image/svg") ||
+            lower.contains("data:") ||
+            lower.contains("content://") ||
+            lower.contains("android.resource://") ||
             lower.contains("http://") ||
             lower.contains("https://") ||
             lower.contains("wss://") ||
@@ -1932,17 +1951,32 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
         }.getOrElse { HostAppearanceSelection() }
     }
 
-    fun saveAppearanceSelection(selection: HostAppearanceSelection) = synchronized(storeLock) {
-        appearanceSelectionFile.parentFile?.mkdirs()
-        val tmp = File(appearanceSelectionFile.parentFile, "appearance_selection.json.tmp")
-        tmp.writeText(
-            PluginPlatformJson.json.encodeToString(HostAppearanceSelection.serializer(), selection),
-            Charsets.UTF_8
-        )
-        if (!tmp.renameTo(appearanceSelectionFile)) {
-            appearanceSelectionFile.writeText(tmp.readText(Charsets.UTF_8), Charsets.UTF_8)
-            tmp.delete()
+    private fun writeTextAtomically(target: File, content: String) {
+        val parent = target.parentFile ?: File(".")
+        parent.mkdirs()
+        val tmp = File(parent, "${target.name}.${UUID.randomUUID()}.tmp")
+        try {
+            FileOutputStream(tmp).use { fos ->
+                fos.write(content.toByteArray(Charsets.UTF_8))
+                fos.flush()
+                fos.fd.sync()
+            }
+            if (!tmp.renameTo(target)) {
+                if (target.exists()) target.delete()
+                if (!tmp.renameTo(target)) {
+                    throw java.io.IOException("Atomic rename failed for ${target.name}")
+                }
+            }
+        } finally {
+            if (tmp.exists()) runCatching { tmp.delete() }
         }
+    }
+
+    fun saveAppearanceSelection(selection: HostAppearanceSelection) = synchronized(storeLock) {
+        writeTextAtomically(
+            appearanceSelectionFile,
+            PluginPlatformJson.json.encodeToString(HostAppearanceSelection.serializer(), selection)
+        )
     }
 
     private fun pluginPackageSlotDir(pluginId: String, version: String, versionCode: Int): File {
@@ -1975,13 +2009,7 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
     }
 
     private fun saveRegistry(envelope: PluginRegistryEnvelope) = synchronized(storeLock) {
-        registryFile.parentFile?.mkdirs()
-        val tmp = File(registryFile.parentFile, "registry.json.tmp")
-        tmp.writeText(PluginPlatformJson.json.encodeToString(envelope), Charsets.UTF_8)
-        if (!tmp.renameTo(registryFile)) {
-            registryFile.writeText(tmp.readText(Charsets.UTF_8), Charsets.UTF_8)
-            tmp.delete()
-        }
+        writeTextAtomically(registryFile, PluginPlatformJson.json.encodeToString(envelope))
     }
 
     fun stageAndValidatePackage(

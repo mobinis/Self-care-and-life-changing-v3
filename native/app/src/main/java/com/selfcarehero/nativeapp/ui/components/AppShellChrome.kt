@@ -79,7 +79,12 @@ fun SanctuaryHeaderBar(
     onOpenBreathPacer: () -> Unit,
     onOpenCopilot: () -> Unit,
     onOpenBackupHub: () -> Unit,
-    onLockApp: () -> Unit
+    onLockApp: () -> Unit,
+    onOpenLifeToolkit: () -> Unit = {},
+    onOpenLifeConstellation: () -> Unit = {},
+    onOpenPocketWinsJar: () -> Unit = {},
+    onOpenThoughtReframe: () -> Unit = {},
+    onOpenEveningShutdown: () -> Unit = {}
 ) {
     val style = LocalSanctuaryStyle.current
     val haptic = LocalHapticFeedback.current
@@ -122,12 +127,16 @@ fun SanctuaryHeaderBar(
                         modifier = Modifier
                             .weight(1f)
                             .semantics(mergeDescendants = true) { heading() },
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+                        CairnLogoMark(size = 24.dp, description = null)
                         Text(
                             text = screenMeta.title,
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Medium,
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontFamily = style.displayFontFamily
+                            ),
+                            fontWeight = FontWeight.SemiBold,
                             color = style.text,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -294,6 +303,81 @@ fun SanctuaryHeaderBar(
                                 onClick = {
                                     moreExpanded = false
                                     onToggleLowEnergyMvd()
+                                }
+                            )
+                            DropdownMenuItem(
+                                leadingIcon = {
+                                    Icon(CairnIcons.Compass, contentDescription = null, tint = style.catMind, modifier = Modifier.size(18.dp))
+                                },
+                                text = {
+                                    Column {
+                                        Text("Life Toolkit", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = style.text)
+                                        Text("Brain dump, 2×2 sort, resets & decisions", style = MaterialTheme.typography.bodySmall, color = style.text2)
+                                    }
+                                },
+                                onClick = {
+                                    moreExpanded = false
+                                    onOpenLifeToolkit()
+                                }
+                            )
+                            DropdownMenuItem(
+                                leadingIcon = {
+                                    Icon(CairnIcons.Share2, contentDescription = null, tint = style.categoryPalette("relationships").main, modifier = Modifier.size(18.dp))
+                                },
+                                text = {
+                                    Column {
+                                        Text("Living Life Web", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = style.text)
+                                        Text("See how people, habits & systems connect", style = MaterialTheme.typography.bodySmall, color = style.text2)
+                                    }
+                                },
+                                onClick = {
+                                    moreExpanded = false
+                                    onOpenLifeConstellation()
+                                }
+                            )
+                            DropdownMenuItem(
+                                leadingIcon = {
+                                    Icon(CairnIcons.Sparkles, contentDescription = null, tint = style.categoryPalette("joy").main, modifier = Modifier.size(18.dp))
+                                },
+                                text = {
+                                    Column {
+                                        Text("Pocket Wins Jar", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = style.text)
+                                        Text("Pull a real win or drop a kind note", style = MaterialTheme.typography.bodySmall, color = style.text2)
+                                    }
+                                },
+                                onClick = {
+                                    moreExpanded = false
+                                    onOpenPocketWinsJar()
+                                }
+                            )
+                            DropdownMenuItem(
+                                leadingIcon = {
+                                    Icon(CairnIcons.Brain, contentDescription = null, tint = style.categoryPalette("learning").main, modifier = Modifier.size(18.dp))
+                                },
+                                text = {
+                                    Column {
+                                        Text("Thought Reframe", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = style.text)
+                                        Text("Soften harsh thoughts into calm clarity", style = MaterialTheme.typography.bodySmall, color = style.text2)
+                                    }
+                                },
+                                onClick = {
+                                    moreExpanded = false
+                                    onOpenThoughtReframe()
+                                }
+                            )
+                            DropdownMenuItem(
+                                leadingIcon = {
+                                    Icon(CairnIcons.Moon, contentDescription = null, tint = style.categoryPalette("rest").main, modifier = Modifier.size(18.dp))
+                                },
+                                text = {
+                                    Column {
+                                        Text("Evening Closure", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = style.text)
+                                        Text("Park open loops & rest with gratitude", style = MaterialTheme.typography.bodySmall, color = style.text2)
+                                    }
+                                },
+                                onClick = {
+                                    moreExpanded = false
+                                    onOpenEveningShutdown()
                                 }
                             )
                             DropdownMenuItem(

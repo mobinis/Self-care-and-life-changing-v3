@@ -11,6 +11,8 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.file.Files
 import java.nio.file.LinkOption
+import java.security.MessageDigest
+import java.util.Locale
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 
@@ -114,10 +116,10 @@ object PluginArchiveValidator {
                     return Result.failure(SecurityException("DUPLICATE_PATH: Duplicate ZIP central directory entry '$entryName'."))
                 }
                 if (!entryName.endsWith("/")) {
-                    declaredUncompressedSum += uncompSize
-                    if (uncompSize > quotas.maxPackageBytes || declaredUncompressedSum > quotas.maxPackageBytes) {
+                    if (uncompSize > quotas.maxPackageBytes || uncompSize > quotas.maxPackageBytes - declaredUncompressedSum) {
                         return Result.failure(SecurityException("ZIP_BOMB: Central directory uncompressed size exceeds ${quotas.maxPackageBytes} bytes."))
                     }
+                    declaredUncompressedSum += uncompSize
                     if (compSize > 0 && uncompSize > compSize * quotas.maxZipCompressionRatio) {
                         return Result.failure(SecurityException("ZIP_BOMB: Central directory compression ratio exceeds ${quotas.maxZipCompressionRatio}x on '$entryName'."))
                     }
@@ -181,10 +183,12 @@ object PluginArchiveValidator {
                             baos.write(buf, 0, read)
                             read = zis.read(buf)
                         }
+                        val cdEntry = cdMeta[name]
+                            ?: throw SecurityException("MALFORMED_ZIP: Local entry missing from central directory: $norm")
                         val reportedCompSize = if (entry.compressedSize >= 0L) {
                             entry.compressedSize
                         } else {
-                            cdMeta[name]?.compressedSize ?: -1L
+                            cdEntry.compressedSize
                         }
                         if (reportedCompSize == 0L && entryBytes > 0L) {
                             throw SecurityException("ZIP_BOMB: Spoofed zero compressedSize on non-empty entry $norm.")
@@ -253,11 +257,15 @@ object PluginArchiveValidator {
                     if (PluginCryptoAndPath.isForbiddenArtifactPath(norm)) {
                         throw SecurityException("Forbidden executable/binary artifact rejected: $norm")
                     }
-                    val bytes = child.readBytes()
-                    totalBytes += bytes.size
-                    if (totalBytes > quotas.maxPackageBytes) {
+                    val declaredLength = child.length()
+                    if (declaredLength > quotas.maxPackageBytes - totalBytes) {
                         throw SecurityException("Folder size exceeds ${quotas.maxPackageBytes} bytes.")
                     }
+                    val bytes = child.readBytes()
+                    if (bytes.size.toLong() > quotas.maxPackageBytes - totalBytes) {
+                        throw SecurityException("Folder size exceeds ${quotas.maxPackageBytes} bytes.")
+                    }
+                    totalBytes += bytes.size
                     if (PluginCryptoAndPath.hasBinaryMagicHeader(bytes)) {
                         throw SecurityException("FORBIDDEN_BINARY_HEADER: Executable or nested archive signature rejected in $norm")
                     }
@@ -303,7 +311,7 @@ object PluginArchiveValidator {
                 issues += PluginValidationIssue("error", "PATH_TRAVERSAL", "Unsafe, non-NFC Unicode, or hidden path rejected: $rawPath")
                 return null
             }
-            if (cleanEntries.containsKey(norm) || !seenLowerPaths.add(norm.lowercase())) {
+            if (cleanEntries.containsKey(norm) || !seenLowerPaths.add(norm.lowercase(Locale.ROOT))) {
                 issues += PluginValidationIssue("error", "DUPLICATE_PATH", "Duplicate or colliding entry path rejected: $norm")
                 return null
             }
@@ -945,7 +953,7 @@ object S2PluginPackageNormalizer {
                 issues += PluginValidationIssue("error", "MALFORMED_INTEGRITY", "Malformed line ${idx + 1} in $integrityPath.")
                 return@forEachIndexed
             }
-            val hex = match.groupValues[1].lowercase()
+            val hex = match.groupValues[1].lowercase(Locale.ROOT)
             val rawRel = match.groupValues[2].trim()
             val normRel = PluginCryptoAndPath.normalizeRelativePath(rawRel)
             if (normRel == null) {
@@ -965,7 +973,11 @@ object S2PluginPackageNormalizer {
                 continue
             }
             val actual = PluginCryptoAndPath.sha256Hex(fileBytes)
-            if (actual != expectedHex) {
+            val matches = MessageDigest.isEqual(
+                actual.toByteArray(Charsets.US_ASCII),
+                expectedHex.toByteArray(Charsets.US_ASCII)
+            )
+            if (!matches) {
                 issues += PluginValidationIssue(
                     "error",
                     "SHA256_MISMATCH",

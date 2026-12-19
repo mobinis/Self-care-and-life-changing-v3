@@ -79,6 +79,8 @@ class SelfCareHeroWidgetProvider : AppWidgetProvider() {
                     views.setOnClickPendingIntent(R.id.widget_root, launchPending)
                     appWidgetManager.updateAppWidget(widgetId, views)
                 }
+            } catch (_: Exception) {
+                // Keep previous widget snapshot on transient storage/database errors.
             } finally {
                 pendingResult.finish()
             }

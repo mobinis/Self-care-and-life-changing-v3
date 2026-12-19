@@ -133,7 +133,7 @@ object PinSecurity {
         iterations: Int = PBKDF2_PIN_ITERATIONS
     ): String {
         require(salt.size >= 8) { "Salt must be at least 8 bytes" }
-        require(iterations >= 1_000) { "PBKDF2 iterations too low" }
+        require(iterations in 1_000..2_000_000) { "PBKDF2 iterations out of allowed range" }
         val chars = pin.toCharArray()
         val spec = PBEKeySpec(chars, salt, iterations, HASH_BITS)
         return try {
@@ -149,8 +149,8 @@ object PinSecurity {
         return storedHash.isNotBlank() && !storedHash.startsWith("$FORMAT_V2_PREFIX$")
     }
 
-    fun verifyPin(inputPin: String, storedHash: String): Boolean {
-        if (storedHash.isBlank()) return true
+    fun isValidStoredHashFormat(storedHash: String): Boolean {
+        if (storedHash.isBlank()) return false
         if (storedHash.startsWith("$FORMAT_V2_PREFIX$")) {
             val parts = storedHash.split('$')
             if (parts.size != 4) return false
@@ -158,6 +158,22 @@ object PinSecurity {
             if (iterations !in 1_000..2_000_000) return false
             val salt = hexToBytesOrNull(parts[2]) ?: return false
             val expected = hexToBytesOrNull(parts[3]) ?: return false
+            return salt.size >= 8 && expected.size >= 32
+        }
+        val legacyExpected = hexToBytesOrNull(storedHash) ?: return false
+        return legacyExpected.size == 32
+    }
+
+    fun verifyPin(inputPin: String, storedHash: String): Boolean {
+        if (storedHash.isBlank()) return false
+        if (storedHash.startsWith("$FORMAT_V2_PREFIX$")) {
+            val parts = storedHash.split('$')
+            if (parts.size != 4) return false
+            val iterations = parts[1].toIntOrNull() ?: return false
+            if (iterations !in 1_000..2_000_000) return false
+            val salt = hexToBytesOrNull(parts[2]) ?: return false
+            val expected = hexToBytesOrNull(parts[3]) ?: return false
+            if (salt.size < 8 || expected.size < 32) return false
             val chars = inputPin.toCharArray()
             val spec = PBEKeySpec(chars, salt, iterations, expected.size * 8)
             return try {
@@ -170,6 +186,7 @@ object PinSecurity {
         }
         // Backward-compatible verification for legacy v1 unsalted static SHA-256 PINs
         val legacyExpected = hexToBytesOrNull(storedHash) ?: return false
+        if (legacyExpected.size != 32) return false
         val legacyActual = MessageDigest.getInstance("SHA-256")
             .digest((LEGACY_SALT + inputPin).toByteArray(StandardCharsets.UTF_8))
         return MessageDigest.isEqual(legacyExpected, legacyActual)
@@ -189,6 +206,7 @@ object PinSecurity {
 
 object BackupEngine {
     const val STORAGE_VERSION = 25
+    const val MAX_IMPORT_JSON_BYTES = 25 * 1024 * 1024
 
     /**
      * Exact 32-bit FNV-1a unsigned hash matching backupRestore.ts:computeDeterministicChecksum.
@@ -293,6 +311,12 @@ object BackupEngine {
         if (rawJson.isBlank()) {
             return BackupValidationResult(valid = false, error = "Backup payload is empty or blank.")
         }
+        if (rawJson.toByteArray(StandardCharsets.UTF_8).size > MAX_IMPORT_JSON_BYTES) {
+            return BackupValidationResult(
+                valid = false,
+                error = "Backup payload exceeds the maximum allowed size (${MAX_IMPORT_JSON_BYTES / (1024 * 1024)} MiB)."
+            )
+        }
 
         val rootElement = try {
             SanctuaryJson.parseToJsonElement(rawJson)
@@ -350,11 +374,11 @@ object BackupEngine {
         val checksumVerified: Boolean? = when {
             rootObj["checksum"] != null -> {
                 val expected = rootObj["checksum"]?.jsonPrimitive?.content
-                // Checksum in JS was computed over JSON.stringify(parsed.state)
                 val rawStateStr = stateEl?.let { SanctuaryJson.encodeToString(JsonObject.serializer(), it) }
-                // Exact whitespace differs from JS JSON.stringify so we verify structural re-encode or trust non-empty chk_ format unless exact string matches
-                val encodedMatch = rawStateStr != null && computeDeterministicChecksum(rawStateStr) == expected
-                if (encodedMatch) true else (expected?.startsWith("chk_") == true)
+                val canonicalStateStr = SanctuaryJson.encodeToString(AppState.serializer(), decodedState)
+                val rawMatch = rawStateStr != null && computeDeterministicChecksum(rawStateStr) == expected
+                val canonicalMatch = computeDeterministicChecksum(canonicalStateStr) == expected
+                !expected.isNullOrBlank() && (rawMatch || canonicalMatch)
             }
             rootObj["integrityChecksum"] != null -> {
                 val expected = rootObj["integrityChecksum"]?.jsonPrimitive?.content

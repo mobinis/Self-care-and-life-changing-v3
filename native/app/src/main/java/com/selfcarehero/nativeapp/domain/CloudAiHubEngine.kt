@@ -28,8 +28,6 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
-import java.io.BufferedReader
-import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.net.InetAddress
 import java.net.URI
@@ -40,6 +38,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 
 @Serializable
@@ -517,12 +516,37 @@ object CloudAiHubEngine {
         )
     }
 
+    private val CONTROL_CHAR_REGEX = Regex("[\\u0000-\\u001F\\u007F]")
+    private val SECRET_PATTERNS = listOf(
+        Regex("AIza[0-9A-Za-z_\\-]{20,}"),
+        Regex("sk-[A-Za-z0-9_\\-]{16,}"),
+        Regex("gh[pousr]_[A-Za-z0-9_]{20,}"),
+        Regex("xox[baprs]-[A-Za-z0-9\\-]{10,}"),
+        Regex("(?i)(bearer\\s+)[A-Za-z0-9._\\-]{12,}"),
+        Regex("(?i)(x-goog-api-key|x-api-key|authorization)\\s*[:=]\\s*[^\\s,;\"'}]+"),
+        Regex("\\\$pbkdf2v2\\\$[^\\s\"']+"),
+        Regex("[A-Za-z0-9._%+\\-]+@[A-Za-z0-9.\\-]+\\.[A-Za-z]{2,}")
+    )
+
+    fun redactSensitiveText(raw: String): String {
+        var sanitized = raw
+        SECRET_PATTERNS.forEachIndexed { idx, pattern ->
+            sanitized = when (idx) {
+                4 -> pattern.replace(sanitized) { "${it.groupValues[1]}[REDACTED]" }
+                5 -> pattern.replace(sanitized) { "${it.groupValues[1]}: [REDACTED]" }
+                else -> pattern.replace(sanitized, "[REDACTED]")
+            }
+        }
+        return sanitized
+    }
+
     fun isSafeServerBaseUrl(rawUrl: String): Boolean {
         val trimmed = rawUrl.trim()
-        if (trimmed.isBlank()) return false
+        if (trimmed.isBlank() || trimmed.length > 2_048) return false
+        if (CONTROL_CHAR_REGEX.containsMatchIn(trimmed) || trimmed.any { it.isWhitespace() }) return false
         val uri = runCatching { URI(trimmed) }.getOrNull() ?: return false
-        val scheme = uri.scheme?.lowercase() ?: return false
-        val host = uri.host?.lowercase() ?: return false
+        val scheme = uri.scheme?.lowercase(Locale.ROOT) ?: return false
+        val host = uri.host?.lowercase(Locale.ROOT) ?: return false
         if (!uri.userInfo.isNullOrBlank()) return false
         if (scheme == "https") {
             return !isPrivateOrMetadataHost(host)
@@ -547,7 +571,7 @@ object CloudAiHubEngine {
     }
 
     private fun isPrivateOrMetadataHost(rawHost: String): Boolean {
-        val host = rawHost.trim().lowercase().removePrefix("[").removeSuffix("]").trimEnd('.')
+        val host = rawHost.trim().lowercase(Locale.ROOT).removePrefix("[").removeSuffix("]").trimEnd('.')
         if (host.isBlank()) return true
         if (
             host == "localhost" ||
@@ -1516,9 +1540,9 @@ object CloudAiHubEngine {
                 throw SecurityException("Gateway redirects are blocked for security (HTTP $code). Configure the final HTTPS endpoint directly.")
             }
             val rawStream = if (code in 200..299) conn.inputStream else (conn.errorStream ?: conn.inputStream)
-            val body = rawStream?.let { s -> BufferedReader(InputStreamReader(s, StandardCharsets.UTF_8)).use { it.readText() } }.orEmpty()
+            val body = DirectAiTransportClient.readStreamBounded(rawStream, DirectAiTransportClient.MAX_HTTP_RESPONSE_BYTES)
             if (code !in 200..299) {
-                throw IllegalStateException("HTTP $code from AI gateway: $body")
+                throw IllegalStateException("HTTP $code from AI gateway: ${redactSensitiveText(body).take(200)}")
             }
             hubJson.decodeFromString(CloudProvidersCatalog.serializer(), body)
         } catch (t: Throwable) {
@@ -1629,11 +1653,12 @@ object CloudAiHubEngine {
                 )
             }
             val rawStream = if (code in 200..299) conn.inputStream else (conn.errorStream ?: conn.inputStream)
-            val bodyText = rawStream?.let { s -> BufferedReader(InputStreamReader(s, StandardCharsets.UTF_8)).use { it.readText() } }.orEmpty()
+            val bodyText = DirectAiTransportClient.readStreamBounded(rawStream, DirectAiTransportClient.MAX_HTTP_RESPONSE_BYTES)
             val jsonObj = runCatching { Json.parseToJsonElement(bodyText).jsonObject }.getOrNull()
             if (code !in 200..299 || jsonObj?.get("ok")?.jsonPrimitive?.content != "true") {
                 val errCode = jsonObj?.get("code")?.jsonPrimitive?.content ?: "HTTP_$code"
-                val errMsg = jsonObj?.get("error")?.jsonPrimitive?.content ?: "Provider request failed (HTTP $code)"
+                val rawErrMsg = jsonObj?.get("error")?.jsonPrimitive?.content ?: "Provider request failed (HTTP $code)"
+                val errMsg = redactSensitiveText(rawErrMsg).take(240)
                 return RemoteChatResponse(ok = false, errorCode = errCode, errorMessage = errMsg, retryable = code >= 500 || code == 429)
             }
 

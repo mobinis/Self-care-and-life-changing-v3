@@ -62,6 +62,7 @@ import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.LocalCrashReporter
 import com.selfcarehero.nativeapp.domain.PinLockoutState
 import com.selfcarehero.nativeapp.domain.TodayNavigationEngine
+import com.selfcarehero.nativeapp.domain.ToolkitTab
 import com.selfcarehero.nativeapp.plugins.PluginPlacementOption
 import com.selfcarehero.nativeapp.ui.*
 import com.selfcarehero.nativeapp.ui.components.BreathPacerModal
@@ -70,14 +71,20 @@ import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
 import com.selfcarehero.nativeapp.ui.components.EcosystemFeedModal
 import com.selfcarehero.nativeapp.ui.components.FloatingToastBanner
 import com.selfcarehero.nativeapp.ui.components.FocusSessionModal
+import com.selfcarehero.nativeapp.ui.components.EveningShutdownDialog
+import com.selfcarehero.nativeapp.ui.components.LifeToolkitModal
+import com.selfcarehero.nativeapp.ui.components.LivingConstellationDialog
 import com.selfcarehero.nativeapp.ui.components.OfflineCopilotDialog
 import com.selfcarehero.nativeapp.ui.components.PinLockGateScreen
+import com.selfcarehero.nativeapp.ui.components.PocketWinsDialog
 import com.selfcarehero.nativeapp.ui.components.QuickActionSpeedDialSheet
 import com.selfcarehero.nativeapp.ui.components.RecentsPrivacyEffect
 import com.selfcarehero.nativeapp.ui.components.RewardStoreModal
 import com.selfcarehero.nativeapp.ui.components.SanctuaryBottomBar
 import com.selfcarehero.nativeapp.ui.components.SanctuaryHeaderBar
+import com.selfcarehero.nativeapp.ui.components.ThoughtReframeDialog
 import com.selfcarehero.nativeapp.ui.components.UniversalQuickAddDialog
+import com.selfcarehero.nativeapp.ui.components.WarmConnectionSheetDialog
 import com.selfcarehero.nativeapp.ui.screens.AiCommandCenterScreen
 import com.selfcarehero.nativeapp.ui.screens.FieldbookWorkspaceOverlay
 import com.selfcarehero.nativeapp.ui.screens.GrowthScreen
@@ -111,8 +118,8 @@ class MainActivity : FragmentActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.isNavigationBarContrastEnforced = false
         }
-        pendingOpenRoute.value = intent?.getStringExtra(EXTRA_OPEN_ROUTE)
-        pendingOpenHub.value = intent?.getStringExtra(EXTRA_OPEN_HUB)
+        pendingOpenRoute.value = sanitizeNavExtra(intent?.getStringExtra(EXTRA_OPEN_ROUTE))
+        pendingOpenHub.value = sanitizeNavExtra(intent?.getStringExtra(EXTRA_OPEN_HUB))
 
         setContent {
             val viewModel: SanctuaryViewModel = viewModel()
@@ -133,15 +140,21 @@ class MainActivity : FragmentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        intent.getStringExtra(EXTRA_OPEN_ROUTE)?.let { route ->
+        sanitizeNavExtra(intent.getStringExtra(EXTRA_OPEN_ROUTE))?.let { route ->
             pendingOpenRoute.value = route
-            pendingOpenHub.value = intent.getStringExtra(EXTRA_OPEN_HUB)
+            pendingOpenHub.value = sanitizeNavExtra(intent.getStringExtra(EXTRA_OPEN_HUB))
         }
     }
 
     companion object {
         const val EXTRA_OPEN_ROUTE = "extra_open_route"
         const val EXTRA_OPEN_HUB = "extra_open_hub"
+        private val SAFE_NAV_EXTRA_REGEX = Regex("^[a-z0-9_]{1,48}$")
+
+        private fun sanitizeNavExtra(raw: String?): String? {
+            val trimmed = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+            return trimmed.takeIf { SAFE_NAV_EXTRA_REGEX.matches(it) }
+        }
     }
 }
 
@@ -172,6 +185,13 @@ private fun SanctuaryAppRoot(
     val fieldbookOpen by viewModel.fieldbookOpen.collectAsState()
     val activeFieldbookGuideId by viewModel.activeFieldbookGuideId.collectAsState()
     val fieldbookStepSessionGuideId by viewModel.fieldbookStepSessionGuideId.collectAsState()
+    val showLifeToolkit by viewModel.showLifeToolkit.collectAsState()
+    val lifeToolkitInitialTab by viewModel.lifeToolkitInitialTab.collectAsState()
+    val showLifeConstellation by viewModel.showLifeConstellation.collectAsState()
+    val showPocketWinsJar by viewModel.showPocketWinsJar.collectAsState()
+    val showThoughtReframe by viewModel.showThoughtReframe.collectAsState()
+    val showEveningShutdown by viewModel.showEveningShutdown.collectAsState()
+    val activeWarmContactId by viewModel.activeWarmContactId.collectAsState()
     val screenTourTargetRoute by viewModel.screenTourTargetRoute.collectAsState()
     val crashReport by viewModel.crashReport.collectAsState()
     val stateLoadError by viewModel.stateLoadError.collectAsState()
@@ -186,8 +206,21 @@ private fun SanctuaryAppRoot(
     val systemDark = isSystemInDarkTheme()
     val isDarkMode = prefs.isDarkMode ?: systemDark
 
+    var lastBackgroundedAtMs by rememberSaveable { mutableStateOf(0L) }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        if (appState.pinLockEnabled) {
+            lastBackgroundedAtMs = System.currentTimeMillis()
+        }
+    }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         viewModel.refreshPermissions()
+        val pausedAt = lastBackgroundedAtMs
+        if (pausedAt > 0L) {
+            lastBackgroundedAtMs = 0L
+            if (appState.pinLockEnabled && (System.currentTimeMillis() - pausedAt) >= 10_000L) {
+                viewModel.lockSession()
+            }
+        }
     }
 
     var hubPassphrase by rememberSaveable { mutableStateOf("") }
@@ -233,11 +266,10 @@ private fun SanctuaryAppRoot(
         tier4FontScale = resolvedFontScale.toFloat(),
         tier4ReducedMotion = tier4ReducedMotion
     ) {
-        RecentsPrivacyEffect(hideInRecents = appState.pinLockEnabled && appState.pinHash.isNotBlank())
+        RecentsPrivacyEffect(hideInRecents = appState.pinLockEnabled)
 
         val requiresAppLaunchPin = appState.pinLockEnabled &&
             appState.lockAppLaunch &&
-            appState.pinHash.isNotBlank() &&
             !isUnlocked
 
         if (requiresAppLaunchPin) {
@@ -420,7 +452,12 @@ private fun SanctuaryAppRoot(
                     onOpenBreathPacer = { viewModel.setBreathPacerOpen(true) },
                     onOpenCopilot = { navigateTo(SanctuaryRoute.AI_HUB) },
                     onOpenBackupHub = { viewModel.setBackupHubOpen(true) },
-                    onLockApp = { viewModel.lockSession() }
+                    onLockApp = { viewModel.lockSession() },
+                    onOpenLifeToolkit = { viewModel.openLifeToolkit(ToolkitTab.DUMP) },
+                    onOpenLifeConstellation = { viewModel.openLifeConstellation() },
+                    onOpenPocketWinsJar = { viewModel.openPocketWinsJar() },
+                    onOpenThoughtReframe = { viewModel.openThoughtReframe() },
+                    onOpenEveningShutdown = { viewModel.openEveningShutdown() }
                 )
             },
             bottomBar = {
@@ -688,6 +725,7 @@ private fun SanctuaryAppRoot(
                 onOpenBackupHub = { viewModel.setBackupHubOpen(true) },
                 onOpenRewardStore = { viewModel.setRewardStoreOpen(true) },
                 onOpenFieldbook = { viewModel.openFieldbook() },
+                onOpenLifeToolkit = { viewModel.openLifeToolkit(ToolkitTab.DUMP) },
                 quickActionPlugins = quickPlugins,
                 onOpenPluginWorkspace = { pluginId ->
                     viewModel.openPluginWorkspaceV2(pluginId)
@@ -700,6 +738,103 @@ private fun SanctuaryAppRoot(
             RewardStoreModal(
                 viewModel = viewModel,
                 onDismiss = { viewModel.setRewardStoreOpen(false) }
+            )
+        }
+
+        if (showLifeToolkit) {
+            LifeToolkitModal(
+                initialTabId = lifeToolkitInitialTab,
+                onDismiss = { viewModel.closeLifeToolkit() },
+                onCaptureBrainDump = { rawText, autoSlot, onComplete ->
+                    viewModel.captureBrainDumpToTimeBlocks(
+                        rawText = rawText,
+                        autoSlot = autoSlot,
+                        onComplete = {
+                            onComplete()
+                            navigateTo(SanctuaryRoute.TIME_BLOCK)
+                        }
+                    )
+                },
+                onPromoteMatrixItem = { item ->
+                    viewModel.promoteMatrixItemToTimeBlock(item)
+                },
+                onSaveDecisionToReflect = { question, optA, optB, result ->
+                    viewModel.saveDecisionToReflect(question, optA, optB, result)
+                },
+                onResetCompleteToast = {
+                    viewModel.completeBreathPacerSession()
+                },
+                onSaveCompassionToReflect = { draft ->
+                    viewModel.saveCompassionToReflect(draft)
+                },
+                onCopyBoundaryToast = { msg ->
+                    viewModel.showToast(msg)
+                }
+            )
+        }
+
+        if (showPocketWinsJar) {
+            PocketWinsDialog(
+                appState = appState,
+                onDismiss = { viewModel.closePocketWinsJar() },
+                onLogKindnessNote = { text, target ->
+                    viewModel.savePocketKindnessNote(text, target)
+                }
+            )
+        }
+
+        if (showLifeConstellation) {
+            LivingConstellationDialog(
+                appState = appState,
+                onDismiss = { viewModel.closeLifeConstellation() },
+                onCheckInPerson = { personId ->
+                    viewModel.checkInRelationshipContact(personId)
+                },
+                onToggleHabit = { habitId ->
+                    viewModel.toggleHabit(habitId)
+                },
+                onOpenReflect = { navigateTo(SanctuaryRoute.REFLECT) },
+                onOpenGrowthSystems = { navigateTo(SanctuaryRoute.GROWTH, GrowthHub.SYSTEMS) },
+                onOpenPocketWins = {
+                    viewModel.closeLifeConstellation()
+                    viewModel.openPocketWinsJar()
+                }
+            )
+        }
+
+        if (showThoughtReframe) {
+            ThoughtReframeDialog(
+                onDismiss = { viewModel.closeThoughtReframe() },
+                onSaveReframe = { draft ->
+                    viewModel.saveThoughtReframeToReflect(draft)
+                }
+            )
+        }
+
+        if (showEveningShutdown) {
+            EveningShutdownDialog(
+                appState = appState,
+                onDismiss = { viewModel.closeEveningShutdown() },
+                onCarryBlockToTomorrow = { blockId ->
+                    viewModel.carryBlockToTomorrow(blockId)
+                },
+                onSealEveningShutdown = { gratitudes, carried, released, note ->
+                    viewModel.saveEveningShutdownToReflect(gratitudes, carried, released, note)
+                }
+            )
+        }
+
+        val warmContact = activeWarmContactId?.let { id ->
+            appState.relationshipContacts.firstOrNull { it.id == id }
+        }
+        if (warmContact != null) {
+            WarmConnectionSheetDialog(
+                contact = warmContact,
+                onDismiss = { viewModel.closeWarmConnectionSheet() },
+                onCopiedMessage = { msg -> viewModel.showToast(msg) },
+                onLogCheckIn = { contactId, channel, note ->
+                    viewModel.checkInRelationshipContact(contactId, channel, note)
+                }
             )
         }
 
