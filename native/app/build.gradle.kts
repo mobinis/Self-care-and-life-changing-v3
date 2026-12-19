@@ -123,8 +123,8 @@ android {
         unitTests {
             isIncludeAndroidResources = true
             all {
-                it.maxHeapSize = "1536m"
-                it.jvmArgs("-XX:+UseG1GC")
+                it.maxHeapSize = "2048m"
+                it.jvmArgs("-XX:+UseG1GC", "-XX:+UseStringDeduplication")
             }
         }
     }

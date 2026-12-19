@@ -51,8 +51,8 @@ class CairnPerformanceReleaseAndCiQaSuiteTest {
     }
 
     private fun appGradleFile(): File =
-        if (File("build.gradle.kts").exists() && File("src/main").exists()) File("build.gradle.kts")
-        else File(repoRoot(), "native/app/build.gradle.kts")
+        if (File("build.gradle.kts").exists() && File("src/main").exists()) File("build.gradle.kts").canonicalFile
+        else File(repoRoot(), "native/app/build.gradle.kts").canonicalFile
 
     // ==================== LARGE-DATASET SCALING & MEMORY BOUNDS (PERF-001 .. PERF-016) ====================
 

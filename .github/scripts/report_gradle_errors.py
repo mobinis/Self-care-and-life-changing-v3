@@ -159,6 +159,16 @@ def parse_log(text: str, workspace: str) -> tuple[list[str], list[BuildIssue]]:
             add_issue(None, None, None, f"Test failed: {m_test.group(1)} > {m_test.group(2)}")
             continue
 
+        if "OutOfMemoryError" in stripped and (
+            stripped.startswith("Caused by:") or stripped.startswith("java.lang.OutOfMemoryError")
+        ):
+            add_issue(None, None, None, stripped)
+            continue
+
+        if stripped.startswith("> Not enough memory to run compilation"):
+            add_issue(None, None, None, stripped.lstrip("> ").strip())
+            continue
+
         if stripped == "* What went wrong:":
             in_what_went_wrong = True
             continue

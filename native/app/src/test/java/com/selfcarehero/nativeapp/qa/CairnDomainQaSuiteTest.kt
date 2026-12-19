@@ -1195,9 +1195,13 @@ class CairnDomainQaSuiteTest {
     /** CAIRN-DOM-107 */
     @Test
     fun cairnDom107_crossHubSynergyFormatNumGuardsNonFiniteAndOverflow() {
-        val root = if (java.io.File("app/src/main/java").exists()) java.io.File("app/src/main/java") else java.io.File("native/app/src/main/java")
+        val root = listOf(
+            java.io.File("src/main/java"),
+            java.io.File("app/src/main/java"),
+            java.io.File("native/app/src/main/java")
+        ).firstOrNull { it.exists() } ?: java.io.File("src/main/java")
         val file = root.walkTopDown().firstOrNull { it.name == "CrossHubSynergyEngine.kt" }
-        assertNotNull(file)
+        assertNotNull("Expected CrossHubSynergyEngine.kt under ${root.absolutePath}", file)
         val src = file!!.readText()
         assertTrue(src.contains("if (!value.isFinite()) return \"0\""))
         assertTrue(src.contains("roundToLong()"))

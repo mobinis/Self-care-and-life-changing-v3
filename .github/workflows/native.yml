@@ -121,6 +121,28 @@ jobs:
         with:
           cache-cleanup: on-success
 
+      - name: Configure runner-aware Gradle & Kotlin JVM memory
+        shell: bash
+        run: |
+          set -euo pipefail
+          MEM_MB=$(awk '/MemTotal:/ {print int($2/1024)}' /proc/meminfo 2>/dev/null || echo 7168)
+          GRADLE_HOME_DIR="${GRADLE_USER_HOME:-$HOME/.gradle}"
+          mkdir -p "$GRADLE_HOME_DIR"
+          if [ "$MEM_MB" -ge 12000 ]; then
+            GRADLE_JVM_ARGS="-Xmx4096m -XX:MaxMetaspaceSize=1024m -XX:+UseG1GC -XX:+UseStringDeduplication -Dfile.encoding=UTF-8"
+            KOTLIN_JVM_ARGS="-Xmx6144m -XX:MaxMetaspaceSize=1536m -XX:+UseG1GC -XX:+UseStringDeduplication -Dfile.encoding=UTF-8"
+          else
+            GRADLE_JVM_ARGS="-Xmx2048m -XX:MaxMetaspaceSize=768m -XX:+UseG1GC -XX:+UseStringDeduplication -Dfile.encoding=UTF-8"
+            KOTLIN_JVM_ARGS="-Xmx4096m -XX:MaxMetaspaceSize=1024m -XX:+UseG1GC -XX:+UseStringDeduplication -Dfile.encoding=UTF-8"
+          fi
+          cat > "${GRADLE_HOME_DIR}/gradle.properties" <<EOF
+          org.gradle.jvmargs=${GRADLE_JVM_ARGS}
+          kotlin.daemon.jvmargs=${KOTLIN_JVM_ARGS}
+          EOF
+          echo "Detected runner RAM: ${MEM_MB} MB"
+          echo "Configured ${GRADLE_HOME_DIR}/gradle.properties:"
+          cat "${GRADLE_HOME_DIR}/gradle.properties"
+
       - name: Make Gradle wrapper executable
         run: chmod +x gradlew
 

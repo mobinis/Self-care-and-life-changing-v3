@@ -292,6 +292,43 @@ Scanned all `244` `.kt` files (`176` main + `68` test) with a template-aware lex
 - `native/scripts/check_kotlin_syntax.py`: **PASS** (`0` syntax/duplicate traps across `244` files)
 - Preflight allowlist prune shell script: **verified in temp directory** (rejects unsafe `../` path, prunes listed stale file with `::warning`, preserves unlisted files).
 
+---
+
+## 10. INC-05 & D-09 — `:app:compileDebugKotlin` IR Lowering OOM & Proactive Downstream QA Audit (2026-12-19)
+
+### 10.1 Observed CI Result (`Screenshot_20261219-170438/53`, Commit `12593c9`)
+- **All syntax, KSP, duplicate-file, and semantic Kotlin compiler errors are 100% GONE.**
+  - Preflight cleanly pruned orphan `CopilotRoutingAndBreathEngine.kt` with a `::warning`.
+  - `:app:kspDebugKotlin` passed.
+  - `:app:compileDebugKotlin` passed frontend FIR + type-checking and reached final **IR lowering**, then crashed after `7m 1s` (classic G1GC thrashing) with:
+    - `Caused by: java.lang.OutOfMemoryError: Java heap space`
+    - `Not enough memory to run compilation. Try to increase it via 'gradle.properties': kotlin.daemon.jvmargs=-Xmx<size>`
+
+### 10.2 Root Causes Identified (No Bypasses, No Temporary Hacks)
+1. **Hard-capped undersized Kotlin compiler heap (`native/gradle.properties`):** `kotlin.daemon.jvmargs` was capped at `-Xmx2048m -XX:MaxMetaspaceSize=512m` while compiling **176 main `.kt` files (~7.5 MB / 168k+ LOC)** with Kotlin 2.0.21 K2 + Jetpack Compose IR lowering + `kotlinx.serialization` + Room KSP in a single `:app` module.
+2. **Tight forked unit-test JVM heap (`native/app/build.gradle.kts`):** `unitTests.all.maxHeapSize` was `1536m` for **871 unit tests** including Robolectric + Room migration suites.
+3. **Proactive downstream QA audit caught 2 real test bugs before CI even reached `:app:testDebugUnitTest`:**
+   - **`CairnDomainQaSuiteTest.kt:1198` (`cairnDom107`):** Checked `app/src/main/java` and `native/app/src/main/java`, omitting `src/main/java` — guaranteed failure under Gradle `:app:testDebugUnitTest` (where `user.dir` is `native/app/`).
+   - **`CairnPerformanceReleaseAndCiQaSuiteTest.kt:54` (`appGradleFile()`):** Returned relative `File("build.gradle.kts")` whose `.parentFile` is `null`; canonicalized to `.canonicalFile`.
+4. **CI error reporter gap (`.github/scripts/report_gradle_errors.py`):** Emitted generic `BackendException: Backend Internal error: Exception during IR lowering` without surfacing `Caused by: java.lang.OutOfMemoryError: Java heap space`.
+
+### 10.3 Permanent Fixes Applied (D-09)
+1. **`native/gradle.properties`:** Raised baseline to `org.gradle.jvmargs=-Xmx3072m -XX:MaxMetaspaceSize=1024m -XX:+UseG1GC -XX:+UseStringDeduplication -Dfile.encoding=UTF-8` and `kotlin.daemon.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m -XX:+UseG1GC -XX:+UseStringDeduplication -Dfile.encoding=UTF-8`.
+2. **`.github/workflows/native.yml`:** Added `Configure runner-aware Gradle & Kotlin JVM memory` step reading `/proc/meminfo` and writing `${GRADLE_USER_HOME:-$HOME/.gradle}/gradle.properties`:
+   - `>= 12000 MB` RAM (16 GB public `ubuntu-latest` runner): Gradle `-Xmx4096m` / Kotlin `-Xmx6144m -XX:MaxMetaspaceSize=1536m` (+ G1GC + StringDeduplication).
+   - `< 12000 MB` RAM (7–8 GB private runner): Gradle `-Xmx2048m` / Kotlin `-Xmx4096m -XX:MaxMetaspaceSize=1024m` (safe against Linux OOM killer).
+3. **`native/app/build.gradle.kts`:** Raised `unitTests.all.maxHeapSize` from `1536m` to `2048m` with `-XX:+UseG1GC` and `-XX:+UseStringDeduplication`.
+4. **`CairnDomainQaSuiteTest.kt:1198` & `CairnPerformanceReleaseAndCiQaSuiteTest.kt:54`:** Fixed working-directory resolution (`src/main/java` first; `.canonicalFile`).
+5. **`.github/scripts/report_gradle_errors.py`:** Surfaces `Caused by: java.lang.OutOfMemoryError` and `Not enough memory to run compilation` directly in CI summaries and annotations.
+
+### 10.4 Verification Run in Container
+- `python3 native/scripts/check_kotlin_syntax.py native/app/src`: **PASS** (`0` syntax/duplicate traps across `244` files).
+- Deep comment-aware static cross-reference verifier across all **7 QA suites** (`425` `@Test`): **`0`** missing members, **`0`** bad/missing constructor or method arguments, **`0`** private-member calls, **`0`** missing `repo.*`/`sanctuaryDao().*`/`vm.*` calls, **`0`** XML parse errors, **`0`** failing static-contract assertions (`PERF-017..032`, `SEC-028..036`, `AND-033..042`, `UI-017..063`, `DOM-106..107`).
+- `native.yml` memory step: `bash -n` **PASS** + dry-run in temp `GRADLE_USER_HOME` **PASS**.
+- `report_gradle_errors.py` OOM probe & `generate_qa_report.py` 404-test synthetic probe: **PASS**.
+- `python3 .github/scripts/verify_agent_skills.py`: **PASS**.
+- **Blocked in container (requires GitHub Actions CI or local JDK 17 + Android SDK 36):** Actual execution of `./gradlew :app:assembleDebug`, `:app:testDebugUnitTest`, `:app:lintDebug`, and `:app:cairnQaVerify`.
+
 
 
 
