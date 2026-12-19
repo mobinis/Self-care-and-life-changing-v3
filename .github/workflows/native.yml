@@ -209,7 +209,6 @@ jobs:
         with:
           name: ${{ steps.package_apk.outputs.apk_name }}
           path: ${{ steps.package_apk.outputs.apk_path }}
-          archive: false
           if-no-files-found: error
           retention-days: 30
 
@@ -318,7 +317,6 @@ jobs:
         with:
           name: ${{ steps.release_apk.outputs.release_name }}
           path: ${{ steps.release_apk.outputs.release_path }}
-          archive: false
           if-no-files-found: error
           retention-days: 30
 

@@ -67,6 +67,8 @@ import com.selfcarehero.nativeapp.domain.TimeBlockLifecycleEngine
 import com.selfcarehero.nativeapp.domain.TimeBlockTask
 import com.selfcarehero.nativeapp.domain.TimeBlockingAnalytics
 import com.selfcarehero.nativeapp.domain.TimeBlockingEngine
+import com.selfcarehero.nativeapp.domain.AlmanacTab
+import com.selfcarehero.nativeapp.domain.TimeBlockingAlmanacEngine
 import com.selfcarehero.nativeapp.domain.TimeBlockingMode
 import com.selfcarehero.nativeapp.plugins.PluginSlotId
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
@@ -144,8 +146,8 @@ fun TimeBlockingScreen(
     val timeBlockSlotContributions by viewModel.timeBlockSlotContributions.collectAsState()
     val today = remember { DateTimeUtils.todayStr() }
     var selectedDate by rememberSaveable { mutableStateOf(today) }
-    var mainTab by rememberSaveable { mutableStateOf("now") }
-    val activeMode = remember(mainTab) { TimeBlockLifecycleEngine.normalizeMode(mainTab) }
+    var mainTab by rememberSaveable { mutableStateOf("today") }
+    val activeTab = remember(mainTab) { TimeBlockingAlmanacEngine.normalizeTab(mainTab) }
     var timelineStyle by rememberSaveable(appState.activeTimeBlockingViewStyle) {
         mutableStateOf(
             when (val activeStyle = appState.activeTimeBlockingViewStyle) {
@@ -319,6 +321,23 @@ fun TimeBlockingScreen(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 18.dp),
             verticalArrangement = Arrangement.spacedBy(style.listSpacing)
         ) {
+            item(key = "almanac_header") {
+                AlmanacHeaderCard(
+                    selectedDate = selectedDate,
+                    today = today,
+                    activeTab = activeTab,
+                    nowMinutes = currentMinutes,
+                    circadianConfig = circadianConfig,
+                    onShiftDate = { delta ->
+                        selectedDate = runCatching {
+                            java.time.LocalDate.parse(selectedDate).plusDays(delta.toLong()).toString()
+                        }.getOrDefault(today)
+                    },
+                    onJumpToday = { selectedDate = today },
+                    onOpenSettings = { showScheduleSettings = true },
+                    onOpenAddBlock = openCreateBlockModal
+                )
+            }
             if (isStateLoading && appState.timeBlocks == null) {
                 item {
                     CairnCard {
@@ -393,203 +412,136 @@ fun TimeBlockingScreen(
                 }
             }
 
-            when (activeMode) {
-                TimeBlockingMode.NOW -> {
-                    val timeline = hierarchicalResult.getOrNull()
-                    if (timeline != null) {
-                        item(key = "tb_now_unified_agenda") {
-                            TimeBlockingNowSection(
-                                timeline = timeline,
-                                nowMinutes = currentMinutes,
-                                appState = appState,
-                                categoryMap = categoryMap,
-                                categoryFilter = categoryFilter,
-                                onClearCategoryFilter = { categoryFilter = "all" },
-                                onToggleLowEnergy = { viewModel.toggleLowEnergy() },
-                                onQuickCreate = { input -> viewModel.quickCreateTimeBlock(input, currentMinutes) },
-                                onStartBlock = { blockId -> viewModel.startTimeBlock(blockId) },
-                                onPauseBlock = { blockId -> viewModel.pauseTimeBlock(blockId) },
-                                onResumeBlock = { blockId -> viewModel.resumeTimeBlock(blockId) },
-                                onToggleComplete = { blockId -> viewModel.toggleCompleteTimeBlock(blockId) },
-                                onSkipBlock = { blockId -> viewModel.skipTimeBlock(blockId) },
-                                onRescheduleBlock = { blockId, target ->
-                                    val adjustedTarget = when (target) {
-                                        is RescheduleTarget.NextFree -> target.copy(
-                                            nowMinutes = currentMinutes,
-                                            todayStr = today,
-                                            startHour = tbState.settings.startHour,
-                                            endHour = tbState.settings.endHour
-                                        )
-                                        is RescheduleTarget.Recover15m -> target.copy(
-                                            todayStr = today,
-                                            nowMinutes = currentMinutes
-                                        )
-                                        else -> target
-                                    }
-                                    viewModel.rescheduleTimeBlock(blockId, adjustedTarget)
-                                },
-                                onStartFocus = { block ->
-                                    if (appState.activeTimeBlockTimer?.linkedBlockId != block.id) {
-                                        viewModel.startPersistedTimer(
-                                            blockId = block.id,
-                                            title = TimeBlockLifecycleEngine.resolveEffectiveBlockTitle(block),
-                                            targetMinutes = TimeBlockLifecycleEngine.resolveEffectiveBlockDuration(block),
-                                            variant = block.activeScopeVariant
-                                        )
-                                    }
-                                    viewModel.openFocusSession(block.id)
-                                },
-                                onEditBlock = { editingBlock = it; showBlockDialog = true },
-                                onOpenCreateNew = openCreateBlockModal,
-                                onOpenUnplannedLog = {
-                                    editingPastLogId = null
-                                    pastLogOriginBlockId = null
-                                    showPastTimeDialog = true
-                                },
-                                onOpenPlan = { mainTab = TimeBlockingMode.PLAN.id },
-                                onOpenReview = { mainTab = TimeBlockingMode.REVIEW.id },
-                                onOpenPastLogForBlock = { block ->
-                                    editingPastLogId = null
-                                    pastLogOriginBlockId = block.id
-                                    showPastTimeDialog = true
-                                },
-                                activeTimer = appState.activeTimeBlockTimer,
-                                onStartPersistedTimer = { blockId, title, mins, variant ->
-                                    viewModel.startPersistedTimer(blockId, title, mins, variant)
-                                },
-                                onPauseTimer = { viewModel.pausePersistedTimer() },
-                                onResumeTimer = { viewModel.resumePersistedTimer() },
-                                onFinishTimer = { viewModel.finishPersistedTimer() },
-                                onExtendTimer = { mins -> viewModel.extendPersistedTimer(mins) },
-                                onStartRestTimer = { kind, mins -> viewModel.startPersistedTimerRest(kind, mins) },
-                                onResumeWorkFromRest = { viewModel.resumeWorkFromRest() },
-                                onOpenFullTimer = {
-                                    viewModel.openFocusSession(appState.activeTimeBlockTimer?.linkedBlockId)
-                                },
-                                onDismissTimerRecovered = { viewModel.dismissTimerRecoveredNotice() },
-                                onCreateRecoveryAdaptation = { blockId, useMin ->
-                                    viewModel.createRecoveryAdaptationBlock(blockId, useMin)
-                                },
-                                onPauseOrRetirePlan = { blockId, action ->
-                                    viewModel.pauseOrRetireTimeBlock(blockId, action)
-                                },
-                                onJumpToToday = { selectedDate = today },
-                                onOpenFieldbookGuide = { guideId, blockId ->
-                                    viewModel.startFieldbookStepMode(guideId, blockId)
+            val almanacRhythm = TimeBlockingAlmanacEngine.computeDayRhythm(
+                tasks = tbState.tasks,
+                dateStr = selectedDate,
+                settings = tbState.settings,
+                circadianConfig = circadianConfig
+            )
+            val inboxTasks = tbState.tasks.filter { !it.inTimeline && !it.completed && it.status != "skipped" }
+
+            when (activeTab) {
+                AlmanacTab.TODAY -> {
+                    item(key = "almanac_today") {
+                        AlmanacTodayTabContent(
+                            selectedDate = selectedDate,
+                            today = today,
+                            nowMinutes = currentMinutes,
+                            allTasks = tbState.tasks,
+                            inboxTasks = inboxTasks,
+                            rhythm = almanacRhythm,
+                            settings = tbState.settings,
+                            circadianConfig = circadianConfig,
+                            isLowEnergy = isLowEnergy,
+                            activeTimer = appState.activeTimeBlockTimer,
+                            onToggleLowEnergy = { viewModel.toggleLowEnergy() },
+                            onStartTimer = { block ->
+                                if (appState.activeTimeBlockTimer?.linkedBlockId != block.id) {
+                                    viewModel.startPersistedTimer(
+                                        blockId = block.id,
+                                        title = TimeBlockLifecycleEngine.resolveEffectiveBlockTitle(block),
+                                        targetMinutes = TimeBlockLifecycleEngine.resolveEffectiveBlockDuration(block),
+                                        variant = block.activeScopeVariant
+                                    )
                                 }
-                            )
-                        }
+                                viewModel.openFocusSession(block.id)
+                            },
+                            onPauseTimer = { viewModel.pausePersistedTimer() },
+                            onResumeTimer = { viewModel.resumePersistedTimer() },
+                            onExtendTimer = { mins -> viewModel.extendPersistedTimer(mins) },
+                            onFinishTimer = { viewModel.finishPersistedTimer() },
+                            onOpenFullTimer = { viewModel.openFocusSession(appState.activeTimeBlockTimer?.linkedBlockId) },
+                            onToggleComplete = { blockId -> viewModel.toggleCompleteTimeBlock(blockId) },
+                            onResizeBlock = { id, newDur -> viewModel.resizeTimeBlock(id, newDur) },
+                            onRescheduleBlock = { id, target -> viewModel.rescheduleTimeBlock(id, target) },
+                            onSplitBlock = { id -> viewModel.splitTimeBlock(id) },
+                            onSwitchVariant = { id, v -> viewModel.switchBlockScopeVariant(id, v) },
+                            onEditBlock = { editingBlock = it; showBlockDialog = true },
+                            onDeleteBlock = { blk ->
+                                deletedUndoBlock = blk
+                                viewModel.deleteTimeBlock(blk.id)
+                            },
+                            onQuickCreate = { input -> viewModel.quickCreateTimeBlock(input, currentMinutes) },
+                            onOpenInboxTab = { mainTab = AlmanacTab.INBOX.id },
+                            onOpenFieldbookGuide = { guideId, blockId -> viewModel.startFieldbookStepMode(guideId, blockId) }
+                        )
                     }
                 }
 
-                TimeBlockingMode.PLAN -> {
-                    val timeline = hierarchicalResult.getOrNull()
-                    if (timeline != null) {
-                        item(key = "tb_plan_horizon") {
-                            val circadianFitPct = remember(timelineTasks, circadianConfig) {
-                                CircadianSleepEngine.computeCircadianFitPercent(timelineTasks, circadianConfig)
+                AlmanacTab.WEEK -> {
+                    item(key = "almanac_week") {
+                        AlmanacWeekTabContent(
+                            selectedDate = selectedDate,
+                            today = today,
+                            allTasks = tbState.tasks,
+                            settings = tbState.settings,
+                            circadianConfig = circadianConfig,
+                            onSelectDayAndOpenToday = { iso ->
+                                selectedDate = iso
+                                mainTab = AlmanacTab.TODAY.id
+                            },
+                            onCreateOnDate = { iso ->
+                                selectedDate = iso
+                                editingBlock = null
+                                createDefaultTime = "09:00"
+                                showBlockDialog = true
+                            },
+                            onCopyPreviousDay = { src, dst -> viewModel.copyDayPlan(src, dst) }
+                        )
+                    }
+                }
+
+                AlmanacTab.MONTH -> {
+                    item(key = "almanac_month") {
+                        AlmanacMonthTabContent(
+                            selectedDate = selectedDate,
+                            today = today,
+                            allTasks = tbState.tasks,
+                            unplannedLogs = appState.unplannedTimeLogs.orEmpty(),
+                            onSelectDate = { selectedDate = it },
+                            onJumpToday = { iso ->
+                                selectedDate = iso
+                                mainTab = AlmanacTab.TODAY.id
+                            },
+                            onJumpWeek = { iso ->
+                                selectedDate = iso
+                                mainTab = AlmanacTab.WEEK.id
+                            },
+                            onCreateOnDate = { iso ->
+                                selectedDate = iso
+                                editingBlock = null
+                                createDefaultTime = "09:00"
+                                showBlockDialog = true
+                            },
+                            onToggleComplete = { id -> viewModel.toggleCompleteTimeBlock(id) }
+                        )
+                    }
+                }
+
+                AlmanacTab.INBOX -> {
+                    item(key = "almanac_inbox") {
+                        AlmanacInboxTabContent(
+                            inboxTasks = inboxTasks,
+                            allTasks = tbState.tasks,
+                            selectedDate = selectedDate,
+                            today = today,
+                            nowMinutes = currentMinutes,
+                            settings = tbState.settings,
+                            circadianConfig = circadianConfig,
+                            onQuickAddInbox = { input -> viewModel.quickCreateTimeBlock(input, currentMinutes) },
+                            onScheduleTask = { id, date, time ->
+                                viewModel.rescheduleTimeBlock(id, RescheduleTarget.Time(dateStr = date, startTime = time))
+                            },
+                            onEditTask = { editingBlock = it; showBlockDialog = true },
+                            onDeleteTask = { blk ->
+                                deletedUndoBlock = blk
+                                viewModel.deleteTimeBlock(blk.id)
                             }
-                            TimeBlockingPlanSection(
-                                timeline = timeline,
-                                appState = appState,
-                                categoryMap = categoryMap,
-                                categoryFilter = categoryFilter,
-                                backlogQuery = backlogQuery,
-                                onBacklogQueryChange = { backlogQuery = it },
-                                onClearCategoryFilter = { categoryFilter = "all" },
-                                onStartBlock = { blockId -> viewModel.startTimeBlock(blockId) },
-                                onPauseBlock = { blockId -> viewModel.pauseTimeBlock(blockId) },
-                                onResumeBlock = { blockId -> viewModel.resumeTimeBlock(blockId) },
-                                onToggleComplete = { blockId -> viewModel.toggleCompleteTimeBlock(blockId) },
-                                onSkipBlock = { blockId -> viewModel.skipTimeBlock(blockId) },
-                                onRescheduleBlock = { blockId, target ->
-                                    val adjustedTarget = when (target) {
-                                        is RescheduleTarget.NextFree -> target.copy(
-                                            nowMinutes = currentMinutes,
-                                            todayStr = today,
-                                            startHour = tbState.settings.startHour,
-                                            endHour = tbState.settings.endHour
-                                        )
-                                        is RescheduleTarget.Recover15m -> target.copy(
-                                            todayStr = today,
-                                            nowMinutes = currentMinutes
-                                        )
-                                        else -> target
-                                    }
-                                    viewModel.rescheduleTimeBlock(blockId, adjustedTarget)
-                                },
-                                onStartFocus = { block ->
-                                    if (appState.activeTimeBlockTimer?.linkedBlockId != block.id) {
-                                        viewModel.startPersistedTimer(
-                                            blockId = block.id,
-                                            title = TimeBlockLifecycleEngine.resolveEffectiveBlockTitle(block),
-                                            targetMinutes = TimeBlockLifecycleEngine.resolveEffectiveBlockDuration(block),
-                                            variant = block.activeScopeVariant
-                                        )
-                                    }
-                                    viewModel.openFocusSession(block.id)
-                                },
-                                onEditBlock = { editingBlock = it; showBlockDialog = true },
-                                onCreateAtSlot = { slotTime ->
-                                    editingBlock = null
-                                    createDefaultTime = slotTime
-                                    showBlockDialog = true
-                                },
-                                onOpenCreateNew = openCreateBlockModal,
-                                onOpenSplitRange = { showSplitDialog = true },
-                                selectedCanvas = selectedCanvas,
-                                onSelectCanvas = { selectedCanvas = it },
-                                waveDialProjection = waveDialProjection,
-                                ambientGradientEnabled = tbState.settings.ambientGradientEnabled != false,
-                                onJumpToDate = { selectedDate = it },
-                                onCopyDayPlan = { src, dst -> viewModel.copyDayPlan(src, dst) },
-                                onResizeBlock = { id, newDur -> viewModel.resizeTimeBlock(id, newDur) },
-                                onDuplicateBlock = { id -> viewModel.duplicateTimeBlock(id, selectedDate) },
-                                onCombineAdjacent = { a, b -> viewModel.combineAdjacentTimeBlocks(a, b) },
-                                onSwitchVariant = { id, v -> viewModel.switchBlockScopeVariant(id, v) },
-                                onPauseOrRetirePlan = { id, action -> viewModel.pauseOrRetireTimeBlock(id, action) },
-                                onSplitBlock = { id -> viewModel.splitTimeBlock(id) },
-                                onAutoSlotToSky = { id -> viewModel.autoSlotTimeBlockToSkyWindow(id, selectedDate) },
-                                circadianConfig = circadianConfig,
-                                circadianFitPct = circadianFitPct,
-                                scheduleStartHour = tbState.settings.startHour,
-                                scheduleEndHour = tbState.settings.endHour,
-                                nowMinutes = currentMinutes,
-                                onJumpToNow = { mainTab = TimeBlockingMode.NOW.id },
-                                onQuickCreateFlexible = { title, mins ->
-                                    viewModel.quickCreateTimeBlock(
-                                        com.selfcarehero.nativeapp.domain.QuickCreateBlockInput(
-                                            title = title,
-                                            date = selectedDate,
-                                            durationMinutes = mins,
-                                            placement = com.selfcarehero.nativeapp.domain.QuickPlacement.UNSCHEDULED
-                                        ),
-                                        currentMinutes
-                                    )
-                                },
-                                onOpenSettings = { showScheduleSettings = true },
-                                crossAppIdeas = crossAppIdeas,
-                                onScheduleCrossAppIdea = { idea ->
-                                    viewModel.quickCreateTimeBlock(
-                                        com.selfcarehero.nativeapp.domain.QuickCreateBlockInput(
-                                            title = idea.title,
-                                            date = selectedDate,
-                                            durationMinutes = idea.suggestedMinutes,
-                                            category = idea.suggestedCategory,
-                                            placement = com.selfcarehero.nativeapp.domain.QuickPlacement.NEXT_FREE,
-                                            notes = idea.subtitle,
-                                            linkedEntityType = idea.linkedEntityType,
-                                            linkedEntityId = idea.linkedEntityId
-                                        ),
-                                        currentMinutes
-                                    )
-                                }
-                            )
-                        }
+                        )
                     }
                 }
 
-                TimeBlockingMode.REVIEW -> {
+                AlmanacTab.REVIEW -> {
                     item(key = "tb_review_ledger") {
                         TimeBlockingReviewTabSection(
                             selectedDate = selectedDate,
@@ -614,7 +566,7 @@ fun TimeBlockingScreen(
                             onArchiveCategory = { id, archived -> viewModel.archiveCustomCategory(id, archived) },
                             onJumpToNowDate = { targetDate ->
                                 selectedDate = targetDate
-                                mainTab = TimeBlockingMode.NOW.id
+                                mainTab = AlmanacTab.TODAY.id
                             },
                             appState = appState,
                             onEditPastLog = { log ->
@@ -625,7 +577,7 @@ fun TimeBlockingScreen(
                             onDeletePastLog = { logId -> viewModel.deleteUnplannedTimeLog(logId) },
                             onJumpToPlanDate = { targetDate ->
                                 selectedDate = targetDate
-                                mainTab = TimeBlockingMode.PLAN.id
+                                mainTab = AlmanacTab.WEEK.id
                             }
                         )
                     }
@@ -644,69 +596,15 @@ fun TimeBlockingScreen(
             }
         }
 
-        // Bottom-anchored Now | Plan | Review switcher (Ink & Ember)
-        Surface(
-            color = style.surface,
-            tonalElevation = 0.dp,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                HorizontalDivider(color = style.line)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly
-                ) {
-                    TimeBlockingMode.entries.forEach { mode ->
-                        val isSelected = activeMode == mode
-                        val icon = when (mode) {
-                            TimeBlockingMode.NOW -> CairnIcons.Clock
-                            TimeBlockingMode.PLAN -> CairnIcons.Calendar
-                            TimeBlockingMode.REVIEW -> CairnIcons.BarChart3
-                        }
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center,
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 52.dp)
-                                .clip(RoundedCornerShape(style.smallCorner))
-                                .clickable { mainTab = mode.id }
-                                .semantics {
-                                    role = Role.Tab
-                                    selected = isSelected
-                                }
-                                .padding(vertical = 6.dp)
-                        ) {
-                            Icon(
-                                imageVector = icon,
-                                contentDescription = null,
-                                tint = if (isSelected) style.emberText else style.text2,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = mode.label,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                                color = if (isSelected) style.emberText else style.text2
-                            )
-                            Spacer(Modifier.height(3.dp))
-                            Box(
-                                modifier = Modifier
-                                    .width(28.dp)
-                                    .height(2.dp)
-                                    .background(
-                                        if (isSelected) style.ember else style.surface,
-                                        RoundedCornerShape(1.dp)
-                                    )
-                            )
-                        }
-                    }
-                }
-            }
+        // Bottom-anchored 5-tab Almanac switcher (Ink & Ember)
+        val inboxBadgeCount = remember(tbState.tasks) {
+            tbState.tasks.count { !it.inTimeline && !it.completed && it.status != "skipped" }
         }
+        AlmanacBottomTabBar(
+            activeTab = activeTab,
+            inboxCount = inboxBadgeCount,
+            onSelectTab = { mainTab = it.id }
+        )
     }
 
     if (showBlockDialog) {

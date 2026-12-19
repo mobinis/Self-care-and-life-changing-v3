@@ -31,6 +31,32 @@
   --sky-dusk: #fde68a;
   --sky-night: #e2e8f0;
 
+  /* Cozy Block Studio Category Palette (Light) */
+  --cat-work: #d4622a;
+  --cat-work-soft: #fdf1e9;
+  --cat-work-border: #efc9b2;
+  --cat-work-ink: #6e2e0f;
+  --cat-body: #2f7a53;
+  --cat-body-soft: #ebf5ef;
+  --cat-body-border: #bddcc9;
+  --cat-body-ink: #1a4730;
+  --cat-learn: #5f4f9c;
+  --cat-learn-soft: #f1effa;
+  --cat-learn-border: #cfc8e9;
+  --cat-learn-ink: #342961;
+  --cat-mind: #39658a;
+  --cat-mind-soft: #edf4fa;
+  --cat-mind-border: #c1d6e8;
+  --cat-mind-ink: #1d3c56;
+  --cat-people: #b14a60;
+  --cat-people-soft: #fbf0f3;
+  --cat-people-border: #eac4ce;
+  --cat-people-ink: #642131;
+  --cat-rest: #68645b;
+  --cat-rest-soft: #f3f1ec;
+  --cat-rest-border: #dad5cb;
+  --cat-rest-ink: #3b3832;
+
   --font-display: 'Plus Jakarta Sans', system-ui, sans-serif;
   --font-body: 'Plus Jakarta Sans', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
@@ -70,6 +96,32 @@
   --sky-dip: #1e1b29;
   --sky-dusk: #2b2016;
   --sky-night: #12141a;
+
+  /* Cozy Block Studio Category Palette (Dark) */
+  --cat-work: #f08a56;
+  --cat-work-soft: #2c1b13;
+  --cat-work-border: #5c3624;
+  --cat-work-ink: #ffd7c2;
+  --cat-body: #62bd8c;
+  --cat-body-soft: #162920;
+  --cat-body-border: #2c5540;
+  --cat-body-ink: #c6efd7;
+  --cat-learn: #a594e6;
+  --cat-learn-soft: #1f1b2e;
+  --cat-learn-border: #433a63;
+  --cat-learn-ink: #ded7f7;
+  --cat-mind: #76a8d1;
+  --cat-mind-soft: #15222d;
+  --cat-mind-border: #2d4b63;
+  --cat-mind-ink: #d0e6f7;
+  --cat-people: #e07d94;
+  --cat-people-soft: #2c181e;
+  --cat-people-border: #5e313e;
+  --cat-people-ink: #fad2db;
+  --cat-rest: #a9a499;
+  --cat-rest-soft: #201f1c;
+  --cat-rest-border: #403d37;
+  --cat-rest-ink: #e5e1d8;
 }
 
 /* Editorial Paper Preset */
@@ -262,6 +314,37 @@ textarea:focus-visible,
 [role="button"]:focus-visible {
   outline: 2px solid var(--ember);
   outline-offset: 2px;
+}
+
+@keyframes almanac-stamp-pop {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.7;
+  }
+  55% {
+    transform: scale(1.04);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.cozy-time-canvas {
+  background-color: color-mix(in srgb, var(--surface-sunken) 42%, var(--surface));
+  background-image: radial-gradient(color-mix(in srgb, var(--line-strong) 48%, transparent) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+.dark .cozy-time-canvas {
+  background-color: color-mix(in srgb, var(--surface-sunken) 70%, var(--surface));
+  background-image: radial-gradient(color-mix(in srgb, var(--line-strong) 55%, transparent) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+.almanac-stamp-pop {
+  animation: almanac-stamp-pop 340ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @media (prefers-reduced-motion: reduce) {

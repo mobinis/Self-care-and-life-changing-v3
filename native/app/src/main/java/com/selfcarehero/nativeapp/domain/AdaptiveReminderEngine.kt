@@ -60,22 +60,54 @@ object AdaptiveReminderEngine {
         dismissedToday = emptyMap()
     )
 
-    fun isWithinQuietHours(
-        settings: AdaptiveReminderSettings,
-        nowEpochMs: Long = System.currentTimeMillis(),
-        zoneId: ZoneId = ZoneId.systemDefault()
+    internal fun isMinutesInWindow(
+        currentMinutes: Int,
+        startTime: String,
+        endTime: String
     ): Boolean {
-        if (settings.quietHoursStart.isBlank() || settings.quietHoursEnd.isBlank()) return false
-        val localTime = Instant.ofEpochMilli(nowEpochMs).atZone(zoneId).toLocalTime()
-        val currentMinutes = localTime.hour * 60 + localTime.minute
-        val startMinutes = DateTimeUtils.parseTimeMinutes(settings.quietHoursStart)
-        val endMinutes = DateTimeUtils.parseTimeMinutes(settings.quietHoursEnd)
-
+        if (startTime.isBlank() || endTime.isBlank()) return false
+        val startMinutes = DateTimeUtils.parseTimeMinutes(startTime)
+        val endMinutes = DateTimeUtils.parseTimeMinutes(endTime)
         return if (startMinutes > endMinutes) {
             currentMinutes >= startMinutes || currentMinutes <= endMinutes
         } else {
             currentMinutes in startMinutes..endMinutes
         }
+    }
+
+    fun isWithinQuietHoursAtMinutes(
+        settings: AdaptiveReminderSettings,
+        currentMinutes: Int
+    ): Boolean = isMinutesInWindow(currentMinutes, settings.quietHoursStart, settings.quietHoursEnd)
+
+    fun isWithinQuietHours(
+        settings: AdaptiveReminderSettings,
+        nowEpochMs: Long = System.currentTimeMillis(),
+        zoneId: ZoneId = ZoneId.systemDefault()
+    ): Boolean {
+        val localTime = Instant.ofEpochMilli(nowEpochMs).atZone(zoneId).toLocalTime()
+        return isWithinQuietHoursAtMinutes(settings, localTime.hour * 60 + localTime.minute)
+    }
+
+    fun isWithinMultiScheduleQuietHoursAtMinutes(
+        schedules: List<QuietHourSchedule>,
+        currentMinutes: Int,
+        jsDayOfWeek: Int,
+        alertLevel: String? = null,
+        category: String? = null
+    ): MultiQuietHoursResult {
+        if (schedules.isEmpty()) return MultiQuietHoursResult(false)
+        for (schedule in schedules) {
+            if (!schedule.enabled) continue
+            if (schedule.daysOfWeek.isNotEmpty() && jsDayOfWeek !in schedule.daysOfWeek) continue
+            if (alertLevel != null && alertLevel in schedule.allowedAlertLevels) continue
+            if (category != null && category in schedule.allowedCategories) continue
+
+            if (isMinutesInWindow(currentMinutes, schedule.startTime, schedule.endTime)) {
+                return MultiQuietHoursResult(isQuiet = true, activeSchedule = schedule)
+            }
+        }
+        return MultiQuietHoursResult(isQuiet = false)
     }
 
     fun isWithinMultiScheduleQuietHours(
@@ -88,26 +120,13 @@ object AdaptiveReminderEngine {
         if (schedules.isEmpty()) return MultiQuietHoursResult(false)
         val zdt = Instant.ofEpochMilli(nowEpochMs).atZone(zoneId)
         val jsDow = DateTimeUtils.toJsDayOfWeek(zdt.toLocalDate())
-        val currentMinutes = zdt.hour * 60 + zdt.minute
-
-        for (schedule in schedules) {
-            if (!schedule.enabled) continue
-            if (schedule.daysOfWeek.isNotEmpty() && jsDow !in schedule.daysOfWeek) continue
-            if (alertLevel != null && alertLevel in schedule.allowedAlertLevels) continue
-            if (category != null && category in schedule.allowedCategories) continue
-
-            val startMinutes = DateTimeUtils.parseTimeMinutes(schedule.startTime)
-            val endMinutes = DateTimeUtils.parseTimeMinutes(schedule.endTime)
-            val inRange = if (startMinutes > endMinutes) {
-                currentMinutes >= startMinutes || currentMinutes <= endMinutes
-            } else {
-                currentMinutes in startMinutes..endMinutes
-            }
-            if (inRange) {
-                return MultiQuietHoursResult(isQuiet = true, activeSchedule = schedule)
-            }
-        }
-        return MultiQuietHoursResult(isQuiet = false)
+        return isWithinMultiScheduleQuietHoursAtMinutes(
+            schedules = schedules,
+            currentMinutes = zdt.hour * 60 + zdt.minute,
+            jsDayOfWeek = jsDow,
+            alertLevel = alertLevel,
+            category = category
+        )
     }
 
     private fun formatMinutesOffset(diffMinutes: Int): String {

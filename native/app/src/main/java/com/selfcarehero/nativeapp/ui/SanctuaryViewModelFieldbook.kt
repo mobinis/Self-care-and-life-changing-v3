@@ -454,6 +454,106 @@ fun SanctuaryViewModel.deleteFieldbookGuide(guideId: String) {
     }
 }
 
+data class FieldbookDeleteUndoSnapshot(
+    val guide: FieldbookGuide,
+    val logs: List<FieldbookUseLog> = emptyList(),
+    val affectedParentLinks: Map<String, FieldbookGuide> = emptyMap(),
+    val linkedTimeBlockIds: Set<String> = emptySet(),
+    val linkedConnectedBlockIds: Set<String> = emptySet(),
+    val wasInRecent: Boolean = false
+)
+
+fun SanctuaryViewModel.captureFieldbookDeleteSnapshot(guideId: String): FieldbookDeleteUndoSnapshot? {
+    val s = appState.value
+    val guide = s.fieldbookGuides.orEmpty().firstOrNull { it.id == guideId } ?: return null
+    val logs = s.fieldbookUseLogs.orEmpty().filter { it.guideId == guideId }
+    val parentLinks = s.fieldbookGuides.orEmpty()
+        .filter { it.id != guideId && guideId in FieldbookEngine.collectChildGuideIds(it) }
+        .associateBy { it.id }
+    val tbIds = s.timeBlocks.orEmpty()
+        .filter { it.linkedEntityType == "fieldbook" && it.linkedEntityId == guideId }
+        .map { it.id }
+        .toSet()
+    val cbIds = s.connectedTimeBlocks.orEmpty()
+        .filter { it.linkedEntityType == "fieldbook" && it.linkedEntityId == guideId }
+        .map { it.id }
+        .toSet()
+    val wasRecent = guideId in s.fieldbookPreferences?.recentGuideIds.orEmpty()
+    return FieldbookDeleteUndoSnapshot(
+        guide = guide,
+        logs = logs,
+        affectedParentLinks = parentLinks,
+        linkedTimeBlockIds = tbIds,
+        linkedConnectedBlockIds = cbIds,
+        wasInRecent = wasRecent
+    )
+}
+
+fun SanctuaryViewModel.restoreDeletedFieldbookGuide(snapshot: FieldbookDeleteUndoSnapshot) {
+    val guide = snapshot.guide
+    val nowMs = System.currentTimeMillis()
+    updateState(rescheduleAlarms = false, toast = "Restored '${guide.title}'") { s ->
+        val currentGuides = s.fieldbookGuides.orEmpty()
+        val withParentsRestored = currentGuides.map { g ->
+            val before = snapshot.affectedParentLinks[g.id]
+            if (before != null) {
+                g.copy(
+                    linkedGuideIds = before.linkedGuideIds,
+                    steps = before.steps,
+                    decision = before.decision,
+                    troubleshoot = before.troubleshoot,
+                    projectGuide = before.projectGuide
+                )
+            } else {
+                g
+            }
+        }
+        val nextGuides = if (withParentsRestored.any { it.id == guide.id }) {
+            withParentsRestored
+        } else {
+            listOf(guide) + withParentsRestored
+        }
+        val existingLogIds = s.fieldbookUseLogs.orEmpty().map { it.id }.toSet()
+        val restoredLogs = snapshot.logs.filterNot { it.id in existingLogIds }
+        val nextTimeBlocks = if (snapshot.linkedTimeBlockIds.isEmpty()) {
+            s.timeBlocks
+        } else {
+            s.timeBlocks?.map { tb ->
+                if (tb.id in snapshot.linkedTimeBlockIds && tb.linkedEntityType == "standalone" && tb.linkedEntityId == null) {
+                    tb.copy(linkedEntityType = "fieldbook", linkedEntityId = guide.id)
+                } else {
+                    tb
+                }
+            }
+        }
+        val nextConnectedBlocks = if (snapshot.linkedConnectedBlockIds.isEmpty()) {
+            s.connectedTimeBlocks
+        } else {
+            s.connectedTimeBlocks?.map { cb ->
+                if (cb.id in snapshot.linkedConnectedBlockIds && cb.linkedEntityType == "standalone" && cb.linkedEntityId == null) {
+                    cb.copy(linkedEntityType = "fieldbook", linkedEntityId = guide.id, updatedAt = nowMs)
+                } else {
+                    cb
+                }
+            }
+        }
+        val nextPrefs = if (snapshot.wasInRecent) {
+            val prefs = s.fieldbookPreferences ?: FieldbookPreferences()
+            if (guide.id in prefs.recentGuideIds) prefs
+            else prefs.copy(recentGuideIds = listOf(guide.id) + prefs.recentGuideIds)
+        } else {
+            s.fieldbookPreferences
+        }
+        s.copy(
+            fieldbookGuides = nextGuides,
+            fieldbookUseLogs = restoredLogs + s.fieldbookUseLogs.orEmpty(),
+            timeBlocks = nextTimeBlocks,
+            connectedTimeBlocks = nextConnectedBlocks,
+            fieldbookPreferences = nextPrefs
+        )
+    }
+}
+
 fun SanctuaryViewModel.upsertFieldbookCollection(name: String, description: String = "", existingId: String? = null) {
     val cleanName = name.trim()
     if (cleanName.isBlank()) return

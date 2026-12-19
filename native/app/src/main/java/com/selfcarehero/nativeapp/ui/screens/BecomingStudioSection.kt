@@ -1777,6 +1777,25 @@ private fun BecomingReviewTabBody(
                         label = { Text("Small good moment or savoring note (optional)") },
                         modifier = Modifier.fillMaxWidth()
                     )
+                    if (pathway.isRelationshipDomain) {
+                        CairnSunkenBox(borderColor = style.lineStrong) {
+                            Text(
+                                text = "RECIPROCITY & REPAIR CHECK (YOUR ACTIONS ONLY)",
+                                style = CairnSectionKicker,
+                                color = style.emberText
+                            )
+                            Text(
+                                text = "• Reciprocity: Does this connection feel mutual and respectful over time — without scoring the other person?",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = style.text2
+                            )
+                            Text(
+                                text = "• Repair: If there was tension, what honest responsibility or boundary feels within your control?",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = style.text2
+                            )
+                        }
+                    }
 
                     Text("Optional friction tags", style = MaterialTheme.typography.labelSmall, color = style.text2)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1978,6 +1997,29 @@ private fun BecomingSourcesTabBody() {
             Text(
                 text = "Cairn separates controlled research reviews from practitioner books and university courses. Neuroplasticity explains why adult learning is possible — practicing habits does not guarantee love, career, health, or mood outcomes.",
                 style = MaterialTheme.typography.bodySmall,
+                color = style.text2
+            )
+        }
+
+        CairnSunkenBox(borderColor = style.lineStrong) {
+            Text(
+                text = "PRIVACY, AI HANDOFF & PLUGIN BOUNDARIES",
+                style = CairnSectionKicker,
+                color = style.text2
+            )
+            Text(
+                text = "• Private by default: Becoming reflections and Journal Hub notes stay local and offline. No automatic clinical, trauma, or personality inference is performed.",
+                style = MaterialTheme.typography.labelSmall,
+                color = style.text2
+            )
+            Text(
+                text = "• Clear AI handoff: Any AI handoff requires explicit opt-in with an exact preview of exported context. Draft suggestions are validated locally before you confirm — no hidden API keys or silent edits.",
+                style = MaterialTheme.typography.labelSmall,
+                color = style.text2
+            )
+            Text(
+                text = "• Plugin permissions: Plugins cannot read or write Becoming records or Journal Hub notes unless you grant named permissions for a reviewed version.",
+                style = MaterialTheme.typography.labelSmall,
                 color = style.text2
             )
         }

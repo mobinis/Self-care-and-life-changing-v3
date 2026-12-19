@@ -109,9 +109,11 @@ class BugAndPoisonHardeningTest {
                     id = "a",
                     label = "A",
                     emoji = "🌱",
+                    kind = "skill",
                     pillarId = "body",
                     parentId = "0",
                     depth = 0,
+                    colorKey = "body",
                     x = Float.NaN,
                     y = 0f,
                     radius = 20f

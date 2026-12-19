@@ -2187,7 +2187,7 @@ fun FieldbookDeleteConfirmDialog(
             )
         }
         Text(
-            "This removes the guide permanently. Here is everything that will be safely unlinked:",
+            "You'll have a moment to undo right after deleting. Here is everything that will be safely unlinked:",
             style = MaterialTheme.typography.bodySmall,
             color = style.text2
         )

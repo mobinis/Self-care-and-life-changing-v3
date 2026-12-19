@@ -98,7 +98,7 @@ const SanctuaryShell: React.FC = () => {
   const [route, setRoute] = useState<SanctuaryRouteId>('today');
   const [navStack, setNavStack] = useState<Array<{ route: SanctuaryRouteId; hub: GrowthHubId }>>([]);
   const [growthHub, setGrowthHub] = useState<GrowthHubId>('systems');
-  const [tbMode, setTbMode] = useState<TimeBlockingModeId>('plan');
+  const [tbMode, setTbMode] = useState<TimeBlockingModeId>('today');
 
   // Modals & Overflow Menu
   const [moreOpen, setMoreOpen] = useState(false);

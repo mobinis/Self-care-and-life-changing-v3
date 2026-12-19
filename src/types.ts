@@ -35,7 +35,7 @@ export type GrowthHubId =
   | 'compounding'
   | 'virtues';
 
-export type TimeBlockingModeId = 'now' | 'plan' | 'review';
+export type TimeBlockingModeId = 'today' | 'week' | 'month' | 'inbox' | 'review' | 'now' | 'plan';
 export type PlanCanvasModeId = 'sky_stream' | 'solar_dial' | 'week';
 
 export type TimeBlockEnergy = 'deep' | 'steady' | 'calm';

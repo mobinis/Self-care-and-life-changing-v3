@@ -331,9 +331,9 @@ class CourseAndLearningProgressionTest {
         )
         val state = AppState(courses = listOf(course), courseSessions = listOf(session))
         val radar = AnalyticsAndReviewEngine.computeMultiAxisPillarRadar(state, days = 30, clock = fixedClock)
-        val learnDim = radar.dimensions.first { it.id == "learn" }
+        val learnDim = radar.dimensions.first { it.key == "learn" }
         assertTrue(learnDim.score > 0)
-        assertTrue(learnDim.detail.contains("1 lessons (35m)"))
+        assertTrue(learnDim.details.contains("1 lessons (35m)"))
 
         val resolved = JournalHubEngine.resolveLinkLabel(
             link = JournalEntityLink(targetType = "course", targetId = "c_rad", labelSnapshot = "Applied Logic"),

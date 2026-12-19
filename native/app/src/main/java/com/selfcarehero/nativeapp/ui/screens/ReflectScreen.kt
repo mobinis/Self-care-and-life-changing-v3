@@ -864,6 +864,7 @@ fun ReflectScreen(
                                                                     viewModel.selectGrowthHub(GrowthHub.BODY)
                                                                     onNavigate(SanctuaryRoute.GROWTH)
                                                                 }
+                                                                "fieldbook" -> viewModel.openFieldbook(lnk.targetId)
                                                                 "timeblock" -> onNavigate(SanctuaryRoute.TIME_BLOCK)
                                                             }
                                                         }

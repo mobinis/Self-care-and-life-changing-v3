@@ -4,7 +4,10 @@ import com.selfcarehero.nativeapp.domain.AdaptiveReminderSettings
 import com.selfcarehero.nativeapp.domain.AppState
 import com.selfcarehero.nativeapp.domain.BecomingPathway
 import com.selfcarehero.nativeapp.domain.BecomingReviewEntry
+import com.selfcarehero.nativeapp.domain.ConnectedTimeBlock
 import com.selfcarehero.nativeapp.domain.CrossHubSynergyEngine
+import com.selfcarehero.nativeapp.domain.FieldbookDecisionBlock
+import com.selfcarehero.nativeapp.domain.FieldbookDecisionBranch
 import com.selfcarehero.nativeapp.domain.FieldbookEngine
 import com.selfcarehero.nativeapp.domain.FieldbookGuide
 import com.selfcarehero.nativeapp.domain.FieldbookIngredient
@@ -391,7 +394,7 @@ class FieldbookEngineTest {
             date = "2026-12-18",
             estimatedDurationMinutes = 25,
             actualDurationMinutes = 22,
-            isCompleted = true,
+            completed = true,
             linkedEntityType = "fieldbook",
             linkedEntityId = "fb_skillet"
         )
@@ -441,13 +444,30 @@ class FieldbookEngineTest {
             title = "Parent Guide",
             linkedGuideIds = listOf("fb_child", "missing_guide"),
             steps = listOf(FieldbookStep(id = "s1", title = "Do child", subGuideId = "fb_child")),
+            decision = FieldbookDecisionBlock(
+                question = "Which path?",
+                branches = listOf(
+                    FieldbookDecisionBranch(id = "b1", conditionLabel = "Missing", subGuideId = "missing_sub"),
+                    FieldbookDecisionBranch(id = "b2", conditionLabel = "Child", subGuideId = "fb_child")
+                )
+            ),
+            troubleshoot = FieldbookTroubleshootBlock(
+                causes = listOf(
+                    FieldbookTroubleshootCause(id = "c1", symptom = "Stuck", subGuideId = "missing_sub"),
+                    FieldbookTroubleshootCause(id = "c2", symptom = "Needs child", subGuideId = "fb_child")
+                )
+            ),
             linkedSkillIds = listOf("missing_skill")
         )
         val state = AppState(
             fieldbookGuides = listOf(child, parent),
             fieldbookCollections = FieldbookEngine.initialCollections(1L),
             fieldbookUseLogs = listOf(FieldbookUseLog(id = "l1", guideId = "fb_child")),
-            timeBlocks = listOf(TimeBlockTask(id = "tb1", title = "Step Block", linkedEntityType = "fieldbook", linkedEntityId = "fb_child"))
+            timeBlocks = listOf(TimeBlockTask(id = "tb1", title = "Step Block", linkedEntityType = "fieldbook", linkedEntityId = "fb_child")),
+            connectedTimeBlocks = listOf(
+                ConnectedTimeBlock(id = "tb1", title = "Step Block", linkedEntityType = "fieldbook", linkedEntityId = "fb_child"),
+                ConnectedTimeBlock(id = "cb2", title = "Evening Practice", linkedEntityType = "fieldbook", linkedEntityId = "fb_child")
+            )
         )
         val journalRec = JournalHubRecord(
             entry = JournalEntry(id = "j1", d = "2026-12-18", t = "Checked step block"),
@@ -459,11 +479,11 @@ class FieldbookEngineTest {
 
         val resolved = JournalHubEngine.resolveLinkLabel(JournalEntityLink("fieldbook", "fb_child", "Old"), state)
         assertTrue(resolved.exists)
-        assertEquals("Fieldbook: Step Block", resolved.label)
+        assertEquals("Step Block", resolved.resolvedLabel)
 
         val impact = FieldbookEngine.analyzeDeleteImpact(state, "fb_child", listOf(journalRec))
         assertEquals(listOf("Parent Guide"), impact.referencedByGuideTitles)
-        assertEquals(1, impact.linkedTimeBlockCount)
+        assertEquals(2, impact.linkedTimeBlockCount)
         assertTrue(impact.hasActiveReminder)
         assertEquals(1, impact.useLogCount)
         assertEquals(1, impact.linkedJournalCount)
@@ -472,13 +492,18 @@ class FieldbookEngineTest {
         assertEquals(listOf("fb_parent"), afterDelete.fieldbookGuides.orEmpty().map { it.id })
         assertTrue(afterDelete.fieldbookGuides!!.first().linkedGuideIds.none { it == "fb_child" })
         assertNull(afterDelete.fieldbookGuides!!.first().steps.first().subGuideId)
+        assertNull(afterDelete.fieldbookGuides!!.first().decision!!.branches[1].subGuideId)
+        assertNull(afterDelete.fieldbookGuides!!.first().troubleshoot!!.causes[1].subGuideId)
         assertEquals("standalone", afterDelete.timeBlocks!!.first().linkedEntityType)
         assertNull(afterDelete.timeBlocks!!.first().linkedEntityId)
+        assertTrue(afterDelete.connectedTimeBlocks!!.all { it.linkedEntityType == "standalone" && it.linkedEntityId == null })
         assertTrue(afterDelete.fieldbookUseLogs.orEmpty().isEmpty())
 
         val repaired = FieldbookEngine.repairReferentialIntegrity(afterDelete)
         assertTrue(repaired.fieldbookGuides!!.first().linkedGuideIds.isEmpty())
         assertTrue(repaired.fieldbookGuides!!.first().linkedSkillIds.isEmpty())
+        assertNull(repaired.fieldbookGuides!!.first().decision!!.branches[0].subGuideId)
+        assertNull(repaired.fieldbookGuides!!.first().troubleshoot!!.causes[0].subGuideId)
 
         val encoded = SanctuaryJson.encodeToString(repaired)
         val decoded = SanctuaryJson.decodeFromString(AppState.serializer(), encoded)

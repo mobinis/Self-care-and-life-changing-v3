@@ -62,6 +62,7 @@ import com.selfcarehero.nativeapp.domain.SystemComputedStatus
 import com.selfcarehero.nativeapp.domain.SystemConditionMode
 import com.selfcarehero.nativeapp.domain.SystemStatusSummary
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
+import com.selfcarehero.nativeapp.ui.openFieldbook
 import com.selfcarehero.nativeapp.ui.components.CairnCard
 import com.selfcarehero.nativeapp.ui.components.CairnIcons
 import com.selfcarehero.nativeapp.ui.components.CairnMark
@@ -475,6 +476,43 @@ fun TodaysPrimaryLifeSystemCard(
                             style = MaterialTheme.typography.labelSmall,
                             color = style.danger
                         )
+                    }
+                }
+
+                val linkedFieldbookGuides = remember(appState.fieldbookGuides, primary.id) {
+                    appState.fieldbookGuides.orEmpty().filter { !it.archived && primary.id in it.linkedSystemIds }
+                }
+                if (linkedFieldbookGuides.isNotEmpty()) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        linkedFieldbookGuides.take(2).forEach { guide ->
+                            CairnSecondaryButton(
+                                onClick = { viewModel.openFieldbook(guide.id) },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Icon(CairnIcons.BookOpen, contentDescription = null, modifier = Modifier.size(14.dp))
+                                Spacer(Modifier.width(5.dp))
+                                Text(
+                                    text = "Use guide: ${guide.title}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    CairnSecondaryButton(
+                        onClick = { viewModel.openFieldbook() },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
+                        Icon(CairnIcons.BookOpen, contentDescription = null, modifier = Modifier.size(14.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text("Use a guide from Fieldbook", style = MaterialTheme.typography.labelSmall)
                     }
                 }
 

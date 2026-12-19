@@ -274,7 +274,7 @@ object FieldbookEngine {
             orderKind == "single_card" || goalKind == "understand" -> shapeMeta(FieldbookShapeIds.REMEMBER_CARD)
             orderKind == "flexible_list" -> shapeMeta(FieldbookShapeIds.CHECKLIST)
             goalKind == "practise" -> shapeMeta(FieldbookShapeIds.SKILL_PATH)
-            goalKind == "project" -> shapeMeta(FieldbookShapeIds.PROJECT_GUIDE)
+            domainKind == "project" || goalKind == "project" -> shapeMeta(FieldbookShapeIds.PROJECT_GUIDE)
             goalKind == "act" && orderKind == "strict_order" -> shapeMeta(FieldbookShapeIds.STEP_GUIDE)
             else -> shapeMeta(FieldbookShapeIds.STEP_GUIDE)
         }
@@ -1495,8 +1495,13 @@ object FieldbookEngine {
         nowEpochMs: Long = System.currentTimeMillis()
     ): List<AdaptiveReminderItem> {
         val settings = state.adaptiveReminderSettings ?: AdaptiveReminderEngine.DEFAULT_SETTINGS
-        val quietNow = AdaptiveReminderEngine.isWithinQuietHours(settings, nowEpochMs) ||
-            AdaptiveReminderEngine.isWithinMultiScheduleQuietHours(state.quietHourSchedules.orEmpty(), nowEpochMs).isQuiet
+        val jsDow = DateTimeUtils.toJsDayOfWeek(DateTimeUtils.parseDateISO(todayStr))
+        val quietNow = AdaptiveReminderEngine.isWithinQuietHoursAtMinutes(settings, nowMinutes) ||
+            AdaptiveReminderEngine.isWithinMultiScheduleQuietHoursAtMinutes(
+                schedules = state.quietHourSchedules.orEmpty(),
+                currentMinutes = nowMinutes,
+                jsDayOfWeek = jsDow
+            ).isQuiet
         val snoozeSet = settings.snoozedUntil.orEmpty()
         val dismissedSet = settings.dismissedToday.orEmpty()
 
@@ -1605,9 +1610,15 @@ object FieldbookEngine {
         val parents = guides.filter { g ->
             g.id != guideId && guideId in collectChildGuideIds(g)
         }.map { it.title }
-        val blocksCount = state.timeBlocks.orEmpty().count {
-            it.linkedEntityType == "fieldbook" && it.linkedEntityId == guideId
+        val linkedBlockIds = buildSet {
+            state.timeBlocks.orEmpty()
+                .filter { it.linkedEntityType == "fieldbook" && it.linkedEntityId == guideId }
+                .forEach { add(it.id) }
+            state.connectedTimeBlocks.orEmpty()
+                .filter { it.linkedEntityType == "fieldbook" && it.linkedEntityId == guideId }
+                .forEach { add(it.id) }
         }
+        val blocksCount = linkedBlockIds.size
         val logsCount = state.fieldbookUseLogs.orEmpty().count { it.guideId == guideId }
         val journalCount = journalRecords.count { rec ->
             rec.metadata.deletedAtMs == null &&
@@ -1690,6 +1701,16 @@ object FieldbookEngine {
                 linkedGuideIds = g.linkedGuideIds.filter { it in guideIds && it != g.id },
                 steps = g.steps.map { st ->
                     st.copy(subGuideId = st.subGuideId?.takeIf { it in guideIds && it != g.id })
+                },
+                decision = g.decision?.let { d ->
+                    d.copy(branches = d.branches.map { b ->
+                        b.copy(subGuideId = b.subGuideId?.takeIf { it in guideIds && it != g.id })
+                    })
+                },
+                troubleshoot = g.troubleshoot?.let { t ->
+                    t.copy(causes = t.causes.map { c ->
+                        c.copy(subGuideId = c.subGuideId?.takeIf { it in guideIds && it != g.id })
+                    })
                 },
                 projectGuide = g.projectGuide?.let { pg ->
                     pg.copy(phases = pg.phases.map { ph ->

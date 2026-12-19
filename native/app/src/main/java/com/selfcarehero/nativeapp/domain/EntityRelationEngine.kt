@@ -318,7 +318,11 @@ object EntityRelationEngine {
         )
     }
 
-    fun deleteBookResourceAndCascade(state: AppState, bookId: String): AppState {
+    fun deleteBookResourceAndCascade(
+        state: AppState,
+        bookId: String,
+        nowMs: Long = System.currentTimeMillis()
+    ): AppState {
         if (bookId.isBlank()) return state
         return state.copy(
             bookResources = state.bookResources.filterNot { it.id == bookId },

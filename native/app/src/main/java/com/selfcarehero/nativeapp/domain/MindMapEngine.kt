@@ -40,13 +40,13 @@ data class MindMapLayoutPoint(
     val id: String,
     val label: String,
     val emoji: String,
-    val kind: String, // "center" | "pillar" | "skill"
+    val kind: String = "skill", // "center" | "pillar" | "skill"
     val pillarId: String,
     val x: Float,
     val y: Float,
     val radius: Float,
     val depth: Int,
-    val colorKey: String,
+    val colorKey: String = "ember",
     val hexColor: String? = null,
     val parentId: String? = null,
     val parentX: Float? = null,

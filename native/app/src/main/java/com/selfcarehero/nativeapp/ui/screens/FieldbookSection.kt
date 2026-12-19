@@ -103,8 +103,11 @@ import com.selfcarehero.nativeapp.ui.exitFieldbookStepMode
 import com.selfcarehero.nativeapp.ui.gradeFieldbookRememberCard
 import com.selfcarehero.nativeapp.ui.moveFieldbookPurposeOrder
 import com.selfcarehero.nativeapp.ui.openReflectForFieldbookGuide
+import com.selfcarehero.nativeapp.ui.FieldbookDeleteUndoSnapshot
+import com.selfcarehero.nativeapp.ui.captureFieldbookDeleteSnapshot
 import com.selfcarehero.nativeapp.ui.recordFieldbookUse
 import com.selfcarehero.nativeapp.ui.resetFieldbookChecklistKeys
+import com.selfcarehero.nativeapp.ui.restoreDeletedFieldbookGuide
 import com.selfcarehero.nativeapp.ui.restoreFieldbookRevision
 import com.selfcarehero.nativeapp.ui.saveFieldbookCreationDraft
 import com.selfcarehero.nativeapp.ui.scheduleFieldbookTimeBlock
@@ -172,6 +175,14 @@ fun FieldbookWorkspaceOverlay(
     var collectionPickerTarget by remember { mutableStateOf<FieldbookGuide?>(null) }
     var exportGuideTarget by remember { mutableStateOf<FieldbookGuide?>(null) }
     var deleteConfirmTargetId by remember { mutableStateOf<String?>(null) }
+    var lastDeletedSnapshot by remember { mutableStateOf<FieldbookDeleteUndoSnapshot?>(null) }
+
+    LaunchedEffect(lastDeletedSnapshot) {
+        if (lastDeletedSnapshot != null) {
+            delay(10_000L)
+            lastDeletedSnapshot = null
+        }
+    }
 
     val stepGuide = stepGuideId?.let { id -> guides.firstOrNull { it.id == id } }
     val activeGuide = activeGuideId?.let { id -> guides.firstOrNull { it.id == id } }
@@ -299,6 +310,55 @@ fun FieldbookWorkspaceOverlay(
                 )
             }
         }
+
+        lastDeletedSnapshot?.let { snapshot ->
+            Surface(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp)
+                    .semantics { liveRegion = LiveRegionMode.Polite },
+                shape = RoundedCornerShape(style.cardCorner),
+                color = style.surfaceRaised,
+                border = BorderStroke(1.dp, style.lineStrong),
+                shadowElevation = 6.dp
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "Removed '${snapshot.guide.title}'",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = style.text,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    CairnSecondaryButton(
+                        onClick = {
+                            viewModel.restoreDeletedFieldbookGuide(snapshot)
+                            lastDeletedSnapshot = null
+                        },
+                        isActive = true,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
+                        Text("Undo", style = MaterialTheme.typography.labelMedium)
+                    }
+                    CairnSecondaryButton(
+                        onClick = { lastDeletedSnapshot = null },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
+                        Text("Dismiss", style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+            }
+        }
     }
 
     if (showGuidedCreate) {
@@ -424,7 +484,10 @@ fun FieldbookWorkspaceOverlay(
         }
         FieldbookDeleteConfirmDialog(
             impact = impact,
-            onConfirmDelete = { viewModel.deleteFieldbookGuide(id) },
+            onConfirmDelete = {
+                lastDeletedSnapshot = viewModel.captureFieldbookDeleteSnapshot(id)
+                viewModel.deleteFieldbookGuide(id)
+            },
             onDismiss = { deleteConfirmTargetId = null }
         )
     }
