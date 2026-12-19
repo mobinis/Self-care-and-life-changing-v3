@@ -393,8 +393,8 @@ object SanctuaryDepthEngine {
             todayDeeds.size + todayImpact.size + todayJournals.size + checkedInToday.size
 
         val caption = when {
-            hasWarmthGlow && totalActs >= 4 -> "Balanced & glowing—you paired steady craft with real kindness today."
-            hasWarmthGlow -> "Your stack carries golden warmth from caring for yourself or someone else."
+            hasWarmth && totalActs >= 4 -> "Balanced & glowing—you paired steady craft with real kindness today."
+            hasWarmth -> "Your stack carries golden warmth from caring for yourself or someone else."
             totalActs >= 4 -> "Steady balance today. Add one small pause or kind word to crown the stack."
             else -> "Every quiet stone counts. No rushing required."
         }
@@ -402,7 +402,7 @@ object SanctuaryDepthEngine {
         return TodayCairnStack(
             stones = balanced,
             totalRealActs = totalActs,
-            hasWarmthGlow = hasWarmthGlow,
+            hasWarmthGlow = hasWarmth,
             caption = caption
         )
     }

@@ -644,7 +644,7 @@ class NativeAlarmScheduler(
             detail = "scheduled=$scheduledCount;planned=${fullPlan.size}$overflowSuffix"
         )
 
-        scheduledCount
+        return scheduledCount
     }
 
     suspend fun runWatchdogReconciliation(source: String = "manual"): AlarmWatchdogPolicy.WatchdogDecision = scheduleMutex.withLock {

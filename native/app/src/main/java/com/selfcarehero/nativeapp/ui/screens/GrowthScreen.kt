@@ -167,11 +167,11 @@ fun GrowthScreen(
                         val hubCategoryKey = remember(selectedHub) {
                             when (selectedHub) {
                                 GrowthHub.BODY -> "health"
-                                GrowthHub.LIBRARY, GrowthHub.LEARN, GrowthHub.MIND_MAP -> "learning"
-                                GrowthHub.CARE -> "relationships"
-                                GrowthHub.FAITH, GrowthHub.STUDIO -> "rest"
-                                GrowthHub.BUILD, GrowthHub.PROJECTS, GrowthHub.SKILLS -> "deep-work"
-                                else -> "systems"
+                                GrowthHub.LIBRARY, GrowthHub.THINGS_LEARNED, GrowthHub.RECALL, GrowthHub.MINDMAP, GrowthHub.EXPLORATION -> "learning"
+                                GrowthHub.VIRTUES -> "relationships"
+                                GrowthHub.STUDIO -> "rest"
+                                GrowthHub.LAB, GrowthHub.ROADMAP, GrowthHub.COMPOUNDING, GrowthHub.LIFE_ATLAS -> "deep-work"
+                                GrowthHub.DOMAINS, GrowthHub.SYSTEMS -> "systems"
                             }
                         }
                         CategoryIconTile(category = hubCategoryKey, size = CategoryTileSize.MD)

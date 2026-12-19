@@ -2226,8 +2226,8 @@ class SanctuaryViewModel(
                     actionTitle = actionLabel,
                     summary = "Reflection saved $suffix".trim(),
                     affectedHubs = listOf("reflect", "insights", "today", "progression"),
-                    xpDelta = reward.awardedXp,
-                    coinsDelta = reward.awardedCoins,
+                    xpDelta = reward.xpAwarded,
+                    coinsDelta = reward.coinsAwarded,
                     nowMs = now,
                     todayStr = today
                 ) { withQuest }

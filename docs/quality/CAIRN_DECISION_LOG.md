@@ -215,3 +215,25 @@ Scanned all `244` `.kt` files (`176` main + `68` test) with a template-aware lex
 3. **`.github/scripts/report_gradle_errors.py`** — added `collapse_same_line_issues(...)` + `format_issue_message(...)`; **verified with synthetic CI run `#96` log (`42` raw issues → `8` clean unique line/message entries with `L157:16 Expecting ')'` #1 and `L158:5 (+7 more on line 158)` collapsed)**.
 4. **Still Blocked in Container:** Re-running `./gradlew :app:assembleDebug`, `:app:testDebugUnitTest`, `:app:lintDebug`, and `:app:cairnQaVerify` requires GitHub Actions CI or a local JDK 17 + Android SDK 36 machine.
 
+---
+
+## 7. INC-02 — `:app:compileDebugKotlin` 27 Errors Fixed (2026-12-19)
+
+`:app:kspDebugKotlin` **passed** after INC-01. The follow-up CI run (`#1m 57s`, `Cairn-Failure-Reports` `1.51 KB`) surfaced **27** unique semantic compiler errors cleanly in one mobile summary (thanks to `report_gradle_errors.py`), grouped into **6** root causes:
+
+| # | Errors | File(s) & Lines | Root Cause | Fix Applied |
+|---:|---:|---|---|---|
+| 1 | 1 | `alarms/NativeAlarmScheduler.kt:647` | Block-body `: Int` function `scheduleAllFromRoomLocked` ended with bare `scheduledCount` | Changed to `return scheduledCount` |
+| 2 | 12 | `domain/CopilotRoutingAndBreathEngine.kt:9,17,23,72,85,91` vs `EncryptedBackupAndCopilotEngine.kt:459,467,473` & `PinSecurityAndBackupEngine.kt:1068,1081,1087` | **Orphan deleted file left behind in GitHub repo!** Already deleted in this AI Studio workspace (and asserted deleted by `WholeAppOverhaulAndRoutingTest.kt:104` & `AlarmAndProtectedHardeningTest.kt:362`) | **Action required in GitHub:** delete `native/app/src/main/java/com/selfcarehero/nativeapp/domain/CopilotRoutingAndBreathEngine.kt` (`git rm`) |
+| 3 | 3 | `domain/SanctuaryDepthEngine.kt:396,397,405` | Referenced `hasWarmthGlow` instead of declared local `hasWarmth` (line 294) | Replaced all 3 value references with `hasWarmth` |
+| 4 | 2 | `ui/SanctuaryViewModel.kt:2229,2230` | Used `reward.awardedXp` / `reward.awardedCoins` instead of `RewardGrantOutcome` fields | Changed to `reward.xpAwarded` / `reward.coinsAwarded` |
+| 5 | 7 | `ui/screens/GrowthScreen.kt:170-173` | Referenced non-existent `GrowthHub` constants (`LEARN`, `MIND_MAP`, `CARE`, `FAITH`, `BUILD`, `PROJECTS`, `SKILLS`) | Mapped all 14 actual `GrowthHub` entries exhaustively |
+| 6 | 2 | `ui/screens/SelfTestSection.kt:187-188` | Passed `text = "Open App Info"` to `CairnSecondaryButton`, which expects a `content` composable lambda | Replaced with trailing `{ Text("Open App Info") }` |
+
+### Verification (After INC-02 Fixes)
+- `native/scripts/check_kotlin_syntax.py`: **PASS** (`0` syntax traps across `244` `.kt` files)
+- Repo-wide sweeps: **`0`** invalid `GrowthHub.*` constants, **`0`** `CairnPrimaryButton`/`CairnSecondaryButton` `text =` misuses, **`0`** `RewardGrantOutcome` field mismatches, **`0`** duplicate top-level `class`/`object`/`interface` declarations in `native/app/src/main/java`.
+- `verify_agent_skills.py`: **PASS**
+- **Note:** Re-running `:app:assembleDebug` / `:app:testDebugUnitTest` / `:app:lintDebug` requires deleting the orphan `CopilotRoutingAndBreathEngine.kt` on GitHub and running GitHub Actions CI.
+
+

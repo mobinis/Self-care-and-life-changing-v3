@@ -184,11 +184,12 @@ fun LazyListScope.selfTestAndChecklistItems(
                     )
                 }
                 CairnSecondaryButton(
-                    text = "Open App Info",
                     onClick = {
                         runCatching { context.startActivity(viewModel.scheduler.buildAppDetailsSettingsIntent()) }
                     }
-                )
+                ) {
+                    Text("Open App Info")
+                }
             }
         }
     }
