@@ -4,7 +4,6 @@ import androidx.lifecycle.viewModelScope
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.EcosystemCascadeAndUndoEngine
 import com.selfcarehero.nativeapp.domain.EntityRelationEngine
-import com.selfcarehero.nativeapp.domain.EventRecord
 import com.selfcarehero.nativeapp.domain.FocusSessionEngine
 import com.selfcarehero.nativeapp.domain.FocusSessionOutcome
 import com.selfcarehero.nativeapp.domain.CrossHubSynergyEngine
@@ -19,7 +18,6 @@ import com.selfcarehero.nativeapp.domain.TimeBlockTask
 import com.selfcarehero.nativeapp.domain.ActiveTimeBlockTimerSession
 import com.selfcarehero.nativeapp.domain.TimeBlockingEngine
 import com.selfcarehero.nativeapp.domain.TimeBlockingSettings
-import com.selfcarehero.nativeapp.domain.XpAndStreakEngine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock

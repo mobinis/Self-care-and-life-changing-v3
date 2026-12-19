@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -78,7 +77,6 @@ import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
 import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
 import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
-import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
 import com.selfcarehero.nativeapp.ui.theme.CairnStatusWarn
 import com.selfcarehero.nativeapp.ui.theme.InkEmberDarkWarn
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
@@ -362,7 +360,7 @@ fun UnifiedAgendaNowContent(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(44.dp)
+                            .size(48.dp)
                             .clip(CircleShape)
                             .border(1.5.dp, style.lineStrong, CircleShape)
                             .clickable {
@@ -810,7 +808,7 @@ private fun UnifiedAgendaBlockRow(
                             border = BorderStroke(1.dp, style.ember.copy(alpha = 0.7f)),
                             tonalElevation = 0.dp,
                             modifier = Modifier
-                                .heightIn(min = 36.dp)
+                                .heightIn(min = 48.dp)
                                 .clip(RoundedCornerShape(16.dp))
                                 .clickable { onStartOrFocus() }
                         ) {
@@ -846,7 +844,7 @@ private fun UnifiedAgendaBlockRow(
                         border = BorderStroke(1.dp, style.lineStrong),
                         tonalElevation = 0.dp,
                         modifier = Modifier
-                            .heightIn(min = 38.dp)
+                            .heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(16.dp))
                             .clickable { onMove() }
                     ) {
@@ -1042,7 +1040,7 @@ fun HorizonPlanContent(
                         border = BorderStroke(1.dp, style.lineStrong),
                         tonalElevation = 0.dp,
                         modifier = Modifier
-                            .heightIn(min = 40.dp)
+                            .heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(10.dp))
                             .clickable { showFindTimeSheet = true }
                     ) {
@@ -1211,7 +1209,7 @@ private fun HorizonDaySegmentButton(
         color = if (selected) style.surfaceRaised else style.surfaceSunken,
         tonalElevation = 0.dp,
         modifier = Modifier
-            .heightIn(min = 40.dp)
+            .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(11.dp))
             .clickable { onClick() }
             .semantics {
@@ -2022,8 +2020,9 @@ private fun FlexibleTasksSheetDialog(
                 if (crossAppIdeas.isNotEmpty()) {
                     HorizontalDivider(color = style.line)
                     Text(
-                        text = "BECOMING & CROSS-APP IDEAS (${crossAppIdeas.size})",
-                        style = CairnSectionKicker,
+                        text = "Becoming & Cross-App Ideas (${crossAppIdeas.size})",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
                         color = style.emberText
                     )
                     crossAppIdeas.take(6).forEach { idea ->

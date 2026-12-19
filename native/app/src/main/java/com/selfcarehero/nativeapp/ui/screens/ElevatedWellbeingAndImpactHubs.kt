@@ -22,10 +22,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -39,7 +37,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -55,15 +52,18 @@ import com.selfcarehero.nativeapp.domain.RelationshipContact
 import com.selfcarehero.nativeapp.domain.ScreenTimeAppUsage
 import com.selfcarehero.nativeapp.ui.*
 import com.selfcarehero.nativeapp.ui.components.CairnCard
+import com.selfcarehero.nativeapp.ui.components.CairnEditorialDivider
 import com.selfcarehero.nativeapp.ui.components.CairnIcons
 import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
+import com.selfcarehero.nativeapp.ui.components.CairnProgressTrack
 import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
+import com.selfcarehero.nativeapp.ui.components.CairnSectionTitle
 import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
+import com.selfcarehero.nativeapp.ui.components.CairnStatPill
 import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
 import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
 import com.selfcarehero.nativeapp.ui.components.ContactCadenceRing
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
-import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -114,80 +114,52 @@ internal fun DigitalWellbeingFullHubSection(
         }
     }
 
+    val restPal = style.categoryPalette("rest")
+
     Column(verticalArrangement = Arrangement.spacedBy(style.listSpacing)) {
-        // Header + 2x2 KPIs
-        CairnCard {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                    Text(
-                        text = "Digital Wellbeing & Screen Guardrails",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = style.text,
-                        modifier = Modifier.semantics { heading() }
-                    )
-                    Text(
-                        text = "Keep recreational phone use inside calm daily ceilings and protect evening rest.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = style.text2
-                    )
-                }
-                CairnPrimaryButton(
-                    onClick = { showAddAppDialog = true },
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
-                ) {
-                    Text("+ Track App", fontSize = 12.sp, maxLines = 1, softWrap = false)
-                }
+        // Header + 2x2 Color-Coded KPIs
+        CairnCard(borderColor = restPal.border) {
+            CairnSectionTitle(
+                title = "Digital Wellbeing & Guardrails",
+                subtitle = "Keep recreational screen use calm and protect evening rest.",
+                categoryKey = "rest",
+                icon = CairnIcons.Smartphone,
+                trailingActionLabel = "+ Track App",
+                onTrailingAction = { showAddAppDialog = true }
+            )
+
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CairnStatPill(
+                    label = "Screen / Ceiling",
+                    value = "${totalTodayMins}m / ${totalCeiling}m",
+                    categoryKey = if (totalTodayMins > totalCeiling) "deep-work" else "rest",
+                    icon = CairnIcons.Smartphone,
+                    modifier = Modifier.weight(1f)
+                )
+                CairnStatPill(
+                    label = "Unplanned Slips",
+                    value = "$unplannedSlips today",
+                    categoryKey = if (unplannedSlips > 0) "relationships" else "health",
+                    icon = CairnIcons.ShieldCheck,
+                    modifier = Modifier.weight(1f)
+                )
             }
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CairnSunkenBox(modifier = Modifier.weight(1f), contentPadding = PaddingValues(10.dp)) {
-                    Text("SCREEN / CEILING", style = CairnSectionKicker, color = style.text2)
-                    Text(
-                        text = "${totalTodayMins}m / ${totalCeiling}m",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontFamily = CairnMonoFamily,
-                        fontWeight = FontWeight.Bold,
-                        color = if (totalTodayMins > totalCeiling) style.danger else style.emberText
-                    )
-                }
-                CairnSunkenBox(modifier = Modifier.weight(1f), contentPadding = PaddingValues(10.dp)) {
-                    Text("UNPLANNED SLIPS", style = CairnSectionKicker, color = style.text2)
-                    Text(
-                        text = "$unplannedSlips today",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontFamily = CairnMonoFamily,
-                        fontWeight = FontWeight.Bold,
-                        color = if (unplannedSlips > 0) style.danger else style.ok
-                    )
-                }
-            }
-
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CairnSunkenBox(modifier = Modifier.weight(1f), contentPadding = PaddingValues(10.dp)) {
-                    Text("INTENTIONAL %", style = CairnSectionKicker, color = style.text2)
-                    Text(
-                        text = "$intentionalPct%",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontFamily = CairnMonoFamily,
-                        fontWeight = FontWeight.Bold,
-                        color = style.text
-                    )
-                }
-                CairnSunkenBox(modifier = Modifier.weight(1f), contentPadding = PaddingValues(10.dp)) {
-                    Text("CURFEW / WAKE", style = CairnSectionKicker, color = style.text2)
-                    Text(
-                        text = "${CircadianSleepEngine.formatMinutes(circadian.windows.melatoninStartMins)} / ${appState.circadianConfig.wakeTimeStr}",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontFamily = CairnMonoFamily,
-                        fontWeight = FontWeight.Bold,
-                        color = style.text
-                    )
-                }
+                CairnStatPill(
+                    label = "Intentional %",
+                    value = "$intentionalPct%",
+                    categoryKey = "joy",
+                    icon = CairnIcons.Sparkles,
+                    modifier = Modifier.weight(1f)
+                )
+                CairnStatPill(
+                    label = "Curfew / Wake",
+                    value = "${CircadianSleepEngine.formatMinutes(circadian.windows.melatoninStartMins)} / ${appState.circadianConfig.wakeTimeStr}",
+                    categoryKey = "learning",
+                    icon = CairnIcons.Moon,
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
 
@@ -232,7 +204,7 @@ internal fun DigitalWellbeingFullHubSection(
         }
 
         // Circadian Chronobiology & Sleep Anchor card
-        CairnCard {
+        CairnCard(borderColor = restPal.border) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -243,7 +215,7 @@ internal fun DigitalWellbeingFullHubSection(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.weight(1f)
                 ) {
-                    Icon(CairnIcons.Moon, contentDescription = null, tint = style.emberText, modifier = Modifier.size(18.dp))
+                    Icon(CairnIcons.Moon, contentDescription = null, tint = restPal.main, modifier = Modifier.size(18.dp))
                     Text(
                         text = circadian.label,
                         style = MaterialTheme.typography.titleSmall,
@@ -251,7 +223,12 @@ internal fun DigitalWellbeingFullHubSection(
                         color = style.text
                     )
                 }
-                CairnTagBadge(text = circadian.currentTimeStr, isEmber = true)
+                CairnTagBadge(
+                    text = circadian.currentTimeStr,
+                    tint = restPal.ink,
+                    background = restPal.soft,
+                    border = restPal.border
+                )
             }
             Text(
                 text = circadian.recommendation,
@@ -262,16 +239,17 @@ internal fun DigitalWellbeingFullHubSection(
                 text = "Caffeine cutoff ${CircadianSleepEngine.formatMinutes(circadian.windows.caffeineCutoffMins)} · Screen wind-down ${CircadianSleepEngine.formatMinutes(circadian.windows.melatoninStartMins)}",
                 style = MaterialTheme.typography.labelSmall,
                 fontFamily = CairnMonoFamily,
-                color = style.emberText
+                color = restPal.ink
             )
         }
 
         // App Guardrails
-        CairnCard {
-            Text(
-                text = "APP GUARDRAILS & QUICK LOG",
-                style = CairnSectionKicker,
-                color = style.text2
+        CairnCard(borderColor = style.categoryPalette("systems").border) {
+            CairnSectionTitle(
+                title = "App Guardrails & Quick Log",
+                subtitle = "Keep intentional usage effortless and slips mindful.",
+                categoryKey = "systems",
+                icon = CairnIcons.ShieldCheck
             )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(
@@ -347,11 +325,12 @@ internal fun DigitalWellbeingFullHubSection(
                             }
                         }
 
-                        LinearProgressIndicator(
-                            progress = { ratio },
-                            color = if (overLimit) style.danger else if (ratio >= 0.8f) style.ember else style.ok,
+                        CairnProgressTrack(
+                            progress = ratio,
+                            height = 6.dp,
                             trackColor = style.lineStrong,
-                            modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp))
+                            indicatorColor = if (overLimit) style.danger else if (ratio >= 0.8f) style.ember else style.ok,
+                            contentDescriptionText = "${app.name} screen time progress"
                         )
 
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -375,10 +354,10 @@ internal fun DigitalWellbeingFullHubSection(
 
         // Recent Sessions Feed
         CairnCard {
-            Text(
-                text = "RECENT SCREEN-TIME SESSIONS",
-                style = CairnSectionKicker,
-                color = style.text2
+            CairnSectionTitle(
+                title = "Recent Screen-Time Sessions",
+                categoryKey = "deep-work",
+                icon = CairnIcons.Clock
             )
             if (appState.screenTimeSessions.isEmpty()) {
                 Text(
@@ -387,40 +366,39 @@ internal fun DigitalWellbeingFullHubSection(
                     color = style.text2
                 )
             } else {
-                appState.screenTimeSessions.take(10).forEach { sess ->
-                    CairnSunkenBox(contentPadding = PaddingValues(10.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(sess.appName, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall, color = style.text)
-                                    CairnTagBadge(
-                                        text = if (sess.isIntentional) "Intentional" else "Slip",
-                                        isEmber = !sess.isIntentional
-                                    )
-                                }
-                                Text(
-                                    text = "${sess.date} · ${sess.durationMinutes}m${sess.triggerCue?.takeIf { it.isNotBlank() }?.let { " · Cue: $it" } ?: ""}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontFamily = CairnMonoFamily,
-                                    color = style.text2
-                                )
-                                if (!sess.notes.isNullOrBlank()) {
-                                    Text(sess.notes, style = MaterialTheme.typography.labelSmall, color = style.text)
-                                }
-                            }
-                            IconButton(
-                                onClick = { viewModel.deleteScreenTimeSession(sess.id) },
-                                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                appState.screenTimeSessions.take(10).forEachIndexed { idx, sess ->
+                    if (idx > 0) CairnEditorialDivider()
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(CairnIcons.Trash2, contentDescription = "Delete session ${sess.appName}", tint = style.danger, modifier = Modifier.size(16.dp))
+                                Text(sess.appName, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall, color = style.text)
+                                CairnTagBadge(
+                                    text = if (sess.isIntentional) "Intentional" else "Slip",
+                                    isEmber = !sess.isIntentional
+                                )
                             }
+                            Text(
+                                text = "${sess.date} · ${sess.durationMinutes}m${sess.triggerCue?.takeIf { it.isNotBlank() }?.let { " · Cue: $it" } ?: ""}",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontFamily = CairnMonoFamily,
+                                color = style.text2
+                            )
+                            if (!sess.notes.isNullOrBlank()) {
+                                Text(sess.notes, style = MaterialTheme.typography.labelSmall, color = style.text)
+                            }
+                        }
+                        IconButton(
+                            onClick = { viewModel.deleteScreenTimeSession(sess.id) },
+                            modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                        ) {
+                            Icon(CairnIcons.Trash2, contentDescription = "Delete session ${sess.appName}", tint = style.danger, modifier = Modifier.size(16.dp))
                         }
                     }
                 }
@@ -652,88 +630,60 @@ internal fun ImpactAndRelationshipsFullHubSection(
         }
     }
 
+    val rosePal = style.categoryPalette("relationships")
+
     Column(verticalArrangement = Arrangement.spacedBy(style.listSpacing)) {
-        // Header + 2x2 KPIs
-        CairnCard {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                    Text(
-                        text = "Impact & Relationships",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = style.text,
-                        modifier = Modifier.semantics { heading() }
-                    )
-                    Text(
-                        text = "Nurture key relationships on steady cadences and record thoughtful deeds.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = style.text2
-                    )
-                }
-                CairnPrimaryButton(
-                    onClick = { showAddContactDialog = true },
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
-                ) {
-                    Text("+ Contact", fontSize = 12.sp, maxLines = 1, softWrap = false)
-                }
-            }
+        // Header + 2x2 Color-Coded KPIs
+        CairnCard(borderColor = rosePal.border) {
+            CairnSectionTitle(
+                title = "Impact & Relationships",
+                subtitle = "Nurture key relationships on steady cadences and record thoughtful deeds.",
+                categoryKey = "relationships",
+                icon = CairnIcons.HeartHandshake,
+                trailingActionLabel = "+ Contact",
+                onTrailingAction = { showAddContactDialog = true }
+            )
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CairnSunkenBox(modifier = Modifier.weight(1f), contentPadding = PaddingValues(10.dp)) {
-                    Text("DEEDS TODAY", style = CairnSectionKicker, color = style.text2)
-                    Text(
-                        text = "$deedsToday logged",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontFamily = CairnMonoFamily,
-                        fontWeight = FontWeight.Bold,
-                        color = style.emberText
-                    )
-                }
-                CairnSunkenBox(modifier = Modifier.weight(1f), contentPadding = PaddingValues(10.dp)) {
-                    Text("IMPACT POINTS", style = CairnSectionKicker, color = style.text2)
-                    Text(
-                        text = "$totalImpactPoints pts",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontFamily = CairnMonoFamily,
-                        fontWeight = FontWeight.Bold,
-                        color = style.text
-                    )
-                }
+                CairnStatPill(
+                    label = "Deeds Today",
+                    value = "$deedsToday logged",
+                    categoryKey = "relationships",
+                    icon = CairnIcons.Heart,
+                    modifier = Modifier.weight(1f)
+                )
+                CairnStatPill(
+                    label = "Impact Points",
+                    value = "$totalImpactPoints pts",
+                    categoryKey = "joy",
+                    icon = CairnIcons.Sparkles,
+                    modifier = Modifier.weight(1f)
+                )
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CairnSunkenBox(modifier = Modifier.weight(1f), contentPadding = PaddingValues(10.dp)) {
-                    Text("OVERDUE CONTACTS", style = CairnSectionKicker, color = style.text2)
-                    Text(
-                        text = "$overdueContactsCount due",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontFamily = CairnMonoFamily,
-                        fontWeight = FontWeight.Bold,
-                        color = if (overdueContactsCount > 0) style.danger else style.ok
-                    )
-                }
-                CairnSunkenBox(modifier = Modifier.weight(1f), contentPadding = PaddingValues(10.dp)) {
-                    Text("TOTAL CHECK-INS", style = CairnSectionKicker, color = style.text2)
-                    Text(
-                        text = "$totalCheckIns",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontFamily = CairnMonoFamily,
-                        fontWeight = FontWeight.Bold,
-                        color = style.text
-                    )
-                }
+                CairnStatPill(
+                    label = "Overdue Contacts",
+                    value = "$overdueContactsCount due",
+                    categoryKey = if (overdueContactsCount > 0) "deep-work" else "health",
+                    icon = CairnIcons.Bell,
+                    modifier = Modifier.weight(1f)
+                )
+                CairnStatPill(
+                    label = "Total Check-Ins",
+                    value = "$totalCheckIns",
+                    categoryKey = "learning",
+                    icon = CairnIcons.HeartHandshake,
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
 
         // Relationship Circle Card
-        CairnCard {
-            Text(
-                text = "RELATIONSHIP CIRCLE",
-                style = CairnSectionKicker,
-                color = style.text2
+        CairnCard(borderColor = rosePal.border) {
+            CairnSectionTitle(
+                title = "Relationship Circle",
+                categoryKey = "relationships",
+                icon = CairnIcons.Heart
             )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(
@@ -748,7 +698,7 @@ internal fun ImpactAndRelationshipsFullHubSection(
                         label = label,
                         selected = circleFilter == id,
                         onClick = { circleFilter = id },
-                        isEmberHighlight = true
+                        categoryKey = "relationships"
                     )
                 }
             }
@@ -848,11 +798,12 @@ internal fun ImpactAndRelationshipsFullHubSection(
         }
 
         // Daily Kindness & Impact Composer
-        CairnCard {
-            Text(
-                text = "DAILY KINDNESS & IMPACT COMPOSER",
-                style = CairnSectionKicker,
-                color = style.text2
+        CairnCard(borderColor = style.categoryPalette("joy").border) {
+            CairnSectionTitle(
+                title = "Daily Kindness & Impact",
+                subtitle = "Log a small warm gesture or contribution.",
+                categoryKey = "joy",
+                icon = CairnIcons.Sparkles
             )
             OutlinedTextField(
                 value = deedTitle,
@@ -930,8 +881,8 @@ internal fun ImpactAndRelationshipsFullHubSection(
             }
 
             if (appState.impactDeeds.isNotEmpty()) {
-                HorizontalDivider(color = style.line)
-                Text("RECENT IMPACT LEDGER", style = CairnSectionKicker, color = style.text2)
+                CairnEditorialDivider()
+                Text("Recent impact ledger", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
                 appState.impactDeeds.take(6).forEach { imp ->
                     CairnSunkenBox(contentPadding = PaddingValues(10.dp)) {
                         Row(
@@ -1004,7 +955,7 @@ internal fun ImpactAndRelationshipsFullHubSection(
                     contactError?.let { err ->
                         Text(err, color = style.danger, style = MaterialTheme.typography.labelSmall)
                     }
-                    Text("CIRCLE", style = CairnSectionKicker, color = style.text2)
+                    Text("Circle", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("family", "friend", "work", "mentor").forEach { rt ->
                             CairnSelectChip(
@@ -1022,7 +973,7 @@ internal fun ImpactAndRelationshipsFullHubSection(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    Text("PREFERRED CHANNEL", style = CairnSectionKicker, color = style.text2)
+                    Text("Preferred channel", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("call", "text", "coffee", "in_person").forEach { ch ->
                             CairnSelectChip(

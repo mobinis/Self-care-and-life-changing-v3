@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
+import com.selfcarehero.nativeapp.ui.components.CairnProgressTrack
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -75,7 +76,6 @@ import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
 import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
 import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
-import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import java.time.Instant
 import java.time.ZoneId
@@ -167,7 +167,7 @@ fun LazyListScope.selfTestAndChecklistItems(
             ) {
                 Text(
                     text = "PHONE BATTERY TIPS · ${guide.vendorName.uppercase(Locale.ROOT)}",
-                    style = CairnSectionKicker,
+                    style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = style.emberText
                 )
@@ -198,7 +198,7 @@ fun LazyListScope.selfTestAndChecklistItems(
         val style = LocalSanctuaryStyle.current
         Text(
             text = "1) DEEP ALARM TESTS AD1-AD20 (${summary.deepPassed}/${summary.deepTotal})",
-            style = CairnSectionKicker,
+            style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
             color = style.emberText,
             modifier = Modifier
@@ -222,7 +222,7 @@ fun LazyListScope.selfTestAndChecklistItems(
         val style = LocalSanctuaryStyle.current
         Text(
             text = "2) AUTOMATIC DEVICE CHECKS A1-A13 (${summary.autoPassed}/${summary.autoTotal})",
-            style = CairnSectionKicker,
+            style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
             color = style.emberText,
             modifier = Modifier
@@ -246,7 +246,7 @@ fun LazyListScope.selfTestAndChecklistItems(
         val style = LocalSanctuaryStyle.current
         Text(
             text = "3) GUIDED LIVE PHONE TESTS GD1-GD20 (${summary.guidedPassed}/${summary.guidedTotal})",
-            style = CairnSectionKicker,
+            style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
             color = style.emberText,
             modifier = Modifier
@@ -268,7 +268,7 @@ fun LazyListScope.selfTestAndChecklistItems(
         val style = LocalSanctuaryStyle.current
         Text(
             text = "4) MY PHONE CHECKLIST C1-C18 (${summary.checklistPassed}/${summary.checklistTotal})",
-            style = CairnSectionKicker,
+            style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
             color = style.emberText,
             modifier = Modifier
@@ -326,8 +326,8 @@ private fun SelfTestSummaryCard(
         borderColor = style.lineStrong
     ) {
         Text(
-            text = "DEVICE SELF-TEST & CHECKLIST",
-            style = CairnSectionKicker,
+            text = "Device self-test & checklist",
+            style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
             color = style.emberText,
             modifier = Modifier.semantics { heading() }
@@ -462,7 +462,7 @@ private fun CrashRecoveryCard(
     ) {
         Text(
             text = "CRASH RECOVERY LOG${activeRoute?.let { " — Screen: $it" } ?: ""}",
-            style = CairnSectionKicker,
+            style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
             color = style.danger
         )
@@ -515,14 +515,14 @@ private fun FeatureCoverageCard(
     ) {
         Text(
             text = "FEATURE TEST REGISTRY (${summary.featureCovered} of ${summary.featureTotal} features covered)",
-            style = CairnSectionKicker,
+            style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
             color = if (uncoveredOrFailed.isNotEmpty()) style.danger else style.ok
         )
-        LinearProgressIndicator(
-            progress = { progress },
+        CairnProgressTrack(
+            progress = progress,
             modifier = Modifier.fillMaxWidth(),
-            color = if (uncoveredOrFailed.isNotEmpty()) style.ember else style.ok,
+            indicatorColor = if (uncoveredOrFailed.isNotEmpty()) style.ember else style.ok,
             trackColor = style.lineStrong
         )
         Text(
@@ -598,7 +598,7 @@ private fun ScreenTourCard(
     CairnCard {
         Text(
             text = "PROGRAMMATIC SCREEN TOUR (${summary.tourPassed}/${summary.tourTotal} routes verified)",
-            style = CairnSectionKicker,
+            style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
             color = style.emberText
         )
@@ -662,8 +662,8 @@ private fun SelfTestDiagnosticsLabCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "DIAGNOSTICS LAB & LIVE INSPECTOR",
-                style = CairnSectionKicker,
+                text = "Diagnostics lab & live inspector",
+                style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = style.emberText,
                 modifier = Modifier.weight(1f)

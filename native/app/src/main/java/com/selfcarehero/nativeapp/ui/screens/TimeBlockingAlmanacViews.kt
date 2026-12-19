@@ -11,31 +11,23 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -44,7 +36,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -62,10 +53,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.zIndex
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -92,11 +80,22 @@ import com.selfcarehero.nativeapp.domain.TimeBlockingAlmanacEngine
 import com.selfcarehero.nativeapp.domain.TimeBlockingSettings
 import com.selfcarehero.nativeapp.domain.UnplannedTimeLog
 import com.selfcarehero.nativeapp.ui.components.CairnCard
+import com.selfcarehero.nativeapp.ui.components.CairnDomainTabItem
+import com.selfcarehero.nativeapp.ui.components.CairnEditorialDivider
+import com.selfcarehero.nativeapp.ui.components.CairnEmptyState
 import com.selfcarehero.nativeapp.ui.components.CairnIcons
 import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
+import com.selfcarehero.nativeapp.ui.components.CairnSearchField
 import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
 import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
+import com.selfcarehero.nativeapp.ui.components.CairnStatPill
+import com.selfcarehero.nativeapp.ui.components.CairnStatusDot
+import com.selfcarehero.nativeapp.ui.components.CairnStatusTone
+import com.selfcarehero.nativeapp.ui.components.CairnSubTabBar
 import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
+import com.selfcarehero.nativeapp.ui.components.CairnTimelineBlockSurface
+import com.selfcarehero.nativeapp.ui.components.CategoryIconTile
+import com.selfcarehero.nativeapp.ui.components.CategoryTileSize
 import com.selfcarehero.nativeapp.ui.components.Square24HourDayGrid
 import com.selfcarehero.nativeapp.ui.components.categoryIconVector
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
@@ -110,7 +109,6 @@ import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.roundToInt
 
 private fun playGentleCue(soundEnabled: Boolean, isComplete: Boolean) {
     if (!soundEnabled) return
@@ -178,7 +176,7 @@ fun AlmanacBottomTabBar(
         modifier = modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            HorizontalDivider(color = style.line)
+            CairnEditorialDivider()
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -187,13 +185,14 @@ fun AlmanacBottomTabBar(
             ) {
                 AlmanacTab.entries.forEach { tab ->
                     val isSelected = activeTab == tab
-                    val icon = when (tab) {
-                        AlmanacTab.TODAY -> CairnIcons.Clock
-                        AlmanacTab.WEEK -> CairnIcons.Calendar
-                        AlmanacTab.MONTH -> CairnIcons.LayoutGrid
-                        AlmanacTab.INBOX -> CairnIcons.FolderInput
-                        AlmanacTab.REVIEW -> CairnIcons.BarChart3
+                    val (icon, tabCategory) = when (tab) {
+                        AlmanacTab.TODAY -> CairnIcons.Clock to "deep-work"
+                        AlmanacTab.WEEK -> CairnIcons.Calendar to "learning"
+                        AlmanacTab.MONTH -> CairnIcons.LayoutGrid to "health"
+                        AlmanacTab.INBOX -> CairnIcons.FolderInput to "joy"
+                        AlmanacTab.REVIEW -> CairnIcons.BarChart3 to "systems"
                     }
+                    val pal = style.categoryPalette(tabCategory)
                     val label = if (tab == AlmanacTab.INBOX && inboxCount > 0) {
                         "${tab.label} ($inboxCount)"
                     } else {
@@ -204,39 +203,42 @@ fun AlmanacBottomTabBar(
                         verticalArrangement = Arrangement.Center,
                         modifier = Modifier
                             .weight(1f)
-                            .heightIn(min = 52.dp)
+                            .heightIn(min = 54.dp)
                             .clip(RoundedCornerShape(style.smallCorner))
                             .clickable { onSelectTab(tab) }
                             .semantics {
                                 role = Role.Tab
                                 selected = isSelected
                             }
-                            .padding(vertical = 6.dp)
+                            .padding(vertical = 4.dp)
                     ) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = null,
-                            tint = if (isSelected) style.emberText else style.text2,
-                            modifier = Modifier.size(19.dp)
-                        )
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(if (isSelected) pal.soft else Color.Transparent)
+                                .border(
+                                    width = if (isSelected) 1.dp else 0.dp,
+                                    color = if (isSelected) pal.border else Color.Transparent,
+                                    shape = RoundedCornerShape(999.dp)
+                                )
+                                .padding(horizontal = 12.dp, vertical = 4.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                tint = if (isSelected) pal.main else style.text2,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                         Spacer(Modifier.height(2.dp))
                         Text(
                             text = label,
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (isSelected) style.emberText else style.text2,
+                            color = if (isSelected) pal.ink else style.text2,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
-                        )
-                        Spacer(Modifier.height(3.dp))
-                        Box(
-                            modifier = Modifier
-                                .width(22.dp)
-                                .height(2.dp)
-                                .background(
-                                    if (isSelected) style.ember else style.surface,
-                                    RoundedCornerShape(1.dp)
-                                )
                         )
                     }
                 }
@@ -449,7 +451,8 @@ fun AlmanacTodayTabContent(
     onDeleteBlock: (TimeBlockTask) -> Unit,
     onQuickCreate: (QuickCreateBlockInput) -> Unit,
     onOpenInboxTab: () -> Unit,
-    onOpenFieldbookGuide: (String, String) -> Unit
+    onOpenFieldbookGuide: (String, String) -> Unit,
+    onOpenCheckIn: ((TimeBlockTask) -> Unit)? = null
 ) {
     val style = LocalSanctuaryStyle.current
     val haptic = LocalHapticFeedback.current
@@ -672,9 +675,9 @@ fun AlmanacTodayTabContent(
             }
         }
 
-        // 3. Cozy Color-Coded Drag-and-Drop Block Studio
+        // 3. Chronological Timeline (default) + optional 24h Color Grid
         var canvasFilter by rememberSaveable { mutableStateOf("all") }
-        var viewMode by rememberSaveable { mutableStateOf("cozy") } // "cozy" | "list"
+        var viewMode by rememberSaveable { mutableStateOf("timeline") } // "timeline" | "cozy"
         var quickSlotTime by remember { mutableStateOf<String?>(null) }
         var quickSlotTitle by remember { mutableStateOf("") }
         var quickSlotDuration by remember { mutableIntStateOf(45) }
@@ -684,8 +687,9 @@ fun AlmanacTodayTabContent(
             if (canvasFilter == "all") dayBlocks
             else dayBlocks.filter { TimeBlockingAlmanacEngine.canonicalCategoryKey(it.category) == canvasFilter }
         }
-        val laidOutBlocks = remember(filteredDayBlocks, selectedDate) {
-            TimeBlockingAlmanacEngine.layoutOverlappingBlocks(filteredDayBlocks, selectedDate)
+        val laidOutBlocks = remember(filteredDayBlocks, selectedDate, viewMode) {
+            if (viewMode == "cozy") TimeBlockingAlmanacEngine.layoutOverlappingBlocks(filteredDayBlocks, selectedDate)
+            else emptyList()
         }
 
         CairnCard {
@@ -696,7 +700,7 @@ fun AlmanacTodayTabContent(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        "Day canvas",
+                        "Day timeline",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = style.text
@@ -705,7 +709,7 @@ fun AlmanacTodayTabContent(
                         text = if (viewMode == "cozy") {
                             "${filteredDayBlocks.size} blocks · 24h color grid · Tap any square"
                         } else {
-                            "${filteredDayBlocks.size} blocks · Compact list"
+                            "${filteredDayBlocks.size} blocks · Chronological planned vs actual"
                         },
                         style = MaterialTheme.typography.labelSmall,
                         color = style.text2
@@ -718,11 +722,11 @@ fun AlmanacTodayTabContent(
                         .padding(3.dp),
                     horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    listOf("cozy" to "Blocks", "list" to "List").forEach { (id, label) ->
+                    listOf("timeline" to "Timeline", "cozy" to "24h Grid").forEach { (id, label) ->
                         val active = viewMode == id
                         Box(
                             modifier = Modifier
-                                .heightIn(min = 40.dp)
+                                .heightIn(min = 48.dp)
                                 .clip(RoundedCornerShape(style.smallCorner))
                                 .background(if (active) style.surface else Color.Transparent)
                                 .clickable(role = Role.Tab) { viewMode = id }
@@ -763,7 +767,7 @@ fun AlmanacTodayTabContent(
                             if (active) style.primary else (filterPal?.border ?: style.line)
                         ),
                         modifier = Modifier
-                            .heightIn(min = 42.dp)
+                            .heightIn(min = 48.dp)
                             .clickable { canvasFilter = key }
                     ) {
                         Row(
@@ -810,9 +814,9 @@ fun AlmanacTodayTabContent(
                             fontWeight = FontWeight.SemiBold,
                             color = style.emberText,
                             modifier = Modifier
-                                .heightIn(min = 44.dp)
+                                .heightIn(min = 48.dp)
                                 .clickable(onClick = onOpenInboxTab)
-                                .padding(horizontal = 8.dp, vertical = 10.dp)
+                                .padding(horizontal = 8.dp, vertical = 12.dp)
                         )
                     }
                     Row(
@@ -911,9 +915,9 @@ fun AlmanacTodayTabContent(
                             style = MaterialTheme.typography.labelSmall,
                             color = style.text2,
                             modifier = Modifier
-                                .heightIn(min = 36.dp)
+                                .heightIn(min = 48.dp)
                                 .clickable { quickSlotTime = null }
-                                .padding(horizontal = 6.dp, vertical = 6.dp)
+                                .padding(horizontal = 10.dp, vertical = 12.dp)
                         )
                     }
                     OutlinedTextField(
@@ -945,7 +949,8 @@ fun AlmanacTodayTabContent(
                             CairnSelectChip(
                                 label = label,
                                 selected = quickSlotCategory == key,
-                                onClick = { quickSlotCategory = key }
+                                onClick = { quickSlotCategory = key },
+                                categoryKey = key
                             )
                         }
                     }
@@ -1007,43 +1012,62 @@ fun AlmanacTodayTabContent(
                     }
                 )
             } else if (filteredDayBlocks.isEmpty()) {
-                CairnSunkenBox {
-                    Text(
-                        "No blocks scheduled in this view. Tap + Add or pick an open hour in Blocks mode.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = style.text2
-                    )
-                }
+                CairnEmptyState(
+                    title = "An open timeline",
+                    message = "No blocks scheduled for this view yet. Tap + Add above or switch to 24h Grid to place an hour.",
+                    icon = CairnIcons.Clock,
+                    categoryKey = "deep-work"
+                )
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     filteredDayBlocks.forEach { blk ->
                         val isExpanded = expandedId == blk.id
                         val hasOverlap = blk.id in overlaps
-                        val pal = style.categoryPalette(TimeBlockingAlmanacEngine.canonicalCategoryKey(blk.category))
+                        val canonicalCat = TimeBlockingAlmanacEngine.canonicalCategoryKey(blk.category)
+                        val pal = style.categoryPalette(canonicalCat)
                         val accent = pal.main
                         val startMin = DateTimeUtils.parseTimeMinutes(blk.scheduledTime.ifBlank { "09:00" })
-                        val endStr = TimeBlockLifecycleEngine.formatMinutesToHHMM(min(1439, startMin + max(15, blk.estimatedDurationMinutes)))
+                        val endMin = min(1439, startMin + max(15, blk.estimatedDurationMinutes))
+                        val endStr = TimeBlockLifecycleEngine.formatMinutesToHHMM(endMin)
+                        val isBlockActiveNow = activeTimer?.linkedBlockId == blk.id ||
+                            (selectedDate == today && !blk.completed && nowMinutes in startMin until endMin)
+                        val isCheckInDue = !blk.completed && blk.checkInStatus != "resolved" &&
+                            (if (selectedDate == today) nowMinutes >= endMin else selectedDate < today)
+                        val statusTone = when {
+                            blk.completed -> CairnStatusTone.COMPLETED
+                            isBlockActiveNow -> CairnStatusTone.ACTIVE
+                            isCheckInDue || hasOverlap -> CairnStatusTone.WARN
+                            blk.status == "paused" -> CairnStatusTone.NEUTRAL
+                            else -> CairnStatusTone.PLANNED
+                        }
+                        val statusLabel = when {
+                            blk.completed -> "Done"
+                            isBlockActiveNow -> "Now"
+                            isCheckInDue -> "Check-in due"
+                            hasOverlap -> "Overlap"
+                            blk.status == "paused" -> "Paused"
+                            else -> "Planned"
+                        }
+                        val plannedVsActualLabel = if (blk.completed || blk.checkInStatus == "resolved") {
+                            "Planned ${blk.estimatedDurationMinutes}m · Actual ${blk.actualDurationMinutes}m"
+                        } else {
+                            "${blk.estimatedDurationMinutes}m planned"
+                        }
+                        val hasNotesOrJournal = !blk.notes.isNullOrBlank() ||
+                            !blk.actualNotes.isNullOrBlank() ||
+                            blk.linkedEntityType == "journal"
+                        val isSeriesPart = blk.parentRangeId != null || blk.orderInSeries != null
 
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = if (blk.completed) style.surfaceSunken else pal.soft,
-                            border = BorderStroke(
-                                1.dp,
-                                when {
-                                    isExpanded -> accent
-                                    hasOverlap -> style.warn
-                                    blk.completed -> style.line
-                                    else -> pal.border
-                                }
-                            ),
-                            modifier = Modifier.fillMaxWidth()
+                        CairnTimelineBlockSurface(
+                            categoryKey = canonicalCat,
+                            isActiveNow = isBlockActiveNow || isExpanded,
+                            isCompleted = blk.completed,
+                            onClick = { expandedId = if (isExpanded) null else blk.id }
                         ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .heightIn(min = 58.dp)
-                                    .clickable { expandedId = if (isExpanded) null else blk.id }
-                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                                    .heightIn(min = 54.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
@@ -1084,7 +1108,10 @@ fun AlmanacTodayTabContent(
                                     }
                                 }
 
-                                Column(modifier = Modifier.weight(1f)) {
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -1096,18 +1123,53 @@ fun AlmanacTodayTabContent(
                                             color = if (blk.completed) style.text2 else style.text,
                                             textDecoration = if (blk.completed) TextDecoration.LineThrough else null,
                                             maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f, fill = false)
                                         )
-                                        if (hasOverlap) {
-                                            Icon(CairnIcons.AlertTriangle, contentDescription = "Overlap warning", tint = style.warn, modifier = Modifier.size(14.dp))
+                                        if (blk.hardAlarmEnabled == true) {
+                                            Icon(
+                                                CairnIcons.Bell,
+                                                contentDescription = "Hard alarm enabled",
+                                                tint = style.danger,
+                                                modifier = Modifier.size(13.dp)
+                                            )
+                                        }
+                                        if (hasNotesOrJournal) {
+                                            Icon(
+                                                CairnIcons.BookOpen,
+                                                contentDescription = "Has notes or journal link",
+                                                tint = style.text2,
+                                                modifier = Modifier.size(13.dp)
+                                            )
                                         }
                                     }
                                     Text(
-                                        text = "${blk.scheduledTime}–$endStr · ${blk.estimatedDurationMinutes}m · ${categoryShortLabel(blk.category)}",
+                                        text = "${blk.scheduledTime}–$endStr · $plannedVsActualLabel",
                                         style = MaterialTheme.typography.labelSmall,
                                         fontFamily = CairnMonoFamily,
-                                        color = style.text2
+                                        color = style.text2,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        CairnStatusDot(label = statusLabel, tone = statusTone)
+                                        Text(
+                                            text = categoryShortLabel(blk.category),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = style.text2
+                                        )
+                                        if (isSeriesPart) {
+                                            Text(
+                                                text = "Part ${blk.orderInSeries ?: 1}/${blk.seriesTotalBlocks ?: "?"}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontFamily = CairnMonoFamily,
+                                                color = style.emberText
+                                            )
+                                        }
+                                    }
                                 }
 
                                 if (!blk.completed) {
@@ -1169,16 +1231,21 @@ fun AlmanacTodayTabContent(
                                     color = style.text2
                                 )
                             }
-                            Text(
-                                text = "Done",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = style.text2,
+                            Box(
                                 modifier = Modifier
-                                    .heightIn(min = 36.dp)
-                                    .clickable { expandedId = null }
-                                    .padding(horizontal = 8.dp, vertical = 6.dp)
-                            )
+                                    .heightIn(min = 48.dp)
+                                    .clip(RoundedCornerShape(style.smallCorner))
+                                    .clickable(role = Role.Button) { expandedId = null }
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "Done",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = style.text2
+                                )
+                            }
                         }
                         FlowRow(
                             modifier = Modifier.fillMaxWidth(),
@@ -1230,6 +1297,12 @@ fun AlmanacTodayTabContent(
                                     onClick = { onOpenFieldbookGuide(fieldbookId, selectedBlock.id) },
                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                                 ) { Text("Step guide", style = MaterialTheme.typography.labelSmall) }
+                            }
+                            if (onOpenCheckIn != null) {
+                                CairnPrimaryButton(
+                                    onClick = { onOpenCheckIn(selectedBlock) },
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                ) { Text(if (selectedBlock.checkInStatus == "resolved") "Edit check-in" else "Check in", style = MaterialTheme.typography.labelSmall) }
                             }
                             CairnSecondaryButton(
                                 onClick = { onEditBlock(selectedBlock) },
@@ -1408,24 +1481,17 @@ fun AlmanacMonthTabContent(
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(style.listSpacing)) {
-        CairnCard {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                CairnSelectChip(
-                    label = "Month grid",
-                    selected = !showYearHeatmap,
-                    onClick = { showYearHeatmap = false },
-                    modifier = Modifier.weight(1f)
-                )
-                CairnSelectChip(
-                    label = "Year heatmap",
-                    selected = showYearHeatmap,
-                    onClick = { showYearHeatmap = true },
-                    modifier = Modifier.weight(1f)
-                )
-            }
+        CairnCard(borderColor = style.categoryPalette("health").border) {
+            CairnSubTabBar(
+                items = remember {
+                    listOf(
+                        CairnDomainTabItem(false, "Month grid", "health", CairnIcons.Calendar),
+                        CairnDomainTabItem(true, "Year heatmap", "learning", CairnIcons.Flame)
+                    )
+                },
+                selectedValue = showYearHeatmap,
+                onSelect = { showYearHeatmap = it }
+            )
 
             if (!showYearHeatmap) {
                 val monthTitle = remember(monthAnchor) {
@@ -1523,18 +1589,27 @@ fun AlmanacMonthTabContent(
                 }
             } else {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CairnSunkenBox(modifier = Modifier.weight(1f)) {
-                        Text("Continuity", style = MaterialTheme.typography.labelSmall, color = style.text2)
-                        Text("${heatmap.currentContinuityStreak}d", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, fontFamily = CairnMonoFamily, color = style.text)
-                    }
-                    CairnSunkenBox(modifier = Modifier.weight(1f)) {
-                        Text("Best", style = MaterialTheme.typography.labelSmall, color = style.text2)
-                        Text("${heatmap.bestContinuityStreak}d", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, fontFamily = CairnMonoFamily, color = style.text)
-                    }
-                    CairnSunkenBox(modifier = Modifier.weight(1f)) {
-                        Text("Rest held", style = MaterialTheme.typography.labelSmall, color = style.text2)
-                        Text("${heatmap.protectedRestDays}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, fontFamily = CairnMonoFamily, color = style.ok)
-                    }
+                    CairnStatPill(
+                        label = "Continuity",
+                        value = "${heatmap.currentContinuityStreak}d",
+                        categoryKey = "joy",
+                        icon = CairnIcons.Flame,
+                        modifier = Modifier.weight(1f)
+                    )
+                    CairnStatPill(
+                        label = "Best",
+                        value = "${heatmap.bestContinuityStreak}d",
+                        categoryKey = "deep-work",
+                        icon = CairnIcons.Award,
+                        modifier = Modifier.weight(1f)
+                    )
+                    CairnStatPill(
+                        label = "Rest held",
+                        value = "${heatmap.protectedRestDays}",
+                        categoryKey = "health",
+                        icon = CairnIcons.Heart,
+                        modifier = Modifier.weight(1f)
+                    )
                 }
                 Row(
                     modifier = Modifier
@@ -1654,10 +1729,34 @@ fun AlmanacInboxTabContent(
     var draftTitle by rememberSaveable { mutableStateOf("") }
     var draftMins by rememberSaveable { mutableIntStateOf(30) }
     var draftCategory by rememberSaveable { mutableStateOf("work") }
+    var inboxQuery by rememberSaveable { mutableStateOf("") }
+    var inboxCategoryFilter by rememberSaveable { mutableStateOf("all") }
+
+    val filteredInboxTasks = remember(inboxTasks, inboxQuery, inboxCategoryFilter) {
+        val q = inboxQuery.trim().lowercase()
+        inboxTasks.filter { task ->
+            val catKey = TimeBlockingAlmanacEngine.canonicalCategoryKey(task.category)
+            val filterMatch = inboxCategoryFilter == "all" || catKey == TimeBlockingAlmanacEngine.canonicalCategoryKey(inboxCategoryFilter)
+            val queryMatch = q.isEmpty() ||
+                task.title.lowercase().contains(q) ||
+                (task.notes ?: "").lowercase().contains(q) ||
+                task.tags.orEmpty().any { it.lowercase().contains(q) }
+            filterMatch && queryMatch
+        }
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(style.listSpacing)) {
-        CairnCard {
-            Text("Inbox capture", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = style.text)
+        val joyPal = style.categoryPalette("joy")
+        CairnCard(borderColor = joyPal.border) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                CategoryIconTile(category = "joy", size = CategoryTileSize.SM) { tint ->
+                    Icon(CairnIcons.Inbox, contentDescription = null, tint = tint, modifier = Modifier.size(15.dp))
+                }
+                Text("Task capture", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = style.text)
+            }
             OutlinedTextField(
                 value = draftTitle,
                 onValueChange = { draftTitle = it },
@@ -1679,7 +1778,8 @@ fun AlmanacInboxTabContent(
                     CairnSelectChip(
                         label = label,
                         selected = draftCategory == id,
-                        onClick = { draftCategory = id }
+                        onClick = { draftCategory = id },
+                        categoryKey = id
                     )
                 }
             }
@@ -1710,44 +1810,121 @@ fun AlmanacInboxTabContent(
         }
 
         CairnCard {
-            Text("Waiting to schedule (${inboxTasks.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = style.text)
-            if (inboxTasks.isEmpty()) {
-                Text("Inbox is clear. Capture anything above anytime.", style = MaterialTheme.typography.bodySmall, color = style.text2)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Waiting to schedule (${filteredInboxTasks.size})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = style.text)
+                if (inboxQuery.isNotBlank() || inboxCategoryFilter != "all") {
+                    Box(
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .clickable(role = Role.Button) {
+                                inboxQuery = ""
+                                inboxCategoryFilter = "all"
+                            }
+                            .padding(horizontal = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("Clear", style = MaterialTheme.typography.labelSmall, color = style.emberText)
+                    }
+                }
+            }
+            if (inboxTasks.isNotEmpty()) {
+                CairnSearchField(
+                    query = inboxQuery,
+                    onQueryChange = { inboxQuery = it },
+                    placeholder = "Search tasks, notes, or tags…"
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("all" to "All", "work" to "Craft", "learning" to "Learn", "health" to "Body", "rest" to "Rest").forEach { (id, label) ->
+                        CairnSelectChip(
+                            label = label,
+                            selected = inboxCategoryFilter == id,
+                            onClick = { inboxCategoryFilter = id },
+                            categoryKey = if (id == "all") "systems" else id
+                        )
+                    }
+                }
+            }
+            if (filteredInboxTasks.isEmpty()) {
+                CairnEmptyState(
+                    title = if (inboxTasks.isEmpty()) "Inbox is clear" else "No matching tasks",
+                    message = if (inboxTasks.isEmpty()) {
+                        "Capture anything above anytime and slot it into your day when you are ready."
+                    } else {
+                        "Try clearing your search or choosing another category."
+                    },
+                    icon = CairnIcons.Inbox,
+                    categoryKey = "joy"
+                )
             } else {
-                inboxTasks.forEach { task ->
+                filteredInboxTasks.forEach { task ->
                     val suggestion = remember(task, allTasks, today, settings, circadianConfig, nowMinutes) {
                         TimeBlockingAlmanacEngine.suggestBestGapForTask(task, allTasks, today, settings, circadianConfig, nowMinutes)
                     }
-                    Surface(
-                        shape = RoundedCornerShape(style.controlCorner),
-                        color = style.surfaceSunken,
-                        border = BorderStroke(1.dp, style.line),
-                        modifier = Modifier.fillMaxWidth()
+                    val canonicalCat = TimeBlockingAlmanacEngine.canonicalCategoryKey(task.category)
+                    val hasGoalLink = task.linkedEntityType != null && task.linkedEntityId != null
+                    val hasNotes = !task.notes.isNullOrBlank()
+                    val statusLabel = when {
+                        hasGoalLink -> "Linked"
+                        hasNotes -> "Notes"
+                        else -> "Unscheduled"
+                    }
+                    val statusTone = if (hasGoalLink) CairnStatusTone.ACTIVE else CairnStatusTone.PLANNED
+
+                    CairnTimelineBlockSurface(
+                        categoryKey = canonicalCat,
+                        onClick = { onEditTask(task) }
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                                .heightIn(min = 48.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
+                            CategoryIconTile(category = canonicalCat, size = CategoryTileSize.SM) { tint ->
+                                Icon(categoryIcon(task.category), contentDescription = null, tint = tint, modifier = Modifier.size(15.dp))
+                            }
                             Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clickable { onEditTask(task) }
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
-                                Text(task.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = style.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(
+                                    task.title,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = style.text,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                                 Text(
                                     "${task.estimatedDurationMinutes}m · ${suggestion.bandLabel}",
                                     style = MaterialTheme.typography.labelSmall,
                                     fontFamily = CairnMonoFamily,
                                     color = style.text2
                                 )
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    CairnStatusDot(label = statusLabel, tone = statusTone)
+                                    task.tags.orEmpty().take(2).forEach { tag ->
+                                        Text(
+                                            text = "#$tag",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = style.text2
+                                        )
+                                    }
+                                }
                             }
                             CairnSecondaryButton(
                                 onClick = { onScheduleTask(task.id, suggestion.date, suggestion.startTime) },
                                 isActive = true,
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                modifier = Modifier.heightIn(min = 48.dp)
                             ) {
                                 Text(
                                     text = (if (suggestion.isTomorrow) "Tmrw " else "") + suggestion.startTime,

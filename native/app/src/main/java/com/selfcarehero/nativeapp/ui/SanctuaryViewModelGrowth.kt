@@ -8,7 +8,6 @@ import com.selfcarehero.nativeapp.domain.ConnectedTask
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.EcosystemCascadeAndUndoEngine
 import com.selfcarehero.nativeapp.domain.EntityRelationEngine
-import com.selfcarehero.nativeapp.domain.EventRecord
 import com.selfcarehero.nativeapp.domain.ExerciseItem
 import com.selfcarehero.nativeapp.domain.ExplorationItem
 import com.selfcarehero.nativeapp.domain.LibraryResourceEngine
@@ -167,11 +166,23 @@ fun SanctuaryViewModel.appendRoadmapStepTimestampNote(stepId: String, noteAdditi
     }
 }
 
-fun SanctuaryViewModel.applyRoadmapTemplate(templateKey: String) {
+fun SanctuaryViewModel.applyRoadmapTemplate(
+    templateKey: String,
+    customTitle: String? = null,
+    customDescription: String? = null,
+    customSteps: List<String>? = null
+) {
     val today = DateTimeUtils.todayStr()
     val now = System.currentTimeMillis()
-    val (goal, steps) = CrossHubSynergyEngine.buildRoadmapTemplate(templateKey, now, today)
-    updateState(toast = "🗺️ Added template '${goal.title}'") { s ->
+    val (goal, steps) = CrossHubSynergyEngine.buildRoadmapTemplate(
+        templateKey = templateKey,
+        nowMs = now,
+        todayStr = today,
+        customTitle = customTitle,
+        customDescription = customDescription,
+        customStepTitles = customSteps
+    )
+    updateState(toast = "Added template '${goal.title}'") { s ->
         s.copy(
             roadmapGoals = listOf(goal) + s.roadmapGoals,
             roadmapSteps = s.roadmapSteps + steps

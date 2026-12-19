@@ -49,7 +49,6 @@ import com.selfcarehero.nativeapp.ui.components.CairnSegmentBar
 import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
 import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
-import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import kotlinx.coroutines.delay
 
@@ -183,8 +182,9 @@ fun TodayQuickAddDialog(
 
                     1 -> {
                         Text(
-                            text = "ESTIMATED DURATION",
-                            style = CairnSectionKicker,
+                            text = "Estimated duration",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
                             color = style.text2
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -327,8 +327,9 @@ fun FrictionLogDialog(
                     color = style.text2
                 )
                 Text(
-                    text = "WHAT GOT IN THE WAY?",
-                    style = CairnSectionKicker,
+                    text = "What got in the way?",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
                     color = style.text2
                 )
                 FlowRow(

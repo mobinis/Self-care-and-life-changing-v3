@@ -61,7 +61,6 @@ import com.selfcarehero.nativeapp.domain.ThemePersonalizationSettings
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
 import com.selfcarehero.nativeapp.ui.theme.CairnFontPresets
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
-import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
 import com.selfcarehero.nativeapp.ui.theme.CompactDarkBg
 import com.selfcarehero.nativeapp.ui.theme.CompactDarkSurface
 import com.selfcarehero.nativeapp.ui.theme.CompactLightBg
@@ -163,6 +162,7 @@ fun ThemePersonalizationPanel(
     var expandedOverrideScreen by rememberSaveable { mutableStateOf<String?>(null) }
     var newTagName by rememberSaveable { mutableStateOf("") }
     var newTagColorHex by rememberSaveable { mutableStateOf("#10B981") }
+    var themeSubTab by rememberSaveable { mutableStateOf("presets") } // presets | type | layout
 
     val currentFontPreset = remember(theme.fontFamilyPreset) {
         normalizeFontPresetId(theme.fontFamilyPreset)
@@ -231,8 +231,9 @@ fun ThemePersonalizationPanel(
         viewModel.updateThemePersonalization(transform(theme))
     }
 
+    val learnPal = style.categoryPalette("learning")
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(style.listSpacing)) {
-        CairnCard {
+        CairnCard(borderColor = learnPal.border) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -243,15 +244,8 @@ fun ThemePersonalizationPanel(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(style.controlCorner),
-                        color = style.surfaceSunken,
-                        border = BorderStroke(1.dp, style.line),
-                        tonalElevation = 0.dp
-                    ) {
-                        Box(modifier = Modifier.padding(10.dp), contentAlignment = Alignment.Center) {
-                            Icon(CairnIcons.Palette, contentDescription = null, tint = style.text, modifier = Modifier.size(18.dp))
-                        }
+                    CategoryIconTile(category = "learning", size = CategoryTileSize.MD) { tint ->
+                        Icon(CairnIcons.Palette, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
@@ -296,39 +290,65 @@ fun ThemePersonalizationPanel(
                 }
             }
 
-            HorizontalDivider(color = style.line)
+            CairnSubTabBar(
+                items = remember(appState.sharedTags.size, showUniversalTagsManager) {
+                    buildList {
+                        add(CairnDomainTabItem("presets", "Theme & Colors", "learning", CairnIcons.Palette))
+                        add(CairnDomainTabItem("type", "Fonts & Feel", "relationships", CairnIcons.SlidersHorizontal))
+                        add(
+                            CairnDomainTabItem(
+                                "layout",
+                                "Screens & Tags",
+                                "systems",
+                                CairnIcons.Layers,
+                                if (showUniversalTagsManager) appState.sharedTags.size else null
+                            )
+                        )
+                    }
+                },
+                selectedValue = themeSubTab,
+                onSelect = { themeSubTab = it }
+            )
 
-            // Dark Mode toggle (layered charcoal Ink & Ember dark mode, never flat black)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                    Text(
-                        "Dark Mode",
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = style.text
-                    )
-                    Text(
-                        if (isDarkMode) "Layered charcoal surfaces active with calibrated Ink & Ember contrast." else "Warm stone paper surface with crisp Ink typography.",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = style.text2
+            if (themeSubTab == "presets") {
+                HorizontalDivider(color = style.line)
+
+                // Dark Mode toggle (layered charcoal Ink & Ember dark mode, never flat black)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                        Text(
+                            "Dark Mode",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = style.text
+                        )
+                        Text(
+                            if (isDarkMode) "Layered charcoal surfaces active with calibrated Ink & Ember contrast." else "Warm stone paper surface with crisp Ink typography.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = style.text2
+                        )
+                    }
+                    CairnSwitch(
+                        checked = isDarkMode,
+                        onCheckedChange = { viewModel.toggleDarkMode() },
+                        contentDescriptionLabel = "Dark Mode"
                     )
                 }
-                CairnSwitch(
-                    checked = isDarkMode,
-                    onCheckedChange = { viewModel.toggleDarkMode() },
-                    contentDescriptionLabel = "Dark Mode"
+
+                HorizontalDivider(color = style.line)
+
+                // 1. Visual Style Presets
+                CairnSectionTitle(
+                    title = "Visual Style Presets",
+                    subtitle = "Choose the paper tone and signal balance for your space",
+                    categoryKey = "learning",
+                    icon = CairnIcons.Palette
                 )
-            }
-
-            HorizontalDivider(color = style.line)
-
-            // 1. Visual Style Presets
-            Text("VISUAL STYLE PRESETS", style = CairnSectionKicker, color = style.text2)
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 presets.forEach { presetMeta ->
                     val selected = currentPreset == presetMeta.id
                     Surface(
@@ -410,14 +430,108 @@ fun ThemePersonalizationPanel(
                                 )
                             }
                         }
+                        }
                     }
                 }
-            }
 
-            HorizontalDivider(color = style.line)
+                HorizontalDivider(color = style.line)
 
-            // 2. Layout Density (Spacious | Comfortable | Compact)
-            Text("LAYOUT DENSITY", style = CairnSectionKicker, color = style.text2)
+                // 3. Accent Marker Override (Ember marker only — preserves Primary Ink / Ivory contrast!)
+                CairnSectionTitle(
+                    title = "Focus Accent Marker",
+                    categoryKey = "learning",
+                    icon = CairnIcons.Sparkles
+                )
+                Text(
+                    "Customizes your focus marker tint while keeping Dark Mode surfaces and Primary Ink buttons high-contrast.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = style.text2
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    accentOptions.forEachIndexed { idx, opt ->
+                        val isDefaultSelection = currentCustomHex == null && idx == 0
+                        val isSelected = isDefaultSelection ||
+                            (opt.hex != null && opt.hex.equals(currentCustomHex, ignoreCase = true))
+                        Surface(
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .clip(RoundedCornerShape(style.smallCorner))
+                                .clickable {
+                                    hexDraft = opt.hex ?: ""
+                                    commitTheme {
+                                        it.copy(
+                                            accentColor = opt.hex ?: "#E4572E",
+                                            customAccentColor = opt.hex
+                                        )
+                                    }
+                                },
+                            shape = RoundedCornerShape(style.smallCorner),
+                            color = if (isSelected) style.emberSoft else style.surfaceSunken,
+                            border = BorderStroke(1.dp, if (isSelected) style.ember else style.lineStrong),
+                            tonalElevation = 0.dp
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(12.dp)
+                                        .clip(CircleShape)
+                                        .background(opt.swatchColor)
+                                        .border(1.dp, style.lineStrong, CircleShape)
+                                )
+                                Text(
+                                    opt.label,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                    color = if (isSelected) style.emberText else style.text
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedTextField(
+                        value = hexDraft,
+                        onValueChange = { hexDraft = it },
+                        label = { Text("Custom Hex (optional, e.g. #2F7A4D)") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    CairnSecondaryButton(
+                        onClick = {
+                            val trimmed = hexDraft.trim()
+                            if (isDefaultOrLegacyAccentHex(trimmed)) {
+                                hexDraft = ""
+                                commitTheme { it.copy(accentColor = "#E4572E", customAccentColor = null) }
+                            } else if (parseHexColorOrNull(trimmed) != null) {
+                                val normalized = if (trimmed.startsWith("#")) trimmed else "#$trimmed"
+                                commitTheme { it.copy(accentColor = normalized, customAccentColor = normalized) }
+                            } else {
+                                viewModel.showToast("Enter valid 6-digit hex like #2F7A4D")
+                            }
+                        }
+                    ) { Text("Apply") }
+                }
+            } else if (themeSubTab == "type") {
+                HorizontalDivider(color = style.line)
+
+                // 2. Layout Density (Spacious | Comfortable | Compact)
+                CairnSectionTitle(
+                    title = "Layout Density",
+                    categoryKey = "relationships",
+                    icon = CairnIcons.SlidersHorizontal
+                )
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(
                     "spacious" to "Spacious",
@@ -438,7 +552,11 @@ fun ThemePersonalizationPanel(
             HorizontalDivider(color = style.line)
 
             // 2b. Typography & Bundled Fonts
-            Text("FONT FAMILY & TEXT SCALE", style = CairnSectionKicker, color = style.text2)
+            CairnSectionTitle(
+                title = "Font Family & Text Scale",
+                categoryKey = "relationships",
+                icon = CairnIcons.BookOpen
+            )
             Text(
                 "Bundled offline typefaces and global text scaling across every native tab.",
                 style = MaterialTheme.typography.labelSmall,
@@ -509,92 +627,6 @@ fun ThemePersonalizationPanel(
                 }
             }
 
-            HorizontalDivider(color = style.line)
-
-            // 3. Accent Marker Override (Ember marker only — preserves Primary Ink / Ivory contrast!)
-            Text("EMBER ACCENT MARKER", style = CairnSectionKicker, color = style.text2)
-            Text(
-                "Customizes your focus marker tint while keeping Dark Mode surfaces and Primary Ink buttons high-contrast.",
-                style = MaterialTheme.typography.labelSmall,
-                color = style.text2
-            )
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                accentOptions.forEachIndexed { idx, opt ->
-                    val isDefaultSelection = currentCustomHex == null && idx == 0
-                    val isSelected = isDefaultSelection ||
-                        (opt.hex != null && opt.hex.equals(currentCustomHex, ignoreCase = true))
-                    Surface(
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .clip(RoundedCornerShape(style.smallCorner))
-                            .clickable {
-                                hexDraft = opt.hex ?: ""
-                                commitTheme {
-                                    it.copy(
-                                        accentColor = opt.hex ?: "#E4572E",
-                                        customAccentColor = opt.hex
-                                    )
-                                }
-                            },
-                        shape = RoundedCornerShape(style.smallCorner),
-                        color = if (isSelected) style.emberSoft else style.surfaceSunken,
-                        border = BorderStroke(1.dp, if (isSelected) style.ember else style.lineStrong),
-                        tonalElevation = 0.dp
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(12.dp)
-                                    .clip(CircleShape)
-                                    .background(opt.swatchColor)
-                                    .border(1.dp, style.lineStrong, CircleShape)
-                            )
-                            Text(
-                                opt.label,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                color = if (isSelected) style.emberText else style.text
-                            )
-                        }
-                    }
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                OutlinedTextField(
-                    value = hexDraft,
-                    onValueChange = { hexDraft = it },
-                    label = { Text("Custom Hex (optional, e.g. #2F7A4D)") },
-                    singleLine = true,
-                    modifier = Modifier.weight(1f)
-                )
-                CairnSecondaryButton(
-                    onClick = {
-                        val trimmed = hexDraft.trim()
-                        if (isDefaultOrLegacyAccentHex(trimmed)) {
-                            hexDraft = ""
-                            commitTheme { it.copy(accentColor = "#E4572E", customAccentColor = null) }
-                        } else if (parseHexColorOrNull(trimmed) != null) {
-                            val normalized = if (trimmed.startsWith("#")) trimmed else "#$trimmed"
-                            commitTheme { it.copy(accentColor = normalized, customAccentColor = normalized) }
-                        } else {
-                            viewModel.showToast("Enter valid 6-digit hex like #2F7A4D")
-                        }
-                    }
-                ) { Text("Apply") }
-            }
-
             Text(
                 "Corner Radius Scale: ${(radiusDraft * 100).roundToInt()}%",
                 style = MaterialTheme.typography.labelMedium,
@@ -613,7 +645,11 @@ fun ThemePersonalizationPanel(
             HorizontalDivider(color = style.line)
 
             // 4. Tactile Feel & Audio Feedback
-            Text("FEEDBACK & MOTION", style = CairnSectionKicker, color = style.text2)
+            CairnSectionTitle(
+                title = "Feedback & Motion",
+                categoryKey = "health",
+                icon = CairnIcons.Activity
+            )
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("Haptic Vibration", style = MaterialTheme.typography.bodySmall, color = style.text)
                 CairnSwitch(
@@ -640,11 +676,18 @@ fun ThemePersonalizationPanel(
                     contentDescriptionLabel = "Chime and Sound Cues"
                 )
             }
+            }
         }
 
-        // 5. Per-Screen Layout Overrides (matching Web ThemePersonalizationManager)
-        CairnCard {
-            Text("PER-SCREEN LAYOUT OVERRIDES (OPTIONAL)", style = CairnSectionKicker, color = style.text2)
+        if (themeSubTab == "layout") {
+            // 5. Per-Screen Layout Overrides (matching Web ThemePersonalizationManager)
+            CairnCard(borderColor = style.categoryPalette("systems").border) {
+            CairnSectionTitle(
+                title = "Per-Screen Layout Overrides",
+                subtitle = "Optional — keep global defaults or tune individual tabs",
+                categoryKey = "systems",
+                icon = CairnIcons.Layers
+            )
             Text(
                 "Set a specific preset for an individual view while keeping your global default elsewhere.",
                 style = MaterialTheme.typography.bodySmall,
@@ -713,8 +756,14 @@ fun ThemePersonalizationPanel(
 
         // 6. Universal Custom Tags Library
         if (showUniversalTagsManager) {
-            CairnCard {
-                Text("UNIVERSAL TAGS LIBRARY (${appState.sharedTags.size})", style = CairnSectionKicker, color = style.text2)
+            CairnCard(borderColor = style.categoryPalette("joy").border) {
+                CairnSectionTitle(
+                    title = "Universal Tags Library",
+                    subtitle = "Shared labels across practices, goals, notes & time blocks",
+                    categoryKey = "joy",
+                    icon = CairnIcons.Sparkles,
+                    badgeText = "${appState.sharedTags.size}"
+                )
                 Text(
                     "Manage tags used across practices, goals, milestones, reflections & time blocks.",
                     style = MaterialTheme.typography.bodySmall,
@@ -810,6 +859,7 @@ fun ThemePersonalizationPanel(
                 }
             }
         }
+        }
     }
 }
 
@@ -878,26 +928,36 @@ fun DataSafeguardsPanel(
     val inventory = remember(appState) { BackupEngine.getAppStateInventory(appState) }
 
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(style.listSpacing)) {
+        val sysPal = style.categoryPalette("systems")
         // Header banner
-        CairnCard {
+        CairnCard(borderColor = sysPal.border) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                    Text(
-                        "Data Safeguards & Privacy Fortress",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = style.text,
-                        modifier = Modifier.semantics { heading() }
-                    )
-                    Text(
-                        "Sovereign local backup, encrypted .scb archives, PIN + biometric lock & atomic snapshots.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = style.text2
-                    )
+                Row(
+                    modifier = Modifier.weight(1f).padding(end = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    CategoryIconTile(category = "systems", size = CategoryTileSize.MD) { tint ->
+                        Icon(CairnIcons.Shield, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "Data Safeguards & Privacy Fortress",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = style.text,
+                            modifier = Modifier.semantics { heading() }
+                        )
+                        Text(
+                            "Sovereign local backup, encrypted .scb archives, PIN + biometric lock & atomic snapshots.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = style.text2
+                        )
+                    }
                 }
                 CairnTagBadge(
                     text = "100% Offline",
@@ -906,24 +966,19 @@ fun DataSafeguardsPanel(
                     border = style.ok.copy(alpha = 0.4f)
                 )
             }
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                listOf(
-                    "backup" to "Backup & Export",
-                    "restore" to "Safe Restore",
-                    "archive" to "Encrypted Vault",
-                    "pin" to "PIN & Biometrics",
-                    "reset" to "Data Hygiene"
-                ).forEach { (id, label) ->
-                    CairnSelectChip(
-                        label = label,
-                        selected = subTab == id,
-                        onClick = { subTab = id }
+            CairnDomainTabStrip(
+                items = remember {
+                    listOf(
+                        CairnDomainTabItem("backup", "Backup & Export", "systems", CairnIcons.Download),
+                        CairnDomainTabItem("restore", "Safe Restore", "health", CairnIcons.RefreshCw),
+                        CairnDomainTabItem("archive", "Encrypted Vault", "deep-work", CairnIcons.Lock),
+                        CairnDomainTabItem("pin", "PIN & Biometrics", "relationships", CairnIcons.Shield),
+                        CairnDomainTabItem("reset", "Data Hygiene", "joy", CairnIcons.Trash2)
                     )
-                }
-            }
+                },
+                selectedValue = subTab,
+                onSelect = { subTab = it }
+            )
         }
 
         when (subTab) {
@@ -935,8 +990,12 @@ fun DataSafeguardsPanel(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("FULL SNAPSHOT EXPORT", style = CairnSectionKicker, color = style.text2)
-                            Text("Timestamped, checksummed JSON & human-readable Markdown summary.", style = MaterialTheme.typography.bodySmall, color = style.text2)
+                            CairnSectionTitle(
+                                title = "Full Snapshot Export",
+                                subtitle = "Timestamped, checksummed JSON & human-readable Markdown summary.",
+                                categoryKey = "systems",
+                                icon = CairnIcons.Download
+                            )
                         }
                         CairnTagBadge(text = String.format(java.util.Locale.US, "%.1f KB", inventory.estimatedSizeBytes / 1024.0))
                     }
@@ -975,25 +1034,33 @@ fun DataSafeguardsPanel(
                 }
 
                 // 8-tile Local Database Inventory
-                CairnCard {
-                    Text("LOCAL DATABASE INVENTORY", style = CairnSectionKicker, color = style.text2)
+                CairnCard(borderColor = style.categoryPalette("systems").border) {
+                    CairnSectionTitle(
+                        title = "Local Database Inventory",
+                        subtitle = "Offline counts stored securely on this device",
+                        categoryKey = "systems",
+                        icon = CairnIcons.Database
+                    )
                     val tiles = listOf(
-                        "Connected Tasks" to inventory.tasksCount,
-                        "Life Goals" to inventory.goalsCount,
-                        "Active Habits" to inventory.habitsCount,
-                        "Time Blocks" to inventory.timeBlocksCount,
-                        "Workout Logs" to inventory.workoutsCount,
-                        "Reading Logs" to inventory.readingSessionsCount,
-                        "Journal Entries" to inventory.journalEntriesCount,
-                        "Period Reviews" to inventory.reviewsCount
+                        Triple("Connected Tasks", inventory.tasksCount, "systems" to CairnIcons.CheckCircle2),
+                        Triple("Life Goals", inventory.goalsCount, "learning" to CairnIcons.Compass),
+                        Triple("Active Habits", inventory.habitsCount, "health" to CairnIcons.Flame),
+                        Triple("Time Blocks", inventory.timeBlocksCount, "deep-work" to CairnIcons.Clock),
+                        Triple("Workout Logs", inventory.workoutsCount, "health" to CairnIcons.Activity),
+                        Triple("Reading Logs", inventory.readingSessionsCount, "learning" to CairnIcons.BookOpen),
+                        Triple("Journal Entries", inventory.journalEntriesCount, "rest" to CairnIcons.Edit3),
+                        Triple("Period Reviews", inventory.reviewsCount, "relationships" to CairnIcons.Calendar)
                     )
                     tiles.chunked(2).forEach { pair ->
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            pair.forEach { (label, count) ->
-                                CairnSunkenBox(modifier = Modifier.weight(1f)) {
-                                    Text(label, style = MaterialTheme.typography.labelSmall, color = style.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(count.toString(), style = MaterialTheme.typography.titleMedium, fontFamily = CairnMonoFamily, fontWeight = FontWeight.SemiBold, color = style.text)
-                                }
+                            pair.forEach { (label, count, stylePair) ->
+                                CairnStatPill(
+                                    label = label,
+                                    value = count.toString(),
+                                    categoryKey = stylePair.first,
+                                    icon = stylePair.second,
+                                    modifier = Modifier.weight(1f)
+                                )
                             }
                         }
                     }
@@ -1019,8 +1086,12 @@ fun DataSafeguardsPanel(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("MULTI-SLOT SNAPSHOT VAULT", style = CairnSectionKicker, color = style.text2)
-                            Text("Up to 10 on-device checkpoints with instant restore.", style = MaterialTheme.typography.bodySmall, color = style.text2)
+                            CairnSectionTitle(
+                                title = "Multi-Slot Snapshot Vault",
+                                subtitle = "Up to 10 on-device checkpoints with instant restore.",
+                                categoryKey = "health",
+                                icon = CairnIcons.RefreshCw
+                            )
                         }
                         CairnTagBadge(text = "${appState.snapshots.size} / 10 slots", isEmber = appState.snapshots.isNotEmpty())
                     }
@@ -1080,8 +1151,12 @@ fun DataSafeguardsPanel(
                 }
 
                 // Safe JSON Import & Pre-Commit Diff
-                CairnCard {
-                    Text("SAFE BACKUP INGESTION (v20–v25)", style = CairnSectionKicker, color = style.text2)
+                CairnCard(borderColor = style.categoryPalette("health").border) {
+                    CairnSectionTitle(
+                        title = "Safe Backup Ingestion (v20–v25)",
+                        categoryKey = "health",
+                        icon = CairnIcons.Upload
+                    )
                     Text("Load a JSON file or paste backup content to inspect collection diffs before overwriting.", style = MaterialTheme.typography.bodySmall, color = style.text2)
                     CairnPrimaryButton(
                         onClick = { importJsonLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
@@ -1170,8 +1245,12 @@ fun DataSafeguardsPanel(
             }
 
             "archive" -> {
-                CairnCard {
-                    Text("ENCRYPTED ARCHIVE (.scb) & SYNC TOKEN", style = CairnSectionKicker, color = style.text2)
+                CairnCard(borderColor = style.categoryPalette("deep-work").border) {
+                    CairnSectionTitle(
+                        title = "Encrypted Archive (.scb) & Sync Token",
+                        categoryKey = "deep-work",
+                        icon = CairnIcons.Lock
+                    )
                     Text(
                         "Authenticated AES-256-GCM + 600k PBKDF2 zero-knowledge encryption on device.",
                         style = MaterialTheme.typography.bodySmall,
@@ -1211,7 +1290,11 @@ fun DataSafeguardsPanel(
 
                     HorizontalDivider(color = style.line)
 
-                    Text("AIR-GAPPED CROSS-DEVICE SYNC TOKEN", style = CairnSectionKicker, color = style.text2)
+                    CairnSectionTitle(
+                        title = "Air-Gapped Cross-Device Sync Token",
+                        categoryKey = "deep-work",
+                        icon = CairnIcons.Link2
+                    )
                     CairnPrimaryButton(
                         onClick = { viewModel.generateEncryptedSyncToken(archivePassphrase) },
                         enabled = archivePassphrase.length >= 4,
@@ -1269,8 +1352,12 @@ fun DataSafeguardsPanel(
             }
 
             "pin" -> {
-                CairnCard {
-                    Text("PBKDF2 PIN & BIOMETRIC VAULT LOCK", style = CairnSectionKicker, color = style.text2)
+                CairnCard(borderColor = style.categoryPalette("relationships").border) {
+                    CairnSectionTitle(
+                        title = "PIN & Biometric Vault Lock",
+                        categoryKey = "relationships",
+                        icon = CairnIcons.Shield
+                    )
                     Text(
                         if (appState.pinLockEnabled) {
                             "PIN Lock is ACTIVE (salted PBKDF2-HMAC-SHA256) with cooldown lockout and screenshot hiding."
@@ -1351,16 +1438,14 @@ fun DataSafeguardsPanel(
 
             "reset" -> {
                 val placeholderCount = remember(appState) { AnalyticsAndReviewEngine.countPlaceholderItems(appState) }
-                CairnCard {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("DATA HYGIENE", style = CairnSectionKicker, color = style.text2)
-                        CairnTagBadge(text = "$placeholderCount found", isEmber = placeholderCount > 0)
-                    }
-                    Text("Remove any placeholder, sample, or test items without losing your personal records.", style = MaterialTheme.typography.bodySmall, color = style.text2)
+                CairnCard(borderColor = style.categoryPalette("joy").border) {
+                    CairnSectionTitle(
+                        title = "Data Hygiene",
+                        subtitle = "Clear sample items without touching personal records",
+                        categoryKey = "joy",
+                        icon = CairnIcons.Sparkles,
+                        badgeText = "$placeholderCount found"
+                    )
                     CairnSecondaryButton(
                         onClick = { viewModel.clearDemoAndPlaceholders() },
                         modifier = Modifier.fillMaxWidth()
@@ -1372,7 +1457,11 @@ fun DataSafeguardsPanel(
                 }
 
                 CairnCard(borderColor = style.danger) {
-                    Text("DESTRUCTIVE FACTORY PURGE", style = CairnSectionKicker, color = style.danger)
+                    CairnSectionTitle(
+                        title = "Factory Reset Workspace",
+                        categoryKey = "deep-work",
+                        icon = CairnIcons.AlertTriangle
+                    )
                     Text(
                         "Permanently resets all local tasks, goals, habits, workouts, and reflections back to clean defaults.",
                         style = MaterialTheme.typography.bodySmall,
@@ -1413,12 +1502,11 @@ fun RewardShopPanel(
     val style = LocalSanctuaryStyle.current
     val appState by viewModel.appState.collectAsState()
 
-    CairnCard(modifier = modifier) {
-        Text(
-            text = "REWARD STORE & DAILY PACING",
-            style = CairnSectionKicker,
-            color = style.text2,
-            modifier = Modifier.semantics { heading() }
+    CairnCard(modifier = modifier, borderColor = style.categoryPalette("joy").border) {
+        CairnSectionTitle(
+            title = "Reward Store & Daily Pacing",
+            categoryKey = "joy",
+            icon = CairnIcons.Award
         )
         RewardStoreBodyContent(
             appState = appState,

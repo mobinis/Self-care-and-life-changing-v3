@@ -29,10 +29,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.selfcarehero.nativeapp.domain.AppState
@@ -42,13 +38,18 @@ import com.selfcarehero.nativeapp.domain.VirtueEngine
 import com.selfcarehero.nativeapp.domain.VirtueIconKey
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
+import com.selfcarehero.nativeapp.ui.components.CairnCard
+import com.selfcarehero.nativeapp.ui.components.CairnDomainTabItem
 import com.selfcarehero.nativeapp.ui.components.CairnIcons
 import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
 import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
-import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
-import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
+import com.selfcarehero.nativeapp.ui.components.CairnSectionTitle
+import com.selfcarehero.nativeapp.ui.components.CairnStatPill
+import com.selfcarehero.nativeapp.ui.components.CairnSubTabBar
+import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
+import com.selfcarehero.nativeapp.ui.components.CategoryIconTile
+import com.selfcarehero.nativeapp.ui.components.CategoryTileSize
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
-import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 
 internal fun iconForVirtue(key: VirtueIconKey): ImageVector = when (key) {
@@ -88,50 +89,65 @@ internal fun FranklinVirtuesHubSection(
         mutableStateOf(todayRecord?.eveningReflection ?: "")
     }
 
+    val relPal = style.categoryPalette("relationships")
     Column(verticalArrangement = Arrangement.spacedBy(style.listSpacing)) {
-        SanctuarySectionCard(title = "FRANKLIN 13-VIRTUE LEDGER ($markedCount/13 TODAY)") {
+        SanctuarySectionCard(
+            title = "Franklin 13-Virtue Ledger ($markedCount/13 Today)",
+            categoryKey = "relationships",
+            icon = CairnIcons.Scale
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Icon(
-                    imageVector = CairnIcons.Scale,
-                    contentDescription = null,
-                    tint = style.emberText,
-                    modifier = Modifier.size(18.dp)
+                CairnStatPill(
+                    label = "Week Focus",
+                    value = "${focus.cycleWeek}/13",
+                    categoryKey = "relationships",
+                    modifier = Modifier.weight(1f)
                 )
-                Text(
-                    text = "Week ${focus.cycleWeek}/13 (Cycle ${focus.quarterCycle}/4) · ${matrix.adherencePct}% 7-day adherence",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontFamily = CairnMonoFamily,
-                    color = style.text2,
+                CairnStatPill(
+                    label = "7d Adherence",
+                    value = "${matrix.adherencePct}%",
+                    categoryKey = "systems",
+                    modifier = Modifier.weight(1f)
+                )
+                CairnStatPill(
+                    label = "Cycle",
+                    value = "${focus.quarterCycle}/4",
+                    categoryKey = "joy",
                     modifier = Modifier.weight(1f)
                 )
             }
 
-            CairnSunkenBox(borderColor = style.ember.copy(alpha = 0.45f)) {
+            CairnCard(
+                color = relPal.soft.copy(alpha = 0.55f),
+                borderColor = relPal.border
+            ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Icon(
-                        imageVector = iconForVirtue(focus.virtue.iconKey),
-                        contentDescription = null,
-                        tint = style.emberText,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Column(modifier = Modifier.weight(1f)) {
+                    CategoryIconTile(category = "relationships", size = CategoryTileSize.MD) { tint ->
+                        Icon(
+                            imageVector = iconForVirtue(focus.virtue.iconKey),
+                            contentDescription = null,
+                            tint = tint,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            text = "WEEK ${focus.cycleWeek} FOCUS: ${focus.virtue.name.uppercase()}",
-                            style = CairnSectionKicker,
-                            color = style.emberText
+                            text = "Week ${focus.cycleWeek} Focus: ${focus.virtue.name}",
+                            style = MaterialTheme.typography.titleSmall.copy(fontFamily = style.displayFontFamily),
+                            fontWeight = FontWeight.SemiBold,
+                            color = relPal.ink
                         )
                         Text(
                             text = focus.virtue.motto,
                             style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = FontWeight.Medium,
                             color = style.text
                         )
                     }
@@ -150,7 +166,7 @@ internal fun FranklinVirtuesHubSection(
                 Text(
                     text = "If-Then Cue: ${focus.virtue.implementationCue}",
                     style = MaterialTheme.typography.labelSmall,
-                    color = style.emberText
+                    color = relPal.ink
                 )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     CairnSecondaryButton(
@@ -179,27 +195,14 @@ internal fun FranklinVirtuesHubSection(
                 }
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                listOf(
-                    "daily" to "Daily Examination",
-                    "matrix" to "7-Day Matrix (${matrix.totalMarks}/${matrix.possibleMarks})"
-                ).forEach { (id, label) ->
-                    val active = viewMode == id
-                    CairnSelectChip(
-                        label = label,
-                        selected = active,
-                        onClick = { viewMode = id },
-                        isEmberHighlight = true,
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                            .semantics {
-                                role = Role.Tab
-                                selected = active
-                            }
-                    )
-                }
-            }
+            CairnSubTabBar(
+                items = listOf(
+                    CairnDomainTabItem("daily", "Daily Examination", "relationships", CairnIcons.Check),
+                    CairnDomainTabItem("matrix", "7-Day Matrix (${matrix.totalMarks}/${matrix.possibleMarks})", "systems", CairnIcons.BarChart3)
+                ),
+                selectedValue = viewMode,
+                onSelect = { viewMode = it }
+            )
 
             if (viewMode == "daily") {
                 VirtueEngine.FRANKLIN_VIRTUES.forEach { v ->
@@ -212,12 +215,12 @@ internal fun FranklinVirtuesHubSection(
                             .clip(RoundedCornerShape(style.controlCorner))
                             .clickable { viewModel.toggleVirtue(v.key) },
                         shape = RoundedCornerShape(style.controlCorner),
-                        color = if (isOn) style.emberSoft else style.surfaceSunken,
+                        color = if (isOn) relPal.soft else style.surface,
                         border = BorderStroke(
-                            1.dp,
+                            if (isOn) 1.5.dp else 1.dp,
                             when {
-                                isOn -> style.ember.copy(alpha = 0.65f)
-                                isFocus -> style.ember.copy(alpha = 0.35f)
+                                isOn -> relPal.main
+                                isFocus -> relPal.border
                                 else -> style.line
                             }
                         ),
@@ -228,19 +231,37 @@ internal fun FranklinVirtuesHubSection(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Icon(
-                                imageVector = iconForVirtue(v.iconKey),
-                                contentDescription = null,
-                                tint = if (isOn || isFocus) style.emberText else style.text2,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(
-                                    text = "${v.order.toString().padStart(2, '0')}. ${v.name}${if (isFocus) " · Focus" else ""}",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = style.text
+                            CategoryIconTile(
+                                category = if (isOn || isFocus) "relationships" else "systems",
+                                size = CategoryTileSize.SM
+                            ) { tint ->
+                                Icon(
+                                    imageVector = iconForVirtue(v.iconKey),
+                                    contentDescription = null,
+                                    tint = tint,
+                                    modifier = Modifier.size(15.dp)
                                 )
+                            }
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        text = "${v.order.toString().padStart(2, '0')}. ${v.name}",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = style.text
+                                    )
+                                    if (isFocus) {
+                                        CairnTagBadge(
+                                            text = "Focus",
+                                            tint = relPal.ink,
+                                            background = relPal.soft,
+                                            border = relPal.border
+                                        )
+                                    }
+                                }
                                 Text(
                                     text = v.motto,
                                     style = MaterialTheme.typography.labelSmall,
@@ -251,7 +272,7 @@ internal fun FranklinVirtuesHubSection(
                                 Icon(
                                     CairnIcons.Check,
                                     contentDescription = "Practiced",
-                                    tint = style.emberText,
+                                    tint = relPal.main,
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
@@ -270,14 +291,29 @@ internal fun FranklinVirtuesHubSection(
                     color = style.text2
                 )
                 matrix.rows.forEach { row ->
-                    CairnSunkenBox(
-                        borderColor = if (row.isFocusVirtue) style.ember.copy(alpha = 0.45f) else style.line
+                    val practicedToday = row.dayMarks.lastOrNull() == true
+                    Surface(
+                        shape = RoundedCornerShape(style.controlCorner),
+                        color = if (practicedToday) relPal.soft else style.surface,
+                        border = BorderStroke(
+                            1.dp,
+                            when {
+                                practicedToday -> relPal.main
+                                row.isFocusVirtue -> relPal.border
+                                else -> style.line
+                            }
+                        ),
+                        tonalElevation = 0.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(style.controlCorner))
+                            .clickable { viewModel.toggleVirtue(row.virtue.key) }
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .clickable { viewModel.toggleVirtue(row.virtue.key) },
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -286,12 +322,17 @@ internal fun FranklinVirtuesHubSection(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Icon(
-                                    imageVector = iconForVirtue(row.virtue.iconKey),
-                                    contentDescription = null,
-                                    tint = if (row.isFocusVirtue) style.emberText else style.text2,
-                                    modifier = Modifier.size(16.dp)
-                                )
+                                CategoryIconTile(
+                                    category = if (practicedToday || row.isFocusVirtue) "relationships" else "systems",
+                                    size = CategoryTileSize.SM
+                                ) { tint ->
+                                    Icon(
+                                        imageVector = iconForVirtue(row.virtue.iconKey),
+                                        contentDescription = null,
+                                        tint = tint,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                }
                                 Text(
                                     text = row.virtue.name,
                                     style = MaterialTheme.typography.bodySmall,
@@ -303,7 +344,7 @@ internal fun FranklinVirtuesHubSection(
                                 text = row.dayMarks.joinToString(" ") { if (it) "●" else "○" } + " (${row.daysUpheld}/7)",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontFamily = CairnMonoFamily,
-                                color = if (row.dayMarks.lastOrNull() == true) style.emberText else style.text2
+                                color = if (practicedToday) relPal.ink else style.text2
                             )
                         }
                     }
@@ -311,10 +352,11 @@ internal fun FranklinVirtuesHubSection(
             }
 
             HorizontalDivider(color = style.line)
-            Text(
-                text = "EVENING SELF-EXAMINATION (WHAT GOOD HAVE I DONE TODAY?)",
-                style = CairnSectionKicker,
-                color = style.text2
+            CairnSectionTitle(
+                title = "Evening Self-Examination",
+                subtitle = "What good have I done today?",
+                categoryKey = "rest",
+                icon = CairnIcons.Moon
             )
             OutlinedTextField(
                 value = reflectionText,
@@ -325,6 +367,8 @@ internal fun FranklinVirtuesHubSection(
             )
             CairnPrimaryButton(
                 onClick = { viewModel.saveVirtueReflection(reflectionText) },
+                containerColor = relPal.main,
+                contentColor = style.onEmber,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text("Save Evening Examination (+15 XP)")

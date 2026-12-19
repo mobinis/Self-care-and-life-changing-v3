@@ -148,7 +148,11 @@ object OpenSourceHarnessClient {
             buildJsonObject { put("title", "Cairn Mobile Harness") }
         )
         val sessionRes = executor(sessionUrl, headers, createBody, cancelFlag)
-        if (sessionRes.isFailure) return Result.failure(sessionRes.exceptionOrNull()!!)
+        if (sessionRes.isFailure) {
+            return Result.failure(
+                sessionRes.exceptionOrNull() ?: IllegalStateException("OpenCode session creation failed.")
+            )
+        }
 
         val sessionRaw = sessionRes.getOrThrow()
         val sessionId = extractSessionId(sessionRaw)

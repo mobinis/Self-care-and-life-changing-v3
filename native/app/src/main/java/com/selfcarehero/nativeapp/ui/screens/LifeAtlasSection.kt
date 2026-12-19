@@ -21,7 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
+import com.selfcarehero.nativeapp.ui.components.CairnProgressTrack
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -39,7 +39,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -57,7 +56,6 @@ import com.selfcarehero.nativeapp.domain.LifeAtlasCatalog
 import com.selfcarehero.nativeapp.domain.LifeAtlasDueState
 import com.selfcarehero.nativeapp.domain.LifeAtlasEngine
 import com.selfcarehero.nativeapp.domain.LifeAtlasEntry
-import com.selfcarehero.nativeapp.domain.LifeAtlasItem
 import com.selfcarehero.nativeapp.domain.LifeAtlasItemSnapshot
 import com.selfcarehero.nativeapp.domain.LifeAtlasSummary
 import com.selfcarehero.nativeapp.domain.LifeAtlasViewFilter
@@ -72,10 +70,14 @@ import com.selfcarehero.nativeapp.ui.components.CairnCard
 import com.selfcarehero.nativeapp.ui.components.CairnIcons
 import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
 import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
+import com.selfcarehero.nativeapp.ui.components.CairnSectionTitle
 import com.selfcarehero.nativeapp.ui.components.CairnSegmentBar
 import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
-import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
+import com.selfcarehero.nativeapp.ui.components.CairnStatPill
 import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
+import com.selfcarehero.nativeapp.ui.components.CategoryIconTile
+import com.selfcarehero.nativeapp.ui.components.CategoryTileSize
+import com.selfcarehero.nativeapp.ui.components.lifeRealmCategoryKey
 import com.selfcarehero.nativeapp.ui.deleteLifeAtlasEntry
 import com.selfcarehero.nativeapp.ui.deleteLifeAtlasItem
 import com.selfcarehero.nativeapp.ui.installLifeAtlasBlueprint
@@ -86,7 +88,6 @@ import com.selfcarehero.nativeapp.ui.saveLifeAtlasItem
 import com.selfcarehero.nativeapp.ui.scheduleLifeAtlasTimeBlock
 import com.selfcarehero.nativeapp.ui.setLifeAtlasArchived
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
-import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
 import com.selfcarehero.nativeapp.ui.theme.CairnStatusPass
 import com.selfcarehero.nativeapp.ui.theme.CairnStatusWarn
 import com.selfcarehero.nativeapp.ui.theme.InkEmberDarkOk
@@ -333,25 +334,20 @@ fun LifeAtlasContent(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // 1. Editorial Header + Ledger / Catalog Switcher
-        CairnCard {
+        // 1. Editorial Header + KPI Pills + Ledger / Catalog Switcher
+        val atlasPal = style.categoryPalette("systems")
+        CairnCard(borderColor = atlasPal.border) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = "Life Atlas",
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = style.text,
-                        modifier = Modifier.semantics { heading() }
-                    )
-                    Text(
-                        text = "${summary.totalActive} tracked · ${summary.dueOrOverdueCount} attention · ${summary.loggedTodayCount} today · ${summary.realmsCoveredCount}/12 realms",
-                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
-                        color = style.text2
+                Box(modifier = Modifier.weight(1f)) {
+                    CairnSectionTitle(
+                        title = "Life Atlas",
+                        subtitle = "Track habits, nutrition, vitals, gear & 12 life realms",
+                        categoryKey = "systems",
+                        icon = CairnIcons.Compass
                     )
                 }
                 Spacer(Modifier.width(8.dp))
@@ -365,6 +361,33 @@ fun LifeAtlasContent(
                     Spacer(Modifier.width(4.dp))
                     Text("Track", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                 }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                CairnStatPill(
+                    label = "Tracked",
+                    value = "${summary.totalActive}",
+                    categoryKey = "systems",
+                    icon = CairnIcons.Layers,
+                    modifier = Modifier.weight(1f)
+                )
+                CairnStatPill(
+                    label = "Attention",
+                    value = "${summary.dueOrOverdueCount}",
+                    categoryKey = if (summary.dueOrOverdueCount > 0) "health" else "rest",
+                    icon = CairnIcons.Bell,
+                    modifier = Modifier.weight(1f)
+                )
+                CairnStatPill(
+                    label = "Realms",
+                    value = "${summary.realmsCoveredCount}/12",
+                    categoryKey = "learning",
+                    icon = CairnIcons.Compass,
+                    modifier = Modifier.weight(1f)
+                )
             }
 
             CairnSegmentBar(
@@ -442,7 +465,7 @@ fun LifeAtlasContent(
                 )
             }
 
-            // 12-Realm Horizontal Strip
+            // 12-Realm Horizontal Strip (color-coded by semantic realm palette)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -453,6 +476,7 @@ fun LifeAtlasContent(
                     label = "All Realms",
                     selected = selectedRealm == null,
                     onClick = { onSelectRealm(null) },
+                    categoryKey = "systems",
                     isEmberHighlight = true
                 )
                 LifeRealm.entries.forEach { realm ->
@@ -463,6 +487,7 @@ fun LifeAtlasContent(
                         icon = iconForLifeRealm(realm),
                         selected = selectedRealm == realm,
                         onClick = { onSelectRealm(if (selectedRealm == realm) null else realm) },
+                        categoryKey = lifeRealmCategoryKey(realm.id),
                         isEmberHighlight = true
                     )
                 }
@@ -472,43 +497,61 @@ fun LifeAtlasContent(
         if (activeSurface == "ledger") {
             // 2. Attention / Due Spotlight
             if (summary.attentionSnapshots.isNotEmpty() && selectedView != LifeAtlasViewFilter.ARCHIVED && searchQuery.isBlank()) {
-                CairnCard(borderColor = style.ember.copy(alpha = 0.45f)) {
-                    Text(
-                        text = "NEEDS ATTENTION (${summary.attentionSnapshots.size})",
-                        style = CairnSectionKicker,
-                        color = style.emberText,
-                        modifier = Modifier.semantics { heading() }
+                val warnPal = style.categoryPalette("health")
+                CairnCard(borderColor = warnPal.border) {
+                    CairnSectionTitle(
+                        title = "Needs Attention",
+                        subtitle = "Items due today or overdue across your realms",
+                        categoryKey = "health",
+                        icon = CairnIcons.Bell,
+                        badgeText = "${summary.attentionSnapshots.size}"
                     )
                     summary.attentionSnapshots.take(3).forEach { snap ->
+                        val rCat = lifeRealmCategoryKey(snap.realm.id)
+                        val rPal = style.categoryPalette(rCat)
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(style.controlCorner))
-                                .background(style.surfaceSunken)
-                                .border(1.dp, style.line, RoundedCornerShape(style.controlCorner))
+                                .background(rPal.soft.copy(alpha = 0.45f))
+                                .border(1.dp, rPal.border, RoundedCornerShape(style.controlCorner))
                                 .clickable(role = Role.Button) { onOpenWorkspace(snap.item.id) }
                                 .padding(horizontal = 12.dp, vertical = 10.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(
-                                    text = snap.item.title,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Medium,
-                                    color = style.text,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = "${snap.realm.shortLabel} · ${snap.dueBadgeText}",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
-                                    color = if (snap.dueState == LifeAtlasDueState.OVERDUE || snap.dueState == LifeAtlasDueState.CAP_EXCEEDED) {
-                                        calmWarn
-                                    } else {
-                                        style.emberText
-                                    }
-                                )
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                CategoryIconTile(category = rCat, size = CategoryTileSize.SM) { tint ->
+                                    Icon(
+                                        imageVector = iconForLifeRealm(snap.realm),
+                                        contentDescription = null,
+                                        tint = tint,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                }
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = snap.item.title,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Medium,
+                                        color = style.text,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "${snap.realm.shortLabel} · ${snap.dueBadgeText}",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                                        color = if (snap.dueState == LifeAtlasDueState.OVERDUE || snap.dueState == LifeAtlasDueState.CAP_EXCEEDED) {
+                                            calmWarn
+                                        } else {
+                                            rPal.ink
+                                        }
+                                    )
+                                }
                             }
                             Spacer(Modifier.width(8.dp))
                             CairnSecondaryButton(
@@ -565,10 +608,10 @@ fun LifeAtlasContent(
                         color = style.text2
                     )
                     if (summary.totalActive == 0) {
-                        Text(
-                            text = "ONE-TAP STARTER PACKS",
-                            style = CairnSectionKicker,
-                            color = style.text2
+                        CairnSectionTitle(
+                            title = "One-Tap Starter Packs",
+                            categoryKey = "joy",
+                            icon = CairnIcons.Sparkles
                         )
                         LifeAtlasCatalog.starterPacks.take(3).forEach { pack ->
                             StarterPackRow(
@@ -645,14 +688,14 @@ fun LifeAtlasContent(
                 }
             }
         } else {
-            // 5. Catalog Mode: 5 Starter Packs + 120 Searchable Blueprints
+            // 5. Catalog Mode: Starter Packs + Searchable Blueprints
             if (searchQuery.isBlank() && selectedRealm == null) {
-                CairnCard {
-                    Text(
-                        text = "CURATED STARTER PACKS",
-                        style = CairnSectionKicker,
-                        color = style.emberText,
-                        modifier = Modifier.semantics { heading() }
+                CairnCard(borderColor = style.categoryPalette("joy").border) {
+                    CairnSectionTitle(
+                        title = "Curated Starter Packs",
+                        subtitle = "Install balanced tracker bundles across life realms in one tap",
+                        categoryKey = "joy",
+                        icon = CairnIcons.Sparkles
                     )
                     LifeAtlasCatalog.starterPacks.forEach { pack ->
                         StarterPackRow(
@@ -666,23 +709,13 @@ fun LifeAtlasContent(
             }
 
             CairnCard {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "BLUEPRINT LIBRARY (${catalogMatches.size})",
-                        style = CairnSectionKicker,
-                        color = style.text2,
-                        modifier = Modifier.semantics { heading() }
-                    )
-                    Text(
-                        text = "12 Realms · 7 Mechanics",
-                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
-                        color = style.text3
-                    )
-                }
+                CairnSectionTitle(
+                    title = "Blueprint Library",
+                    subtitle = "12 Realms · 7 Mechanics",
+                    categoryKey = "learning",
+                    icon = CairnIcons.BookOpen,
+                    badgeText = "${catalogMatches.size}"
+                )
 
                 if (catalogMatches.isEmpty()) {
                     Text(
@@ -738,9 +771,11 @@ private fun LifeAtlasLedgerCard(
 ) {
     val style = LocalSanctuaryStyle.current
     val item = snapshot.item
+    val realmCat = lifeRealmCategoryKey(snapshot.realm.id)
+    val realmPal = style.categoryPalette(realmCat)
     val dueColor = when (snapshot.dueState) {
         LifeAtlasDueState.OVERDUE, LifeAtlasDueState.CAP_EXCEEDED -> calmWarn
-        LifeAtlasDueState.DUE_TODAY -> style.emberText
+        LifeAtlasDueState.DUE_TODAY -> realmPal.main
         LifeAtlasDueState.ON_TRACK -> calmPass
         else -> style.text2
     }
@@ -757,7 +792,7 @@ private fun LifeAtlasLedgerCard(
         color = style.surface,
         border = BorderStroke(
             1.dp,
-            if (item.pinned) style.ember.copy(alpha = 0.45f) else style.line
+            if (item.pinned) realmPal.main.copy(alpha = 0.65f) else realmPal.border.copy(alpha = 0.55f)
         ),
         tonalElevation = 0.dp
     ) {
@@ -777,19 +812,12 @@ private fun LifeAtlasLedgerCard(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(RoundedCornerShape(style.controlCorner))
-                            .background(if (item.pinned) style.emberSoft else style.surfaceSunken)
-                            .border(1.dp, if (item.pinned) style.ember.copy(alpha = 0.4f) else style.line, RoundedCornerShape(style.controlCorner)),
-                        contentAlignment = Alignment.Center
-                    ) {
+                    CategoryIconTile(category = realmCat, size = CategoryTileSize.MD) { tint ->
                         Icon(
                             imageVector = iconForLifeRealm(snapshot.realm),
                             contentDescription = null,
-                            tint = if (item.pinned) style.emberText else style.text2,
-                            modifier = Modifier.size(17.dp)
+                            tint = tint,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -804,7 +832,7 @@ private fun LifeAtlasLedgerCard(
                         Text(
                             text = "${snapshot.realm.shortLabel} · ${snapshot.trackerType.label}",
                             style = MaterialTheme.typography.labelSmall,
-                            color = style.text2,
+                            color = realmPal.ink.copy(alpha = 0.8f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -853,7 +881,7 @@ private fun LifeAtlasLedgerCard(
                 if (snapshot.recentSparkline.size >= 2) {
                     LifeAtlasSparkline(
                         points = snapshot.recentSparkline,
-                        strokeColor = style.ember,
+                        strokeColor = realmPal.main,
                         modifier = Modifier.size(width = 72.dp, height = 26.dp)
                     )
                 }
@@ -864,15 +892,11 @@ private fun LifeAtlasLedgerCard(
                 snapshot.trackerType == LifeTrackerType.BUDGET_CAP ||
                 (snapshot.trackerType == LifeTrackerType.METRIC && item.targetValue != null)
             ) {
-                LinearProgressIndicator(
-                    progress = { snapshot.progressRatio.coerceIn(0f, 1f) },
-                    color = if (snapshot.dueState == LifeAtlasDueState.CAP_EXCEEDED) calmWarn else style.ember,
-                    trackColor = style.surfaceSunken,
-                    strokeCap = StrokeCap.Round,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(5.dp)
-                        .clip(RoundedCornerShape(4.dp))
+                CairnProgressTrack(
+                    progress = snapshot.progressRatio.coerceIn(0f, 1f),
+                    indicatorColor = if (snapshot.dueState == LifeAtlasDueState.CAP_EXCEEDED) calmWarn else realmPal.main,
+                    trackColor = realmPal.soft,
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
 
@@ -880,7 +904,7 @@ private fun LifeAtlasLedgerCard(
                 Text(
                     text = snapshot.linkedSummary,
                     style = MaterialTheme.typography.labelSmall,
-                    color = style.emberText,
+                    color = realmPal.ink,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -898,24 +922,42 @@ private fun StarterPackRow(
     modifier: Modifier = Modifier
 ) {
     val style = LocalSanctuaryStyle.current
-    CairnSunkenBox(modifier = modifier, contentPadding = PaddingValues(12.dp)) {
+    val packPal = style.categoryPalette("joy")
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(style.controlCorner),
+        color = packPal.soft.copy(alpha = 0.55f),
+        border = BorderStroke(1.dp, packPal.border),
+        tonalElevation = 0.dp
+    ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = style.text
-                )
-                Text(
-                    text = "$subtitle ($count items)",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = style.text2
-                )
+            Row(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                CategoryIconTile(category = "joy", size = CategoryTileSize.SM) { tint ->
+                    Icon(CairnIcons.Sparkles, contentDescription = null, tint = tint, modifier = Modifier.size(15.dp))
+                }
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text
+                    )
+                    Text(
+                        text = "$subtitle ($count items)",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = style.text2
+                    )
+                }
             }
             Spacer(Modifier.width(8.dp))
             CairnSecondaryButton(
@@ -937,45 +979,70 @@ private fun BlueprintCatalogRow(
     modifier: Modifier = Modifier
 ) {
     val style = LocalSanctuaryStyle.current
-    CairnSunkenBox(
-        modifier = modifier,
-        borderColor = if (installed) style.ember.copy(alpha = 0.4f) else style.line,
-        contentPadding = PaddingValues(12.dp)
+    val bpCat = lifeRealmCategoryKey(blueprint.realm.id)
+    val bpPal = style.categoryPalette(bpCat)
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(style.controlCorner),
+        color = if (installed) bpPal.soft.copy(alpha = 0.55f) else style.surface,
+        border = BorderStroke(1.dp, if (installed) bpPal.main else bpPal.border.copy(alpha = 0.65f)),
+        tonalElevation = 0.dp
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = blueprint.title,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                    color = style.text,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = "${blueprint.realm.shortLabel} · ${blueprint.trackerType.label} · ${blueprint.cadence.label}",
-                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
-                    color = style.text2,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (blueprint.note.isNotBlank()) {
+            Row(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                CategoryIconTile(category = bpCat, size = CategoryTileSize.SM) { tint ->
+                    Icon(
+                        imageVector = iconForLifeRealm(blueprint.realm),
+                        contentDescription = null,
+                        tint = tint,
+                        modifier = Modifier.size(15.dp)
+                    )
+                }
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = blueprint.note,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = style.text3,
+                        text = blueprint.title,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium,
+                        color = style.text,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    Text(
+                        text = "${blueprint.realm.shortLabel} · ${blueprint.trackerType.label} · ${blueprint.cadence.label}",
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                        color = bpPal.ink.copy(alpha = 0.8f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (blueprint.note.isNotBlank()) {
+                        Text(
+                            text = blueprint.note,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = style.text2,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
             Spacer(Modifier.width(8.dp))
             if (installed) {
-                CairnTagBadge(text = "Tracked", isEmber = true)
+                CairnTagBadge(
+                    text = "Tracked",
+                    tint = bpPal.ink,
+                    background = bpPal.soft,
+                    border = bpPal.border
+                )
             } else {
                 CairnSecondaryButton(
                     onClick = onInstall,

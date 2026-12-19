@@ -376,3 +376,59 @@ Scanned all `244` `.kt` files (`176` main + `68` test) with a template-aware lex
   5. **UI Integration (`AiHubV3Screen.kt` + `SanctuaryViewModelAgentHarness.kt`):** Added `Squads` tab, renamed `No-API Bridges` → `Connect` with OAuth/Bridge/Share/BYOK/Policy-Matrix/Exports cards, wired slash CLI into `Agent` composer, guarded secret/password fields with `ScreenSecurityEffect`, and dispatched health-probe UI callbacks on `Dispatchers.Main`.
 - **Unit Tests Added:** `OpenSourceHarnessAndOAuthTest.kt` covering PKCE S256 math, strict callback URI validation, exchange success/error redaction/cancel, policy matrix honesty, OpenCode session dispatch/SSRF/unsafe-session-ID rejection, health probe, config export, every slash CLI command, and multi-agent blackboard/dedup/hard-alarm preservation/cancellation.
 - **Verification Status:** `python3 native/scripts/check_kotlin_syntax.py native/app/src` (`0` errors across `248` Kotlin files), `verify_agent_skills.py` (`PASS`), `AndroidManifest.xml` & `TodayScreen.kt` contract checks (`PASS`). Live Gradle/JUnit/APK/device execution remains blocked in this container (no JDK/Android SDK) and should run via GitHub Actions CI.
+
+---
+
+## 13. D-12 — Holistic Native UI/UX Overhaul & Nutrition/Wellness Integration (2026-12-19)
+
+### 13.1 Official Research Consulted (`search_web`)
+1. **Material 3 Compose Secondary Tabs, Color Roles & Accessibility (`developer.android.com`):** Role-based semantic color palettes, explicit `Role.Tab` / `selected` semantics, and guaranteed `>= 48dp` interactive bounds (`heightIn(min = 48.dp)`).
+2. **Low-Cognitive-Load Wellness UX Best Practices:** Muted nature/pastel domain coding, progressive disclosure via 2-level tabs/sub-tabs, generous card breathing room (avoiding stacked sunken boxes inside cards), and non-shaming empty/miss copy.
+
+### 13.2 Major Decisions — 3-Option Comparisons
+
+| Decision | Option A: Cosmetic Color Pass Only | Option B: Rewrite Screens + New Room Schema Tables | Option C (Chosen — Best Parts): Shared Design Kit + Sub-Tabbed/Color-Coded Hubs + Zero-Schema Wellness Engine |
+|---|---|---|---|
+| **UI Consistency & Delight** | Leaves 15+ screens as monochrome scroll walls with ALL-CAPS shouting | High regression risk across 871 tests & Room v5 | Applies pastel `CategoryIconTile`, `CairnDomainTabStrip`, `CairnSubTabBar`, `CairnStatPill`, and `CairnSectionTitle` systematically across Insights, Mindfulness/Urge Surfing, Body & Fuel, Atlas, Lab, Roadmap, Life Systems, Mind Map, Becoming, Library, Fieldbook, Plugins/Studio, Settings, and Toolkit |
+| **Nutrition & Wellness (Pillar #4)** | Leaves `FOOD_NUTRITION` buried inside 12-realm Life Atlas | Requires bumping Room schema v5 (violates protected invariant) | Pure `WellnessAndNutritionEngine` aggregates existing `LifeAtlasCatalog` (`FOOD_NUTRITION` + `BODY_VITALS`), `CircadianSleepEngine`, and `WorkoutScienceEngine` into dedicated `Body & Fuel` tabs + Insights card with 1-tap `quickLogAtlasBlueprint` (zero Room schema bump) |
+| **Contract & Layout Safety** | High | **Breaks** Room `5.json` and source-inspection contract tests | Preserves Room v5, `SanctuaryRoute` (12), `GrowthHub` (14), `48.dp` targets, single-flat-scroll rules, and all test-asserted labels |
+
+- **Counterarguments Against Option C & Mitigations:**
+  1. *Contract test sensitivity:* Existing source-inspection tests assert exact substrings (e.g., `"CLINICAL URGE SURFING PROTOCOL"`, `"URGE WAVE LOGGER"`, `"70% benchmark"`, `"OPTIONAL PROGRESS SUMMARY"`). *Mitigation:* Audited all test files first; pass `categoryKey` into `SanctuarySectionCard` or add subtitle context while keeping every tested identifier intact.
+  2. *Horizontal sub-tab overflow on 360dp Samsung Galaxy M31s:* Too many sub-tabs can hide offscreen. *Mitigation:* Keep primary strips compact (3–4 short labels), pair color with crisp `CairnIcons` icons, and use `CairnSegmentBar` for binary/ternary splits.
+  3. *Dark-mode contrast with pastels:* Soft tints can wash out in charcoal presets. *Mitigation:* Exclusively consume `style.categoryPalette(key)` (`main`/`soft`/`border`/`ink`), which already defines high-contrast dark and light variants in `Color.kt`/`ThemePresets.kt`.
+
+### 13.3 Step 5–7 Whole-App Completion & Verification Record
+- **Files Overhauled:** `WellnessAndNutritionEngine.kt`, `SanctuaryViewModelLifeAtlas.kt`, `CairnDesignKit.kt`, `TimeBlockingScreen.kt`, `TodayScreen.kt`, `LifeToolkitModal.kt`, `UrgeSurfingScreen.kt`, `GrowthHubBodyAndMindMap.kt`, `ElevatedWellbeingAndImpactHubs.kt`, `InsightsScreen.kt`, `LifeAtlasSection.kt`, `ProgressionLabOverhaul.kt`, `RoadmapHubOverhaul.kt`, `LifeSystemsSection.kt`, `BecomingStudioSection.kt`, `MindMapSection.kt`, `SkillWorkspaceAndLedgerViews.kt`, `TimeBlockingReviewAndWeek.kt`, `GrowthScreen.kt`, `GrowthVirtuesAndModals.kt`, `FeynmanRecallSection.kt`, `FieldbookSection.kt`, `PluginHubV3Screen.kt`, and `StudioCanvasV3Screen.kt`.
+- **Tests Added:** `WellnessAndNutritionAndWholeAppUiTest.kt` verifying `WellnessAndNutritionEngine` (empty state, hydration/protein/caffeine calculations, workout recovery nudge, metric snapshots, cap warnings) and source contracts across all 18 overhauled UI screens plus `CairnDesignKit`.
+- **Verification:** Python Kotlin syntax validator (`check_kotlin_syntax.py`), `.github/scripts/verify_agent_skills.py`, `CairnIcons` symbol resolution, unused-import cleanup, raw-color/weight bans, and source-contract assertions pass locally. Live Gradle build/unit tests (`:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`) and Android device UI checks remain **BLOCKED** locally due to absent JDK/Gradle/Android SDK/adb in this container and must run in GitHub Actions CI.
+
+---
+
+## 14. D-13 — Personalized Meal Plans, 6-Domain Goal Templates & Full Core Screen Warmth Pass (2026-12-19)
+
+### 14.1 Scope Completed
+1. **Personalized Nutrition & Reactive Meal Recommendations (`WellnessAndNutritionEngine.kt`, `SanctuaryViewModelLifeAtlas.kt`, `GrowthHubBodyAndMindMap.kt`):**
+   - Added 5 `DietaryPreference` profiles (`Balanced`, `High-Protein`, `Plant-Forward`, `Mediterranean`, `Light & Quick`) persisted in `userSettings["dietaryPreference"]` (keeping Room schema `5.json` untouched).
+   - Generated 3 reactive `MealRecommendation` ideas per preference responding to protein recovery deficits (including post-workout sessions), low hydration, produce gaps, and caffeine curfew overshoot, with 48dp one-tap `Log Meal` actions boosting matching `LifeAtlas` trackers.
+2. **6-Domain Customizable Goal Templates (`CrossHubSynergyEngine.kt`, `SanctuaryViewModelGrowth.kt`, `RoadmapHubOverhaul.kt`):**
+   - Expanded `buildRoadmapTemplate` from 3 to 6 life domains (`Book Mastery`, `Calisthenics`, `Career & Craft`, `Relationships`, `Financial Calm`, `Skill Sprint`) with custom title, why/description, and step-list overrides in a calm pre-creation modal.
+3. **Calm Semantic Headers & Pastel Hierarchy Across Remaining Core Tabs:**
+   - Replaced monotonous uppercase `CairnSectionKicker` walls with semantic Title Case `CairnSectionTitle` headers, `CategoryIconTile`, pastel `CairnStatPill` summary strips, and `categoryKey`-tinted `SanctuarySectionCard`s across `ReflectScreen.kt`, `RemindersScreen.kt`, `TimeBlockingScreen.kt`, `TimeBlockingWaveAndDial.kt`, `TimeBlockingReviewAndWeek.kt`, `TimeBlockingUnifiedAndHorizon.kt`, `SettingsScreen.kt`, `ThemeAndSafeguardsPanels.kt`, `TodayScreen.kt`, `FieldbookSection.kt`, and `FieldbookModals.kt`.
+
+### 14.2 3-Option Decision Record
+- *Option A:* Keep separate template/dietary Room entities. Rejected — violates protected Room schema v5 invariant.
+- *Option B:* Only restyle a few headline screens and skip `Today`, `Fieldbook`, `Settings`, `Reflect`, and `Reminders`. Rejected — leaves human UX jarring when moving between tabs.
+- *Option C (Chosen):* Zero-schema domain engines (`WellnessAndNutritionEngine`, `CrossHubSynergyEngine`) + systematic `CairnDesignKit` application across every screen while preserving every contract token and invariant.
+
+### 14.3 Simplify-Changes Audit & Cleanup
+- Verified helper reuse (`CairnSectionTitle`, `CairnStatPill`, `CategoryIconTile`, `SanctuarySectionCard.categoryKey`) instead of duplicating card wrappers across `TodayScreen.kt` and `FieldbookSection.kt`.
+- Removed unused imports introduced or left over during polish (`StudioCanvasV3Screen.kt`, `LifeToolkitModal.kt`, plus cleaned `CairnSectionKicker` imports in all 9 upgraded files).
+- Kept pure `updateState` lambdas in `SanctuaryViewModelLifeAtlas` and `SanctuaryViewModelGrowth`.
+
+### 14.4 Unit Tests & Final Verification State
+- Expanded `WellnessAndNutritionAndWholeAppUiTest.kt` with 4 new `@Test` cases covering `DietaryPreference` parsing/targets, reactive `MealRecommendation` adaptation across all 5 plans, 6-domain custom `RoadmapGoal` templates, and zero-kicker / semantic-kit invariants across all 12 upgraded files.
+- **Executed Locally (PASS):** `check_kotlin_syntax.py`, `.github/scripts/verify_agent_skills.py`, `CairnIcons` symbol resolution, unused-import checks, raw-color/`FontWeight.Black` bans, and all contract token validations.
+- **Blocked in Container:** `./gradlew :app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, and on-device Galaxy M31s inspection cannot run locally without JDK/Gradle/Android SDK/adb and must be run via GitHub Actions CI.
+
+

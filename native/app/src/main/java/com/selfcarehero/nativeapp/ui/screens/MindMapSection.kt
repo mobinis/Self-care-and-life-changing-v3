@@ -31,7 +31,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
@@ -110,7 +109,9 @@ import com.selfcarehero.nativeapp.ui.startSkillFocusPractice
 import com.selfcarehero.nativeapp.ui.components.CairnCard
 import com.selfcarehero.nativeapp.ui.components.CairnIcons
 import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
+import com.selfcarehero.nativeapp.ui.components.CairnSearchField
 import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
+import com.selfcarehero.nativeapp.ui.components.CairnSectionTitle
 import com.selfcarehero.nativeapp.ui.components.CairnSegmentBar
 import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
 import com.selfcarehero.nativeapp.ui.components.CairnSlider
@@ -161,7 +162,7 @@ fun MindMapStudioSection(
     val statusWarnColor = if (isDarkSurface) InkEmberDarkWarn else CairnStatusWarn
     val relationshipAccent = if (isDarkSurface) InkEmberDarkEmber else CairnFocusOrange
 
-    var viewModeId by rememberSaveable { mutableStateOf(MindMapViewMode.CANVAS.id) }
+    var viewModeId by rememberSaveable { mutableStateOf(MindMapViewMode.OUTLINE.id) }
     val viewMode = MindMapViewMode.fromId(viewModeId)
     var pillarFilter by rememberSaveable { mutableStateOf("all") }
     var focusedBranchId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -521,25 +522,19 @@ fun MindMapStudioSection(
             onCreateRootPillar = { showCreateRootDialog = true }
         )
     } else {
-    CairnCard {
+    CairnCard(borderColor = style.categoryPalette("learning").border) {
         // Architectural Studio Header
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = "Skills & Mind Map",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = style.text,
-                    modifier = Modifier.semantics { heading() }
-                )
-                Text(
-                    text = "${stats.rootCount} pillars · ${stats.activeNodeCount} concepts · ${stats.relationshipCount} links · ${stats.doneTodayCount} practiced today",
-                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
-                    color = style.text2
+            Box(modifier = Modifier.weight(1f)) {
+                CairnSectionTitle(
+                    title = "Skills & Mind Map",
+                    subtitle = "${stats.rootCount} pillars · ${stats.activeNodeCount} concepts · ${stats.relationshipCount} links · ${stats.doneTodayCount} today",
+                    categoryKey = "learning",
+                    icon = CairnIcons.Brain
                 )
             }
             Spacer(Modifier.width(8.dp))
@@ -629,9 +624,9 @@ fun MindMapStudioSection(
         // Segmented 3-Mode Tab Bar (exposes Role.Tab + 48.dp touch height)
         CairnSegmentBar(
             items = listOf(
-                MindMapViewMode.CANVAS to "Constellation",
+                MindMapViewMode.OUTLINE to "Outline",
                 MindMapViewMode.RADIAL to "Hierarchy",
-                MindMapViewMode.OUTLINE to "Outline"
+                MindMapViewMode.CANVAS to "Constellation"
             ),
             selectedValue = viewMode,
             onSelect = { nextMode ->
@@ -641,26 +636,10 @@ fun MindMapStudioSection(
         )
 
         // Search input (illuminates matching path & dims non-matching branches)
-        OutlinedTextField(
-            value = searchQuery,
-            onValueChange = { searchQuery = it },
-            label = { Text("Search concepts, reasons, cues...") },
-            singleLine = true,
-            leadingIcon = { Icon(CairnIcons.Search, contentDescription = null, modifier = Modifier.size(18.dp), tint = style.text2) },
-            trailingIcon = {
-                if (searchQuery.isNotEmpty()) {
-                    IconButton(
-                        onClick = { searchQuery = "" },
-                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                    ) {
-                        Icon(CairnIcons.X, contentDescription = "Clear search", modifier = Modifier.size(18.dp), tint = style.text2)
-                    }
-                }
-            },
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = {}),
-            shape = RoundedCornerShape(style.controlCorner),
-            modifier = Modifier.fillMaxWidth()
+        CairnSearchField(
+            query = searchQuery,
+            onQueryChange = { searchQuery = it },
+            placeholder = "Search concepts, reasons, cues..."
         )
 
         // Subtree Focus Breadcrumb Banner
@@ -707,7 +686,8 @@ fun MindMapStudioSection(
             }
         }
 
-        // Pillar Filter Strip
+        // Pillar Filter Strip (color-coded per pillar)
+        val pillarKeys = listOf("learning", "deep-work", "health", "rest", "relationships", "systems", "joy")
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -721,9 +701,10 @@ fun MindMapStudioSection(
                     focusedBranchId = null
                     autoFitGeneration++
                 },
+                categoryKey = "systems",
                 isEmberHighlight = true
             )
-            rootPillars.forEach { pillar ->
+            rootPillars.forEachIndexed { idx, pillar ->
                 val active = pillarFilter == pillar.id && focusedBranchId == null
                 CairnSelectChip(
                     label = "${pillar.e} ${pillar.n}",
@@ -733,6 +714,7 @@ fun MindMapStudioSection(
                         focusedBranchId = null
                         autoFitGeneration++
                     },
+                    categoryKey = pillarKeys[idx % pillarKeys.size],
                     isEmberHighlight = true
                 )
             }

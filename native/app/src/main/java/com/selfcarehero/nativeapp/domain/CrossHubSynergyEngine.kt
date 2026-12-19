@@ -1329,10 +1329,17 @@ object CrossHubSynergyEngine {
         }
     }
 
-    fun buildRoadmapTemplate(templateKey: String, nowMs: Long, todayStr: String): Pair<RoadmapGoal, List<RoadmapStep>> {
+    fun buildRoadmapTemplate(
+        templateKey: String,
+        nowMs: Long,
+        todayStr: String,
+        customTitle: String? = null,
+        customDescription: String? = null,
+        customStepTitles: List<String>? = null
+    ): Pair<RoadmapGoal, List<RoadmapStep>> {
         val id = "rg_tpl_$nowMs"
         val due30 = DateTimeUtils.addDays(todayStr, 30)
-        return when (templateKey) {
+        val (baseGoal, defaultSteps) = when (templateKey) {
             "book_mastery" -> RoadmapGoal(
                 id = id,
                 title = "Deep Book Mastery & Action Plan",
@@ -1367,6 +1374,57 @@ object CrossHubSynergyEngine {
                 RoadmapStep(id = "${id}_s2", goalId = id, title = "Complete 6 balanced push/pull sessions (RPE 7–8)", plannedDate = DateTimeUtils.addDays(todayStr, 14), durationMinutes = 35, order = 1, createdAt = nowMs, updatedAt = nowMs),
                 RoadmapStep(id = "${id}_s3", goalId = id, title = "Re-test personal records & progress difficulty", plannedDate = due30, durationMinutes = 30, order = 2, createdAt = nowMs, updatedAt = nowMs)
             )
+            "career_deep_work" -> RoadmapGoal(
+                id = id,
+                title = "Career Portfolio & Deep Craft Sprint",
+                description = "Ship one flagship work artifact through protected morning focus blocks and weekly feedback.",
+                plannedStartDate = todayStr,
+                targetCompletionDate = due30,
+                sessionTime = "09:00",
+                estimatedDurationMinutes = 50,
+                priority = "high",
+                status = "in_progress",
+                createdAt = nowMs,
+                updatedAt = nowMs
+            ) to listOf(
+                RoadmapStep(id = "${id}_s1", goalId = id, title = "Define flagship deliverable scope & Done criteria", plannedDate = todayStr, durationMinutes = 25, order = 0, createdAt = nowMs, updatedAt = nowMs),
+                RoadmapStep(id = "${id}_s2", goalId = id, title = "Protect 12 deep work sessions before noon", plannedDate = DateTimeUtils.addDays(todayStr, 15), durationMinutes = 50, order = 1, createdAt = nowMs, updatedAt = nowMs),
+                RoadmapStep(id = "${id}_s3", goalId = id, title = "Review draft with a trusted mentor & publish", plannedDate = due30, durationMinutes = 40, order = 2, createdAt = nowMs, updatedAt = nowMs)
+            )
+            "relationships_circle" -> RoadmapGoal(
+                id = id,
+                title = "Meaningful Connection & Inner Circle",
+                description = "Nurture close friendships and family through unrushed check-ins and shared presence.",
+                plannedStartDate = todayStr,
+                targetCompletionDate = due30,
+                sessionTime = "19:00",
+                estimatedDurationMinutes = 30,
+                priority = "medium",
+                status = "in_progress",
+                createdAt = nowMs,
+                updatedAt = nowMs
+            ) to listOf(
+                RoadmapStep(id = "${id}_s1", goalId = id, title = "List 3 people I want to stay warmly connected with", plannedDate = todayStr, durationMinutes = 15, order = 0, createdAt = nowMs, updatedAt = nowMs),
+                RoadmapStep(id = "${id}_s2", goalId = id, title = "Send thoughtful voice notes or schedule 2 walks", plannedDate = DateTimeUtils.addDays(todayStr, 10), durationMinutes = 30, order = 1, createdAt = nowMs, updatedAt = nowMs),
+                RoadmapStep(id = "${id}_s3", goalId = id, title = "Reflect on energy gained in private journal", plannedDate = due30, durationMinutes = 15, order = 2, createdAt = nowMs, updatedAt = nowMs)
+            )
+            "financial_clarity" -> RoadmapGoal(
+                id = id,
+                title = "Financial Calm & Monthly Runway",
+                description = "Simplify fixed expenses, automate savings buckets, and keep a calm weekly 10-minute money check-in.",
+                plannedStartDate = todayStr,
+                targetCompletionDate = due30,
+                sessionTime = "17:30",
+                estimatedDurationMinutes = 25,
+                priority = "high",
+                status = "planned",
+                createdAt = nowMs,
+                updatedAt = nowMs
+            ) to listOf(
+                RoadmapStep(id = "${id}_s1", goalId = id, title = "Audit recurring subscriptions & trim 1 unused item", plannedDate = todayStr, durationMinutes = 20, order = 0, createdAt = nowMs, updatedAt = nowMs),
+                RoadmapStep(id = "${id}_s2", goalId = id, title = "Set automatic payday transfer to emergency runway", plannedDate = DateTimeUtils.addDays(todayStr, 7), durationMinutes = 15, order = 1, createdAt = nowMs, updatedAt = nowMs),
+                RoadmapStep(id = "${id}_s3", goalId = id, title = "Complete 4 Sunday 10-minute cashflow check-ins", plannedDate = due30, durationMinutes = 15, order = 2, createdAt = nowMs, updatedAt = nowMs)
+            )
             else -> RoadmapGoal(
                 id = id,
                 title = "Focused Skill Sprint (30 Days)",
@@ -1385,6 +1443,33 @@ object CrossHubSynergyEngine {
                 RoadmapStep(id = "${id}_s3", goalId = id, title = "Teach back without notes in Feynman Studio", plannedDate = due30, durationMinutes = 30, order = 2, createdAt = nowMs, updatedAt = nowMs)
             )
         }
+
+        val resolvedGoal = baseGoal.copy(
+            title = customTitle?.trim()?.takeIf { it.isNotBlank() } ?: baseGoal.title,
+            description = customDescription?.trim()?.takeIf { it.isNotBlank() } ?: baseGoal.description
+        )
+        val cleanCustomSteps = customStepTitles
+            ?.map { it.trim() }
+            ?.filter { it.isNotBlank() }
+            ?.takeIf { it.isNotEmpty() }
+        val resolvedSteps = if (cleanCustomSteps == null) {
+            defaultSteps
+        } else {
+            cleanCustomSteps.mapIndexed { idx, stepTitle ->
+                val dayOffset = if (cleanCustomSteps.size <= 1) 0 else (idx * 30) / (cleanCustomSteps.size - 1)
+                RoadmapStep(
+                    id = "${id}_s${idx + 1}",
+                    goalId = id,
+                    title = stepTitle,
+                    plannedDate = DateTimeUtils.addDays(todayStr, dayOffset),
+                    durationMinutes = resolvedGoal.estimatedDurationMinutes,
+                    order = idx,
+                    createdAt = nowMs,
+                    updatedAt = nowMs
+                )
+            }
+        }
+        return resolvedGoal to resolvedSteps
     }
 
     fun buildTargetPreset(presetKey: String, todayStr: String, nowMs: Long): MeasurableTarget {

@@ -16,6 +16,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 @Serializable
@@ -587,9 +588,12 @@ object DirectAiTransportClient {
             lastError = err
             if (err is TransientHttpException && attempt < 2 && !cancelFlag.get()) {
                 attempt++
-                val sleepEndMs = System.currentTimeMillis() + (600L * attempt)
-                while (System.currentTimeMillis() < sleepEndMs && !cancelFlag.get()) {
-                    Thread.sleep(minOf(100L, (sleepEndMs - System.currentTimeMillis()).coerceAtLeast(1L)))
+                val sleepEndNs = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(600L * attempt)
+                while (!cancelFlag.get()) {
+                    val remainingNs = sleepEndNs - System.nanoTime()
+                    if (remainingNs <= 0L) break
+                    val remainingMs = TimeUnit.NANOSECONDS.toMillis(remainingNs).coerceAtLeast(1L)
+                    Thread.sleep(minOf(100L, remainingMs))
                 }
                 continue
             }

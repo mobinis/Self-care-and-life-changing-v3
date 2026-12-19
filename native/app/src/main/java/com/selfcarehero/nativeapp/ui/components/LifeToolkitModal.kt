@@ -46,7 +46,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -241,6 +240,15 @@ fun LifeToolkitModal(
                 ) {
                     ToolkitTab.entries.forEach { tab ->
                         val active = activeTab == tab
+                        val tabCategory = when (tab) {
+                            ToolkitTab.DUMP -> "learning"
+                            ToolkitTab.MATRIX -> "deep-work"
+                            ToolkitTab.RESET -> "rest"
+                            ToolkitTab.DECIDE -> "systems"
+                            ToolkitTab.COMPASSION -> "relationships"
+                            ToolkitTab.BOUNDARIES -> "health"
+                        }
+                        val tabPal = style.categoryPalette(tabCategory)
                         val icon = when (tab) {
                             ToolkitTab.DUMP -> CairnIcons.Brain
                             ToolkitTab.MATRIX -> CairnIcons.Grid2x2
@@ -260,8 +268,8 @@ fun LifeToolkitModal(
                                     contentDescription = tab.label
                                 },
                             shape = RoundedCornerShape(style.controlCorner),
-                            color = if (active) style.surface else Color.Transparent,
-                            border = if (active) BorderStroke(1.dp, style.lineStrong) else null,
+                            color = if (active) tabPal.soft else Color.Transparent,
+                            border = if (active) BorderStroke(1.5.dp, tabPal.main) else null,
                             tonalElevation = 0.dp
                         ) {
                             Row(
@@ -272,14 +280,14 @@ fun LifeToolkitModal(
                                 Icon(
                                     imageVector = icon,
                                     contentDescription = null,
-                                    tint = if (active) style.emberText else style.text2,
+                                    tint = if (active) tabPal.main else style.text2,
                                     modifier = Modifier.size(15.dp)
                                 )
                                 Text(
                                     text = tab.label,
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                                    color = if (active) style.text else style.text2,
+                                    color = if (active) tabPal.ink else style.text2,
                                     maxLines = 1
                                 )
                             }

@@ -1,6 +1,7 @@
 package com.selfcarehero.nativeapp.ui
 
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
+import com.selfcarehero.nativeapp.domain.DietaryPreference
 import com.selfcarehero.nativeapp.domain.GamificationAndRewardEngine
 import com.selfcarehero.nativeapp.domain.JournalEntityLink
 import com.selfcarehero.nativeapp.domain.JournalEntryType
@@ -12,9 +13,13 @@ import com.selfcarehero.nativeapp.domain.LifeDirection
 import com.selfcarehero.nativeapp.domain.LifePriority
 import com.selfcarehero.nativeapp.domain.LifeRealm
 import com.selfcarehero.nativeapp.domain.LifeTrackerType
+import com.selfcarehero.nativeapp.domain.MealRecommendation
 import com.selfcarehero.nativeapp.domain.QuickCreateBlockInput
 import com.selfcarehero.nativeapp.domain.QuickPlacement
 import com.selfcarehero.nativeapp.domain.RewardActionKind
+import com.selfcarehero.nativeapp.domain.WellnessAndNutritionEngine
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 
 /**
  * ViewModel actions for Cairn's Unified Life Atlas hub.
@@ -171,6 +176,126 @@ fun SanctuaryViewModel.logLifeAtlasProgress(
         val xpSuffix = if (reward.xpAwarded > 0) " (+${reward.xpAwarded} XP)" else ""
         showToast("Logged '${target.title}'$xpSuffix")
         reward.nextState
+    }
+}
+
+fun SanctuaryViewModel.quickLogAtlasBlueprint(
+    blueprintId: String,
+    delta: Double? = null,
+    exactValue: Double? = null,
+    note: String = ""
+) {
+    val bp = LifeAtlasCatalog.blueprintById(blueprintId) ?: return
+    val today = DateTimeUtils.todayStr()
+    val nowMs = System.currentTimeMillis()
+    updateState(toast = "Logged ${bp.title}") { state ->
+        val existing = state.lifeAtlasItems.orEmpty()
+        val targetItem = existing.firstOrNull { !it.archived && it.blueprintId == blueprintId }
+            ?: LifeAtlasEngine.instantiateBlueprint(bp, existing, today, nowMs)
+            ?: existing.firstOrNull { !it.archived && it.title.equals(bp.title, ignoreCase = true) }
+        val itemsWithTarget = if (targetItem == null) {
+            existing
+        } else if (existing.any { it.id == targetItem.id }) {
+            existing
+        } else {
+            listOf(targetItem) + existing
+        }
+        val itemId = targetItem?.id ?: return@updateState state
+        val outcome = LifeAtlasEngine.logProgress(
+            items = itemsWithTarget,
+            logs = state.lifeAtlasLogs.orEmpty(),
+            itemId = itemId,
+            todayStr = today,
+            nowMs = nowMs,
+            delta = delta,
+            exactValue = exactValue,
+            note = note
+        ) ?: return@updateState state.copy(lifeAtlasItems = itemsWithTarget)
+
+        val updatedBase = state.copy(
+            lifeAtlasItems = outcome.updatedItems,
+            lifeAtlasLogs = outcome.updatedLogs
+        )
+        GamificationAndRewardEngine.evaluateAndApplyReward(
+            state = updatedBase,
+            kind = RewardActionKind.TARGET_PROGRESS,
+            rawXp = 8,
+            rawCoins = 1,
+            eventNodeId = "life_atlas_$itemId",
+            idempotencyKey = "life_atlas_${itemId}_$today",
+            todayStr = today,
+            nowMs = nowMs
+        ).nextState
+    }
+}
+
+fun SanctuaryViewModel.setDietaryPreference(prefId: String) {
+    val pref = DietaryPreference.fromId(prefId)
+    updateState(toast = "Nutrition focus set to ${pref.label}") { state ->
+        val nextSettings = buildJsonObject {
+            state.userSettings?.forEach { (k, v) ->
+                if (k != "dietaryPreference") put(k, v)
+            }
+            put("dietaryPreference", JsonPrimitive(pref.id))
+        }
+        state.copy(userSettings = nextSettings)
+    }
+}
+
+fun SanctuaryViewModel.logMealFuelBoost(meal: MealRecommendation) {
+    val today = DateTimeUtils.todayStr()
+    val nowMs = System.currentTimeMillis()
+    updateState(toast = "Logged '${meal.title}' to Daily Fuel") { state ->
+        var workingItems = state.lifeAtlasItems.orEmpty()
+        var workingLogs = state.lifeAtlasLogs.orEmpty()
+
+        fun applyBlueprintDelta(bpId: String, amount: Double, suffix: Int) {
+            if (amount <= 0.0) return
+            val bp = LifeAtlasCatalog.blueprintById(bpId) ?: return
+            val existingItem = workingItems.firstOrNull { !it.archived && it.blueprintId == bpId }
+                ?: LifeAtlasEngine.instantiateBlueprint(bp, workingItems, today, nowMs + suffix, idSuffix = suffix)
+                ?: workingItems.firstOrNull { !it.archived && it.title.equals(bp.title, ignoreCase = true) }
+                ?: return
+            val itemList = if (workingItems.any { it.id == existingItem.id }) {
+                workingItems
+            } else {
+                listOf(existingItem) + workingItems
+            }
+            val outcome = LifeAtlasEngine.logProgress(
+                items = itemList,
+                logs = workingLogs,
+                itemId = existingItem.id,
+                todayStr = today,
+                nowMs = nowMs + suffix,
+                delta = amount,
+                note = meal.title
+            )
+            if (outcome != null) {
+                workingItems = outcome.updatedItems
+                workingLogs = outcome.updatedLogs
+            } else {
+                workingItems = itemList
+            }
+        }
+
+        applyBlueprintDelta(WellnessAndNutritionEngine.BP_PROTEIN, meal.proteinG, 1)
+        applyBlueprintDelta(WellnessAndNutritionEngine.BP_PRODUCE, meal.produceServings, 2)
+        applyBlueprintDelta(WellnessAndNutritionEngine.BP_WATER, meal.waterGlasses, 3)
+
+        val updatedBase = state.copy(
+            lifeAtlasItems = workingItems,
+            lifeAtlasLogs = workingLogs
+        )
+        GamificationAndRewardEngine.evaluateAndApplyReward(
+            state = updatedBase,
+            kind = RewardActionKind.TARGET_PROGRESS,
+            rawXp = 12,
+            rawCoins = 1,
+            eventNodeId = "meal_${meal.id}",
+            idempotencyKey = "meal_${meal.id}_$today",
+            todayStr = today,
+            nowMs = nowMs
+        ).nextState
     }
 }
 

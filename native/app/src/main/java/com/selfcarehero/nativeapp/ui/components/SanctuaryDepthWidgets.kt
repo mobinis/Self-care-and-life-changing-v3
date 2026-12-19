@@ -142,16 +142,21 @@ fun LivingCairnStackCard(
         }
     }
 
-    val pulse = rememberInfiniteTransition(label = "cairn-motes")
-    val motePhase by pulse.animateFloat(
-        initialValue = 0f,
-        targetValue = (Math.PI * 2).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 6800, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "mote-phase"
-    )
+    val motePhase = if (style.reducedMotion) {
+        0f
+    } else {
+        val pulse = rememberInfiniteTransition(label = "cairn-motes")
+        val phase by pulse.animateFloat(
+            initialValue = 0f,
+            targetValue = (Math.PI * 2).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 6800, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "mote-phase"
+        )
+        phase
+    }
 
     val selectedStone: CairnStone = stack.stones.getOrElse(selectedIdx) { stack.stones.last() }
     val selPal = style.categoryPalette(selectedStone.categoryKey)

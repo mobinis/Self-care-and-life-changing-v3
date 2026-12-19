@@ -28,6 +28,7 @@ import com.selfcarehero.nativeapp.domain.AlarmInstanceStateMachine
 import com.selfcarehero.nativeapp.domain.AlarmNextTriggerCalculator
 import com.selfcarehero.nativeapp.domain.AlarmPermissionPolicy
 import com.selfcarehero.nativeapp.domain.AlarmWatchdogPolicy
+import kotlin.coroutines.cancellation.CancellationException
 import com.selfcarehero.nativeapp.domain.PendingSnoozeRecord
 import com.selfcarehero.nativeapp.domain.SanctuaryJson
 import com.selfcarehero.nativeapp.domain.ScheduledAlarmInstance
@@ -313,7 +314,7 @@ class NativeAlarmScheduler(
                 detail = safeDetail,
                 timestampMs = timestampMs
             )
-        }
+        }.onFailure { if (it is CancellationException) throw it }
     }
 
     suspend fun flushDirectBootEventsToRoom(): Int {
@@ -332,7 +333,7 @@ class NativeAlarmScheduler(
                 )
                 flushed.add(entry)
             }
-        }
+        }.onFailure { if (it is CancellationException) throw it }
         if (flushed.isNotEmpty()) {
             directBootStore.clearEventsMatching(flushed)
         }

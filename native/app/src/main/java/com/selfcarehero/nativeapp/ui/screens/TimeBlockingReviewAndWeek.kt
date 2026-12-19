@@ -34,7 +34,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -46,12 +45,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -59,7 +56,6 @@ import androidx.compose.ui.window.Dialog
 import com.selfcarehero.nativeapp.domain.ActiveTimeBlockTimerSession
 import com.selfcarehero.nativeapp.domain.AllocationSegment
 import com.selfcarehero.nativeapp.domain.AppState
-import com.selfcarehero.nativeapp.domain.CalmRecoveryChoiceId
 import com.selfcarehero.nativeapp.domain.CanonicalBlockState
 import com.selfcarehero.nativeapp.domain.CategoryTag
 import com.selfcarehero.nativeapp.domain.CrossAppBlockIdea
@@ -67,13 +63,10 @@ import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.DayTimeSpentOverview
 import com.selfcarehero.nativeapp.domain.DerivedBlockStateInfo
 import com.selfcarehero.nativeapp.domain.HierarchicalDayTimeline
-import com.selfcarehero.nativeapp.domain.NowPrimaryActionKind
 import com.selfcarehero.nativeapp.domain.QuickCreateBlockInput
-import com.selfcarehero.nativeapp.domain.QuickPlacement
 import com.selfcarehero.nativeapp.domain.RescheduleTarget
 import com.selfcarehero.nativeapp.domain.TimeBlockLifecycleEngine
 import com.selfcarehero.nativeapp.domain.TimeBlockTask
-import com.selfcarehero.nativeapp.domain.TimeBlockTimerEngine
 import com.selfcarehero.nativeapp.domain.TimeBlockingAnalytics
 import com.selfcarehero.nativeapp.domain.TimeBlockingEngine
 import com.selfcarehero.nativeapp.domain.TimeBlockingSettings
@@ -82,7 +75,6 @@ import com.selfcarehero.nativeapp.domain.TimelineAgendaEntry
 import com.selfcarehero.nativeapp.domain.UnifiedAgendaAndHorizonEngine
 import com.selfcarehero.nativeapp.domain.UnplannedTimeLog
 import com.selfcarehero.nativeapp.domain.WeeklyTimeOverview
-import com.selfcarehero.nativeapp.ui.components.CairnCard
 import com.selfcarehero.nativeapp.ui.components.CairnIcons
 import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
 import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
@@ -92,7 +84,6 @@ import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
 import com.selfcarehero.nativeapp.ui.components.CairnSwitch
 import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
-import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
 import com.selfcarehero.nativeapp.ui.theme.CairnStatusWarn
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import com.selfcarehero.nativeapp.ui.theme.parseHexColorOrNull
@@ -542,7 +533,10 @@ fun TimeBlockingReviewTabSection(
         } else {
             // 0. Honest Review Ledger: What Actually Happened Today
             SanctuarySectionCard(
-                title = "HONEST REVIEW LEDGER · WHAT HAPPENED",
+                title = "Honest Review Ledger",
+                subtitle = "What actually happened across your planned and unplanned blocks",
+                categoryKey = "rest",
+                icon = CairnIcons.Clock,
                 actionLabel = "Plan Tomorrow",
                 onAction = { onJumpToPlanDate(DateTimeUtils.addDays(selectedDate, 1)) }
             ) {
@@ -591,7 +585,12 @@ fun TimeBlockingReviewTabSection(
                     reviewInsights.energyPairs.isNotEmpty()
                 ) {
                     HorizontalDivider(thickness = 1.dp, color = style.line)
-                    Text("PATTERNS, RECOVERY & ENERGY CHECK-INS", style = CairnSectionKicker, color = style.text2)
+                    Text(
+                        text = "Patterns, Recovery & Energy Check-Ins",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text
+                    )
                     if (reviewInsights.frictionPatterns.isNotEmpty()) {
                         val topFric = reviewInsights.frictionPatterns.take(4).joinToString(" · ") { "${it.tag} (${it.count}×)" }
                         Text("Top friction: $topFric", style = MaterialTheme.typography.labelSmall, color = style.text2)
@@ -626,9 +625,10 @@ fun TimeBlockingReviewTabSection(
                 } else {
                     HorizontalDivider(thickness = 1.dp, color = style.line)
                     Text(
-                        text = "PAST & UNSCHEDULED LOGS (${dayPastLogs.size})",
-                        style = CairnSectionKicker,
-                        color = style.text2
+                        text = "Past & Unscheduled Logs (${dayPastLogs.size})",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text
                     )
                     dayPastLogs.forEach { log ->
                         val windowLabel = TimeBlockLifecycleEngine.formatPastTimeWindowLabel(log)
@@ -829,7 +829,12 @@ fun TimeBlockingReviewTabSection(
             val approxLogs = dayPastLogs.filter {
                 it.timePrecision == "approximate" || !TimeBlockLifecycleEngine.isValidHHMM(it.startTime)
             }
-            SanctuarySectionCard(title = "WHERE YOUR DAY WENT (24H ALLOCATION)") {
+            SanctuarySectionCard(
+                title = "Where Your Day Went (24h Allocation)",
+                subtitle = "Sleep, focused blocks, unscheduled time, and open margins",
+                categoryKey = "deep-work",
+                icon = CairnIcons.Gauge
+            ) {
                 Text(
                     "Tap any band to inspect how sleep, scheduled blocks, unplanned logs, and open windows divide the 24h day.",
                     style = MaterialTheme.typography.labelSmall,
@@ -905,12 +910,17 @@ fun TimeBlockingReviewTabSection(
             }
 
             // 2. Planned vs Actual Time + Overlap-safe Notice
-            SanctuarySectionCard(title = "PLANNED VS ACTUAL TIME") {
+            SanctuarySectionCard(
+                title = "Planned vs Actual Time",
+                subtitle = "Overlap-safe reflection without productivity guilt",
+                categoryKey = "systems",
+                icon = CairnIcons.BarChart3
+            ) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MetricMiniPill("Planned", formatMinsShort(dayOverview.plannedMinutes), Modifier.weight(1f))
-                    MetricMiniPill("Actual", formatMinsShort(dayOverview.actualPlannedMinutes), Modifier.weight(1f))
-                    MetricMiniPill("Unplanned", formatMinsShort(dayOverview.unplannedMinutesDeduplicated), Modifier.weight(1f))
-                    MetricMiniPill("Total", formatMinsShort(dayOverview.totalMinutesSpent), Modifier.weight(1f))
+                    MetricMiniPill("Planned", formatMinsShort(dayOverview.plannedMinutes), Modifier.weight(1f), categoryKey = "systems", icon = CairnIcons.Calendar)
+                    MetricMiniPill("Actual", formatMinsShort(dayOverview.actualPlannedMinutes), Modifier.weight(1f), categoryKey = "deep-work", icon = CairnIcons.CheckCircle2)
+                    MetricMiniPill("Unplanned", formatMinsShort(dayOverview.unplannedMinutesDeduplicated), Modifier.weight(1f), categoryKey = "joy", icon = CairnIcons.Sparkles)
+                    MetricMiniPill("Total", formatMinsShort(dayOverview.totalMinutesSpent), Modifier.weight(1f), categoryKey = "health", icon = CairnIcons.Clock)
                 }
 
                 val maxScale = max(60, max(dayOverview.plannedMinutes, dayOverview.totalMinutesSpent)).toFloat()
@@ -947,7 +957,11 @@ fun TimeBlockingReviewTabSection(
             }
 
             // 3. Category Breakdown Donut + Top Categories + Block Variance Log
-            SanctuarySectionCard(title = "CATEGORY BREAKDOWN & BLOCK LOG") {
+            SanctuarySectionCard(
+                title = "Category Breakdown & Block Log",
+                categoryKey = "learning",
+                icon = CairnIcons.LayoutGrid
+            ) {
                 if (dayOverview.categoryBreakdown.isEmpty()) {
                     Text("No scheduled or logged blocks on this day yet.", style = MaterialTheme.typography.bodySmall, color = style.text2)
                 } else {
@@ -1006,7 +1020,12 @@ fun TimeBlockingReviewTabSection(
 
                 if (dayOverview.blockVariances.isNotEmpty()) {
                     HorizontalDivider(thickness = 1.dp, color = style.line)
-                    Text("BLOCK-BY-BLOCK VARIANCE", style = CairnSectionKicker, color = style.text2)
+                    Text(
+                        text = "Block-by-Block Variance",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text
+                    )
                     dayOverview.blockVariances.take(10).forEach { row ->
                         val varLabel = when {
                             !row.isCompleted -> row.outcome
@@ -1028,7 +1047,9 @@ fun TimeBlockingReviewTabSection(
 
             // 4. How Completion Tracks Time + Inline Category Manager
             SanctuarySectionCard(
-                title = "TRACKING & CATEGORIES",
+                title = "Tracking & Categories",
+                categoryKey = "systems",
+                icon = CairnIcons.SlidersHorizontal,
                 actionLabel = if (showCategoryManager) "Hide Categories" else "Manage Categories",
                 onAction = { showCategoryManager = !showCategoryManager }
             ) {
@@ -1130,7 +1151,9 @@ fun TimeBlockingReviewTabSection(
 
             // 5. Day Reflection & Evening Shutdown
             SanctuarySectionCard(
-                title = "DAY REFLECTION & EVENING SHUTDOWN",
+                title = "Day Reflection & Evening Shutdown",
+                categoryKey = "rest",
+                icon = CairnIcons.Moon,
                 actionLabel = "Save Note",
                 onAction = onSaveDayNote
             ) {
@@ -1166,11 +1189,15 @@ fun TimeBlockingWeekTabSection(
     val maxDayTotal = max(60, weeklyOverview.weekDays.maxOfOrNull { max(it.plannedMinutes, it.totalMinutesSpent) } ?: 60)
 
     Column(verticalArrangement = Arrangement.spacedBy(style.listSpacing)) {
-        SanctuarySectionCard(title = "WEEKLY OVERVIEW (${weeklyOverview.startDate} – ${weeklyOverview.endDate})") {
+        SanctuarySectionCard(
+            title = "Weekly Overview (${weeklyOverview.startDate} – ${weeklyOverview.endDate})",
+            categoryKey = "deep-work",
+            icon = CairnIcons.BarChart3
+        ) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MetricMiniPill("Week Total", formatMinsShort(weeklyOverview.totalMinutesSpent), Modifier.weight(1f))
-                MetricMiniPill("Daily Avg", formatMinsShort(weeklyOverview.avgMinutesPerDay), Modifier.weight(1f))
-                MetricMiniPill("Peak Day", weeklyOverview.mostFocusedDay?.takeLast(5) ?: "—", Modifier.weight(1f))
+                MetricMiniPill("Week Total", formatMinsShort(weeklyOverview.totalMinutesSpent), Modifier.weight(1f), categoryKey = "deep-work", icon = CairnIcons.Clock)
+                MetricMiniPill("Daily Avg", formatMinsShort(weeklyOverview.avgMinutesPerDay), Modifier.weight(1f), categoryKey = "systems", icon = CairnIcons.Activity)
+                MetricMiniPill("Peak Day", weeklyOverview.mostFocusedDay?.takeLast(5) ?: "—", Modifier.weight(1f), categoryKey = "joy", icon = CairnIcons.Sparkles)
             }
 
             // 7-day bar chart
@@ -1232,7 +1259,12 @@ fun TimeBlockingWeekTabSection(
 
             if (weeklyOverview.categoryBreakdown.isNotEmpty()) {
                 HorizontalDivider(thickness = 1.dp, color = style.line)
-                Text("WEEKLY TIME BY CATEGORY", style = CairnSectionKicker, color = style.text2)
+                Text(
+                    text = "Weekly Time by Category",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = style.text
+                )
                 weeklyOverview.categoryBreakdown.take(6).forEach { cat ->
                     val valMins = if (cat.totalSpentMinutes > 0) cat.totalSpentMinutes else cat.plannedMinutes
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -1249,7 +1281,12 @@ fun TimeBlockingWeekTabSection(
         }
 
         // Interactive 28-Day Heatmap (Ember 5-step intensity ramp matching Preview)
-        SanctuarySectionCard(title = "28-DAY CONSISTENCY HEATMAP") {
+        SanctuarySectionCard(
+            title = "28-Day Consistency Heatmap",
+            subtitle = "Tap a day to inspect logged hours and jump straight to its agenda",
+            categoryKey = "health",
+            icon = CairnIcons.Flame
+        ) {
             Text(
                 "Tap any day to inspect hours and jump straight into that day's agenda.",
                 style = MaterialTheme.typography.labelSmall,

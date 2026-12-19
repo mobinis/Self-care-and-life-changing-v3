@@ -1,7 +1,6 @@
 package com.selfcarehero.nativeapp.ui.components
 
 import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -48,7 +47,6 @@ import com.selfcarehero.nativeapp.domain.ManualAiHandoffSessionState
 import com.selfcarehero.nativeapp.domain.ManualAiIntent
 import com.selfcarehero.nativeapp.domain.PreparedAiHandoffBrief
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
-import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -101,8 +99,9 @@ fun ManualAiHandoffContent(
         ) {
             Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    text = "NO-API MANUAL HANDOFF · LOCAL ACTION HARNESS",
-                    style = CairnSectionKicker,
+                    text = "No-api manual handoff · local action harness",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
                     color = style.emberText
                 )
                 Text(
@@ -142,8 +141,9 @@ fun ManualAiHandoffContent(
         when (subTab) {
             "prepare" -> {
                 Text(
-                    text = "WHAT WOULD YOU LIKE HELP WITH?",
-                    style = CairnSectionKicker,
+                    text = "What would you like help with?",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
                     color = style.text2,
                     modifier = Modifier.semantics { heading() }
                 )
@@ -179,8 +179,9 @@ fun ManualAiHandoffContent(
                 HorizontalDivider(color = style.line)
 
                 Text(
-                    text = "OPTIONAL CONTEXT TO INCLUDE (DENY BY DEFAULT)",
-                    style = CairnSectionKicker,
+                    text = "Optional context to include (deny by default)",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
                     color = style.text2
                 )
                 val sel = session.contextSelection
@@ -380,8 +381,9 @@ fun ManualAiHandoffContent(
                 }
 
                 Text(
-                    text = "OPEN IN CONSUMER AI WEBSITE (COPIES BRIEF FIRST)",
-                    style = CairnSectionKicker,
+                    text = "Open in consumer AI website (copies brief first)",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
                     color = style.text2
                 )
                 FlowRow(
@@ -446,8 +448,9 @@ fun ManualAiHandoffContent(
 
             "review" -> {
                 Text(
-                    text = "PASTE AI RESPONSE FOR LOCAL VALIDATION",
-                    style = CairnSectionKicker,
+                    text = "Paste AI response for local validation",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
                     color = style.text2,
                     modifier = Modifier.semantics { heading() }
                 )
@@ -551,7 +554,8 @@ fun ManualAiHandoffContent(
 
                 Text(
                     text = "PROPOSED CHANGES (${session.proposals.size})",
-                    style = CairnSectionKicker,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
                     color = style.text2
                 )
                 if (session.proposals.isEmpty()) {
@@ -628,7 +632,8 @@ fun ManualAiHandoffContent(
             "history" -> {
                 Text(
                     text = "ACTION HISTORY & UNDO (${session.actionHistory.size})",
-                    style = CairnSectionKicker,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
                     color = style.text2,
                     modifier = Modifier.semantics { heading() }
                 )
@@ -685,7 +690,7 @@ fun ManualAiHandoffContent(
 
                 if (session.savedInsightNotes.isNotEmpty()) {
                     HorizontalDivider(color = style.line)
-                    Text("SAVED PATTERN INSIGHT NOTES", style = CairnSectionKicker, color = style.text2)
+                    Text("Saved pattern insight notes", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
                     session.savedInsightNotes.take(6).forEach { note ->
                         CairnSunkenBox(contentPadding = PaddingValues(10.dp)) {
                             Text(note.title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.text)
@@ -696,7 +701,7 @@ fun ManualAiHandoffContent(
 
                 if (session.threadEntries.isNotEmpty()) {
                     HorizontalDivider(color = style.line)
-                    Text("SAVED HANDOFF & MIGRATED HISTORY", style = CairnSectionKicker, color = style.text2)
+                    Text("Saved handoff & migrated history", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
                     session.threadEntries.takeLast(8).reversed().forEach { msg ->
                         CairnSunkenBox(contentPadding = PaddingValues(8.dp)) {
                             Text(

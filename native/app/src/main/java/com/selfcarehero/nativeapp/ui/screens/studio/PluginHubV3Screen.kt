@@ -3,7 +3,6 @@ package com.selfcarehero.nativeapp.ui.screens.studio
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -49,9 +48,12 @@ import com.selfcarehero.nativeapp.plugins.studio.StudioBlueprintEngine
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
 import com.selfcarehero.nativeapp.ui.clearPluginV2ExportPreview
 import com.selfcarehero.nativeapp.ui.components.CairnCard
+import com.selfcarehero.nativeapp.ui.components.CairnDomainTabItem
+import com.selfcarehero.nativeapp.ui.components.CairnDomainTabStrip
+import com.selfcarehero.nativeapp.ui.components.CairnIcons
 import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
 import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
-import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
+import com.selfcarehero.nativeapp.ui.components.CairnSectionTitle
 import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
 import com.selfcarehero.nativeapp.ui.components.CairnSwitch
 import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
@@ -117,9 +119,10 @@ fun PluginHubV3Screen(
             .imePadding()
     ) {
         // Header Bar
+        val sysPal = style.categoryPalette("systems")
         Surface(
             color = style.surface,
-            border = BorderStroke(1.dp, style.line),
+            border = BorderStroke(1.dp, sysPal.border),
             shape = RoundedCornerShape(style.cardCorner),
             modifier = Modifier
                 .fillMaxWidth()
@@ -127,44 +130,43 @@ fun PluginHubV3Screen(
         ) {
             Column(
                 modifier = Modifier.padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text("Plugins & Extensions", style = MaterialTheme.typography.titleMedium, color = style.text, fontWeight = FontWeight.SemiBold)
-                            CairnTagBadge("V3", isEmber = true)
-                        }
-                        Text(
-                            "${registry.count { it.enabled }} active · ${pluginSpecs.size} plugin MCP tool(s)",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = style.text3
-                        )
-                    }
-                    CairnPrimaryButton(onClick = onOpenStudio) {
+                    CairnSectionTitle(
+                        title = "Plugins & Extensions",
+                        subtitle = "${registry.count { it.enabled }} active · ${pluginSpecs.size} plugin MCP tool(s)",
+                        categoryKey = "systems",
+                        icon = CairnIcons.Wrench,
+                        badgeText = "V3",
+                        modifier = Modifier.weight(1f)
+                    )
+                    CairnPrimaryButton(
+                        onClick = onOpenStudio,
+                        containerColor = sysPal.main,
+                        contentColor = style.onEmber,
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
                         Text("Open Studio")
                     }
                 }
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    PluginHubTab.entries.forEach { tab ->
-                        CairnSelectChip(
-                            label = tab.label,
-                            selected = activeTab == tab.id,
-                            isEmberHighlight = tab == PluginHubTab.BRIDGES,
-                            onClick = { activeTab = tab.id }
-                        )
-                    }
+                val pluginTabs = remember(registry.size, allMcpTools.size) {
+                    listOf(
+                        CairnDomainTabItem(PluginHubTab.INSTALLED.id, "Installed", "systems", CairnIcons.Layers, registry.size),
+                        CairnDomainTabItem(PluginHubTab.DISCOVER.id, "Discover", "joy", CairnIcons.Sparkles),
+                        CairnDomainTabItem(PluginHubTab.PERMISSIONS.id, "Permissions", "rest", CairnIcons.ShieldCheck),
+                        CairnDomainTabItem(PluginHubTab.BRIDGES.id, "MCP Bridges", "deep-work", CairnIcons.Zap, allMcpTools.size)
+                    )
                 }
+                CairnDomainTabStrip(
+                    items = pluginTabs,
+                    selectedValue = activeTab,
+                    onSelect = { activeTab = it }
+                )
             }
         }
 

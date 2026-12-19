@@ -1,7 +1,5 @@
 package com.selfcarehero.nativeapp.ui.screens
 
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -33,10 +31,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import com.selfcarehero.nativeapp.ui.components.CairnProgressTrack
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -79,7 +78,6 @@ import com.selfcarehero.nativeapp.domain.BookResourceItem
 import com.selfcarehero.nativeapp.domain.CompoundingMetric
 import com.selfcarehero.nativeapp.domain.CourseAndLearningProgressionEngine
 import com.selfcarehero.nativeapp.domain.CourseItem
-import com.selfcarehero.nativeapp.domain.CourseLesson
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.ExplorationItem
 import com.selfcarehero.nativeapp.domain.ExplorationSubtask
@@ -95,7 +93,6 @@ import com.selfcarehero.nativeapp.domain.RelationshipEngine
 import com.selfcarehero.nativeapp.domain.ResearchQuestion
 import com.selfcarehero.nativeapp.domain.SavedResource
 import com.selfcarehero.nativeapp.domain.SpacedRepetitionEngine
-import com.selfcarehero.nativeapp.domain.TimeBlockingEngine
 import com.selfcarehero.nativeapp.domain.TodayNavigationEngine
 import com.selfcarehero.nativeapp.domain.TransformationCycle
 import com.selfcarehero.nativeapp.domain.TransformationDomain
@@ -104,23 +101,91 @@ import com.selfcarehero.nativeapp.plugins.PluginSlotId
 import com.selfcarehero.nativeapp.ui.*
 import com.selfcarehero.nativeapp.ui.components.BoundIsolatedHostSlotSection
 import com.selfcarehero.nativeapp.ui.components.CairnCard
+import com.selfcarehero.nativeapp.ui.components.CairnDomainTabItem
+import com.selfcarehero.nativeapp.ui.components.CairnDomainTabStrip
+import com.selfcarehero.nativeapp.ui.components.CairnEditorialDivider
+import com.selfcarehero.nativeapp.ui.components.CairnEmptyState
 import com.selfcarehero.nativeapp.ui.components.CairnIcons
 import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
+import com.selfcarehero.nativeapp.ui.components.CairnSearchField
 import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
+import com.selfcarehero.nativeapp.ui.components.CairnSectionTitle
 import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
 import com.selfcarehero.nativeapp.ui.components.CairnSlider
+import com.selfcarehero.nativeapp.ui.components.CairnStatPill
+import com.selfcarehero.nativeapp.ui.components.CairnStatusDot
+import com.selfcarehero.nativeapp.ui.components.CairnStatusTone
+import com.selfcarehero.nativeapp.ui.components.CairnSubTabBar
 import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
 import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
 import com.selfcarehero.nativeapp.ui.components.CategoryIconTile
 import com.selfcarehero.nativeapp.ui.components.CategoryTileSize
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
-import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.sin
+
+private enum class GrowthPillar(
+    val label: String,
+    val categoryKey: String,
+    val icon: ImageVector,
+    val hubs: List<GrowthHub>
+) {
+    ATLAS_SYSTEMS(
+        label = "Atlas & Systems",
+        categoryKey = "systems",
+        icon = CairnIcons.SlidersHorizontal,
+        hubs = listOf(
+            GrowthHub.LIFE_ATLAS,
+            GrowthHub.SYSTEMS,
+            GrowthHub.DOMAINS,
+            GrowthHub.MINDMAP,
+            GrowthHub.COMPOUNDING
+        )
+    ),
+    GOALS_STUDIO(
+        label = "Goals & Studio",
+        categoryKey = "deep-work",
+        icon = CairnIcons.Compass,
+        hubs = listOf(
+            GrowthHub.ROADMAP,
+            GrowthHub.LAB,
+            GrowthHub.STUDIO,
+            GrowthHub.EXPLORATION
+        )
+    ),
+    LEARN_LIBRARY(
+        label = "Learn & Library",
+        categoryKey = "learning",
+        icon = CairnIcons.BookOpen,
+        hubs = listOf(
+            GrowthHub.LIBRARY,
+            GrowthHub.RECALL,
+            GrowthHub.THINGS_LEARNED
+        )
+    ),
+    BODY_MOVEMENT(
+        label = "Body & Care",
+        categoryKey = "health",
+        icon = CairnIcons.Dumbbell,
+        hubs = listOf(
+            GrowthHub.BODY,
+            GrowthHub.VIRTUES
+        )
+    )
+}
+
+private fun categoryKeyForGrowthHub(hub: GrowthHub): String = when (hub) {
+    GrowthHub.BODY -> "health"
+    GrowthHub.LIBRARY, GrowthHub.THINGS_LEARNED, GrowthHub.RECALL, GrowthHub.MINDMAP, GrowthHub.EXPLORATION -> "learning"
+    GrowthHub.VIRTUES -> "relationships"
+    GrowthHub.STUDIO -> "rest"
+    GrowthHub.LAB, GrowthHub.ROADMAP, GrowthHub.COMPOUNDING -> "deep-work"
+    GrowthHub.LIFE_ATLAS, GrowthHub.DOMAINS, GrowthHub.SYSTEMS -> "systems"
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -140,8 +205,35 @@ fun GrowthScreen(
     val prog = remember(appState.ev) { XpAndStreakEngine.computeProgression(appState.ev) }
     val radar = remember(appState) { AnalyticsAndReviewEngine.computeMultiAxisPillarRadar(appState, days = 30) }
 
-    var showSpecialistHubs by rememberSaveable { mutableStateOf(false) }
     var skillEditorTarget by remember { mutableStateOf<Pair<NodeItem?, String>?>(null) }
+
+    val activePillar = remember(selectedHub) {
+        GrowthPillar.entries.firstOrNull { selectedHub in it.hubs } ?: GrowthPillar.ATLAS_SYSTEMS
+    }
+    val hubMeta = remember(selectedHub) { TodayNavigationEngine.resolveGrowthHubMeta(selectedHub.id) }
+    val hubCategoryKey = remember(selectedHub) { categoryKeyForGrowthHub(selectedHub) }
+    val activeFieldbookCount = appState.fieldbookGuides.orEmpty().count { !it.archived }
+
+    val pillarTabs = remember {
+        GrowthPillar.entries.map { pillar ->
+            CairnDomainTabItem(
+                value = pillar,
+                label = pillar.label,
+                categoryKey = pillar.categoryKey,
+                icon = pillar.icon
+            )
+        }
+    }
+    val subTabs = remember(activePillar) {
+        activePillar.hubs.map { hub ->
+            CairnDomainTabItem(
+                value = hub,
+                label = hub.label,
+                categoryKey = categoryKeyForGrowthHub(hub),
+                icon = iconForGrowthHub(hub)
+            )
+        }
+    }
 
     LazyColumn(
         modifier = modifier
@@ -150,8 +242,8 @@ fun GrowthScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(style.listSpacing)
     ) {
-        // 1. Preview Life Systems Top Card & Collapsible Specialist Hubs (11)
-        item {
+        // 1. Clean 2-Level Domain Pillar + Sub-Tab Navigation Header
+        item(key = "growth_navigation_header") {
             CairnCard {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -163,17 +255,6 @@ fun GrowthScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        val hubMeta = remember(selectedHub) { TodayNavigationEngine.resolveGrowthHubMeta(selectedHub.id) }
-                        val hubCategoryKey = remember(selectedHub) {
-                            when (selectedHub) {
-                                GrowthHub.BODY -> "health"
-                                GrowthHub.LIBRARY, GrowthHub.THINGS_LEARNED, GrowthHub.RECALL, GrowthHub.MINDMAP, GrowthHub.EXPLORATION -> "learning"
-                                GrowthHub.VIRTUES -> "relationships"
-                                GrowthHub.STUDIO -> "rest"
-                                GrowthHub.LAB, GrowthHub.ROADMAP, GrowthHub.COMPOUNDING, GrowthHub.LIFE_ATLAS -> "deep-work"
-                                GrowthHub.DOMAINS, GrowthHub.SYSTEMS -> "systems"
-                            }
-                        }
                         CategoryIconTile(category = hubCategoryKey, size = CategoryTileSize.MD)
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
@@ -183,189 +264,74 @@ fun GrowthScreen(
                                 ),
                                 fontWeight = FontWeight.SemiBold,
                                 color = style.text,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.semantics { heading() }
                             )
                             Text(
                                 text = hubMeta.subtitle,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = style.text2
+                                color = style.text2,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
                     Spacer(Modifier.width(8.dp))
-                    CairnSecondaryButton(
-                        onClick = {
-                            showSpecialistHubs = !showSpecialistHubs
-                        },
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    ) {
-                        Text(
-                            text = if (!showSpecialistHubs) {
-                                "All Areas (${GrowthHub.entries.size})"
-                            } else {
-                                "Hide Menu"
-                            },
-                            style = MaterialTheme.typography.labelMedium
-                        )
-                    }
-                }
-
-                // Quick-access primary Growth tabs always visible in 1 tap
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    listOf(
-                        GrowthHub.LIFE_ATLAS,
-                        GrowthHub.SYSTEMS,
-                        GrowthHub.DOMAINS,
-                        GrowthHub.ROADMAP,
-                        GrowthHub.RECALL,
-                        GrowthHub.LIBRARY,
-                        GrowthHub.BODY
-                    ).forEach { hub ->
-                        val isSelected = selectedHub == hub
-                        CairnSelectChip(
-                            label = hub.label,
-                            selected = isSelected,
-                            onClick = { viewModel.selectGrowthHub(hub) },
-                            isEmberHighlight = true,
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .semantics {
-                                    role = Role.Tab
-                                    selected = isSelected
-                                }
-                        )
-                    }
-                    val activeFieldbookCount = appState.fieldbookGuides.orEmpty().count { !it.archived }
                     CairnSelectChip(
                         label = if (activeFieldbookCount > 0) "Fieldbook ($activeFieldbookCount)" else "Fieldbook",
                         selected = false,
                         onClick = { viewModel.openFieldbook() },
-                        isEmberHighlight = true,
-                        modifier = Modifier.heightIn(min = 48.dp)
+                        categoryKey = "joy"
                     )
                 }
 
-                if (showSpecialistHubs) {
-                    HorizontalDivider(color = style.line)
-                    val hubGroups = remember {
-                        listOf(
-                            "UNIFIED LIFE HUB" to listOf(GrowthHub.LIFE_ATLAS),
-                            "HABITS & SYSTEMS" to listOf(GrowthHub.SYSTEMS, GrowthHub.DOMAINS, GrowthHub.MINDMAP, GrowthHub.COMPOUNDING),
-                            "GOALS & PLANS" to listOf(GrowthHub.ROADMAP, GrowthHub.LAB, GrowthHub.STUDIO, GrowthHub.EXPLORATION),
-                            "LEARNING & MEMORY" to listOf(GrowthHub.THINGS_LEARNED, GrowthHub.RECALL, GrowthHub.LIBRARY),
-                            "BODY & CHARACTER" to listOf(GrowthHub.BODY, GrowthHub.VIRTUES)
-                        )
-                    }
-                    hubGroups.forEach { (groupTitle, groupHubs) ->
-                        Text(
-                            text = groupTitle,
-                            style = CairnSectionKicker,
-                            color = style.text2
-                        )
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            groupHubs.chunked(2).forEach { pair ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    pair.forEach { hub ->
-                                        val isSelected = selectedHub == hub
-                                        Surface(
-                                            shape = RoundedCornerShape(style.controlCorner),
-                                            color = if (isSelected) style.primary else style.surfaceSunken,
-                                            border = BorderStroke(
-                                                1.dp,
-                                                if (isSelected) style.primary else style.line
-                                            ),
-                                            tonalElevation = 0.dp,
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .heightIn(min = 48.dp)
-                                                .clip(RoundedCornerShape(style.controlCorner))
-                                                .clickable {
-                                                    viewModel.selectGrowthHub(hub)
-                                                    showSpecialistHubs = false
-                                                }
-                                                .semantics {
-                                                    role = Role.Tab
-                                                    selected = isSelected
-                                                }
-                                        ) {
-                                            Row(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(horizontal = 10.dp, vertical = 10.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                            ) {
-                                                Icon(
-                                                    imageVector = iconForGrowthHub(hub),
-                                                    contentDescription = null,
-                                                    tint = if (isSelected) style.onPrimary else style.emberText,
-                                                    modifier = Modifier.size(16.dp)
-                                                )
-                                                Text(
-                                                    text = hub.label,
-                                                    style = MaterialTheme.typography.labelMedium,
-                                                    fontWeight = FontWeight.Medium,
-                                                    color = if (isSelected) style.onPrimary else style.text2,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                            }
-                                        }
-                                    }
-                                    if (pair.size == 1) {
-                                        Spacer(Modifier.weight(1f))
-                                    }
-                                }
-                            }
+                // Level-1 Color-Coded Domain Pillars
+                CairnDomainTabStrip(
+                    items = pillarTabs,
+                    selectedValue = activePillar,
+                    onSelect = { pillar ->
+                        if (selectedHub !in pillar.hubs) {
+                            viewModel.selectGrowthHub(pillar.hubs.first())
                         }
                     }
+                )
 
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        CairnSecondaryButton(
-                            onClick = {
-                                viewModel.openProgressionLabTab("digital")
-                                showSpecialistHubs = false
-                            },
-                            modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
-                        ) {
-                            Icon(CairnIcons.Smartphone, contentDescription = null, modifier = Modifier.size(15.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                "Wellbeing (${appState.screenTimeSessions.size})",
-                                fontSize = 12.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        CairnSecondaryButton(
-                            onClick = {
-                                viewModel.openProgressionLabTab("impact")
-                                showSpecialistHubs = false
-                            },
-                            modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
-                        ) {
-                            Icon(CairnIcons.Heart, contentDescription = null, modifier = Modifier.size(15.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                "Impact (${appState.relationshipContacts.size})",
-                                fontSize = 12.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
+                // Level-2 Color-Coded Hub Sub-Tabs inside the active pillar
+                CairnSubTabBar(
+                    items = subTabs,
+                    selectedValue = selectedHub,
+                    onSelect = { hub -> viewModel.selectGrowthHub(hub) }
+                )
+
+                // Compact quick jumps to Digital Wellbeing & Relationships Impact
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    item(key = "wellbeing_shortcut") {
+                        CairnSelectChip(
+                            label = "Wellbeing (${appState.screenTimeSessions.size})",
+                            selected = false,
+                            onClick = { viewModel.openProgressionLabTab("digital") },
+                            categoryKey = "rest"
+                        )
+                    }
+                    item(key = "impact_shortcut") {
+                        CairnSelectChip(
+                            label = "Relationships & Impact (${appState.relationshipContacts.size})",
+                            selected = false,
+                            onClick = { viewModel.openProgressionLabTab("impact") },
+                            categoryKey = "relationships"
+                        )
+                    }
+                    item(key = "level_shortcut") {
+                        CairnSelectChip(
+                            label = "Lv.${prog.level} · ${radar.size} pillars",
+                            selected = false,
+                            onClick = { viewModel.openProgressionLabTab("milestones") },
+                            categoryKey = "deep-work"
+                        )
                     }
                 }
             }
@@ -385,39 +351,70 @@ fun GrowthScreen(
                     val synergy = remember(appState, today) {
                         GrowthScienceEngine.computeGrowthEcosystemSynergy(appState, today)
                     }
-                    SanctuarySectionCard(title = "CROSS-HUB ECOSYSTEM SYNERGY (${synergy.synergyScorePct}%)") {
+                    CairnCard {
+                        CairnSectionTitle(
+                            title = "Ecosystem Synergy",
+                            subtitle = "Daily cross-hub harmony across habits, learning, and virtues",
+                            categoryKey = "systems",
+                            icon = CairnIcons.Sparkles,
+                            badgeText = "${synergy.synergyScorePct}%"
+                        )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(
-                                    text = "Virtues ${synergy.virtuesUpheldToday}/13 today (${synergy.virtueWeeklyAdherencePct}% wk) · Retention ${synergy.retentionIndexPct}% · Long-term ${synergy.avgCompoundingProgressPct}%",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontFamily = CairnMonoFamily,
-                                    color = style.text2
-                                )
-                                Text(
-                                    text = "Journal ${synergy.journalCountToday} today · Due recall ${synergy.dueRecallCount} · Active cycles ${synergy.activeCyclesCount}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = style.text2
+                            CairnStatPill(
+                                label = "Virtues",
+                                value = "${synergy.virtuesUpheldToday}/13",
+                                categoryKey = "relationships",
+                                icon = CairnIcons.Scale,
+                                modifier = Modifier.weight(1f)
+                            )
+                            CairnStatPill(
+                                label = "Retention",
+                                value = "${synergy.retentionIndexPct}%",
+                                categoryKey = "learning",
+                                icon = CairnIcons.Brain,
+                                modifier = Modifier.weight(1f)
+                            )
+                            CairnStatPill(
+                                label = "Long-Term",
+                                value = "${synergy.avgCompoundingProgressPct}%",
+                                categoryKey = "deep-work",
+                                icon = CairnIcons.TrendingUp,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        Text(
+                            text = "Journal ${synergy.journalCountToday} today · Due recall ${synergy.dueRecallCount} · Active cycles ${synergy.activeCyclesCount}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = style.text2
+                        )
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            item {
+                                CairnSelectChip(
+                                    label = "Franklin Virtues",
+                                    selected = false,
+                                    onClick = { viewModel.selectGrowthHub(GrowthHub.VIRTUES) },
+                                    categoryKey = "relationships"
                                 )
                             }
-                        }
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            CairnSecondaryButton(
-                                onClick = { viewModel.selectGrowthHub(GrowthHub.VIRTUES) },
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                            ) { Text("Franklin Virtues", style = MaterialTheme.typography.labelSmall) }
-                            CairnSecondaryButton(
-                                onClick = { viewModel.selectGrowthHub(GrowthHub.COMPOUNDING) },
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                            ) { Text("Compounding", style = MaterialTheme.typography.labelSmall) }
-                            CairnSecondaryButton(
-                                onClick = { onNavigate(SanctuaryRoute.REFLECT) },
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                            ) { Text("Journal Hub", style = MaterialTheme.typography.labelSmall) }
+                            item {
+                                CairnSelectChip(
+                                    label = "Compounding",
+                                    selected = false,
+                                    onClick = { viewModel.selectGrowthHub(GrowthHub.COMPOUNDING) },
+                                    categoryKey = "deep-work"
+                                )
+                            }
+                            item {
+                                CairnSelectChip(
+                                    label = "Journal Hub",
+                                    selected = false,
+                                    onClick = { onNavigate(SanctuaryRoute.REFLECT) },
+                                    categoryKey = "rest"
+                                )
+                            }
                         }
                     }
                     LifeSystemsHubSection(
@@ -564,60 +561,48 @@ private fun DomainsSkillsHubSection(
         appState.systems.orEmpty().count { it.status == "active" }
     }
 
+    val sysPal = style.categoryPalette("systems")
     Column(verticalArrangement = Arrangement.spacedBy(style.listSpacing)) {
-        CairnCard {
+        CairnCard(
+            color = sysPal.soft.copy(alpha = 0.45f),
+            borderColor = sysPal.border
+        ) {
+            CairnSectionTitle(
+                title = "Domains & Practices",
+                subtitle = "${pillars.size} pillars · $activeSystemsCount active systems · ${appState.dailyThreeStreak.cur}d streak",
+                categoryKey = "systems",
+                icon = CairnIcons.Layers,
+                badgeText = "${appState.coins} coins"
+            )
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                CairnStatPill(
+                    label = "Done Today",
+                    value = "$doneTodayCount/${activePractices.size}",
+                    categoryKey = "health",
                     modifier = Modifier.weight(1f)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .sizeIn(minWidth = 52.dp, minHeight = 48.dp)
-                            .clip(RoundedCornerShape(style.controlCorner))
-                            .background(style.surfaceSunken)
-                            .border(1.dp, style.line, RoundedCornerShape(style.controlCorner))
-                            .padding(horizontal = 8.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "$doneTodayCount/${activePractices.size}",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontFamily = CairnMonoFamily,
-                            fontWeight = FontWeight.Medium,
-                            color = style.emberText
-                        )
-                    }
-                    Column {
-                        Text(
-                            text = "Domains & Practices Overview",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = style.text
-                        )
-                        Text(
-                            text = "${pillars.size} pillars · $activeSystemsCount active systems · $doneTodayCount completed today",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = style.text2
-                        )
-                    }
-                }
+                )
+                CairnStatPill(
+                    label = "Pillars",
+                    value = "${pillars.size}",
+                    categoryKey = "systems",
+                    modifier = Modifier.weight(1f)
+                )
+                CairnStatPill(
+                    label = "Active Systems",
+                    value = "$activeSystemsCount",
+                    categoryKey = "joy",
+                    modifier = Modifier.weight(1f)
+                )
             }
-            Text(
-                text = "${appState.dailyThreeStreak.cur}d streak · ${appState.coins} coins · Steady daily practice",
-                style = MaterialTheme.typography.labelSmall,
-                fontFamily = CairnMonoFamily,
-                color = style.emberText
-            )
         }
 
         SanctuarySectionCard(
-            title = "PILLARS & SKILL TREE",
+            title = "Pillars & Skill Tree",
+            categoryKey = "systems",
+            icon = CairnIcons.Layers,
             actionLabel = "+ New Pillar",
             onAction = { onEditNode(null, "0") }
         ) {
@@ -639,7 +624,7 @@ private fun DomainsSkillsHubSection(
                             if (id == "mindmap") onOpenMindMap()
                             else skillsViewMode = id
                         },
-                        isEmberHighlight = true,
+                        categoryKey = "systems",
                         modifier = Modifier
                             .heightIn(min = 48.dp)
                             .semantics {
@@ -652,7 +637,7 @@ private fun DomainsSkillsHubSection(
                     label = if (showArchived) "Hide Archived" else "Archived",
                     selected = showArchived,
                     onClick = { showArchived = !showArchived },
-                    isEmberHighlight = true,
+                    categoryKey = "rest",
                     modifier = Modifier.heightIn(min = 48.dp)
                 )
             }
@@ -1092,36 +1077,57 @@ private fun ThingsLearnedSm2HubSection(
     var showAddDialog by remember { mutableStateOf(false) }
     var confirmDeleteCardId by remember { mutableStateOf<String?>(null) }
 
+    val learnPal = style.categoryPalette("learning")
     SanctuarySectionCard(
-        title = "THINGS I LEARNED (SM-2 ACTIVE RECALL)",
+        title = "Things I Learned · Active Recall",
+        categoryKey = "learning",
+        icon = CairnIcons.Brain,
         actionLabel = "+ Add Card",
         onAction = { showAddDialog = true }
     ) {
-        CairnSunkenBox(borderColor = style.ember.copy(alpha = 0.35f)) {
-            Text(
-                text = "MEMORY STRENGTH & DUE CARDS",
-                style = CairnSectionKicker,
-                color = style.emberText
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            CairnStatPill(
+                label = "Retention",
+                value = "${retention.retentionIndexPct}%",
+                categoryKey = "learning",
+                modifier = Modifier.weight(1f)
             )
-            Text(
-                text = "Retention ${retention.retentionIndexPct}% · Avg ease ${retention.meanEaseFactor} · Solid/Mastered ${retention.retainedCount + retention.durableCount}/${retention.totalItems} · ${retention.dueNowCount} due now",
-                style = MaterialTheme.typography.labelSmall,
-                fontFamily = CairnMonoFamily,
-                color = style.text
+            CairnStatPill(
+                label = "Mastered",
+                value = "${retention.retainedCount + retention.durableCount}/${retention.totalItems}",
+                categoryKey = "health",
+                modifier = Modifier.weight(1f)
+            )
+            CairnStatPill(
+                label = "Due Now",
+                value = "${retention.dueNowCount}",
+                categoryKey = if (retention.dueNowCount > 0) "joy" else "rest",
+                modifier = Modifier.weight(1f)
             )
         }
         if (items.isEmpty()) {
-            Text(
-                "Tap + Add Card to build your personal spaced-repetition vault.",
-                style = MaterialTheme.typography.bodySmall,
-                color = style.text2
-            )
+            CairnCard(
+                color = learnPal.soft.copy(alpha = 0.45f),
+                borderColor = learnPal.border
+            ) {
+                CairnSectionTitle(
+                    title = "Spaced Repetition Vault",
+                    subtitle = "Tap + Add Card to save a lesson and schedule spaced active-recall prompts.",
+                    categoryKey = "learning",
+                    icon = CairnIcons.Sparkles
+                )
+            }
         }
         items.forEach { card ->
             val isDue = SpacedRepetitionEngine.isLearnedItemDue(card, today)
             val meta = SpacedRepetitionEngine.getMasteryMetadata(card.masteryLevel)
             val revealed = card.id in revealMap
-            CairnSunkenBox(borderColor = if (isDue) style.ember else style.line) {
+            CairnSunkenBox(
+                borderColor = if (isDue) learnPal.main else style.line
+            ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -1132,23 +1138,28 @@ private fun ThingsLearnedSm2HubSection(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = CairnIcons.forEmojiOrKey(card.emoji ?: meta.icon),
-                            contentDescription = null,
-                            tint = style.emberText,
-                            modifier = Modifier.size(16.dp)
-                        )
+                        CategoryIconTile(
+                            category = if (isDue) "learning" else "systems",
+                            size = CategoryTileSize.SM
+                        ) { tint ->
+                            Icon(
+                                imageVector = CairnIcons.forEmojiOrKey(card.emoji ?: meta.icon),
+                                contentDescription = null,
+                                tint = tint,
+                                modifier = Modifier.size(15.dp)
+                            )
+                        }
                         Text(
                             card.title,
                             fontWeight = FontWeight.SemiBold,
                             color = style.text
                         )
                     }
-                    Text(
+                    CairnTagBadge(
                         text = if (isDue) "DUE NOW" else "Next: ${card.nextReviewDate}",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontFamily = CairnMonoFamily,
-                        color = if (isDue) style.emberText else style.text2
+                        tint = if (isDue) learnPal.ink else style.text2,
+                        background = if (isDue) learnPal.soft else style.surface,
+                        border = if (isDue) learnPal.border else style.line
                     )
                 }
                 if (!card.recallPrompt.isNullOrBlank()) {
@@ -1383,47 +1394,42 @@ private fun TransformationStudioHubSection(
             onNavigate = onNavigate
         )
 
+        val deepPal = style.categoryPalette("deep-work")
         SanctuarySectionCard(
-            title = "TRANSFORMATION STUDIO (14 DOMAINS)",
+            title = "Transformation Studio (14 Domains)",
+            categoryKey = "deep-work",
+            icon = CairnIcons.Compass,
             actionLabel = "+ Start Cycle",
             onAction = { showCycleDialog = true }
         ) {
         // 1. Active Cycle Command Card
         if (activeCycles.isEmpty()) {
-            CairnSunkenBox(borderColor = style.lineStrong) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+            CairnCard(
+                color = deepPal.soft.copy(alpha = 0.45f),
+                borderColor = deepPal.border
+            ) {
+                CairnSectionTitle(
+                    title = "No Active Focus Cycle",
+                    subtitle = "Pick 1–4 domains for a 7, 30, 60, or 90-day sprint linked to your daily schedule.",
+                    categoryKey = "deep-work",
+                    icon = CairnIcons.Compass
+                )
+                if (completedCyclesCount > 0) {
+                    Text(
+                        text = "$completedCyclesCount past cycle${if (completedCyclesCount == 1) "" else "s"} completed",
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                        color = style.ok
+                    )
+                }
+                CairnPrimaryButton(
+                    onClick = { showCycleDialog = true },
+                    containerColor = deepPal.main,
+                    contentColor = style.onEmber,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                 ) {
-                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(
-                            text = "NO ACTIVE FOCUS CYCLE",
-                            style = CairnSectionKicker,
-                            color = style.emberText
-                        )
-                        Text(
-                            text = "Pick 1–4 domains for a dedicated 7, 30, 60, or 90-day sprint to link your targets with your daily schedule.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = style.text2
-                        )
-                        if (completedCyclesCount > 0) {
-                            Text(
-                                text = "$completedCyclesCount past cycle${if (completedCyclesCount == 1) "" else "s"} completed",
-                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
-                                color = style.ok
-                            )
-                        }
-                    }
-                    CairnPrimaryButton(
-                        onClick = { showCycleDialog = true },
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    ) {
-                        Icon(CairnIcons.Plus, contentDescription = null, modifier = Modifier.size(14.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Start Cycle", style = MaterialTheme.typography.labelSmall)
-                    }
+                    Icon(CairnIcons.Plus, contentDescription = null, modifier = Modifier.size(15.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Start Focus Cycle", style = MaterialTheme.typography.labelMedium)
                 }
             }
         } else {
@@ -1436,8 +1442,8 @@ private fun TransformationStudioHubSection(
 
                 Surface(
                     shape = RoundedCornerShape(style.controlCorner),
-                    color = style.emberSoft,
-                    border = BorderStroke(1.dp, style.ember.copy(alpha = 0.5f)),
+                    color = deepPal.soft,
+                    border = BorderStroke(1.dp, deepPal.border),
                     tonalElevation = 0.dp,
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -1445,28 +1451,18 @@ private fun TransformationStudioHubSection(
                         modifier = Modifier.fillMaxWidth().padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "ACTIVE ${totalDays}-DAY CYCLE · DAY $clampedElapsed/$totalDays",
-                                style = CairnSectionKicker,
-                                color = style.emberText
-                            )
-                            Text(
-                                text = "$cyclePct%",
-                                style = MaterialTheme.typography.labelMedium.copy(fontFamily = CairnMonoFamily),
-                                fontWeight = FontWeight.Bold,
-                                color = style.emberText
-                            )
-                        }
+                        CairnSectionTitle(
+                            title = "${totalDays}-Day Focus Cycle",
+                            subtitle = "Day $clampedElapsed of $totalDays",
+                            categoryKey = "deep-work",
+                            icon = CairnIcons.Flame,
+                            badgeText = "$cyclePct%"
+                        )
 
-                        LinearProgressIndicator(
-                            progress = { (cyclePct / 100f).coerceIn(0f, 1f) },
-                            modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(4.dp)),
-                            color = style.ember,
+                        CairnProgressTrack(
+                            progress = (cyclePct / 100f).coerceIn(0f, 1f),
+                            modifier = Modifier.fillMaxWidth(),
+                            indicatorColor = deepPal.main,
                             trackColor = style.surface
                         )
 
@@ -1523,8 +1519,9 @@ private fun TransformationStudioHubSection(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "WHOLE-LIFE BALANCE & LEVERAGE",
-                    style = CairnSectionKicker,
+                    text = "Whole-life balance & leverage",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
                     color = style.text2
                 )
                 CairnTagBadge(text = "Stage: ${trScience.stageOfChange}", isEmber = false)
@@ -2344,44 +2341,72 @@ private fun LibraryBooksAndVideosHubSection(
             appState.courseSessions.orEmpty().count { !it.notes.isNullOrBlank() || !it.recallSummary.isNullOrBlank() }
     }
 
-    val hasSampleCourses = remember(courses) { courses.any { CourseAndLearningProgressionEngine.isSeededSampleCourse(it) } }
-    val hasSampleBooks = remember(appState.bookResources) { appState.bookResources.any { LibraryResourceEngine.isSeededSampleBook(it) } }
-    val hasSampleVideos = remember(appState.videoResources) { appState.videoResources.any { LibraryResourceEngine.isSeededSampleVideo(it) } }
+    val coursesCount = filteredCourses.size
+    val booksCount = filteredBooks.size
+    val videosCount = filteredVideos.size
+    val queuedCount = summary.queuedCount
+    val learningPalette = style.categoryPalette("learning")
+    val joyPalette = style.categoryPalette("joy")
 
-    SanctuarySectionCard(
-        title = "COURSES & LIBRARY STUDIO",
-        actionLabel = "+ Course",
-        onAction = { showAddCourse = true }
-    ) {
+    CairnCard {
+        CairnSectionTitle(
+            title = "Courses & Library Studio",
+            subtitle = "Structured courses, books, videos & recall notes",
+            categoryKey = "learning",
+            icon = CairnIcons.BookOpen,
+            trailingActionLabel = "+ Course",
+            onTrailingAction = { showAddCourse = true }
+        )
+
         val activeFbCount = appState.fieldbookGuides.orEmpty().count { !it.archived }
         val totalFbUses = appState.fieldbookGuides.orEmpty().sumOf { it.useCount }
-        CairnSunkenBox(borderColor = style.ember.copy(alpha = 0.42f)) {
+        Surface(
+            shape = RoundedCornerShape(style.controlCorner),
+            color = joyPalette.soft,
+            border = BorderStroke(1.dp, joyPalette.border),
+            tonalElevation = 0.dp,
+            modifier = Modifier.fillMaxWidth()
+        ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f).padding(end = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = "CAIRN FIELDBOOK · PRACTICAL KNOWLEDGE",
-                        style = CairnSectionKicker,
-                        color = style.emberText
-                    )
-                    Text(
-                        text = if (activeFbCount > 0) {
-                            "$activeFbCount guides, recipes, repairs & playbooks · $totalFbUses real-world uses"
-                        } else {
-                            "Save recipes, step guides, situation playbooks, troubleshooting & decision trees"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = style.text
-                    )
+                Row(
+                    modifier = Modifier.weight(1f).padding(end = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    CategoryIconTile(category = "joy", size = CategoryTileSize.SM)
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "Cairn Fieldbook",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = joyPalette.ink
+                        )
+                        Text(
+                            text = if (activeFbCount > 0) {
+                                "$activeFbCount guides, recipes & playbooks · $totalFbUses uses"
+                            } else {
+                                "Recipes, step guides, playbooks & decision trees"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = style.text2,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
                 CairnPrimaryButton(
                     onClick = { viewModel.openFieldbook() },
+                    containerColor = joyPalette.main,
+                    contentColor = style.onEmber,
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                 ) {
-                    Text("Open Fieldbook", style = MaterialTheme.typography.labelSmall)
+                    Text("Fieldbook", style = MaterialTheme.typography.labelSmall)
                 }
             }
         }
@@ -2395,56 +2420,42 @@ private fun LibraryBooksAndVideosHubSection(
         )
 
         val studioTabs = remember(
-            filteredCourses.size,
-            filteredBooks.size,
-            filteredVideos.size,
-            summary.queuedCount,
+            coursesCount,
+            booksCount,
+            videosCount,
+            queuedCount,
             totalQuotesAndNotesCount
         ) {
             listOf(
-                "all" to "All (${filteredCourses.size + filteredBooks.size + filteredVideos.size})",
-                "courses" to "Courses (${filteredCourses.size})",
-                "books" to "Books (${filteredBooks.size})",
-                "videos" to "Videos (${filteredVideos.size})",
-                "queue" to "Study Queue (${summary.queuedCount})",
-                "quotes" to "Quotes & Notes ($totalQuotesAndNotesCount)"
+                CairnDomainTabItem("all", "All", "learning", CairnIcons.LayoutGrid, coursesCount + booksCount + videosCount),
+                CairnDomainTabItem("courses", "Courses", "deep-work", CairnIcons.BookOpen, coursesCount),
+                CairnDomainTabItem("books", "Books", "rest", CairnIcons.BookOpen, booksCount),
+                CairnDomainTabItem("videos", "Videos", "systems", CairnIcons.Play, videosCount),
+                CairnDomainTabItem("queue", "Queue", "joy", CairnIcons.Clock, queuedCount),
+                CairnDomainTabItem("quotes", "Notes", "relationships", CairnIcons.Sparkles, totalQuotesAndNotesCount)
             )
         }
-        LazyRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            items(studioTabs, key = { it.first }) { (tabId, tabLabel) ->
-                val isSelected = filter == tabId
-                CairnSelectChip(
-                    label = tabLabel,
-                    selected = isSelected,
-                    onClick = { filter = tabId },
-                    isEmberHighlight = true,
-                    modifier = Modifier
-                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                        .semantics {
-                            role = Role.Tab
-                            selected = isSelected
-                        }
-                )
-            }
-        }
+        CairnSubTabBar(
+            items = studioTabs,
+            selectedValue = filter,
+            onSelect = { filter = it }
+        )
 
-        FlowRow(
+        Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             CairnSecondaryButton(
                 onClick = { showAddBook = true },
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                modifier = Modifier.weight(1f)
             ) {
                 Text("+ Book", style = MaterialTheme.typography.labelSmall)
             }
             CairnSecondaryButton(
                 onClick = { showAddVideo = true },
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                modifier = Modifier.weight(1f)
             ) {
                 Text("+ Video", style = MaterialTheme.typography.labelSmall)
             }
@@ -2454,7 +2465,7 @@ private fun LibraryBooksAndVideosHubSection(
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                 ) {
                     Text(
-                        if (confirmRemoveSamples) "Hide Sample Cleanup" else "Remove Samples",
+                        if (confirmRemoveSamples) "Cancel" else "Samples",
                         style = MaterialTheme.typography.labelSmall
                     )
                 }
@@ -2501,37 +2512,66 @@ private fun LibraryBooksAndVideosHubSection(
             }
         }
 
-        // Combined Learning Studio Momentum Banner
-        CairnSunkenBox(borderColor = style.ember.copy(alpha = 0.35f)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+        // Combined Learning Studio Momentum Banner with Pastel Stat Pills
+        Surface(
+            shape = RoundedCornerShape(style.controlCorner),
+            color = learningPalette.soft,
+            border = BorderStroke(1.dp, learningPalette.border),
+            tonalElevation = 0.dp,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Learning Momentum",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = learningPalette.ink
+                    )
+                    Text(
+                        text = "${summary.totalStudyHours}h total · ${summary.weeklyLearningMinutes}m/7d",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontFamily = CairnMonoFamily,
+                        color = learningPalette.ink
+                    )
+                }
                 Text(
-                    text = "LEARNING MOMENTUM",
-                    style = CairnSectionKicker,
-                    color = style.emberText
+                    text = summary.recommendedNextAction,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium,
+                    color = style.text
                 )
-                Text(
-                    text = "${summary.totalStudyHours}h total · ${summary.weeklyLearningMinutes}m/7d",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontFamily = CairnMonoFamily,
-                    color = style.emberText
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    CairnStatPill(
+                        label = "Lessons",
+                        value = "${summary.completedLessons}/${summary.totalLessons}",
+                        categoryKey = "deep-work",
+                        modifier = Modifier.weight(1f)
+                    )
+                    CairnStatPill(
+                        label = "Books & Videos",
+                        value = "${summary.completedBooks + summary.completedVideos}/${summary.totalBooks + summary.totalVideos}",
+                        categoryKey = "rest",
+                        modifier = Modifier.weight(1f)
+                    )
+                    CairnStatPill(
+                        label = "Recall Due",
+                        value = "${summary.dueRecallCards}",
+                        categoryKey = "joy",
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
-            Text(
-                text = summary.recommendedNextAction,
-                style = MaterialTheme.typography.bodySmall,
-                fontWeight = FontWeight.Medium,
-                color = style.text
-            )
-            Text(
-                text = "${summary.completedLessons}/${summary.totalLessons} lessons · ${summary.completedBooks}/${summary.totalBooks} books · ${summary.completedVideos}/${summary.totalVideos} videos · ${summary.dueRecallCards} recall due",
-                style = MaterialTheme.typography.labelSmall,
-                fontFamily = CairnMonoFamily,
-                color = style.text2
-            )
         }
 
         // Starter Course Curriculum Templates Strip (shown on All & Courses tabs)
@@ -2546,8 +2586,9 @@ private fun LibraryBooksAndVideosHubSection(
             }
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    text = "GUIDED CURRICULUM TEMPLATES",
-                    style = CairnSectionKicker,
+                    text = "Guided curriculum templates",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
                     color = style.text2
                 )
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -2622,7 +2663,8 @@ private fun LibraryBooksAndVideosHubSection(
             var confirmDeleteCourseId by remember { mutableStateOf<String?>(null) }
             Text(
                 text = "COURSES (${displayedCourses.size})",
-                style = CairnSectionKicker,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
                 color = style.emberText
             )
             displayedCourses.forEach { course ->
@@ -2683,11 +2725,11 @@ private fun LibraryBooksAndVideosHubSection(
                         )
                     }
 
-                    LinearProgressIndicator(
-                        progress = { (snap.progressPercent / 100f).coerceIn(0f, 1f) },
-                        color = if (snap.progressPercent == 100) style.ok else style.ember,
+                    CairnProgressTrack(
+                        progress = (snap.progressPercent / 100f).coerceIn(0f, 1f),
+                        indicatorColor = if (snap.progressPercent == 100) style.ok else style.ember,
                         trackColor = style.lineStrong,
-                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp))
+                        modifier = Modifier.fillMaxWidth()
                     )
 
                     snap.nextLesson?.let { nextLesson ->
@@ -2708,7 +2750,8 @@ private fun LibraryBooksAndVideosHubSection(
                                 Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                                     Text(
                                         text = "NEXT LESSON${snap.nextModuleTitle?.let { " · $it" } ?: ""}",
-                                        style = CairnSectionKicker,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
                                         color = style.emberText
                                     )
                                     Text(
@@ -2728,87 +2771,57 @@ private fun LibraryBooksAndVideosHubSection(
                         }
                     }
 
-                    FlowRow(
+                    var showCourseActionsMenu by remember(course.id) { mutableStateOf(false) }
+                    LazyRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        listOf("planned", "active", "paused", "completed").forEach { st ->
+                        items(listOf("planned", "active", "paused", "completed"), key = { it }) { st ->
+                            val statusCat = when (st) {
+                                "active" -> "deep-work"
+                                "completed" -> "health"
+                                "paused" -> "rest"
+                                else -> "systems"
+                            }
                             CairnSelectChip(
                                 label = st.replaceFirstChar { it.uppercase() },
                                 selected = course.status == st,
                                 onClick = { viewModel.updateCourseStatus(course.id, st) },
-                                isEmberHighlight = true
+                                categoryKey = statusCat
                             )
                         }
-                        CairnSelectChip(
-                            label = if (course.inStudyQueue) "In Queue" else "+ Queue",
-                            selected = course.inStudyQueue,
-                            onClick = { viewModel.toggleCourseStudyQueue(course.id) },
-                            isEmberHighlight = true
-                        )
+                        item(key = "queue_${course.id}") {
+                            CairnSelectChip(
+                                label = if (course.inStudyQueue) "In Queue" else "+ Queue",
+                                selected = course.inStudyQueue,
+                                onClick = { viewModel.toggleCourseStudyQueue(course.id) },
+                                categoryKey = "joy"
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         CairnSecondaryButton(
                             onClick = { expandedCourseId = if (isExpanded) null else course.id },
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier.weight(1f)
                         ) {
                             Text(
                                 if (isExpanded) "Hide Syllabus" else "Syllabus (${snap.completedLessons}/${snap.totalLessons})",
-                                style = MaterialTheme.typography.labelSmall
-                            )
-                        }
-                        CairnSecondaryButton(
-                            onClick = {
-                                if (isSyncedToRoadmap) {
-                                    viewModel.selectGrowthHub(GrowthHub.ROADMAP)
-                                } else {
-                                    viewModel.convertCourseSyllabusToRoadmap(course.id)
-                                }
-                            },
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                        ) {
-                            Text(
-                                if (isSyncedToRoadmap) "In Roadmap ✓" else "Syllabus → Roadmap",
-                                style = MaterialTheme.typography.labelSmall
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                         CairnSecondaryButton(
                             onClick = { viewModel.scheduleLearningTimeBlock("course", course.id) },
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                         ) {
-                            Text("Schedule Block", style = MaterialTheme.typography.labelSmall)
-                        }
-                        CairnSecondaryButton(
-                            onClick = {
-                                viewModel.openJournalWithLink(
-                                    JournalEntityLink("course", course.id, course.title),
-                                    JournalEntryType.STUDY_NOTE.id
-                                )
-                                onNavigate(SanctuaryRoute.REFLECT)
-                            },
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                        ) {
-                            Text("Write Private Note", style = MaterialTheme.typography.labelSmall)
-                        }
-                        val activeBecomingPathway = appState.becomingPathways.orEmpty().firstOrNull { it.status == "active" }
-                        if (activeBecomingPathway != null) {
-                            val alreadyLinkedCourse = course.id in activeBecomingPathway.linkedCourseIds
-                            CairnSecondaryButton(
-                                onClick = {
-                                    viewModel.linkLearningResourceToBecoming(
-                                        pathwayId = activeBecomingPathway.id,
-                                        resourceType = "course",
-                                        resourceId = course.id,
-                                        resourceTitle = course.title,
-                                        suggestedPracticeTitle = if (alreadyLinkedCourse) "" else "Apply ${course.title}"
-                                    )
-                                },
-                                isActive = alreadyLinkedCourse,
-                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                            ) {
-                                Text(
-                                    if (alreadyLinkedCourse) "Linked to Becoming ✓" else "→ Becoming",
-                                    style = MaterialTheme.typography.labelSmall
-                                )
-                            }
+                            Text("Schedule", style = MaterialTheme.typography.labelSmall)
                         }
                         IconButton(
                             onClick = { viewModel.toggleCourseFavorite(course.id) },
@@ -2821,21 +2834,76 @@ private fun LibraryBooksAndVideosHubSection(
                                 modifier = Modifier.size(18.dp)
                             )
                         }
-                        if (!isSampleCourse) {
-                            if (confirmDeleteCourseId == course.id) {
-                                CairnSecondaryButton(
+                        Box {
+                            IconButton(
+                                onClick = { showCourseActionsMenu = true },
+                                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                            ) {
+                                Icon(
+                                    CairnIcons.MoreHorizontal,
+                                    contentDescription = "More actions for ${course.title}",
+                                    tint = style.text2,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = showCourseActionsMenu,
+                                onDismissRequest = { showCourseActionsMenu = false }
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text(if (isSyncedToRoadmap) "Open in Roadmap" else "Syllabus → Roadmap") },
                                     onClick = {
-                                        viewModel.deleteCustomCourse(course.id)
-                                        confirmDeleteCourseId = null
-                                    },
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                                ) { Text("Confirm Delete", color = style.danger, style = MaterialTheme.typography.labelSmall) }
-                            } else {
-                                IconButton(
-                                    onClick = { confirmDeleteCourseId = course.id },
-                                    modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                                ) {
-                                    Icon(CairnIcons.Trash2, contentDescription = "Delete ${course.title}", tint = style.danger, modifier = Modifier.size(18.dp))
+                                        showCourseActionsMenu = false
+                                        if (isSyncedToRoadmap) viewModel.selectGrowthHub(GrowthHub.ROADMAP)
+                                        else viewModel.convertCourseSyllabusToRoadmap(course.id)
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Write Private Note") },
+                                    onClick = {
+                                        showCourseActionsMenu = false
+                                        viewModel.openJournalWithLink(
+                                            JournalEntityLink("course", course.id, course.title),
+                                            JournalEntryType.STUDY_NOTE.id
+                                        )
+                                        onNavigate(SanctuaryRoute.REFLECT)
+                                    }
+                                )
+                                val activeBecomingPathway = appState.becomingPathways.orEmpty().firstOrNull { it.status == "active" }
+                                if (activeBecomingPathway != null) {
+                                    val alreadyLinkedCourse = course.id in activeBecomingPathway.linkedCourseIds
+                                    DropdownMenuItem(
+                                        text = { Text(if (alreadyLinkedCourse) "Linked to Becoming ✓" else "Link → Becoming") },
+                                        onClick = {
+                                            showCourseActionsMenu = false
+                                            viewModel.linkLearningResourceToBecoming(
+                                                pathwayId = activeBecomingPathway.id,
+                                                resourceType = "course",
+                                                resourceId = course.id,
+                                                resourceTitle = course.title,
+                                                suggestedPracticeTitle = if (alreadyLinkedCourse) "" else "Apply ${course.title}"
+                                            )
+                                        }
+                                    )
+                                }
+                                if (!isSampleCourse) {
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                if (confirmDeleteCourseId == course.id) "Confirm Delete Course" else "Delete Course",
+                                                color = style.danger
+                                            )
+                                        },
+                                        onClick = {
+                                            if (confirmDeleteCourseId == course.id) {
+                                                viewModel.deleteCustomCourse(course.id)
+                                                confirmDeleteCourseId = null
+                                                showCourseActionsMenu = false
+                                            } else {
+                                                confirmDeleteCourseId = course.id
+                                            }
+                                        }
+                                    )
                                 }
                             }
                         }
@@ -2850,7 +2918,8 @@ private fun LibraryBooksAndVideosHubSection(
                             ) {
                                 Text(
                                     text = "MODULES & LESSONS (${course.modules.size} modules)",
-                                    style = CairnSectionKicker,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
                                     color = style.text2
                                 )
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -2977,7 +3046,8 @@ private fun LibraryBooksAndVideosHubSection(
                             if (courseSessionsForItem.isNotEmpty()) {
                                 Text(
                                     text = "RECENT STUDY SESSIONS (${courseSessionsForItem.size})",
-                                    style = CairnSectionKicker,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
                                     color = style.text2
                                 )
                                 courseSessionsForItem.take(3).forEach { ses ->
@@ -2999,7 +3069,8 @@ private fun LibraryBooksAndVideosHubSection(
             var confirmDeleteBookId by remember { mutableStateOf<String?>(null) }
             Text(
                 text = "BOOKS (${displayedBooks.size})",
-                style = CairnSectionKicker,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
                 color = style.emberText
             )
             displayedBooks.forEach { book ->
@@ -3042,11 +3113,11 @@ private fun LibraryBooksAndVideosHubSection(
                             Text("Log Pages", fontSize = 11.sp, maxLines = 1, softWrap = false)
                         }
                     }
-                    LinearProgressIndicator(
-                        progress = { (computedPct / 100f).coerceIn(0f, 1f) },
-                        color = if (computedPct == 100) style.ok else style.ember,
+                    CairnProgressTrack(
+                        progress = (computedPct / 100f).coerceIn(0f, 1f),
+                        indicatorColor = if (computedPct == 100) style.ok else style.ember,
                         trackColor = style.lineStrong,
-                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp))
+                        modifier = Modifier.fillMaxWidth()
                     )
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("want_to_read", "reading", "completed").forEach { st ->
@@ -3166,7 +3237,8 @@ private fun LibraryBooksAndVideosHubSection(
                             )
                             Text(
                                 text = "FAVORITE QUOTES (${quotes.size})",
-                                style = CairnSectionKicker,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
                                 color = style.text2
                             )
                             Row(
@@ -3257,7 +3329,8 @@ private fun LibraryBooksAndVideosHubSection(
                             ) {
                                 Text(
                                     text = "CHAPTERS (${book.chapters.count { it.read }}/${book.chapters.size})",
-                                    style = CairnSectionKicker,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
                                     color = style.text2
                                 )
                                 CairnSecondaryButton(
@@ -3338,7 +3411,8 @@ private fun LibraryBooksAndVideosHubSection(
             var confirmDeleteVideoId by remember { mutableStateOf<String?>(null) }
             Text(
                 text = "MASTERCLASS VIDEOS (${displayedVideos.size})",
-                style = CairnSectionKicker,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
                 color = style.emberText
             )
             displayedVideos.forEach { vid ->
@@ -3409,11 +3483,11 @@ private fun LibraryBooksAndVideosHubSection(
                             }
                         }
                     }
-                    LinearProgressIndicator(
-                        progress = { (watchPct / 100f).coerceIn(0f, 1f) },
-                        color = if (isCompleted) style.ok else style.ember,
+                    CairnProgressTrack(
+                        progress = (watchPct / 100f).coerceIn(0f, 1f),
+                        indicatorColor = if (isCompleted) style.ok else style.ember,
                         trackColor = style.lineStrong,
-                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp))
+                        modifier = Modifier.fillMaxWidth()
                     )
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         CairnSelectChip(
@@ -3557,7 +3631,8 @@ private fun LibraryBooksAndVideosHubSection(
                 if (bookQuotes.isNotEmpty()) {
                     Text(
                         text = "SAVED BOOK QUOTES (${bookQuotes.size})",
-                        style = CairnSectionKicker,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
                         color = style.emberText
                     )
                     bookQuotes.forEach { (bk, qIdx, quoteTxt) ->
@@ -3603,7 +3678,8 @@ private fun LibraryBooksAndVideosHubSection(
                 if (courseNoteSessions.isNotEmpty()) {
                     Text(
                         text = "COURSE STUDY NOTES (${courseNoteSessions.size})",
-                        style = CairnSectionKicker,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
                         color = style.emberText
                     )
                     courseNoteSessions.forEach { ses ->
@@ -3648,7 +3724,8 @@ private fun LibraryBooksAndVideosHubSection(
                 if (videoNoteItems.isNotEmpty()) {
                     Text(
                         text = "VIDEO STUDY NOTES (${videoNoteItems.size})",
-                        style = CairnSectionKicker,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
                         color = style.emberText
                     )
                     videoNoteItems.forEach { vid ->
@@ -3869,7 +3946,7 @@ private fun LibraryBooksAndVideosHubSection(
                         modifier = Modifier.semantics { heading() }
                     )
                     if (allLessons.isNotEmpty()) {
-                        Text("LESSON FOCUS", style = CairnSectionKicker, color = style.text2)
+                        Text("Lesson focus", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             items(allLessons, key = { it.id }) { les ->
                                 CairnSelectChip(
@@ -3896,7 +3973,7 @@ private fun LibraryBooksAndVideosHubSection(
                     sessionError?.let { err ->
                         Text(err, color = style.danger, style = MaterialTheme.typography.labelSmall)
                     }
-                    Text("CONFIDENCE AFTER SESSION", style = CairnSectionKicker, color = style.text2)
+                    Text("Confidence after session", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         (1..5).forEach { score ->
                             CairnSelectChip(
@@ -4394,7 +4471,8 @@ private fun LibraryBooksAndVideosHubSection(
                     CairnSunkenBox {
                         Text(
                             "CHAPTERS (OPTIONAL)",
-                            style = CairnSectionKicker,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
                             color = style.text2
                         )
                         Row(
@@ -4588,41 +4666,99 @@ private fun ExplorationsHubSection(
     var showAdd by remember { mutableStateOf(false) }
     var expandedExpIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var scheduleExpItem by remember { mutableStateOf<ExplorationItem?>(null) }
+    var expQuery by rememberSaveable { mutableStateOf("") }
+    var expStatusFilter by rememberSaveable { mutableStateOf("all") }
     val list = appState.explorationItems.orEmpty()
+    val filteredList = remember(list, expQuery, expStatusFilter) {
+        val q = expQuery.trim().lowercase()
+        list.filter { item ->
+            val converted = item.status == "converted_to_goal"
+            val statusOk = when (expStatusFilter) {
+                "open" -> !converted
+                "converted" -> converted
+                else -> true
+            }
+            val queryOk = q.isEmpty() ||
+                item.title.lowercase().contains(q) ||
+                item.motivation.lowercase().contains(q) ||
+                item.location.orEmpty().lowercase().contains(q) ||
+                item.notes.lowercase().contains(q)
+            statusOk && queryOk
+        }
+    }
     val expScience = remember(list) { GrowthScienceEngine.computeExplorationScience(list) }
 
+    val joyPal = style.categoryPalette("joy")
     SanctuarySectionCard(
-        title = "EXPLORATIONS & THINGS TO DO",
+        title = "Things I Want To Do",
+        categoryKey = "joy",
+        icon = CairnIcons.Lightbulb,
         actionLabel = "+ Idea",
         onAction = { showAdd = true }
     ) {
-        CairnSunkenBox(borderColor = style.ember.copy(alpha = 0.35f)) {
-            Text(
-                text = "CURIOSITY & EXPLORATION IDEAS",
-                style = CairnSectionKicker,
-                color = style.emberText
+        Text(
+            text = "Independent wishlist of places, experiences, ideas, and side projects. Keep items here freely or convert to a goal only when ready.",
+            style = MaterialTheme.typography.bodySmall,
+            color = style.text2
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            CairnStatPill(
+                label = expScience.ambidexterityLabel,
+                value = "${expScience.explorationSharePct}%",
+                categoryKey = "joy",
+                modifier = Modifier.weight(1f)
             )
-            Text(
-                text = "${expScience.ambidexterityLabel} (${expScience.explorationSharePct}% exploring) · Questions answered ${expScience.curiosityClosurePct}% (${expScience.resolvedQuestions}/${expScience.totalQuestions})",
-                style = MaterialTheme.typography.labelSmall,
-                fontFamily = CairnMonoFamily,
-                color = style.text
+            CairnStatPill(
+                label = "Questions Solved",
+                value = "${expScience.resolvedQuestions}/${expScience.totalQuestions}",
+                categoryKey = "learning",
+                modifier = Modifier.weight(1f)
             )
         }
-        if (list.isEmpty()) {
-            Text(
-                "Capture dream projects, skills, or trips — research questions, break down steps, and convert into a goal or target.",
-                style = MaterialTheme.typography.bodySmall,
-                color = style.text2
+        if (list.isNotEmpty()) {
+            CairnSearchField(
+                query = expQuery,
+                onQueryChange = { expQuery = it },
+                placeholder = "Search places, experiences, ideas…"
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                listOf("all" to "All (${list.size})", "open" to "Open", "converted" to "Converted").forEach { (id, label) ->
+                    CairnSelectChip(
+                        label = label,
+                        selected = expStatusFilter == id,
+                        onClick = { expStatusFilter = id },
+                        categoryKey = if (id == "converted") "health" else "joy"
+                    )
+                }
+            }
+        }
+        if (filteredList.isEmpty()) {
+            CairnEmptyState(
+                title = if (list.isEmpty()) "Curiosity incubator" else "No matching ideas",
+                message = if (list.isEmpty()) {
+                    "Capture places to visit, experiences, or dream projects — research freely and convert to goals only when you choose."
+                } else {
+                    "Try clearing your search or switching the status filter."
+                },
+                icon = CairnIcons.Sparkles,
+                categoryKey = "joy"
             )
         }
         var confirmDeleteExpId by remember { mutableStateOf<String?>(null) }
-        list.forEach { item ->
+        filteredList.forEach { item ->
             val converted = item.status == "converted_to_goal"
             val isExpanded = item.id in expandedExpIds
             val resolvedCount = item.researchQuestions.count { it.resolved }
             val subtaskDoneCount = item.subtasks.count { it.completed }
-            CairnSunkenBox {
+            CairnSunkenBox(
+                borderColor = if (converted) style.ok.copy(alpha = 0.45f) else joyPal.border
+            ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -4633,7 +4769,12 @@ private fun ExplorationsHubSection(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(CairnIcons.Lightbulb, contentDescription = null, tint = style.emberText, modifier = Modifier.size(16.dp))
+                            CategoryIconTile(
+                                category = if (converted) "health" else "joy",
+                                size = CategoryTileSize.SM
+                            ) { tint ->
+                                Icon(CairnIcons.Lightbulb, contentDescription = null, tint = tint, modifier = Modifier.size(15.dp))
+                            }
                             Text(item.title, fontWeight = FontWeight.SemiBold, color = style.text)
                         }
                         if (item.motivation.isNotBlank()) {
@@ -4654,18 +4795,10 @@ private fun ExplorationsHubSection(
                         )
                     }
                     if (converted) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(CairnIcons.Check, contentDescription = null, tint = style.ok, modifier = Modifier.size(14.dp))
-                            Text(
-                                text = "Converted",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontFamily = CairnMonoFamily,
-                                color = style.ok
-                            )
-                        }
+                        CairnStatusDot(
+                            label = "Converted",
+                            tone = CairnStatusTone.COMPLETED
+                        )
                     } else {
                         CairnSecondaryButton(
                             onClick = {
@@ -4746,10 +4879,15 @@ private fun ExplorationsHubSection(
                 }
 
                 if (isExpanded) {
-                    HorizontalDivider(color = style.line)
+                    CairnEditorialDivider()
                     // 1. Research Questions
                     var newQ by remember(item.id) { mutableStateOf("") }
-                    Text("RESEARCH QUESTIONS (${resolvedCount}/${item.researchQuestions.size})", style = CairnSectionKicker, color = style.text2)
+                    Text(
+                        "Research questions (${resolvedCount}/${item.researchQuestions.size})",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text2
+                    )
                     item.researchQuestions.forEach { rq ->
                         var answerDraft by remember(rq.id, rq.answer) { mutableStateOf(rq.answer.orEmpty()) }
                         Surface(
@@ -4847,7 +4985,12 @@ private fun ExplorationsHubSection(
 
                     // 2. Subtasks Checklist
                     var newStep by remember(item.id) { mutableStateOf("") }
-                    Text("SUBTASKS ($subtaskDoneCount/${item.subtasks.size})", style = CairnSectionKicker, color = style.text2)
+                    Text(
+                        "Subtasks ($subtaskDoneCount/${item.subtasks.size})",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text2
+                    )
                     item.subtasks.forEach { st ->
                         Row(
                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable {
@@ -4905,11 +5048,16 @@ private fun ExplorationsHubSection(
                     var resTitle by remember(item.id) { mutableStateOf("") }
                     var resUrl by remember(item.id) { mutableStateOf("") }
                     var resError by remember(item.id) { mutableStateOf<String?>(null) }
-                    Text("SAVED RESOURCES (${item.savedResources.size})", style = CairnSectionKicker, color = style.text2)
+                    Text(
+                        "Saved resources (${item.savedResources.size})",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text2
+                    )
                     item.savedResources.forEach { sr ->
                         val urlOk = !sr.url.isNullOrBlank() && LibraryResourceEngine.validateHttpUrl(sr.url, allowEmpty = false).ok
                         Row(
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -5098,21 +5246,23 @@ private fun CompoundingHubSection(
     var customLogMetric by remember { mutableStateOf<CompoundingMetric?>(null) }
     var selectedPointByMetric by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
 
+    val deepPal = style.categoryPalette("deep-work")
     SanctuarySectionCard(
-        title = "COMPOUNDING LONG-TERM TRAJECTORIES",
+        title = "Compounding Trajectories",
+        categoryKey = "deep-work",
+        icon = CairnIcons.TrendingUp,
         actionLabel = "+ Metric",
         onAction = { showAdd = true }
     ) {
-        CairnSunkenBox(borderColor = style.ember.copy(alpha = 0.35f)) {
-            Text(
-                text = "DAILY COMPOUNDING & HABIT RHYTHM",
-                style = CairnSectionKicker,
-                color = style.emberText
-            )
-            Text(
-                text = "Small daily progress builds steadily over 30 to 66 active days. Auto-syncs with linked Targets, Workouts & Reading.",
-                style = MaterialTheme.typography.labelSmall,
-                color = style.text2
+        CairnCard(
+            color = deepPal.soft.copy(alpha = 0.45f),
+            borderColor = deepPal.border
+        ) {
+            CairnSectionTitle(
+                title = "Daily Compounding & Habit Rhythm",
+                subtitle = "Small daily progress builds steadily over 30–66 days and auto-syncs with linked Targets, Workouts & Reading.",
+                categoryKey = "deep-work",
+                icon = CairnIcons.Sparkles
             )
         }
         val metrics = appState.compoundingMetrics.orEmpty()
@@ -5134,9 +5284,9 @@ private fun CompoundingHubSection(
             val goalDisplayTitle = goalTitleById[m.goalId] ?: m.goalId
             val analytics = remember(m, today) { GrowthScienceEngine.computeCompoundingAnalytics(m, today) }
             val pct = (analytics.progressPct / 100f).coerceIn(0f, 1f)
-            val lineColor = style.ember
+            val lineColor = deepPal.main
             val linePath = remember(m.id) { Path() }
-            CairnSunkenBox {
+            CairnSunkenBox(borderColor = deepPal.border) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -5147,7 +5297,9 @@ private fun CompoundingHubSection(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(CairnIcons.TrendingUp, contentDescription = null, tint = style.emberText, modifier = Modifier.size(16.dp))
+                            CategoryIconTile(category = "deep-work", size = CategoryTileSize.SM) { tint ->
+                                Icon(CairnIcons.TrendingUp, contentDescription = null, tint = tint, modifier = Modifier.size(15.dp))
+                            }
                             Text(goalDisplayTitle, fontWeight = FontWeight.SemiBold, color = style.text)
                         }
                         Text(
@@ -5164,6 +5316,8 @@ private fun CompoundingHubSection(
                         ) { Text("+1") }
                         CairnPrimaryButton(
                             onClick = { viewModel.logCompoundingDelta(m.id, 5.0) },
+                            containerColor = deepPal.main,
+                            contentColor = style.onEmber,
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
                         ) { Text("+5") }
                     }
@@ -5172,13 +5326,13 @@ private fun CompoundingHubSection(
                     text = "Habit automaticity ${analytics.lallyAutomaticityPct}% (${analytics.lallyStageLabel}) · 7d pace ${analytics.velocity7dPerDay}/d · +30d forecast ${analytics.projected30dValue.roundToInt()}${analytics.estimatedDaysToTarget?.let { " · ETA ~${it}d" } ?: ""}",
                     style = MaterialTheme.typography.labelSmall,
                     fontFamily = CairnMonoFamily,
-                    color = style.emberText
+                    color = deepPal.ink
                 )
-                LinearProgressIndicator(
-                    progress = { pct },
-                    color = style.ember,
+                CairnProgressTrack(
+                    progress = pct,
+                    indicatorColor = deepPal.main,
                     trackColor = style.lineStrong,
-                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp))
+                    modifier = Modifier.fillMaxWidth()
                 )
                 if (m.cumulativeHistory.size >= 2) {
                     val pts = m.cumulativeHistory.takeLast(12)

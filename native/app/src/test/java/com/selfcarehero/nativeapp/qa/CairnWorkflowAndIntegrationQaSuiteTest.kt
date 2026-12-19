@@ -17,7 +17,6 @@ import com.selfcarehero.nativeapp.domain.FieldbookStep
 import com.selfcarehero.nativeapp.domain.GrowthLabHelpers
 import com.selfcarehero.nativeapp.domain.JournalEntityLink
 import com.selfcarehero.nativeapp.domain.JournalHubEngine
-import com.selfcarehero.nativeapp.domain.LearnedItem
 import com.selfcarehero.nativeapp.domain.LifeSystemEngine
 import com.selfcarehero.nativeapp.domain.ManualAiHandoffEngine
 import com.selfcarehero.nativeapp.domain.OfflineCopilotEngine
@@ -35,7 +34,6 @@ import com.selfcarehero.nativeapp.domain.XpAndStreakEngine
 import com.selfcarehero.nativeapp.plugins.PluginDraftImporter
 import com.selfcarehero.nativeapp.plugins.PluginPackageValidator
 import com.selfcarehero.nativeapp.plugins.studio.StudioBlueprintEngine
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
@@ -580,7 +578,7 @@ class CairnWorkflowAndIntegrationQaSuiteTest {
             todayStr = today,
             nowMs = nowMs
         )
-        assertTrue(out.assistantMessage.isNotBlank())
+        assertTrue(out.assistantMessage.text.isNotBlank())
     }
 
     /** CAIRN-VM-050 */

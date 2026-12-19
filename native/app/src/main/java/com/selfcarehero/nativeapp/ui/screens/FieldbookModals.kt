@@ -93,7 +93,6 @@ import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
 import com.selfcarehero.nativeapp.ui.components.CairnSwitch
 import com.selfcarehero.nativeapp.ui.components.FieldbookShapePreviewCard
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
-import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 
 @Composable
@@ -502,7 +501,7 @@ fun FieldbookGuidedCreationDialog(
                 }
 
                 if (selectedIntentKey == "other") {
-                    Text("PICK SECTIONS TO INCLUDE", style = CairnSectionKicker, color = style.emberText)
+                    Text("Pick Sections to Include", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.emberText)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         FieldbookEngine.CUSTOM_SECTION_OPTIONS.forEach { (key, lbl) ->
                             val on = key in customSections
@@ -525,7 +524,7 @@ fun FieldbookGuidedCreationDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Text("CHANGE TEMPLATE (OPTIONAL)", style = CairnSectionKicker, color = style.text2)
+                Text("Change Template (Optional)", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.text2)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     FieldbookEngine.SHAPE_CATALOG.forEach { sm ->
                         CairnSelectChip(
@@ -585,7 +584,7 @@ fun FieldbookGuidedCreationDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
                 if (collections.isNotEmpty()) {
-                    Text("SAVE INTO COLLECTION (OPTIONAL)", style = CairnSectionKicker, color = style.text2)
+                    Text("Save into Collection (Optional)", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.text2)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         CairnSelectChip(
                             label = "No folder yet",
@@ -1067,7 +1066,7 @@ fun FieldbookGuideEditorDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Text("CHANGE SHAPE / TEMPLATE", style = CairnSectionKicker, color = style.emberText)
+                Text("Change Shape / Template", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.emberText)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     FieldbookEngine.SHAPE_CATALOG.forEach { sm ->
                         CairnSelectChip(
@@ -1082,7 +1081,7 @@ fun FieldbookGuideEditorDialog(
                     }
                 }
 
-                Text("PURPOSE", style = CairnSectionKicker, color = style.text2)
+                Text("Purpose", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.text2)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     FieldbookEngine.PURPOSE_CATALOG.forEach { pm ->
                         CairnSelectChip(
@@ -1094,7 +1093,7 @@ fun FieldbookGuideEditorDialog(
                     }
                 }
 
-                Text("CONTEXTS (SITUATIONS / PEOPLE / PLACES)", style = CairnSectionKicker, color = style.text2)
+                Text("Contexts (Situations, People, Places)", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.text2)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     FieldbookEngine.CONTEXT_CATEGORY_SUGGESTIONS.forEach { (cat, _) ->
                         val active = cat in contextTags
@@ -1260,7 +1259,7 @@ fun FieldbookGuideEditorDialog(
                 }
 
                 if (collections.isNotEmpty()) {
-                    Text("COLLECTION", style = CairnSectionKicker, color = style.text2)
+                    Text("Collection", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.text2)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         CairnSelectChip(label = "No folder yet", selected = collectionId.isBlank(), onClick = { collectionId = "" })
                         collections.forEach { col ->
@@ -1291,7 +1290,7 @@ fun FieldbookGuideEditorDialog(
                     style = MaterialTheme.typography.bodySmall,
                     color = style.text2
                 )
-                Text("REUSABLE SUB-GUIDES", style = CairnSectionKicker, color = style.emberText)
+                Text("Reusable Sub-Guides", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.emberText)
                 if (candidateSubGuides.isEmpty()) {
                     Text("Create another guide first to embed it by reference.", style = MaterialTheme.typography.bodySmall, color = style.text2)
                 } else {
@@ -1311,7 +1310,7 @@ fun FieldbookGuideEditorDialog(
                 }
 
                 if (skills.isNotEmpty()) {
-                    Text("LINK TO SKILLS & HABITS", style = CairnSectionKicker, color = style.text2)
+                    Text("Link to Skills & Habits", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.text2)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         skills.take(12).forEach { sk ->
                             val isLinked = sk.id in linkedSkillIds
@@ -1328,7 +1327,7 @@ fun FieldbookGuideEditorDialog(
                 }
 
                 if (pathways.isNotEmpty()) {
-                    Text("LINK TO BECOMING PATHWAYS", style = CairnSectionKicker, color = style.text2)
+                    Text("Link to Becoming Pathways", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.text2)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         pathways.forEach { bp ->
                             val isLinked = bp.id in linkedPathwayIds
@@ -1390,7 +1389,7 @@ fun FieldbookGuideEditorDialog(
                 }
 
                 if (remMode != "none") {
-                    Text("REVIEW STYLE FOR THIS KNOWLEDGE", style = CairnSectionKicker, color = style.text2)
+                    Text("Review Style for This Knowledge", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.text2)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(
                             "calm_refresh" to "Calm check-in",
@@ -1613,7 +1612,7 @@ private fun StructuredStringListEditor(
     val style = LocalSanctuaryStyle.current
     var draft by remember { mutableStateOf("") }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(header, style = CairnSectionKicker, color = style.text2)
+        Text(header, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.text)
         items.forEachIndexed { idx, value ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 OutlinedTextField(
@@ -1668,7 +1667,7 @@ private fun StructuredStepsListEditor(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(header, style = CairnSectionKicker, color = style.emberText)
+            Text(header, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.emberText)
             CairnSecondaryButton(
                 onClick = {
                     onChange(steps + FieldbookStep(id = "st_${System.currentTimeMillis()}_${steps.size}"))
@@ -1790,7 +1789,7 @@ private fun StructuredIngredientListEditor(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("INGREDIENTS", style = CairnSectionKicker, color = style.emberText)
+            Text("Ingredients", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.emberText)
             CairnSecondaryButton(
                 onClick = {
                     onChange(ingredients + FieldbookIngredient(id = "ing_${System.currentTimeMillis()}_${ingredients.size}"))
@@ -1863,7 +1862,7 @@ private fun StructuredDecisionBranchesEditor(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("IF / THEN BRANCHES", style = CairnSectionKicker, color = style.emberText)
+            Text("If / Then Branches", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.emberText)
             CairnSecondaryButton(
                 onClick = {
                     onChange(branches + FieldbookDecisionBranch(id = "br_${System.currentTimeMillis()}_${branches.size}"))
@@ -1927,7 +1926,7 @@ private fun StructuredTroubleshootCausesEditor(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("SYMPTOMS & LIKELY CAUSES", style = CairnSectionKicker, color = style.emberText)
+            Text("Symptoms & Likely Causes", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.emberText)
             CairnSecondaryButton(
                 onClick = {
                     onChange(causes + FieldbookTroubleshootCause(id = "ts_${System.currentTimeMillis()}_${causes.size}"))
@@ -2002,7 +2001,7 @@ private fun StructuredChecklistGroupsEditor(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("GROUPED SECTIONS (OPTIONAL)", style = CairnSectionKicker, color = style.text2)
+            Text("Grouped Sections (Optional)", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.text)
             CairnSecondaryButton(
                 onClick = {
                     onChange(groups + FieldbookChecklistGroup(id = "grp_${System.currentTimeMillis()}_${groups.size}"))
@@ -2050,7 +2049,7 @@ private fun StructuredProjectPhasesEditor(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("PROJECT PHASES", style = CairnSectionKicker, color = style.emberText)
+            Text("Project Phases", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.emberText)
             CairnSecondaryButton(
                 onClick = {
                     onChange(phases + FieldbookProjectPhase(id = "ph_${System.currentTimeMillis()}_${phases.size}"))

@@ -173,13 +173,13 @@ fun buildTypographyForPreset(fontPresetId: String?, fontScaleFactor: Float = 1.0
             fontFamily = body,
             fontWeight = FontWeight.Normal,
             fontSize = (15f * s).sp,
-            lineHeight = (22f * s).sp
+            lineHeight = (23f * s).sp
         ),
         bodyMedium = TextStyle(
             fontFamily = body,
             fontWeight = FontWeight.Normal,
             fontSize = (13.5f * s).sp,
-            lineHeight = (19f * s).sp
+            lineHeight = (20f * s).sp
         ),
         bodySmall = TextStyle(
             fontFamily = body,

@@ -27,7 +27,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -86,6 +85,7 @@ import com.selfcarehero.nativeapp.domain.SanctuaryDepthEngine
 import com.selfcarehero.nativeapp.domain.SelfCarePsychologyEngine
 import com.selfcarehero.nativeapp.domain.TargetProjection
 import com.selfcarehero.nativeapp.domain.UnifiedHeatmapDay
+import com.selfcarehero.nativeapp.domain.WellnessAndNutritionEngine
 import com.selfcarehero.nativeapp.domain.XpAndStreakEngine
 import com.selfcarehero.nativeapp.plugins.PluginSlotId
 import com.selfcarehero.nativeapp.ui.GrowthHub
@@ -93,12 +93,19 @@ import com.selfcarehero.nativeapp.ui.SanctuaryRoute
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
 import com.selfcarehero.nativeapp.ui.openLifeToolkit
 import com.selfcarehero.nativeapp.ui.openWarmConnectionSheet
+import com.selfcarehero.nativeapp.ui.quickLogAtlasBlueprint
 import com.selfcarehero.nativeapp.ui.components.BoundIsolatedHostSlotSection
 import com.selfcarehero.nativeapp.ui.components.CairnCard
+import com.selfcarehero.nativeapp.ui.components.CairnDomainTabItem
+import com.selfcarehero.nativeapp.ui.components.CairnDomainTabStrip
+import com.selfcarehero.nativeapp.ui.components.CairnEditorialDivider
 import com.selfcarehero.nativeapp.ui.components.CairnIcons
 import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
 import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
+import com.selfcarehero.nativeapp.ui.components.CairnSectionTitle
 import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
+import com.selfcarehero.nativeapp.ui.components.CairnStatPill
+import com.selfcarehero.nativeapp.ui.components.CairnSubTabBar
 import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
 import com.selfcarehero.nativeapp.ui.components.CairnSwitch
 import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
@@ -112,7 +119,6 @@ import com.selfcarehero.nativeapp.ui.components.StrengthMirrorCard
 import com.selfcarehero.nativeapp.ui.components.ThemePersonalizationPanel
 import com.selfcarehero.nativeapp.domain.ToolkitTab
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
-import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import com.selfcarehero.nativeapp.ui.theme.SanctuaryStyleConfig
 import kotlin.math.PI
@@ -123,12 +129,6 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
-
-private data class InsightsTabDef(
-    val id: String,
-    val label: String,
-    val icon: ImageVector
-)
 
 private data class PolarAxisDisplay(
     val key: String,
@@ -190,6 +190,7 @@ fun InsightsScreen(
     }
 
     var subTab by rememberSaveable { mutableStateOf("radar") } // radar | matrix | analytics | alarms | themes | backups
+    var analyticsFocus by rememberSaveable { mutableStateOf("all") } // all | wellness | habits | targets
     var horizonDays by rememberSaveable { mutableIntStateOf(30) }
     var matrixDaysCount by rememberSaveable { mutableIntStateOf(28) }
     var chartPresentation by rememberSaveable { mutableStateOf("minimalist") } // minimalist | density
@@ -304,12 +305,12 @@ fun InsightsScreen(
 
     val tabs = remember {
         listOf(
-            InsightsTabDef("radar", "Radar Balance", CairnIcons.Compass),
-            InsightsTabDef("matrix", "28-Day Matrix", CairnIcons.Calendar),
-            InsightsTabDef("analytics", "Deep Analytics", CairnIcons.BarChart3),
-            InsightsTabDef("alarms", "Multi-Day Alarms", CairnIcons.Bell),
-            InsightsTabDef("themes", "Themes & UI", CairnIcons.Palette),
-            InsightsTabDef("backups", "Backups", CairnIcons.Database)
+            CairnDomainTabItem("radar", "Radar Balance", "learning", CairnIcons.Compass),
+            CairnDomainTabItem("matrix", "28-Day Matrix", "health", CairnIcons.Calendar),
+            CairnDomainTabItem("analytics", "Deep Analytics", "deep-work", CairnIcons.BarChart3),
+            CairnDomainTabItem("alarms", "Multi-Day Alarms", "joy", CairnIcons.Bell),
+            CairnDomainTabItem("themes", "Themes & UI", "relationships", CairnIcons.Palette),
+            CairnDomainTabItem("backups", "Backups", "systems", CairnIcons.Database)
         )
     }
 
@@ -327,7 +328,8 @@ fun InsightsScreen(
                 GamificationAndRewardEngine.computeDailyPaceStatus(appState, today)
             }
             val paceFrac = (dailyPace.awardedXpToday.toFloat() / dailyPace.hardCap.coerceAtLeast(1)).coerceIn(0f, 1f)
-            CairnCard {
+            val learnPal = style.categoryPalette("learning")
+            CairnCard(borderColor = learnPal.border) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -338,7 +340,9 @@ fun InsightsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        CategoryIconTile(category = "learning", size = CategoryTileSize.MD)
+                        CategoryIconTile(category = "learning", size = CategoryTileSize.MD) { tint ->
+                            Icon(CairnIcons.Sparkles, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
+                        }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "Progression",
@@ -409,6 +413,33 @@ fun InsightsScreen(
                     )
                 }
 
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    CairnStatPill(
+                        label = "Streak",
+                        value = "${appState.dailyThreeStreak.cur}d",
+                        categoryKey = "joy",
+                        icon = CairnIcons.Flame,
+                        modifier = Modifier.weight(1f)
+                    )
+                    CairnStatPill(
+                        label = "Coins",
+                        value = "${appState.coins}",
+                        categoryKey = "deep-work",
+                        icon = CairnIcons.Coins,
+                        modifier = Modifier.weight(1f)
+                    )
+                    CairnStatPill(
+                        label = "Shields",
+                        value = "${appState.restDayTokens}",
+                        categoryKey = "health",
+                        icon = CairnIcons.Shield,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
                 CairnSunkenBox(contentPadding = PaddingValues(10.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -422,7 +453,7 @@ fun InsightsScreen(
                             modifier = Modifier.weight(1f)
                         )
                         Text(
-                            text = "${appState.restDayTokens} shields · ${appState.penaltyVaultCoins} staked",
+                            text = "${appState.penaltyVaultCoins} staked",
                             style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
                             color = style.text2
                         )
@@ -456,58 +487,13 @@ fun InsightsScreen(
             }
         }
 
-        // 2. Preview 2x3 6-Tab Navigation Grid
+        // 2. Single-Row Color-Coded Insights Navigation Strip
         item(key = "insights_subtabs") {
-            CairnSunkenBox(contentPadding = PaddingValues(6.dp)) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    tabs.chunked(2).forEach { pair ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            pair.forEach { tab ->
-                                val active = subTab == tab.id
-                                Surface(
-                                    shape = RoundedCornerShape(style.controlCorner),
-                                    color = if (active) style.primary else Color.Transparent,
-                                    tonalElevation = 0.dp,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .heightIn(min = 48.dp)
-                                        .clip(RoundedCornerShape(style.controlCorner))
-                                        .clickable { subTab = tab.id }
-                                        .semantics {
-                                            role = Role.Tab
-                                            selected = active
-                                        }
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-                                        horizontalArrangement = Arrangement.Center,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(
-                                            tab.icon,
-                                            contentDescription = null,
-                                            tint = if (active) style.onPrimary else style.text2,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Spacer(Modifier.width(6.dp))
-                                        Text(
-                                            text = tab.label,
-                                            style = MaterialTheme.typography.labelMedium,
-                                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                                            color = if (active) style.onPrimary else style.text2,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+            CairnDomainTabStrip(
+                items = tabs,
+                selectedValue = subTab,
+                onSelect = { subTab = it }
+            )
         }
 
         when (subTab) {
@@ -579,7 +565,12 @@ fun InsightsScreen(
                             axes.joinToString(", ") { "${it.label} ${it.score}%" }
                     }
 
-                    SanctuarySectionCard(title = "PILLAR BALANCE RADAR · 7D EQUILIBRIUM $eqIndex%") {
+                    SanctuarySectionCard(
+                        title = "Pillar Balance Radar · ${eqIndex}%",
+                        subtitle = "7-day evidence balance across Learn, Build, Body, and Mind.",
+                        categoryKey = "learning",
+                        icon = CairnIcons.Compass
+                    ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -732,11 +723,16 @@ fun InsightsScreen(
                 }
 
                 item(key = "insights_weekly_systems_review") {
-                    SanctuarySectionCard(title = "WEEKLY SYSTEMS RHYTHM") {
+                    SanctuarySectionCard(
+                        title = "Weekly Systems Rhythm",
+                        subtitle = "Keep foundational habits steady without pressure.",
+                        categoryKey = "systems",
+                        icon = CairnIcons.Layers
+                    ) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            MetricMiniPill("Active Systems", "${activeSystems.size}", Modifier.weight(1f))
-                            MetricMiniPill("Kept Alive Today", "$systemsAliveToday", Modifier.weight(1f))
-                            MetricMiniPill("Streak", "${appState.dailyThreeStreak.cur}d", Modifier.weight(1f))
+                            MetricMiniPill("Active Systems", "${activeSystems.size}", Modifier.weight(1f), categoryKey = "systems", icon = CairnIcons.Layers)
+                            MetricMiniPill("Kept Alive Today", "$systemsAliveToday", Modifier.weight(1f), categoryKey = "health", icon = CairnIcons.Sparkles)
+                            MetricMiniPill("Streak", "${appState.dailyThreeStreak.cur}d", Modifier.weight(1f), categoryKey = "joy", icon = CairnIcons.Flame)
                         }
                         if (activeSystems.isEmpty()) {
                             Text("Create repeatable Life Systems in Systems to track weekly adherence.", style = MaterialTheme.typography.bodySmall, color = style.text2)
@@ -826,15 +822,19 @@ fun InsightsScreen(
                                         label = "${days}D",
                                         selected = matrixDaysCount == days,
                                         onClick = { matrixDaysCount = days },
-                                        isEmberHighlight = true
+                                        isEmberHighlight = true,
+                                        modifier = Modifier.semantics {
+                                            role = Role.Tab
+                                            selected = matrixDaysCount == days
+                                        }
                                     )
                                 }
                             }
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                MetricMiniPill("Focus Time", "${totalFocusHrs}h", Modifier.weight(1f))
-                                MetricMiniPill("Reps", "$totalReps", Modifier.weight(1f))
-                                MetricMiniPill("Habits", "$totalHabits", Modifier.weight(1f))
-                                MetricMiniPill("Virtues", "$totalVirtues", Modifier.weight(1f))
+                                MetricMiniPill("Focus Time", "${totalFocusHrs}h", Modifier.weight(1f), categoryKey = "deep-work", icon = CairnIcons.Clock)
+                                MetricMiniPill("Reps", "$totalReps", Modifier.weight(1f), categoryKey = "health", icon = CairnIcons.Dumbbell)
+                                MetricMiniPill("Habits", "$totalHabits", Modifier.weight(1f), categoryKey = "joy", icon = CairnIcons.CheckCircle2)
+                                MetricMiniPill("Virtues", "$totalVirtues", Modifier.weight(1f), categoryKey = "relationships", icon = CairnIcons.Heart)
                             }
                         }
 
@@ -952,23 +952,15 @@ fun InsightsScreen(
                     val onTrackTargets = targetProjections.count { it.isOnTrack && it.target.status == "active" }
                     val totalActiveTargets = targetProjections.count { it.target.status == "active" }
 
-                    CairnCard {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    "Visual Analytics & Equilibrium",
-                                    style = MaterialTheme.typography.titleMedium.copy(fontFamily = style.displayFontFamily),
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = style.text
-                                )
-                                Text(
-                                    "Empirical habit correlations, 5-pillar equilibrium radar & milestone trajectories",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = style.text2
-                                )
-                            }
-                            CairnTagBadge(text = "My Progress")
-                        }
+                    val deepPal = style.categoryPalette("deep-work")
+                    CairnCard(borderColor = deepPal.border) {
+                        CairnSectionTitle(
+                            title = "Visual Analytics & Equilibrium",
+                            subtitle = "Empirical habit correlations, 5-pillar equilibrium, wellness fuel & trajectories.",
+                            categoryKey = "deep-work",
+                            icon = CairnIcons.BarChart3,
+                            badgeText = "${horizonDays}d"
+                        )
                         FlowRow(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -979,21 +971,115 @@ fun InsightsScreen(
                                     label = lbl,
                                     selected = horizonDays == d,
                                     onClick = { horizonDays = d },
-                                    isEmberHighlight = true
+                                    categoryKey = "deep-work"
                                 )
                             }
                         }
+                        CairnSubTabBar(
+                            items = listOf(
+                                CairnDomainTabItem("all", "All Insights", "deep-work", CairnIcons.LayoutGrid),
+                                CairnDomainTabItem("wellness", "Wellness & Fuel", "joy", CairnIcons.Utensils),
+                                CairnDomainTabItem("habits", "Habits & Mood", "health", CairnIcons.Smile),
+                                CairnDomainTabItem("targets", "Targets & Growth", "learning", CairnIcons.TrendingUp)
+                            ),
+                            selectedValue = analyticsFocus,
+                            onSelect = { analyticsFocus = it }
+                        )
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            MetricMiniPill("Active Focus", "${activeMins}m", Modifier.weight(1f))
-                            MetricMiniPill("Pillar Harmony", "${radar5.overallSymmetryScore}%", Modifier.weight(1f))
+                            MetricMiniPill("Active Focus", "${activeMins}m", Modifier.weight(1f), categoryKey = "deep-work", icon = CairnIcons.Clock)
+                            MetricMiniPill("Pillar Harmony", "${radar5.overallSymmetryScore}%", Modifier.weight(1f), categoryKey = "learning", icon = CairnIcons.Compass)
                         }
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             MetricMiniPill(
                                 "Total Output",
                                 "${windowActivities.size} (${windowWorkouts.size}w/${windowImpact.size}d)",
-                                Modifier.weight(1f)
+                                Modifier.weight(1f),
+                                categoryKey = "health",
+                                icon = CairnIcons.Activity
                             )
-                            MetricMiniPill("Target Pace", "$onTrackTargets/$totalActiveTargets", Modifier.weight(1f))
+                            MetricMiniPill("Target Pace", "$onTrackTargets/$totalActiveTargets", Modifier.weight(1f), categoryKey = "joy", icon = CairnIcons.Target)
+                        }
+                    }
+                }
+
+                if (analyticsFocus == "all" || analyticsFocus == "wellness") {
+                    item(key = "insights_wellness_and_nutrition") {
+                        val wellness = remember(
+                            appState.lifeAtlasItems,
+                            appState.lifeAtlasLogs,
+                            appState.workoutSessions,
+                            appState.circadianConfig,
+                            today
+                        ) {
+                            WellnessAndNutritionEngine.buildSummary(appState, today)
+                        }
+                        val joyPal = style.categoryPalette("joy")
+                        SanctuarySectionCard(
+                            title = "Nutrition, Hydration & Circadian Wellness",
+                            subtitle = "Gentle daily fuel, caffeine timing, and sleep rhythm insights.",
+                            categoryKey = "joy",
+                            icon = CairnIcons.Utensils
+                        ) {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(style.smallCorner + 2.dp),
+                                color = joyPal.soft,
+                                border = BorderStroke(1.dp, joyPal.border),
+                                tonalElevation = 0.dp
+                            ) {
+                                Text(
+                                    text = wellness.coachingNudge,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = joyPal.ink,
+                                    modifier = Modifier.padding(12.dp)
+                                )
+                            }
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                CairnStatPill(
+                                    label = "Hydration",
+                                    value = "${wellness.hydration.todayValue.roundToInt()}/${wellness.hydration.targetValue.roundToInt()} ${wellness.hydration.unit}",
+                                    categoryKey = "rest",
+                                    icon = CairnIcons.Waves,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                CairnStatPill(
+                                    label = "Protein",
+                                    value = "${wellness.protein.todayValue.roundToInt()}/${wellness.protein.targetValue.roundToInt()} ${wellness.protein.unit}",
+                                    categoryKey = "health",
+                                    icon = CairnIcons.Dumbbell,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                CairnStatPill(
+                                    label = "Produce",
+                                    value = "${wellness.produce.todayValue.roundToInt()}/${wellness.produce.targetValue.roundToInt()} srv",
+                                    categoryKey = "joy",
+                                    icon = CairnIcons.Sparkles,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                CairnStatPill(
+                                    label = "Caffeine Cutoff",
+                                    value = wellness.caffeineCutoffStr,
+                                    categoryKey = "deep-work",
+                                    icon = CairnIcons.Moon,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                CairnSecondaryButton(
+                                    onClick = { viewModel.quickLogAtlasBlueprint(WellnessAndNutritionEngine.BP_WATER, delta = 1.0, note = "Water glass logged from Insights") },
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                ) { Text("+1 Water", style = MaterialTheme.typography.labelMedium) }
+                                CairnSecondaryButton(
+                                    onClick = { viewModel.quickLogAtlasBlueprint(WellnessAndNutritionEngine.BP_PROTEIN, delta = 20.0, note = "Protein logged from Insights") },
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                ) { Text("+20g Protein", style = MaterialTheme.typography.labelMedium) }
+                                CairnSecondaryButton(
+                                    onClick = { viewModel.quickLogAtlasBlueprint(WellnessAndNutritionEngine.BP_PRODUCE, delta = 1.0, note = "Fruit/veggie logged from Insights") },
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                ) { Text("+1 Produce", style = MaterialTheme.typography.labelMedium) }
+                            }
                         }
                     }
                 }
@@ -1135,7 +1221,7 @@ fun InsightsScreen(
                             }
                         }
 
-                        Text("PILLAR EQUILIBRIUM SPECTRUM", style = CairnSectionKicker, color = style.text2)
+                        Text("Pillar equilibrium spectrum", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
                         radar5.dimensions.forEachIndexed { idx, dim ->
                             val isSel = selectedRadar5Index == idx
                             val barCol = resolveSemanticChartColor(dim.key, style)
@@ -1342,11 +1428,16 @@ fun InsightsScreen(
                 }
 
                 item(key = "insights_mood_and_friction") {
-                    SanctuarySectionCard(title = if (chartPresentation == "density") "7-DAY MOMENTUM & ACTIVITY SIGNALS" else "HABITS & MOOD TRENDS") {
+                    SanctuarySectionCard(
+                        title = if (chartPresentation == "density") "7-Day Momentum & Signals" else "Habits & Mood Trends",
+                        subtitle = "How daily habits relate to mood and gentle friction patterns.",
+                        categoryKey = "health",
+                        icon = CairnIcons.Smile
+                    ) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            MetricMiniPill("Weekly XP", "+${weeklyInsights.totalXp}", Modifier.weight(1f))
-                            MetricMiniPill("Completions", "${weeklyInsights.totalCompletions}", Modifier.weight(1f))
-                            MetricMiniPill("Mood", "${weeklyInsights.dominantMoodEmoji} ${weeklyInsights.averageMood}", Modifier.weight(1f))
+                            MetricMiniPill("Weekly XP", "+${weeklyInsights.totalXp}", Modifier.weight(1f), categoryKey = "joy", icon = CairnIcons.Sparkles)
+                            MetricMiniPill("Completions", "${weeklyInsights.totalCompletions}", Modifier.weight(1f), categoryKey = "health", icon = CairnIcons.CheckCircle2)
+                            MetricMiniPill("Mood", "${weeklyInsights.dominantMoodEmoji} ${weeklyInsights.averageMood}", Modifier.weight(1f), categoryKey = "relationships", icon = CairnIcons.Smile)
                         }
                         if (analytics.correlations.isEmpty()) {
                             Text("Log habits and daily mood check-ins to uncover mood lift correlations.", style = MaterialTheme.typography.bodySmall, color = style.text2)
@@ -1361,7 +1452,7 @@ fun InsightsScreen(
                                 }
                             }
                         }
-                        HorizontalDivider(color = style.line)
+                        CairnEditorialDivider()
                         Text(
                             "Friction: ${friction.totalLogs} logs (${friction.snoozeCount} snoozes · ${friction.missCount} misses) · ${friction.recommendation}",
                             style = MaterialTheme.typography.labelSmall,
@@ -1439,10 +1530,10 @@ fun InsightsScreen(
                                 }
                             }
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                MetricMiniPill("Completed", "${becomingSummary.completionsInWindow}", Modifier.weight(1f))
-                                MetricMiniPill("Adapted", "${becomingSummary.adaptationsInWindow}", Modifier.weight(1f))
-                                MetricMiniPill("Returns", "${becomingSummary.returnsAfterMissInWindow}", Modifier.weight(1f))
-                                MetricMiniPill("Blocks", "${becomingSummary.completedBlocksInWindow}/${becomingSummary.scheduledBlocksInWindow}", Modifier.weight(1f))
+                                MetricMiniPill("Completed", "${becomingSummary.completionsInWindow}", Modifier.weight(1f), categoryKey = "health", icon = CairnIcons.CheckCircle2)
+                                MetricMiniPill("Adapted", "${becomingSummary.adaptationsInWindow}", Modifier.weight(1f), categoryKey = "rest", icon = CairnIcons.Wind)
+                                MetricMiniPill("Returns", "${becomingSummary.returnsAfterMissInWindow}", Modifier.weight(1f), categoryKey = "joy", icon = CairnIcons.Sparkles)
+                                MetricMiniPill("Blocks", "${becomingSummary.completedBlocksInWindow}/${becomingSummary.scheduledBlocksInWindow}", Modifier.weight(1f), categoryKey = "deep-work", icon = CairnIcons.Clock)
                             }
                             Text(
                                 text = "Fit: ${becomingSummary.fitUsefulCount} helpful · ${becomingSummary.fitNeutralCount} neutral · ${becomingSummary.fitUnhelpfulCount} heavy · ${becomingSummary.fitUnsureCount} unsure · ${becomingSummary.pausedPathwaysCount} paused (zero shame) · ${becomingSummary.recentRevisionsCount} revisions",
@@ -1597,8 +1688,9 @@ private fun MatrixDomainGridCard(
             ) {
                 Icon(domainIcon, contentDescription = null, tint = style.ember, modifier = Modifier.size(16.dp))
                 Text(
-                    text = title.uppercase(),
-                    style = CairnSectionKicker,
+                    text = title,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
                     color = style.text2,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -2344,7 +2436,7 @@ private fun WeeklyQuestsAndContractsCard(
                         style = MaterialTheme.typography.bodySmall,
                         color = style.text2
                     )
-                    Text("SELECT PRACTICE", style = CairnSectionKicker, color = style.text2)
+                    Text("Select practice", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
                     if (habits.isEmpty()) {
                         Text("Add a checkable daily practice first.", style = MaterialTheme.typography.bodySmall, color = style.danger)
                     } else {
@@ -2362,7 +2454,7 @@ private fun WeeklyQuestsAndContractsCard(
                             }
                         }
                     }
-                    Text("COMMITMENT WINDOW", style = CairnSectionKicker, color = style.text2)
+                    Text("Commitment window", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(7 to "7d (1.5x)", 14 to "14d (1.75x)", 21 to "21d (2x)").forEach { (days, label) ->
                             CairnSelectChip(
@@ -2373,7 +2465,7 @@ private fun WeeklyQuestsAndContractsCard(
                             )
                         }
                     }
-                    Text("COIN STAKE", style = CairnSectionKicker, color = style.text2)
+                    Text("Coin stake", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(5, 10, 25).forEach { amt ->
                             CairnSelectChip(

@@ -1,8 +1,6 @@
 package com.selfcarehero.nativeapp.ui.screens
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -38,11 +36,9 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -68,9 +64,12 @@ import com.selfcarehero.nativeapp.ui.addBecomingTurningPoint
 import com.selfcarehero.nativeapp.ui.closeBecomingPathwayNotWorking
 import com.selfcarehero.nativeapp.ui.compassionateResetBecomingPathway
 import com.selfcarehero.nativeapp.ui.components.CairnCard
+import com.selfcarehero.nativeapp.ui.components.CairnDomainTabItem
+import com.selfcarehero.nativeapp.ui.components.CairnDomainTabStrip
 import com.selfcarehero.nativeapp.ui.components.CairnIcons
 import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
 import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
+import com.selfcarehero.nativeapp.ui.components.CairnSectionTitle
 import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
 import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
 import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
@@ -95,7 +94,6 @@ import com.selfcarehero.nativeapp.ui.setBecomingPathwayStatus
 import com.selfcarehero.nativeapp.ui.setBecomingProgressSummaryHidden
 import com.selfcarehero.nativeapp.ui.submitBecomingReview
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
-import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import com.selfcarehero.nativeapp.ui.toggleAllBecomingPromptsPaused
 import com.selfcarehero.nativeapp.ui.toggleBecomingEntityLink
@@ -176,28 +174,26 @@ fun BecomingStudioSection(
         }
     }
 
-    CairnCard(borderColor = style.lineStrong) {
+    val relPal = style.categoryPalette("relationships")
+    CairnCard(borderColor = relPal.border) {
         // Header row
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                Text(
-                    text = "BECOMING STUDIO",
-                    style = CairnSectionKicker,
-                    color = style.emberText,
-                    modifier = Modifier.semantics { heading() }
-                )
-                Text(
-                    text = "User-chosen direction translated into small, adjustable practices",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = style.text2
+            androidx.compose.foundation.layout.Box(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                CairnSectionTitle(
+                    title = "Becoming Studio",
+                    subtitle = "User-chosen direction translated into small, adjustable practices",
+                    categoryKey = "relationships",
+                    icon = CairnIcons.Sparkles
                 )
             }
             CairnPrimaryButton(
                 onClick = { showCreatePathwayDialog = true },
+                containerColor = relPal.main,
+                contentColor = style.onEmber,
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                 modifier = Modifier.heightIn(min = 48.dp)
             ) {
@@ -258,8 +254,9 @@ fun BecomingStudioSection(
             val selectedMeaningKey = prefs?.meaningChooserSelection
             CairnSunkenBox(borderColor = style.ember.copy(alpha = 0.4f)) {
                 Text(
-                    text = "HOW BECOMING WORKS IN CAIRN",
-                    style = CairnSectionKicker,
+                    text = "How becoming works in Cairn",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
                     color = style.emberText
                 )
                 Text(
@@ -309,8 +306,9 @@ fun BecomingStudioSection(
         if (recentSafetyTriggered) {
             CairnSunkenBox(borderColor = style.warn.copy(alpha = 0.7f)) {
                 Text(
-                    text = "GENTLE CHECK-IN & PAUSE",
-                    style = CairnSectionKicker,
+                    text = "Gentle check-in & pause",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
                     color = style.warn
                 )
                 Text(
@@ -321,50 +319,18 @@ fun BecomingStudioSection(
             }
         }
 
-        // Sub-navigation tabs (5 tabs with Role.Tab + 48.dp touch target)
-        val tabDefs = listOf(
-            "direction" to "Direction",
-            "practices" to "Practices",
-            "plan" to "Plan & Links",
-            "review" to "Review",
-            "sources" to "Sources"
+        // Sub-navigation tabs (5 color-coded tabs with Role.Tab + 48.dp touch target)
+        CairnDomainTabStrip(
+            items = listOf(
+                CairnDomainTabItem("direction", "Direction", "relationships", CairnIcons.Compass),
+                CairnDomainTabItem("practices", "Practices", "health", CairnIcons.Flame),
+                CairnDomainTabItem("plan", "Plan & Links", "deep-work", CairnIcons.Calendar),
+                CairnDomainTabItem("review", "Review", "learning", CairnIcons.BookOpen),
+                CairnDomainTabItem("sources", "Sources", "rest", CairnIcons.ShieldCheck)
+            ),
+            selectedValue = activeTab,
+            onSelect = { activeTab = it }
         )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            tabDefs.forEach { (id, label) ->
-                val isSelected = activeTab == id
-                Surface(
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .clip(RoundedCornerShape(style.controlCorner))
-                        .semantics {
-                            role = Role.Tab
-                            selected = isSelected
-                        }
-                        .clickable { activeTab = id },
-                    shape = RoundedCornerShape(style.controlCorner),
-                    color = if (isSelected) style.primary else style.surfaceSunken,
-                    border = BorderStroke(1.dp, if (isSelected) style.primary else style.line),
-                    tonalElevation = 0.dp
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                            color = if (isSelected) style.onPrimary else style.text2
-                        )
-                    }
-                }
-            }
-        }
 
         // Pathway switcher strip
         if (pathways.isNotEmpty() && activeTab != "sources") {
@@ -381,6 +347,7 @@ fun BecomingStudioSection(
                             selectedPathwayId = p.id
                             viewModel.selectBecomingPathway(p.id)
                         },
+                        categoryKey = "relationships",
                         isEmberHighlight = p.status == "active"
                     )
                 }
@@ -847,8 +814,9 @@ private fun BecomingEmptyStarterBody(
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         CairnSunkenBox {
             Text(
-                text = "START WITH YOUR OWN WORDS OR A GENTLE EXAMPLE",
-                style = CairnSectionKicker,
+                text = "Start with your own words or a gentle example",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
                 color = style.text2
             )
             Text(
@@ -1110,8 +1078,9 @@ private fun BecomingDirectionTabBody(
         if (pathway.isRelationshipDomain) {
             CairnSunkenBox(borderColor = style.ember.copy(alpha = 0.45f)) {
                 Text(
-                    text = "RELATIONSHIP COMMUNICATION & BOUNDARIES",
-                    style = CairnSectionKicker,
+                    text = "Relationship communication & boundaries",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
                     color = style.emberText
                 )
                 Text(
@@ -1434,8 +1403,9 @@ private fun BecomingPlanAndLinksTabBody(
         // 0. Live Today Capacity Check (#38)
         CairnSunkenBox(borderColor = if (capacity.overloadWarning != null) style.warn.copy(alpha = 0.6f) else style.line) {
             Text(
-                text = "TODAY REALISTIC CAPACITY CHECK",
-                style = CairnSectionKicker,
+                text = "Today realistic capacity check",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
                 color = if (capacity.overloadWarning != null) style.warn else style.text2
             )
             Text(
@@ -1451,8 +1421,9 @@ private fun BecomingPlanAndLinksTabBody(
         // 1. COM-B Barrier Check + Obstacle Library + Environment Prep Task
         CairnSunkenBox {
             Text(
-                text = "IF IT FELT HARD — ADJUST ACTION OR ENVIRONMENT",
-                style = CairnSectionKicker,
+                text = "If it felt hard — adjust action or environment",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
                 color = style.text2
             )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1499,8 +1470,9 @@ private fun BecomingPlanAndLinksTabBody(
         // 2. Schedule, Future Horizon & Gentle Reminder
         CairnSunkenBox {
             Text(
-                text = "SCHEDULE, HORIZON & GENTLE REMINDER",
-                style = CairnSectionKicker,
+                text = "Schedule, horizon & gentle reminder",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
                 color = style.text2
             )
             Text(
@@ -1562,7 +1534,8 @@ private fun BecomingPlanAndLinksTabBody(
         CairnSunkenBox {
             Text(
                 text = "CONNECTED CAIRN ITEMS (${resolvedLinks.activeCount})",
-                style = CairnSectionKicker,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
                 color = style.text2
             )
             if (resolvedLinks.staleCount > 0) {
@@ -1588,8 +1561,9 @@ private fun BecomingPlanAndLinksTabBody(
             if (fbGuides.isNotEmpty() || fbEvidence.totalUses > 0) {
                 HorizontalDivider(color = style.line)
                 Text(
-                    text = "FIELDBOOK PRACTICE EVIDENCE",
-                    style = CairnSectionKicker,
+                    text = "Fieldbook practice evidence",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
                     color = style.emberText
                 )
                 Text(
@@ -1812,8 +1786,9 @@ private fun BecomingReviewTabBody(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "OPTIONAL PROGRESS SUMMARY",
-                    style = CairnSectionKicker,
+                    text = "Optional progress summary",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
                     color = style.emberText,
                     modifier = Modifier.weight(1f)
                 )
@@ -1895,8 +1870,9 @@ private fun BecomingReviewTabBody(
             "checkin" -> {
                 CairnSunkenBox {
                     Text(
-                        text = "NON-SHAMING CHECK-IN REVIEW",
-                        style = CairnSectionKicker,
+                        text = "Non-shaming check-in review",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
                         color = style.text2
                     )
                     Text(
@@ -1972,8 +1948,9 @@ private fun BecomingReviewTabBody(
                     if (pathway.isRelationshipDomain) {
                         CairnSunkenBox(borderColor = style.lineStrong) {
                             Text(
-                                text = "RECIPROCITY & REPAIR CHECK (YOUR ACTIONS ONLY)",
-                                style = CairnSectionKicker,
+                                text = "Reciprocity & repair check (your actions only)",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
                                 color = style.emberText
                             )
                             Text(
@@ -2057,8 +2034,9 @@ private fun BecomingReviewTabBody(
             "turning_points" -> {
                 CairnSunkenBox {
                     Text(
-                        text = "NARRATIVE TURNING POINTS (USER-SELECTED ONLY)",
-                        style = CairnSectionKicker,
+                        text = "Narrative turning points (user-selected only)",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
                         color = style.emberText
                     )
                     Text(
@@ -2116,8 +2094,9 @@ private fun BecomingReviewTabBody(
             "experiment" -> {
                 CairnSunkenBox {
                     Text(
-                        text = "PERSONAL EXPERIMENT (NOT A CLINICAL CLAIM)",
-                        style = CairnSectionKicker,
+                        text = "Personal experiment (not a clinical claim)",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
                         color = style.emberText
                     )
                     Text(
@@ -2149,7 +2128,8 @@ private fun BecomingReviewTabBody(
             CairnSunkenBox {
                 Text(
                     text = "RECENT HISTORY (${logs.size})",
-                    style = CairnSectionKicker,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
                     color = style.text2
                 )
                 logs.take(8).forEach { entry ->
@@ -2182,8 +2162,9 @@ private fun BecomingSourcesTabBody() {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         CairnSunkenBox(borderColor = style.lineStrong) {
             Text(
-                text = "EVIDENCE & SCOPE TRANSPARENCY",
-                style = CairnSectionKicker,
+                text = "Evidence & scope transparency",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
                 color = style.emberText
             )
             Text(
@@ -2195,8 +2176,9 @@ private fun BecomingSourcesTabBody() {
 
         CairnSunkenBox(borderColor = style.lineStrong) {
             Text(
-                text = "PRIVACY, AI HANDOFF & PLUGIN BOUNDARIES",
-                style = CairnSectionKicker,
+                text = "Privacy, AI handoff & plugin boundaries",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
                 color = style.text2
             )
             Text(
@@ -2218,8 +2200,9 @@ private fun BecomingSourcesTabBody() {
 
         CairnSunkenBox {
             Text(
-                text = "QUESTIONS A SKEPTICAL READER SHOULD ASK",
-                style = CairnSectionKicker,
+                text = "Questions a skeptical reader should ask",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
                 color = style.text2
             )
             BecomingEngine.SKEPTIC_QUESTIONS.forEachIndexed { idx, q ->
@@ -2229,8 +2212,9 @@ private fun BecomingSourcesTabBody() {
 
         CairnSunkenBox {
             Text(
-                text = "PLAIN-LANGUAGE EVIDENCE GLOSSARY",
-                style = CairnSectionKicker,
+                text = "Plain-language evidence glossary",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
                 color = style.text2
             )
             BecomingEngine.EVIDENCE_GLOSSARY.forEach { g ->

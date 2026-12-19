@@ -84,9 +84,10 @@ fun categoryIconVector(canonicalOrRawCategory: String): ImageVector =
     when (canonicalOrRawCategory.trim().lowercase(java.util.Locale.ROOT)) {
         "deep-work", "work", "focus", "craft", "build" -> CairnIcons.Flame
         "health", "body", "fitness", "vitality", "workout" -> CairnIcons.Activity
+        "food", "nutrition", "fuel", "hydration", "meals" -> CairnIcons.Utensils
         "learning", "learn", "study", "course", "books" -> CairnIcons.BookOpen
         "relationships", "people", "care", "social", "family" -> CairnIcons.Heart
-        "rest", "recovery", "sleep", "calm", "faith" -> CairnIcons.Moon
+        "rest", "recovery", "sleep", "calm", "faith", "urge", "mindfulness" -> CairnIcons.Moon
         "joy", "wins", "self_love", "self-love", "sun", "sunny", "gratitude", "kindness" -> CairnIcons.Sparkles
         else -> CairnIcons.Compass
     }

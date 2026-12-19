@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -30,7 +29,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import com.selfcarehero.nativeapp.ui.components.CairnProgressTrack
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
@@ -40,7 +39,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -73,9 +71,12 @@ import com.selfcarehero.nativeapp.plugins.studio.StudioNodeCategory
 import com.selfcarehero.nativeapp.plugins.studio.StudioNodeKind
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
 import com.selfcarehero.nativeapp.ui.components.CairnCard
+import com.selfcarehero.nativeapp.ui.components.CairnDomainTabItem
+import com.selfcarehero.nativeapp.ui.components.CairnDomainTabStrip
 import com.selfcarehero.nativeapp.ui.components.CairnIcons
 import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
 import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
+import com.selfcarehero.nativeapp.ui.components.CairnSectionTitle
 import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
 import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
 import com.selfcarehero.nativeapp.ui.components.CairnSwitch
@@ -155,9 +156,10 @@ fun StudioCanvasV3Screen(
             .imePadding()
     ) {
         // === TOP WORKBENCH BAR ===
+        val deepPal = style.categoryPalette("deep-work")
         Surface(
             color = style.surface,
-            border = BorderStroke(1.dp, style.line),
+            border = BorderStroke(1.dp, deepPal.border),
             shape = RoundedCornerShape(style.cardCorner),
             modifier = Modifier
                 .fillMaxWidth()
@@ -172,27 +174,14 @@ fun StudioCanvasV3Screen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text(
-                                text = editorState.project.name,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = style.text,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            CairnTagBadge(text = "Studio V3", isEmber = true)
-                        }
-                        Text(
-                            text = "${editorState.project.screens.size} screen(s) · ${StudioBlueprintEngine.countNodes(screen?.nodes.orEmpty())} blocks",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = style.text3
-                        )
-                    }
+                    CairnSectionTitle(
+                        title = editorState.project.name,
+                        subtitle = "${editorState.project.screens.size} screen(s) · ${StudioBlueprintEngine.countNodes(screen?.nodes.orEmpty())} blocks",
+                        categoryKey = "deep-work",
+                        icon = CairnIcons.LayoutGrid,
+                        badgeText = "Studio V3",
+                        modifier = Modifier.weight(1f)
+                    )
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         IconButton(
                             onClick = { viewModel.updateStudioEditorState(StudioBlueprintEngine.undo(editorState)) },
@@ -233,6 +222,7 @@ fun StudioCanvasV3Screen(
                         CairnSelectChip(
                             label = scr.title,
                             selected = scr.id == editorState.activeScreenId,
+                            categoryKey = "systems",
                             onClick = {
                                 viewModel.updateStudioEditorState(StudioBlueprintEngine.selectScreen(editorState, scr.id))
                                 lastToolOutput = null
@@ -242,36 +232,38 @@ fun StudioCanvasV3Screen(
                     CairnSelectChip(
                         label = "+ Screen",
                         selected = false,
+                        categoryKey = "health",
                         onClick = { showAddScreenDialog = true }
                     )
                     CairnSelectChip(
                         label = "Templates",
                         selected = false,
+                        categoryKey = "joy",
                         onClick = { showTemplatesDialog = true }
                     )
                     CairnSelectChip(
                         label = "Plugins Hub",
                         selected = false,
+                        categoryKey = "learning",
                         onClick = onOpenManager
                     )
                 }
 
                 // Primary 5-pane workbench switcher
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    StudioPane.entries.forEach { pane ->
-                        CairnSelectChip(
-                            label = pane.label,
-                            selected = activePane == pane.id,
-                            isEmberHighlight = pane == StudioPane.PREVIEW || pane == StudioPane.CANVAS,
-                            onClick = { activePane = pane.id }
-                        )
-                    }
+                val studioTabs = remember {
+                    listOf(
+                        CairnDomainTabItem(StudioPane.CANVAS.id, "Canvas", "systems", CairnIcons.LayoutGrid),
+                        CairnDomainTabItem(StudioPane.PALETTE.id, "Palette", "joy", CairnIcons.Palette),
+                        CairnDomainTabItem(StudioPane.INSPECT.id, "Inspect", "learning", CairnIcons.SlidersHorizontal),
+                        CairnDomainTabItem(StudioPane.PREVIEW.id, "Preview", "deep-work", CairnIcons.Play),
+                        CairnDomainTabItem(StudioPane.CODE.id, "Code", "rest", CairnIcons.Code2)
+                    )
                 }
+                CairnDomainTabStrip(
+                    items = studioTabs,
+                    selectedValue = activePane,
+                    onSelect = { activePane = it }
+                )
             }
         }
 
@@ -1179,10 +1171,11 @@ private fun StudioPreviewNode(
                         Text(node.label, style = MaterialTheme.typography.titleSmall, color = style.text)
                         Text("${cur.toInt()} / ${tgt.toInt()} ${node.props["unit"].orEmpty()}", style = MaterialTheme.typography.labelSmall, color = style.text2)
                     }
-                    LinearProgressIndicator(
-                        progress = { (cur / tgt).coerceIn(0f, 1f) },
-                        modifier = Modifier.fillMaxWidth().height(8.dp),
-                        color = style.ember,
+                    CairnProgressTrack(
+                        progress = (cur / tgt).coerceIn(0f, 1f),
+                        height = 8.dp,
+                        modifier = Modifier.fillMaxWidth(),
+                        indicatorColor = style.ember,
                         trackColor = style.surfaceSunken
                     )
                 }

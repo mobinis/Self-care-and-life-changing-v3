@@ -22,7 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
+import com.selfcarehero.nativeapp.ui.components.CairnProgressTrack
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -98,7 +98,6 @@ import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
 import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
 import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
-import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import kotlinx.coroutines.delay
 
@@ -133,8 +132,9 @@ fun PluginWorkspaceV2HubContent(
             CairnCard {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "PLUGIN WORKSPACES & VISUAL STUDIO",
-                        style = CairnSectionKicker,
+                        text = "Plugin workspaces & visual studio",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
                         color = style.emberText
                     )
                     Text(
@@ -181,7 +181,8 @@ fun PluginWorkspaceV2HubContent(
         item {
             Text(
                 text = "INSTALLED WORKSPACES (${installed.size})",
-                style = CairnSectionKicker,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
                 color = style.text2,
                 modifier = Modifier.semantics { heading() }
             )
@@ -291,8 +292,9 @@ fun PluginWorkspaceV2HubContent(
         // Rich Multi-Screen Templates
         item {
             Text(
-                text = "STARTER WORKSPACE TEMPLATES",
-                style = CairnSectionKicker,
+                text = "Starter workspace templates",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
                 color = style.text2,
                 modifier = Modifier.semantics { heading() }
             )
@@ -338,8 +340,9 @@ fun PluginWorkspaceV2HubContent(
         if (orphaned.isNotEmpty()) {
             item {
                 Text(
-                    text = "PRESERVED DATA FROM UNINSTALLED PLUGINS",
-                    style = CairnSectionKicker,
+                    text = "Preserved data from uninstalled plugins",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
                     color = style.warn
                 )
             }
@@ -462,7 +465,7 @@ fun PluginWorkspaceV2HubContent(
                         }
                     }
                     if (diff.addedCapabilities.isNotEmpty()) {
-                        Text("NEW PERMISSIONS REQUESTED", style = CairnSectionKicker, color = style.warn)
+                        Text("New permissions requested", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.warn)
                         diff.addedCapabilities.forEach { capId ->
                             val cap = PluginWorkspaceCapability.fromId(capId)
                             Text("• + ${cap?.label ?: capId}: ${cap?.description ?: ""}", style = MaterialTheme.typography.bodySmall, color = style.text)
@@ -475,7 +478,7 @@ fun PluginWorkspaceV2HubContent(
                             color = style.danger
                         )
                     }
-                    Text("GRANTED CAPABILITIES (TOGGLE TO ALLOW/DENY)", style = CairnSectionKicker, color = style.text2)
+                    Text("Granted capabilities (toggle to allow/deny)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         pkg.requestedCapabilities.distinct().mapNotNull { PluginWorkspaceCapability.fromId(it) }.forEach { cap ->
                             val granted = cap.id in chosenCaps
@@ -490,7 +493,7 @@ fun PluginWorkspaceV2HubContent(
                             )
                         }
                     }
-                    Text("WHERE SHOULD THIS PLUGIN APPEAR?", style = CairnSectionKicker, color = style.text2)
+                    Text("Where should this plugin appear?", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         PluginPlacementOption.entries.forEach { pl ->
                             val active = pl.id in chosenPlacements
@@ -557,7 +560,7 @@ fun PluginWorkspaceV2HubContent(
                         }
                     }
                     HorizontalDivider(color = style.line)
-                    Text("PLACEMENTS", style = CairnSectionKicker, color = style.text2)
+                    Text("Placements", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         PluginPlacementOption.entries.forEach { pl ->
                             val on = pl.id in livePlacements
@@ -700,7 +703,7 @@ fun PluginWorkspaceV2StudioScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("VISUAL PLUGIN STUDIO", style = CairnSectionKicker, color = style.emberText)
+                Text("Visual plugin studio", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.emberText)
                 Text(
                     text = draft.name.ifBlank { "Untitled Workspace" },
                     style = MaterialTheme.typography.titleMedium,
@@ -800,7 +803,7 @@ fun PluginWorkspaceV2StudioScreen(
                         }
                     }
 
-                    Text("SCREENS (${draft.screens.size})", style = CairnSectionKicker, color = style.text2)
+                    Text("SCREENS (${draft.screens.size})", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         draft.screens.forEach { scr ->
                             CairnSelectChip(
@@ -837,7 +840,7 @@ fun PluginWorkspaceV2StudioScreen(
 
                     val activeScreen = draft.screens.firstOrNull { it.id == selectedScreenId } ?: draft.screens.firstOrNull()
                     if (activeScreen != null) {
-                        Text("ADD VISUAL BLOCK TO '${activeScreen.title.uppercase()}'", style = CairnSectionKicker, color = style.text2)
+                        Text("ADD VISUAL BLOCK TO '${activeScreen.title.uppercase()}'", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             WorkspaceBlockType.entries.forEach { bt ->
                                 CairnSelectChip(
@@ -928,7 +931,7 @@ fun PluginWorkspaceV2StudioScreen(
                 }
 
                 "data" -> {
-                    Text("PLUGIN-OWNED COLLECTIONS (${draft.collections.size})", style = CairnSectionKicker, color = style.text2)
+                    Text("PLUGIN-OWNED COLLECTIONS (${draft.collections.size})", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         OutlinedTextField(
                             value = newCollectionName,
@@ -1024,7 +1027,7 @@ fun PluginWorkspaceV2StudioScreen(
                 }
 
                 "workflows" -> {
-                    Text("DECLARATIVE WORKFLOWS (${draft.workflows.size})", style = CairnSectionKicker, color = style.text2)
+                    Text("DECLARATIVE WORKFLOWS (${draft.workflows.size})", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
                     Text(
                         text = "Connect forms, buttons, conditions, calculations, aggregations, screen navigation, and approved Cairn actions — without writing scripts.",
                         style = MaterialTheme.typography.bodySmall,
@@ -1070,7 +1073,7 @@ fun PluginWorkspaceV2StudioScreen(
                 }
 
                 "access" -> {
-                    Text("WHERE THIS PLUGIN CAN APPEAR", style = CairnSectionKicker, color = style.text2)
+                    Text("Where this plugin can appear", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         PluginPlacementOption.entries.forEach { pl ->
                             val selected = pl.id in draft.placements
@@ -1088,7 +1091,7 @@ fun PluginWorkspaceV2StudioScreen(
                         }
                     }
                     HorizontalDivider(color = style.line)
-                    Text("REQUESTED CAIRN CAPABILITIES (USER MUST GRANT AT INSTALL)", style = CairnSectionKicker, color = style.text2)
+                    Text("Requested Cairn capabilities (user must grant at install)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         PluginWorkspaceCapability.entries.forEach { cap ->
                             val requested = cap.id in draft.requestedCapabilities
@@ -1157,8 +1160,9 @@ fun PluginWorkspaceV2StudioScreen(
                     ) {
                         Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(
-                                text = "LIVE RUNTIME PREVIEW · SAMPLE DATA ONLY (REAL DATA UNTOUCHED)",
-                                style = CairnSectionKicker,
+                                text = "Live runtime preview · sample data only (real data untouched)",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
                                 color = style.warn
                             )
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1266,7 +1270,7 @@ fun PluginWorkspaceV2RunnerScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("PLUGIN WORKSPACE · v${pkg.version}", style = CairnSectionKicker, color = style.emberText)
+                Text("PLUGIN WORKSPACE · v${pkg.version}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.emberText)
                 Text(pkg.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = style.text, modifier = Modifier.semantics { heading() })
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1296,7 +1300,7 @@ fun PluginWorkspaceV2RunnerScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("CONFIRM CAIRN ACTION", style = CairnSectionKicker, color = style.warn)
+                        Text("Confirm Cairn action", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.warn)
                         Text(act.summary, style = MaterialTheme.typography.bodySmall, color = style.text)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                             CairnPrimaryButton(
@@ -1404,10 +1408,10 @@ private fun PluginWorkspaceV2RuntimeView(
                                 Text(block.title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.text)
                                 Text("${(ratio * 100).toInt()}%", style = MaterialTheme.typography.labelMedium, fontFamily = CairnMonoFamily, color = style.emberText)
                             }
-                            LinearProgressIndicator(
-                                progress = { ratio },
+                            CairnProgressTrack(
+                                progress = ratio,
                                 modifier = Modifier.fillMaxWidth(),
-                                color = style.ember,
+                                indicatorColor = style.ember,
                                 trackColor = style.surfaceSunken
                             )
                         }

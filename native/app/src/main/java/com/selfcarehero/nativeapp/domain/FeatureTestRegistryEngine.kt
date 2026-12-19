@@ -5,6 +5,7 @@ import kotlinx.serialization.encodeToString
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
+import kotlin.coroutines.cancellation.CancellationException
 
 @Serializable
 data class FeatureCoverageResult(
@@ -121,7 +122,9 @@ object FeatureTestRegistryEngine {
                 detail = detail,
                 checkedAtMs = nowMs
             )
-        } catch (t: Throwable) {
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (t: Exception) {
             FeatureCoverageResult(
                 id = spec.id,
                 title = spec.title,

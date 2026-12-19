@@ -27,7 +27,7 @@ import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import com.selfcarehero.nativeapp.ui.components.CairnProgressTrack
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -45,10 +45,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -66,19 +64,34 @@ import com.selfcarehero.nativeapp.domain.MeasurableTarget
 import com.selfcarehero.nativeapp.domain.TargetMilestone
 import com.selfcarehero.nativeapp.ui.*
 import com.selfcarehero.nativeapp.ui.components.CairnCard
+import com.selfcarehero.nativeapp.ui.components.CairnDomainTabItem
+import com.selfcarehero.nativeapp.ui.components.CairnDomainTabStrip
 import com.selfcarehero.nativeapp.ui.components.CairnIcons
 import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
 import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
+import com.selfcarehero.nativeapp.ui.components.CairnSectionTitle
 import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
+import com.selfcarehero.nativeapp.ui.components.CairnStatPill
 import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
 import com.selfcarehero.nativeapp.ui.components.CairnSwitch
 import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
+import com.selfcarehero.nativeapp.ui.components.CategoryIconTile
+import com.selfcarehero.nativeapp.ui.components.CategoryTileSize
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
-import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import com.selfcarehero.nativeapp.ui.theme.resolveTagChipColors
 import kotlin.math.max
 import kotlin.math.roundToInt
+
+private fun labDomainCategoryKey(domain: String): String = when (domain.trim().lowercase()) {
+    "fitness" -> "health"
+    "reading" -> "learning"
+    "digital" -> "rest"
+    "impact" -> "relationships"
+    "growth" -> "joy"
+    "roadmap" -> "deep-work"
+    else -> "systems"
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -123,28 +136,14 @@ internal fun ProgressionLabOverhaulSection(
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(style.listSpacing)) {
-        // Header + 4 KPIs + Quick Actions + 7 Sub-Tabs
-        CairnCard {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                    Text(
-                        text = "Progression Lab",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = style.text,
-                        modifier = Modifier.semantics { heading() }
-                    )
-                    Text(
-                        text = "Track measurable targets, reduction ceilings, workouts, reading, digital balance, and impact.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = style.text2
-                    )
-                }
-            }
+        // Header + 4 Pastel KPIs + Quick Actions + Color-Coded Tab Strip
+        CairnCard(borderColor = style.categoryPalette("deep-work").border) {
+            CairnSectionTitle(
+                title = "Progression Lab",
+                subtitle = "Measurable targets, reduction ceilings, workouts, reading, and impact",
+                categoryKey = "deep-work",
+                icon = CairnIcons.Target
+            )
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 CairnPrimaryButton(
@@ -166,79 +165,51 @@ internal fun ProgressionLabOverhaulSection(
             }
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CairnSunkenBox(modifier = Modifier.weight(1f), contentPadding = PaddingValues(10.dp)) {
-                    Text("ACTIVE TARGETS", style = CairnSectionKicker, color = style.text2)
-                    Text(
-                        text = "$activeTargetsCount / ${appState.measurableTargets.size}",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontFamily = CairnMonoFamily,
-                        fontWeight = FontWeight.Bold,
-                        color = style.emberText
-                    )
-                }
-                CairnSunkenBox(modifier = Modifier.weight(1f), contentPadding = PaddingValues(10.dp)) {
-                    Text("TARGETS REACHED", style = CairnSectionKicker, color = style.text2)
-                    Text(
-                        text = "$reachedTargetsCount",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontFamily = CairnMonoFamily,
-                        fontWeight = FontWeight.Bold,
-                        color = style.ok
-                    )
-                }
+                CairnStatPill(
+                    label = "Active Targets",
+                    value = "$activeTargetsCount / ${appState.measurableTargets.size}",
+                    categoryKey = "deep-work",
+                    icon = CairnIcons.Target,
+                    modifier = Modifier.weight(1f)
+                )
+                CairnStatPill(
+                    label = "Targets Reached",
+                    value = "$reachedTargetsCount",
+                    categoryKey = "health",
+                    icon = CairnIcons.CheckCircle2,
+                    modifier = Modifier.weight(1f)
+                )
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CairnSunkenBox(modifier = Modifier.weight(1f), contentPadding = PaddingValues(10.dp)) {
-                    Text("UNDER CEILING", style = CairnSectionKicker, color = style.text2)
-                    Text(
-                        text = "$underCeilingCount / ${reductionTargets.size}",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontFamily = CairnMonoFamily,
-                        fontWeight = FontWeight.Bold,
-                        color = style.text
-                    )
-                }
-                CairnSunkenBox(modifier = Modifier.weight(1f), contentPadding = PaddingValues(10.dp)) {
-                    Text("TODAY'S LOGS", style = CairnSectionKicker, color = style.text2)
-                    Text(
-                        text = "$todaysLogsCount",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontFamily = CairnMonoFamily,
-                        fontWeight = FontWeight.Bold,
-                        color = style.text
-                    )
-                }
+                CairnStatPill(
+                    label = "Under Ceiling",
+                    value = "$underCeilingCount / ${reductionTargets.size}",
+                    categoryKey = "rest",
+                    icon = CairnIcons.ShieldCheck,
+                    modifier = Modifier.weight(1f)
+                )
+                CairnStatPill(
+                    label = "Today's Logs",
+                    value = "$todaysLogsCount",
+                    categoryKey = "joy",
+                    icon = CairnIcons.Flame,
+                    modifier = Modifier.weight(1f)
+                )
             }
 
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                listOf(
-                    "targets" to "Targets (${appState.measurableTargets.size})",
-                    "workouts" to "Workouts",
-                    "reading" to "Reading",
-                    "digital" to "Digital",
-                    "impact" to "Impact",
-                    "log" to "Activity Log",
-                    "analytics" to "Analytics"
-                ).forEach { (id, label) ->
-                    val isSelected = selectedTab == id
-                    CairnSelectChip(
-                        label = label,
-                        selected = isSelected,
-                        onClick = { viewModel.selectLabTab(id) },
-                        isEmberHighlight = true,
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .semantics {
-                                role = Role.Tab
-                                selected = isSelected
-                            }
-                    )
-                }
-            }
+            CairnDomainTabStrip(
+                items = listOf(
+                    CairnDomainTabItem("targets", "Targets", "deep-work", CairnIcons.Target, appState.measurableTargets.size),
+                    CairnDomainTabItem("workouts", "Workouts", "health", CairnIcons.Dumbbell),
+                    CairnDomainTabItem("reading", "Reading", "learning", CairnIcons.BookOpen),
+                    CairnDomainTabItem("digital", "Digital", "rest", CairnIcons.Smartphone),
+                    CairnDomainTabItem("impact", "Impact", "relationships", CairnIcons.HeartHandshake),
+                    CairnDomainTabItem("log", "Activity Log", "systems", CairnIcons.Activity, appState.activityRecords.size.takeIf { it > 0 }),
+                    CairnDomainTabItem("analytics", "Analytics", "joy", CairnIcons.BarChart3)
+                ),
+                selectedValue = selectedTab,
+                onSelect = { viewModel.selectLabTab(it) }
+            )
         }
 
         when (selectedTab) {
@@ -246,30 +217,16 @@ internal fun ProgressionLabOverhaulSection(
             "digital" -> DigitalWellbeingFullHubSection(appState = appState, viewModel = viewModel, onNavigate = onNavigate)
             "impact" -> ImpactAndRelationshipsFullHubSection(appState = appState, viewModel = viewModel, onNavigate = onNavigate)
             "reading" -> {
-                CairnCard {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                            Text(
-                                text = "Reading Progress & Sync",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = style.text
-                            )
-                            Text(
-                                text = "Logging pages automatically updates reading Targets, Compounding curves, and XP.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = style.text2
-                            )
-                        }
-                        CairnSecondaryButton(
-                            onClick = { viewModel.selectGrowthHub(GrowthHub.LIBRARY) },
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                        ) { Text("Full Library", style = MaterialTheme.typography.labelSmall) }
-                    }
+                val readPal = style.categoryPalette("learning")
+                CairnCard(borderColor = readPal.border) {
+                    CairnSectionTitle(
+                        title = "Reading Progress & Sync",
+                        subtitle = "Logging pages automatically updates reading Targets, curves, and XP",
+                        categoryKey = "learning",
+                        icon = CairnIcons.BookOpen,
+                        trailingActionLabel = "Full Library",
+                        onTrailingAction = { viewModel.selectGrowthHub(GrowthHub.LIBRARY) }
+                    )
 
                     if (appState.bookResources.isEmpty()) {
                         Text(
@@ -278,34 +235,51 @@ internal fun ProgressionLabOverhaulSection(
                             color = style.text2
                         )
                     } else {
-                        appState.bookResources.forEach { book ->
+                        appState.bookResources.forEachIndexed { idx, book ->
                             val pct = LibraryResourceEngine.calcReadingPercent(book.pagesRead, book.totalPages, book.chapters)
-                            CairnSunkenBox {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                                        Text(book.title, fontWeight = FontWeight.SemiBold, color = style.text)
-                                        Text(
-                                            text = "${book.author} · ${book.pagesRead}/${book.totalPages}p ($pct%)",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontFamily = CairnMonoFamily,
-                                            color = style.text2
-                                        )
+                                    Row(
+                                        modifier = Modifier.weight(1f).padding(end = 8.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        CategoryIconTile(category = "learning", size = CategoryTileSize.SM) { tint ->
+                                            Icon(CairnIcons.BookOpen, contentDescription = null, tint = tint, modifier = Modifier.size(15.dp))
+                                        }
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(book.title, fontWeight = FontWeight.SemiBold, color = style.text)
+                                            Text(
+                                                text = "${book.author} · ${book.pagesRead}/${book.totalPages}p ($pct%)",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontFamily = CairnMonoFamily,
+                                                color = style.text2
+                                            )
+                                        }
                                     }
                                     CairnPrimaryButton(
                                         onClick = { readingBookToLog = book },
+                                        containerColor = readPal.main,
+                                        contentColor = style.onEmber,
                                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                                     ) { Text("Log Pages", fontSize = 11.sp) }
                                 }
-                                LinearProgressIndicator(
-                                    progress = { (pct / 100f).coerceIn(0f, 1f) },
-                                    color = style.ember,
-                                    trackColor = style.lineStrong,
-                                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp))
+                                CairnProgressTrack(
+                                    progress = (pct / 100f).coerceIn(0f, 1f),
+                                    indicatorColor = readPal.main,
+                                    trackColor = readPal.soft,
+                                    modifier = Modifier.fillMaxWidth()
                                 )
+                                if (idx < appState.bookResources.lastIndex) {
+                                    HorizontalDivider(color = style.line, modifier = Modifier.padding(top = 4.dp))
+                                }
                             }
                         }
                     }
@@ -313,10 +287,11 @@ internal fun ProgressionLabOverhaulSection(
             }
             "log" -> {
                 CairnCard {
-                    Text(
-                        text = "ACTIVITY LOG FEED",
-                        style = CairnSectionKicker,
-                        color = style.text2
+                    CairnSectionTitle(
+                        title = "Activity Log Feed",
+                        subtitle = "Recent cross-hub sessions with XP and notes",
+                        categoryKey = "systems",
+                        icon = CairnIcons.Activity
                     )
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf("all", "fitness", "reading", "digital", "impact", "growth", "roadmap").forEach { dom ->
@@ -324,6 +299,7 @@ internal fun ProgressionLabOverhaulSection(
                                 label = dom.replaceFirstChar { it.uppercase() },
                                 selected = activityDomainFilter == dom,
                                 onClick = { activityDomainFilter = dom },
+                                categoryKey = labDomainCategoryKey(dom),
                                 isEmberHighlight = true
                             )
                         }
@@ -338,26 +314,44 @@ internal fun ProgressionLabOverhaulSection(
                             color = style.text2
                         )
                     } else {
-                        filteredLogs.take(25).forEach { act ->
-                            CairnSunkenBox(contentPadding = PaddingValues(10.dp)) {
+                        filteredLogs.take(25).forEachIndexed { idx, act ->
+                            val actCat = labDomainCategoryKey(act.domain)
+                            val actPal = style.categoryPalette(actCat)
+                            Column(modifier = Modifier.fillMaxWidth()) {
                                 Row(
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 6.dp),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                            Text(act.title, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall, color = style.text)
-                                            CairnTagBadge(text = act.domain)
+                                    Row(
+                                        modifier = Modifier.weight(1f).padding(end = 8.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        CategoryIconTile(category = actCat, size = CategoryTileSize.SM) { tint ->
+                                            Icon(CairnIcons.Activity, contentDescription = null, tint = tint, modifier = Modifier.size(14.dp))
                                         }
-                                        Text(
-                                            text = "${act.date} · ${act.value.roundToInt()} ${act.unit}${(act.xpEarned ?: 0).takeIf { it > 0 }?.let { " · +$it XP" } ?: ""}",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontFamily = CairnMonoFamily,
-                                            color = style.text2
-                                        )
-                                        if (!act.notes.isNullOrBlank()) {
-                                            Text(act.notes, style = MaterialTheme.typography.labelSmall, color = style.text)
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                Text(act.title, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall, color = style.text)
+                                                CairnTagBadge(
+                                                    text = act.domain,
+                                                    tint = actPal.ink,
+                                                    background = actPal.soft,
+                                                    border = actPal.border
+                                                )
+                                            }
+                                            Text(
+                                                text = "${act.date} · ${act.value.roundToInt()} ${act.unit}${(act.xpEarned ?: 0).takeIf { it > 0 }?.let { " · +$it XP" } ?: ""}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontFamily = CairnMonoFamily,
+                                                color = style.text2
+                                            )
+                                            if (!act.notes.isNullOrBlank()) {
+                                                Text(act.notes, style = MaterialTheme.typography.labelSmall, color = style.text)
+                                            }
                                         }
                                     }
                                     IconButton(
@@ -367,17 +361,21 @@ internal fun ProgressionLabOverhaulSection(
                                         Icon(CairnIcons.Trash2, contentDescription = "Delete activity ${act.title}", tint = style.danger, modifier = Modifier.size(16.dp))
                                     }
                                 }
+                                if (idx < filteredLogs.take(25).lastIndex) {
+                                    HorizontalDivider(color = style.line)
+                                }
                             }
                         }
                     }
                 }
             }
             "analytics" -> {
-                CairnCard {
-                    Text(
-                        text = "PROGRESSION ANALYTICS",
-                        style = CairnSectionKicker,
-                        color = style.text2
+                CairnCard(borderColor = style.categoryPalette("joy").border) {
+                    CairnSectionTitle(
+                        title = "Progression Analytics",
+                        subtitle = "Milestones, reduction ceilings & domain momentum",
+                        categoryKey = "joy",
+                        icon = CairnIcons.BarChart3
                     )
                     val totalMs = appState.measurableTargets.sumOf { it.milestones.size }
                     val doneMs = appState.measurableTargets.sumOf { t -> t.milestones.count { it.isCompleted } }
@@ -385,26 +383,20 @@ internal fun ProgressionLabOverhaulSection(
                     else ((underCeilingCount.toDouble() / reductionTargets.size) * 100.0).roundToInt()
 
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CairnSunkenBox(modifier = Modifier.weight(1f), contentPadding = PaddingValues(10.dp)) {
-                            Text("MILESTONES DONE", style = CairnSectionKicker, color = style.text2)
-                            Text(
-                                text = "$doneMs / $totalMs",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontFamily = CairnMonoFamily,
-                                fontWeight = FontWeight.Bold,
-                                color = style.emberText
-                            )
-                        }
-                        CairnSunkenBox(modifier = Modifier.weight(1f), contentPadding = PaddingValues(10.dp)) {
-                            Text("CEILING COMPLIANCE", style = CairnSectionKicker, color = style.text2)
-                            Text(
-                                text = "$ceilingPct%",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontFamily = CairnMonoFamily,
-                                fontWeight = FontWeight.Bold,
-                                color = style.ok
-                            )
-                        }
+                        CairnStatPill(
+                            label = "Milestones Done",
+                            value = "$doneMs / $totalMs",
+                            categoryKey = "deep-work",
+                            icon = CairnIcons.CheckCircle2,
+                            modifier = Modifier.weight(1f)
+                        )
+                        CairnStatPill(
+                            label = "Ceiling Compliance",
+                            value = "$ceilingPct%",
+                            categoryKey = "health",
+                            icon = CairnIcons.ShieldCheck,
+                            modifier = Modifier.weight(1f)
+                        )
                     }
 
                     val byDomain = appState.activityRecords.groupBy { it.domain.ifBlank { "growth" } }
@@ -412,22 +404,27 @@ internal fun ProgressionLabOverhaulSection(
                         .entries.sortedByDescending { it.value }
                     val maxLogs = max(1, byDomain.maxOfOrNull { it.value } ?: 1)
 
-                    Text("LOGS BY DOMAIN", style = CairnSectionKicker, color = style.text2)
+                    CairnSectionTitle(
+                        title = "Logs by Domain",
+                        categoryKey = "systems",
+                        icon = CairnIcons.TrendingUp
+                    )
                     if (byDomain.isEmpty()) {
                         Text("Log activities across hubs to see domain momentum here.", style = MaterialTheme.typography.bodySmall, color = style.text2)
                     } else {
                         byDomain.forEach { (dom, count) ->
                             val ratio = (count.toFloat() / maxLogs).coerceIn(0f, 1f)
+                            val domPal = style.categoryPalette(labDomainCategoryKey(dom))
                             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text(dom.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = style.text)
+                                    Text(dom.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = domPal.ink)
                                     Text("$count logs", style = MaterialTheme.typography.labelSmall, fontFamily = CairnMonoFamily, color = style.text2)
                                 }
-                                LinearProgressIndicator(
-                                    progress = { ratio },
-                                    color = style.ember,
-                                    trackColor = style.lineStrong,
-                                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp))
+                                CairnProgressTrack(
+                                    progress = ratio,
+                                    indicatorColor = domPal.main,
+                                    trackColor = domPal.soft,
+                                    modifier = Modifier.fillMaxWidth()
                                 )
                             }
                         }
@@ -451,6 +448,12 @@ internal fun ProgressionLabOverhaulSection(
                                 label = st.replaceFirstChar { it.uppercase() },
                                 selected = statusFilter == st,
                                 onClick = { statusFilter = st },
+                                categoryKey = when (st) {
+                                    "active" -> "deep-work"
+                                    "completed" -> "health"
+                                    "paused" -> "rest"
+                                    else -> "systems"
+                                },
                                 isEmberHighlight = true
                             )
                         }
@@ -461,12 +464,17 @@ internal fun ProgressionLabOverhaulSection(
                                 label = cat.replaceFirstChar { it.uppercase() },
                                 selected = categoryFilter == cat,
                                 onClick = { categoryFilter = cat },
+                                categoryKey = labDomainCategoryKey(cat),
                                 isEmberHighlight = false
                             )
                         }
                     }
 
-                    Text("QUICK PRESETS", style = CairnSectionKicker, color = style.text2)
+                    CairnSectionTitle(
+                        title = "Quick Presets",
+                        categoryKey = "joy",
+                        icon = CairnIcons.Sparkles
+                    )
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(
                             "daily_reading" to "+ Daily Reading",
@@ -635,11 +643,12 @@ internal fun ProgressionLabOverhaulSection(
                                         }
                                     )
                                 }
-                                LinearProgressIndicator(
-                                    progress = { eval.ratio },
-                                    color = ringColor,
+                                CairnProgressTrack(
+                                    progress = eval.ratio,
+                                    height = 7.dp,
+                                    indicatorColor = ringColor,
                                     trackColor = style.lineStrong,
-                                    modifier = Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(4.dp))
+                                    modifier = Modifier.fillMaxWidth()
                                 )
                             }
 
@@ -648,7 +657,8 @@ internal fun ProgressionLabOverhaulSection(
                                 val msDone = t.milestones.count { it.isCompleted }
                                 Text(
                                     text = "MILESTONES ($msDone/${t.milestones.size})",
-                                    style = CairnSectionKicker,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
                                     color = style.text2
                                 )
                                 t.milestones.forEachIndexed { idx, ms ->
@@ -1016,7 +1026,7 @@ private fun TargetEditorDialog(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
 
-                Text("ICON", style = CairnSectionKicker, color = style.text2)
+                Text("Icon", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("🎯", "💪", "📖", "📱", "🌱", "🧠", "⏱️", "🔥").forEach { ic ->
                         CairnSelectChip(label = ic, selected = icon == ic, onClick = { icon = ic }, isEmberHighlight = true)
@@ -1045,7 +1055,7 @@ private fun TargetEditorDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Text("CATEGORY", style = CairnSectionKicker, color = style.text2)
+                Text("Category", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("fitness", "reading", "digital", "impact", "growth").forEach { cat ->
                         CairnSelectChip(
@@ -1057,7 +1067,7 @@ private fun TargetEditorDialog(
                     }
                 }
 
-                Text("TARGET TYPE", style = CairnSectionKicker, color = style.text2)
+                Text("Target type", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("quantity", "duration", "frequency", "reduction", "milestone", "consistency").forEach { tp ->
                         CairnSelectChip(
@@ -1137,7 +1147,7 @@ private fun TargetEditorDialog(
                     }
                 }
 
-                Text("TRACKING PERIOD", style = CairnSectionKicker, color = style.text2)
+                Text("Tracking period", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("daily", "weekly", "monthly", "once", "custom").forEach { pd ->
                         CairnSelectChip(
@@ -1168,7 +1178,7 @@ private fun TargetEditorDialog(
 
                 val skills = appState.nodes.filter { it.p != "0" && it.isArchived != true }
                 if (skills.isNotEmpty()) {
-                    Text("LINK TO SKILL NODE", style = CairnSectionKicker, color = style.text2)
+                    Text("Link to skill node", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         CairnSelectChip(label = "None", selected = linkedSkillId == null, onClick = { linkedSkillId = null })
                         skills.take(8).forEach { sk ->
@@ -1183,7 +1193,7 @@ private fun TargetEditorDialog(
                 }
 
                 if (appState.roadmapGoals.isNotEmpty()) {
-                    Text("LINK TO ROADMAP GOAL", style = CairnSectionKicker, color = style.text2)
+                    Text("Link to roadmap goal", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         CairnSelectChip(label = "None", selected = linkedRoadmapGoalId == null, onClick = { linkedRoadmapGoalId = null })
                         appState.roadmapGoals.take(6).forEach { rg ->
@@ -1198,7 +1208,7 @@ private fun TargetEditorDialog(
                 }
 
                 if (appState.roadmapTags.isNotEmpty()) {
-                    Text("TAGS", style = CairnSectionKicker, color = style.text2)
+                    Text("Tags", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         appState.roadmapTags.forEach { tag ->
                             CairnSelectChip(
@@ -1214,7 +1224,7 @@ private fun TargetEditorDialog(
                 }
 
                 CairnSunkenBox {
-                    Text("MILESTONES BUILDER", style = CairnSectionKicker, color = style.text2)
+                    Text("Milestones builder", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         OutlinedTextField(
                             value = draftMilestoneTitle,

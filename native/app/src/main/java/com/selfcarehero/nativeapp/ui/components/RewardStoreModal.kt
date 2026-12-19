@@ -3,7 +3,6 @@ package com.selfcarehero.nativeapp.ui.components
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,7 +43,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
@@ -64,7 +62,6 @@ import com.selfcarehero.nativeapp.domain.GamificationAndRewardEngine
 import com.selfcarehero.nativeapp.domain.RewardItem
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
-import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import com.selfcarehero.nativeapp.ui.theme.performIfEnabled
 
@@ -267,7 +264,7 @@ fun RewardStoreBodyContent(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Icon(CairnIcons.Coins, contentDescription = null, tint = style.emberText, modifier = Modifier.size(14.dp))
-                    Text("BALANCE", style = CairnSectionKicker, color = style.text2)
+                    Text("Balance", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
                 }
                 Text(
                     text = "${appState.coins} coins",
@@ -285,7 +282,7 @@ fun RewardStoreBodyContent(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Icon(CairnIcons.ShieldCheck, contentDescription = null, tint = style.ok, modifier = Modifier.size(14.dp))
-                    Text("REST SHIELDS", style = CairnSectionKicker, color = style.text2)
+                    Text("Rest shields", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
                 }
                 Text(
                     text = "${appState.restDayTokens} active",
@@ -304,7 +301,7 @@ fun RewardStoreBodyContent(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Icon(CairnIcons.Lock, contentDescription = null, tint = style.warn, modifier = Modifier.size(14.dp))
-                        Text("VAULT", style = CairnSectionKicker, color = style.text2)
+                        Text("Vault", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
                     }
                     Text(
                         text = "${appState.penaltyVaultCoins} staked",
@@ -324,7 +321,7 @@ fun RewardStoreBodyContent(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("DAILY XP PACE", style = CairnSectionKicker, color = style.text2)
+                    Text("Daily XP pace", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
                     Text(
                         text = "${pace.awardedXpToday} / ${pace.softCap} XP · ${pace.tierLabel} (${pace.multiplierPercent}%)",
                         style = MaterialTheme.typography.labelMedium.copy(fontFamily = CairnMonoFamily),
@@ -387,7 +384,7 @@ fun RewardStoreBodyContent(
             AnimatedVisibility(visible = showPaceSettings) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     HorizontalDivider(color = style.line)
-                    Text("DAILY SOFT / HARD CAP PRESETS", style = CairnSectionKicker, color = style.text2)
+                    Text("Daily soft / hard cap presets", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -445,7 +442,7 @@ fun RewardStoreBodyContent(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("CATALOG (${filteredRewards.size})", style = CairnSectionKicker, color = style.text2)
+            Text("CATALOG (${filteredRewards.size})", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
             CairnSecondaryButton(
                 onClick = {
                     editingReward = null
@@ -658,7 +655,8 @@ fun RewardStoreBodyContent(
             ) {
                 Text(
                     text = "REDEMPTION HISTORY (${history.size})",
-                    style = CairnSectionKicker,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
                     color = style.text2
                 )
                 Icon(
@@ -812,7 +810,7 @@ private fun RewardEditorDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Text("CATEGORY", style = CairnSectionKicker, color = style.text2)
+                Text("Category", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -827,7 +825,7 @@ private fun RewardEditorDialog(
                     }
                 }
 
-                Text("ICON MARKER", style = CairnSectionKicker, color = style.text2)
+                Text("Icon marker", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -860,7 +858,7 @@ private fun RewardEditorDialog(
                     }
                 }
 
-                Text("COOLDOWN", style = CairnSectionKicker, color = style.text2)
+                Text("Cooldown", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)

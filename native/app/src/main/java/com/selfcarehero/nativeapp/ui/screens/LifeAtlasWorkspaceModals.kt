@@ -60,7 +60,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -83,7 +82,6 @@ import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
 import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
 import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
-import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
 import com.selfcarehero.nativeapp.ui.theme.CairnStatusPass
 import com.selfcarehero.nativeapp.ui.theme.CairnStatusWarn
 import com.selfcarehero.nativeapp.ui.theme.InkEmberDarkOk
@@ -163,7 +161,8 @@ fun LifeAtlasWorkspaceDialog(
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
                             text = "${snapshot.realm.label.uppercase()} · ${type.label.uppercase()}",
-                            style = CairnSectionKicker,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
                             color = style.emberText
                         )
                         Text(
@@ -263,8 +262,9 @@ fun LifeAtlasWorkspaceDialog(
                 // Quick-Log Pad
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "LOG PROGRESS",
-                        style = CairnSectionKicker,
+                        text = "Log progress",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
                         color = style.text2,
                         modifier = Modifier.semantics { heading() }
                     )
@@ -414,8 +414,9 @@ fun LifeAtlasWorkspaceDialog(
                 // Whole-App Synergy Actions
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "CONNECT WITH CAIRN",
-                        style = CairnSectionKicker,
+                        text = "Connect with Cairn",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
                         color = style.text2,
                         modifier = Modifier.semantics { heading() }
                     )
@@ -454,7 +455,8 @@ fun LifeAtlasWorkspaceDialog(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         text = "RECENT HISTORY (${entries.size})",
-                        style = CairnSectionKicker,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
                         color = style.text2,
                         modifier = Modifier.semantics { heading() }
                     )
@@ -718,7 +720,7 @@ fun LifeAtlasEditorDialog(
                         .focusRequester(titleFocus)
                 )
 
-                Text("LIFE REALM", style = CairnSectionKicker, color = style.text2)
+                Text("Life realm", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -735,7 +737,7 @@ fun LifeAtlasEditorDialog(
                     }
                 }
 
-                Text("TRACKING STYLE", style = CairnSectionKicker, color = style.text2)
+                Text("Tracking style", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -750,7 +752,7 @@ fun LifeAtlasEditorDialog(
                 }
                 Text(trackerType.hint, style = MaterialTheme.typography.bodySmall, color = style.text2)
 
-                Text("CADENCE", style = CairnSectionKicker, color = style.text2)
+                Text("Cadence", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -809,7 +811,7 @@ fun LifeAtlasEditorDialog(
                 }
 
                 if (trackerType == LifeTrackerType.METRIC) {
-                    Text("DIRECTION", style = CairnSectionKicker, color = style.text2)
+                    Text("Direction", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -824,7 +826,7 @@ fun LifeAtlasEditorDialog(
                     }
                 }
 
-                Text("PRIORITY & HOME VISIBILITY", style = CairnSectionKicker, color = style.text2)
+                Text("Priority & home visibility", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -866,7 +868,7 @@ fun LifeAtlasEditorDialog(
                 )
 
                 if (availableSkills.isNotEmpty()) {
-                    Text("LINK TO SKILL / NODE (OPTIONAL)", style = CairnSectionKicker, color = style.text2)
+                    Text("Link to skill / node (optional)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -889,7 +891,7 @@ fun LifeAtlasEditorDialog(
                 }
 
                 if (availableGoals.isNotEmpty()) {
-                    Text("LINK TO ROADMAP GOAL (OPTIONAL)", style = CairnSectionKicker, color = style.text2)
+                    Text("Link to roadmap goal (optional)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()

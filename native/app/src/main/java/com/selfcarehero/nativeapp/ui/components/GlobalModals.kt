@@ -73,7 +73,6 @@ import com.selfcarehero.nativeapp.domain.CustomCloudModelEntry
 import com.selfcarehero.nativeapp.domain.CustomCloudPlatformSpec
 import com.selfcarehero.nativeapp.domain.CopilotRecommendation
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
-import com.selfcarehero.nativeapp.domain.EcosystemRippleEvent
 import com.selfcarehero.nativeapp.domain.FocusSessionEngine
 import com.selfcarehero.nativeapp.domain.FocusSessionOutcome
 import com.selfcarehero.nativeapp.domain.ManualAiContextSelection
@@ -87,7 +86,6 @@ import com.selfcarehero.nativeapp.plugins.InstalledPluginWorkspaceV2
 import com.selfcarehero.nativeapp.ui.GrowthHub
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
-import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import kotlinx.coroutines.delay
 
@@ -95,6 +93,7 @@ private data class QuickActionTile(
     val title: String,
     val subtitle: String,
     val icon: ImageVector,
+    val categoryKey: String = "systems",
     val isEmber: Boolean = false,
     val action: () -> Unit
 )
@@ -146,13 +145,21 @@ fun QuickActionSpeedDialSheet(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text(
-                    text = "Quick Actions",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Medium,
-                    color = style.text,
-                    modifier = Modifier.semantics { heading() }
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    CategoryIconTile(category = "joy", size = CategoryTileSize.SM) { tint ->
+                        Icon(CairnIcons.Sparkles, contentDescription = null, tint = tint, modifier = Modifier.size(15.dp))
+                    }
+                    Text(
+                        text = "Quick Actions",
+                        style = MaterialTheme.typography.titleMedium.copy(fontFamily = style.displayFontFamily),
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text,
+                        modifier = Modifier.semantics { heading() }
+                    )
+                }
                 Box(
                     modifier = Modifier
                         .size(48.dp)
@@ -182,18 +189,18 @@ fun QuickActionSpeedDialSheet(
             HorizontalDivider(color = style.line, thickness = 1.dp)
 
             val gridTiles = listOf(
-                QuickActionTile("Life Toolkit", "Brain dump, 2×2 sort, resets & decide", CairnIcons.Compass, isEmber = true) { onOpenLifeToolkit() },
-                QuickActionTile("Fieldbook", "Guides, recipes, repairs & playbooks", CairnIcons.BookOpen, isEmber = true) { onOpenFieldbook() },
-                QuickActionTile("Life Atlas", "Track 120+ IRL, metrics & skills", CairnIcons.LayoutGrid, isEmber = true) { onNavigate(SanctuaryRoute.GROWTH, GrowthHub.LIFE_ATLAS) },
-                QuickActionTile("Focus Timer", "Start timed focus sprint", CairnIcons.Timer, isEmber = true) { onOpenFocusTimer() },
-                QuickActionTile("Time Block", "Plan schedule slots", CairnIcons.Clock) { onNavigate(SanctuaryRoute.TIME_BLOCK, null) },
-                QuickActionTile("Log Workout", "Reps, sets & recovery", CairnIcons.Dumbbell) { onNavigate(SanctuaryRoute.GROWTH, GrowthHub.BODY) },
-                QuickActionTile("Reflect & Journal", "Mood & day review", CairnIcons.BookOpen) { onNavigate(SanctuaryRoute.REFLECT, null) },
-                QuickActionTile("Breath Pacer", "Cyclic sighing, coherence & box", CairnIcons.Wind) { onOpenBreathPacer() },
-                QuickActionTile("Urge Surfing", "Pause & wait out urges", CairnIcons.Waves) { onNavigate(SanctuaryRoute.URGE, null) },
-                QuickActionTile("AI Co-Pilot", "Gemini, Freefall & Spacedive", CairnIcons.Bot, isEmber = true) { onOpenCopilot() },
-                QuickActionTile("Reminders & Cues", "Open cue & alarm center", CairnIcons.Bell) { onOpenAlarmHealth() },
-                QuickActionTile("Reward Store", "Redeem coins & check daily pace", CairnIcons.Coins, isEmber = true) { onOpenRewardStore() }
+                QuickActionTile("Life Toolkit", "Brain dump, 2×2 sort & decide", CairnIcons.Compass, "systems", isEmber = true) { onOpenLifeToolkit() },
+                QuickActionTile("Fieldbook", "Guides, recipes & playbooks", CairnIcons.BookOpen, "learning", isEmber = true) { onOpenFieldbook() },
+                QuickActionTile("Life Atlas", "120+ trackers, vitals & skills", CairnIcons.LayoutGrid, "deep-work", isEmber = true) { onNavigate(SanctuaryRoute.GROWTH, GrowthHub.LIFE_ATLAS) },
+                QuickActionTile("Focus Timer", "Start timed focus sprint", CairnIcons.Timer, "deep-work", isEmber = true) { onOpenFocusTimer() },
+                QuickActionTile("Time Block", "Plan schedule slots", CairnIcons.Clock, "systems") { onNavigate(SanctuaryRoute.TIME_BLOCK, null) },
+                QuickActionTile("Log Workout", "Reps, sets & recovery", CairnIcons.Dumbbell, "health") { onNavigate(SanctuaryRoute.GROWTH, GrowthHub.BODY) },
+                QuickActionTile("Reflect & Journal", "Mood & day review", CairnIcons.BookOpen, "rest") { onNavigate(SanctuaryRoute.REFLECT, null) },
+                QuickActionTile("Breath Pacer", "Cyclic sigh, coherence & box", CairnIcons.Wind, "health") { onOpenBreathPacer() },
+                QuickActionTile("Urge Surfing", "Pause & ride out urges", CairnIcons.Waves, "relationships") { onNavigate(SanctuaryRoute.URGE, null) },
+                QuickActionTile("AI Co-Pilot", "Gemini, Freefall & Spacedive", CairnIcons.Bot, "learning", isEmber = true) { onOpenCopilot() },
+                QuickActionTile("Reminders & Cues", "Alarms & adaptive cues", CairnIcons.Bell, "rest") { onOpenAlarmHealth() },
+                QuickActionTile("Reward Store", "Redeem coins & daily pace", CairnIcons.Coins, "joy", isEmber = true) { onOpenRewardStore() }
             )
 
             Column(
@@ -202,7 +209,7 @@ fun QuickActionSpeedDialSheet(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                // Primary Action: Universal Quick Add (matches Preview ActionSheet.tsx)
+                // Primary Action: Universal Quick Add
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -214,7 +221,7 @@ fun QuickActionSpeedDialSheet(
                         }
                         .semantics {
                             role = Role.Button
-                            contentDescription = "Universal Quick Add: Capture a task, time block, goal, habit, or skill"
+                            contentDescription = "Universal Quick Add: Capture a task, block, goal, habit, skill, learning item, journal note, experience, or reminder"
                         },
                     shape = RoundedCornerShape(style.cardCorner),
                     color = style.primary,
@@ -247,7 +254,7 @@ fun QuickActionSpeedDialSheet(
                                 color = style.onPrimary
                             )
                             Text(
-                                text = "Capture a task, time block, goal, habit, or skill",
+                                text = "Task, block, goal, habit, skill, journal, or reminder",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = style.onPrimary.copy(alpha = 0.8f),
                                 maxLines = 1,
@@ -262,10 +269,11 @@ fun QuickActionSpeedDialSheet(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         pair.forEach { tile ->
+                            val pal = style.categoryPalette(tile.categoryKey)
                             Surface(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .heightIn(min = 84.dp)
+                                    .heightIn(min = 90.dp)
                                     .clip(RoundedCornerShape(style.cardCorner))
                                     .clickable(role = Role.Button) {
                                         onDismiss()
@@ -276,26 +284,45 @@ fun QuickActionSpeedDialSheet(
                                         contentDescription = "${tile.title}: ${tile.subtitle}"
                                     },
                                 shape = RoundedCornerShape(style.cardCorner),
-                                color = style.surfaceSunken,
-                                border = BorderStroke(1.dp, style.line),
+                                color = style.surface,
+                                border = BorderStroke(1.dp, pal.border),
                                 tonalElevation = 0.dp
                             ) {
                                 Column(
                                     modifier = Modifier.padding(12.dp),
                                     verticalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Icon(
-                                        imageVector = tile.icon,
-                                        contentDescription = null,
-                                        tint = if (tile.isEmber) style.emberText else style.text,
-                                        modifier = Modifier.size(18.dp)
-                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        CategoryIconTile(
+                                            category = tile.categoryKey,
+                                            size = CategoryTileSize.SM
+                                        ) { tint ->
+                                            Icon(
+                                                imageVector = tile.icon,
+                                                contentDescription = null,
+                                                tint = tint,
+                                                modifier = Modifier.size(15.dp)
+                                            )
+                                        }
+                                        if (tile.isEmber) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(6.dp)
+                                                    .clip(CircleShape)
+                                                    .background(pal.main)
+                                            )
+                                        }
+                                    }
                                     Spacer(Modifier.height(10.dp))
                                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                         Text(
                                             text = tile.title,
                                             style = MaterialTheme.typography.labelLarge,
-                                            fontWeight = FontWeight.Medium,
+                                            fontWeight = FontWeight.SemiBold,
                                             color = style.text,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
@@ -1067,7 +1094,10 @@ fun UniversalQuickAddDialog(
         "goal" to "Goal",
         "habit" to "Habit",
         "skill" to "Skill",
-        "exploration" to "Exploration"
+        "learning" to "Learning",
+        "journal" to "Journal",
+        "experience" to "Experience",
+        "reminder" to "Reminder"
     )
     var kind by remember { mutableStateOf("task") }
     var title by remember { mutableStateOf("") }
@@ -1131,10 +1161,11 @@ fun UniversalQuickAddDialog(
                         }
                     }
                 }
-                HorizontalDivider(color = style.line, thickness = 1.dp)
+                CairnEditorialDivider()
                 Text(
-                    text = "TYPE",
-                    style = CairnSectionKicker,
+                    text = "Type",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
                     color = style.text2
                 )
                 FlowRow(
@@ -1149,7 +1180,14 @@ fun UniversalQuickAddDialog(
                             onClick = {
                                 kind = id
                                 startTimeError = null
-                                category = if (id == "timeblock") "deep-work" else "build"
+                                category = when (id) {
+                                    "timeblock" -> "deep-work"
+                                    "learning" -> "learn"
+                                    "journal" -> "mind"
+                                    "experience" -> "care"
+                                    "reminder" -> "care"
+                                    else -> "build"
+                                }
                             }
                         )
                     }
@@ -1160,15 +1198,27 @@ fun UniversalQuickAddDialog(
                         title = it
                         if (titleError != null && it.isNotBlank()) titleError = null
                     },
-                    label = { Text("Title") },
+                    label = {
+                        Text(
+                            when (kind) {
+                                "journal" -> "What's on your mind?"
+                                "experience" -> "Moment or experience"
+                                "learning" -> "Concept or takeaway"
+                                "reminder" -> "Reminder label"
+                                else -> "Title"
+                            }
+                        )
+                    },
                     isError = titleError != null,
                     supportingText = titleError?.let { err -> { Text(err, color = style.danger) } },
-                    singleLine = true,
+                    singleLine = kind != "journal" && kind != "experience",
+                    maxLines = if (kind == "journal" || kind == "experience") 3 else 1,
                     modifier = Modifier.fillMaxWidth()
                 )
                 Text(
-                    text = if (kind == "timeblock") "CATEGORY" else "DOMAIN / PILLAR",
-                    style = CairnSectionKicker,
+                    text = if (kind == "timeblock") "Category" else "Domain",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
                     color = style.text2
                 )
                 val options = if (kind == "timeblock") {
@@ -1188,47 +1238,52 @@ fun UniversalQuickAddDialog(
                         )
                     }
                 }
-                if (kind == "timeblock" || kind == "task") {
+                if (kind == "timeblock" || kind == "task" || kind == "reminder") {
                     Text(
-                        text = "DURATION & TIMING",
-                        style = CairnSectionKicker,
+                        text = if (kind == "reminder") "Alert Time" else "Duration & Timing",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
                         color = style.text2
                     )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        listOf(15, 30, 45, 60).forEach { mins ->
-                            CairnSelectChip(
-                                label = "${mins}m",
-                                selected = durationStr == mins.toString(),
-                                onClick = { durationStr = mins.toString() },
-                                modifier = Modifier.weight(1f)
-                            )
+                    if (kind == "timeblock" || kind == "task") {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            listOf(15, 30, 45, 60).forEach { mins ->
+                                CairnSelectChip(
+                                    label = "${mins}m",
+                                    selected = durationStr == mins.toString(),
+                                    onClick = { durationStr = mins.toString() },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (kind == "timeblock") {
+                        if (kind == "timeblock" || kind == "reminder") {
                             OutlinedTextField(
                                 value = startTime,
                                 onValueChange = {
                                     startTime = it
                                     if (startTimeError != null) startTimeError = null
                                 },
-                                label = { Text("Start HH:mm") },
+                                label = { Text(if (kind == "reminder") "Time HH:mm" else "Start HH:mm") },
                                 isError = startTimeError != null,
                                 supportingText = startTimeError?.let { err -> { Text(err, color = style.danger) } },
                                 singleLine = true,
                                 modifier = Modifier.weight(1f)
                             )
                         }
-                        OutlinedTextField(
-                            value = durationStr,
-                            onValueChange = { durationStr = it.filter { ch -> ch.isDigit() }.take(3) },
-                            label = { Text("Minutes") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
+                        if (kind == "timeblock" || kind == "task") {
+                            OutlinedTextField(
+                                value = durationStr,
+                                onValueChange = { durationStr = it.filter { ch -> ch.isDigit() }.take(3) },
+                                label = { Text("Minutes") },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
@@ -1244,7 +1299,7 @@ fun UniversalQuickAddDialog(
                                 titleError = "Enter a short title before saving."
                                 return@CairnPrimaryButton
                             }
-                            if (kind == "timeblock" && !hhmmRegex.matches(normalizedTime)) {
+                            if ((kind == "timeblock" || kind == "reminder") && !hhmmRegex.matches(normalizedTime)) {
                                 startTimeError = "Use 24h HH:mm (e.g. 09:30)"
                                 return@CairnPrimaryButton
                             }

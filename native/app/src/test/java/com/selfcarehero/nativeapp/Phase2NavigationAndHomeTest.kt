@@ -1,0 +1,137 @@
+package com.selfcarehero.nativeapp
+
+import com.selfcarehero.nativeapp.domain.BottomNavGroupId
+import com.selfcarehero.nativeapp.domain.TodayNavigationEngine
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+class Phase2NavigationAndHomeTest {
+
+    private fun resolveNativeAppDir(): File {
+        val candidates = listOf(File("native/app"), File("."), File("app"), File("../app"))
+        return candidates.firstOrNull {
+            File(it, "src/main/AndroidManifest.xml").exists() &&
+                File(it, "src/main/java/com/selfcarehero/nativeapp/MainActivity.kt").exists()
+        } ?: error("Unable to locate native/app directory")
+    }
+
+    private fun readMainSource(rel: String): String {
+        val file = File(resolveNativeAppDir(), "src/main/java/com/selfcarehero/nativeapp/$rel")
+        assertTrue("Missing source file: $rel", file.exists())
+        return file.readText()
+    }
+
+    @Test
+    fun bottomBarUsesFourPrimaryEnvironmentsAndPreservesRouteMapping() {
+        val chrome = readMainSource("ui/components/AppShellChrome.kt")
+
+        assertTrue(chrome.contains("""label = "Home""""))
+        assertTrue(chrome.contains("""label = "Plan""""))
+        assertTrue(chrome.contains("""label = "Grow""""))
+        assertTrue(chrome.contains("""label = "Reflect""""))
+        assertTrue(chrome.contains("""contentDescription = "Quick Add""""))
+        assertTrue(chrome.contains("CairnEditorialDivider()"))
+        assertFalse(chrome.contains("""label = "Time Block""""))
+        assertFalse(chrome.contains("""label = "Systems""""))
+
+        assertEquals(BottomNavGroupId.TODAY, TodayNavigationEngine.resolveBottomNavGroup("today"))
+        assertEquals(BottomNavGroupId.TIME_BLOCK, TodayNavigationEngine.resolveBottomNavGroup("timeblock"))
+        assertEquals(BottomNavGroupId.GROWTH, TodayNavigationEngine.resolveBottomNavGroup("growth"))
+        assertEquals(BottomNavGroupId.INSIGHTS, TodayNavigationEngine.resolveBottomNavGroup("insights"))
+        assertEquals(BottomNavGroupId.INSIGHTS, TodayNavigationEngine.resolveBottomNavGroup("reflect"))
+        assertEquals(BottomNavGroupId.INSIGHTS, TodayNavigationEngine.resolveBottomNavGroup("urge"))
+        assertNull(TodayNavigationEngine.resolveBottomNavGroup("settings"))
+        assertNull(TodayNavigationEngine.resolveBottomNavGroup("reminders"))
+    }
+
+    @Test
+    fun quickAddCoversAllNineContextualTypesUsingExistingViewModelStore() {
+        val modals = readMainSource("ui/components/GlobalModals.kt")
+        val vm = readMainSource("ui/SanctuaryViewModel.kt")
+
+        listOf(
+            """"task" to "Task"""",
+            """"timeblock" to "Time Block"""",
+            """"goal" to "Goal"""",
+            """"habit" to "Habit"""",
+            """"skill" to "Skill"""",
+            """"learning" to "Learning"""",
+            """"journal" to "Journal"""",
+            """"experience" to "Experience"""",
+            """"reminder" to "Reminder""""
+        ).forEach { entry ->
+            assertTrue("UniversalQuickAddDialog missing $entry", modals.contains(entry))
+        }
+
+        listOf(
+            """"learning" ->""",
+            """"journal" ->""",
+            """"experience" ->""",
+            """"reminder" ->""",
+            "rescheduleAlarms = kind == \"timeblock\" || kind == \"reminder\""
+        ).forEach { branch ->
+            assertTrue("submitQuickAdd missing $branch", vm.contains(branch))
+        }
+
+        assertFalse("GlobalModals must not use CairnSectionKicker", modals.contains("CairnSectionKicker"))
+    }
+
+    @Test
+    fun todayScreenUsesPhase1EditorialPrimitivesAndPreservesContracts() {
+        val today = readMainSource("ui/screens/TodayScreen.kt")
+        val todayModals = readMainSource("ui/screens/TodayModals.kt")
+        val designKit = readMainSource("ui/components/CairnDesignKit.kt")
+
+        listOf(
+            "CairnEditorialDivider()",
+            "CairnTimelineBlockSurface(",
+            "CairnStatusDot(",
+            "CairnProgressTrack(",
+            "CairnListRow(",
+            "CairnEmptyState(",
+            "viewModel.setBreathPacerOpen(true)",
+            "BoundFederatedPluginSearchSection("
+        ).forEach { token ->
+            assertTrue("TodayScreen missing $token", today.contains(token))
+        }
+
+        assertFalse("TodayScreen must not render BreathPacerDialog inline", today.contains("BreathPacerDialog("))
+        assertFalse("TodayScreen must not use raw Canvas", today.contains("Canvas("))
+        assertFalse("TodayScreen must not use CairnSectionKicker", today.contains("CairnSectionKicker"))
+        assertFalse("TodayModals must not use CairnSectionKicker", todayModals.contains("CairnSectionKicker"))
+        assertFalse("TodayScreen must not contain raw colors", Regex("""\bColor\.(White|Black)\b|Color\(0x""").containsMatchIn(today))
+        assertFalse("TodayScreen must not contain FontWeight.Black", today.contains("FontWeight.Black"))
+
+        assertTrue(
+            "CairnTimelineBlockSurface accent rail must stretch full block height",
+            designKit.contains("IntrinsicSize.Min") && designKit.contains("fillMaxHeight()")
+        )
+    }
+
+    @Test
+    fun allTwelveRoutesAndAppShortcutsRemainIntact() {
+        val vm = readMainSource("ui/SanctuaryViewModel.kt")
+        val appDir = resolveNativeAppDir()
+        val shortcuts = File(appDir, "src/main/res/xml/shortcuts.xml").readText()
+        val manifest = File(appDir, "src/main/AndroidManifest.xml").readText()
+
+        listOf(
+            "TODAY(", "TIME_BLOCK(", "GROWTH(", "INSIGHTS(",
+            "REFLECT(", "URGE(", "REMINDERS(", "SETTINGS(",
+            "AI_HUB(", "PLUGINS(", "PLUGIN_DETAIL(", "PLUGIN_EDITOR("
+        ).forEach { route ->
+            assertTrue("SanctuaryRoute missing $route", vm.contains(route))
+        }
+        assertTrue("shortcuts.xml must preserve 4 shortcuts", Regex("<shortcut\\s").findAll(shortcuts).count() == 4)
+        assertTrue(
+            "AndroidManifest must preserve cairn://auth/callback deep link",
+            manifest.contains("""android:scheme="cairn"""") &&
+                manifest.contains("""android:host="auth"""") &&
+                manifest.contains("""android:pathPrefix="/callback"""")
+        )
+    }
+}

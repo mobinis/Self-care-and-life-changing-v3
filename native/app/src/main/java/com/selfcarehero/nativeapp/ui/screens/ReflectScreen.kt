@@ -21,10 +21,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -86,11 +87,19 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.selfcarehero.nativeapp.ui.components.CairnCard
+import com.selfcarehero.nativeapp.ui.components.CairnDomainTabItem
+import com.selfcarehero.nativeapp.ui.components.CairnDomainTabStrip
+import com.selfcarehero.nativeapp.ui.components.CairnEditorialDivider
 import com.selfcarehero.nativeapp.ui.components.CairnIcons
 import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
+import com.selfcarehero.nativeapp.ui.components.CairnSearchField
 import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
+import com.selfcarehero.nativeapp.ui.components.CairnSectionTitle
 import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
 import com.selfcarehero.nativeapp.ui.components.CairnSlider
+import com.selfcarehero.nativeapp.ui.components.CairnStatPill
+import com.selfcarehero.nativeapp.ui.components.CairnSubTabBar
 import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
 import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
 import com.selfcarehero.nativeapp.ui.components.CategoryIconTile
@@ -98,7 +107,6 @@ import com.selfcarehero.nativeapp.ui.components.CategoryTileSize
 import com.selfcarehero.nativeapp.ui.components.PinLockGateScreen
 import com.selfcarehero.nativeapp.ui.components.StrengthMirrorCard
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
-import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import kotlin.math.roundToInt
 
@@ -151,6 +159,8 @@ fun ReflectScreen(
     val cloudCatalog by viewModel.cloudCatalog.collectAsState()
 
     var subTab by rememberSaveable { mutableStateOf("journal") }
+    var journalPane by rememberSaveable { mutableStateOf("write") } // write | entries
+    var showEntityLinkPicker by rememberSaveable { mutableStateOf(false) }
     var editingEntryId by rememberSaveable { mutableStateOf<String?>(null) }
     var titleInput by rememberSaveable { mutableStateOf("") }
     var entryTypeId by rememberSaveable { mutableStateOf(JournalEntryType.DAILY_REFLECTION.id) }
@@ -296,120 +306,152 @@ fun ReflectScreen(
                             }
                         }
                     }
-                    Row(
+                    val quickTools = listOf(
+                        Triple("Self-Compassion", "relationships", CairnIcons.Heart) to { viewModel.openLifeToolkit(ToolkitTab.COMPASSION) },
+                        Triple("Pocket Wins", "joy", CairnIcons.Sparkles) to { viewModel.openPocketWinsJar() },
+                        Triple("Thought Reframe", "learning", CairnIcons.Brain) to { viewModel.openThoughtReframe() },
+                        Triple("Evening Closure", "rest", CairnIcons.Moon) to { viewModel.openEveningShutdown() }
+                    )
+                    LazyRow(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        CairnSecondaryButton(
-                            onClick = { viewModel.openLifeToolkit(ToolkitTab.COMPASSION) },
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                        ) {
-                            Icon(
-                                imageVector = CairnIcons.Heart,
-                                contentDescription = null,
-                                tint = rosePal.main,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Spacer(Modifier.width(5.dp))
-                            Text("Self-Compassion", style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        CairnSecondaryButton(
-                            onClick = { viewModel.openPocketWinsJar() },
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                        ) {
-                            Icon(
-                                imageVector = CairnIcons.Sparkles,
-                                contentDescription = null,
-                                tint = style.categoryPalette("joy").main,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Spacer(Modifier.width(5.dp))
-                            Text("Pocket Wins", style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        CairnSecondaryButton(
-                            onClick = { viewModel.openThoughtReframe() },
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                        ) {
-                            Icon(
-                                imageVector = CairnIcons.Brain,
-                                contentDescription = null,
-                                tint = style.categoryPalette("learning").main,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Spacer(Modifier.width(5.dp))
-                            Text("Thought Reframe", style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        CairnSecondaryButton(
-                            onClick = { viewModel.openEveningShutdown() },
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                        ) {
-                            Icon(
-                                imageVector = CairnIcons.Moon,
-                                contentDescription = null,
-                                tint = style.categoryPalette("rest").main,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Spacer(Modifier.width(5.dp))
-                            Text("Evening Closure", style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        items(quickTools, key = { it.first.first }) { (meta, action) ->
+                            val (label, catKey, iconVec) = meta
+                            val pal = style.categoryPalette(catKey)
+                            Surface(
+                                shape = RoundedCornerShape(style.controlCorner),
+                                color = pal.soft,
+                                border = BorderStroke(1.dp, pal.border),
+                                tonalElevation = 0.dp,
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .clip(RoundedCornerShape(style.controlCorner))
+                                    .clickable(role = Role.Button, onClick = action)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = iconVec,
+                                        contentDescription = null,
+                                        tint = pal.main,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = pal.ink,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
                         }
                     }
                 }
             }
         }
-        item {
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+        item(key = "reflect-domain-tabs") {
+            val reflectTabs = remember(journalRecords.size) {
                 listOf(
-                    "journal" to "Journal",
-                    "reviews" to "Reviews",
-                    "virtues" to "Virtues",
-                    "recall" to "Recall Deck",
-                    "kindness" to "Kindness"
-                ).forEach { (id, label) ->
-                    val active = subTab == id
-                    CairnSelectChip(
-                        label = label,
-                        selected = active,
-                        onClick = { subTab = id },
-                        isEmberHighlight = true,
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .semantics {
-                                role = Role.Tab
-                                selected = active
-                            }
-                    )
-                }
+                    CairnDomainTabItem("journal", "Journal", "rest", CairnIcons.BookOpen, journalRecords.size),
+                    CairnDomainTabItem("reviews", "Reviews", "systems", CairnIcons.BarChart3),
+                    CairnDomainTabItem("virtues", "Virtues", "relationships", CairnIcons.Scale),
+                    CairnDomainTabItem("recall", "Recall Deck", "learning", CairnIcons.Brain),
+                    CairnDomainTabItem("kindness", "Kindness", "joy", CairnIcons.Heart)
+                )
             }
+            CairnDomainTabStrip(
+                items = reflectTabs,
+                selectedValue = subTab,
+                onSelect = { subTab = it }
+            )
         }
 
         when (subTab) {
             "journal" -> {
-                item {
-                    SanctuarySectionCard(title = "JOURNAL HUB • LOCAL & PRIVATE") {
-                        Text(
-                            text = "Entries stay on this device. Mood check-ins and notes never leak to Home cards.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = style.text2
+                item(key = "journal-subtabs") {
+                    val jSubTabs = remember(journalRecords.size, editingEntryId) {
+                        listOf(
+                            CairnDomainTabItem(
+                                "write",
+                                if (editingEntryId != null) "Editing" else "Write",
+                                "rest",
+                                CairnIcons.Edit3
+                            ),
+                            CairnDomainTabItem(
+                                "entries",
+                                "Entries",
+                                "learning",
+                                CairnIcons.BookOpen,
+                                journalRecords.size
+                            )
                         )
-                        if (draftRestoredBanner) {
-                            CairnSunkenBox(borderColor = style.ember.copy(alpha = 0.5f)) {
+                    }
+                    CairnSubTabBar(
+                        items = jSubTabs,
+                        selectedValue = journalPane,
+                        onSelect = { journalPane = it }
+                    )
+                }
+
+                item(key = "journal-pulse-strip") {
+                    val weekCutoff = remember(today) { DateTimeUtils.addDays(today, -6) }
+                    val activeEntries = remember(journalRecords) {
+                        journalRecords.filter { it.metadata.deletedAtMs == null }
+                    }
+                    val last7Count = remember(activeEntries, weekCutoff) {
+                        activeEntries.count { it.entry.d >= weekCutoff }
+                    }
+                    val avgMoodLabel = remember(activeEntries) {
+                        if (activeEntries.isEmpty()) "—"
+                        else {
+                            val avg = activeEntries.map { it.entry.m.coerceIn(0, 4) }.average()
+                            val moodIdx = avg.roundToInt().coerceIn(0, 4)
+                            "${moods.getOrNull(moodIdx)?.second ?: "🙂"} ${"%.1f".format(java.util.Locale.US, avg)}/4"
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        CairnStatPill(
+                            label = "Reflections",
+                            value = "${activeEntries.size}",
+                            categoryKey = "rest",
+                            icon = CairnIcons.BookOpen,
+                            modifier = Modifier.weight(1f)
+                        )
+                        CairnStatPill(
+                            label = "Last 7 Days",
+                            value = "$last7Count",
+                            categoryKey = "learning",
+                            icon = CairnIcons.Calendar,
+                            modifier = Modifier.weight(1f)
+                        )
+                        CairnStatPill(
+                            label = "Mood Pulse",
+                            value = avgMoodLabel,
+                            categoryKey = "joy",
+                            icon = CairnIcons.Smile,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+
+                if (journalPane == "write") {
+                    if (draftRestoredBanner) {
+                        item(key = "journal-draft-banner") {
+                            CairnCard(
+                                color = style.categoryPalette("rest").soft,
+                                borderColor = style.categoryPalette("rest").border
+                            ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -418,7 +460,7 @@ fun ReflectScreen(
                                     Text(
                                         text = "Recovered unsaved draft from local storage.",
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = style.emberText,
+                                        color = style.categoryPalette("rest").ink,
                                         modifier = Modifier.weight(1f)
                                     )
                                     CairnSecondaryButton(
@@ -437,61 +479,69 @@ fun ReflectScreen(
                             }
                         }
                     }
-                }
 
-                item {
-                    SanctuarySectionCard(title = "DAILY MOOD CHECK-IN") {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            moods.forEach { (lvl, em, lbl) ->
-                                val isMoodSelected = mood == lvl
-                                Surface(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .heightIn(min = 58.dp)
-                                        .clip(RoundedCornerShape(style.controlCorner))
-                                        .clickable(role = Role.RadioButton) {
-                                            mood = lvl
-                                            viewModel.saveJournalEntry(
-                                                text = "Mood check-in: $lbl",
-                                                mood = lvl,
-                                                tags = listOf("#mood_checkin"),
-                                                entryType = JournalEntryType.QUICK_MOOD.id,
-                                                awardReward = false
+                    item(key = "journal-mood-checkin") {
+                        val moodPaletteKeys = remember {
+                            listOf("relationships", "rest", "systems", "health", "joy")
+                        }
+                        SanctuarySectionCard(
+                            title = "Daily Mood Check-In",
+                            subtitle = "Private on-device pulse · stays in Reflect",
+                            categoryKey = "joy",
+                            icon = CairnIcons.Smile
+                        ) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                moods.forEach { (lvl, em, lbl) ->
+                                    val isMoodSelected = mood == lvl
+                                    val mPal = style.categoryPalette(moodPaletteKeys.getOrElse(lvl) { "joy" })
+                                    Surface(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 60.dp)
+                                            .clip(RoundedCornerShape(style.controlCorner))
+                                            .clickable(role = Role.RadioButton) {
+                                                mood = lvl
+                                                viewModel.saveJournalEntry(
+                                                    text = "Mood check-in: $lbl",
+                                                    mood = lvl,
+                                                    tags = listOf("#mood_checkin"),
+                                                    entryType = JournalEntryType.QUICK_MOOD.id,
+                                                    awardReward = false
+                                                )
+                                            }
+                                            .semantics(mergeDescendants = true) {
+                                                role = Role.RadioButton
+                                                selected = isMoodSelected
+                                                contentDescription = "Mood $lbl"
+                                            },
+                                        shape = RoundedCornerShape(style.controlCorner),
+                                        color = if (isMoodSelected) mPal.soft else style.surfaceSunken,
+                                        border = BorderStroke(
+                                            if (isMoodSelected) 1.5.dp else 1.dp,
+                                            if (isMoodSelected) mPal.main else mPal.border.copy(alpha = 0.55f)
+                                        ),
+                                        tonalElevation = 0.dp
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(vertical = 8.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                                        ) {
+                                            Text(em, fontSize = 20.sp)
+                                            Text(
+                                                text = lbl,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = if (isMoodSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                                color = if (isMoodSelected) mPal.ink else style.text2,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
                                             )
                                         }
-                                        .semantics(mergeDescendants = true) {
-                                            role = Role.RadioButton
-                                            selected = isMoodSelected
-                                            contentDescription = "Mood $lbl"
-                                        },
-                                    shape = RoundedCornerShape(style.controlCorner),
-                                    color = if (isMoodSelected) style.emberSoft else style.surfaceSunken,
-                                    border = BorderStroke(
-                                        1.dp,
-                                        if (isMoodSelected) style.ember.copy(alpha = 0.6f) else style.line
-                                    ),
-                                    tonalElevation = 0.dp
-                                ) {
-                                    Column(
-                                        modifier = Modifier.padding(vertical = 8.dp),
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                                    ) {
-                                        Text(em, fontSize = 20.sp)
-                                        Text(
-                                            text = lbl,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = if (isMoodSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                            color = if (isMoodSelected) style.emberText else style.text2,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
                                     }
                                 }
                             }
                         }
                     }
-                }
 
                 item {
                     var selectedAffect by remember { mutableStateOf<AffectLabelOption?>(null) }
@@ -545,8 +595,11 @@ fun ReflectScreen(
                     }
 
                     SanctuarySectionCard(
-                        title = if (editingEntryId != null) "EDIT JOURNAL ENTRY" else "JOURNAL EDITOR",
-                        actionLabel = "Gather Today's Highlights",
+                        title = if (editingEntryId != null) "Edit Journal Entry" else "Journal Editor",
+                        subtitle = "Tag, link to practices, and capture calm insights",
+                        categoryKey = "rest",
+                        icon = CairnIcons.Edit3,
+                        actionLabel = "Gather Highlights",
                         onAction = {
                             val digest = viewModel.buildEveningReflectionDigest()
                             entryText = if (entryText.isBlank()) digest else "$entryText\n\n$digest"
@@ -554,7 +607,12 @@ fun ReflectScreen(
                             entryError = null
                         }
                     ) {
-                        Text("ENTRY TYPE", style = CairnSectionKicker, color = style.text2)
+                        Text(
+                            text = "Entry Format",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = style.text
+                        )
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -564,7 +622,11 @@ fun ReflectScreen(
                                     label = t.label,
                                     selected = entryTypeId == t.id,
                                     onClick = { entryTypeId = t.id },
-                                    isEmberHighlight = true
+                                    categoryKey = "rest",
+                                    modifier = Modifier.semantics {
+                                        role = Role.Tab
+                                        selected = entryTypeId == t.id
+                                    }
                                 )
                             }
                         }
@@ -576,9 +638,10 @@ fun ReflectScreen(
                             modifier = Modifier.fillMaxWidth()
                         )
                         Text(
-                            text = "NAME THE FEELING",
-                            style = CairnSectionKicker,
-                            color = style.emberText
+                            text = "Name the Feeling",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = style.categoryPalette("relationships").ink
                         )
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -588,12 +651,12 @@ fun ReflectScreen(
                                 CairnSelectChip(
                                     label = opt.label,
                                     selected = selectedAffect?.id == opt.id,
-                                        onClick = {
+                                    onClick = {
                                         selectedAffect = opt
                                         setBodyText(HabitAutomaticityAndCbtEngine.appendAffectLabelPrefix(entryText, opt))
                                         entryError = null
                                     },
-                                    isEmberHighlight = true
+                                    categoryKey = "relationships"
                                 )
                             }
                         }
@@ -669,11 +732,12 @@ fun ReflectScreen(
                             )
                         }
                         if (thoughtMatches.isNotEmpty()) {
-                            CairnSunkenBox(borderColor = style.ember.copy(alpha = 0.45f)) {
-                                Text(
-                                    text = "THOUGHT PATTERN CHECK",
-                                    style = CairnSectionKicker,
-                                    color = style.emberText
+                            val learningPal = style.categoryPalette("learning")
+                            CairnSunkenBox(borderColor = learningPal.border) {
+                                CairnSectionTitle(
+                                    title = "Thought Pattern Check",
+                                    categoryKey = "learning",
+                                    icon = CairnIcons.Brain
                                 )
                                 thoughtMatches.take(2).forEach { match ->
                                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -721,35 +785,80 @@ fun ReflectScreen(
                         )
 
                         if (linkCandidates.isNotEmpty() || selectedLinks.isNotEmpty()) {
-                            Text("LINK TO FIELDBOOK / BECOMING / SYSTEM / BOOK / GOAL", style = CairnSectionKicker, color = style.text2)
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            Surface(
+                                shape = RoundedCornerShape(style.controlCorner),
+                                color = style.surfaceSunken,
+                                border = BorderStroke(1.dp, style.line),
+                                tonalElevation = 0.dp,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .clip(RoundedCornerShape(style.controlCorner))
+                                    .clickable { showEntityLinkPicker = !showEntityLinkPicker }
                             ) {
-                                val displayedCandidates = (selectedLinks + linkCandidates)
-                                    .distinctBy { "${it.targetType}:${it.targetId}" }
-                                    .take(18)
-                                displayedCandidates.forEach { cand ->
-                                    val isLinked = selectedLinks.any { it.targetType == cand.targetType && it.targetId == cand.targetId }
-                                    CairnSelectChip(
-                                        label = cand.labelSnapshot,
-                                        selected = isLinked,
-                                        onClick = {
-                                            selectedLinks = if (isLinked) {
-                                                selectedLinks.filterNot { it.targetType == cand.targetType && it.targetId == cand.targetId }
-                                            } else {
-                                                selectedLinks + cand
-                                            }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = if (selectedLinks.isEmpty()) {
+                                            "Attach Link (Fieldbook, System, Book, Goal)"
+                                        } else {
+                                            "${selectedLinks.size} attached: ${selectedLinks.joinToString { it.labelSnapshot }}"
                                         },
-                                        isEmberHighlight = true
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = if (selectedLinks.isNotEmpty()) style.categoryPalette("learning").ink else style.text2,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f).padding(end = 8.dp)
                                     )
+                                    Icon(
+                                        imageVector = if (showEntityLinkPicker) CairnIcons.ChevronUp else CairnIcons.ChevronDown,
+                                        contentDescription = if (showEntityLinkPicker) "Hide link picker" else "Show link picker",
+                                        tint = style.text2,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
+                            if (showEntityLinkPicker) {
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    val displayedCandidates = (selectedLinks + linkCandidates)
+                                        .distinctBy { "${it.targetType}:${it.targetId}" }
+                                        .take(18)
+                                    displayedCandidates.forEach { cand ->
+                                        val isLinked = selectedLinks.any { it.targetType == cand.targetType && it.targetId == cand.targetId }
+                                        CairnSelectChip(
+                                            label = cand.labelSnapshot,
+                                            selected = isLinked,
+                                            onClick = {
+                                                selectedLinks = if (isLinked) {
+                                                    selectedLinks.filterNot { it.targetType == cand.targetType && it.targetId == cand.targetId }
+                                                } else {
+                                                    selectedLinks + cand
+                                                }
+                                            },
+                                            categoryKey = "learning"
+                                        )
+                                    }
                                 }
                             }
                         }
 
                         if (selectedLinks.any { it.targetType == "becoming" }) {
-                            CairnSunkenBox(borderColor = style.ember.copy(alpha = 0.4f)) {
-                                Text("PRIVATE BECOMING PROMPTS (STAYS PRIVATE IN REFLECT)", style = CairnSectionKicker, color = style.emberText)
+                            val restPal = style.categoryPalette("rest")
+                            CairnSunkenBox(borderColor = restPal.border) {
+                                CairnSectionTitle(
+                                    title = "Private Becoming Prompts",
+                                    subtitle = "Stays strictly private inside Reflect",
+                                    categoryKey = "rest",
+                                    icon = CairnIcons.Lock
+                                )
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     listOf(
                                         "Context & cue" to "Context & cue: ",
@@ -822,33 +931,34 @@ fun ReflectScreen(
                                             )
                                             editingEntryId = null
                                         } else {
-                                            viewModel.saveJournalEntry(
-                                                text = entryText,
-                                                mood = mood,
-                                                tags = tags,
-                                                title = titleInput,
-                                                entryType = entryTypeId,
-                                                links = selectedLinks,
-                                                awardReward = true
-                                            )
-                                        }
-                                        titleInput = ""
-                                        setBodyText("")
-                                        selectedLinks = emptyList()
-                                        selectedAffect = null
-                                        draftRestoredBanner = false
-                                        entryError = null
+                                        viewModel.saveJournalEntry(
+                                            text = entryText,
+                                            mood = mood,
+                                            tags = tags,
+                                            title = titleInput,
+                                            entryType = entryTypeId,
+                                            links = selectedLinks,
+                                            awardReward = true
+                                        )
                                     }
-                                },
-                                modifier = Modifier.weight(1.4f)
-                            ) {
-                                Text(if (editingEntryId != null) "Save Changes" else "Save Reflection (+20 XP, +2 coins)")
-                            }
+                                    titleInput = ""
+                                    setBodyText("")
+                                    selectedLinks = emptyList()
+                                    selectedAffect = null
+                                    draftRestoredBanner = false
+                                    entryError = null
+                                    journalPane = "entries"
+                                }
+                            },
+                            modifier = Modifier.weight(1.4f)
+                        ) {
+                            Text(if (editingEntryId != null) "Save Changes" else "Save Reflection (+20 XP, +2 coins)")
                         }
                     }
                 }
-
-                item {
+                }
+                } else {
+                item(key = "journal-entries-list") {
                     val filteredRecords = remember(journalRecords, searchQuery, selectedFolder, moodFilter) {
                         JournalHubEngine.filterJournalRecords(
                             journalRecords,
@@ -860,14 +970,18 @@ fun ReflectScreen(
                         )
                     }
 
-                    SanctuarySectionCard(title = "JOURNAL ENTRIES (${filteredRecords.size}/${journalRecords.size})") {
-                        OutlinedTextField(
-                            value = searchQuery,
-                            onValueChange = { searchQuery = it },
-                            label = { Text("Search reflections, tags, or links") },
-                            leadingIcon = { Icon(CairnIcons.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
+                    SanctuarySectionCard(
+                        title = "Journal Entries (${filteredRecords.size}/${journalRecords.size})",
+                        subtitle = "Search, filter, or revisit your private reflections",
+                        categoryKey = "rest",
+                        icon = CairnIcons.BookOpen,
+                        actionLabel = "+ Write",
+                        onAction = { journalPane = "write" }
+                    ) {
+                        CairnSearchField(
+                            query = searchQuery,
+                            onQueryChange = { searchQuery = it },
+                            placeholder = "Search reflections, tags, or links"
                         )
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -878,7 +992,7 @@ fun ReflectScreen(
                                     label = folder.label,
                                     selected = selectedFolder == folder,
                                     onClick = { selectedFolder = folder },
-                                    isEmberHighlight = true
+                                    categoryKey = "rest"
                                 )
                             }
                         }
@@ -886,12 +1000,13 @@ fun ReflectScreen(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
+                            val filterPals = listOf("relationships", "rest", "systems", "health", "joy")
                             moods.forEach { (lvl, em, lbl) ->
                                 CairnSelectChip(
                                     label = "$em $lbl",
                                     selected = moodFilter == lvl,
                                     onClick = { moodFilter = if (moodFilter == lvl) null else lvl },
-                                    isEmberHighlight = false
+                                    categoryKey = filterPals.getOrElse(lvl) { "joy" }
                                 )
                             }
                             if (searchQuery.isNotBlank() || moodFilter != null || selectedFolder != JournalFolder.RECENT) {
@@ -1055,6 +1170,7 @@ fun ReflectScreen(
                                                     tagInput = j.g.joinToString(", ")
                                                     selectedLinks = meta.links
                                                     entryError = null
+                                                    journalPane = "write"
                                                 },
                                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                                             ) { Text("Edit", style = MaterialTheme.typography.labelSmall) }
@@ -1091,12 +1207,18 @@ fun ReflectScreen(
                         }
                     }
                 }
+                }
             }
 
             "reviews" -> {
                 item {
                     val weeklyDue = remember(appState) { AnalyticsAndReviewEngine.isReviewDue(appState, "weekly") }
-                    SanctuarySectionCard(title = "WEEKLY & MONTHLY REVIEW") {
+                    SanctuarySectionCard(
+                        title = "Weekly & Monthly Review",
+                        subtitle = "Guided checkpoints for wins, friction, and focus",
+                        categoryKey = "systems",
+                        icon = CairnIcons.BarChart3
+                    ) {
                         Text(
                             weeklyDue.title,
                             style = MaterialTheme.typography.bodyMedium,
@@ -1130,12 +1252,13 @@ fun ReflectScreen(
                                 modifier = Modifier.weight(1f)
                             ) { Text("Monthly Audit", maxLines = 1, overflow = TextOverflow.Ellipsis) }
                         }
-                        HorizontalDivider(color = style.line)
+                        CairnEditorialDivider()
                         val clipboard = LocalClipboardManager.current
                         Text(
-                            "PAST REVIEWS (${appState.weeklyReviews.size})",
-                            style = CairnSectionKicker,
-                            color = style.text2
+                            "Past Reviews (${appState.weeklyReviews.size})",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = style.text
                         )
                         appState.weeklyReviews.take(6).forEach { rev ->
                             CairnSunkenBox {
@@ -1190,7 +1313,12 @@ fun ReflectScreen(
             "recall" -> {
                 val prompts = appState.activeRecallPrompts.orEmpty()
                 item {
-                    SanctuarySectionCard(title = "ACTIVE RECALL REFLECTION PROMPTS (${prompts.size})") {
+                    SanctuarySectionCard(
+                        title = "Active Recall Prompts (${prompts.size})",
+                        subtitle = "Reflective questions surfaced from your study notes",
+                        categoryKey = "learning",
+                        icon = CairnIcons.Brain
+                    ) {
                         if (prompts.isEmpty()) {
                             Text(
                                 "No active recall prompts loaded.",
@@ -1199,7 +1327,7 @@ fun ReflectScreen(
                             )
                         } else {
                             val current = prompts[recallIdx % prompts.size]
-                            CairnSunkenBox(borderColor = style.ember.copy(alpha = 0.4f)) {
+                            CairnSunkenBox(borderColor = style.categoryPalette("learning").border) {
                                 Text(
                                     text = current.question,
                                     style = MaterialTheme.typography.bodyMedium,
@@ -1231,19 +1359,24 @@ fun ReflectScreen(
 
             "kindness" -> {
                 item {
-                    SanctuarySectionCard(title = "KINDNESS & GOOD DEEDS") {
+                    SanctuarySectionCard(
+                        title = "Kindness & Good Deeds",
+                        subtitle = "Quiet generosity for others and gentle care for yourself",
+                        categoryKey = "relationships",
+                        icon = CairnIcons.Heart
+                    ) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             CairnSelectChip(
                                 label = "For Others",
                                 selected = deedTarget == "others",
                                 onClick = { deedTarget = "others" },
-                                isEmberHighlight = true
+                                categoryKey = "relationships"
                             )
                             CairnSelectChip(
                                 label = "For Self",
                                 selected = deedTarget == "self",
                                 onClick = { deedTarget = "self" },
-                                isEmberHighlight = true
+                                categoryKey = "joy"
                             )
                         }
                         OutlinedTextField(
@@ -1553,7 +1686,12 @@ private fun ReviewWizardDialog(
                             minLines = 2,
                             modifier = Modifier.fillMaxWidth()
                         )
-                        Text("FRICTION TAGS", style = CairnSectionKicker, color = style.text2)
+                        Text(
+                            text = "Friction Tags",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = style.text
+                        )
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)

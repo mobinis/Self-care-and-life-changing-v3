@@ -389,25 +389,25 @@ private fun HourSquareTile(
     }
 
     val tileBg = when {
-        isEmpty -> chapterSkyTint.copy(alpha = if (style.isDark) 0.24f else 0.42f)
+        primaryBlock == null || primaryPalette == null -> chapterSkyTint.copy(alpha = if (style.isDark) 0.24f else 0.42f)
         allDone -> style.surfaceSunken
-        else -> primaryPalette!!.soft
+        else -> primaryPalette.soft
     }
     val tileBorder = when {
         hasActiveTimer -> style.ember
         isCurrentHour -> style.ember
-        isEmpty -> style.line
+        primaryBlock == null || primaryPalette == null -> style.line
         allDone -> style.ok.copy(alpha = 0.45f)
-        else -> primaryPalette!!.border
+        else -> primaryPalette.border
     }
     val borderWidth = if (isCurrentHour || hasActiveTimer) 2.dp else 1.dp
 
     val tileShape = RoundedCornerShape(14.dp)
     val labelText = formatCompactHourLabel(hour)
     val a11ySummary = when {
-        isEmpty -> "$labelText, open hour. Tap to schedule a block."
-        blocksInHour.size == 1 -> "$labelText, ${primaryBlock!!.title}, ${primaryBlock.estimatedDurationMinutes} minutes${if (allDone) ", completed" else ""}${if (isCurrentHour) ", current hour" else ""}."
-        else -> "$labelText, ${blocksInHour.size} blocks starting with ${primaryBlock!!.title}${if (isCurrentHour) ", current hour" else ""}."
+        primaryBlock == null -> "$labelText, open hour. Tap to schedule a block."
+        blocksInHour.size == 1 -> "$labelText, ${primaryBlock.title}, ${primaryBlock.estimatedDurationMinutes} minutes${if (allDone) ", completed" else ""}${if (isCurrentHour) ", current hour" else ""}."
+        else -> "$labelText, ${blocksInHour.size} blocks starting with ${primaryBlock.title}${if (isCurrentHour) ", current hour" else ""}."
     }
 
     Surface(
@@ -444,9 +444,9 @@ private fun HourSquareTile(
                     fontWeight = if (isCurrentHour || !isEmpty) FontWeight.SemiBold else FontWeight.Medium,
                     color = when {
                         isCurrentHour -> style.emberText
-                        isEmpty -> style.text2
+                        primaryBlock == null || primaryPalette == null -> style.text2
                         allDone -> style.text2
-                        else -> primaryPalette!!.ink
+                        else -> primaryPalette.ink
                     },
                     maxLines = 1
                 )
@@ -467,7 +467,7 @@ private fun HourSquareTile(
                             )
                         }
                     }
-                    !isEmpty -> {
+                    primaryBlock != null && primaryPalette != null -> {
                         Box(
                             modifier = Modifier
                                 .size(20.dp)
@@ -477,15 +477,15 @@ private fun HourSquareTile(
                                 )
                                 .border(
                                     0.5.dp,
-                                    if (allDone) style.ok else primaryPalette!!.border,
+                                    if (allDone) style.ok else primaryPalette.border,
                                     RoundedCornerShape(6.dp)
                                 ),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = if (allDone) CairnIcons.Check else categoryIconVector(primaryBlock!!.category),
+                                imageVector = if (allDone) CairnIcons.Check else categoryIconVector(primaryBlock.category),
                                 contentDescription = null,
-                                tint = if (allDone) style.onEmber else primaryPalette!!.main,
+                                tint = if (allDone) style.onEmber else primaryPalette.main,
                                 modifier = Modifier.size(12.dp)
                             )
                         }
@@ -502,13 +502,13 @@ private fun HourSquareTile(
             }
 
             // Middle: readable task title for occupied squares, serene open cue for empty
-            if (primaryBlock != null) {
+            if (primaryBlock != null && primaryPalette != null) {
                 Text(
                     text = primaryBlock.title,
                     fontSize = 11.sp,
                     lineHeight = 13.sp,
                     fontWeight = FontWeight.Medium,
-                    color = if (allDone) style.text2 else primaryPalette!!.ink,
+                    color = if (allDone) style.text2 else primaryPalette.ink,
                     textDecoration = if (allDone) TextDecoration.LineThrough else TextDecoration.None,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -519,7 +519,7 @@ private fun HourSquareTile(
             }
 
             // Bottom: duration + hard alarm cue + multi-block color dots
-            if (primaryBlock != null) {
+            if (primaryBlock != null && primaryPalette != null) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -533,7 +533,7 @@ private fun HourSquareTile(
                             Icon(
                                 imageVector = CairnIcons.Bell,
                                 contentDescription = "Hard alarm enabled",
-                                tint = if (allDone) style.text2 else primaryPalette!!.main,
+                                tint = if (allDone) style.text2 else primaryPalette.main,
                                 modifier = Modifier.size(10.dp)
                             )
                         }
@@ -545,7 +545,7 @@ private fun HourSquareTile(
                             },
                             fontSize = 10.sp,
                             fontFamily = CairnMonoFamily,
-                            color = if (allDone) style.text2 else primaryPalette!!.ink.copy(alpha = 0.85f),
+                            color = if (allDone) style.text2 else primaryPalette.ink.copy(alpha = 0.85f),
                             maxLines = 1
                         )
                     }

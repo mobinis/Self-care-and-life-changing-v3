@@ -69,12 +69,12 @@ import com.selfcarehero.nativeapp.domain.TimelineGap
 import com.selfcarehero.nativeapp.ui.components.CairnIcons
 import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
 import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
+import com.selfcarehero.nativeapp.ui.components.CairnSectionTitle
 import com.selfcarehero.nativeapp.ui.components.CairnSegmentBar
 import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
 import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
 import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
-import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import com.selfcarehero.nativeapp.ui.theme.parseHexColorOrNull
 import kotlinx.coroutines.delay
@@ -197,7 +197,10 @@ fun EnergyWaveHorizonTimeline(
     val topFlexibleItem = projection.timeline.unscheduledBlocks.firstOrNull()
 
     SanctuarySectionCard(
-        title = "DAY HORIZON · ${DateTimeUtils.getDayLabel(projection.selectedDate).uppercase()}",
+        title = "Day Horizon · ${DateTimeUtils.getDayLabel(projection.selectedDate)}",
+        subtitle = "Morning-to-evening energy wave and open focus slots",
+        categoryKey = "deep-work",
+        icon = CairnIcons.Compass,
         actionLabel = "+ Add Block",
         onAction = onOpenCreateNew
     ) {
@@ -442,8 +445,9 @@ fun EnergyWaveHorizonTimeline(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "OPEN WINDOWS ON ${DateTimeUtils.getDayLabel(projection.selectedDate).uppercase()}",
-                            style = CairnSectionKicker,
+                            text = "Open Windows · ${DateTimeUtils.getDayLabel(projection.selectedDate)}",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
                             color = style.emberText
                         )
                         nextRecommendedSlot?.let { slot ->
@@ -599,8 +603,9 @@ fun EnergyWaveHorizonTimeline(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "${periodGroup.label.uppercase()} · ${periodGroup.entries.size} (${formatMinsShort(periodMins)})",
-                                    style = CairnSectionKicker,
+                                    text = "${periodGroup.label} · ${periodGroup.entries.size} (${formatMinsShort(periodMins)})",
+                                    style = MaterialTheme.typography.titleSmall.copy(fontFamily = style.displayFontFamily),
+                                    fontWeight = FontWeight.SemiBold,
                                     color = style.emberText,
                                     modifier = Modifier.semantics { heading() }
                                 )
@@ -1096,7 +1101,10 @@ fun RadialDialFocusArcSection(
     }
 
     SanctuarySectionCard(
-        title = "24H RADIAL DIAL & FOCUS ARC",
+        title = "24h Radial Dial & Focus Arc",
+        subtitle = "Circadian block dial and focus session timer",
+        categoryKey = "systems",
+        icon = CairnIcons.Clock,
         actionLabel = "+ Add Block",
         onAction = onOpenCreateNew
     ) {
@@ -1233,11 +1241,10 @@ fun RadialDialFocusArcSection(
 
         HorizontalDivider(thickness = 1.dp, color = style.line)
 
-        Text(
-            text = "DIAL ARCS & ACCESSIBLE SCHEDULE LIST (${projection.dialSlices.size})",
-            style = CairnSectionKicker,
-            color = style.text2,
-            modifier = Modifier.semantics { heading() }
+        CairnSectionTitle(
+            title = "Dial Arcs & Schedule (${projection.dialSlices.size})",
+            categoryKey = "systems",
+            icon = CairnIcons.Clock
         )
 
         if (projection.dialSlices.isEmpty()) {

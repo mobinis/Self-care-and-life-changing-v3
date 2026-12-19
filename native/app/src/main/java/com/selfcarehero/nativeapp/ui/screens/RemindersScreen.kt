@@ -68,15 +68,21 @@ import com.selfcarehero.nativeapp.domain.MultiDayAlarm
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
 import com.selfcarehero.nativeapp.ui.openFieldbook
 import com.selfcarehero.nativeapp.ui.components.CairnCard
+import com.selfcarehero.nativeapp.ui.components.CairnDomainTabItem
+import com.selfcarehero.nativeapp.ui.components.CairnDomainTabStrip
 import com.selfcarehero.nativeapp.ui.components.CairnIcons
 import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
 import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
+import com.selfcarehero.nativeapp.ui.components.CairnSectionTitle
 import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
+import com.selfcarehero.nativeapp.ui.components.CairnStatPill
+import com.selfcarehero.nativeapp.ui.components.CairnSubTabBar
 import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
 import com.selfcarehero.nativeapp.ui.components.CairnSwitch
 import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
+import com.selfcarehero.nativeapp.ui.components.CategoryIconTile
+import com.selfcarehero.nativeapp.ui.components.CategoryTileSize
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
-import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import kotlinx.coroutines.launch
 
@@ -116,37 +122,32 @@ fun RemindersScreen(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(style.listSpacing)
     ) {
-        // 1. Adaptive Reminders Header Card (matching Screenshot_20261209-061645_Chrome.png) + Tab Switcher
+        // 1. Adaptive Reminders Header Card + Color-Coded Tab Switcher
         item {
-            CairnCard {
+            val joyPal = style.categoryPalette("joy")
+            CairnCard(borderColor = joyPal.border) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(style.controlCorner),
-                        color = style.primary.copy(alpha = 0.14f),
-                        border = BorderStroke(1.dp, style.primary.copy(alpha = 0.45f)),
-                        tonalElevation = 0.dp,
-                        modifier = Modifier.size(44.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(CairnIcons.Bell, contentDescription = null, tint = style.primary, modifier = Modifier.size(20.dp))
-                        }
+                    CategoryIconTile(category = "joy", size = CategoryTileSize.MD) { tint ->
+                        Icon(CairnIcons.Bell, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
                     }
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(
                                 "Adaptive Reminders",
-                                style = MaterialTheme.typography.titleMedium,
+                                style = MaterialTheme.typography.titleMedium.copy(fontFamily = style.displayFontFamily),
                                 fontWeight = FontWeight.SemiBold,
                                 color = style.text,
                                 modifier = Modifier.semantics { heading() }
                             )
                             CairnTagBadge(
                                 text = "${activeReminders.size}",
-                                isEmber = true
+                                tint = joyPal.ink,
+                                background = joyPal.soft,
+                                border = joyPal.border
                             )
                         }
                         Text(
@@ -180,10 +181,11 @@ fun RemindersScreen(
                                 )
                             }
                         }
+                        val healthPal = style.categoryPalette("health")
                         Surface(
                             shape = RoundedCornerShape(style.controlCorner),
-                            color = if (subTab == "health") style.primary else style.surfaceSunken,
-                            border = BorderStroke(1.dp, if (subTab == "health") style.primary else style.line),
+                            color = if (subTab == "health") healthPal.soft else style.surfaceSunken,
+                            border = BorderStroke(1.dp, if (subTab == "health") healthPal.main else style.line),
                             tonalElevation = 0.dp
                         ) {
                             IconButton(
@@ -193,7 +195,7 @@ fun RemindersScreen(
                                 Icon(
                                     CairnIcons.SlidersHorizontal,
                                     contentDescription = "Reminder Delivery Settings",
-                                    tint = if (subTab == "health") style.onPrimary else style.text2,
+                                    tint = if (subTab == "health") healthPal.main else style.text2,
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
@@ -201,32 +203,54 @@ fun RemindersScreen(
                     }
                 }
 
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                val reminderTabs = remember(
+                    alarmHealth.passedChecksCount,
+                    alarmHealth.totalChecksCount,
+                    appState.multiDayAlarms,
+                    appState.rm.size,
+                    activeReminders.size,
+                    appState.futureHorizonPlans
                 ) {
                     listOf(
-                        "health" to "Health Check (${alarmHealth.passedChecksCount}/${alarmHealth.totalChecksCount})",
-                        "multiday" to "Alarms (${appState.multiDayAlarms.orEmpty().size + appState.rm.size})",
-                        "feed" to "Adaptive (${activeReminders.size})",
-                        "horizon" to "Future Plans (${appState.futureHorizonPlans.orEmpty().size})"
-                    ).forEach { (id, label) ->
-                        val active = subTab == id
-                        CairnSelectChip(
-                            label = label,
-                            selected = active,
-                            onClick = { viewModel.selectRemindersSubTab(id) },
-                            isEmberHighlight = true,
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .semantics {
-                                    role = Role.Tab
-                                    selected = active
-                                }
-                        )
-                    }
+                        CairnDomainTabItem("feed", "Adaptive", "joy", CairnIcons.Sparkles, activeReminders.size),
+                        CairnDomainTabItem("multiday", "Alarms", "deep-work", CairnIcons.Bell, appState.multiDayAlarms.orEmpty().size + appState.rm.size),
+                        CairnDomainTabItem("health", "Health Check", "health", CairnIcons.Shield),
+                        CairnDomainTabItem("horizon", "Future Plans", "systems", CairnIcons.Calendar, appState.futureHorizonPlans.orEmpty().size)
+                    )
                 }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    val activeAlertCount = alarmsInRoom.count { it.enabled } + appState.rm.count { it.active != false }
+                    CairnStatPill(
+                        label = "Active Alerts",
+                        value = "$activeAlertCount",
+                        categoryKey = "deep-work",
+                        icon = CairnIcons.Bell,
+                        modifier = Modifier.weight(1f)
+                    )
+                    CairnStatPill(
+                        label = "Health Checks",
+                        value = "${alarmHealth.passedChecksCount}/${alarmHealth.totalChecksCount}",
+                        categoryKey = "health",
+                        icon = CairnIcons.ShieldCheck,
+                        modifier = Modifier.weight(1f)
+                    )
+                    CairnStatPill(
+                        label = "Quiet Window",
+                        value = "${settings.quietHoursStart}–${settings.quietHoursEnd}",
+                        categoryKey = "rest",
+                        icon = CairnIcons.Moon,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                CairnDomainTabStrip(
+                    items = reminderTabs,
+                    selectedValue = subTab,
+                    onSelect = { viewModel.selectRemindersSubTab(it) }
+                )
             }
         }
 
@@ -247,7 +271,12 @@ fun RemindersScreen(
                 }
 
                 item {
-                    SanctuarySectionCard(title = "GLOBAL DELIVERY & QUIET HOURS") {
+                    SanctuarySectionCard(
+                        title = "Global Delivery & Quiet Hours",
+                        subtitle = "Choose calm notifications or full-screen wake alarms",
+                        categoryKey = "systems",
+                        icon = CairnIcons.Shield
+                    ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -281,7 +310,11 @@ fun RemindersScreen(
                                     label = label,
                                     selected = defaultMode == m,
                                     onClick = { defaultMode = m },
-                                    isEmberHighlight = true
+                                    isEmberHighlight = true,
+                                    modifier = Modifier.semantics {
+                                        role = Role.Tab
+                                        selected = defaultMode == m
+                                    }
                                 )
                             }
                         }
@@ -311,12 +344,26 @@ fun RemindersScreen(
 
             "multiday" -> {
                 item {
+                    var alarmSubFilter by rememberSaveable { mutableStateOf("all") } // all | recurring | quick
+                    val multiList = appState.multiDayAlarms.orEmpty()
                     SanctuarySectionCard(
-                        title = "MULTI-DAY & RECURRING ALARMS",
+                        title = "Alarms & Quick Alerts",
+                        subtitle = "Multi-day schedules and quick chime/lockscreen cues",
+                        categoryKey = "deep-work",
+                        icon = CairnIcons.Bell,
                         actionLabel = "+ New Alarm",
                         onAction = { editingAlarm = null; showCreateAlarm = true }
                     ) {
-                        val multiList = appState.multiDayAlarms.orEmpty()
+                        CairnSubTabBar(
+                            items = listOf(
+                                CairnDomainTabItem("all", "All", "deep-work", badgeCount = multiList.size + appState.rm.size),
+                                CairnDomainTabItem("recurring", "Recurring", "systems", badgeCount = multiList.size),
+                                CairnDomainTabItem("quick", "Quick Alerts", "joy", badgeCount = appState.rm.size)
+                            ),
+                            selectedValue = alarmSubFilter,
+                            onSelect = { alarmSubFilter = it }
+                        )
+                        if (alarmSubFilter == "all" || alarmSubFilter == "recurring") {
                         if (multiList.isEmpty()) {
                             Text(
                                 "No custom Multi-Day alarms yet. Create weekday, interval, or multi-time schedules with custom audio.",
@@ -327,7 +374,9 @@ fun RemindersScreen(
                         multiList.forEach { al ->
                             val entityKey = "mda:${al.id}"
                             val roomEnabled = alarmsInRoom.firstOrNull { it.id == entityKey }?.enabled ?: al.enabled
-                            CairnSunkenBox {
+                            CairnSunkenBox(
+                                borderColor = if (al.deliveryMode == "hard") style.categoryPalette("relationships").border else style.line
+                            ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -393,6 +442,8 @@ fun RemindersScreen(
                             }
                         }
 
+                        }
+                        if (alarmSubFilter == "all" || alarmSubFilter == "quick") {
                         HorizontalDivider(color = style.line)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -400,9 +451,10 @@ fun RemindersScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                "QUICK / MED / PRAYER ALERTS (${appState.rm.size})",
-                                style = CairnSectionKicker,
-                                color = style.text2
+                                "Quick / Med / Prayer Alerts (${appState.rm.size})",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = style.text
                             )
                             CairnSecondaryButton(
                                 onClick = { showCreateQuickAlert = true },
@@ -414,7 +466,9 @@ fun RemindersScreen(
                         appState.rm.forEach { rm ->
                             val isActive = rm.active != false
                             val isHardAlert = rm.deliveryMode == "hard" || rm.deliveryMode == "intrusive"
-                            CairnSunkenBox {
+                            CairnSunkenBox(
+                                borderColor = if (isHardAlert) style.categoryPalette("relationships").border else style.line
+                            ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -511,10 +565,16 @@ fun RemindersScreen(
                     }
                 }
             }
+            }
 
             "feed" -> {
                 item {
-                    SanctuarySectionCard(title = "ADAPTIVE SMART REMINDERS") {
+                    SanctuarySectionCard(
+                        title = "Adaptive Smart Reminders",
+                        subtitle = "On-device cues tuned to your routines and quiet hours",
+                        categoryKey = "joy",
+                        icon = CairnIcons.Sparkles
+                    ) {
                         if (activeReminders.isEmpty()) {
                             Text(
                                 "All adaptive reminders cleared or inside Quiet Hours.",
@@ -584,7 +644,12 @@ fun RemindersScreen(
                     }
                 }
                 item {
-                    SanctuarySectionCard(title = "QUIET HOURS & ENABLED REMINDER CHANNELS") {
+                    SanctuarySectionCard(
+                        title = "Quiet Hours & Channels",
+                        subtitle = "Silence non-essential nudges while you rest",
+                        categoryKey = "rest",
+                        icon = CairnIcons.Moon
+                    ) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             QuietHourDropdownField(
                                 label = "Quiet Start",
@@ -607,23 +672,26 @@ fun RemindersScreen(
                                 modifier = Modifier.fillMaxWidth()
                             ) { Text("Save Quiet Hours") }
                         }
-                        Text(
-                            "ENABLED REMINDER CHANNELS",
-                            style = CairnSectionKicker,
-                            color = style.text2
+                        CairnSectionTitle(
+                            title = "Enabled Reminder Channels",
+                            categoryKey = "systems",
+                            icon = CairnIcons.SlidersHorizontal
                         )
                         val ch = settings.channels
                         val channelRows = listOf(
-                            Triple(CairnIcons.Sun to "Routines & Habit Anchors", ch.routines) { v: Boolean -> ch.copy(routines = v) },
-                            Triple(CairnIcons.Target to "Targets & Milestone Deadlines", ch.targets) { v: Boolean -> ch.copy(targets = v) },
-                            Triple(CairnIcons.HeartHandshake to "Relationship Circle Cadences", ch.relationships) { v: Boolean -> ch.copy(relationships = v) },
-                            Triple(CairnIcons.Moon to "Digital Wind-Down Curfew", ch.screenCurfew) { v: Boolean -> ch.copy(screenCurfew = v) },
-                            Triple(CairnIcons.Clock to "Caffeine Cutoff Reminder", ch.caffeineCutoff) { v: Boolean -> ch.copy(caffeineCutoff = v) },
-                            Triple(CairnIcons.BookOpen to "Roadmap Learning Sessions", ch.learning) { v: Boolean -> ch.copy(learning = v) }
+                            Triple("systems", CairnIcons.Sun to "Routines & Habit Anchors", ch.routines to { v: Boolean -> ch.copy(routines = v) }),
+                            Triple("deep-work", CairnIcons.Target to "Targets & Milestone Deadlines", ch.targets to { v: Boolean -> ch.copy(targets = v) }),
+                            Triple("relationships", CairnIcons.HeartHandshake to "Relationship Circle Cadences", ch.relationships to { v: Boolean -> ch.copy(relationships = v) }),
+                            Triple("rest", CairnIcons.Moon to "Digital Wind-Down Curfew", ch.screenCurfew to { v: Boolean -> ch.copy(screenCurfew = v) }),
+                            Triple("health", CairnIcons.Clock to "Caffeine Cutoff Reminder", ch.caffeineCutoff to { v: Boolean -> ch.copy(caffeineCutoff = v) }),
+                            Triple("learning", CairnIcons.BookOpen to "Roadmap Learning Sessions", ch.learning to { v: Boolean -> ch.copy(learning = v) })
                         )
-                        channelRows.forEach { (meta, enabled, copyFn) ->
+                        channelRows.forEach { (catKey, meta, statePair) ->
                             val (chIcon, title) = meta
+                            val (enabled, copyFn) = statePair
+                            val chPal = style.categoryPalette(catKey)
                             CairnSunkenBox(
+                                borderColor = if (enabled) chPal.border else style.line,
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -640,7 +708,9 @@ fun RemindersScreen(
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Icon(chIcon, contentDescription = null, tint = style.emberText, modifier = Modifier.size(16.dp))
+                                        CategoryIconTile(category = catKey, size = CategoryTileSize.SM) { tint ->
+                                            Icon(chIcon, contentDescription = null, tint = tint, modifier = Modifier.size(14.dp))
+                                        }
                                         Text(
                                             text = title,
                                             style = MaterialTheme.typography.bodySmall,
@@ -652,8 +722,8 @@ fun RemindersScreen(
                                         checked = enabled,
                                         onCheckedChange = { checked -> viewModel.updateAdaptiveChannels(copyFn(checked)) },
                                         colors = CheckboxDefaults.colors(
-                                            checkedColor = style.primary,
-                                            checkmarkColor = style.onPrimary,
+                                            checkedColor = chPal.main,
+                                            checkmarkColor = style.onEmber,
                                             uncheckedColor = style.text2
                                         )
                                     )
@@ -675,7 +745,12 @@ fun RemindersScreen(
                 }
                 if (frictionLogs.isNotEmpty() || appState.frictionLogs.orEmpty().isNotEmpty()) {
                     item {
-                        SanctuarySectionCard(title = "RECENT FRICTION LOGS") {
+                        SanctuarySectionCard(
+                            title = "Recent Friction Logs",
+                            subtitle = "Gentle notes on what got in the way",
+                            categoryKey = "relationships",
+                            icon = CairnIcons.Activity
+                        ) {
                             appState.frictionLogs.orEmpty().take(10).forEach { f ->
                                 Text(
                                     "• ${f.taskTitle ?: f.taskId}: ${f.reason}${f.note?.let { " — $it" } ?: ""}",
@@ -691,7 +766,10 @@ fun RemindersScreen(
             "horizon" -> {
                 item {
                     SanctuarySectionCard(
-                        title = "FUTURE HORIZON PLANNING & ADVANCE OFFSETS",
+                        title = "Future Horizon Plans",
+                        subtitle = "Long-range milestones with staged advance offsets",
+                        categoryKey = "systems",
+                        icon = CairnIcons.Calendar,
                         actionLabel = "+ Horizon Plan",
                         onAction = { showCreateHorizon = true }
                     ) {
@@ -1107,7 +1185,12 @@ private fun MultiDayAlarmDialog(
                 OutlinedTextField(value = timesText, onValueChange = { timesText = it }, label = { Text("Times HH:mm (comma-separated)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = intervalStr, onValueChange = { intervalStr = it.filter(Char::isDigit) }, label = { Text("Repeat Interval (days)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
 
-                Text("WEEKDAYS", style = CairnSectionKicker, color = style.text2)
+                Text(
+                    text = "Weekdays",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = style.text
+                )
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -1117,7 +1200,7 @@ private fun MultiDayAlarmDialog(
                             label = name,
                             selected = idx in selectedDays,
                             onClick = { selectedDays = if (idx in selectedDays) selectedDays - idx else selectedDays + idx },
-                            isEmberHighlight = true
+                            categoryKey = "deep-work"
                         )
                     }
                 }
@@ -1126,8 +1209,8 @@ private fun MultiDayAlarmDialog(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    CairnSelectChip(label = "Normal", selected = deliveryMode == "normal", onClick = { deliveryMode = "normal" }, isEmberHighlight = true)
-                    CairnSelectChip(label = "Hard Lockscreen", selected = deliveryMode == "hard", onClick = { deliveryMode = "hard" }, isEmberHighlight = true)
+                    CairnSelectChip(label = "Normal", selected = deliveryMode == "normal", onClick = { deliveryMode = "normal" }, categoryKey = "systems")
+                    CairnSelectChip(label = "Hard Lockscreen", selected = deliveryMode == "hard", onClick = { deliveryMode = "hard" }, categoryKey = "relationships")
                 }
 
                 FlowRow(
@@ -1135,11 +1218,16 @@ private fun MultiDayAlarmDialog(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     listOf("none", "subtle", "pulse", "sos", "continuous").forEach { vib ->
-                        CairnSelectChip(label = "Vib: $vib", selected = vibration == vib, onClick = { vibration = vib }, isEmberHighlight = true)
+                        CairnSelectChip(label = "Vib: $vib", selected = vibration == vib, onClick = { vibration = vib }, categoryKey = "joy")
                     }
                 }
 
-                Text("SELECT SOUND", style = CairnSectionKicker, color = style.text2)
+                Text(
+                    text = "Select Sound",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = style.text
+                )
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)

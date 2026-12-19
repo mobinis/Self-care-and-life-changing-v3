@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -55,12 +56,17 @@ import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.SelfCarePsychologyEngine
 import com.selfcarehero.nativeapp.domain.ToolkitTab
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
+import com.selfcarehero.nativeapp.ui.components.CairnCard
+import com.selfcarehero.nativeapp.ui.components.CairnDomainTabItem
+import com.selfcarehero.nativeapp.ui.components.CairnDomainTabStrip
 import com.selfcarehero.nativeapp.ui.components.CairnIcons
 import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
 import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
+import com.selfcarehero.nativeapp.ui.components.CairnSectionTitle
 import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
 import com.selfcarehero.nativeapp.ui.components.CairnSlider
-import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
+import com.selfcarehero.nativeapp.ui.components.CairnStatPill
+import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
 import com.selfcarehero.nativeapp.ui.components.PinLockGateScreen
 import com.selfcarehero.nativeapp.ui.dismissPostUrgeBecomingPrompt
 import com.selfcarehero.nativeapp.ui.openLifeToolkit
@@ -68,7 +74,6 @@ import com.selfcarehero.nativeapp.ui.openThoughtReframe
 import com.selfcarehero.nativeapp.ui.openWarmConnectionSheet
 import com.selfcarehero.nativeapp.ui.recordBecomingPracticeAction
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
-import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import kotlinx.coroutines.delay
 import kotlin.math.PI
@@ -110,6 +115,7 @@ fun UrgeSurfingScreen(
         return
     }
 
+    var activeSection by rememberSaveable { mutableStateOf("wave") } // wave | log | history
     var secondsLeft by rememberSaveable { mutableIntStateOf(600) }
     var running by rememberSaveable { mutableStateOf(false) }
     var wavePhase by remember { mutableFloatStateOf(0f) }
@@ -155,6 +161,10 @@ fun UrgeSurfingScreen(
     val somaticOptions = listOf("Facial Heat / Flush", "Restless Limbs", "Clenched Jaw", "Chest Tightness", "Shallow Breath", "Stomach Knot", "Racing Thoughts")
     val contextOptions = listOf("Late Evening", "Boredom / Aimless", "Screen Trigger", "Fatigue", "Work Stress", "Social Friction")
 
+    val restPal = style.categoryPalette("rest")
+    val healthPal = style.categoryPalette("health")
+    val rosePal = style.categoryPalette("relationships")
+
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
@@ -162,319 +172,360 @@ fun UrgeSurfingScreen(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(style.listSpacing)
     ) {
-        // 1. Live Sine Wave + 10:00 Timer
-        item {
-            val waveColor = style.ember
-            SanctuarySectionCard(
-                title = "CLINICAL URGE SURFING PROTOCOL",
-                actionLabel = "Breath Pacer",
-                onAction = onOpenBreathPacer
-            ) {
-                CairnSunkenBox(contentPadding = PaddingValues(0.dp)) {
-                    Canvas(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(92.dp)
-                            .padding(horizontal = 12.dp, vertical = 8.dp)
-                            .semantics {
-                                contentDescription = "Live urge wave visualizer, %d minutes %02d seconds left".format(java.util.Locale.US, secondsLeft / 60, secondsLeft % 60)
-                            }
-                    ) {
-                        val progress = (600 - secondsLeft) / 600f
-                        val amp = (size.height * 0.25f) * (1f + sin(progress * PI.toFloat()))
-                        wavePath.reset()
-                        val midY = size.height / 2f
-                        var x = 0f
-                        while (x <= size.width) {
-                            val y = midY + sin(x * 0.025f + wavePhase) * amp * cos(wavePhase * 0.35f)
-                            if (x == 0f) wavePath.moveTo(x, y) else wavePath.lineTo(x, y)
-                            x += 4f
-                        }
-                        drawPath(
-                            path = wavePath,
-                            color = waveColor,
-                            style = Stroke(width = 5f, cap = StrokeCap.Round)
+        // Hero Header + 3 Color-Coded Tabs
+        item(key = "urge_hero_nav") {
+            CairnCard(borderColor = restPal.border) {
+                CairnSectionTitle(
+                    title = "Mindfulness & Urge Surfing",
+                    subtitle = "Notice urges like passing ocean waves — zero shame, calm presence.",
+                    categoryKey = "rest",
+                    icon = CairnIcons.Waves,
+                    trailingActionLabel = "Breath Pacer",
+                    onTrailingAction = onOpenBreathPacer
+                )
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CairnStatPill(
+                        label = "Waves Logged",
+                        value = "${urgeAnalytics.totalUrges}",
+                        categoryKey = "rest",
+                        icon = CairnIcons.Waves,
+                        modifier = Modifier.weight(1f)
+                    )
+                    CairnStatPill(
+                        label = "Success Rate",
+                        value = "${urgeAnalytics.successRate}%",
+                        categoryKey = "health",
+                        icon = CairnIcons.Sparkles,
+                        modifier = Modifier.weight(1f)
+                    )
+                    CairnStatPill(
+                        label = "Avg Relief",
+                        value = "-${urgeAnalytics.avgIntensityDrop}",
+                        categoryKey = "joy",
+                        icon = CairnIcons.Wind,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                CairnDomainTabStrip(
+                    items = listOf(
+                        CairnDomainTabItem(
+                            value = "wave",
+                            label = "Wave & Breathe",
+                            categoryKey = "rest",
+                            icon = CairnIcons.Waves
+                        ),
+                        CairnDomainTabItem(
+                            value = "log",
+                            label = "Mindful Log",
+                            categoryKey = "relationships",
+                            icon = CairnIcons.Heart
+                        ),
+                        CairnDomainTabItem(
+                            value = "history",
+                            label = "Anti-Goals & Stats",
+                            categoryKey = "health",
+                            icon = CairnIcons.ShieldCheck,
+                            badgeCount = appState.antiGoals.size.takeIf { it > 0 }
                         )
-                    }
-                }
-                Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = "%d:%02d".format(java.util.Locale.US, secondsLeft / 60, secondsLeft % 60),
-                        style = MaterialTheme.typography.displaySmall,
-                        fontFamily = CairnMonoFamily,
-                        fontWeight = FontWeight.SemiBold,
-                        color = style.emberText
-                    )
-                    Text(
-                        "Tap Breath Pacer for Cyclic Sigh (2-1-6), Resonance (5-5), or Box (4-4-4-4)",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = style.text2
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        CairnPrimaryButton(
-                            onClick = { running = !running }
-                        ) {
-                            Icon(
-                                if (running) CairnIcons.Pause else CairnIcons.Play,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(if (running) "Pause Wave" else "Ride The Wave")
-                        }
-                        CairnSecondaryButton(
-                            onClick = { running = false; secondsLeft = 600 }
-                        ) {
-                            Icon(
-                                CairnIcons.RefreshCw,
-                                contentDescription = "Reset Timer",
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            Text("Reset")
-                        }
-                    }
-                }
+                    ),
+                    selectedValue = activeSection,
+                    onSelect = { activeSection = it }
+                )
             }
         }
 
-        // 2. Urge Logger
-        item {
-            SanctuarySectionCard(title = "URGE WAVE LOGGER") {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Column(modifier = Modifier.weight(1f)) {
+        if (activeSection == "wave") {
+            // 1. Live Sine Wave + 10:00 Timer + 1-Tap Regulation Strip
+            item(key = "urge_wave_timer") {
+                val waveColor = restPal.main
+                SanctuarySectionCard(
+                    title = "Mindful Wave Timer",
+                    subtitle = "Most cravings crest and soften within 10 minutes of calm observation.",
+                    categoryKey = "rest",
+                    icon = CairnIcons.Wind,
+                    actionLabel = "Breath Pacer",
+                    onAction = onOpenBreathPacer
+                ) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(style.smallCorner + 2.dp),
+                        color = restPal.soft.copy(alpha = 0.65f),
+                        border = BorderStroke(1.dp, restPal.border),
+                        tonalElevation = 0.dp
+                    ) {
+                        Canvas(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(96.dp)
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                                .semantics {
+                                    contentDescription = "Live urge wave visualizer, %d minutes %02d seconds left".format(java.util.Locale.US, secondsLeft / 60, secondsLeft % 60)
+                                }
+                        ) {
+                            val progress = (600 - secondsLeft) / 600f
+                            val amp = (size.height * 0.25f) * (1f + sin(progress * PI.toFloat()))
+                            wavePath.reset()
+                            val midY = size.height / 2f
+                            var x = 0f
+                            while (x <= size.width) {
+                                val y = midY + sin(x * 0.025f + wavePhase) * amp * cos(wavePhase * 0.35f)
+                                if (x == 0f) wavePath.moveTo(x, y) else wavePath.lineTo(x, y)
+                                x += 4f
+                            }
+                            drawPath(
+                                path = wavePath,
+                                color = waveColor,
+                                style = Stroke(width = 5f, cap = StrokeCap.Round)
+                            )
+                        }
+                    }
+                    Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
-                            "Pre-Wave: $preIntensity / 10",
-                            style = MaterialTheme.typography.labelMedium,
+                            text = "%d:%02d".format(java.util.Locale.US, secondsLeft / 60, secondsLeft % 60),
+                            style = MaterialTheme.typography.displaySmall,
                             fontFamily = CairnMonoFamily,
                             fontWeight = FontWeight.SemiBold,
-                            color = style.text
+                            color = restPal.ink
                         )
-                        CairnSlider(
-                            value = preIntensity.toFloat(),
-                            onValueChange = { preIntensity = it.roundToInt() },
-                            valueRange = 1f..10f,
-                            steps = 8
-                        )
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            "Post-Wave: $postIntensity / 10",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontFamily = CairnMonoFamily,
-                            fontWeight = FontWeight.SemiBold,
-                            color = style.text
+                            text = "Tap Breath Pacer for Cyclic Sigh (2-1-6), Resonance (5-5), or Box (4-4-4-4)",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = style.text2
                         )
-                        CairnSlider(
-                            value = postIntensity.toFloat(),
-                            onValueChange = { postIntensity = it.roundToInt() },
-                            valueRange = 0f..10f,
-                            steps = 9
-                        )
+                        Spacer(Modifier.height(10.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            CairnPrimaryButton(
+                                onClick = { running = !running }
+                            ) {
+                                Icon(
+                                    if (running) CairnIcons.Pause else CairnIcons.Play,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(if (running) "Pause Wave" else "Ride The Wave")
+                            }
+                            CairnSecondaryButton(
+                                onClick = { running = false; secondsLeft = 600 }
+                            ) {
+                                Icon(
+                                    CairnIcons.RefreshCw,
+                                    contentDescription = "Reset Timer",
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text("Reset")
+                            }
+                        }
                     }
-                }
-                Text("SOMATIC SENSATIONS", style = CairnSectionKicker, color = style.text2)
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    somaticOptions.forEach { s ->
-                        val on = s in selectedSensations
-                        CairnSelectChip(
-                            label = s,
-                            selected = on,
-                            onClick = {
-                                val next = if (on) selectedSensations - s else selectedSensations + s
-                                selectedSensationsRaw = next.joinToString("||")
-                            },
-                            isEmberHighlight = true
-                        )
-                    }
-                }
-                Text("DBT CONTEXT TRIGGERS", style = CairnSectionKicker, color = style.text2)
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    contextOptions.forEach { c ->
-                        val on = c in selectedContexts
-                        CairnSelectChip(
-                            label = c,
-                            selected = on,
-                            onClick = {
-                                val next = if (on) selectedContexts - c else selectedContexts + c
-                                selectedContextsRaw = next.joinToString("||")
-                            },
-                            isEmberHighlight = true
-                        )
-                    }
-                }
-                OutlinedTextField(value = trigger, onValueChange = { trigger = it }, label = { Text("Trigger") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = want, onValueChange = { want = it }, label = { Text("Craving Want") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = choice, onValueChange = { choice = it }, label = { Text("Mindful Replacement") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = note, onValueChange = { note = it }, label = { Text("Observation Note") }, modifier = Modifier.fillMaxWidth())
 
-                val duration = (600 - secondsLeft).takeIf { it > 0 } ?: 600
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CairnPrimaryButton(
-                        onClick = {
-                            viewModel.logUrgeWave(trigger, preIntensity, postIntensity, selectedSensations, selectedContexts, want, choice, note, "SURFED", duration)
-                            secondsLeft = 600; running = false
-                        },
-                        modifier = Modifier.weight(1f)
-                    ) { Text("Surfed (+25 XP)", maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                    CairnSecondaryButton(
-                        onClick = {
-                            viewModel.logUrgeWave(trigger, preIntensity, postIntensity, selectedSensations, selectedContexts, want, choice, note, "RESISTED", duration)
-                            secondsLeft = 600; running = false
-                        },
-                        modifier = Modifier.weight(1f)
-                    ) { Text("Resisted (+25 XP)", maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                }
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CairnSecondaryButton(
-                        onClick = { viewModel.logUrgeWave(trigger, preIntensity, postIntensity, selectedSensations, selectedContexts, want, choice, note, "PARTIAL_LAPSE", duration) },
-                        modifier = Modifier.weight(1f)
-                    ) { Text("Partial Lapse", style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                    CairnSecondaryButton(
-                        onClick = { viewModel.logUrgeWave(trigger, preIntensity, postIntensity, selectedSensations, selectedContexts, want, choice, note, "FULL_LAPSE", duration) },
-                        modifier = Modifier.weight(1f)
-                    ) { Text("Full Lapse", style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                }
+                    HorizontalDivider(color = style.line)
 
-                // Non-shaming synchronized recovery strip connecting to Compassion, Reframe & Relationships
-                val recoveryToday = remember { DateTimeUtils.todayStr() }
-                val warmContact = remember(appState.relationshipContacts, appState.systems, appState.connectedDomains, recoveryToday) {
-                    SelfCarePsychologyEngine.computeLifeEcosystemGraph(appState, recoveryToday).primaryDuePerson
-                        ?: appState.relationshipContacts.firstOrNull()
-                }
-                val rosePal = style.categoryPalette("relationships")
-                val calmPal = style.categoryPalette("rest")
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(style.smallCorner + 2.dp),
-                    color = rosePal.soft,
-                    border = BorderStroke(1.dp, rosePal.border),
-                    tonalElevation = 0.dp
-                ) {
-                    Column(
-                        modifier = Modifier.padding(12.dp),
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text(
-                            text = "After the wave — steady yourself with kindness",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            color = rosePal.ink
-                        )
-                        Text(
-                            text = "A lapse is data, not a verdict. Repair, reframe, or lean on someone warm.",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = rosePal.ink.copy(alpha = 0.80f)
-                        )
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        CairnSecondaryButton(
+                            onClick = onOpenBreathPacer,
+                            modifier = Modifier.heightIn(min = 48.dp)
                         ) {
-                            CairnSecondaryButton(
-                                onClick = { viewModel.openLifeToolkit(ToolkitTab.COMPASSION) },
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                                modifier = Modifier.heightIn(min = 48.dp)
-                            ) {
-                                Icon(CairnIcons.Heart, contentDescription = null, tint = rosePal.main, modifier = Modifier.size(14.dp))
-                                Spacer(Modifier.width(5.dp))
-                                Text("Self-Compassion", style = MaterialTheme.typography.labelMedium)
-                            }
-                            CairnSecondaryButton(
-                                onClick = { viewModel.openThoughtReframe() },
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                                modifier = Modifier.heightIn(min = 48.dp)
-                            ) {
-                                Icon(CairnIcons.Compass, contentDescription = null, tint = calmPal.main, modifier = Modifier.size(14.dp))
-                                Spacer(Modifier.width(5.dp))
-                                Text("Thought Reframe", style = MaterialTheme.typography.labelMedium)
-                            }
-                            CairnSecondaryButton(
-                                onClick = {
-                                    if (warmContact != null) {
-                                        viewModel.openWarmConnectionSheet(warmContact.id)
-                                    } else {
-                                        viewModel.openLifeToolkit(ToolkitTab.BOUNDARIES)
-                                    }
-                                },
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                                modifier = Modifier.heightIn(min = 48.dp)
-                            ) {
-                                Icon(CairnIcons.HeartHandshake, contentDescription = null, tint = rosePal.main, modifier = Modifier.size(14.dp))
-                                Spacer(Modifier.width(5.dp))
-                                Text(
-                                    text = if (warmContact != null) {
-                                        "Reach ${warmContact.name.substringBefore(" ")}"
-                                    } else {
-                                        "Kind Scripts"
-                                    },
-                                    style = MaterialTheme.typography.labelMedium
-                                )
-                            }
+                            Icon(CairnIcons.Wind, contentDescription = null, tint = restPal.main, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Guided Breathwork", style = MaterialTheme.typography.labelMedium)
+                        }
+                        CairnSecondaryButton(
+                            onClick = { activeSection = "log" },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Icon(CairnIcons.Heart, contentDescription = null, tint = rosePal.main, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Log This Wave", style = MaterialTheme.typography.labelMedium)
                         }
                     }
                 }
             }
         }
 
-        // 3. Anti-Goals Tracker
-        item {
-            SanctuarySectionCard(
-                title = "ANTI-GOALS TRACKER (${appState.antiGoals.size})",
-                actionLabel = "+ Anti-Goal",
-                onAction = { showAddAntiGoal = true }
-            ) {
-                if (appState.antiGoals.isEmpty()) {
-                    Text(
-                        "Add habits you are releasing to track clean-day streaks.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = style.text2
-                    )
-                } else {
-                    appState.antiGoals.forEach { ag ->
-                        CairnSunkenBox {
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    "${ag.icon} ${ag.name}",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = style.text
-                                )
-                                Text(
-                                    "${ag.cleanStreakDays}d clean",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontFamily = CairnMonoFamily,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = style.emberText
-                                )
-                            }
+        if (activeSection == "log") {
+            // 2. Urge Logger
+            item(key = "urge_wave_logger") {
+                SanctuarySectionCard(
+                    title = "Mindful Wave Logger",
+                    subtitle = "Capture body signals and triggers cleanly so patterns become clear.",
+                    categoryKey = "relationships",
+                    icon = CairnIcons.Heart
+                ) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                "Trigger: ${ag.triggerCue} • Swap: ${ag.replacementAction}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = style.text2
+                                "Pre-Wave: $preIntensity / 10",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontFamily = CairnMonoFamily,
+                                fontWeight = FontWeight.SemiBold,
+                                color = style.text
                             )
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                CairnPrimaryButton(
-                                    onClick = { viewModel.incrementAntiGoalCleanDay(ag.id) },
-                                    modifier = Modifier.weight(1f)
+                            CairnSlider(
+                                value = preIntensity.toFloat(),
+                                onValueChange = { preIntensity = it.roundToInt() },
+                                valueRange = 1f..10f,
+                                steps = 8
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                "Post-Wave: $postIntensity / 10",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontFamily = CairnMonoFamily,
+                                fontWeight = FontWeight.SemiBold,
+                                color = style.text
+                            )
+                            CairnSlider(
+                                value = postIntensity.toFloat(),
+                                onValueChange = { postIntensity = it.roundToInt() },
+                                valueRange = 0f..10f,
+                                steps = 9
+                            )
+                        }
+                    }
+                    Text("Body Sensations", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = restPal.ink)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        somaticOptions.forEach { s ->
+                            val on = s in selectedSensations
+                            CairnSelectChip(
+                                label = s,
+                                selected = on,
+                                onClick = {
+                                    val next = if (on) selectedSensations - s else selectedSensations + s
+                                    selectedSensationsRaw = next.joinToString("||")
+                                },
+                                categoryKey = "rest"
+                            )
+                        }
+                    }
+                    Text("Context Triggers", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.categoryPalette("learning").ink)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        contextOptions.forEach { c ->
+                            val on = c in selectedContexts
+                            CairnSelectChip(
+                                label = c,
+                                selected = on,
+                                onClick = {
+                                    val next = if (on) selectedContexts - c else selectedContexts + c
+                                    selectedContextsRaw = next.joinToString("||")
+                                },
+                                categoryKey = "learning"
+                            )
+                        }
+                    }
+                    OutlinedTextField(value = trigger, onValueChange = { trigger = it }, label = { Text("Trigger") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = want, onValueChange = { want = it }, label = { Text("Craving Want") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = choice, onValueChange = { choice = it }, label = { Text("Mindful Replacement") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = note, onValueChange = { note = it }, label = { Text("Observation Note") }, modifier = Modifier.fillMaxWidth())
+
+                    val duration = (600 - secondsLeft).takeIf { it > 0 } ?: 600
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CairnPrimaryButton(
+                            onClick = {
+                                viewModel.logUrgeWave(trigger, preIntensity, postIntensity, selectedSensations, selectedContexts, want, choice, note, "SURFED", duration)
+                                secondsLeft = 600; running = false
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Surfed (+25 XP)", maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        CairnSecondaryButton(
+                            onClick = {
+                                viewModel.logUrgeWave(trigger, preIntensity, postIntensity, selectedSensations, selectedContexts, want, choice, note, "RESISTED", duration)
+                                secondsLeft = 600; running = false
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Resisted (+25 XP)", maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CairnSecondaryButton(
+                            onClick = { viewModel.logUrgeWave(trigger, preIntensity, postIntensity, selectedSensations, selectedContexts, want, choice, note, "PARTIAL_LAPSE", duration) },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Partial Lapse", style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        CairnSecondaryButton(
+                            onClick = { viewModel.logUrgeWave(trigger, preIntensity, postIntensity, selectedSensations, selectedContexts, want, choice, note, "FULL_LAPSE", duration) },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Full Lapse", style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    }
+
+                    // Non-shaming synchronized recovery strip connecting to Compassion, Reframe & Relationships
+                    val recoveryToday = remember { DateTimeUtils.todayStr() }
+                    val warmContact = remember(appState.relationshipContacts, appState.systems, appState.connectedDomains, recoveryToday) {
+                        SelfCarePsychologyEngine.computeLifeEcosystemGraph(appState, recoveryToday).primaryDuePerson
+                            ?: appState.relationshipContacts.firstOrNull()
+                    }
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(style.smallCorner + 2.dp),
+                        color = rosePal.soft,
+                        border = BorderStroke(1.dp, rosePal.border),
+                        tonalElevation = 0.dp
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "After the wave — steady yourself with kindness",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = rosePal.ink
+                            )
+                            Text(
+                                text = "A lapse is data, not a verdict. Repair, reframe, or lean on someone warm.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = rosePal.ink.copy(alpha = 0.80f)
+                            )
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                CairnSecondaryButton(
+                                    onClick = { viewModel.openLifeToolkit(ToolkitTab.COMPASSION) },
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                    modifier = Modifier.heightIn(min = 48.dp)
                                 ) {
-                                    Text("+1 Clean Day", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Icon(CairnIcons.Heart, contentDescription = null, tint = rosePal.main, modifier = Modifier.size(14.dp))
+                                    Spacer(Modifier.width(5.dp))
+                                    Text("Self-Compassion", style = MaterialTheme.typography.labelMedium)
                                 }
                                 CairnSecondaryButton(
-                                    onClick = { viewModel.logAntiGoalSlip(ag.id) },
-                                    modifier = Modifier.weight(1f)
+                                    onClick = { viewModel.openThoughtReframe() },
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                    modifier = Modifier.heightIn(min = 48.dp)
                                 ) {
+                                    Icon(CairnIcons.Compass, contentDescription = null, tint = restPal.main, modifier = Modifier.size(14.dp))
+                                    Spacer(Modifier.width(5.dp))
+                                    Text("Thought Reframe", style = MaterialTheme.typography.labelMedium)
+                                }
+                                CairnSecondaryButton(
+                                    onClick = {
+                                        if (warmContact != null) {
+                                            viewModel.openWarmConnectionSheet(warmContact.id)
+                                        } else {
+                                            viewModel.openLifeToolkit(ToolkitTab.BOUNDARIES)
+                                        }
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                ) {
+                                    Icon(CairnIcons.HeartHandshake, contentDescription = null, tint = rosePal.main, modifier = Modifier.size(14.dp))
+                                    Spacer(Modifier.width(5.dp))
                                     Text(
-                                        "Log Slip (${ag.slipsCountToday})",
-                                        color = style.danger,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        text = if (warmContact != null) {
+                                            "Reach ${warmContact.name.substringBefore(" ")}"
+                                        } else {
+                                            "Kind Scripts"
+                                        },
+                                        style = MaterialTheme.typography.labelMedium
                                     )
                                 }
                             }
@@ -484,32 +535,143 @@ fun UrgeSurfingScreen(
             }
         }
 
-        // 4. Urge Analytics & History
-        item {
-            SanctuarySectionCard(title = "URGE ANALYTICS & HISTORY (${urgeAnalytics.totalUrges})") {
-                Text(
-                    "Success Rate: ${urgeAnalytics.successRate}% • Avg Drop: -${urgeAnalytics.avgIntensityDrop} • Delayed: ${urgeAnalytics.delayedCount}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontFamily = CairnMonoFamily,
-                    fontWeight = FontWeight.SemiBold,
-                    color = style.text
-                )
-                if (urgeAnalytics.topTriggers.isNotEmpty()) {
-                    Text(
-                        "Top Triggers: ${urgeAnalytics.topTriggers.joinToString { "${it.first} (${it.second})" }}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = style.text2
-                    )
-                }
-                appState.urges.take(8).forEach { u ->
-                    val drop = u.preIntensity - (u.postIntensity ?: u.preIntensity)
-                    CairnSunkenBox {
+        if (activeSection == "history") {
+            // 3. Anti-Goals Tracker
+            item(key = "urge_anti_goals") {
+                SanctuarySectionCard(
+                    title = "Anti-Goals & Clean Days (${appState.antiGoals.size})",
+                    subtitle = "Track habits you are gently releasing with calm swaps.",
+                    categoryKey = "health",
+                    icon = CairnIcons.ShieldCheck,
+                    actionLabel = "+ Anti-Goal",
+                    onAction = { showAddAntiGoal = true }
+                ) {
+                    if (appState.antiGoals.isEmpty()) {
                         Text(
-                            "[${u.d} ${u.tm}] ${u.trigger} • ${u.outcomeStatus} (↓$drop)",
+                            "Add habits you are releasing to track clean-day streaks.",
                             style = MaterialTheme.typography.bodySmall,
-                            fontFamily = CairnMonoFamily,
-                            color = style.text
+                            color = style.text2
                         )
+                    } else {
+                        appState.antiGoals.forEachIndexed { idx, ag ->
+                            if (idx > 0) HorizontalDivider(color = style.line)
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        "${ag.icon} ${ag.name}",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = style.text
+                                    )
+                                    CairnTagBadge(
+                                        text = "${ag.cleanStreakDays}d clean",
+                                        tint = healthPal.ink,
+                                        background = healthPal.soft,
+                                        border = healthPal.border
+                                    )
+                                }
+                                Text(
+                                    "Trigger: ${ag.triggerCue} • Swap: ${ag.replacementAction}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = style.text2
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                    CairnPrimaryButton(
+                                        onClick = { viewModel.incrementAntiGoalCleanDay(ag.id) },
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Text("+1 Clean Day", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                    CairnSecondaryButton(
+                                        onClick = { viewModel.logAntiGoalSlip(ag.id) },
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Text(
+                                            "Log Slip (${ag.slipsCountToday})",
+                                            color = style.danger,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 4. Urge Analytics & History
+            item(key = "urge_analytics_history") {
+                SanctuarySectionCard(
+                    title = "Urge Patterns & History (${urgeAnalytics.totalUrges})",
+                    subtitle = "Spot peak triggers and celebrate how intensity drops over time.",
+                    categoryKey = "deep-work",
+                    icon = CairnIcons.Activity
+                ) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CairnStatPill(
+                            label = "Success Rate",
+                            value = "${urgeAnalytics.successRate}%",
+                            categoryKey = "health",
+                            modifier = Modifier.weight(1f)
+                        )
+                        CairnStatPill(
+                            label = "Avg Drop",
+                            value = "-${urgeAnalytics.avgIntensityDrop}",
+                            categoryKey = "rest",
+                            modifier = Modifier.weight(1f)
+                        )
+                        CairnStatPill(
+                            label = "Delayed",
+                            value = "${urgeAnalytics.delayedCount}",
+                            categoryKey = "joy",
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    if (urgeAnalytics.topTriggers.isNotEmpty()) {
+                        Text(
+                            "Top Triggers: ${urgeAnalytics.topTriggers.joinToString { "${it.first} (${it.second})" }}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = style.text2
+                        )
+                    }
+                    if (appState.urges.isEmpty()) {
+                        Text(
+                            "No urge waves logged yet. Use the Mindful Log tab whenever a wave rises.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = style.text2
+                        )
+                    } else {
+                        appState.urges.take(8).forEachIndexed { idx, u ->
+                            if (idx > 0) HorizontalDivider(color = style.line)
+                            val drop = u.preIntensity - (u.postIntensity ?: u.preIntensity)
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                    Text(
+                                        u.trigger,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = style.text
+                                    )
+                                    Text(
+                                        "${u.d} ${u.tm}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontFamily = CairnMonoFamily,
+                                        color = style.text2
+                                    )
+                                }
+                                CairnTagBadge(
+                                    text = "${u.outcomeStatus} (↓$drop)",
+                                    tint = restPal.ink,
+                                    background = restPal.soft,
+                                    border = restPal.border
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -522,7 +684,12 @@ fun UrgeSurfingScreen(
                 BecomingEngine.pickPostUrgeFollowUpCandidate(appState, todayIso)
             }
             if (postUrge != null) {
-                SanctuarySectionCard(title = "OPTIONAL BECOMING STEP AFTER WAVE") {
+                SanctuarySectionCard(
+                    title = "Optional Becoming Step",
+                    subtitle = "Gentle next grounding choice after a passing wave.",
+                    categoryKey = "systems",
+                    icon = CairnIcons.Compass
+                ) {
                     Text(
                         text = "Rest first if depleted. If you want a small steadying choice after '${postUrge.triggerText}':",
                         style = MaterialTheme.typography.bodySmall,

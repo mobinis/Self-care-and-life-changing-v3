@@ -29,7 +29,6 @@ import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -64,16 +63,23 @@ import com.selfcarehero.nativeapp.domain.RoadmapStep
 import com.selfcarehero.nativeapp.domain.RoadmapTag
 import com.selfcarehero.nativeapp.ui.*
 import com.selfcarehero.nativeapp.ui.components.CairnCard
+import com.selfcarehero.nativeapp.ui.components.CairnEditorialDivider
+import com.selfcarehero.nativeapp.ui.components.CairnEmptyState
 import com.selfcarehero.nativeapp.ui.components.CairnIcons
 import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
+import com.selfcarehero.nativeapp.ui.components.CairnProgressTrack
+import com.selfcarehero.nativeapp.ui.components.CairnSearchField
 import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
+import com.selfcarehero.nativeapp.ui.components.CairnSectionTitle
 import com.selfcarehero.nativeapp.ui.components.CairnSegmentBar
 import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
+import com.selfcarehero.nativeapp.ui.components.CairnStatPill
+import com.selfcarehero.nativeapp.ui.components.CairnStatusDot
+import com.selfcarehero.nativeapp.ui.components.CairnStatusTone
 import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
 import com.selfcarehero.nativeapp.ui.components.CairnSwitch
 import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
-import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import com.selfcarehero.nativeapp.ui.theme.resolveTagChipColors
 import java.time.YearMonth
@@ -160,56 +166,46 @@ internal fun RoadmapHubOverhaulSection(
 
     Column(verticalArrangement = Arrangement.spacedBy(style.listSpacing)) {
         // Header + Overview Card
-        CairnCard {
+        val learnPal = style.categoryPalette("learning")
+        CairnCard(borderColor = learnPal.border) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                    Text(
-                        text = "Personal Learning Roadmap",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = style.text,
-                        modifier = Modifier.semantics { heading() }
-                    )
-                    Text(
-                        text = "Break ambitious goals into clear steps, tag topics, and schedule real sessions.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = style.text2
+                Box(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                    CairnSectionTitle(
+                        title = "Personal Learning Roadmap",
+                        subtitle = "Break ambitious goals into clear steps & schedule real sessions",
+                        categoryKey = "learning",
+                        icon = CairnIcons.Compass
                     )
                 }
                 CairnPrimaryButton(
                     onClick = { editingGoal = true to null },
+                    containerColor = learnPal.main,
+                    contentColor = style.onEmber,
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                 ) {
                     Text("+ New Goal", fontSize = 12.sp, maxLines = 1, softWrap = false)
                 }
             }
 
-            // 2x2 Summary strip
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CairnSunkenBox(modifier = Modifier.weight(1f), contentPadding = PaddingValues(10.dp)) {
-                    Text("ACTIVE GOALS", style = CairnSectionKicker, color = style.text2)
-                    Text(
-                        text = "$activeGoalsCount / $totalGoals",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontFamily = CairnMonoFamily,
-                        fontWeight = FontWeight.Bold,
-                        color = style.emberText
-                    )
-                }
-                CairnSunkenBox(modifier = Modifier.weight(1f), contentPadding = PaddingValues(10.dp)) {
-                    Text("STEPS DONE", style = CairnSectionKicker, color = style.text2)
-                    Text(
-                        text = "$completedStepsCount / $totalStepsCount",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontFamily = CairnMonoFamily,
-                        fontWeight = FontWeight.Bold,
-                        color = style.text
-                    )
-                }
+                CairnStatPill(
+                    label = "Active Goals",
+                    value = "$activeGoalsCount / $totalGoals",
+                    categoryKey = "learning",
+                    icon = CairnIcons.Target,
+                    modifier = Modifier.weight(1f)
+                )
+                CairnStatPill(
+                    label = "Steps Done",
+                    value = "$completedStepsCount / $totalStepsCount",
+                    categoryKey = "health",
+                    icon = CairnIcons.CheckCircle2,
+                    modifier = Modifier.weight(1f)
+                )
             }
 
             CairnSegmentBar(
@@ -240,13 +236,10 @@ internal fun RoadmapHubOverhaulSection(
 
         // Filter Card
         CairnCard {
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
-                label = { Text("Search goals, topics, prerequisites...") },
-                leadingIcon = { Icon(CairnIcons.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
+            CairnSearchField(
+                query = searchQuery,
+                onQueryChange = { searchQuery = it },
+                placeholder = "Search goals, topics, prerequisites..."
             )
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -263,6 +256,12 @@ internal fun RoadmapHubOverhaulSection(
                         label = label,
                         selected = statusFilter == id,
                         onClick = { statusFilter = id },
+                        categoryKey = when (id) {
+                            "in_progress" -> "learning"
+                            "planned" -> "deep-work"
+                            "completed" -> "health"
+                            else -> "systems"
+                        },
                         isEmberHighlight = true
                     )
                 }
@@ -330,17 +329,16 @@ internal fun RoadmapHubOverhaulSection(
             )
         } else {
             if (filteredGoals.isEmpty()) {
-                CairnCard {
-                    Text(
-                        text = if (appState.roadmapGoals.isEmpty()) {
-                            "No roadmap goals yet. Tap + New Goal or pick a Template to map out your learning arc."
-                        } else {
-                            "No roadmap goals match your current search or filters."
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = style.text2
-                    )
-                }
+                CairnEmptyState(
+                    title = if (appState.roadmapGoals.isEmpty()) "No roadmap goals yet" else "No matching goals",
+                    message = if (appState.roadmapGoals.isEmpty()) {
+                        "Tap + New Goal or pick a Template to map out your learning arc."
+                    } else {
+                        "No roadmap goals match your current search or filters."
+                    },
+                    icon = CairnIcons.Compass,
+                    categoryKey = "learning"
+                )
             }
 
             filteredGoals.forEach { goal ->
@@ -396,24 +394,21 @@ internal fun RoadmapHubOverhaulSection(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                CairnTagBadge(
-                                    text = goal.status.replace('_', ' ').uppercase(),
-                                    isEmber = goal.status == "in_progress",
-                                    tint = when (goal.status) {
-                                        "completed" -> style.ok
-                                        "in_progress" -> style.emberText
-                                        else -> style.text2
-                                    },
-                                    background = when (goal.status) {
-                                        "completed" -> style.okSoft
-                                        "in_progress" -> style.emberSoft
-                                        else -> style.surfaceSunken
-                                    },
-                                    border = when (goal.status) {
-                                        "completed" -> style.ok.copy(alpha = 0.4f)
-                                        "in_progress" -> style.ember.copy(alpha = 0.4f)
-                                        else -> style.line
-                                    }
+                                val goalStatusTone = when (goal.status) {
+                                    "completed" -> CairnStatusTone.COMPLETED
+                                    "in_progress" -> CairnStatusTone.ACTIVE
+                                    "paused" -> CairnStatusTone.NEUTRAL
+                                    else -> CairnStatusTone.PLANNED
+                                }
+                                val goalStatusLabel = when (goal.status) {
+                                    "completed" -> "Completed"
+                                    "in_progress" -> "In progress"
+                                    "paused" -> "Paused"
+                                    else -> "Planned"
+                                }
+                                CairnStatusDot(
+                                    label = goalStatusLabel,
+                                    tone = goalStatusTone
                                 )
                                 CairnTagBadge(
                                     text = goal.priority.uppercase(),
@@ -581,7 +576,7 @@ internal fun RoadmapHubOverhaulSection(
                     }
 
                     // Prerequisites Progress Bar
-                    HorizontalDivider(color = style.line)
+                    CairnEditorialDivider()
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -589,7 +584,7 @@ internal fun RoadmapHubOverhaulSection(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Prerequisites Progress:",
+                                text = "Prerequisites Progress",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = style.text2
                             )
@@ -601,11 +596,12 @@ internal fun RoadmapHubOverhaulSection(
                                 color = if (pct == 100 && allSteps.isNotEmpty()) style.ok else style.emberText
                             )
                         }
-                        LinearProgressIndicator(
-                            progress = { (pct / 100f).coerceIn(0f, 1f) },
-                            color = if (pct == 100 && allSteps.isNotEmpty()) style.ok else style.ember,
-                            trackColor = style.surfaceSunken,
-                            modifier = Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(4.dp))
+                        CairnProgressTrack(
+                            progress = (pct / 100f).coerceIn(0f, 1f),
+                            categoryKey = if (pct == 100 && allSteps.isNotEmpty()) "health" else "learning",
+                            height = 7.dp,
+                            indicatorColor = if (pct == 100 && allSteps.isNotEmpty()) style.ok else style.ember,
+                            contentDescriptionText = "Goal prerequisites progress $pct percent"
                         )
                     }
 
@@ -618,8 +614,9 @@ internal fun RoadmapHubOverhaulSection(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "PREREQUISITE MILESTONES",
-                                    style = CairnSectionKicker,
+                                    text = "Prerequisite milestones",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold,
                                     color = style.text2,
                                     modifier = Modifier.weight(1f)
                                 )
@@ -746,8 +743,13 @@ internal fun RoadmapHubOverhaulSection(
     if (showTemplatesDialog) {
         RoadmapTemplatesPickerDialog(
             onDismiss = { showTemplatesDialog = false },
-            onSelectTemplate = { key ->
-                viewModel.applyRoadmapTemplate(key)
+            onSelectTemplate = { key, title, desc, steps ->
+                viewModel.applyRoadmapTemplate(
+                    templateKey = key,
+                    customTitle = title,
+                    customDescription = desc,
+                    customSteps = steps
+                )
                 showTemplatesDialog = false
             }
         )
@@ -1004,7 +1006,12 @@ private fun RoadmapStepTimelineCard(
                             .padding(8.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Text("SUB-STEPS (${subSteps.count { it.isCompleted }}/${subSteps.size})", style = CairnSectionKicker, color = style.text3)
+                        Text(
+                            "Sub-steps (${subSteps.count { it.isCompleted }}/${subSteps.size})",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = style.text2
+                        )
                         subSteps.forEach { sub ->
                             Row(
                                 modifier = Modifier
@@ -1276,7 +1283,12 @@ private fun RoadmapGoalEditorDialog(
                     OutlinedTextField(value = durStr, onValueChange = { durStr = it.filter(Char::isDigit) }, label = { Text("Duration (m)") }, singleLine = true, modifier = Modifier.weight(1f))
                 }
 
-                Text("PRIORITY & STATUS", style = CairnSectionKicker, color = style.text2)
+                Text(
+                    "Priority & status",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = style.text2
+                )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("low", "medium", "high").forEach { p ->
                         CairnSelectChip(label = p.uppercase(), selected = priority == p, onClick = { priority = p }, isEmberHighlight = true)
@@ -1288,7 +1300,12 @@ private fun RoadmapGoalEditorDialog(
                     }
                 }
 
-                Text("TOPIC TAGS", style = CairnSectionKicker, color = style.text2)
+                Text(
+                    "Topic tags",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = style.text2
+                )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     allTags.forEach { tag ->
                         val active = tag.id in selectedTagIds
@@ -1321,7 +1338,12 @@ private fun RoadmapGoalEditorDialog(
                 }
 
                 if (skills.isNotEmpty()) {
-                    Text("LINK TO SKILL NODE", style = CairnSectionKicker, color = style.text2)
+                    Text(
+                        "Link to skill node",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text2
+                    )
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         CairnSelectChip(label = "None", selected = linkedSkillId == null, onClick = { linkedSkillId = null })
                         skills.take(6).forEach { sk ->
@@ -1619,17 +1641,108 @@ private fun RoadmapTagsManagerDialog(
     }
 }
 
+private data class RoadmapTemplatePresetMeta(
+    val key: String,
+    val realmLabel: String,
+    val categoryKey: String,
+    val title: String,
+    val description: String,
+    val defaultSteps: List<String>
+)
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RoadmapTemplatesPickerDialog(
     onDismiss: () -> Unit,
-    onSelectTemplate: (String) -> Unit
+    onSelectTemplate: (key: String, customTitle: String, customDescription: String, customSteps: List<String>) -> Unit
 ) {
     val style = LocalSanctuaryStyle.current
-    val presets = listOf(
-        Triple("book_mastery", "Deep Book Mastery & Action Plan", "Preview chapters, distill 3 SM-2 cards, and practice 1 behavior for 7 days."),
-        Triple("calisthenics_foundation", "Calisthenics Strength Foundation", "Benchmark baseline reps, run 6 balanced push/pull sessions, re-test PRs."),
-        Triple("skill_sprint", "Focused Skill Sprint (30 Days)", "Define minimum deliverable, deliberate practice blocks, and Feynman teach-back.")
-    )
+    val presets = remember {
+        listOf(
+            RoadmapTemplatePresetMeta(
+                key = "career_deep_work",
+                realmLabel = "Career & Focus",
+                categoryKey = "deep-work",
+                title = "Career Portfolio & Deep Craft Sprint",
+                description = "Ship one flagship artifact with protected morning deep-work blocks and mentor feedback.",
+                defaultSteps = listOf(
+                    "Define flagship deliverable scope & Done criteria",
+                    "Protect 12 deep work sessions before noon",
+                    "Review draft with a trusted mentor & publish"
+                )
+            ),
+            RoadmapTemplatePresetMeta(
+                key = "relationships_circle",
+                realmLabel = "Relationships",
+                categoryKey = "relationships",
+                title = "Meaningful Connection & Inner Circle",
+                description = "Nurture close friendships and family through unrushed check-ins and shared presence.",
+                defaultSteps = listOf(
+                    "List 3 people I want to stay warmly connected with",
+                    "Send thoughtful voice notes or schedule 2 walks",
+                    "Reflect on energy gained in private journal"
+                )
+            ),
+            RoadmapTemplatePresetMeta(
+                key = "financial_clarity",
+                realmLabel = "Finance",
+                categoryKey = "systems",
+                title = "Financial Calm & Monthly Runway",
+                description = "Simplify fixed expenses, automate savings buckets, and keep a calm weekly 10-minute check-in.",
+                defaultSteps = listOf(
+                    "Audit recurring subscriptions & trim 1 unused item",
+                    "Set automatic payday transfer to emergency runway",
+                    "Complete 4 Sunday 10-minute cashflow check-ins"
+                )
+            ),
+            RoadmapTemplatePresetMeta(
+                key = "calisthenics_foundation",
+                realmLabel = "Health & Movement",
+                categoryKey = "health",
+                title = "Calisthenics Strength Foundation",
+                description = "Build balanced push/pull/core capacity 3x/week with clean form cues.",
+                defaultSteps = listOf(
+                    "Benchmark baseline push-ups, rows, and plank",
+                    "Complete 6 balanced push/pull sessions (RPE 7–8)",
+                    "Re-test personal records & progress difficulty"
+                )
+            ),
+            RoadmapTemplatePresetMeta(
+                key = "book_mastery",
+                realmLabel = "Reading & Study",
+                categoryKey = "learning",
+                title = "Deep Book Mastery & Action Plan",
+                description = "Preview chapters, distill 3 SM-2 recall cards, and practice 1 behavior for 7 days.",
+                defaultSteps = listOf(
+                    "Preview table of contents & set reading target",
+                    "Complete Part 1 & save 3 Feynman recall cards",
+                    "Apply core framework for 7 consecutive days"
+                )
+            ),
+            RoadmapTemplatePresetMeta(
+                key = "skill_sprint",
+                realmLabel = "Skill Mastery",
+                categoryKey = "joy",
+                title = "Focused Skill Sprint (30 Days)",
+                description = "Define minimum deliverable, deliberate practice blocks, and Feynman teach-back.",
+                defaultSteps = listOf(
+                    "Define clear minimum viable skill deliverable",
+                    "Practice core sub-skill & log breakdown notes",
+                    "Teach back without notes in Feynman Studio"
+                )
+            )
+        )
+    }
+
+    var selectedKey by remember { mutableStateOf(presets.first().key) }
+    val activePreset = presets.firstOrNull { it.key == selectedKey } ?: presets.first()
+    var customTitle by remember(activePreset.key) { mutableStateOf(activePreset.title) }
+    var customDescription by remember(activePreset.key) { mutableStateOf(activePreset.description) }
+    var step1 by remember(activePreset.key) { mutableStateOf(activePreset.defaultSteps.getOrElse(0) { "" }) }
+    var step2 by remember(activePreset.key) { mutableStateOf(activePreset.defaultSteps.getOrElse(1) { "" }) }
+    var step3 by remember(activePreset.key) { mutableStateOf(activePreset.defaultSteps.getOrElse(2) { "" }) }
+    var titleError by remember { mutableStateOf<String?>(null) }
+
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             shape = RoundedCornerShape(style.cardCorner),
@@ -1638,26 +1751,119 @@ private fun RoadmapTemplatesPickerDialog(
             tonalElevation = 0.dp
         ) {
             Column(
-                modifier = Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(18.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .imePadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text(
-                    "Roadmap Starter Templates",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = style.text,
-                    modifier = Modifier.semantics { heading() }
+                CairnSectionTitle(
+                    title = "Goal-Setting Templates",
+                    subtitle = "Pick a life realm, customize prompts & steps, then add to your roadmap",
+                    categoryKey = activePreset.categoryKey,
+                    icon = CairnIcons.Compass,
+                    badgeText = "${presets.size} templates"
                 )
-                presets.forEach { (key, title, desc) ->
-                    CairnSunkenBox(
-                        modifier = Modifier.clickable { onSelectTemplate(key) }
-                    ) {
-                        Text(title, fontWeight = FontWeight.SemiBold, color = style.text)
-                        Text(desc, style = MaterialTheme.typography.bodySmall, color = style.text2)
-                        Text("Tap to add 3-step blueprint", style = MaterialTheme.typography.labelSmall, color = style.emberText)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    presets.forEach { preset ->
+                        CairnSelectChip(
+                            label = preset.realmLabel,
+                            selected = selectedKey == preset.key,
+                            onClick = {
+                                selectedKey = preset.key
+                                titleError = null
+                            },
+                            categoryKey = preset.categoryKey
+                        )
                     }
                 }
-                CairnSecondaryButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text("Cancel") }
+                val activePal = style.categoryPalette(activePreset.categoryKey)
+                Surface(
+                    shape = RoundedCornerShape(style.smallCorner + 2.dp),
+                    color = activePal.soft.copy(alpha = 0.55f),
+                    border = BorderStroke(1.dp, activePal.border),
+                    tonalElevation = 0.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = "Customize '${activePreset.realmLabel}' Blueprint",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = activePal.ink
+                        )
+                        OutlinedTextField(
+                            value = customTitle,
+                            onValueChange = {
+                                customTitle = it
+                                if (titleError != null) titleError = null
+                            },
+                            label = { Text("Goal Title") },
+                            isError = titleError != null,
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        titleError?.let { err ->
+                            Text(err, color = style.danger, style = MaterialTheme.typography.labelSmall)
+                        }
+                        OutlinedTextField(
+                            value = customDescription,
+                            onValueChange = { customDescription = it },
+                            label = { Text("Why this matters / Reflection prompt") },
+                            minLines = 2,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = step1,
+                            onValueChange = { step1 = it },
+                            label = { Text("Step 1") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = step2,
+                            onValueChange = { step2 = it },
+                            label = { Text("Step 2") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = step3,
+                            onValueChange = { step3 = it },
+                            label = { Text("Step 3") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    CairnSecondaryButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                    ) { Text("Cancel") }
+                    CairnPrimaryButton(
+                        onClick = {
+                            if (customTitle.isBlank()) {
+                                titleError = "Enter a goal title first."
+                            } else {
+                                onSelectTemplate(
+                                    activePreset.key,
+                                    customTitle.trim(),
+                                    customDescription.trim(),
+                                    listOf(step1, step2, step3).map { it.trim() }.filter { it.isNotBlank() }
+                                )
+                            }
+                        },
+                        modifier = Modifier.weight(1.25f).heightIn(min = 48.dp)
+                    ) { Text("Add Custom Plan") }
+                }
             }
         }
     }

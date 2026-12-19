@@ -37,7 +37,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import com.selfcarehero.nativeapp.ui.components.CairnProgressTrack
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -86,6 +86,7 @@ import com.selfcarehero.nativeapp.ui.components.CairnCard
 import com.selfcarehero.nativeapp.ui.components.CairnIcons
 import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
 import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
+import com.selfcarehero.nativeapp.ui.components.CairnSectionTitle
 import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
 import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
 import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
@@ -118,7 +119,6 @@ import com.selfcarehero.nativeapp.ui.setFieldbookShowRecentShelf
 import com.selfcarehero.nativeapp.ui.setFieldbookSortBy
 import com.selfcarehero.nativeapp.ui.startFieldbookStepMode
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
-import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import com.selfcarehero.nativeapp.ui.toggleFieldbookArchived
 import com.selfcarehero.nativeapp.ui.toggleFieldbookChecklistKey
@@ -583,32 +583,21 @@ private fun FieldbookHomeView(
     ) {
         // 1. Fieldbook Header + Overflow Menu
         item(key = "home_header") {
-            CairnCard {
+            val joyPal = style.categoryPalette("joy")
+            CairnCard(borderColor = joyPal.border) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.Top
                 ) {
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(
-                            text = "FIELDBOOK",
-                            style = CairnSectionKicker,
-                            color = style.emberText
-                        )
-                        Text(
-                            text = "Keep what helps. Find it when it matters.",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = style.text,
-                            modifier = Modifier.semantics { heading() }
-                        )
-                        Text(
-                            text = "${projection.totalActiveCount} guides · ${collections.size} collections · offline",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontFamily = CairnMonoFamily,
-                            color = style.text2
-                        )
-                    }
+                    CairnSectionTitle(
+                        title = "Fieldbook",
+                        subtitle = "Keep what helps. Find it when it matters · ${collections.size} collections",
+                        categoryKey = "joy",
+                        icon = CairnIcons.BookOpen,
+                        badgeText = "${projection.totalActiveCount} guides",
+                        modifier = Modifier.weight(1f)
+                    )
 
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Box {
@@ -703,8 +692,9 @@ private fun FieldbookHomeView(
                 }
 
                 if (filtersExpanded) {
-                    CairnSunkenBox(borderColor = style.lineStrong) {
-                        Text("SORT BY", style = CairnSectionKicker, color = style.text2)
+                    val joyPal = style.categoryPalette("joy")
+                    CairnSunkenBox(borderColor = joyPal.border) {
+                        Text("Sort By", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.text)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             listOf(
                                 FieldbookSortModes.EDITED to "Edited",
@@ -712,11 +702,11 @@ private fun FieldbookHomeView(
                                 FieldbookSortModes.CREATED to "Created",
                                 FieldbookSortModes.TITLE to "Title A–Z"
                             ).forEach { (id, lbl) ->
-                                CairnSelectChip(label = lbl, selected = prefs.sortBy == id, onClick = { onSetSortBy(id) }, isEmberHighlight = true)
+                                CairnSelectChip(label = lbl, selected = prefs.sortBy == id, onClick = { onSetSortBy(id) }, categoryKey = "joy")
                             }
                         }
 
-                        Text("STATUS & FRESHNESS", style = CairnSectionKicker, color = style.text2)
+                        Text("Status & Freshness", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.text)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             listOf(
                                 "all" to "All",
@@ -725,34 +715,34 @@ private fun FieldbookHomeView(
                                 "recent" to "Recently Used",
                                 "due" to "Due Refresh"
                             ).forEach { (id, lbl) ->
-                                CairnSelectChip(label = lbl, selected = statusFilter == id, onClick = { onStatusFilterChange(id) }, isEmberHighlight = true)
+                                CairnSelectChip(label = lbl, selected = statusFilter == id, onClick = { onStatusFilterChange(id) }, categoryKey = "health")
                             }
                         }
 
-                        Text("GUIDE SHAPE", style = CairnSectionKicker, color = style.text2)
+                        Text("Guide Shape", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.text)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            CairnSelectChip(label = "All shapes", selected = shapeFilter == "all", onClick = { onShapeFilterChange("all") }, isEmberHighlight = true)
+                            CairnSelectChip(label = "All shapes", selected = shapeFilter == "all", onClick = { onShapeFilterChange("all") }, categoryKey = "learning")
                             FieldbookEngine.SHAPE_CATALOG.forEach { sm ->
-                                CairnSelectChip(label = sm.label, selected = shapeFilter == sm.id, onClick = { onShapeFilterChange(sm.id) }, isEmberHighlight = true)
+                                CairnSelectChip(label = sm.label, selected = shapeFilter == sm.id, onClick = { onShapeFilterChange(sm.id) }, categoryKey = "learning")
                             }
                         }
 
                         if (projection.availableTags.isNotEmpty()) {
-                            Text("TAGS", style = CairnSectionKicker, color = style.text2)
+                            Text("Tags", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.text)
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                CairnSelectChip(label = "All tags", selected = tagFilter == "all", onClick = { onTagFilterChange("all") }, isEmberHighlight = true)
+                                CairnSelectChip(label = "All tags", selected = tagFilter == "all", onClick = { onTagFilterChange("all") }, categoryKey = "systems")
                                 projection.availableTags.take(12).forEach { tag ->
-                                    CairnSelectChip(label = "#$tag", selected = tagFilter == tag, onClick = { onTagFilterChange(tag) }, isEmberHighlight = true)
+                                    CairnSelectChip(label = "#$tag", selected = tagFilter == tag, onClick = { onTagFilterChange(tag) }, categoryKey = "systems")
                                 }
                             }
                         }
 
                         if (projection.availableContexts.isNotEmpty()) {
-                            Text("CONTEXT", style = CairnSectionKicker, color = style.text2)
+                            Text("Context", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.text)
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                CairnSelectChip(label = "Any context", selected = contextFilter == "all", onClick = { onContextFilterChange("all") }, isEmberHighlight = true)
+                                CairnSelectChip(label = "Any context", selected = contextFilter == "all", onClick = { onContextFilterChange("all") }, categoryKey = "deep-work")
                                 projection.availableContexts.take(8).forEach { ctx ->
-                                    CairnSelectChip(label = ctx, selected = contextFilter == ctx, onClick = { onContextFilterChange(ctx) }, isEmberHighlight = true)
+                                    CairnSelectChip(label = ctx, selected = contextFilter == ctx, onClick = { onContextFilterChange(ctx) }, categoryKey = "deep-work")
                                 }
                             }
                         }
@@ -776,21 +766,20 @@ private fun FieldbookHomeView(
 
                 // Resume draft strip if user left creation midway
                 prefs.creationDraft?.let { draft ->
-                    CairnSunkenBox(borderColor = style.ember.copy(alpha = 0.45f)) {
+                    val joyPal = style.categoryPalette("joy")
+                    CairnCard(color = joyPal.soft.copy(alpha = 0.55f), borderColor = joyPal.border) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("UNFINISHED DRAFT", style = CairnSectionKicker, color = style.emberText)
-                                Text(
-                                    text = draft.title.ifBlank { FieldbookEngine.shapeMeta(draft.shape).label },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontWeight = FontWeight.Medium,
-                                    color = style.text
-                                )
-                            }
+                            CairnSectionTitle(
+                                title = draft.title.ifBlank { FieldbookEngine.shapeMeta(draft.shape).label },
+                                subtitle = "Unfinished draft",
+                                categoryKey = "joy",
+                                icon = CairnIcons.Edit3,
+                                modifier = Modifier.weight(1f)
+                            )
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 CairnSecondaryButton(onClick = onDiscardDraft, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)) {
                                     Text("Discard", style = MaterialTheme.typography.labelSmall)
@@ -827,11 +816,10 @@ private fun FieldbookHomeView(
         if (projection.pickupGuides.isNotEmpty() && query.isBlank()) {
             item(key = "home_pickup") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "PICK UP AGAIN",
-                        style = CairnSectionKicker,
-                        color = style.emberText,
-                        modifier = Modifier.semantics { heading() }
+                    CairnSectionTitle(
+                        title = "Pick Up Again",
+                        categoryKey = "learning",
+                        icon = CairnIcons.BookOpen
                     )
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(projection.pickupGuides, key = { "pickup_${it.id}" }) { guide ->
@@ -907,7 +895,12 @@ private fun FieldbookHomeView(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("WHAT DO YOU NEED?", style = CairnSectionKicker, color = style.text2, modifier = Modifier.semantics { heading() })
+                    CairnSectionTitle(
+                        title = "What Do You Need?",
+                        categoryKey = "systems",
+                        icon = CairnIcons.Compass,
+                        modifier = Modifier.weight(1f)
+                    )
                     CairnSecondaryButton(
                         onClick = onOpenPurposeCustomizer,
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
@@ -949,7 +942,12 @@ private fun FieldbookHomeView(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("YOUR COLLECTIONS", style = CairnSectionKicker, color = style.text2, modifier = Modifier.semantics { heading() })
+                    CairnSectionTitle(
+                        title = "Your Collections",
+                        categoryKey = "joy",
+                        icon = CairnIcons.FolderOpen,
+                        modifier = Modifier.weight(1f)
+                    )
                     CairnSecondaryButton(
                         onClick = onOpenNewCollection,
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
@@ -1021,12 +1019,12 @@ private fun FieldbookHomeView(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = if (query.isNotBlank()) "MATCHES (${projection.filteredGuides.size})"
-                    else "YOUR GUIDES (${projection.filteredGuides.size})",
-                    style = CairnSectionKicker,
-                    color = style.text2,
-                    modifier = Modifier.semantics { heading() }
+                CairnSectionTitle(
+                    title = if (query.isNotBlank()) "Matches" else "Your Guides",
+                    categoryKey = "learning",
+                    icon = CairnIcons.Layers,
+                    badgeText = "${projection.filteredGuides.size}",
+                    modifier = Modifier.weight(1f)
                 )
                 Text(
                     text = "${prefs.layoutMode.replace('_', ' ')} · sorted by ${prefs.sortBy}",
@@ -1122,9 +1120,13 @@ private fun FieldbookHomeView(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("WHAT YOU'VE BEEN LEARNING", style = CairnSectionKicker, color = style.emberText)
-                            Text(digest.windowLabel, style = MaterialTheme.typography.labelSmall, fontFamily = CairnMonoFamily, color = style.text2)
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            CairnSectionTitle(
+                                title = "What You've Been Learning",
+                                subtitle = digest.windowLabel,
+                                categoryKey = "learning",
+                                icon = CairnIcons.Sparkles
+                            )
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             CairnSelectChip(label = "Week", selected = digestWindowDays == 7, onClick = { digestWindowDays = 7 }, isEmberHighlight = true)
@@ -1156,7 +1158,12 @@ private fun FieldbookHomeView(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("RECENTLY USED", style = CairnSectionKicker, color = style.text2)
+                        CairnSectionTitle(
+                            title = "Recently Used",
+                            categoryKey = "rest",
+                            icon = CairnIcons.Clock,
+                            modifier = Modifier.weight(1f)
+                        )
                         CairnSecondaryButton(
                             onClick = onToggleRecentShelf,
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
@@ -1314,8 +1321,9 @@ private fun FieldbookPinnedCoverCard(
                 FieldbookTypeStamp(shapeId = guide.shape, accentEmber = true, size = 46.dp)
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = "PINNED · ${shapeLabel.uppercase(Locale.US)}",
-                        style = CairnSectionKicker,
+                        text = "Pinned · $shapeLabel",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
                         color = style.emberText
                     )
                     Text(
@@ -1744,8 +1752,9 @@ private fun FieldbookUsableGuideView(
                     FieldbookTypeStamp(shapeId = guide.shape, accentEmber = true, size = 48.dp)
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(
-                            text = "${FieldbookEngine.shapeMeta(guide.shape).label.uppercase(Locale.US)} · ${FieldbookEngine.purposeMeta(guide.purpose).label.uppercase(Locale.US)}",
-                            style = CairnSectionKicker,
+                            text = "${FieldbookEngine.shapeMeta(guide.shape).label} · ${FieldbookEngine.purposeMeta(guide.purpose).label}",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
                             color = style.emberText
                         )
                         Text(
@@ -1767,7 +1776,7 @@ private fun FieldbookUsableGuideView(
 
                 if (guide.whenToUse.isNotBlank()) {
                     CairnSunkenBox(borderColor = style.lineStrong) {
-                        Text("WHEN TO USE THIS", style = CairnSectionKicker, color = style.text2)
+                        Text("When to use this", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.text)
                         Text(guide.whenToUse, style = MaterialTheme.typography.bodySmall, color = style.text)
                     }
                 }
@@ -1815,10 +1824,10 @@ private fun FieldbookUsableGuideView(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(
-                                text = if (guide.safetyCritical) "SAFETY & SOURCE VERIFICATION" else "SOURCE & ACCURACY",
-                                style = CairnSectionKicker,
-                                color = if (guide.safetyCritical) style.warn else style.emberText
+                            CairnSectionTitle(
+                                title = if (guide.safetyCritical) "Safety & Source Verification" else "Source & Accuracy",
+                                categoryKey = if (guide.safetyCritical) "deep-work" else "systems",
+                                icon = CairnIcons.Shield
                             )
                             Text(
                                 text = guide.sourceAttribution.ifBlank { "Personal field note — verify critical details against your primary source" },
@@ -1856,7 +1865,13 @@ private fun FieldbookUsableGuideView(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("CONTENTS INDEX (${stepSeq.size} steps)", style = CairnSectionKicker, color = style.text2)
+                        CairnSectionTitle(
+                            title = "Contents Index",
+                            categoryKey = "learning",
+                            icon = CairnIcons.BookOpen,
+                            badgeText = "${stepSeq.size} steps",
+                            modifier = Modifier.weight(1f)
+                        )
                         Text(if (showContentsIndex) "Hide" else "Show", style = MaterialTheme.typography.labelSmall, color = style.emberText)
                     }
                     if (showContentsIndex) {
@@ -1878,10 +1893,14 @@ private fun FieldbookUsableGuideView(
                 val rc = guide.rememberCard
                 val promptLine = rc?.recallCue?.ifBlank { guide.whenToUse } ?: guide.whenToUse.ifBlank { guide.title }
                 val answerLine = rc?.whatToRemember?.ifBlank { guide.summary } ?: guide.summary.ifBlank { guide.referenceNotes }
-                CairnCard(borderColor = style.ember.copy(alpha = 0.5f)) {
-                    Text("RECALL & KEEP FRESH", style = CairnSectionKicker, color = style.emberText)
+                CairnCard(borderColor = style.categoryPalette("learning").border) {
+                    CairnSectionTitle(
+                        title = "Recall & Keep Fresh",
+                        categoryKey = "learning",
+                        icon = CairnIcons.Brain
+                    )
                     CairnSunkenBox {
-                        Text("PROMPT / CUE", style = CairnSectionKicker, color = style.text2)
+                        Text("Prompt / Cue", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.text)
                         Text(promptLine, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = style.text)
                     }
                     if (!revealRememberAnswer) {
@@ -1891,7 +1910,7 @@ private fun FieldbookUsableGuideView(
                         ) { Text("Reveal what to remember") }
                     } else {
                         CairnSunkenBox(borderColor = style.ember.copy(alpha = 0.45f)) {
-                            Text("WHAT TO REMEMBER", style = CairnSectionKicker, color = style.emberText)
+                            Text("What to Remember", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.emberText)
                             Text(answerLine, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = style.text)
                             if (rc?.whyItMatters?.isNotBlank() == true) {
                                 Text("Why it matters: ${rc.whyItMatters}", style = MaterialTheme.typography.bodySmall, color = style.text2)
@@ -1900,7 +1919,7 @@ private fun FieldbookUsableGuideView(
                                 Text("Personal example: ${rc.personalExample}", style = MaterialTheme.typography.bodySmall, color = style.text2)
                             }
                         }
-                        Text("HOW DID IT HOLD UP?", style = CairnSectionKicker, color = style.text2)
+                        Text("How did it hold up?", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.text)
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                             listOf("again" to "Again", "hard" to "Hard", "good" to "Good", "easy" to "Easy").forEach { (g, lbl) ->
                                 CairnSecondaryButton(
@@ -1929,19 +1948,18 @@ private fun FieldbookUsableGuideView(
         // 4b. Recipe (Prep-first & Ingredients separate from Cooking sequence + scale + cues beside steps)
         guide.recipe?.takeIf { guide.shape == FieldbookShapeIds.RECIPE }?.let { rec ->
             item(key = "guide_recipe_${guide.id}") {
-                CairnCard {
+                CairnCard(borderColor = style.categoryPalette("health").border) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("PREP & INGREDIENTS", style = CairnSectionKicker, color = style.emberText)
-                            Text(
-                                text = "${rec.servings.ifBlank { "Flexible" }} · ${rec.prepMinutes}m prep · ${rec.cookMinutes}m cook",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontFamily = CairnMonoFamily,
-                                color = style.text2
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            CairnSectionTitle(
+                                title = "Prep & Ingredients",
+                                subtitle = "${rec.servings.ifBlank { "Flexible" }} · ${rec.prepMinutes}m prep · ${rec.cookMinutes}m cook",
+                                categoryKey = "health",
+                                icon = CairnIcons.Utensils
                             )
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1962,7 +1980,7 @@ private fun FieldbookUsableGuideView(
 
                     if (rec.prepFirstSteps.isNotEmpty()) {
                         CairnSunkenBox(borderColor = style.ember.copy(alpha = 0.4f)) {
-                            Text("PREP FIRST BEFORE HEAT", style = CairnSectionKicker, color = style.emberText)
+                            Text("Prep First Before Heat", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.emberText)
                             rec.prepFirstSteps.forEach { p ->
                                 Text("• $p", style = MaterialTheme.typography.bodySmall, color = style.text)
                             }
@@ -1970,7 +1988,7 @@ private fun FieldbookUsableGuideView(
                     }
 
                     if (rec.ingredients.isNotEmpty()) {
-                        Text("INGREDIENTS", style = CairnSectionKicker, color = style.text2)
+                        Text("Ingredients", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.text)
                         rec.ingredients.forEachIndexed { idx, ing ->
                             val ingKey = ing.id.ifBlank { "ing_$idx" }
                             val isChecked = ingKey in checkedIngredients
@@ -2015,16 +2033,16 @@ private fun FieldbookUsableGuideView(
 
                     if (rec.heatAndTiming.isNotBlank()) {
                         CairnSunkenBox {
-                            Text("HEAT & TIMING", style = CairnSectionKicker, color = style.text2)
+                            Text("Heat & Timing", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.text)
                             Text(rec.heatAndTiming, style = MaterialTheme.typography.bodySmall, color = style.text)
                         }
                     }
                     if (rec.sensoryCues.isNotEmpty()) {
-                        Text("SENSORY CUES", style = CairnSectionKicker, color = style.text2)
+                        Text("Sensory Cues", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.text)
                         rec.sensoryCues.forEach { cue -> Text("• $cue", style = MaterialTheme.typography.bodySmall, color = style.text2) }
                     }
                     if (rec.substitutions.isNotEmpty()) {
-                        Text("SUBSTITUTIONS", style = CairnSectionKicker, color = style.text2)
+                        Text("Substitutions", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.text)
                         rec.substitutions.forEach { sub -> Text("• $sub", style = MaterialTheme.typography.bodySmall, color = style.text2) }
                     }
                     if (rec.storageNotes.isNotBlank()) {
@@ -2037,17 +2055,17 @@ private fun FieldbookUsableGuideView(
         // 4c. Situation Guide (Say Aloud vs Private Prep + Before/During/After + Rehearsal)
         guide.situation?.takeIf { guide.shape == FieldbookShapeIds.SITUATION_GUIDE }?.let { sit ->
             item(key = "guide_situation_${guide.id}") {
-                CairnCard {
+                CairnCard(borderColor = style.categoryPalette("relationships").border) {
                     if (sit.intention.isNotBlank()) {
                         CairnSunkenBox(borderColor = style.lineStrong) {
-                            Text("YOUR INTENTION", style = CairnSectionKicker, color = style.text2)
+                            Text("Your Intention", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.text)
                             Text(sit.intention, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = style.text)
                         }
                     }
 
                     if (sit.sayAloudPhrases.isNotEmpty()) {
                         CairnSunkenBox(borderColor = style.ember.copy(alpha = 0.55f)) {
-                            Text("WORDS TO SAY ALOUD", style = CairnSectionKicker, color = style.emberText)
+                            Text("Words to Say Aloud", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.emberText)
                             sit.sayAloudPhrases.forEach { phrase ->
                                 Text("“$phrase”", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = style.text)
                             }
@@ -2063,7 +2081,7 @@ private fun FieldbookUsableGuideView(
                         }
                         if (showPrivatePrep) {
                             CairnSunkenBox {
-                                Text("PRIVATE PREP (DO NOT READ ALOUD)", style = CairnSectionKicker, color = style.text2)
+                                Text("Private Prep (Eyes Only)", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.text)
                                 Text(sit.privatePrepNotes, style = MaterialTheme.typography.bodySmall, color = style.text)
                             }
                         }
@@ -2078,7 +2096,7 @@ private fun FieldbookUsableGuideView(
                     }
                     if (showRehearsal) {
                         CairnSunkenBox(borderColor = style.ember.copy(alpha = 0.5f)) {
-                            Text("CALM REHEARSAL", style = CairnSectionKicker, color = style.emberText)
+                            Text("Calm Rehearsal", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.emberText)
                             Text("1. Take one slow breath and notice your shoulders.", style = MaterialTheme.typography.bodySmall, color = style.text)
                             if (sit.intention.isNotBlank()) {
                                 Text("2. Anchor intention: ${sit.intention}", style = MaterialTheme.typography.bodySmall, color = style.text)
@@ -2090,27 +2108,27 @@ private fun FieldbookUsableGuideView(
                     }
 
                     if (sit.whatToNotice.isNotEmpty()) {
-                        Text("WHAT TO NOTICE", style = CairnSectionKicker, color = style.emberText)
+                        Text("What to Notice", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.emberText)
                         sit.whatToNotice.forEach { n -> Text("• $n", style = MaterialTheme.typography.bodySmall, color = style.text) }
                     }
                     if (sit.beforeSteps.isNotEmpty()) {
-                        Text("BEFORE", style = CairnSectionKicker, color = style.text2)
+                        Text("Before", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.text)
                         sit.beforeSteps.forEach { b -> Text("• $b", style = MaterialTheme.typography.bodySmall, color = style.text) }
                     }
                     if (sit.duringSteps.isNotEmpty()) {
-                        Text("DURING", style = CairnSectionKicker, color = style.text2)
+                        Text("During", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.text)
                         sit.duringSteps.forEach { d -> Text("• $d", style = MaterialTheme.typography.bodySmall, color = style.text) }
                     }
                     if (sit.afterSteps.isNotEmpty()) {
-                        Text("AFTER", style = CairnSectionKicker, color = style.text2)
+                        Text("After", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.text)
                         sit.afterSteps.forEach { a -> Text("• $a", style = MaterialTheme.typography.bodySmall, color = style.text) }
                     }
                     if (sit.questionsToAsk.isNotEmpty()) {
-                        Text("HELPFUL QUESTIONS", style = CairnSectionKicker, color = style.text2)
+                        Text("Helpful Questions", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.text)
                         sit.questionsToAsk.forEach { q -> Text("• $q", style = MaterialTheme.typography.bodySmall, color = style.text) }
                     }
                     if (sit.avoidList.isNotEmpty()) {
-                        Text("AVOID", style = CairnSectionKicker, color = style.warn)
+                        Text("Avoid", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.warn)
                         sit.avoidList.forEach { a -> Text("• $a", style = MaterialTheme.typography.bodySmall, color = style.text2) }
                     }
                     if (sit.boundaryOrExit.isNotBlank()) {
@@ -2126,18 +2144,18 @@ private fun FieldbookUsableGuideView(
         // 4d. Decision Guide (Interactive Branch Walker with explicit Other & I'm not sure)
         guide.decision?.takeIf { guide.shape == FieldbookShapeIds.DECISION_GUIDE }?.let { dec ->
             item(key = "guide_decision_${guide.id}") {
-                CairnCard {
+                CairnCard(borderColor = style.categoryPalette("deep-work").border) {
                     if (dec.question.isNotBlank()) {
                         Text(dec.question, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = style.text)
                     }
                     if (dec.signsToPause.isNotEmpty()) {
                         CairnSunkenBox(borderColor = style.warn) {
-                            Text("SIGNS TO PAUSE FIRST", style = CairnSectionKicker, color = style.warn)
+                            Text("Signs to Pause First", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.warn)
                             dec.signsToPause.forEach { s -> Text("• $s", style = MaterialTheme.typography.bodySmall, color = style.text) }
                         }
                     }
 
-                    Text("TAP WHAT FITS RIGHT NOW", style = CairnSectionKicker, color = style.emberText)
+                    Text("Tap What Fits Right Now", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.emberText)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         dec.branches.forEach { br ->
                             val bid = br.id.ifBlank { br.conditionLabel }
@@ -2183,7 +2201,7 @@ private fun FieldbookUsableGuideView(
                         }
                         "__other__" -> {
                             CairnSunkenBox(borderColor = style.lineStrong) {
-                                Text("OTHER PATH", style = CairnSectionKicker, color = style.text2)
+                                Text("Other Path", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.text)
                                 Text(
                                     text = dec.otherPathNote.ifBlank { "None of the listed conditions fit cleanly — pause, write what is different below, or look at your linked context before committing." },
                                     style = MaterialTheme.typography.bodySmall,
@@ -2193,7 +2211,7 @@ private fun FieldbookUsableGuideView(
                         }
                         "__unsure__" -> {
                             CairnSunkenBox(borderColor = style.ember.copy(alpha = 0.55f)) {
-                                Text("IF NOT SURE", style = CairnSectionKicker, color = style.emberText)
+                                Text("If Not Sure", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.emberText)
                                 Text(
                                     text = dec.unsurePathNote.ifBlank { "You do not have to decide right this second. Ask for a time window, check the signs to pause above, or gather one missing fact first." },
                                     style = MaterialTheme.typography.bodySmall,
@@ -2205,7 +2223,7 @@ private fun FieldbookUsableGuideView(
                             val activeBr = dec.branches.firstOrNull { (it.id.ifBlank { it.conditionLabel }) == selectedDecisionBranch }
                             activeBr?.let { br ->
                                 CairnSunkenBox(borderColor = style.ember) {
-                                    Text("SUGGESTED PATH", style = CairnSectionKicker, color = style.emberText)
+                                    Text("Suggested Path", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.emberText)
                                     Text(br.chosenPath, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = style.text)
                                     if (br.consequences.isNotBlank()) {
                                         Text("Likely consequence: ${br.consequences}", style = MaterialTheme.typography.bodySmall, color = style.text2)
@@ -2222,7 +2240,7 @@ private fun FieldbookUsableGuideView(
                     }
 
                     HorizontalDivider(color = style.line)
-                    Text("CHOSEN OUTCOME (OPTIONAL)", style = CairnSectionKicker, color = style.text2)
+                    Text("Chosen Outcome (Optional)", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.text)
                     OutlinedTextField(
                         value = decisionOutcomeInput,
                         onValueChange = { decisionOutcomeInput = it },
@@ -2240,10 +2258,10 @@ private fun FieldbookUsableGuideView(
         // 4e. Troubleshooting Guide (Checkable Safe Checks + Symptom Matcher + Prominent Stop Conditions)
         guide.troubleshoot?.takeIf { guide.shape == FieldbookShapeIds.TROUBLESHOOTING_GUIDE }?.let { ts ->
             item(key = "guide_troubleshoot_${guide.id}") {
-                CairnCard {
+                CairnCard(borderColor = style.categoryPalette("systems").border) {
                     if (ts.firstSafeChecks.isNotEmpty()) {
                         CairnSunkenBox(borderColor = style.ember) {
-                            Text("FIRST SAFE CHECKS", style = CairnSectionKicker, color = style.emberText)
+                            Text("First Safe Checks", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.emberText)
                             ts.firstSafeChecks.forEachIndexed { idx, chk ->
                                 val isDone = idx in checkedSafeChecks
                                 Row(
@@ -2267,7 +2285,7 @@ private fun FieldbookUsableGuideView(
                     }
 
                     if (ts.causes.isNotEmpty()) {
-                        Text("WHAT SYMPTOM MATCHES?", style = CairnSectionKicker, color = style.text2)
+                        Text("What Symptom Matches?", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.text)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             CairnSelectChip(label = "Show all", selected = selectedSymptomIdx < 0, onClick = { selectedSymptomIdx = -1 }, isEmberHighlight = true)
                             ts.causes.forEachIndexed { idx, c ->
@@ -2298,7 +2316,7 @@ private fun FieldbookUsableGuideView(
 
                     if (ts.stopConditions.isNotEmpty()) {
                         CairnSunkenBox(borderColor = style.danger) {
-                            Text("STOP CONDITIONS", style = CairnSectionKicker, color = style.danger)
+                            Text("Stop Conditions", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.danger)
                             ts.stopConditions.forEach { st -> Text("• $st", style = MaterialTheme.typography.bodySmall, color = style.text) }
                         }
                     }
@@ -2312,8 +2330,12 @@ private fun FieldbookUsableGuideView(
         // 4f. Skill Path (Warm Connected Milestones + Own Written Evidence, zero mastery % claim)
         guide.skillPath?.takeIf { guide.shape == FieldbookShapeIds.SKILL_PATH }?.let { sp ->
             item(key = "guide_skillpath_${guide.id}") {
-                CairnCard {
-                    Text("SKILL PRACTICE PATH", style = CairnSectionKicker, color = style.emberText)
+                CairnCard(borderColor = style.categoryPalette("learning").border) {
+                    CairnSectionTitle(
+                        title = "Skill Practice Path",
+                        categoryKey = "learning",
+                        icon = CairnIcons.TrendingUp
+                    )
                     if (sp.whyItMatters.isNotBlank()) {
                         Text("Why it matters: ${sp.whyItMatters}", style = MaterialTheme.typography.bodySmall, color = style.text)
                     }
@@ -2321,7 +2343,7 @@ private fun FieldbookUsableGuideView(
                         Text("Current comfort: ${sp.currentComfort}", style = MaterialTheme.typography.bodySmall, color = style.text2)
                     }
                     if (sp.milestones.isNotEmpty()) {
-                        Text("MILESTONES (TAP AS YOU PRACTISE)", style = CairnSectionKicker, color = style.text2)
+                        Text("Milestones (Tap as You Practise)", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.text)
                         sp.milestones.forEachIndexed { idx, ms ->
                             val isHit = idx in sp.completedMilestoneIndices
                             Row(
@@ -2364,16 +2386,16 @@ private fun FieldbookUsableGuideView(
                     }
                     if (sp.selfCheckQuestion.isNotBlank()) {
                         CairnSunkenBox {
-                            Text("FEEDBACK CHECK", style = CairnSectionKicker, color = style.text2)
+                            Text("Feedback Check", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.text)
                             Text(sp.selfCheckQuestion, style = MaterialTheme.typography.bodySmall, color = style.text)
                         }
                     }
                     if (sp.examples.isNotEmpty()) {
-                        Text("EXAMPLES", style = CairnSectionKicker, color = style.text2)
+                        Text("Examples", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.text)
                         sp.examples.forEach { ex -> Text("• $ex", style = MaterialTheme.typography.bodySmall, color = style.text2) }
                     }
                     HorizontalDivider(color = style.line)
-                    Text("YOUR EVIDENCE OF PROGRESS", style = CairnSectionKicker, color = style.emberText)
+                    Text("Your Evidence of Progress", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.emberText)
                     sp.progressEvidenceNotes.forEach { evNote ->
                         CairnSunkenBox { Text(evNote, style = MaterialTheme.typography.bodySmall, color = style.text) }
                     }
@@ -2401,25 +2423,29 @@ private fun FieldbookUsableGuideView(
         // 4g. Reference Guide (Core Info, Definitions, Examples, Exceptions)
         guide.referenceGuide?.takeIf { guide.shape == FieldbookShapeIds.REFERENCE_GUIDE }?.let { rg ->
             item(key = "guide_reference_${guide.id}") {
-                CairnCard {
-                    Text("REFERENCE STRUCTURE", style = CairnSectionKicker, color = style.emberText)
+                CairnCard(borderColor = style.categoryPalette("learning").border) {
+                    CairnSectionTitle(
+                        title = "Reference Structure",
+                        categoryKey = "learning",
+                        icon = CairnIcons.BookOpen
+                    )
                     if (rg.coreInfo.isNotBlank()) {
                         CairnSunkenBox(borderColor = style.lineStrong) {
-                            Text("CORE INFORMATION", style = CairnSectionKicker, color = style.text2)
+                            Text("Core Information", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.text)
                             Text(rg.coreInfo, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = style.text)
                         }
                     }
                     if (rg.definitions.isNotEmpty()) {
-                        Text("DEFINITIONS", style = CairnSectionKicker, color = style.text2)
+                        Text("Definitions", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.text)
                         rg.definitions.forEach { d -> Text("• $d", style = MaterialTheme.typography.bodySmall, color = style.text) }
                     }
                     if (rg.examples.isNotEmpty()) {
-                        Text("EXAMPLES", style = CairnSectionKicker, color = style.text2)
+                        Text("Examples", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.text)
                         rg.examples.forEach { ex -> Text("• $ex", style = MaterialTheme.typography.bodySmall, color = style.text) }
                     }
                     if (rg.exceptions.isNotEmpty()) {
                         CairnSunkenBox(borderColor = style.warn) {
-                            Text("EXCEPTIONS & BOUNDARIES", style = CairnSectionKicker, color = style.warn)
+                            Text("Exceptions & Boundaries", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.warn)
                             rg.exceptions.forEach { exc -> Text("• $exc", style = MaterialTheme.typography.bodySmall, color = style.text) }
                         }
                     }
@@ -2430,20 +2456,24 @@ private fun FieldbookUsableGuideView(
         // 4h. Project Guide (Outcome, Phases with linked guides, Dependencies, Checkpoints)
         guide.projectGuide?.takeIf { guide.shape == FieldbookShapeIds.PROJECT_GUIDE }?.let { pg ->
             item(key = "guide_project_${guide.id}") {
-                CairnCard {
-                    Text("PROJECT MAP", style = CairnSectionKicker, color = style.emberText)
+                CairnCard(borderColor = style.categoryPalette("deep-work").border) {
+                    CairnSectionTitle(
+                        title = "Project Map",
+                        categoryKey = "deep-work",
+                        icon = CairnIcons.Compass
+                    )
                     if (pg.outcome.isNotBlank()) {
                         CairnSunkenBox {
-                            Text("OUTCOME", style = CairnSectionKicker, color = style.text2)
+                            Text("Outcome", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.text)
                             Text(pg.outcome, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = style.text)
                         }
                     }
                     if (pg.dependencies.isNotEmpty()) {
-                        Text("DEPENDENCIES", style = CairnSectionKicker, color = style.text2)
+                        Text("Dependencies", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.text)
                         pg.dependencies.forEach { dep -> Text("• $dep", style = MaterialTheme.typography.bodySmall, color = style.text2) }
                     }
                     if (pg.phases.isNotEmpty()) {
-                        Text("PHASES", style = CairnSectionKicker, color = style.text2)
+                        Text("Phases", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.text)
                         pg.phases.forEachIndexed { idx, ph ->
                             CairnSunkenBox(borderColor = if (ph.done) style.ember.copy(alpha = 0.5f) else style.line) {
                                 Row(
@@ -2481,7 +2511,7 @@ private fun FieldbookUsableGuideView(
                         }
                     }
                     if (pg.checkpoints.isNotEmpty()) {
-                        Text("PROJECT CHECKPOINTS", style = CairnSectionKicker, color = style.text2)
+                        Text("Project Checkpoints", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.text)
                         pg.checkpoints.forEachIndexed { idx, cp ->
                             val hit = idx in pg.completedCheckpoints
                             Row(
@@ -2506,13 +2536,18 @@ private fun FieldbookUsableGuideView(
         // 4i. Grouped or Flat Checklist (persisted offline completion + Reset button)
         if (guide.checklistGroups.isNotEmpty() || guide.checklistItems.isNotEmpty()) {
             item(key = "guide_checklist_${guide.id}") {
-                CairnCard {
+                CairnCard(borderColor = style.categoryPalette("systems").border) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("CHECKLIST (ANY ORDER)", style = CairnSectionKicker, color = style.emberText)
+                        CairnSectionTitle(
+                            title = "Checklist (Any Order)",
+                            categoryKey = "systems",
+                            icon = CairnIcons.CheckCircle2,
+                            modifier = Modifier.weight(1f)
+                        )
                         if (guide.checkedChecklistKeys.isNotEmpty()) {
                             CairnSecondaryButton(
                                 onClick = onResetChecklist,
@@ -2524,7 +2559,7 @@ private fun FieldbookUsableGuideView(
                     if (guide.checklistGroups.isNotEmpty()) {
                         guide.checklistGroups.forEachIndexed { gIdx, grp ->
                             if (grp.groupTitle.isNotBlank()) {
-                                Text(grp.groupTitle.uppercase(Locale.US), style = CairnSectionKicker, color = style.text2)
+                                Text(grp.groupTitle, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.text)
                             }
                             grp.items.forEachIndexed { iIdx, itemText ->
                                 val key = "grp_${gIdx}_$iIdx"
@@ -2576,11 +2611,12 @@ private fun FieldbookUsableGuideView(
         // 4j. Ordered Steps (with adjacent heat/timing/sensory cues & sub-guide jumps)
         if (guide.steps.isNotEmpty()) {
             item(key = "guide_steps_${guide.id}") {
-                CairnCard {
-                    Text(
-                        text = if (guide.shape == FieldbookShapeIds.RECIPE) "COOKING SEQUENCE (${guide.steps.size})" else "STEPS (${guide.steps.size})",
-                        style = CairnSectionKicker,
-                        color = style.text2
+                CairnCard(borderColor = style.categoryPalette("deep-work").border) {
+                    CairnSectionTitle(
+                        title = if (guide.shape == FieldbookShapeIds.RECIPE) "Cooking Sequence" else "Steps",
+                        categoryKey = "deep-work",
+                        icon = CairnIcons.Layers,
+                        badgeText = "${guide.steps.size}"
                     )
                     guide.steps.forEachIndexed { idx, st ->
                         CairnSunkenBox {
@@ -2617,7 +2653,11 @@ private fun FieldbookUsableGuideView(
         if (guide.referenceNotes.isNotBlank()) {
             item(key = "guide_notes_${guide.id}") {
                 CairnCard {
-                    Text("NOTES & DETAILS", style = CairnSectionKicker, color = style.text2)
+                    CairnSectionTitle(
+                        title = "Notes & Details",
+                        categoryKey = "rest",
+                        icon = CairnIcons.FileText
+                    )
                     Text(guide.referenceNotes, style = MaterialTheme.typography.bodySmall, color = style.text)
                 }
             }
@@ -2626,9 +2666,13 @@ private fun FieldbookUsableGuideView(
         // 5. Linked Reusable Sub-Guides (by reference — never copied)
         if (linkedGuides.isNotEmpty()) {
             item(key = "guide_linked_${guide.id}") {
-                CairnCard {
-                    Text("REUSABLE LINKED GUIDES", style = CairnSectionKicker, color = style.emberText)
-                    Text("Linked by reference — edits to the original guide update automatically here.", style = MaterialTheme.typography.labelSmall, color = style.text2)
+                CairnCard(borderColor = style.categoryPalette("learning").border) {
+                    CairnSectionTitle(
+                        title = "Reusable Linked Guides",
+                        subtitle = "Linked by reference — edits to the original guide update automatically here.",
+                        categoryKey = "learning",
+                        icon = CairnIcons.Link2
+                    )
                     linkedGuides.forEach { child ->
                         CairnSunkenBox(
                             modifier = Modifier
@@ -2650,8 +2694,12 @@ private fun FieldbookUsableGuideView(
 
         // 6. Private "Used in real life" Trail & Across Cairn Links
         item(key = "guide_trail_${guide.id}") {
-            CairnCard {
-                Text("USED IN REAL LIFE", style = CairnSectionKicker, color = style.emberText)
+            CairnCard(borderColor = style.categoryPalette("relationships").border) {
+                CairnSectionTitle(
+                    title = "Used in Real Life",
+                    categoryKey = "relationships",
+                    icon = CairnIcons.Sparkles
+                )
                 Text(evidence.headline, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = style.text)
 
                 if (guideUseLogs.isNotEmpty()) {
@@ -2689,7 +2737,11 @@ private fun FieldbookUsableGuideView(
                 }
 
                 HorizontalDivider(color = style.line)
-                Text("CONNECT ACROSS CAIRN", style = CairnSectionKicker, color = style.text2)
+                CairnSectionTitle(
+                    title = "Connect Across Cairn",
+                    categoryKey = "systems",
+                    icon = CairnIcons.Link2
+                )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     CairnSecondaryButton(onClick = onScheduleBlock, modifier = Modifier.heightIn(min = 48.dp)) { Text("Schedule Block") }
                     CairnSecondaryButton(onClick = onOpenReflect, modifier = Modifier.heightIn(min = 48.dp)) { Text("Reflect in Journal") }
@@ -2764,8 +2816,9 @@ private fun FieldbookStepByStepView(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = if (linkedTimeBlockId != null) "TIME BLOCK STEP FOCUS" else "STEP BY STEP",
-                    style = CairnSectionKicker,
+                    text = if (linkedTimeBlockId != null) "Time Block Step Focus" else "Step by Step",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
                     color = style.emberText
                 )
                 Text(
@@ -2785,11 +2838,11 @@ private fun FieldbookStepByStepView(
             ) { Text("Pause") }
         }
 
-        LinearProgressIndicator(
-            progress = { ((currentIdx + 1).toFloat() / steps.size.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f) },
-            color = style.ember,
+        CairnProgressTrack(
+            progress = ((currentIdx + 1).toFloat() / steps.size.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f),
+            indicatorColor = style.ember,
             trackColor = style.lineStrong,
-            modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp))
+            modifier = Modifier.fillMaxWidth()
         )
 
         Text(
@@ -2820,7 +2873,7 @@ private fun FieldbookStepByStepView(
 
         CairnCard(borderColor = style.ember.copy(alpha = 0.45f)) {
             if (!active.step.orderRequired) {
-                Text("FLEXIBLE ORDER · CAN JUMP ANY STEP", style = CairnSectionKicker, color = style.text2)
+                Text("Flexible order · Can jump any step", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium, color = style.text2)
             }
             Text(
                 text = active.step.title,
@@ -2837,19 +2890,19 @@ private fun FieldbookStepByStepView(
             }
             if (guide.shape == FieldbookShapeIds.RECIPE && !guide.recipe?.heatAndTiming.isNullOrBlank()) {
                 CairnSunkenBox {
-                    Text("HEAT & TIMING", style = CairnSectionKicker, color = style.text2)
+                    Text("Heat & Timing", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.text)
                     Text(guide.recipe?.heatAndTiming.orEmpty(), style = MaterialTheme.typography.bodySmall, color = style.text2)
                 }
             }
             if (active.step.sensoryCue.isNotBlank()) {
                 CairnSunkenBox(borderColor = style.ember.copy(alpha = 0.4f)) {
-                    Text("WHAT TO NOTICE", style = CairnSectionKicker, color = style.emberText)
+                    Text("What to Notice", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.emberText)
                     Text(active.step.sensoryCue, style = MaterialTheme.typography.bodySmall, color = style.text)
                 }
             }
             if (active.step.warningNote.isNotBlank()) {
                 CairnSunkenBox(borderColor = style.warn) {
-                    Text("CARE NOTE", style = CairnSectionKicker, color = style.warn)
+                    Text("Care Note", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.warn)
                     Text(active.step.warningNote, style = MaterialTheme.typography.bodySmall, color = style.text)
                 }
             }

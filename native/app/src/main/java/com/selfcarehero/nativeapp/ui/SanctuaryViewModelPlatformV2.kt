@@ -15,13 +15,9 @@ import com.selfcarehero.nativeapp.domain.ManualAiThreadEntry
 import com.selfcarehero.nativeapp.domain.PreparedAiHandoffBrief
 import com.selfcarehero.nativeapp.domain.TimeBlockTask
 import com.selfcarehero.nativeapp.plugins.InstalledPluginWorkspaceV2
-import com.selfcarehero.nativeapp.plugins.PendingPluginCairnAction
-import com.selfcarehero.nativeapp.plugins.PluginPermissionDiff
 import com.selfcarehero.nativeapp.plugins.PluginPlacementOption
-import com.selfcarehero.nativeapp.plugins.PluginWorkspaceCapability
 import com.selfcarehero.nativeapp.plugins.PluginWorkspacePermissionBroker
 import com.selfcarehero.nativeapp.plugins.PluginWorkspaceRuntimeState
-import com.selfcarehero.nativeapp.plugins.PluginWorkspaceV2Json
 import com.selfcarehero.nativeapp.plugins.PluginWorkspaceV2Package
 import com.selfcarehero.nativeapp.plugins.PluginWorkspaceV2Runtime
 import com.selfcarehero.nativeapp.plugins.PluginWorkspaceV2Templates

@@ -24,13 +24,9 @@ import com.selfcarehero.nativeapp.data.UserPreferencesSnapshot
 import com.selfcarehero.nativeapp.domain.AdaptiveReminderChannels
 import com.selfcarehero.nativeapp.domain.AdaptiveReminderEngine
 import com.selfcarehero.nativeapp.domain.AdaptiveReminderItem
-import com.selfcarehero.nativeapp.domain.AgentExecutedActionRecord
-import com.selfcarehero.nativeapp.domain.AgentFlightMode
 import com.selfcarehero.nativeapp.domain.AgentHostEffect
-import com.selfcarehero.nativeapp.domain.AgentPendingActionProposal
 import com.selfcarehero.nativeapp.domain.AiAgentVaultStore
 import com.selfcarehero.nativeapp.domain.AiChatMessage
-import com.selfcarehero.nativeapp.domain.AiContextScope
 import com.selfcarehero.nativeapp.domain.AlertItem
 import com.selfcarehero.nativeapp.domain.AnalyticsAndReviewEngine
 import com.selfcarehero.nativeapp.domain.AntiGoalItem
@@ -45,12 +41,11 @@ import com.selfcarehero.nativeapp.domain.CloudProvidersCatalog
 import com.selfcarehero.nativeapp.domain.CompanionStateBackupBridge
 import com.selfcarehero.nativeapp.domain.CompanionStorageContract
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
-import com.selfcarehero.nativeapp.domain.DirectAiProviderKind
 import com.selfcarehero.nativeapp.domain.EcosystemCascadeAndUndoEngine
 import com.selfcarehero.nativeapp.domain.EncryptedBackupCodec
 import com.selfcarehero.nativeapp.domain.EntityRelationEngine
-import com.selfcarehero.nativeapp.domain.EventRecord
 import com.selfcarehero.nativeapp.domain.ExplorationItem
+import com.selfcarehero.nativeapp.domain.GoodDeedEntry
 import com.selfcarehero.nativeapp.domain.FeynmanDeckTopic
 import com.selfcarehero.nativeapp.domain.FeynmanEngine
 import com.selfcarehero.nativeapp.domain.FeynmanPromptModeId
@@ -180,7 +175,6 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -2956,7 +2950,7 @@ class SanctuaryViewModel(
 
     // === UNIVERSAL QUICK ADD ===
     fun submitQuickAdd(
-        kind: String, // 'task' | 'timeblock' | 'goal' | 'habit' | 'skill' | 'exploration'
+        kind: String, // 'task' | 'timeblock' | 'goal' | 'habit' | 'skill' | 'learning' | 'journal' | 'experience' | 'reminder' | 'exploration'
         title: String,
         categoryOrPillar: String,
         durationMinutes: Int,
@@ -2964,8 +2958,17 @@ class SanctuaryViewModel(
         dateStr: String
     ) {
         if (title.isBlank()) return
+        val cleanTitle = title.trim()
         val now = System.currentTimeMillis()
-        updateState(rescheduleAlarms = kind == "timeblock", toast = "Created $kind '$title'") { s ->
+        val toastLabel = when (kind) {
+            "timeblock" -> "time block"
+            "learning" -> "learning note"
+            "journal" -> "journal entry"
+            "experience" -> "experience"
+            "reminder" -> "reminder"
+            else -> kind
+        }
+        updateState(rescheduleAlarms = kind == "timeblock" || kind == "reminder", toast = "Created $toastLabel '$cleanTitle'") { s ->
             when (kind) {
                 "timeblock" -> {
                     val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
@@ -2973,7 +2976,7 @@ class SanctuaryViewModel(
                     val createdRes = TimeBlockLifecycleEngine.createTimeBlockTask(
                         existingTasks = tbState.tasks,
                         input = QuickCreateBlockInput(
-                            title = title.trim(),
+                            title = cleanTitle,
                             date = dateStr,
                             durationMinutes = durationMinutes.coerceIn(5, 480),
                             placement = placement,
@@ -2989,7 +2992,7 @@ class SanctuaryViewModel(
                 "task" -> {
                     val (task, tb) = RelationshipEngine.createQuickAddTask(
                         QuickAddTaskParams(
-                            title = title.trim(),
+                            title = cleanTitle,
                             pillar = categoryOrPillar,
                             estimatedDurationMinutes = durationMinutes,
                             scheduledDate = dateStr
@@ -3003,13 +3006,60 @@ class SanctuaryViewModel(
                 }
                 "goal" -> {
                     val goal = RelationshipEngine.createQuickAddGoal(
-                        QuickAddGoalParams(title = title.trim(), pillar = categoryOrPillar),
+                        QuickAddGoalParams(title = cleanTitle, pillar = categoryOrPillar),
                         nowMs = now
                     )
                     s.copy(connectedGoals = s.connectedGoals.orEmpty() + goal)
                 }
+                "learning" -> {
+                    val item = LearnedItem(
+                        id = "li_$now",
+                        title = cleanTitle,
+                        pillarId = categoryOrPillar,
+                        category = categoryOrPillar,
+                        takeaway = cleanTitle,
+                        nextReviewDate = dateStr,
+                        createdAt = now,
+                        updatedAt = now
+                    )
+                    s.copy(learnedItems = listOf(item) + s.learnedItems.orEmpty())
+                }
+                "journal" -> {
+                    val entry = JournalEntry(
+                        id = "jr_$now",
+                        d = dateStr,
+                        m = 3,
+                        t = cleanTitle,
+                        g = listOf(categoryOrPillar).filter { it.isNotBlank() }
+                    )
+                    s.copy(jr = listOf(entry) + s.jr)
+                }
+                "experience" -> {
+                    val moment = GoodDeedEntry(
+                        id = "exp_moment_$now",
+                        d = dateStr,
+                        tm = startTime.ifBlank { DateTimeUtils.nowTimeStr() },
+                        target = if (categoryOrPillar == "care") "others" else "self",
+                        text = cleanTitle
+                    )
+                    s.copy(goodDeeds = listOf(moment) + s.goodDeeds)
+                }
+                "reminder" -> {
+                    val alertTime = startTime.takeIf { it.isNotBlank() } ?: "09:00"
+                    val alert = AlertItem(
+                        id = "rm_$now",
+                        n = cleanTitle,
+                        icon = "🔔",
+                        type = "custom",
+                        active = true,
+                        tm = alertTime,
+                        times = listOf(alertTime),
+                        deliveryMode = "normal"
+                    )
+                    s.copy(rm = listOf(alert) + s.rm)
+                }
                 "exploration" -> {
-                    val item = ExplorationItem(id = "exp_$now", title = title.trim(), createdAt = now, updatedAt = now)
+                    val item = ExplorationItem(id = "exp_$now", title = cleanTitle, createdAt = now, updatedAt = now)
                     s.copy(explorationItems = listOf(item) + s.explorationItems.orEmpty())
                 }
                 else -> {
@@ -3020,7 +3070,7 @@ class SanctuaryViewModel(
                         id = "n_$now",
                         p = parentPillar,
                         e = if (kind == "skill") "🌱" else "✨",
-                        n = title.trim(),
+                        n = cleanTitle,
                         k = "check",
                         g = 1,
                         nature = if (kind == "skill") "skill" else "habit",

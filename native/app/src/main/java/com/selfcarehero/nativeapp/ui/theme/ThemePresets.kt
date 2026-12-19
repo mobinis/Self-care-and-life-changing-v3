@@ -107,11 +107,26 @@ data class SanctuaryStyleConfig(
     val skyFlow: Color = SkyHorizonFlowLight,
     val skyDip: Color = SkyHorizonDipLight,
     val skyDusk: Color = SkyHorizonDuskLight,
-    val skyNight: Color = SkyHorizonNightLight
+    val skyNight: Color = SkyHorizonNightLight,
+    // Editorial Design System Tokens (Phase 1)
+    val sage: Color = CairnSageLight,
+    val softGreen: Color = CairnSoftGreenLight,
+    val terracotta: Color = CairnTerracottaLight,
+    val butter: Color = CairnButterYellowLight,
+    val butterSoft: Color = CairnButterSoftLight,
+    val sectionGap: Dp = 20.dp,
+    val itemGap: Dp = 10.dp,
+    val screenHorizontalPadding: Dp = 16.dp,
+    val borderWidth: Dp = 1.dp,
+    val motionShortMs: Int = 160,
+    val motionMediumMs: Int = 260
 ) {
-    val cardCorner: Dp get() = (12f * borderRadiusFactor).dp
+    val cardCorner: Dp get() = (14f * borderRadiusFactor).dp
     val controlCorner: Dp get() = (10f * borderRadiusFactor).dp
     val smallCorner: Dp get() = (8f * borderRadiusFactor).dp
+    val sheetCorner: Dp get() = (20f * borderRadiusFactor).dp
+    val effectiveMotionShortMs: Int get() = if (reducedMotion) 0 else motionShortMs
+    val effectiveMotionMediumMs: Int get() = if (reducedMotion) 0 else motionMediumMs
     val displayFontFamily: FontFamily get() = resolveFontPresetMeta(fontFamilyPreset).displayFamily
     fun heatColor(step: Int): Color = when (step.coerceIn(0, 4)) {
         0 -> heat0
@@ -246,12 +261,22 @@ fun buildScreenStyleConfig(
     val padding = when (density) {
         "spacious" -> 20.dp
         "compact" -> 10.dp
-        else -> 14.dp
+        else -> 16.dp
     }
     val spacing = when (density) {
         "spacious" -> 14.dp
         "compact" -> 8.dp
         else -> 10.dp
+    }
+    val sectionGap = when (density) {
+        "spacious" -> 26.dp
+        "compact" -> 14.dp
+        else -> 20.dp
+    }
+    val horizontalPad = when (density) {
+        "spacious" -> 20.dp
+        "compact" -> 12.dp
+        else -> 16.dp
     }
     val defaultFontForPreset = when (preset) {
         "nordic_slate", "compact_grid" -> "inter"
@@ -464,7 +489,15 @@ fun buildScreenStyleConfig(
             skyFlow = SkyHorizonFlowDark,
             skyDip = SkyHorizonDipDark,
             skyDusk = SkyHorizonDuskDark,
-            skyNight = SkyHorizonNightDark
+            skyNight = SkyHorizonNightDark,
+            sage = CairnSageDark,
+            softGreen = CairnSoftGreenDark,
+            terracotta = CairnTerracottaDark,
+            butter = CairnButterYellowDark,
+            butterSoft = CatJoySoftDark,
+            sectionGap = sectionGap,
+            itemGap = spacing,
+            screenHorizontalPadding = horizontalPad
         )
     } else {
         val bg = when (preset) {
@@ -656,7 +689,15 @@ fun buildScreenStyleConfig(
             skyFlow = SkyHorizonFlowLight,
             skyDip = SkyHorizonDipLight,
             skyDusk = SkyHorizonDuskLight,
-            skyNight = SkyHorizonNightLight
+            skyNight = SkyHorizonNightLight,
+            sage = CairnSageLight,
+            softGreen = CairnSoftGreenLight,
+            terracotta = CairnTerracottaLight,
+            butter = CairnButterYellowLight,
+            butterSoft = CairnButterSoftLight,
+            sectionGap = sectionGap,
+            itemGap = spacing,
+            screenHorizontalPadding = horizontalPad
         )
     }
 }

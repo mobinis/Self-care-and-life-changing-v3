@@ -64,7 +64,6 @@ import com.selfcarehero.nativeapp.plugins.TodaySummaryProjection
 import com.selfcarehero.nativeapp.ui.*
 import com.selfcarehero.nativeapp.ui.screens.PluginDeclarativeRenderer
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
-import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import java.util.Locale
 
@@ -107,7 +106,8 @@ fun IsolatedHostPluginSlotSection(
                 )
                 Text(
                     text = "${budget.title.uppercase()} (${items.size}/${budget.maxActivePlugins})",
-                    style = CairnSectionKicker,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
                     color = style.text2,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -428,7 +428,8 @@ fun FederatedPluginSearchSection(
                 )
                 Text(
                     text = "FEDERATED ADD-ON SEARCH ($searchProviderCount ACTIVE)",
-                    style = CairnSectionKicker,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
                     color = style.text2,
                     modifier = Modifier.semantics { heading() }
                 )
@@ -598,8 +599,9 @@ fun AppearanceAndMediaStudioSection(
                 ) {
                     Icon(CairnIcons.Palette, contentDescription = null, tint = style.emberText, modifier = Modifier.size(16.dp))
                     Text(
-                        text = "1. THEME PACKS & WCAG AA CONTRAST GUARD",
-                        style = CairnSectionKicker,
+                        text = "1. Theme packs & wcag aa contrast guard",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
                         color = style.text2
                     )
                 }
@@ -719,7 +721,7 @@ fun AppearanceAndMediaStudioSection(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("2. LOCAL FONT PACKS & SCALING", style = CairnSectionKicker, color = style.text2)
+                Text("2. Local font packs & scaling", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
                 Text(
                     text = "${String.format(Locale.US, "%.2f", resolvedFontScale)}x · Allowlisted",
                     style = MaterialTheme.typography.labelSmall,
@@ -764,7 +766,7 @@ fun AppearanceAndMediaStudioSection(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("3. MOTION PRESETS & REDUCED-MOTION", style = CairnSectionKicker, color = style.text2)
+                Text("3. Motion presets & reduced-motion", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
                 Text(
                     text = "${resolvedMotion.effectiveDurationMs}ms (${resolvedMotion.motionMode})",
                     style = MaterialTheme.typography.labelSmall,
@@ -819,7 +821,7 @@ fun AppearanceAndMediaStudioSection(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("4. MINDFULNESS AUDIO & GUARDED CUE API", style = CairnSectionKicker, color = style.text2)
+                Text("4. Mindfulness audio & guarded cue API", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
                 CairnTagBadge(text = "AlarmManager Untouched")
             }
 
@@ -887,7 +889,7 @@ fun AppearanceAndMediaStudioSection(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("5. WATCH & DIAL CATALOG (OFFLINE PREVIEW)", style = CairnSectionKicker, color = style.text2)
+                Text("5. Watch & dial catalog (offline preview)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
                 CairnTagBadge(text = "PREVIEW ONLY · NO SDK", isEmber = true)
             }
 

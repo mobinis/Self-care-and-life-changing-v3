@@ -65,11 +65,12 @@ import com.selfcarehero.nativeapp.ui.components.CairnCard
 import com.selfcarehero.nativeapp.ui.components.CairnIcons
 import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
 import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
+import com.selfcarehero.nativeapp.ui.components.CairnSectionTitle
 import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
+import com.selfcarehero.nativeapp.ui.components.CairnStatPill
 import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
 import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
-import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import com.selfcarehero.nativeapp.ui.theme.performIfEnabled
 
@@ -285,15 +286,43 @@ fun FeynmanRecallHubSection(
         }
     }
 
+    val learnPal = style.categoryPalette("learning")
     SanctuarySectionCard(
-        title = "FEYNMAN RECALL STUDIO",
+        title = "Feynman Recall Studio",
+        categoryKey = "learning",
+        icon = CairnIcons.Brain,
         actionLabel = if (showQuickCapture) "Close Capture" else "+ Capture Topic",
         onAction = { showQuickCapture = !showQuickCapture }
     ) {
+        if (!isLowEnergy) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                CairnStatPill(
+                    label = "Deck Topics",
+                    value = "${fullDeck.size}",
+                    categoryKey = "learning",
+                    modifier = Modifier.weight(1f)
+                )
+                CairnStatPill(
+                    label = "Due Now",
+                    value = "${statusCounts[RecallStatusFilter.DUE] ?: 0}",
+                    categoryKey = "health",
+                    modifier = Modifier.weight(1f)
+                )
+                CairnStatPill(
+                    label = "Recalled",
+                    value = "${statusCounts[RecallStatusFilter.COMPLETED] ?: 0}",
+                    categoryKey = "joy",
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
         if (isLowEnergy) {
             CairnCard(
-                color = style.emberSoft,
-                borderColor = style.ember.copy(alpha = 0.35f),
+                color = style.categoryPalette("rest").soft,
+                borderColor = style.categoryPalette("rest").border,
                 cornerRadius = style.controlCorner,
                 contentPadding = PaddingValues(12.dp)
             ) {
@@ -350,7 +379,7 @@ fun FeynmanRecallHubSection(
                 label = if (interleaveDeck) "Interleaved Deck" else "Ordered Deck",
                 selected = interleaveDeck,
                 onClick = { interleaveDeck = !interleaveDeck },
-                isEmberHighlight = true
+                categoryKey = "learning"
             )
             CairnSelectChip(
                 label = "Quick Custom",
@@ -360,7 +389,7 @@ fun FeynmanRecallHubSection(
                     revealed = false
                     difficulty = null
                 },
-                isEmberHighlight = true
+                categoryKey = "deep-work"
             )
             if (nextDueTopic != null) {
                 CairnSecondaryButton(
@@ -444,11 +473,10 @@ fun FeynmanRecallHubSection(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Text(
-                    text = "LIFECYCLE FILTER",
-                    style = CairnSectionKicker,
-                    color = style.text2,
-                    modifier = Modifier.semantics { heading() }
+                CairnSectionTitle(
+                    title = "Lifecycle Filter",
+                    categoryKey = "learning",
+                    icon = CairnIcons.SlidersHorizontal
                 )
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
@@ -458,11 +486,17 @@ fun FeynmanRecallHubSection(
                     RecallStatusFilter.entries.forEach { sf ->
                         val count = statusCounts[sf] ?: 0
                         val isSel = statusFilter == sf
+                        val sfCategory = when (sf) {
+                            RecallStatusFilter.DUE, RecallStatusFilter.NEEDS_REVIEW -> "health"
+                            RecallStatusFilter.COMPLETED -> "joy"
+                            RecallStatusFilter.LEARNING -> "deep-work"
+                            else -> "learning"
+                        }
                         CairnSelectChip(
                             label = "${sf.label} ($count)",
                             selected = isSel,
                             onClick = { selectedStatusFilterId = sf.id },
-                            isEmberHighlight = true,
+                            categoryKey = sfCategory,
                             modifier = Modifier.semantics {
                                 role = Role.Tab
                                 selected = isSel
@@ -483,7 +517,7 @@ fun FeynmanRecallHubSection(
                             label = cf.label,
                             selected = isSel,
                             onClick = { selectedCategoryFilterId = cf.id },
-                            isEmberHighlight = true,
+                            categoryKey = "systems",
                             modifier = Modifier.semantics {
                                 role = Role.Tab
                                 selected = isSel
@@ -495,21 +529,21 @@ fun FeynmanRecallHubSection(
 
             when {
                 fullDeck.isEmpty() -> {
-                    CairnSunkenBox(contentPadding = PaddingValues(14.dp)) {
-                        Text(
-                            text = "No recall topics captured yet",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = style.text,
-                            modifier = Modifier.semantics { heading() }
-                        )
-                        Text(
-                            text = "Capture one concept with just a title to practice explain-in-own-words recall offline.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = style.text2
+                    CairnCard(
+                        color = learnPal.soft.copy(alpha = 0.45f),
+                        borderColor = learnPal.border,
+                        contentPadding = PaddingValues(14.dp)
+                    ) {
+                        CairnSectionTitle(
+                            title = "No recall topics captured yet",
+                            subtitle = "Capture one concept with just a title to practice explain-in-own-words recall offline.",
+                            categoryKey = "learning",
+                            icon = CairnIcons.Sparkles
                         )
                         CairnPrimaryButton(
                             onClick = { showQuickCapture = true },
+                            containerColor = learnPal.main,
+                            contentColor = style.onEmber,
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text("+ Capture First Topic")
@@ -517,7 +551,11 @@ fun FeynmanRecallHubSection(
                     }
                 }
                 visibleDeck.isEmpty() -> {
-                    CairnSunkenBox(contentPadding = PaddingValues(14.dp)) {
+                    CairnCard(
+                        color = style.categoryPalette("rest").soft,
+                        borderColor = style.categoryPalette("rest").border,
+                        contentPadding = PaddingValues(14.dp)
+                    ) {
                         Text(
                             text = "No topics match your current filter",
                             style = MaterialTheme.typography.titleSmall,
@@ -555,6 +593,11 @@ fun FeynmanRecallHubSection(
                     ) {
                         visibleDeck.take(24).forEach { topic ->
                             val isSel = activeTopic?.id == topic.id
+                            val topicCat = when (topic.status) {
+                                RecallTopicStatus.NEEDS_REVIEW, RecallTopicStatus.DUE -> "health"
+                                RecallTopicStatus.COMPLETED, RecallTopicStatus.RECALLED -> "joy"
+                                else -> "learning"
+                            }
                             CairnSelectChip(
                                 label = "${topic.emoji} ${topic.title.take(22)} • ${topic.status.shortLabel}",
                                 selected = isSel,
@@ -566,7 +609,7 @@ fun FeynmanRecallHubSection(
                                     confidence = null
                                     difficulty = null
                                 },
-                                isEmberHighlight = true,
+                                categoryKey = topicCat,
                                 modifier = Modifier.semantics {
                                     role = Role.Tab
                                     selected = isSel
@@ -967,8 +1010,9 @@ fun FeynmanRecallHubSection(
                 }
                 Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                     Text(
-                        text = "RECALL CONFIDENCE CHECK",
-                        style = CairnSectionKicker,
+                        text = "Recall confidence check",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
                         color = calColor
                     )
                     Text(calibration.guidance, style = MaterialTheme.typography.bodySmall, color = style.text)
@@ -1064,8 +1108,9 @@ private fun QuickCaptureRecallCard(
         contentPadding = PaddingValues(14.dp)
     ) {
         Text(
-            text = "QUICK CAPTURE FOR RECALL",
-            style = CairnSectionKicker,
+            text = "Quick capture for recall",
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
             color = style.text2,
             modifier = Modifier.semantics { heading() }
         )

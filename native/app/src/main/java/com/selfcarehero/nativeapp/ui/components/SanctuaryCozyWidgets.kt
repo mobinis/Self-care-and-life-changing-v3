@@ -178,7 +178,7 @@ fun MorningSanctuaryHeroCard(
                     }
                     Surface(
                         modifier = Modifier
-                            .heightIn(min = 36.dp)
+                            .heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(style.smallCorner))
                             .clickable(role = Role.Button, onClick = onOpenPocketWins)
                             .semantics {

@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
@@ -68,7 +67,10 @@ import com.selfcarehero.nativeapp.domain.SubSkillLedgerEntry
 import com.selfcarehero.nativeapp.ui.components.CairnIcons
 import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
 import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
+import com.selfcarehero.nativeapp.ui.components.CairnSectionTitle
 import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
+import com.selfcarehero.nativeapp.ui.components.CategoryIconTile
+import com.selfcarehero.nativeapp.ui.components.CategoryTileSize
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
 import com.selfcarehero.nativeapp.ui.theme.CairnStatusPass
 import com.selfcarehero.nativeapp.ui.theme.CairnStatusWarn
@@ -116,19 +118,13 @@ fun SkillMasteryLedgerView(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = "Skills & Mind Map",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = style.text,
-                    modifier = Modifier.semantics { heading() }
-                )
-                val staleSuffix = if (ledger.staleOrDueCount > 0) " · ${ledger.staleOrDueCount} due" else ""
-                Text(
-                    text = "${ledger.totalActiveSkills} active skills · ${ledger.totalSubSkills} sub-skills$staleSuffix",
-                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
-                    color = style.text2
+            val staleSuffix = if (ledger.staleOrDueCount > 0) " · ${ledger.staleOrDueCount} due" else ""
+            Box(modifier = Modifier.weight(1f)) {
+                CairnSectionTitle(
+                    title = "Skills & Mind Map",
+                    subtitle = "${ledger.totalActiveSkills} active skills · ${ledger.totalSubSkills} sub-skills$staleSuffix",
+                    categoryKey = "learning",
+                    icon = CairnIcons.Brain
                 )
             }
             Spacer(Modifier.width(8.dp))
@@ -150,7 +146,7 @@ fun SkillMasteryLedgerView(
                 border = BorderStroke(1.dp, if (showSearchBar || searchQuery.isNotBlank()) style.ember else style.line),
                 tonalElevation = 0.dp,
                 modifier = Modifier
-                    .heightIn(min = 40.dp)
+                    .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(style.controlCorner))
                     .clickable { showSearchBar = !showSearchBar }
             ) {
@@ -171,7 +167,7 @@ fun SkillMasteryLedgerView(
                     border = BorderStroke(1.dp, style.line),
                     tonalElevation = 0.dp,
                     modifier = Modifier
-                        .heightIn(min = 40.dp)
+                        .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(style.controlCorner))
                         .clickable { onUndo() }
                 ) {
@@ -194,7 +190,7 @@ fun SkillMasteryLedgerView(
                 fontWeight = FontWeight.Medium,
                 color = style.emberText,
                 modifier = Modifier
-                    .heightIn(min = 40.dp)
+                    .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(style.smallCorner))
                     .clickable { onCreateRootPillar() }
                     .padding(horizontal = 8.dp, vertical = 10.dp)
@@ -212,6 +208,7 @@ fun SkillMasteryLedgerView(
             )
         }
 
+        val pillarCategoryKeys = remember { listOf("learning", "deep-work", "health", "rest", "relationships", "systems", "joy") }
         if (rootPillars.size > 1) {
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -222,13 +219,15 @@ fun SkillMasteryLedgerView(
                     label = "All",
                     selected = pillarFilter == "all",
                     onClick = { onPillarFilterChange("all") },
+                    categoryKey = "systems",
                     isEmberHighlight = true
                 )
-                rootPillars.forEach { p ->
+                rootPillars.forEachIndexed { idx, p ->
                     CairnSelectChip(
                         label = p.n,
                         selected = pillarFilter == p.id,
                         onClick = { onPillarFilterChange(if (pillarFilter == p.id) "all" else p.id) },
+                        categoryKey = pillarCategoryKeys[idx % pillarCategoryKeys.size],
                         isEmberHighlight = true
                     )
                 }
@@ -447,11 +446,20 @@ private fun PillarLedgerSectionCard(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        // Section header: BUILD · 4 skills · 68% avg
+        // Section header: color-coded pillar tile + skill count + avg mastery
+        val pCat = when {
+            group.pillar.n.contains("learn", ignoreCase = true) || group.pillar.n.contains("mind", ignoreCase = true) -> "learning"
+            group.pillar.n.contains("body", ignoreCase = true) || group.pillar.n.contains("health", ignoreCase = true) -> "health"
+            group.pillar.n.contains("care", ignoreCase = true) || group.pillar.n.contains("rel", ignoreCase = true) -> "relationships"
+            group.pillar.n.contains("rest", ignoreCase = true) || group.pillar.n.contains("calm", ignoreCase = true) -> "rest"
+            group.pillar.n.contains("build", ignoreCase = true) || group.pillar.n.contains("work", ignoreCase = true) -> "deep-work"
+            else -> "systems"
+        }
+        val pPal = style.categoryPalette(pCat)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 44.dp)
+                .heightIn(min = 48.dp)
                 .clip(RoundedCornerShape(style.smallCorner))
                 .clickable { onToggleCollapse() }
                 .padding(horizontal = 2.dp, vertical = 6.dp),
@@ -463,11 +471,19 @@ private fun PillarLedgerSectionCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.weight(1f)
             ) {
+                CategoryIconTile(category = pCat, size = CategoryTileSize.SM) { tint ->
+                    Icon(
+                        imageVector = CairnIcons.forEmojiOrKey(group.pillar.e),
+                        contentDescription = null,
+                        tint = tint,
+                        modifier = Modifier.size(15.dp)
+                    )
+                }
                 Text(
-                    text = group.pillar.n.uppercase(),
-                    style = MaterialTheme.typography.labelMedium,
+                    text = group.pillar.n,
+                    style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
-                    color = style.text2
+                    color = pPal.ink
                 )
                 val skillWord = if (group.skills.size == 1) "skill" else "skills"
                 Text(
@@ -479,12 +495,12 @@ private fun PillarLedgerSectionCard(
             Icon(
                 imageVector = if (isCollapsed) CairnIcons.ChevronRight else CairnIcons.ChevronDown,
                 contentDescription = if (isCollapsed) "Expand ${group.pillar.n}" else "Collapse ${group.pillar.n}",
-                tint = style.text3,
+                tint = pPal.main,
                 modifier = Modifier.size(18.dp)
             )
         }
 
-        HorizontalDivider(color = style.line, thickness = 1.dp)
+        HorizontalDivider(color = pPal.border, thickness = 1.dp)
 
         if (!isCollapsed) {
             if (group.skills.isEmpty()) {
@@ -751,7 +767,7 @@ private fun SubSkillLedgerRailRow(
                 border = BorderStroke(1.dp, style.lineStrong),
                 tonalElevation = 0.dp,
                 modifier = Modifier
-                    .heightIn(min = 36.dp)
+                    .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .clickable { onQuickLog() }
             ) {
@@ -847,7 +863,7 @@ fun SkillWorkspaceView(
                     border = BorderStroke(1.dp, style.line),
                     tonalElevation = 0.dp,
                     modifier = Modifier
-                        .heightIn(min = 40.dp)
+                        .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(style.smallCorner))
                         .clickable { onOpenInMap() }
                 ) {
@@ -1135,7 +1151,7 @@ fun SkillWorkspaceView(
                         style = MaterialTheme.typography.labelMedium,
                         color = style.emberText,
                         modifier = Modifier
-                            .heightIn(min = 36.dp)
+                            .heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(style.smallCorner))
                             .clickable { onOpenLinkPrerequisite() }
                             .padding(horizontal = 8.dp, vertical = 8.dp)
@@ -1246,7 +1262,7 @@ private fun WorkspaceSubSkillCard(
                         border = BorderStroke(1.dp, style.ember.copy(alpha = 0.45f)),
                         tonalElevation = 0.dp,
                         modifier = Modifier
-                            .heightIn(min = 38.dp)
+                            .heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(12.dp))
                             .clickable { onLogPractice() }
                     ) {
@@ -1358,7 +1374,7 @@ fun SkillSurfaceModeToggle(
                     color = if (isSelected) style.surfaceRaised else style.surfaceSunken,
                     tonalElevation = 0.dp,
                     modifier = Modifier
-                        .heightIn(min = 38.dp)
+                        .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(11.dp))
                         .clickable { onSelectMode(id) }
                         .semantics {

@@ -2,7 +2,6 @@ package com.selfcarehero.nativeapp.ui
 
 import com.selfcarehero.nativeapp.domain.AlertItem
 import com.selfcarehero.nativeapp.domain.BecomingEngine
-import com.selfcarehero.nativeapp.domain.BecomingPathway
 import com.selfcarehero.nativeapp.domain.BecomingPractice
 import com.selfcarehero.nativeapp.domain.BecomingPreferences
 import com.selfcarehero.nativeapp.domain.BecomingRehearsalScript

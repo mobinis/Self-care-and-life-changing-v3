@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -50,7 +49,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -76,18 +74,24 @@ import com.selfcarehero.nativeapp.plugins.PluginSlotId
 import com.selfcarehero.nativeapp.ui.*
 import com.selfcarehero.nativeapp.ui.components.BoundIsolatedHostSlotSection
 import com.selfcarehero.nativeapp.ui.components.CairnCard
+import com.selfcarehero.nativeapp.ui.components.CairnDomainTabItem
+import com.selfcarehero.nativeapp.ui.components.CairnDomainTabStrip
 import com.selfcarehero.nativeapp.ui.components.CairnIcons
 import com.selfcarehero.nativeapp.ui.components.CairnMark
 import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
 import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
+import com.selfcarehero.nativeapp.ui.components.CairnSectionTitle
+import com.selfcarehero.nativeapp.ui.components.CairnStatPill
+import com.selfcarehero.nativeapp.ui.components.CairnSubTabBar
 import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
 import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
+import com.selfcarehero.nativeapp.ui.components.CategoryIconTile
+import com.selfcarehero.nativeapp.ui.components.CategoryTileSize
 import com.selfcarehero.nativeapp.ui.components.DataSafeguardsPanel
 import com.selfcarehero.nativeapp.ui.components.RewardShopPanel
 import com.selfcarehero.nativeapp.ui.components.ScreenSecurityEffect
 import com.selfcarehero.nativeapp.ui.components.ThemePersonalizationPanel
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
-import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -95,12 +99,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
-
-private data class SettingsTabDef(
-    val id: String,
-    val label: String,
-    val icon: ImageVector
-)
 
 private val SETTINGS_IDENTITY_ROUTES = listOf(
     "about" to "About",
@@ -203,15 +201,17 @@ fun SettingsScreen(
 
     val agentVault by viewModel.agentVault.collectAsState()
 
+    var resilienceSubTab by rememberSaveable { mutableStateOf("mvd") }
+
     val tabs = remember {
         listOf(
-            SettingsTabDef("profile", "Profile", CairnIcons.User),
-            SettingsTabDef("resilience", "Resilience", CairnIcons.Shield),
-            SettingsTabDef("appearance", "Appearance", CairnIcons.Palette),
-            SettingsTabDef("notifications", "Alarms", CairnIcons.Bell),
-            SettingsTabDef("data", "Data & Privacy", CairnIcons.Database),
-            SettingsTabDef("selftest", "Self-Test", CairnIcons.Wrench),
-            SettingsTabDef("about", "About", CairnIcons.Info)
+            CairnDomainTabItem("profile", "Profile", "relationships", CairnIcons.User),
+            CairnDomainTabItem("resilience", "Resilience", "health", CairnIcons.Shield),
+            CairnDomainTabItem("appearance", "Appearance", "learning", CairnIcons.Palette),
+            CairnDomainTabItem("notifications", "Alarms", "joy", CairnIcons.Bell),
+            CairnDomainTabItem("data", "Data & Privacy", "systems", CairnIcons.Database),
+            CairnDomainTabItem("selftest", "Self-Test", "deep-work", CairnIcons.Wrench),
+            CairnDomainTabItem("about", "About", "rest", CairnIcons.Info)
         )
     }
 
@@ -222,53 +222,13 @@ fun SettingsScreen(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(style.listSpacing)
     ) {
-        // Crisp Single-Row Scrollable Tab Strip (7 unclipped Settings sections)
+        // Color-Coded Single-Row Settings Tab Strip (7 unclipped Settings sections)
         item(key = "settings_tabs") {
-            CairnSunkenBox(contentPadding = PaddingValues(6.dp)) {
-                LazyRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    items(tabs, key = { it.id }) { tab ->
-                        val active = subTab == tab.id
-                        Surface(
-                            shape = RoundedCornerShape(style.controlCorner),
-                            color = if (active) style.primary else Color.Transparent,
-                            border = if (active) null else BorderStroke(1.dp, style.line),
-                            tonalElevation = 0.dp,
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .clip(RoundedCornerShape(style.controlCorner))
-                                .clickable { subTab = tab.id }
-                                .semantics {
-                                    role = Role.Tab
-                                    selected = active
-                                }
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    tab.icon,
-                                    contentDescription = null,
-                                    tint = if (active) style.onPrimary else style.text2,
-                                    modifier = Modifier.size(15.dp)
-                                )
-                                Spacer(Modifier.width(6.dp))
-                                Text(
-                                    text = tab.label,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                                    color = if (active) style.onPrimary else style.text2,
-                                    maxLines = 1
-                                )
-                            }
-                        }
-                    }
-                }
-            }
+            CairnDomainTabStrip(
+                items = tabs,
+                selectedValue = subTab,
+                onSelect = { subTab = it }
+            )
         }
 
         when (subTab) {
@@ -412,90 +372,112 @@ fun SettingsScreen(
 
             // SUB-TAB 2: RESILIENCE (MVD Mode + Selected Essential Practices + Friction Log Patterns)
             "resilience" -> {
-                item(key = "settings_resilience_mvd") {
-                    val mvdActive = appState.mvdModeEnabled == true || appState.lowEnergyMode
-                    val selectedIds = (appState.mvdEssentialTaskIds ?: appState.lowEnergyEssentialIds).toSet()
-                    val habits = appState.nodes.filter { it.p != "0" && it.isArchived != true }
+                item(key = "settings_resilience_subtabs") {
+                    val selectedCount = (appState.mvdEssentialTaskIds ?: appState.lowEnergyEssentialIds).size
+                    val frictionCount = appState.frictionLogs.orEmpty().size
+                    CairnSubTabBar(
+                        items = remember(selectedCount, frictionCount) {
+                            listOf(
+                                CairnDomainTabItem("mvd", "MVD Essentials", "health", CairnIcons.Shield, selectedCount),
+                                CairnDomainTabItem("friction", "Friction Patterns", "systems", CairnIcons.Activity, frictionCount)
+                            )
+                        },
+                        selectedValue = resilienceSubTab,
+                        onSelect = { resilienceSubTab = it }
+                    )
+                }
 
-                    CairnCard {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                                Text(
-                                    "Minimum Viable Day (MVD Mode)",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = style.text
-                                )
-                                Text(
-                                    "Reduces Today to only your essential minimum practices on low-energy days.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = style.text2
-                                )
-                            }
-                            CairnPrimaryButton(
-                                onClick = { viewModel.toggleMvdMode() },
-                                containerColor = if (mvdActive) style.ember else style.surfaceSunken,
-                                contentColor = if (mvdActive) style.onEmber else style.text,
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                if (resilienceSubTab == "mvd") {
+                    item(key = "settings_resilience_mvd") {
+                        val mvdActive = appState.mvdModeEnabled == true || appState.lowEnergyMode
+                        val selectedIds = (appState.mvdEssentialTaskIds ?: appState.lowEnergyEssentialIds).toSet()
+                        val habits = appState.nodes.filter { it.p != "0" && it.isArchived != true }
+                        val healthPal = style.categoryPalette("health")
+
+                        CairnCard(borderColor = healthPal.border) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(if (mvdActive) "MVD Active" else "Enable MVD", style = MaterialTheme.typography.labelSmall)
+                                CategoryIconTile(category = "health", size = CategoryTileSize.MD) { tint ->
+                                    Icon(CairnIcons.Shield, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        "Minimum Viable Day (MVD Mode)",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = style.text
+                                    )
+                                    Text(
+                                        "Reduces Today to only your essential minimum practices on low-energy days.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = style.text2
+                                    )
+                                }
+                                CairnPrimaryButton(
+                                    onClick = { viewModel.toggleMvdMode() },
+                                    containerColor = if (mvdActive) healthPal.main else style.surfaceSunken,
+                                    contentColor = if (mvdActive) style.onEmber else style.text,
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                                ) {
+                                    Text(if (mvdActive) "MVD Active" else "Enable MVD", style = MaterialTheme.typography.labelSmall)
+                                }
                             }
-                        }
 
-                        HorizontalDivider(color = style.line)
-                        Text(
-                            "SELECTED ESSENTIAL MVD PRACTICES (${selectedIds.size})",
-                            style = CairnSectionKicker,
-                            color = style.text2
-                        )
+                            HorizontalDivider(color = style.line)
+                            CairnSectionTitle(
+                                title = "Selected Essential MVD Practices",
+                                categoryKey = "health",
+                                icon = CairnIcons.Shield,
+                                badgeText = "${selectedIds.size}"
+                            )
 
-                        habits.take(15).forEach { h ->
-                            val isChecked = h.id in selectedIds
-                            Surface(
-                                shape = RoundedCornerShape(style.smallCorner),
-                                color = if (isChecked) style.emberSoft else style.surfaceSunken,
-                                border = BorderStroke(1.dp, if (isChecked) style.ember else style.line),
-                                tonalElevation = 0.dp,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
-                                    .clip(RoundedCornerShape(style.smallCorner))
-                                    .clickable {
-                                        val next = if (isChecked) selectedIds - h.id else selectedIds + h.id
-                                        viewModel.setMvdEssentialIds(next.toList())
-                                    }
-                                    .semantics {
-                                        role = Role.Checkbox
-                                        selected = isChecked
-                                    }
-                            ) {
-                                Row(
+                            habits.take(15).forEach { h ->
+                                val isChecked = h.id in selectedIds
+                                Surface(
+                                    shape = RoundedCornerShape(style.smallCorner),
+                                    color = if (isChecked) healthPal.soft else style.surfaceSunken,
+                                    border = BorderStroke(1.dp, if (isChecked) healthPal.main else style.line),
+                                    tonalElevation = 0.dp,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
+                                        .heightIn(min = 48.dp)
+                                        .clip(RoundedCornerShape(style.smallCorner))
+                                        .clickable {
+                                            val next = if (isChecked) selectedIds - h.id else selectedIds + h.id
+                                            viewModel.setMvdEssentialIds(next.toList())
+                                        }
+                                        .semantics {
+                                            role = Role.Checkbox
+                                            selected = isChecked
+                                        }
                                 ) {
-                                    Text(
-                                        "${h.e} ${h.n}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        fontWeight = if (isChecked) FontWeight.SemiBold else FontWeight.Normal,
-                                        color = if (isChecked) style.emberText else style.text,
-                                        modifier = Modifier.weight(1f).padding(end = 8.dp)
-                                    )
-                                    Surface(
-                                        shape = RoundedCornerShape(style.smallCorner),
-                                        color = if (isChecked) style.primary else style.surface,
-                                        border = BorderStroke(1.dp, if (isChecked) style.primary else style.lineStrong),
-                                        modifier = Modifier.size(22.dp)
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        if (isChecked) {
-                                            Box(contentAlignment = Alignment.Center) {
-                                                Icon(CairnIcons.Check, contentDescription = "Essential active", tint = style.onPrimary, modifier = Modifier.size(14.dp))
+                                        Text(
+                                            "${h.e} ${h.n}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            fontWeight = if (isChecked) FontWeight.SemiBold else FontWeight.Normal,
+                                            color = if (isChecked) healthPal.ink else style.text,
+                                            modifier = Modifier.weight(1f).padding(end = 8.dp)
+                                        )
+                                        Surface(
+                                            shape = RoundedCornerShape(style.smallCorner),
+                                            color = if (isChecked) healthPal.main else style.surface,
+                                            border = BorderStroke(1.dp, if (isChecked) healthPal.main else style.lineStrong),
+                                            modifier = Modifier.size(22.dp)
+                                        ) {
+                                            if (isChecked) {
+                                                Box(contentAlignment = Alignment.Center) {
+                                                    Icon(CairnIcons.Check, contentDescription = "Essential active", tint = style.onEmber, modifier = Modifier.size(14.dp))
+                                                }
                                             }
                                         }
                                     }
@@ -503,66 +485,73 @@ fun SettingsScreen(
                             }
                         }
                     }
-                }
-
-                item(key = "settings_resilience_friction") {
-                    val logs = appState.frictionLogs.orEmpty()
-                    val counts = remember(logs) {
-                        val map = mutableMapOf<String, Int>()
-                        logs.forEach { l -> map[l.reason] = (map[l.reason] ?: 0) + 1 }
-                        map
-                    }
-                    val patternItems = remember(counts) {
-                        listOf(
-                            Triple("Low Energy", counts["low_energy"] ?: 0, CairnIcons.Zap),
-                            Triple("Lack of Focus", counts["lack_of_focus"] ?: 0, CairnIcons.Target),
-                            Triple("Unclear Steps", counts["unclear_steps"] ?: 0, CairnIcons.Lightbulb),
-                            Triple("Need More Time", counts["need_more_time"] ?: 0, CairnIcons.Timer),
-                            Triple("Distracted", counts["environment_distraction"] ?: 0, CairnIcons.Smartphone),
-                            Triple("Overwhelmed", counts["overwhelmed"] ?: 0, CairnIcons.Waves),
-                            Triple("Physical / Body", counts["hormonal_shift"] ?: 0, CairnIcons.Activity),
-                            Triple("Emergency", counts["unexpected_emergency"] ?: 0, CairnIcons.AlertTriangle),
-                            Triple("Missed Cue", counts["forgot"] ?: 0, CairnIcons.Clock),
-                            Triple("Autopilot", counts["muscle_memory_autopilot"] ?: 0, CairnIcons.RefreshCw),
-                            Triple("Other", counts["other"] ?: 0, CairnIcons.Edit3)
-                        )
-                    }
-
-                    SanctuarySectionCard(title = "FRICTION LOG PATTERNS (${logs.size} ENTRIES)") {
-                        patternItems.chunked(2).forEach { pair ->
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                pair.forEach { (label, cnt, icon) ->
-                                    CairnSunkenBox(modifier = Modifier.weight(1f), contentPadding = PaddingValues(10.dp)) {
-                                        Column(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                                        ) {
-                                            Icon(icon, contentDescription = null, tint = style.text2, modifier = Modifier.size(16.dp))
-                                            Text("$cnt", style = MaterialTheme.typography.titleSmall.copy(fontFamily = CairnMonoFamily), fontWeight = FontWeight.SemiBold, color = style.text)
-                                            Text(label, style = MaterialTheme.typography.labelSmall, color = style.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        }
-                                    }
-                                }
-                                if (pair.size == 1) Spacer(Modifier.weight(1f))
-                            }
+                } else {
+                    item(key = "settings_resilience_friction") {
+                        val logs = appState.frictionLogs.orEmpty()
+                        val counts = remember(logs) {
+                            val map = mutableMapOf<String, Int>()
+                            logs.forEach { l -> map[l.reason] = (map[l.reason] ?: 0) + 1 }
+                            map
                         }
-                        if (logs.isNotEmpty()) {
-                            HorizontalDivider(color = style.line)
-                            Text("RECENT FRICTION LOGS", style = CairnSectionKicker, color = style.text2)
-                            logs.take(5).forEach { log ->
-                                val noteText = log.customNote?.takeIf { it.isNotBlank() } ?: log.note?.takeIf { it.isNotBlank() }
-                                CairnSunkenBox(contentPadding = PaddingValues(10.dp)) {
-                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                        Text(log.taskTitle ?: log.taskId, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = style.text, modifier = Modifier.weight(1f).padding(end = 8.dp))
-                                        CairnTagBadge(text = log.reason.replace('_', ' '), isEmber = true)
-                                    }
-                                    if (!noteText.isNullOrBlank()) {
-                                        Text(
-                                            text = "\"$noteText\"",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = style.text2
+                        val patternItems = remember(counts) {
+                            listOf(
+                                Triple("Low Energy", counts["low_energy"] ?: 0, CairnIcons.Zap to "rest"),
+                                Triple("Lack of Focus", counts["lack_of_focus"] ?: 0, CairnIcons.Target to "deep-work"),
+                                Triple("Unclear Steps", counts["unclear_steps"] ?: 0, CairnIcons.Lightbulb to "learning"),
+                                Triple("Need More Time", counts["need_more_time"] ?: 0, CairnIcons.Timer to "systems"),
+                                Triple("Distracted", counts["environment_distraction"] ?: 0, CairnIcons.Smartphone to "joy"),
+                                Triple("Overwhelmed", counts["overwhelmed"] ?: 0, CairnIcons.Waves to "relationships"),
+                                Triple("Physical / Body", counts["hormonal_shift"] ?: 0, CairnIcons.Activity to "health"),
+                                Triple("Emergency", counts["unexpected_emergency"] ?: 0, CairnIcons.AlertTriangle to "deep-work"),
+                                Triple("Missed Cue", counts["forgot"] ?: 0, CairnIcons.Clock to "joy"),
+                                Triple("Autopilot", counts["muscle_memory_autopilot"] ?: 0, CairnIcons.RefreshCw to "systems"),
+                                Triple("Other", counts["other"] ?: 0, CairnIcons.Edit3 to "rest")
+                            )
+                        }
+
+                        CairnCard(borderColor = style.categoryPalette("systems").border) {
+                            CairnSectionTitle(
+                                title = "Friction Log Patterns",
+                                subtitle = "Design feedback across ${logs.size} gentle check-ins",
+                                categoryKey = "systems",
+                                icon = CairnIcons.Activity,
+                                badgeText = "${logs.size}"
+                            )
+                            patternItems.chunked(2).forEach { pair ->
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    pair.forEach { (label, cnt, iconAndCat) ->
+                                        CairnStatPill(
+                                            label = label,
+                                            value = "$cnt",
+                                            categoryKey = iconAndCat.second,
+                                            icon = iconAndCat.first,
+                                            modifier = Modifier.weight(1f)
                                         )
+                                    }
+                                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                                }
+                            }
+                            if (logs.isNotEmpty()) {
+                                HorizontalDivider(color = style.line)
+                                CairnSectionTitle(
+                                    title = "Recent Friction Logs",
+                                    categoryKey = "systems",
+                                    icon = CairnIcons.Activity
+                                )
+                                logs.take(5).forEach { log ->
+                                    val noteText = log.customNote?.takeIf { it.isNotBlank() } ?: log.note?.takeIf { it.isNotBlank() }
+                                    CairnSunkenBox(contentPadding = PaddingValues(10.dp)) {
+                                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                            Text(log.taskTitle ?: log.taskId, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = style.text, modifier = Modifier.weight(1f).padding(end = 8.dp))
+                                            CairnTagBadge(text = log.reason.replace('_', ' '), isEmber = true)
+                                        }
+                                        if (!noteText.isNullOrBlank()) {
+                                            Text(
+                                                text = "\"$noteText\"",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = style.text2
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -581,7 +570,10 @@ fun SettingsScreen(
                 }
                 item(key = "settings_appearance_tier4_bridge") {
                     SanctuarySectionCard(
-                        title = "TIER-4 APPEARANCE & MEDIA STUDIO",
+                        title = "Appearance & Media Studio",
+                        subtitle = "Theme packs, WCAG checks, typefaces & calm audio",
+                        categoryKey = "learning",
+                        icon = CairnIcons.Palette,
                         actionLabel = "Open Studio",
                         onAction = {
                             viewModel.openAppearanceStudio()
@@ -651,7 +643,10 @@ fun SettingsScreen(
             "notifications" -> {
                 item(key = "settings_alarms_panel") {
                     SanctuarySectionCard(
-                        title = "ALARM RELIABILITY & HEALTH CHECK (${alarmHealth.passedChecksCount}/${alarmHealth.totalChecksCount})",
+                        title = "Alarm Reliability & Health Check",
+                        subtitle = "${alarmHealth.passedChecksCount} of ${alarmHealth.totalChecksCount} device checks passing",
+                        categoryKey = if (alarmHealth.allCriticalReady) "systems" else "deep-work",
+                        icon = CairnIcons.Bell,
                         actionLabel = "Open Health Check",
                         onAction = {
                             viewModel.selectRemindersSubTab("health")
@@ -697,7 +692,10 @@ fun SettingsScreen(
                     val hasStoredKey = !activeProvider.requiresApiKey ||
                         !agentVault.apiKeysByProvider[activeProvider.id].isNullOrBlank()
                     SanctuarySectionCard(
-                        title = "IN-APP AI & AGENT VAULT",
+                        title = "In-App AI & Agent Vault",
+                        subtitle = "Context-aware co-pilot & encrypted device keystore",
+                        categoryKey = "learning",
+                        icon = CairnIcons.Bot,
                         actionLabel = "Open AI Co-Pilot",
                         onAction = { onNavigate(SanctuaryRoute.AI_HUB) }
                     ) {
@@ -742,7 +740,12 @@ fun SettingsScreen(
                     )
                 }
                 item(key = "settings_plugins_and_selftest") {
-                    SanctuarySectionCard(title = "PLUGINS, DIAGNOSTICS & HYGIENE") {
+                    SanctuarySectionCard(
+                        title = "Plugins, Diagnostics & Hygiene",
+                        subtitle = "Visual builder, self-test & sample task cleanup",
+                        categoryKey = "systems",
+                        icon = CairnIcons.Wrench
+                    ) {
                         CairnSecondaryButton(
                             onClick = onOpenPlugins,
                             modifier = Modifier.fillMaxWidth()
@@ -793,7 +796,12 @@ fun SettingsScreen(
                         buildTimeUtc = BuildConfig.BUILD_TIME_UTC,
                         sourceHash = BuildConfig.SOURCE_HASH
                     )
-                    SanctuarySectionCard(title = "ABOUT") {
+                    SanctuarySectionCard(
+                        title = "About Cairn",
+                        subtitle = "Offline build identity & local schema",
+                        categoryKey = "rest",
+                        icon = CairnIcons.Info
+                    ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)

@@ -73,7 +73,6 @@ import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
 import com.selfcarehero.nativeapp.ui.components.CairnSwitch
 import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
-import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 
 private val LIFE_SYSTEM_PAUSE_REASONS = listOf(
@@ -153,8 +152,9 @@ fun TodaysPrimaryLifeSystemCard(
                     }
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            text = "TODAY'S SYSTEM",
-                            style = CairnSectionKicker,
+                            text = "Today's system",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
                             color = style.text2
                         )
                         Text(
@@ -290,8 +290,9 @@ fun TodaysPrimaryLifeSystemCard(
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Text(
-                                text = "TODAY'S SYSTEM",
-                                style = CairnSectionKicker,
+                                text = "Today's system",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
                                 color = style.text2
                             )
                             if (primary.priority == "essential" || primary.isVisibleToday) {
@@ -389,7 +390,8 @@ fun TodaysPrimaryLifeSystemCard(
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
                             text = boxHeading.uppercase(),
-                            style = CairnSectionKicker,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
                             color = if (summary.status == SystemComputedStatus.STRETCH_AVAILABLE) style.emberText else style.text2
                         )
                         Text(
@@ -866,23 +868,38 @@ fun LifeSystemsHubSection(
         }
 
         SanctuarySectionCard(
-            title = "LIFE SYSTEMS",
+            title = "Life Systems",
+            subtitle = "Repeatable daily anchors that protect your floor on busy days",
+            categoryKey = "systems",
+            icon = CairnIcons.Layers,
             actionLabel = "+ New System",
             onAction = {
                 editingSystemId = null
                 showComposer = true
             }
         ) {
-            Text(
-                "Repeatable methods that keep momentum alive. Goals are optional; systems protect your daily floor.",
-                style = MaterialTheme.typography.bodySmall,
-                color = style.text2
-            )
-
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MetricMiniPill("Active Systems", "${systems.count { it.status == "active" }}", Modifier.weight(1f))
-                MetricMiniPill("Kept Alive Today", "${dailyCheckIn.keptAliveToday}/${dailyCheckIn.totalActiveToday}", Modifier.weight(1f))
-                MetricMiniPill("Needs Attention", "$needsAttentionCount", Modifier.weight(1f))
+                MetricMiniPill(
+                    label = "Active Systems",
+                    value = "${systems.count { it.status == "active" }}",
+                    modifier = Modifier.weight(1f),
+                    categoryKey = "systems",
+                    icon = CairnIcons.Layers
+                )
+                MetricMiniPill(
+                    label = "Kept Alive Today",
+                    value = "${dailyCheckIn.keptAliveToday}/${dailyCheckIn.totalActiveToday}",
+                    modifier = Modifier.weight(1f),
+                    categoryKey = "health",
+                    icon = CairnIcons.CheckCircle2
+                )
+                MetricMiniPill(
+                    label = "Needs Attention",
+                    value = "$needsAttentionCount",
+                    modifier = Modifier.weight(1f),
+                    categoryKey = if (needsAttentionCount > 0) "deep-work" else "rest",
+                    icon = CairnIcons.ShieldCheck
+                )
             }
 
             FlowRow(
@@ -901,6 +918,13 @@ fun LifeSystemsHubSection(
                         label = label,
                         selected = statusFilter == id,
                         onClick = { statusFilter = id },
+                        categoryKey = when (id) {
+                            "active" -> "health"
+                            "needs_attention" -> "deep-work"
+                            "paused" -> "rest"
+                            "all" -> "systems"
+                            else -> null
+                        },
                         isEmberHighlight = true
                     )
                 }
@@ -930,7 +954,12 @@ fun LifeSystemsHubSection(
         }
 
         if (systems.isEmpty()) {
-            SanctuarySectionCard(title = "BUILD YOUR FIRST LIFE SYSTEM") {
+            SanctuarySectionCard(
+                title = "Build Your First Life System",
+                subtitle = "Keep daily habits resilient even when energy is low",
+                categoryKey = "systems",
+                icon = CairnIcons.Sprout
+            ) {
                 Text(
                     "Create a life system with a small minimum action to keep daily habits resilient when energy is low.",
                     style = MaterialTheme.typography.bodySmall,
@@ -949,7 +978,11 @@ fun LifeSystemsHubSection(
                 }
             }
         } else if (filtered.isEmpty()) {
-            SanctuarySectionCard(title = "NO SYSTEMS IN THIS VIEW") {
+            SanctuarySectionCard(
+                title = "No Systems in This View",
+                categoryKey = "rest",
+                icon = CairnIcons.Compass
+            ) {
                 Text(
                     text = when (statusFilter) {
                         "needs_attention" -> "All active systems look balanced — no attention flags right now."
@@ -1019,7 +1052,8 @@ fun LifeSystemsHubSection(
                             if (system.priority == "essential") append(" · Priority")
                             if (resolved.reminders.isNotEmpty()) append(" · Reminder ref")
                         },
-                        style = CairnSectionKicker,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
                         color = style.text2
                     )
                     Text(
@@ -2377,7 +2411,7 @@ private fun LifeSystemDetailDialog(
                 }
 
                 if (linkedPractices.isNotEmpty()) {
-                    Text("LINKED PRACTICES TODAY", style = CairnSectionKicker, color = style.text2)
+                    Text("Linked practices today", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
                     linkedPractices.forEach { p ->
                         val done = appState.ev.any { it.n == p.id && it.d == today }
                         Row(

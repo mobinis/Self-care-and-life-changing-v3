@@ -101,27 +101,23 @@ fun SanctuaryHeaderBar(
         )
     }
 
-    Box(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
+            .background(style.bg)
             .statusBarsPadding(),
-        contentAlignment = Alignment.TopCenter
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Surface(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(max = 900.dp)
-                .padding(horizontal = 12.dp, vertical = 6.dp),
-            shape = RoundedCornerShape(style.cardCorner),
-            color = style.surface,
-            tonalElevation = 0.dp,
-            shadowElevation = 0.dp,
-            border = BorderStroke(1.dp, style.line)
+                .padding(horizontal = 10.dp, vertical = 4.dp)
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                    .padding(horizontal = 2.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -146,10 +142,30 @@ fun SanctuaryHeaderBar(
                         )
                     }
                 } else {
+                    val routeCategory = remember(currentRoute, selectedGrowthHub) {
+                        when (currentRoute) {
+                            SanctuaryRoute.TIME_BLOCK -> "deep-work"
+                            SanctuaryRoute.GROWTH -> when (selectedGrowthHub) {
+                                GrowthHub.BODY -> "health"
+                                GrowthHub.LIBRARY, GrowthHub.THINGS_LEARNED, GrowthHub.RECALL, GrowthHub.MINDMAP, GrowthHub.EXPLORATION -> "learning"
+                                GrowthHub.VIRTUES -> "relationships"
+                                GrowthHub.STUDIO -> "rest"
+                                GrowthHub.ROADMAP, GrowthHub.LAB, GrowthHub.COMPOUNDING, GrowthHub.LIFE_ATLAS -> "deep-work"
+                                GrowthHub.DOMAINS, GrowthHub.SYSTEMS -> "systems"
+                            }
+                            SanctuaryRoute.REFLECT -> "rest"
+                            SanctuaryRoute.INSIGHTS -> "learning"
+                            SanctuaryRoute.REMINDERS -> "joy"
+                            SanctuaryRoute.URGE -> "health"
+                            SanctuaryRoute.AI_HUB -> "learning"
+                            SanctuaryRoute.SETTINGS, SanctuaryRoute.PLUGINS, SanctuaryRoute.PLUGIN_DETAIL, SanctuaryRoute.PLUGIN_EDITOR -> "systems"
+                            SanctuaryRoute.TODAY -> "systems"
+                        }
+                    }
                     Row(
                         modifier = Modifier.weight(1f),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         HeaderSquareButton(
                             icon = CairnIcons.ChevronLeft,
@@ -159,6 +175,7 @@ fun SanctuaryHeaderBar(
                                 onBack()
                             }
                         )
+                        CategoryIconTile(category = routeCategory, size = CategoryTileSize.SM)
                         Column(
                             modifier = Modifier
                                 .weight(1f)
@@ -166,15 +183,15 @@ fun SanctuaryHeaderBar(
                         ) {
                             Text(
                                 text = screenMeta.title,
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Medium,
+                                style = MaterialTheme.typography.titleMedium.copy(fontFamily = style.displayFontFamily),
+                                fontWeight = FontWeight.SemiBold,
                                 color = style.text,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = screenMeta.subtitle,
-                                style = MaterialTheme.typography.bodySmall,
+                                style = MaterialTheme.typography.labelSmall,
                                 color = style.text2,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -258,6 +275,7 @@ fun SanctuaryHeaderBar(
                 }
             }
         }
+        CairnEditorialDivider()
     }
 
     if (moreExpanded) {
@@ -817,7 +835,7 @@ fun SanctuaryBottomBar(
         shadowElevation = 0.dp
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            HorizontalDivider(thickness = 1.dp, color = style.line)
+            CairnEditorialDivider()
             Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Row(
                     modifier = Modifier
@@ -831,6 +849,7 @@ fun SanctuaryBottomBar(
                     BottomNavTabItem(
                         label = "Home",
                         icon = CairnIcons.CalendarCheck,
+                        categoryKey = "deep-work",
                         selected = activeNavGroup == BottomNavGroupId.TODAY,
                         onClick = {
                             haptic.performIfEnabled(style.hapticsEnabled)
@@ -839,8 +858,9 @@ fun SanctuaryBottomBar(
                         modifier = Modifier.weight(1f)
                     )
                     BottomNavTabItem(
-                        label = "Time Block",
+                        label = "Plan",
                         icon = CairnIcons.Clock,
+                        categoryKey = "systems",
                         selected = activeNavGroup == BottomNavGroupId.TIME_BLOCK,
                         onClick = {
                             haptic.performIfEnabled(style.hapticsEnabled)
@@ -875,8 +895,8 @@ fun SanctuaryBottomBar(
                                         onOpenSpeedDial()
                                     },
                                     shape = CircleShape,
-                                    containerColor = style.primary,
-                                    contentColor = style.onPrimary,
+                                    containerColor = style.ember,
+                                    contentColor = style.onEmber,
                                     elevation = FloatingActionButtonDefaults.elevation(
                                         defaultElevation = 0.dp,
                                         pressedElevation = 0.dp,
@@ -886,7 +906,7 @@ fun SanctuaryBottomBar(
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .semantics {
-                                            contentDescription = "Quick Action Speed Dial"
+                                            contentDescription = "Quick Add"
                                             role = Role.Button
                                         }
                                 ) {
@@ -897,8 +917,9 @@ fun SanctuaryBottomBar(
                     }
 
                     BottomNavTabItem(
-                        label = "Systems",
+                        label = "Grow",
                         icon = CairnIcons.Sprout,
+                        categoryKey = "health",
                         selected = activeNavGroup == BottomNavGroupId.GROWTH,
                         onClick = {
                             haptic.performIfEnabled(style.hapticsEnabled)
@@ -907,8 +928,9 @@ fun SanctuaryBottomBar(
                         modifier = Modifier.weight(1f)
                     )
                     BottomNavTabItem(
-                        label = "Insights",
+                        label = "Reflect",
                         icon = CairnIcons.BarChart3,
+                        categoryKey = "learning",
                         selected = activeNavGroup == BottomNavGroupId.INSIGHTS,
                         onClick = {
                             haptic.performIfEnabled(style.hapticsEnabled)
@@ -926,13 +948,15 @@ fun SanctuaryBottomBar(
 private fun BottomNavTabItem(
     label: String,
     icon: ImageVector,
+    categoryKey: String,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val style = LocalSanctuaryStyle.current
-    val iconTint = if (selected) style.ember else style.text2
-    val labelTint = if (selected) style.emberText else style.text2
+    val pal = style.categoryPalette(categoryKey)
+    val iconTint = if (selected) pal.main else style.text2
+    val labelTint = if (selected) pal.ink else style.text2
     Box(
         modifier = modifier
             .heightIn(min = 48.dp)
@@ -946,33 +970,32 @@ private fun BottomNavTabItem(
                     stateDescription = "Selected"
                 }
             }
-            .padding(vertical = 4.dp, horizontal = 2.dp),
+            .padding(vertical = 3.dp, horizontal = 2.dp),
         contentAlignment = Alignment.Center
     ) {
-        if (selected) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .size(width = 20.dp, height = 2.dp)
-                    .clip(CircleShape)
-                    .background(style.ember)
-            )
-        }
         Column(
-            modifier = Modifier.padding(top = 4.dp),
+            modifier = Modifier.padding(top = 2.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = iconTint,
-                modifier = Modifier.size(20.dp)
-            )
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(style.smallCorner))
+                    .background(if (selected) pal.soft else androidx.compose.ui.graphics.Color.Transparent)
+                    .padding(horizontal = 10.dp, vertical = 3.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = iconTint,
+                    modifier = Modifier.size(19.dp)
+                )
+            }
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
-                fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 color = labelTint,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis

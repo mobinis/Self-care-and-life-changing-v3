@@ -3,10 +3,7 @@ package com.selfcarehero.nativeapp.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -15,9 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
@@ -25,7 +20,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -43,15 +37,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -59,8 +44,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.selfcarehero.nativeapp.domain.CategoryTag
 import com.selfcarehero.nativeapp.domain.CircadianConfig
-import com.selfcarehero.nativeapp.domain.CircadianPhase
-import com.selfcarehero.nativeapp.domain.CircadianSleepEngine
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.RescheduleTarget
 import com.selfcarehero.nativeapp.domain.TimeBlockLifecycleEngine
@@ -71,22 +54,17 @@ import com.selfcarehero.nativeapp.domain.AlmanacTab
 import com.selfcarehero.nativeapp.domain.EmotionalWeather
 import com.selfcarehero.nativeapp.domain.SanctuaryDepthEngine
 import com.selfcarehero.nativeapp.domain.TimeBlockingAlmanacEngine
-import com.selfcarehero.nativeapp.domain.TimeBlockingMode
 import com.selfcarehero.nativeapp.domain.ToolkitTab
 import com.selfcarehero.nativeapp.plugins.PluginSlotId
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
 import com.selfcarehero.nativeapp.ui.addCustomCategory
 import com.selfcarehero.nativeapp.ui.archiveCustomCategory
-import com.selfcarehero.nativeapp.ui.autoSlotTimeBlockToSkyWindow
-import com.selfcarehero.nativeapp.ui.combineAdjacentTimeBlocks
 import com.selfcarehero.nativeapp.ui.completeTimeBlockWithCheckIn
 import com.selfcarehero.nativeapp.ui.consumePendingCreateTimeBlockSlot
 import com.selfcarehero.nativeapp.ui.copyDayPlan
-import com.selfcarehero.nativeapp.ui.createRecoveryAdaptationBlock
 import com.selfcarehero.nativeapp.ui.deleteTimeBlock
 import com.selfcarehero.nativeapp.ui.deleteUnplannedTimeLog
-import com.selfcarehero.nativeapp.ui.dismissTimerRecoveredNotice
 import com.selfcarehero.nativeapp.ui.duplicateTimeBlock
 import com.selfcarehero.nativeapp.ui.extendPersistedTimer
 import com.selfcarehero.nativeapp.ui.finishPersistedTimer
@@ -103,7 +81,6 @@ import com.selfcarehero.nativeapp.ui.rescheduleTimeBlock
 import com.selfcarehero.nativeapp.ui.resizeTimeBlock
 import com.selfcarehero.nativeapp.ui.resumePersistedTimer
 import com.selfcarehero.nativeapp.ui.resumeTimeBlock
-import com.selfcarehero.nativeapp.ui.resumeWorkFromRest
 import com.selfcarehero.nativeapp.ui.savePastTimeLog
 import com.selfcarehero.nativeapp.ui.saveTimeBlock
 import com.selfcarehero.nativeapp.ui.skipTimeBlock
@@ -111,7 +88,6 @@ import com.selfcarehero.nativeapp.ui.splitConsecutiveRange
 import com.selfcarehero.nativeapp.ui.splitTimeBlock
 import com.selfcarehero.nativeapp.ui.startFieldbookStepMode
 import com.selfcarehero.nativeapp.ui.startPersistedTimer
-import com.selfcarehero.nativeapp.ui.startPersistedTimerRest
 import com.selfcarehero.nativeapp.ui.startTimeBlock
 import com.selfcarehero.nativeapp.ui.switchBlockScopeVariant
 import com.selfcarehero.nativeapp.ui.syncWholeSessionDayNote
@@ -120,21 +96,19 @@ import com.selfcarehero.nativeapp.ui.updateTimeBlockingSettings
 import com.selfcarehero.nativeapp.ui.components.BoundIsolatedHostSlotSection
 import com.selfcarehero.nativeapp.ui.components.CairnCard
 import com.selfcarehero.nativeapp.ui.components.CairnIcons
+import com.selfcarehero.nativeapp.ui.components.CairnListRow
 import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
 import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
 import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
+import com.selfcarehero.nativeapp.ui.components.CairnStatusDot
+import com.selfcarehero.nativeapp.ui.components.CairnStatusTone
 import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
 import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
-import com.selfcarehero.nativeapp.ui.theme.CairnInkLight
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
-import com.selfcarehero.nativeapp.ui.theme.CairnPaperDarkInk
-import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
-import com.selfcarehero.nativeapp.ui.theme.parseHexColorOrNull
 import java.time.LocalTime
 import java.time.YearMonth
 import kotlin.math.max
-import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -207,41 +181,52 @@ fun TimeBlockingScreen(
     var dayNoteDraft by remember(selectedDate, existingNote) { mutableStateOf(existingNote) }
 
     val tbState = remember(appState) { TimeBlockingEngine.syncTimeBlockingFromAppState(appState) }
-    val categoryMap = remember(tbState.categories) { tbState.categories.associateBy { it.id } }
+    val circadianConfig = appState.circadianConfig ?: CircadianConfig()
+    val isLowEnergy = appState.lowEnergyMode || appState.mvdModeEnabled == true
 
-    val dateTasks = remember(tbState.tasks, selectedDate, categoryFilter) {
-        val raw = tbState.tasks.filter {
-            it.date == selectedDate && (categoryFilter == "all" || it.category == categoryFilter)
+    // Active-view-only projections: compute expensive day/review models only for the visible tab
+    val dateTasks = remember(tbState.tasks, selectedDate, categoryFilter, activeTab) {
+        if (activeTab == AlmanacTab.TODAY || activeTab == AlmanacTab.REVIEW) {
+            val raw = tbState.tasks.filter {
+                it.date == selectedDate && (categoryFilter == "all" || it.category == categoryFilter)
+            }
+            TimeBlockingEngine.sortTimeBlockTasksChronologically(raw)
+        } else {
+            emptyList()
         }
-        TimeBlockingEngine.sortTimeBlockTasksChronologically(raw)
     }
     val timelineTasks = remember(dateTasks) { dateTasks.filter { it.inTimeline } }
-    val connectedDayBlocks = remember(appState.connectedTimeBlocks, selectedDate) {
-        appState.connectedTimeBlocks.orEmpty().filter { it.date == selectedDate }
-    }
-    val metrics = remember(tbState.tasks, selectedDate) {
-        TimeBlockingEngine.computeDailyTimeMetrics(tbState.tasks, selectedDate)
-    }
-    val dayGaps = remember(connectedDayBlocks, tbState.settings) {
-        TimeBlockingEngine.findTimelineGaps(connectedDayBlocks, tbState.settings.startHour, tbState.settings.endHour)
-    }
-    val pendingCheckIns = remember(timelineTasks, selectedDate, today, currentMinutes) {
-        timelineTasks.filter { t ->
-            if (t.checkInStatus == "resolved") return@filter false
-            val startM = DateTimeUtils.parseTimeMinutes(t.scheduledTime.ifBlank { "09:00" })
-            val endM = t.plannedEndTime?.takeIf { it.isNotBlank() }?.let { DateTimeUtils.parseTimeMinutes(it) }
-                ?: (startM + max(15, t.estimatedDurationMinutes))
-            if (selectedDate == today) currentMinutes >= endM else selectedDate < today
+    val pendingCheckIns = remember(timelineTasks, selectedDate, today, currentMinutes, activeTab) {
+        if (activeTab == AlmanacTab.TODAY || activeTab == AlmanacTab.REVIEW) {
+            timelineTasks.filter { t ->
+                if (t.checkInStatus == "resolved") return@filter false
+                val startM = DateTimeUtils.parseTimeMinutes(t.scheduledTime.ifBlank { "09:00" })
+                val endM = t.plannedEndTime?.takeIf { it.isNotBlank() }?.let { DateTimeUtils.parseTimeMinutes(it) }
+                    ?: (startM + max(15, t.estimatedDurationMinutes))
+                if (selectedDate == today) currentMinutes >= endM else selectedDate < today
+            }
+        } else {
+            emptyList()
         }
     }
-    val isLowEnergy = appState.lowEnergyMode || appState.mvdModeEnabled == true
-    val filteredAllTasks = remember(tbState.tasks, categoryFilter) {
-        if (categoryFilter == "all") tbState.tasks else tbState.tasks.filter { it.category == categoryFilter }
+    val inboxTasks = remember(tbState.tasks) {
+        tbState.tasks.filter { !it.inTimeline && !it.completed && it.status != "skipped" }
     }
-    var selectedCanvas by rememberSaveable(tbState.settings.preferredCanvasMode) {
-        mutableStateOf(tbState.settings.preferredCanvasMode ?: "wave")
+    val almanacRhythm = remember(tbState.tasks, selectedDate, tbState.settings, circadianConfig, activeTab) {
+        if (activeTab == AlmanacTab.TODAY) {
+            TimeBlockingAlmanacEngine.computeDayRhythm(
+                tasks = tbState.tasks,
+                dateStr = selectedDate,
+                settings = tbState.settings,
+                circadianConfig = circadianConfig
+            )
+        } else {
+            null
+        }
     }
-    val hierarchicalResult = remember(filteredAllTasks, selectedDate, currentMinutes, today, isLowEnergy, tbState.settings) {
+    val hierarchicalError = remember(tbState.tasks, categoryFilter, selectedDate, currentMinutes, today, isLowEnergy, tbState.settings, activeTab) {
+        if (activeTab != AlmanacTab.TODAY) return@remember null
+        val filteredAllTasks = if (categoryFilter == "all") tbState.tasks else tbState.tasks.filter { it.category == categoryFilter }
         runCatching {
             TimeBlockLifecycleEngine.buildHierarchicalDayTimeline(
                 tasks = filteredAllTasks,
@@ -251,51 +236,33 @@ fun TimeBlockingScreen(
                 lowEnergyMode = isLowEnergy,
                 settings = tbState.settings
             )
+        }.exceptionOrNull()?.message
+    }
+    val dayOverview = remember(tbState, selectedDate, activeTab) {
+        if (activeTab == AlmanacTab.REVIEW) {
+            TimeBlockingAnalytics.computeDayTimeSpentOverview(tbState = tbState, dateStr = selectedDate)
+        } else {
+            null
         }
     }
-    val waveDialProjection = remember(filteredAllTasks, selectedDate, currentMinutes, today, isLowEnergy, tbState.settings, categoryMap) {
-        runCatching {
-            TimeBlockLifecycleEngine.buildWaveAndDialProjection(
-                tasks = filteredAllTasks,
-                selectedDate = selectedDate,
-                todayStr = today,
-                nowMinutes = if (selectedDate == today) currentMinutes else DateTimeUtils.parseTimeMinutes(DateTimeUtils.nowTimeStr()),
-                lowEnergyMode = isLowEnergy,
-                settings = tbState.settings,
-                categoryMap = categoryMap
+    val allocationSegments = remember(tbState, selectedDate, circadianConfig, activeTab) {
+        if (activeTab == AlmanacTab.REVIEW) {
+            TimeBlockingAnalytics.buildDayAllocationSegments(
+                tbState = tbState,
+                dateStr = selectedDate,
+                wakeTime = circadianConfig.wakeTimeStr,
+                bedTime = circadianConfig.bedTimeStr
             )
-        }.getOrNull()
+        } else {
+            null
+        }
     }
-    val dayOverview = remember(tbState, selectedDate) {
-        TimeBlockingAnalytics.computeDayTimeSpentOverview(tbState = tbState, dateStr = selectedDate)
-    }
-    val allocationSegments = remember(tbState, selectedDate, appState.circadianConfig) {
-        val cfg = appState.circadianConfig ?: CircadianConfig()
-        TimeBlockingAnalytics.buildDayAllocationSegments(
-            tbState = tbState,
-            dateStr = selectedDate,
-            wakeTime = cfg.wakeTimeStr,
-            bedTime = cfg.bedTimeStr
-        )
-    }
-    val weeklyOverview = remember(tbState, selectedDate) {
-        TimeBlockingAnalytics.computeWeeklyTimeOverview(tbState = tbState, anchorDateStr = selectedDate)
-    }
-    val circadianConfig = appState.circadianConfig ?: CircadianConfig()
-    val circadianStatus = remember(currentMinutes, circadianConfig) {
-        CircadianSleepEngine.evaluateCircadianStatus(currentMinutes, circadianConfig)
-    }
-    val cognitiveLoad = remember(timelineTasks, selectedDate) {
-        TimeBlockingAnalytics.evaluateCognitiveLoad(tasks = timelineTasks, dateStr = selectedDate)
-    }
-    val crossAppIdeas = remember(
-        appState.roadmapGoals,
-        appState.bookResources,
-        appState.videoResources,
-        appState.jr,
-        appState.becomingPathways
-    ) {
-        TimeBlockingAnalytics.collectCrossAppBlockIdeas(appState)
+    val weeklyOverview = remember(tbState, selectedDate, activeTab) {
+        if (activeTab == AlmanacTab.REVIEW) {
+            TimeBlockingAnalytics.computeWeeklyTimeOverview(tbState = tbState, anchorDateStr = selectedDate)
+        } else {
+            null
+        }
     }
 
     val openCreateBlockModal = {
@@ -470,8 +437,8 @@ fun TimeBlockingScreen(
                 }
             }
 
-            if (stateLoadError != null || hierarchicalResult.isFailure) {
-                val errMsg = stateLoadError ?: hierarchicalResult.exceptionOrNull()?.message ?: "Unable to render timeline state."
+            if (stateLoadError != null || hierarchicalError != null) {
+                val errMsg = stateLoadError ?: hierarchicalError ?: "Unable to render timeline state."
                 item {
                     CairnCard(
                         color = style.dangerSoft,
@@ -529,16 +496,56 @@ fun TimeBlockingScreen(
                 }
             }
 
-            val almanacRhythm = TimeBlockingAlmanacEngine.computeDayRhythm(
-                tasks = tbState.tasks,
-                dateStr = selectedDate,
-                settings = tbState.settings,
-                circadianConfig = circadianConfig
-            )
-            val inboxTasks = tbState.tasks.filter { !it.inTimeline && !it.completed && it.status != "skipped" }
-
             when (activeTab) {
                 AlmanacTab.TODAY -> {
+                    if (pendingCheckIns.isNotEmpty()) {
+                        item(key = "pending_check_ins_strip") {
+                            CairnCard(borderColor = style.warn.copy(alpha = 0.45f)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Check-ins ready",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = style.text
+                                    )
+                                    CairnStatusDot(
+                                        label = "${pendingCheckIns.size} pending",
+                                        tone = CairnStatusTone.WARN
+                                    )
+                                }
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    val visible = pendingCheckIns.take(3)
+                                    visible.forEachIndexed { idx, pendingBlk ->
+                                        CairnListRow(
+                                            title = pendingBlk.title,
+                                            subtitle = "${pendingBlk.scheduledTime} · Planned ${pendingBlk.estimatedDurationMinutes}m${if (pendingBlk.hardAlarmEnabled == true) " · Hard alarm" else ""}",
+                                            showDivider = idx < visible.lastIndex,
+                                            trailing = {
+                                                CairnPrimaryButton(
+                                                    onClick = { checkInTarget = pendingBlk },
+                                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                                    modifier = Modifier.heightIn(min = 48.dp)
+                                                ) {
+                                                    Text("Check In", style = MaterialTheme.typography.labelSmall)
+                                                }
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    val activeRhythm = almanacRhythm ?: TimeBlockingAlmanacEngine.computeDayRhythm(
+                        tasks = tbState.tasks,
+                        dateStr = selectedDate,
+                        settings = tbState.settings,
+                        circadianConfig = circadianConfig
+                    )
                     item(key = "almanac_today") {
                         AlmanacTodayTabContent(
                             selectedDate = selectedDate,
@@ -546,7 +553,7 @@ fun TimeBlockingScreen(
                             nowMinutes = currentMinutes,
                             allTasks = tbState.tasks,
                             inboxTasks = inboxTasks,
-                            rhythm = almanacRhythm,
+                            rhythm = activeRhythm,
                             settings = tbState.settings,
                             circadianConfig = circadianConfig,
                             isLowEnergy = isLowEnergy,
@@ -580,8 +587,49 @@ fun TimeBlockingScreen(
                             },
                             onQuickCreate = { input -> viewModel.quickCreateTimeBlock(input, currentMinutes) },
                             onOpenInboxTab = { mainTab = AlmanacTab.INBOX.id },
-                            onOpenFieldbookGuide = { guideId, blockId -> viewModel.startFieldbookStepMode(guideId, blockId) }
+                            onOpenFieldbookGuide = { guideId, blockId -> viewModel.startFieldbookStepMode(guideId, blockId) },
+                            onOpenCheckIn = { checkInTarget = it }
                         )
+                    }
+
+                    item(key = "today_quick_planning_tools") {
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            CairnSecondaryButton(
+                                onClick = { showSplitDialog = true },
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Icon(CairnIcons.Layers, contentDescription = null, modifier = Modifier.size(14.dp))
+                                Spacer(Modifier.width(5.dp))
+                                Text("Split range", style = MaterialTheme.typography.labelMedium)
+                            }
+                            CairnSecondaryButton(
+                                onClick = {
+                                    editingPastLogId = null
+                                    pastLogOriginBlockId = null
+                                    showPastTimeDialog = true
+                                },
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Icon(CairnIcons.Plus, contentDescription = null, modifier = Modifier.size(14.dp))
+                                Spacer(Modifier.width(5.dp))
+                                Text("Log unplanned", style = MaterialTheme.typography.labelMedium)
+                            }
+                            CairnSecondaryButton(
+                                onClick = { showShutdownDialog = true },
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Icon(CairnIcons.Moon, contentDescription = null, modifier = Modifier.size(14.dp))
+                                Spacer(Modifier.width(5.dp))
+                                Text("Day shutdown", style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
                     }
                 }
 
@@ -660,13 +708,21 @@ fun TimeBlockingScreen(
 
                 AlmanacTab.REVIEW -> {
                     item(key = "tb_review_ledger") {
+                        val activeDayOverview = dayOverview ?: TimeBlockingAnalytics.computeDayTimeSpentOverview(tbState = tbState, dateStr = selectedDate)
+                        val activeWeeklyOverview = weeklyOverview ?: TimeBlockingAnalytics.computeWeeklyTimeOverview(tbState = tbState, anchorDateStr = selectedDate)
+                        val activeAllocation = allocationSegments ?: TimeBlockingAnalytics.buildDayAllocationSegments(
+                            tbState = tbState,
+                            dateStr = selectedDate,
+                            wakeTime = circadianConfig.wakeTimeStr,
+                            bedTime = circadianConfig.bedTimeStr
+                        )
                         TimeBlockingReviewTabSection(
                             selectedDate = selectedDate,
                             tbState = tbState,
-                            dayOverview = dayOverview,
-                            weeklyOverview = weeklyOverview,
+                            dayOverview = activeDayOverview,
+                            weeklyOverview = activeWeeklyOverview,
                             pendingCheckIns = pendingCheckIns,
-                            allocationSegments = allocationSegments,
+                            allocationSegments = activeAllocation,
                             dayNoteDraft = dayNoteDraft,
                             onDayNoteDraftChange = { dayNoteDraft = it },
                             onSaveDayNote = { viewModel.syncWholeSessionDayNote(selectedDate, dayNoteDraft) },
@@ -936,7 +992,11 @@ private fun CalendarSubViewSection(
     when (subView) {
         "3day" -> {
             val days = listOf(selectedDate, DateTimeUtils.addDays(selectedDate, 1), DateTimeUtils.addDays(selectedDate, 2))
-            SanctuarySectionCard(title = "3-DAY MULTI-COLUMN SCHEDULE") {
+            SanctuarySectionCard(
+                title = "3-Day Multi-Column Schedule",
+                categoryKey = "deep-work",
+                icon = CairnIcons.Calendar
+            ) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     days.forEach { dStr ->
                         val dTasks = TimeBlockingEngine.sortTimeBlockTasksChronologically(tasks.filter { it.date == dStr && it.inTimeline })
@@ -963,7 +1023,11 @@ private fun CalendarSubViewSection(
             val monday = anchor.minusDays(((anchor.dayOfWeek.value - 1).toLong()))
             val weekDates = (0..6).map { monday.plusDays(it.toLong()) }
             val workload = remember(tasks, weekDates) { TimeBlockingEngine.computeWeekWorkload(tasks, weekDates) }
-            SanctuarySectionCard(title = "WEEK WORKLOAD (${workload.totalWeekHours}h planned · ${workload.completedWeekHours}h done)") {
+            SanctuarySectionCard(
+                title = "Week Workload (${workload.totalWeekHours}h planned · ${workload.completedWeekHours}h done)",
+                categoryKey = "systems",
+                icon = CairnIcons.BarChart3
+            ) {
                 if (workload.busiestDay != null) {
                     Text("Busiest: ${workload.busiestDay} · Overloaded days: ${workload.overloadedDayCount}", style = MaterialTheme.typography.bodySmall, color = style.text2)
                 }
@@ -989,7 +1053,12 @@ private fun CalendarSubViewSection(
         "month" -> {
             val ym = YearMonth.from(DateTimeUtils.parseDateISO(selectedDate))
             val daysInMonth = (1..ym.lengthOfMonth()).map { ym.atDay(it) }
-            SanctuarySectionCard(title = "MONTH GRID · ${ym.month.name} ${ym.year}") {
+            val monthLabel = ym.month.name.lowercase().replaceFirstChar { it.uppercase() }
+            SanctuarySectionCard(
+                title = "Month Grid · $monthLabel ${ym.year}",
+                categoryKey = "learning",
+                icon = CairnIcons.CalendarCheck
+            ) {
                 daysInMonth.chunked(7).forEach { weekRow ->
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         weekRow.forEach { date ->
@@ -1026,7 +1095,11 @@ private fun CalendarSubViewSection(
             val agenda = remember(tasks, agendaQuery, agendaStatus, selectedDate) {
                 TimeBlockingEngine.filterAgendaItems(tasks, query = agendaQuery, filter = agendaStatus, startDate = selectedDate)
             }
-            SanctuarySectionCard(title = "CHRONOLOGICAL SCHEDULE (${agenda.size})") {
+            SanctuarySectionCard(
+                title = "Chronological Schedule (${agenda.size})",
+                categoryKey = "deep-work",
+                icon = CairnIcons.Clock
+            ) {
                 OutlinedTextField(value = agendaQuery, onValueChange = onAgendaQueryChange, placeholder = { Text("Search schedule...") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("all", "pending", "completed").forEach { st ->
@@ -1064,7 +1137,11 @@ private fun CalendarSubViewSection(
         }
         else -> {
             val dayList = TimeBlockingEngine.sortTimeBlockTasksChronologically(tasks.filter { it.date == selectedDate && it.inTimeline })
-            SanctuarySectionCard(title = "DAY AGENDA (${dayList.size})") {
+            SanctuarySectionCard(
+                title = "Day Agenda (${dayList.size})",
+                categoryKey = "health",
+                icon = CairnIcons.Target
+            ) {
                 dayList.forEach { bt ->
                     Row(
                         modifier = Modifier
@@ -1085,15 +1162,57 @@ private fun CalendarSubViewSection(
 }
 
 @Composable
-fun MetricMiniPill(label: String, value: String, modifier: Modifier = Modifier) {
+fun MetricMiniPill(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    categoryKey: String? = null,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null
+) {
     val style = LocalSanctuaryStyle.current
-    CairnSunkenBox(
+    val pal = categoryKey?.let { style.categoryPalette(it) }
+    Surface(
         modifier = modifier,
-        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+        shape = RoundedCornerShape(style.controlCorner),
+        color = pal?.soft ?: style.surfaceSunken,
+        border = BorderStroke(1.dp, pal?.border ?: style.line),
+        tonalElevation = 0.dp
     ) {
-        Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(label, fontSize = 10.sp, color = style.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(value, style = MaterialTheme.typography.labelMedium.copy(fontFamily = CairnMonoFamily), fontWeight = FontWeight.SemiBold, color = style.text)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                if (icon != null) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = pal?.main ?: style.emberText,
+                        modifier = Modifier.size(12.dp)
+                    )
+                }
+                Text(
+                    text = label,
+                    fontSize = 10.sp,
+                    color = pal?.ink?.copy(alpha = 0.78f) ?: style.text2,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Text(
+                text = value,
+                style = MaterialTheme.typography.labelMedium.copy(fontFamily = CairnMonoFamily),
+                fontWeight = FontWeight.SemiBold,
+                color = pal?.ink ?: style.text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }

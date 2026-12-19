@@ -20,7 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
+import com.selfcarehero.nativeapp.ui.components.CairnProgressTrack
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -53,7 +53,6 @@ import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
 import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
 import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
-import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import kotlinx.coroutines.delay
 import java.time.Instant
@@ -121,7 +120,7 @@ fun AlarmHealthCheckSection(
                 Column {
                     Text(
                         text = if (health.allCriticalReady) "ALARM HEALTH READY" else "ACTION NEEDED FOR RELIABLE ALARMS",
-                        style = CairnSectionKicker,
+                        style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = accentStatusColor,
                         modifier = Modifier.semantics { heading() }
@@ -147,10 +146,10 @@ fun AlarmHealthCheckSection(
             }
         }
 
-        LinearProgressIndicator(
-            progress = { scoreRatio },
+        CairnProgressTrack(
+            progress = scoreRatio,
             modifier = Modifier.fillMaxWidth(),
-            color = if (health.allCriticalReady) style.ok else style.ember,
+            indicatorColor = if (health.allCriticalReady) style.ok else style.ember,
             trackColor = style.lineStrong
         )
 
@@ -195,8 +194,8 @@ fun AlarmHealthCheckSection(
         HorizontalDivider(color = style.line)
 
         Text(
-            text = "LIVE PHONE VERIFICATION",
-            style = CairnSectionKicker,
+            text = "Live phone verification",
+            style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
             color = style.text2
         )
@@ -295,8 +294,8 @@ fun AlarmHealthCheckSection(
         if (showEventHistory) {
             CairnSunkenBox(contentPadding = PaddingValues(10.dp)) {
                 Text(
-                    text = "ALARM DIAGNOSTIC EVENTS (ZERO PERSONAL TEXT)",
-                    style = CairnSectionKicker,
+                    text = "Alarm diagnostic events (zero personal text)",
+                    style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = style.text2
                 )

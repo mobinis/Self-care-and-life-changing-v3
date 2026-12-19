@@ -36,6 +36,7 @@ import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import com.selfcarehero.nativeapp.ui.components.CairnProgressTrack
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -65,10 +66,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -79,10 +78,12 @@ import androidx.compose.ui.window.Dialog
 import com.selfcarehero.nativeapp.domain.AppState
 import com.selfcarehero.nativeapp.domain.CrossHubSynergyEngine
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
+import com.selfcarehero.nativeapp.domain.DietaryPreference
 import com.selfcarehero.nativeapp.domain.ExerciseItem
 import com.selfcarehero.nativeapp.domain.MeasurableTarget
 import com.selfcarehero.nativeapp.domain.NodeItem
 import com.selfcarehero.nativeapp.domain.WeeklyStimulusZone
+import com.selfcarehero.nativeapp.domain.WellnessAndNutritionEngine
 import com.selfcarehero.nativeapp.domain.WorkoutExerciseLog
 import com.selfcarehero.nativeapp.domain.WorkoutRoutineExercise
 import com.selfcarehero.nativeapp.domain.WorkoutRoutineTemplate
@@ -90,16 +91,21 @@ import com.selfcarehero.nativeapp.domain.WorkoutScienceEngine
 import com.selfcarehero.nativeapp.domain.WorkoutSessionRecord
 import com.selfcarehero.nativeapp.domain.WorkoutSet
 import com.selfcarehero.nativeapp.ui.*
+import com.selfcarehero.nativeapp.ui.components.CairnDomainTabItem
+import com.selfcarehero.nativeapp.ui.components.CairnDomainTabStrip
 import com.selfcarehero.nativeapp.ui.components.CairnIcons
 import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
 import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
+import com.selfcarehero.nativeapp.ui.components.CairnSectionTitle
 import com.selfcarehero.nativeapp.ui.components.CairnSegmentBar
 import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
 import com.selfcarehero.nativeapp.ui.components.CairnSlider
+import com.selfcarehero.nativeapp.ui.components.CairnStatPill
 import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
 import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
+import com.selfcarehero.nativeapp.ui.components.CategoryIconTile
+import com.selfcarehero.nativeapp.ui.components.CategoryTileSize
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
-import com.selfcarehero.nativeapp.ui.theme.CairnSectionKicker
 import com.selfcarehero.nativeapp.ui.theme.CairnStatusWarn
 import com.selfcarehero.nativeapp.ui.theme.InkEmberDarkWarn
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
@@ -226,69 +232,80 @@ fun CalisthenicsWorkoutHubSection(
         showPlayer = true
     }
 
+    val healthPal = style.categoryPalette("health")
+    val joyPal = style.categoryPalette("joy")
+    val restPal = style.categoryPalette("rest")
+    val wellnessSummary = remember(
+        appState.lifeAtlasItems,
+        appState.lifeAtlasLogs,
+        appState.workoutSessions,
+        appState.circadianConfig,
+        today
+    ) {
+        WellnessAndNutritionEngine.buildSummary(appState, today)
+    }
+
     SanctuarySectionCard(
-        title = "BODYWEIGHT WORKOUTS & STRENGTH",
+        title = "Body, Strength & Daily Fuel",
+        subtitle = "Movement balance, workout splits, hydration, protein, and caffeine rhythm.",
+        categoryKey = "health",
+        icon = CairnIcons.Dumbbell,
         actionLabel = "Quick Start",
         onAction = { activeTemplateForPlayer = null; showPlayer = true }
     ) {
-        // 2x2 KPI Strip
+        // 2x2 Color-Coded KPI Pills
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            CairnSunkenBox(modifier = Modifier.weight(1f), contentPadding = PaddingValues(10.dp)) {
-                Text("WORKOUTS DONE", style = CairnSectionKicker, color = style.text2)
-                Text(
-                    text = "$totalSessions sessions",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontFamily = CairnMonoFamily,
-                    fontWeight = FontWeight.Bold,
-                    color = style.emberText
-                )
-            }
-            CairnSunkenBox(modifier = Modifier.weight(1f), contentPadding = PaddingValues(10.dp)) {
-                Text("TOTAL REPS", style = CairnSectionKicker, color = style.text2)
-                Text(
-                    text = "$totalReps reps",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontFamily = CairnMonoFamily,
-                    fontWeight = FontWeight.Bold,
-                    color = style.text
-                )
-            }
+            CairnStatPill(
+                label = "Workouts Done",
+                value = "$totalSessions sessions",
+                categoryKey = "health",
+                icon = CairnIcons.Dumbbell,
+                modifier = Modifier.weight(1f)
+            )
+            CairnStatPill(
+                label = "Total Volume",
+                value = "$totalReps reps",
+                categoryKey = "deep-work",
+                icon = CairnIcons.Zap,
+                modifier = Modifier.weight(1f)
+            )
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            CairnSunkenBox(modifier = Modifier.weight(1f), contentPadding = PaddingValues(10.dp)) {
-                Text("ACTIVE TIME", style = CairnSectionKicker, color = style.text2)
-                Text(
-                    text = "${totalMinutes}m logged",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontFamily = CairnMonoFamily,
-                    fontWeight = FontWeight.Bold,
-                    color = style.text
-                )
-            }
-            CairnSunkenBox(modifier = Modifier.weight(1f), contentPadding = PaddingValues(10.dp)) {
-                Text("PERSONAL RECORDS", style = CairnSectionKicker, color = style.text2)
-                Text(
-                    text = "$totalPrs moves PR'd",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontFamily = CairnMonoFamily,
-                    fontWeight = FontWeight.Bold,
-                    color = style.ok
-                )
-            }
+            CairnStatPill(
+                label = "Active Time",
+                value = "${totalMinutes}m logged",
+                categoryKey = "learning",
+                icon = CairnIcons.Clock,
+                modifier = Modifier.weight(1f)
+            )
+            CairnStatPill(
+                label = "Personal Records",
+                value = "$totalPrs moves PR'd",
+                categoryKey = "joy",
+                icon = CairnIcons.Sparkles,
+                modifier = Modifier.weight(1f)
+            )
         }
 
-        // Today's Target Split Banner
-        CairnSunkenBox(borderColor = style.ember.copy(alpha = 0.45f)) {
+        // Today's Target Split Pastel Banner
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(style.smallCorner + 2.dp),
+            color = healthPal.soft,
+            border = BorderStroke(1.dp, healthPal.border),
+            tonalElevation = 0.dp
+        ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().padding(12.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                     Text(
-                        text = "TODAY'S SPLIT ($todayDayKey)",
-                        style = CairnSectionKicker,
-                        color = style.emberText
+                        text = "Today's Split ($todayDayKey)",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = healthPal.ink
                     )
                     Text(
                         text = if (todaySplitPattern == "rest") {
@@ -347,35 +364,298 @@ fun CalisthenicsWorkoutHubSection(
             }
         }
 
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            listOf(
-                "heatmap" to "Muscle Map",
-                "split" to "Weekly Split",
-                "routines" to "Routines (${appState.workoutTemplates.size})",
-                "exercises" to "Exercises (${appState.exerciseLibrary.size})",
-                "history" to "History ($totalSessions)"
-            ).forEach { (id, label) ->
-                val active = workoutTab == id
-                CairnSelectChip(
-                    label = label,
-                    selected = active,
-                    onClick = { workoutTab = id },
-                    isEmberHighlight = true,
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .semantics {
-                            role = Role.Tab
-                            selected = active
-                        }
-                )
-            }
-        }
+        CairnDomainTabStrip(
+            items = listOf(
+                CairnDomainTabItem("heatmap", "Muscle Map", "health", CairnIcons.Dumbbell),
+                CairnDomainTabItem("fuel", "Fuel & Nutrition", "joy", CairnIcons.Utensils),
+                CairnDomainTabItem("split", "Weekly Split", "deep-work", CairnIcons.Calendar),
+                CairnDomainTabItem("routines", "Routines", "systems", CairnIcons.Layers, appState.workoutTemplates.size),
+                CairnDomainTabItem("exercises", "Exercises", "learning", CairnIcons.BookOpen, appState.exerciseLibrary.size),
+                CairnDomainTabItem("history", "History", "rest", CairnIcons.Clock, totalSessions)
+            ),
+            selectedValue = workoutTab,
+            onSelect = { workoutTab = it }
+        )
 
         when (workoutTab) {
+            "fuel" -> {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(style.smallCorner + 2.dp),
+                    color = joyPal.soft,
+                    border = BorderStroke(1.dp, joyPal.border),
+                    tonalElevation = 0.dp
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                CategoryIconTile(category = "food", size = CategoryTileSize.SM) { tint ->
+                                    Icon(CairnIcons.Utensils, contentDescription = null, tint = tint, modifier = Modifier.size(15.dp))
+                                }
+                                Column {
+                                    Text(
+                                        text = "Daily Fuel & Hydration",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = joyPal.ink
+                                    )
+                                    Text(
+                                        text = "Caffeine cutoff ${wellnessSummary.caffeineCutoffStr} · Wind-down ${wellnessSummary.sleepWindDownStr}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = joyPal.ink.copy(alpha = 0.8f)
+                                    )
+                                }
+                            }
+                            if (wellnessSummary.wellnessScorePct != null) {
+                                CairnTagBadge(
+                                    text = "${wellnessSummary.wellnessScorePct}% fuel",
+                                    tint = joyPal.ink,
+                                    background = style.surface,
+                                    border = joyPal.border
+                                )
+                            }
+                        }
+                        Text(
+                            text = wellnessSummary.coachingNudge,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = style.text
+                        )
+                    }
+                }
+
+                // 2x2 Fuel Snapshot Pills
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CairnStatPill(
+                        label = wellnessSummary.hydration.title,
+                        value = "${wellnessSummary.hydration.todayValue.roundToInt()} / ${wellnessSummary.hydration.targetValue.roundToInt()} ${wellnessSummary.hydration.unit}",
+                        categoryKey = "rest",
+                        icon = CairnIcons.Waves,
+                        modifier = Modifier.weight(1f)
+                    )
+                    CairnStatPill(
+                        label = wellnessSummary.protein.title,
+                        value = "${wellnessSummary.protein.todayValue.roundToInt()} / ${wellnessSummary.protein.targetValue.roundToInt()} ${wellnessSummary.protein.unit}",
+                        categoryKey = "health",
+                        icon = CairnIcons.Dumbbell,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CairnStatPill(
+                        label = wellnessSummary.produce.title,
+                        value = "${wellnessSummary.produce.todayValue.roundToInt()} / ${wellnessSummary.produce.targetValue.roundToInt()} ${wellnessSummary.produce.unit}",
+                        categoryKey = "joy",
+                        icon = CairnIcons.Sparkles,
+                        modifier = Modifier.weight(1f)
+                    )
+                    CairnStatPill(
+                        label = "Caffeine Cap",
+                        value = "${wellnessSummary.caffeine.todayValue.roundToInt()} / ${wellnessSummary.caffeine.targetValue.roundToInt()} mg",
+                        categoryKey = "deep-work",
+                        icon = CairnIcons.Clock,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                // 1-Tap Fuel Check-In Chips (auto-installs Life Atlas trackers when tapped)
+                Text(
+                    text = "Quick Fuel Check-In (auto-syncs Life Atlas)",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = style.text
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    CairnSecondaryButton(
+                        onClick = { viewModel.quickLogAtlasBlueprint(WellnessAndNutritionEngine.BP_WATER, delta = 1.0, note = "1 glass of water") },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) { Text("+1 Water Glass", style = MaterialTheme.typography.labelMedium) }
+                    CairnSecondaryButton(
+                        onClick = { viewModel.quickLogAtlasBlueprint(WellnessAndNutritionEngine.BP_PROTEIN, delta = 20.0, note = "20g protein meal/snack") },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) { Text("+20g Protein", style = MaterialTheme.typography.labelMedium) }
+                    CairnSecondaryButton(
+                        onClick = { viewModel.quickLogAtlasBlueprint(WellnessAndNutritionEngine.BP_PRODUCE, delta = 1.0, note = "Fruit or vegetable serving") },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) { Text("+1 Veggie / Fruit", style = MaterialTheme.typography.labelMedium) }
+                    CairnSecondaryButton(
+                        onClick = { viewModel.quickLogAtlasBlueprint(WellnessAndNutritionEngine.BP_CAFFEINE, delta = 50.0, note = "Tea / espresso / coffee") },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) { Text("+50mg Caffeine", style = MaterialTheme.typography.labelMedium) }
+                    CairnSecondaryButton(
+                        onClick = { viewModel.quickLogAtlasBlueprint(WellnessAndNutritionEngine.BP_SUGAR, delta = 5.0, note = "Sweet treat or drink") },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) { Text("+5g Sugar", style = MaterialTheme.typography.labelMedium) }
+                    CairnSecondaryButton(
+                        onClick = { viewModel.quickLogAtlasBlueprint(WellnessAndNutritionEngine.BP_HOME_COOKED, delta = 1.0, note = "Home-cooked nourishing meal") },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) { Text("+1 Home Meal", style = MaterialTheme.typography.labelMedium) }
+                }
+
+                // Visual Progress Rows
+                listOf(
+                    Triple(wellnessSummary.hydration, "rest", wellnessSummary.hydration.ratio),
+                    Triple(wellnessSummary.protein, "health", wellnessSummary.protein.ratio),
+                    Triple(wellnessSummary.produce, "joy", wellnessSummary.produce.ratio),
+                    Triple(wellnessSummary.caffeine, "deep-work", wellnessSummary.caffeine.ratio),
+                    Triple(wellnessSummary.sugar, "relationships", wellnessSummary.sugar.ratio)
+                ).forEach { (metric, catKey, progress) ->
+                    val pal = style.categoryPalette(catKey)
+                    val overCap = metric.isCap && metric.todayValue > metric.targetValue
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(
+                                text = if (metric.isCap) "${metric.title} (cap)" else metric.title,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = style.text
+                            )
+                            Text(
+                                text = "${metric.todayValue.roundToInt()} / ${metric.targetValue.roundToInt()} ${metric.unit}",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontFamily = CairnMonoFamily,
+                                color = if (overCap) style.danger else pal.ink
+                            )
+                        }
+                        CairnProgressTrack(
+                            progress = progress,
+                            height = 7.dp,
+                            indicatorColor = if (overCap) style.danger else pal.main,
+                            trackColor = style.lineStrong,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Home-cooked meals this week: ${wellnessSummary.homeCookedThisWeek} / ${wellnessSummary.homeCookedTarget}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = style.text2
+                    )
+                    CairnTagBadge(
+                        text = "${wellnessSummary.workoutsThisWeek} workouts (7d)",
+                        tint = restPal.ink,
+                        background = restPal.soft,
+                        border = restPal.border
+                    )
+                }
+
+                HorizontalDivider(color = style.line)
+
+                // Personalized Nutrition Preference Selector
+                CairnSectionTitle(
+                    title = "Nutrition Focus & Meal Ideas",
+                    subtitle = wellnessSummary.dietaryPreference.subtitle,
+                    categoryKey = wellnessSummary.dietaryPreference.categoryKey,
+                    icon = CairnIcons.Utensils,
+                    badgeText = wellnessSummary.dietaryPreference.label
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    DietaryPreference.entries.forEach { pref ->
+                        CairnSelectChip(
+                            label = pref.label,
+                            selected = wellnessSummary.dietaryPreference == pref,
+                            onClick = { viewModel.setDietaryPreference(pref.id) },
+                            categoryKey = pref.categoryKey
+                        )
+                    }
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    wellnessSummary.mealRecommendations.forEach { meal ->
+                        val mPal = style.categoryPalette(meal.categoryKey)
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(style.smallCorner + 2.dp),
+                            color = mPal.soft.copy(alpha = 0.55f),
+                            border = BorderStroke(1.dp, mPal.border),
+                            tonalElevation = 0.dp
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                        Text(
+                                            text = "${meal.mealSlot} · ${meal.reasonTag}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = mPal.ink
+                                        )
+                                        Text(
+                                            text = meal.title,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = style.text
+                                        )
+                                    }
+                                    CairnSecondaryButton(
+                                        onClick = { viewModel.logMealFuelBoost(meal) },
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                                        modifier = Modifier.heightIn(min = 48.dp)
+                                    ) {
+                                        Text("Log Meal", style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
+                                Text(
+                                    text = meal.description,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = style.text2
+                                )
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    CairnTagBadge(
+                                        text = "+${meal.proteinG.roundToInt()}g protein",
+                                        tint = healthPal.ink,
+                                        background = style.surface,
+                                        border = healthPal.border
+                                    )
+                                    CairnTagBadge(
+                                        text = "+${meal.produceServings} produce",
+                                        tint = joyPal.ink,
+                                        background = style.surface,
+                                        border = joyPal.border
+                                    )
+                                    CairnTagBadge(
+                                        text = "+${meal.waterGlasses} water",
+                                        tint = restPal.ink,
+                                        background = style.surface,
+                                        border = restPal.border
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             "heatmap" -> {
                 InteractiveCalisthenicsBodyMapSection(
                     sessions = appState.workoutSessions,
@@ -385,7 +665,7 @@ fun CalisthenicsWorkoutHubSection(
                         workoutTab = "exercises"
                     }
                 )
-                Text("WEEKLY MUSCLE TRAINING BALANCE", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = style.text2)
+                Text("Weekly Muscle Training Balance", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = healthPal.ink)
                 val primaryColor = style.ember
                 val passColor = style.ok
                 val warnColor = if (style.isDark) InkEmberDarkWarn else CairnStatusWarn
@@ -951,7 +1231,8 @@ fun WorkoutPlayerDialog(
                                         "rest" -> "REST RECOVERY"
                                         else -> "WORK SET"
                                     },
-                                    style = CairnSectionKicker,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
                                     color = style.emberText
                                 )
                                 Text(
@@ -1019,7 +1300,7 @@ fun WorkoutPlayerDialog(
 
                 if (showAddExercisePicker) {
                     CairnSunkenBox {
-                        Text("ADD EXERCISE TO SESSION", style = CairnSectionKicker, color = style.text2)
+                        Text("Add exercise to session", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             exerciseLibrary.take(10).forEach { ex ->
                                 CairnSelectChip(
@@ -1089,7 +1370,7 @@ fun WorkoutPlayerDialog(
                                 tonalElevation = 0.dp
                             ) {
                                 Column(modifier = Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text("BIOMECHANICAL FORM CUES", style = CairnSectionKicker, color = style.text2)
+                                    Text("Biomechanical form cues", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
                                     libraryExercise.formCues.forEach { cue ->
                                         Text("• $cue", style = MaterialTheme.typography.labelSmall, color = style.text)
                                     }
@@ -1368,7 +1649,7 @@ fun WorkoutPlayerDialog(
                     )
                     if (preview.newPrSummaries.isNotEmpty()) {
                         CairnSunkenBox(borderColor = style.ok.copy(alpha = 0.55f)) {
-                            Text("NEW PERSONAL RECORDS!", style = CairnSectionKicker, color = style.ok)
+                            Text("New personal records!", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.ok)
                             preview.newPrSummaries.forEach { pr ->
                                 Text("• $pr", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = style.text)
                             }
@@ -1646,7 +1927,7 @@ fun WorkoutTemplateDialog(
                 OutlinedTextField(value = cooldown, onValueChange = { cooldown = it }, label = { Text("Cool-down Notes (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
 
                 if (targets.isNotEmpty()) {
-                    Text("LINK PROGRESSION TARGET", style = CairnSectionKicker, color = style.text2)
+                    Text("Link progression target", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         CairnSelectChip(label = "Auto", selected = linkedTargetId == null, onClick = { linkedTargetId = null })
                         targets.take(5).forEach { t ->
@@ -1661,7 +1942,7 @@ fun WorkoutTemplateDialog(
                 }
 
                 if (skills.isNotEmpty()) {
-                    Text("LINK SKILL NODE", style = CairnSectionKicker, color = style.text2)
+                    Text("Link skill node", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         CairnSelectChip(label = "None", selected = linkedSkillId == null, onClick = { linkedSkillId = null })
                         skills.take(5).forEach { sk ->
@@ -2089,8 +2370,9 @@ private fun InteractiveCalisthenicsBodyMapSection(
                         modifier = if (orientation == BodyMapViewOrientation.BOTH) Modifier.weight(1f) else Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            text = "ANTERIOR (FRONT)",
-                            style = CairnSectionKicker,
+                            text = "Anterior (front)",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
                             color = style.text2
                         )
                         Spacer(Modifier.height(6.dp))
@@ -2112,8 +2394,9 @@ private fun InteractiveCalisthenicsBodyMapSection(
                         modifier = if (orientation == BodyMapViewOrientation.BOTH) Modifier.weight(1f) else Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            text = "POSTERIOR (BACK)",
-                            style = CairnSectionKicker,
+                            text = "Posterior (back)",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
                             color = style.text2
                         )
                         Spacer(Modifier.height(6.dp))

@@ -8,6 +8,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * 15-minute periodic belt-and-suspenders watchdog that reconciles AlarmManager.nextAlarmClock,
@@ -29,7 +30,8 @@ class AlarmWatchdogWorker(
             AlarmChannelManager.recreateDeletedChannelsIfNeeded(applicationContext)
             NativeAlarmScheduler(applicationContext).runWatchdogReconciliation(source = "workmanager_15m")
             Result.success()
-        }.getOrElse {
+        }.getOrElse { error ->
+            if (error is CancellationException) throw error
             Result.retry()
         }
     }

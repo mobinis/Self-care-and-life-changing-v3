@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -15,11 +16,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -35,11 +42,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.selfcarehero.nativeapp.domain.AgentFlightMode
 import com.selfcarehero.nativeapp.domain.AiContextGraphBuilder
@@ -67,11 +79,16 @@ import com.selfcarehero.nativeapp.ui.approveAgentProposal
 import com.selfcarehero.nativeapp.ui.cancelActiveAgentRun
 import com.selfcarehero.nativeapp.ui.clearAgentThread
 import com.selfcarehero.nativeapp.ui.components.CairnCard
+import com.selfcarehero.nativeapp.ui.components.CairnDomainTabItem
+import com.selfcarehero.nativeapp.ui.components.CairnDomainTabStrip
+import com.selfcarehero.nativeapp.ui.components.CairnIcons
 import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
 import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
 import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
 import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
 import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
+import com.selfcarehero.nativeapp.ui.components.CategoryIconTile
+import com.selfcarehero.nativeapp.ui.components.CategoryTileSize
 import com.selfcarehero.nativeapp.ui.components.ScreenSecurityEffect
 import com.selfcarehero.nativeapp.ui.configureOpenCodeBridge
 import com.selfcarehero.nativeapp.ui.consumePendingAgentPromptDraft
@@ -289,9 +306,10 @@ fun AiHubV3Screen(
             .imePadding()
     ) {
         // === TOP COMMAND BAR ===
+        val learnPal = style.categoryPalette("learning")
         Surface(
             color = style.surface,
-            border = BorderStroke(1.dp, style.line),
+            border = BorderStroke(1.dp, learnPal.border),
             shape = RoundedCornerShape(style.cardCorner),
             modifier = Modifier
                 .fillMaxWidth()
@@ -299,13 +317,16 @@ fun AiHubV3Screen(
         ) {
             Column(
                 modifier = Modifier.padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    CategoryIconTile(category = "learning", size = CategoryTileSize.MD) { tint ->
+                        Icon(CairnIcons.Bot, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
+                    }
                     Column(modifier = Modifier.weight(1f)) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -313,13 +334,16 @@ fun AiHubV3Screen(
                         ) {
                             Text(
                                 "AI Hub & Harness",
-                                style = MaterialTheme.typography.titleMedium,
+                                style = MaterialTheme.typography.titleMedium.copy(fontFamily = style.displayFontFamily),
                                 color = style.text,
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.semantics { heading() }
                             )
                             CairnTagBadge(
                                 text = if (openRouterConnected) "OAuth Live" else "MCP V3",
-                                isEmber = true
+                                tint = learnPal.ink,
+                                background = learnPal.soft,
+                                border = learnPal.border
                             )
                         }
                         Text(
@@ -332,23 +356,20 @@ fun AiHubV3Screen(
                         CairnTagBadge("${pendingProposals.size} pending", isEmber = true)
                     }
                 }
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    AiHubTab.entries.forEach { tab ->
-                        val label = if (tab == AiHubTab.QUEUE && pendingProposals.isNotEmpty()) {
-                            "Queue (${pendingProposals.size})"
-                        } else tab.label
-                        CairnSelectChip(
-                            label = label,
-                            selected = activeTab == tab.id,
-                            isEmberHighlight = (tab == AiHubTab.BRIDGES && !openRouterConnected) ||
-                                (tab == AiHubTab.QUEUE && pendingProposals.isNotEmpty()),
-                            onClick = { activeTab = tab.id }
-                        )
-                    }
+                val aiTabs = remember(allMcpTools.size, pendingProposals.size) {
+                    listOf(
+                        CairnDomainTabItem(AiHubTab.AGENT.id, "Agent", "learning", CairnIcons.Bot),
+                        CairnDomainTabItem(AiHubTab.SQUADS.id, "Squads", "deep-work", CairnIcons.Sparkles),
+                        CairnDomainTabItem(AiHubTab.BRIDGES.id, "Connect", "health", CairnIcons.Link2),
+                        CairnDomainTabItem(AiHubTab.TOOLS.id, "MCP Tools", "systems", CairnIcons.Wrench, allMcpTools.size),
+                        CairnDomainTabItem(AiHubTab.QUEUE.id, "Queue", "joy", CairnIcons.CheckCircle2, pendingProposals.size)
+                    )
                 }
+                CairnDomainTabStrip(
+                    items = aiTabs,
+                    selectedValue = activeTab,
+                    onSelect = { activeTab = it }
+                )
             }
         }
 
@@ -366,43 +387,102 @@ fun AiHubV3Screen(
         when (AiHubTab.entries.firstOrNull { it.id == activeTab } ?: AiHubTab.AGENT) {
             AiHubTab.AGENT -> {
                 Column(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                    // Presets & Flight Mode Strip
-                    Column(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    // Compact Role Dropdown + Color-Coded Flight Mode Strip (replaces double chip stacks)
+                    var roleMenuOpen by remember { mutableStateOf(false) }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier.horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            AgentRolePreset.entries.forEach { preset ->
-                                CairnSelectChip(
-                                    label = preset.shortLabel,
-                                    selected = selectedPresetId == preset.id,
-                                    isEmberHighlight = preset == AgentRolePreset.PLUGIN_ARCHITECT,
-                                    onClick = {
-                                        selectedPresetId = preset.id
-                                        viewModel.setAgentFlightMode(preset.recommendedFlightMode)
-                                    }
-                                )
+                        Box {
+                            val rolePal = style.categoryPalette(
+                                if (activePreset == AgentRolePreset.PLUGIN_ARCHITECT) "deep-work" else "learning"
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(style.smallCorner),
+                                color = rolePal.soft,
+                                border = BorderStroke(1.dp, rolePal.border),
+                                tonalElevation = 0.dp,
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .clip(RoundedCornerShape(style.smallCorner))
+                                    .clickable(role = Role.Button) { roleMenuOpen = true }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Text(
+                                        text = activePreset.shortLabel,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = rolePal.ink,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Icon(CairnIcons.ChevronDown, contentDescription = "Select agent role", tint = rolePal.main, modifier = Modifier.size(14.dp))
+                                }
+                            }
+                            DropdownMenu(
+                                expanded = roleMenuOpen,
+                                onDismissRequest = { roleMenuOpen = false }
+                            ) {
+                                AgentRolePreset.entries.forEach { preset ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Column {
+                                                Text(preset.label, fontWeight = FontWeight.SemiBold, color = style.text)
+                                                Text("${preset.recommendedFlightMode.label} default", style = MaterialTheme.typography.labelSmall, color = style.text2)
+                                            }
+                                        },
+                                        onClick = {
+                                            selectedPresetId = preset.id
+                                            viewModel.setAgentFlightMode(preset.recommendedFlightMode)
+                                            roleMenuOpen = false
+                                        }
+                                    )
+                                }
                             }
                         }
+
                         Row(
-                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            modifier = Modifier
+                                .weight(1f)
+                                .horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             AgentFlightMode.entries.forEach { mode ->
+                                val modeCat = when (mode) {
+                                    AgentFlightMode.FREEFALL -> "joy"
+                                    AgentFlightMode.OPENSKY -> "deep-work"
+                                    AgentFlightMode.SPACEDIVE -> "health"
+                                }
                                 CairnSelectChip(
                                     label = mode.label,
                                     selected = vault.flightMode == mode,
-                                    onClick = { viewModel.setAgentFlightMode(mode) }
+                                    onClick = { viewModel.setAgentFlightMode(mode) },
+                                    categoryKey = modeCat
                                 )
                             }
-                            CairnSelectChip(
-                                label = "Clear",
-                                selected = false,
-                                onClick = { viewModel.clearAgentThread() }
-                            )
+                        }
+
+                        if (vault.messages.isNotEmpty()) {
+                            Surface(
+                                shape = RoundedCornerShape(style.smallCorner),
+                                color = style.surfaceSunken,
+                                border = BorderStroke(1.dp, style.line),
+                                tonalElevation = 0.dp
+                            ) {
+                                IconButton(
+                                    onClick = { viewModel.clearAgentThread() },
+                                    modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                ) {
+                                    Icon(CairnIcons.Trash2, contentDescription = "Clear agent thread", tint = style.text2, modifier = Modifier.size(17.dp))
+                                }
+                            }
                         }
                     }
 
@@ -427,11 +507,18 @@ fun AiHubV3Screen(
                                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                                             verticalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
-                                            AiContextGraphBuilder.suggestContextualPrompts(originRouteId, originGrowthHubId).take(4).forEach { prompt ->
+                                            AiContextGraphBuilder.suggestContextualPrompts(originRouteId, originGrowthHubId).take(4).forEachIndexed { idx, prompt ->
+                                                val pCat = when (idx % 4) {
+                                                    0 -> "learning"
+                                                    1 -> "deep-work"
+                                                    2 -> "health"
+                                                    else -> "joy"
+                                                }
                                                 CairnSelectChip(
                                                     label = prompt.take(36),
                                                     selected = false,
-                                                    onClick = { composerText = prompt }
+                                                    onClick = { composerText = prompt },
+                                                    categoryKey = pCat
                                                 )
                                             }
                                         }
@@ -463,7 +550,7 @@ fun AiHubV3Screen(
                                                     style = MaterialTheme.typography.labelSmall,
                                                     color = style.emberText,
                                                     modifier = Modifier
-                                                        .heightIn(min = 32.dp)
+                                                        .heightIn(min = 48.dp)
                                                         .clickable {
                                                             expandedTraceIds = if (expanded) expandedTraceIds - msg.id else expandedTraceIds + msg.id
                                                         }
