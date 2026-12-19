@@ -18,7 +18,9 @@ import com.selfcarehero.nativeapp.data.SanctuaryRepository
 import com.selfcarehero.nativeapp.domain.AlarmInstanceState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 class AlarmReceiver : BroadcastReceiver() {
 
@@ -28,16 +30,17 @@ class AlarmReceiver : BroadcastReceiver() {
         val pendingResult = goAsync()
         val appContext = context.applicationContext
 
-        CoroutineScope(Dispatchers.IO).launch {
+        receiverScope.launch {
             val pm = appContext.getSystemService(Context.POWER_SERVICE) as PowerManager
             val wakeLock = pm.newWakeLock(
                 PowerManager.PARTIAL_WAKE_LOCK,
                 "SelfCareHero::AlarmReceiverWakeLock"
             ).apply {
                 setReferenceCounted(false)
-                acquire(15_000L)
+                acquire(10_000L)
             }
             try {
+                withTimeoutOrNull(8_500L) {
                 AlarmChannelManager.recreateDeletedChannelsIfNeeded(appContext)
                 AlarmChannelManager.ensureChannels(appContext)
                 val uniqueKey = intent.getStringExtra(EXTRA_UNIQUE_KEY) ?: ""
@@ -65,7 +68,7 @@ class AlarmReceiver : BroadcastReceiver() {
                     ACTION_MARK_DONE -> {
                         AlarmRingingService.stopRinging(appContext)
                         scheduler.clearPendingSnooze(sourceId)
-                        scheduler.markInstanceDismissed(uniqueKey.ifBlank { null }, sourceId)
+                        scheduler.markInstanceDismissedSync(uniqueKey.ifBlank { null }, sourceId)
                         if (UserManagerCompat.isUserUnlocked(appContext)) {
                             runCatching {
                                 SanctuaryRepository(appContext).logAlarmActionAndFriction(
@@ -94,7 +97,7 @@ class AlarmReceiver : BroadcastReceiver() {
                             }
                         }
                         runCatching {
-                            scheduler.scheduleSnooze(
+                            scheduler.scheduleSnoozeSync(
                                 sourceId = sourceId,
                                 sourceType = sourceType,
                                 title = title,
@@ -113,7 +116,7 @@ class AlarmReceiver : BroadcastReceiver() {
                     ACTION_DISMISS -> {
                         AlarmRingingService.stopRinging(appContext)
                         scheduler.clearPendingSnooze(sourceId)
-                        scheduler.markInstanceDismissed(uniqueKey.ifBlank { null }, sourceId)
+                        scheduler.markInstanceDismissedSync(uniqueKey.ifBlank { null }, sourceId)
                         if (UserManagerCompat.isUserUnlocked(appContext)) {
                             runCatching {
                                 SanctuaryRepository(appContext).logAlarmActionAndFriction(
@@ -138,18 +141,19 @@ class AlarmReceiver : BroadcastReceiver() {
 
                         // 1. Dispatch ringing / notification FIRST so cold-start DB/Keystore work never delays or drops an alarm.
                         if (isHard) {
-                            val startedService = runCatching {
+                            val startResult = runCatching {
                                 ContextCompat.startForegroundService(
                                     appContext,
                                     AlarmRingingService.buildStartIntent(appContext, intent)
                                 )
-                            }.isSuccess
-                            if (!startedService) {
+                            }
+                            if (startResult.isFailure) {
+                                val errName = startResult.exceptionOrNull()?.javaClass?.simpleName ?: "unknown"
                                 runCatching {
                                     scheduler.recordEventSync(
                                         alarmId = uniqueKey.ifBlank { sourceId },
                                         eventType = com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy.EVENT_ERROR,
-                                        detail = "fgs_start_rejected_fallback_fsi"
+                                        detail = "fgs_start_rejected_fallback_fsi;err=$errName"
                                     )
                                 }
                                 postHardFallbackNotification(
@@ -237,13 +241,19 @@ class AlarmReceiver : BroadcastReceiver() {
                                 }
                                 if (sourceType != "test") {
                                     val liveSet = setOfNotNull(uniqueKey.ifBlank { null }.takeIf { isHard })
-                                    // Advance minimum lead by 65 seconds so exact-minute / slight early wakeup never loops same occurrence
-                                    scheduler.scheduleAllFromRoom(minLeadMs = 65_000L, excludeLiveKeys = liveSet)
+                                    val firedSet = setOfNotNull(uniqueKey.ifBlank { null })
+                                    // Exclude only the just-fired occurrence so back-to-back alarms 1 minute apart are never skipped
+                                    scheduler.scheduleAllFromRoom(
+                                        minLeadMs = 0L,
+                                        excludeLiveKeys = liveSet,
+                                        excludeFiredKeys = firedSet
+                                    )
                                 }
                             }
                         }
                     }
                 }
+                } // end withTimeoutOrNull
             } catch (_: Exception) {
                 // Swallow unexpected receiver exceptions so WakeLock and PendingResult always finish cleanly
             } finally {
@@ -330,7 +340,9 @@ class AlarmReceiver : BroadcastReceiver() {
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(publicHard)
+            .setOngoing(true)
             .setAutoCancel(false)
+            .setLocalOnly(true)
             .setContentIntent(fullScreenPi)
             .setFullScreenIntent(fullScreenPi, true)
             .addAction(0, "Done (+20 XP)", donePi)
@@ -465,6 +477,8 @@ class AlarmReceiver : BroadcastReceiver() {
         const val EXTRA_RING_TIMEOUT_MS = "extra_ring_timeout_ms"
         const val EXTRA_PLANNED_TRIGGER_MS = "extra_planned_trigger_ms"
         const val EXTRA_PREVIEW_ONLY = "extra_preview_only"
+
+        private val receiverScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
         private val SUPPORTED_ACTIONS = setOf(
             ACTION_TRIGGER_ALARM,

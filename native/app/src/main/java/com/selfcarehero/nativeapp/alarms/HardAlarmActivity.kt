@@ -57,6 +57,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -163,30 +164,37 @@ class HardAlarmActivity : ComponentActivity() {
                             if (!isSubmitting.compareAndSet(false, true)) return@HardAlarmScreen
                             val appCtx = applicationContext
                             AlarmRingingService.stopRinging(appCtx)
-                            scheduler.clearPendingSnooze(current.sourceId)
-                            scheduler.markInstanceDismissed(current.uniqueKey.ifBlank { null }, current.sourceId)
                             clearNotification(current.notifId)
                             actionScope.launch {
-                                if (UserManagerCompat.isUserUnlocked(appCtx)) {
-                                    runCatching {
-                                        SanctuaryRepository(appCtx).logAlarmActionAndFriction(
-                                            taskId = current.sourceId,
-                                            taskTitle = current.title,
-                                            actionTaken = "complete",
-                                            reason = "completed_on_hard_alarm"
-                                        )
+                                try {
+                                    withTimeoutOrNull(3_000L) {
+                                        scheduler.clearPendingSnooze(current.sourceId)
+                                        scheduler.markInstanceDismissedSync(current.uniqueKey.ifBlank { null }, current.sourceId)
+                                        if (UserManagerCompat.isUserUnlocked(appCtx)) {
+                                            runCatching {
+                                                SanctuaryRepository(appCtx).logAlarmActionAndFriction(
+                                                    taskId = current.sourceId,
+                                                    taskTitle = current.title,
+                                                    actionTaken = "complete",
+                                                    reason = "completed_on_hard_alarm"
+                                                )
+                                            }
+                                        } else {
+                                            runCatching {
+                                                scheduler.recordEventSync(
+                                                    alarmId = current.uniqueKey.ifBlank { current.sourceId },
+                                                    eventType = com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy.EVENT_DISMISSED,
+                                                    detail = "source=${current.sourceId};preUnlock=complete"
+                                                )
+                                            }
+                                        }
                                     }
-                                } else {
-                                    runCatching {
-                                        scheduler.recordEventSync(
-                                            alarmId = current.uniqueKey.ifBlank { current.sourceId },
-                                            eventType = com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy.EVENT_DISMISSED,
-                                            detail = "source=${current.sourceId};preUnlock=complete"
-                                        )
+                                } finally {
+                                    runOnUiThread {
+                                        if (!isFinishing && !isDestroyed) finish()
                                     }
                                 }
                             }
-                            finish()
                         },
                         onSnoozeWithFriction = { minutes, reasonKey, customNote ->
                             val current = payloadState.value
@@ -199,41 +207,48 @@ class HardAlarmActivity : ComponentActivity() {
                             AlarmRingingService.stopRinging(appCtx)
                             clearNotification(current.notifId)
                             actionScope.launch {
-                                if (UserManagerCompat.isUserUnlocked(appCtx)) {
-                                    runCatching {
-                                        SanctuaryRepository(appCtx).logAlarmActionAndFriction(
-                                            taskId = current.sourceId,
-                                            taskTitle = current.title,
-                                            actionTaken = "snooze",
-                                            reason = reasonKey,
-                                            snoozeMinutes = minutes,
-                                            note = customNote
-                                        )
+                                try {
+                                    withTimeoutOrNull(3_000L) {
+                                        runCatching {
+                                            scheduler.scheduleSnoozeSync(
+                                                sourceId = current.sourceId,
+                                                sourceType = current.sourceType,
+                                                title = current.title,
+                                                message = current.message,
+                                                deliveryMode = current.deliveryMode,
+                                                snoozeMinutes = minutes,
+                                                soundPreset = current.soundPreset,
+                                                customAudioUrl = current.customAudioUrl,
+                                                vibrationPattern = current.vibrationPattern
+                                            )
+                                        }
+                                        if (UserManagerCompat.isUserUnlocked(appCtx)) {
+                                            runCatching {
+                                                SanctuaryRepository(appCtx).logAlarmActionAndFriction(
+                                                    taskId = current.sourceId,
+                                                    taskTitle = current.title,
+                                                    actionTaken = "snooze",
+                                                    reason = reasonKey,
+                                                    snoozeMinutes = minutes,
+                                                    note = customNote
+                                                )
+                                            }
+                                        } else {
+                                            runCatching {
+                                                scheduler.recordEventSync(
+                                                    alarmId = current.uniqueKey.ifBlank { current.sourceId },
+                                                    eventType = com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy.EVENT_SNOOZED,
+                                                    detail = "minutes=$minutes;reason=$reasonKey;preUnlock=true"
+                                                )
+                                            }
+                                        }
                                     }
-                                } else {
-                                    runCatching {
-                                        scheduler.recordEventSync(
-                                            alarmId = current.uniqueKey.ifBlank { current.sourceId },
-                                            eventType = com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy.EVENT_SNOOZED,
-                                            detail = "minutes=$minutes;reason=$reasonKey;preUnlock=true"
-                                        )
+                                } finally {
+                                    runOnUiThread {
+                                        if (!isFinishing && !isDestroyed) finish()
                                     }
-                                }
-                                runCatching {
-                                    scheduler.scheduleSnooze(
-                                        sourceId = current.sourceId,
-                                        sourceType = current.sourceType,
-                                        title = current.title,
-                                        message = current.message,
-                                        deliveryMode = current.deliveryMode,
-                                        snoozeMinutes = minutes,
-                                        soundPreset = current.soundPreset,
-                                        customAudioUrl = current.customAudioUrl,
-                                        vibrationPattern = current.vibrationPattern
-                                    )
                                 }
                             }
-                            finish()
                         },
                         onDismissWithFriction = { reasonKey, customNote ->
                             val current = payloadState.value
@@ -244,31 +259,38 @@ class HardAlarmActivity : ComponentActivity() {
                             if (!isSubmitting.compareAndSet(false, true)) return@HardAlarmScreen
                             val appCtx = applicationContext
                             AlarmRingingService.stopRinging(appCtx)
-                            scheduler.clearPendingSnooze(current.sourceId)
-                            scheduler.markInstanceDismissed(current.uniqueKey.ifBlank { null }, current.sourceId)
                             clearNotification(current.notifId)
                             actionScope.launch {
-                                if (UserManagerCompat.isUserUnlocked(appCtx)) {
-                                    runCatching {
-                                        SanctuaryRepository(appCtx).logAlarmActionAndFriction(
-                                            taskId = current.sourceId,
-                                            taskTitle = current.title,
-                                            actionTaken = "dismiss",
-                                            reason = reasonKey,
-                                            note = customNote
-                                        )
+                                try {
+                                    withTimeoutOrNull(3_000L) {
+                                        scheduler.clearPendingSnooze(current.sourceId)
+                                        scheduler.markInstanceDismissedSync(current.uniqueKey.ifBlank { null }, current.sourceId)
+                                        if (UserManagerCompat.isUserUnlocked(appCtx)) {
+                                            runCatching {
+                                                SanctuaryRepository(appCtx).logAlarmActionAndFriction(
+                                                    taskId = current.sourceId,
+                                                    taskTitle = current.title,
+                                                    actionTaken = "dismiss",
+                                                    reason = reasonKey,
+                                                    note = customNote
+                                                )
+                                            }
+                                        } else {
+                                            runCatching {
+                                                scheduler.recordEventSync(
+                                                    alarmId = current.uniqueKey.ifBlank { current.sourceId },
+                                                    eventType = com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy.EVENT_DISMISSED,
+                                                    detail = "source=${current.sourceId};reason=$reasonKey;preUnlock=true"
+                                                )
+                                            }
+                                        }
                                     }
-                                } else {
-                                    runCatching {
-                                        scheduler.recordEventSync(
-                                            alarmId = current.uniqueKey.ifBlank { current.sourceId },
-                                            eventType = com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy.EVENT_DISMISSED,
-                                            detail = "source=${current.sourceId};reason=$reasonKey;preUnlock=true"
-                                        )
+                                } finally {
+                                    runOnUiThread {
+                                        if (!isFinishing && !isDestroyed) finish()
                                     }
                                 }
                             }
-                            finish()
                         },
                         modifier = Modifier
                             .fillMaxSize()

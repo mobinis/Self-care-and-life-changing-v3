@@ -8,6 +8,7 @@ import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Build
 import android.provider.OpenableColumns
+import androidx.core.util.AtomicFile
 import com.selfcarehero.nativeapp.data.AndroidKeystoreJournalCipher
 import com.selfcarehero.nativeapp.domain.BackupEngine
 import com.selfcarehero.nativeapp.domain.EncryptedBackupCodec
@@ -24,6 +25,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.OutputStreamWriter
 import java.nio.charset.StandardCharsets
+import java.util.Locale
 import java.util.UUID
 
 class BackupSafManager(
@@ -39,6 +41,10 @@ class BackupSafManager(
 
     fun readBytesFromUri(uri: Uri, maxBytes: Int = EncryptedBackupCodec.MAX_BACKUP_BYTES): Result<ByteArray> {
         return try {
+            val scheme = uri.scheme?.lowercase(Locale.ROOT)
+            if (scheme != "content" && scheme != "android.resource") {
+                return Result.failure(SecurityException("Unsupported document URI scheme."))
+            }
             val stream = context.contentResolver.openInputStream(uri)
                 ?: return Result.failure(IllegalStateException("Could not open selected document."))
             val out = ByteArrayOutputStream()
@@ -102,25 +108,18 @@ class BackupSafManager(
     private fun writeBytesAtomically(target: File, bytes: ByteArray) {
         val dir = target.parentFile ?: throw IllegalStateException("Missing parent directory.")
         dir.mkdirs()
-        val tmp = File(dir, ".${target.name}.${UUID.randomUUID()}.tmp")
+        val atomicFile = AtomicFile(target)
+        var out: FileOutputStream? = null
         try {
-            FileOutputStream(tmp).use { out ->
-                out.write(bytes)
-                out.flush()
-                runCatching { out.fd.sync() }
+            out = atomicFile.startWrite()
+            out.write(bytes)
+            out.flush()
+            atomicFile.finishWrite(out)
+        } catch (err: Exception) {
+            if (out != null) {
+                runCatching { atomicFile.failWrite(out) }
             }
-            if (!tmp.renameTo(target)) {
-                if (target.exists()) target.delete()
-                if (!tmp.renameTo(target)) {
-                    FileOutputStream(target).use { out ->
-                        out.write(bytes)
-                        out.flush()
-                        runCatching { out.fd.sync() }
-                    }
-                }
-            }
-        } finally {
-            if (tmp.exists()) runCatching { tmp.delete() }
+            throw err
         }
     }
 
@@ -142,10 +141,11 @@ class BackupSafManager(
     fun readPreImportRestorePoint(): Result<String> {
         return try {
             val target = restorePointFile()
-            if (!target.exists()) {
+            val atomicFile = AtomicFile(target)
+            if (!target.exists() && !File(target.parentFile, "${target.name}.bak").exists()) {
                 return Result.failure(IllegalStateException("No pre-import restore point is stored on this device."))
             }
-            val stored = target.readText(StandardCharsets.UTF_8)
+            val stored = String(atomicFile.readFully(), StandardCharsets.UTF_8)
             Result.success(atRestCipher.decrypt(stored))
         } catch (err: Exception) {
             Result.failure(err)
@@ -154,7 +154,9 @@ class BackupSafManager(
 
     fun clearPreImportRestorePoint(): Boolean {
         val target = restorePointFile()
-        return !target.exists() || target.delete()
+        val bakDeleted = File(target.parentFile, "${target.name}.bak").let { !it.exists() || it.delete() }
+        val mainDeleted = !target.exists() || target.delete()
+        return mainDeleted && bakDeleted
     }
 
     fun getPreImportRestorePointTimestamp(): Long? {
@@ -220,23 +222,24 @@ class BackupSafManager(
     ): Result<String> {
         var tmpFile: File? = null
         return try {
+            val scheme = uri.scheme?.lowercase(Locale.ROOT)
+            if (scheme != "content" && scheme != "android.resource") {
+                return Result.failure(SecurityException("Unsupported audio URI scheme."))
+            }
             val (displayName, reportedSize) = queryUriMetadata(uri)
             val mime = context.contentResolver.getType(uri)
-            val input = context.contentResolver.openInputStream(uri)
-                ?: return Result.failure(IllegalStateException("Could not open selected audio file."))
-
-            val rawBytes = readStreamCapped(input, MediaValidationPolicy.MAX_AUDIO_BYTES)
-                .getOrElse { return Result.failure(it) }
-            val effectiveSize = if (reportedSize > 0L) minOf(reportedSize, rawBytes.size.toLong()) else rawBytes.size.toLong()
-            val descriptorResult = MediaValidationPolicy.validateAudioDescriptor(
+            val descriptorCheck = MediaValidationPolicy.validateAudioDescriptor(
                 mimeType = mime,
                 displayName = displayName,
-                sizeBytes = effectiveSize
+                sizeBytes = if (reportedSize > 0L) reportedSize else 1L
             )
-            val ext = when (descriptorResult) {
-                is MediaValidationResult.Valid -> descriptorResult.resolvedExtension
-                is MediaValidationResult.Invalid -> return Result.failure(IllegalArgumentException(descriptorResult.reason))
+            val ext = when (descriptorCheck) {
+                is MediaValidationResult.Valid -> descriptorCheck.resolvedExtension
+                is MediaValidationResult.Invalid -> return Result.failure(IllegalArgumentException(descriptorCheck.reason))
             }
+
+            val input = context.contentResolver.openInputStream(uri)
+                ?: return Result.failure(IllegalStateException("Could not open selected audio file."))
 
             val baseDir = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                 context.createDeviceProtectedStorageContext().noBackupFilesDir
@@ -252,10 +255,15 @@ class BackupSafManager(
                 return Result.failure(SecurityException("Resolved destination outside app storage directory."))
             }
             tmpFile = candidateTmp
-            FileOutputStream(candidateTmp).use { out ->
-                out.write(rawBytes)
-                out.flush()
-                runCatching { out.fd.sync() }
+            // Stream directly to disk with byte-cap so large audio files never OOM low-RAM devices
+            val copiedBytes = copyStreamToFileCapped(input, candidateTmp, MediaValidationPolicy.MAX_AUDIO_BYTES)
+                .getOrElse {
+                    runCatching { candidateTmp.delete() }
+                    return Result.failure(it)
+                }
+            if (copiedBytes <= 0L) {
+                runCatching { candidateTmp.delete() }
+                return Result.failure(IllegalArgumentException("Selected audio file is empty."))
             }
 
             val durationMs = extractAudioDurationMs(candidateTmp)
@@ -266,9 +274,16 @@ class BackupSafManager(
                 candidateTmp.delete()
                 return Result.failure(IllegalArgumentException(err))
             }
+            if (durationMs != null) {
+                val durationErr = MediaValidationPolicy.validateAudioDurationMs(durationMs)
+                if (durationErr != null) {
+                    candidateTmp.delete()
+                    return Result.failure(IllegalArgumentException(durationErr))
+                }
+            }
 
             if (!candidateTmp.renameTo(finalFile)) {
-                writeBytesAtomically(finalFile, rawBytes)
+                candidateTmp.copyTo(finalFile, overwrite = true)
                 candidateTmp.delete()
             }
             Result.success(finalFile.absolutePath)
@@ -283,6 +298,10 @@ class BackupSafManager(
         filePrefix: String = "avatar"
     ): Result<String> {
         return try {
+            val scheme = uri.scheme?.lowercase(Locale.ROOT)
+            if (scheme != "content" && scheme != "android.resource") {
+                return Result.failure(SecurityException("Unsupported image URI scheme."))
+            }
             val (displayName, reportedSize) = queryUriMetadata(uri)
             val mime = context.contentResolver.getType(uri)
             val input = context.contentResolver.openInputStream(uri)
@@ -317,6 +336,33 @@ class BackupSafManager(
             }
             writeBytesAtomically(finalFile, rawBytes)
             Result.success(finalFile.absolutePath)
+        } catch (err: Exception) {
+            Result.failure(err)
+        }
+    }
+
+    private fun copyStreamToFileCapped(input: java.io.InputStream, dest: File, maxBytes: Long): Result<Long> {
+        return try {
+            var total = 0L
+            input.use { src ->
+                FileOutputStream(dest).use { out ->
+                    val buf = ByteArray(8192)
+                    while (true) {
+                        val read = src.read(buf)
+                        if (read <= 0) break
+                        total += read
+                        if (total > maxBytes) {
+                            return Result.failure(
+                                IllegalArgumentException("Selected file exceeds ${maxBytes / (1024 * 1024)} MiB limit.")
+                            )
+                        }
+                        out.write(buf, 0, read)
+                    }
+                    out.flush()
+                    runCatching { out.fd.sync() }
+                }
+            }
+            Result.success(total)
         } catch (err: Exception) {
             Result.failure(err)
         }

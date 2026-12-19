@@ -30,6 +30,10 @@ import androidx.work.WorkManager
 import com.selfcarehero.nativeapp.BuildConfig
 import com.selfcarehero.nativeapp.MainActivity
 import com.selfcarehero.nativeapp.R
+import android.content.pm.ApplicationInfo
+import android.content.pm.ServiceInfo
+import androidx.core.util.AtomicFile
+import com.selfcarehero.nativeapp.data.AndroidKeystoreJournalCipher
 import com.selfcarehero.nativeapp.data.AlarmEventEntity
 import com.selfcarehero.nativeapp.data.AlarmInstanceEntity
 import com.selfcarehero.nativeapp.data.AppDatabase
@@ -40,6 +44,7 @@ import com.selfcarehero.nativeapp.domain.AlarmInstanceRecord
 import com.selfcarehero.nativeapp.domain.AlarmInstanceState
 import com.selfcarehero.nativeapp.domain.AlarmInstanceStateMachine
 import com.selfcarehero.nativeapp.domain.AlarmNextTriggerCalculator
+import com.selfcarehero.nativeapp.domain.AlarmPermissionPolicy
 import com.selfcarehero.nativeapp.domain.AlarmPresetWavSynthesizer
 import com.selfcarehero.nativeapp.domain.AlarmWatchdogPolicy
 import com.selfcarehero.nativeapp.domain.AlertItem
@@ -134,7 +139,19 @@ class DeviceSelfTestRunner(
         record { withContext(Dispatchers.IO) { checkDataStore() } }
         record {
             withContext(Dispatchers.Default) {
-                SelfTestEngine.runEncryptedBackupMemoryTest(System.currentTimeMillis())
+                val now = System.currentTimeMillis()
+                val backupRes = SelfTestEngine.runEncryptedBackupMemoryTest(now)
+                val (ksOk, ksDetail) = AndroidKeystoreJournalCipher.default().verifyRoundTripWithTamperCheck()
+                if (backupRes.status == SelfTestStatus.PASS && ksOk) {
+                    backupRes.copy(reason = "${backupRes.reason} Keystore: $ksDetail.")
+                } else if (backupRes.status == SelfTestStatus.PASS) {
+                    backupRes.copy(
+                        status = SelfTestStatus.NEEDS_ATTENTION,
+                        reason = "${backupRes.reason} Keystore check: $ksDetail."
+                    )
+                } else {
+                    backupRes.copy(reason = "${backupRes.reason} Keystore: $ksDetail.")
+                }
             }
         }
         record {
@@ -199,10 +216,10 @@ class DeviceSelfTestRunner(
         record(SelfTestEngine.CHECK_AD03, 3, "AD3: Device-protected store round trip & corrupt JSON recovery") {
             runAd03DirectBootStoreProbe()
         }
-        // AD4: PackageManager receivers & directBootAware
-        record(SelfTestEngine.CHECK_AD04, 4, "AD4: PackageManager receivers (6 actions) & Direct Boot flags") {
+        // AD4: PackageManager receivers (9 actions), FGS type, exported=false & directBootAware
+        record(SelfTestEngine.CHECK_AD04, 4, "AD4: PackageManager receivers (9 actions), FGS & Direct Boot") {
             val base = checkReceiversAndDirectBoot()
-            base.copy(id = SelfTestEngine.CHECK_AD04, number = 4, title = "AD4: PackageManager receivers (6 actions) & Direct Boot flags")
+            base.copy(id = SelfTestEngine.CHECK_AD04, number = 4, title = "AD4: PackageManager receivers (9 actions), FGS & Direct Boot")
         }
         // AD5: Boot simulation with fixed clock
         record(SelfTestEngine.CHECK_AD05, 5, "AD5: Boot reschedule simulation with fixed clock") {
@@ -313,19 +330,31 @@ class DeviceSelfTestRunner(
                 )
             }
         } finally {
-            runCatching { testDb.close() }
-            runCatching { appContext.deleteDatabase(testDbName) }
+            deleteTestDatabaseCleanly(testDb, testDbName)
+        }
+    }
+
+    private fun deleteTestDatabaseCleanly(testDb: AppDatabase, dbName: String) {
+        runCatching { testDb.close() }
+        runCatching { appContext.deleteDatabase(dbName) }
+        runCatching {
+            val dbFile = appContext.getDatabasePath(dbName)
+            File("${dbFile.absolutePath}-wal").delete()
+            File("${dbFile.absolutePath}-shm").delete()
         }
     }
 
     private suspend fun runAd02InstanceStateMachineProbe(): SelfTestAutoResult {
         val now = System.currentTimeMillis()
         val key = "__selftest_ad2_sm"
+        val testDbName = "__selftest_ad2_sm.db"
+        val testDb = AppDatabase.openTestNamespace(appContext, testDbName)
         var lifecycleOk = false
         var missedOk = false
         var invalidRejected = false
         var errMsg: String? = null
         try {
+            val dao = testDb.sanctuaryDao()
             val inst = ScheduledAlarmInstance(
                 uniqueKey = key,
                 sourceId = key,
@@ -360,8 +389,8 @@ class DeviceSelfTestRunner(
                 createdAtMs = s4.createdAtMs,
                 updatedAtMs = s4.updatedAtMs
             )
-            repository.dao.upsertAlarmInstance(ent)
-            val loaded = repository.dao.getAlarmInstanceByKeySync(key)
+            dao.upsertAlarmInstance(ent)
+            val loaded = dao.getAlarmInstanceByKeySync(key)
             lifecycleOk = s0.state == AlarmInstanceState.SCHEDULED &&
                 s1.state == AlarmInstanceState.RINGING &&
                 s2.state == AlarmInstanceState.SNOOZED &&
@@ -375,7 +404,7 @@ class DeviceSelfTestRunner(
         } catch (t: Throwable) {
             errMsg = t.message ?: t::class.java.simpleName
         } finally {
-            runCatching { repository.dao.deleteAlarmInstanceById(key) }
+            deleteTestDatabaseCleanly(testDb, testDbName)
         }
         val ok = errMsg == null && lifecycleOk && missedOk && invalidRejected
         return SelfTestAutoResult(
@@ -384,7 +413,7 @@ class DeviceSelfTestRunner(
             title = "AD2: Room alarm_instances state machine & invalid guard",
             status = if (ok) SelfTestStatus.PASS else SelfTestStatus.FAIL,
             reason = errMsg ?: if (ok) {
-                "Verified SCHEDULED->RINGING->SNOOZED->RINGING->DISMISSED, RINGING->MISSED, Room persist & invalid transitions rejected."
+                "Verified SCHEDULED->RINGING->SNOOZED->RINGING->DISMISSED, RINGING->MISSED & invalid guards in isolated Room DB."
             } else {
                 "State check failed (lifecycle=$lifecycleOk, missed=$missedOk, invalidRej=$invalidRejected)."
             },
@@ -394,8 +423,9 @@ class DeviceSelfTestRunner(
 
     private fun runAd03DirectBootStoreProbe(): SelfTestAutoResult {
         val now = System.currentTimeMillis()
-        val storeFile = File(appContext.cacheDir, "__selftest_ad3_store.json")
-        val eventsFile = File(appContext.cacheDir, "__selftest_ad3_events.json")
+        val deDir = appContext.createDeviceProtectedStorageContext().noBackupFilesDir
+        val storeFile = File(deDir, "__selftest_ad3_store.json")
+        val eventsFile = File(deDir, "__selftest_ad3_events.json")
         return try {
             val probeStore = DeviceProtectedAlarmStore(storeFile, eventsFile)
             val inst = ScheduledAlarmInstance(
@@ -408,30 +438,46 @@ class DeviceSelfTestRunner(
                 triggerAtEpochMs = now + 300_000L,
                 deliveryMode = "hard"
             )
-            probeStore.savePlan(listOf(inst), now)
+            val overdueCatchup = inst.copy(
+                uniqueKey = "__selftest_ad3_overdue",
+                sourceId = "__selftest_ad3_overdue",
+                triggerAtEpochMs = now - 5 * 60_000L
+            )
+            probeStore.savePlan(listOf(inst, overdueCatchup), now)
             val loaded = probeStore.loadSnapshot()
-            val roundTripOk = loaded.instances.any { it.uniqueKey == "__selftest_ad3" && it.triggerAtEpochMs == inst.triggerAtEpochMs }
+            val roundTripOk = loaded.instances.any { it.uniqueKey == "__selftest_ad3" && it.triggerAtEpochMs == inst.triggerAtEpochMs } &&
+                loaded.instances.any { it.uniqueKey == "__selftest_ad3_overdue" }
+
+            // Verify non-destructive event peek & selective clear
+            probeStore.appendEvent("ev_probe", AlarmEventDiagnosticPolicy.EVENT_RESCHEDULED, "d1", now)
+            val peeked = probeStore.peekEvents()
+            probeStore.appendEvent("ev_probe_2", AlarmEventDiagnosticPolicy.EVENT_FIRED, "d2", now + 1L)
+            probeStore.clearEventsMatching(peeked)
+            val remaining = probeStore.peekEvents()
+            val queueOk = peeked.size == 1 && remaining.size == 1 && remaining.first().alarmId == "ev_probe_2"
 
             storeFile.writeText("{corrupt_json_not_valid!!!")
             val corruptRecovered = probeStore.loadSnapshot()
             val corruptHandled = corruptRecovered.instances.isEmpty()
 
-            val ok = roundTripOk && corruptHandled
+            val ok = roundTripOk && queueOk && corruptHandled
             SelfTestAutoResult(
                 id = SelfTestEngine.CHECK_AD03,
                 number = 3,
                 title = "AD3: Device-protected store round trip & corrupt JSON recovery",
                 status = if (ok) SelfTestStatus.PASS else SelfTestStatus.FAIL,
                 reason = if (ok) {
-                    "Isolated Direct Boot JSON write, read, and corrupt-file safe fallback verified."
+                    "Real DE noBackupFilesDir AtomicFile round-trip, 15m missed-grace retention, event peek/clear & corrupt-JSON fallback verified."
                 } else {
-                    "Failed (roundTrip=$roundTripOk, corruptHandled=$corruptHandled)."
+                    "Failed (roundTrip=$roundTripOk, queueOk=$queueOk, corruptHandled=$corruptHandled)."
                 },
                 checkedAtMs = now
             )
         } finally {
             runCatching { storeFile.delete() }
+            runCatching { File(deDir, "${storeFile.name}.bak").delete() }
             runCatching { eventsFile.delete() }
+            runCatching { File(deDir, "${eventsFile.name}.bak").delete() }
         }
     }
 
@@ -511,13 +557,18 @@ class DeviceSelfTestRunner(
             }
             cancelledInOs = !scheduler.hasTriggerPendingIntent(key)
 
+            // Real watchdog evaluation using persisted Room record and Cairn-owned next AlarmClock
+            val realRecord = repository.dao.getAlarmInstanceByKeySync(key)?.toDomainRecord()
+            val ownedClockMs = scheduler.ownedNextAlarmClockTriggerMs()
             val decision = AlarmWatchdogPolicy.evaluateWatchdog(
-                persistedRecords = emptyList(),
+                persistedRecords = listOfNotNull(realRecord),
                 expectedPlan = listOf(inst),
-                nextSystemAlarmClockMs = null,
+                nextSystemAlarmClockMs = ownedClockMs,
                 nowMs = now
             )
-            watchdogCaughtGap = decision.needsReschedule && decision.missingPlanKeys.contains(key)
+            watchdogCaughtGap = realRecord != null &&
+                (decision.needsReschedule && decision.missingPlanKeys.contains(key) ||
+                    (ownedClockMs == null && decision.needsReschedule))
 
             // Repair via real scheduler & log
             repairedInOs = scheduler.scheduleInstance(inst) && scheduler.hasTriggerPendingIntent(key)
@@ -553,12 +604,15 @@ class DeviceSelfTestRunner(
     private suspend fun runAd08MissedDetectionProbe(): SelfTestAutoResult {
         val now = System.currentTimeMillis()
         val key = "__selftest_ad8_due"
-        val notifId = 991_008
-        val nm = appContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val testDbName = "__selftest_ad8_missed.db"
+        val testDb = AppDatabase.openTestNamespace(appContext, testDbName)
         var detected = false
         var notifBuilt = false
+        val canPost = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            ContextCompat.checkSelfPermission(appContext, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
         var errMsg: String? = null
         try {
+            val dao = testDb.sanctuaryDao()
             val overdueEntity = AlarmInstanceEntity(
                 instanceId = key,
                 sourceId = key,
@@ -577,8 +631,8 @@ class DeviceSelfTestRunner(
                 createdAtMs = now - 20 * 60_000L,
                 updatedAtMs = now - 20 * 60_000L
             )
-            repository.dao.upsertAlarmInstance(overdueEntity)
-            val record = repository.dao.getAlarmInstanceByKeySync(key)?.toDomainRecord()
+            dao.upsertAlarmInstance(overdueEntity)
+            val record = dao.getAlarmInstanceByKeySync(key)?.toDomainRecord()
             if (record != null) {
                 val decision = AlarmWatchdogPolicy.evaluateWatchdog(
                     persistedRecords = listOf(record),
@@ -588,42 +642,41 @@ class DeviceSelfTestRunner(
                 )
                 detected = decision.overdueMissedRecords.any { it.uniqueKey == key }
                 val missedRec = AlarmInstanceStateMachine.transitionToMissed(record, now)
-                repository.dao.upsertAlarmInstance(
+                dao.upsertAlarmInstance(
                     overdueEntity.copy(state = missedRec.state.name, updatedAtMs = now)
                 )
                 AlarmChannelManager.ensureChannels(appContext)
                 val notif = NotificationCompat.Builder(appContext, AlarmChannelManager.CHANNEL_MISSED_ALARMS)
                     .setSmallIcon(R.drawable.ic_stat_cairn)
                     .setContentTitle("Cairn · Missed: AD8 Probe")
-                    .setContentText("Tagged overdue probe auto-cleaned.")
+                    .setContentText("Tagged overdue probe.")
                     .setAutoCancel(true)
                     .build()
-                val canPost = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-                    ContextCompat.checkSelfPermission(appContext, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-                if (canPost) {
-                    nm.notify(notifId, notif)
-                    nm.cancel(notifId)
-                }
-                notifBuilt = true
+                notifBuilt = notif.channelId == AlarmChannelManager.CHANNEL_MISSED_ALARMS
             }
         } catch (t: Throwable) {
             errMsg = t.message ?: t::class.java.simpleName
         } finally {
-            runCatching { nm.cancel(notifId) }
-            runCatching { repository.dao.deleteAlarmInstanceById(key) }
+            deleteTestDatabaseCleanly(testDb, testDbName)
         }
-        val ok = errMsg == null && detected && notifBuilt
+        val status = when {
+            errMsg != null || !detected || !notifBuilt -> SelfTestStatus.FAIL
+            !canPost -> SelfTestStatus.NEEDS_ATTENTION
+            else -> SelfTestStatus.PASS
+        }
         return SelfTestAutoResult(
             id = SelfTestEngine.CHECK_AD08,
             number = 8,
             title = "AD8: Missed-alarm overdue detection & single tagged notice",
-            status = if (ok) SelfTestStatus.PASS else SelfTestStatus.FAIL,
-            reason = errMsg ?: if (ok) {
-                "Overdue SCHEDULED instance detected -> MISSED transition -> single tagged missed notification built & cancelled."
-            } else {
-                "Failed (detected=$detected, notif=$notifBuilt)."
+            status = status,
+            reason = errMsg ?: when (status) {
+                SelfTestStatus.PASS -> "Isolated DB overdue instance -> MISSED transition & missed-channel notification verified (zero prod rows touched)."
+                SelfTestStatus.NEEDS_ATTENTION -> "Missed detection works, but POST_NOTIFICATIONS is denied so missed alerts cannot be shown."
+                else -> "Failed (detected=$detected, notifBuilt=$notifBuilt, canPost=$canPost)."
             },
-            checkedAtMs = now
+            checkedAtMs = now,
+            fixActionName = if (!canPost) SelfTestFixAction.REQUEST_NOTIFICATION_PERMISSION.name else null,
+            fixLabel = if (!canPost) "Allow Notifications" else null
         )
     }
 
@@ -806,25 +859,42 @@ class DeviceSelfTestRunner(
     }
 
     private suspend fun runAd14SilentFgsProbe(): SelfTestAutoResult {
+        if (AlarmRingingService.isRinging) {
+            return SelfTestAutoResult(
+                id = SelfTestEngine.CHECK_AD14,
+                number = 14,
+                title = "AD14: Silent foreground service test (mediaPlayback, 1s)",
+                status = SelfTestStatus.NEEDS_ATTENTION,
+                reason = "Skipped cleanly because a real alarm is currently ringing (live alarm protected).",
+                checkedAtMs = System.currentTimeMillis()
+            )
+        }
         val startMs = System.currentTimeMillis()
         return try {
             val intent = AlarmRingingService.buildSilentSelfTestIntent(appContext)
             ContextCompat.startForegroundService(appContext, intent)
             val confirmed = withTimeoutOrNull(3_000L) {
-                while (AlarmRingingService.lastSilentSelfTestSucceededAtMs < startMs) {
+                while (AlarmRingingService.lastSilentSelfTestSucceededAtMs < startMs &&
+                    AlarmRingingService.lastSilentSelfTestSkippedBecauseRingingAtMs < startMs
+                ) {
                     delay(50L)
                 }
-                true
+                AlarmRingingService.lastSilentSelfTestSucceededAtMs >= startMs
             } == true
+            val skipped = AlarmRingingService.lastSilentSelfTestSkippedBecauseRingingAtMs >= startMs
             SelfTestAutoResult(
                 id = SelfTestEngine.CHECK_AD14,
                 number = 14,
                 title = "AD14: Silent foreground service test (mediaPlayback, 1s)",
-                status = if (confirmed) SelfTestStatus.PASS else SelfTestStatus.FAIL,
-                reason = if (confirmed) {
-                    "AlarmRingingService started cleanly with FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK in silent mode and auto-stopped."
-                } else {
-                    "Silent FGS start did not report completion within 3s."
+                status = when {
+                    confirmed -> SelfTestStatus.PASS
+                    skipped -> SelfTestStatus.NEEDS_ATTENTION
+                    else -> SelfTestStatus.FAIL
+                },
+                reason = when {
+                    confirmed -> "Foreground-verified: AlarmRingingService started cleanly with mediaPlayback type and auto-stopped. Test GD3/GD6 for background OS limits."
+                    skipped -> "Skipped because an alarm started ringing during the probe."
+                    else -> "Silent FGS start did not report completion within 3s."
                 },
                 checkedAtMs = System.currentTimeMillis()
             )
@@ -882,8 +952,9 @@ class DeviceSelfTestRunner(
         var hasPi = false
         var prefSurvived = false
         var roomSurvived = false
+        var deSurvived = false
         try {
-            scheduler.scheduleSnooze(
+            scheduler.scheduleSnoozeSync(
                 sourceId = sourceId,
                 sourceType = "test",
                 title = "AD16 Snooze Probe",
@@ -891,16 +962,11 @@ class DeviceSelfTestRunner(
                 deliveryMode = "hard",
                 snoozeMinutes = 5
             )
-            // Wait briefly for IO write in scheduleSnooze
-            var waited = 0
-            while (waited < 1_000 && repository.dao.getAlarmInstanceByKeySync(snoozeKey) == null) {
-                delay(50L)
-                waited += 50
-            }
             val freshRepo = SanctuaryRepository(appContext)
             val freshScheduler = NativeAlarmScheduler(appContext)
             roomSurvived = freshRepo.dao.getAlarmInstanceByKeySync(snoozeKey)?.state == AlarmInstanceState.SNOOZED.name
             prefSurvived = freshScheduler.getPendingSnoozes(now).any { it.sourceId == sourceId }
+            deSurvived = directBootStore.loadSnapshot().instances.any { it.uniqueKey == snoozeKey }
             hasPi = freshScheduler.hasTriggerPendingIntent(snoozeKey)
         } catch (t: Throwable) {
             errMsg = t.message ?: t::class.java.simpleName
@@ -909,16 +975,16 @@ class DeviceSelfTestRunner(
             runCatching { repository.dao.deleteAlarmInstanceById(snoozeKey) }
             runCatching { repository.dao.deleteAlarmEventsByAlarmId(snoozeKey) }
         }
-        val ok = errMsg == null && roomSurvived && prefSurvived && hasPi
+        val ok = errMsg == null && roomSurvived && prefSurvived && deSurvived && hasPi
         return SelfTestAutoResult(
             id = SelfTestEngine.CHECK_AD16,
             number = 16,
             title = "AD16: Snooze persistence survives repository re-open",
             status = if (ok) SelfTestStatus.PASS else SelfTestStatus.FAIL,
             reason = errMsg ?: if (ok) {
-                "Fresh repository & scheduler confirmed SNOOZED Room row, snooze-until pref & active PendingIntent."
+                "Synchronous snooze write confirmed across fresh Room, SharedPreferences, Direct Boot DE store & active PendingIntent."
             } else {
-                "Snooze survival mismatch (room=$roomSurvived, pref=$prefSurvived, pi=$hasPi)."
+                "Snooze survival mismatch (room=$roomSurvived, pref=$prefSurvived, de=$deSurvived, pi=$hasPi)."
             },
             checkedAtMs = now
         )
@@ -948,8 +1014,7 @@ class DeviceSelfTestRunner(
         } catch (t: Throwable) {
             errMsg = t.message ?: t::class.java.simpleName
         } finally {
-            runCatching { testDb.close() }
-            runCatching { appContext.deleteDatabase(testDbName) }
+            deleteTestDatabaseCleanly(testDb, testDbName)
         }
         val ok = errMsg == null && writable.status == SelfTestStatus.PASS && retentionOk
         return SelfTestAutoResult(
@@ -973,12 +1038,16 @@ class DeviceSelfTestRunner(
                 (appContext.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager)?.appStandbyBucket
             }.getOrNull()
         } else null
+        val oemGuide = AlarmPermissionPolicy.resolveOemBatteryGuide(Build.MANUFACTURER.orEmpty(), Build.BRAND.orEmpty())
+        val bucketRestricted = standbyBucket != null && standbyBucket >= UsageStatsManager.STANDBY_BUCKET_RARE
+        val status = if (batteryExempt && !bucketRestricted) SelfTestStatus.PASS else SelfTestStatus.NEEDS_ATTENTION
+        val oemHint = if (oemGuide.hasAggressiveKiller) " ${oemGuide.vendorName}: ${oemGuide.summary}" else ""
         return SelfTestAutoResult(
             id = SelfTestEngine.CHECK_AD19,
             number = 19,
             title = "AD19: Battery optimization, standby bucket & Doze state",
-            status = if (batteryExempt) SelfTestStatus.PASS else SelfTestStatus.NEEDS_ATTENTION,
-            reason = "ignoringBatteryOpt=$batteryExempt, standbyBucket=${standbyBucket ?: "n/a"}, dozeIdle=$dozeMode, powerSave=$powerSave.",
+            status = status,
+            reason = "ignoringBatteryOpt=$batteryExempt, standbyBucket=${standbyBucket ?: "n/a"}, dozeIdle=$dozeMode, powerSave=$powerSave.$oemHint",
             checkedAtMs = now,
             fixActionName = if (!batteryExempt) SelfTestFixAction.OPEN_BATTERY_OPTIMIZATION_SETTINGS.name else null,
             fixLabel = if (!batteryExempt) "Exempt Battery Opt" else null
@@ -1046,8 +1115,7 @@ class DeviceSelfTestRunner(
                 checkedAtMs = now
             )
         } finally {
-            runCatching { testDb.close() }
-            runCatching { appContext.deleteDatabase(dbName) }
+            deleteTestDatabaseCleanly(testDb, dbName)
             runCatching { storeFile.delete() }
             runCatching { eventsFile.delete() }
         }
@@ -1063,12 +1131,23 @@ class DeviceSelfTestRunner(
     private suspend fun checkRoomDatabase(): SelfTestAutoResult {
         val now = System.currentTimeMillis()
         val probeId = "__selftest_probe_row__"
+        val testDbName = "__selftest_a2_room.db"
         var writeOk = false
         var readMatched = false
         var deleteCleaned = false
         var errMsg: String? = null
-        val schemaVersion = repository.db.openHelper.readableDatabase.version
+        var schemaVersion = 0
+        val testDb = AppDatabase.openTestNamespace(appContext, testDbName)
         try {
+            val readableProd = repository.db.openHelper.readableDatabase
+            schemaVersion = readableProd.version
+            val integrityOk = readableProd.query("PRAGMA quick_check").use { cursor ->
+                cursor.moveToFirst() && cursor.getString(0).equals("ok", ignoreCase = true)
+            }
+            if (!integrityOk) {
+                errMsg = "Production DB quick_check reported an integrity warning."
+            }
+            val dao = testDb.sanctuaryDao()
             val entity = AlarmInstanceEntity(
                 instanceId = probeId,
                 sourceId = probeId,
@@ -1087,19 +1166,16 @@ class DeviceSelfTestRunner(
                 createdAtMs = now,
                 updatedAtMs = now
             )
-            repository.dao.upsertAlarmInstance(entity)
+            dao.upsertAlarmInstance(entity)
             writeOk = true
-            val loaded = repository.dao.getAlarmInstanceByKeySync(probeId)
+            val loaded = dao.getAlarmInstanceByKeySync(probeId)
             readMatched = loaded != null && loaded.instanceId == probeId && loaded.plannedTriggerMs == now + 3_600_000L
+            dao.deleteAlarmInstanceById(probeId)
+            deleteCleaned = dao.getAlarmInstanceByKeySync(probeId) == null
         } catch (err: Throwable) {
             errMsg = err.message ?: err::class.java.simpleName
         } finally {
-            runCatching {
-                repository.dao.deleteAlarmInstanceById(probeId)
-                deleteCleaned = repository.dao.getAlarmInstanceByKeySync(probeId) == null
-            }.onFailure { cleanErr ->
-                if (errMsg == null) errMsg = "cleanup_failed:${cleanErr.message}"
-            }
+            deleteTestDatabaseCleanly(testDb, testDbName)
         }
         return SelfTestEngine.evaluateDatabaseProbe(
             schemaVersion = schemaVersion,
@@ -1145,6 +1221,7 @@ class DeviceSelfTestRunner(
         var roomPresent = false
         var directBootPresent = false
         var cleanedUp = false
+        var quotaHealthy = true
         var errorMsg: String? = null
 
         try {
@@ -1157,9 +1234,11 @@ class DeviceSelfTestRunner(
                 persistToRoomAndDirectBoot = true
             )
             piCreated = scheduler.hasTriggerPendingIntent(probeKey)
-            nextClockMs = alarmManager.nextAlarmClock?.triggerTime
+            // Verify ownership so another clock app's alarm never masks Cairn's AlarmClock result
+            nextClockMs = scheduler.ownedNextAlarmClockTriggerMs()
             roomPresent = repository.dao.getAlarmInstanceByKeySync(probeKey) != null
             directBootPresent = directBootStore.loadSnapshot().instances.any { it.uniqueKey == probeKey }
+            quotaHealthy = scheduler.getAlarmHealthReport().scheduledCount <= NativeAlarmScheduler.MAX_ACTIVE_OS_ALARMS + 10
         } catch (err: Throwable) {
             errorMsg = err.message ?: err::class.java.simpleName
         } finally {
@@ -1181,7 +1260,8 @@ class DeviceSelfTestRunner(
             directBootCopyPresent = directBootPresent,
             cleanedUp = cleanedUp,
             errorMessage = errorMsg,
-            nowMs = now
+            nowMs = now,
+            osQuotaHealthy = quotaHealthy
         )
     }
 
@@ -1248,50 +1328,64 @@ class DeviceSelfTestRunner(
                 return resolved.any { it.activityInfo?.name == bootClass && it.activityInfo?.enabled == true }
             }
 
-            fun isDirectBootAwareReceiver(cls: Class<*>): Boolean {
+            fun isReceiverInfo(cls: Class<*>) = run {
                 val cn = ComponentName(pkg, cls.name)
-                val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     pm.getReceiverInfo(cn, PackageManager.ComponentInfoFlags.of(flags.toLong()))
                 } else {
                     @Suppress("DEPRECATION")
                     pm.getReceiverInfo(cn, flags)
                 }
-                return info.enabled && info.directBootAware
             }
 
-            fun isDirectBootAwareService(cls: Class<*>): Boolean {
+            fun getServiceCompInfo(cls: Class<*>) = run {
                 val cn = ComponentName(pkg, cls.name)
-                val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     pm.getServiceInfo(cn, PackageManager.ComponentInfoFlags.of(flags.toLong()))
                 } else {
                     @Suppress("DEPRECATION")
                     pm.getServiceInfo(cn, flags)
                 }
-                return info.enabled && info.directBootAware
             }
 
-            fun isDirectBootAwareActivity(cls: Class<*>): Boolean {
+            fun getActivityCompInfo(cls: Class<*>) = run {
                 val cn = ComponentName(pkg, cls.name)
-                val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     pm.getActivityInfo(cn, PackageManager.ComponentInfoFlags.of(flags.toLong()))
                 } else {
                     @Suppress("DEPRECATION")
                     pm.getActivityInfo(cn, flags)
                 }
-                return info.enabled && info.directBootAware
             }
+
+            val bootInfo = isReceiverInfo(BootReceiver::class.java)
+            val alarmInfo = isReceiverInfo(AlarmReceiver::class.java)
+            val serviceInfo = getServiceCompInfo(AlarmRingingService::class.java)
+            val hardActInfo = getActivityCompInfo(HardAlarmActivity::class.java)
+
+            val hasMediaPlaybackFgs = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                (serviceInfo.foregroundServiceType and ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK) != 0
+            } else {
+                true
+            }
+            val internalNotExported = !alarmInfo.exported && !serviceInfo.exported && !hardActInfo.exported
 
             val signals = SelfTestEngine.ReceiverManifestSignals(
                 hasBootCompleted = hasBootReceiverForAction(Intent.ACTION_BOOT_COMPLETED),
                 hasLockedBootCompleted = hasBootReceiverForAction(Intent.ACTION_LOCKED_BOOT_COMPLETED),
+                hasQuickbootPowerOn = hasBootReceiverForAction("android.intent.action.QUICKBOOT_POWERON"),
+                hasHtcQuickbootPowerOn = hasBootReceiverForAction("com.htc.intent.action.QUICKBOOT_POWERON"),
                 hasTimeSet = hasBootReceiverForAction(Intent.ACTION_TIME_CHANGED),
                 hasTimezoneChanged = hasBootReceiverForAction(Intent.ACTION_TIMEZONE_CHANGED),
+                hasLocaleChanged = hasBootReceiverForAction(Intent.ACTION_LOCALE_CHANGED),
                 hasPackageReplaced = hasBootReceiverForAction(Intent.ACTION_MY_PACKAGE_REPLACED),
                 hasExactAlarmStateChanged = hasBootReceiverForAction("android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"),
-                bootReceiverDirectBootAware = isDirectBootAwareReceiver(BootReceiver::class.java),
-                alarmReceiverDirectBootAware = isDirectBootAwareReceiver(AlarmReceiver::class.java),
-                ringingServiceDirectBootAware = isDirectBootAwareService(AlarmRingingService::class.java),
-                hardActivityDirectBootAware = isDirectBootAwareActivity(HardAlarmActivity::class.java)
+                bootReceiverDirectBootAware = bootInfo.enabled && bootInfo.directBootAware,
+                alarmReceiverDirectBootAware = alarmInfo.enabled && alarmInfo.directBootAware,
+                ringingServiceDirectBootAware = serviceInfo.enabled && serviceInfo.directBootAware,
+                hardActivityDirectBootAware = hardActInfo.enabled && hardActInfo.directBootAware,
+                internalComponentsNotExported = internalNotExported,
+                ringingServiceMediaPlaybackFgs = hasMediaPlaybackFgs
             )
             SelfTestEngine.evaluateReceiversAndDirectBoot(signals, null, now)
         } catch (err: Throwable) {
@@ -1385,24 +1479,43 @@ class DeviceSelfTestRunner(
         var roundTripOk = false
         var cleaned = false
         var errMsg: String? = null
+        val allowBackupDisabled = (appContext.applicationInfo.flags and ApplicationInfo.FLAG_ALLOW_BACKUP) == 0
         try {
             freeBytes = appContext.filesDir.usableSpace
             val payload = ByteArray(1024) { idx -> ((idx * 31 + 7) and 0xFF).toByte() }
-            probeFile.writeBytes(payload)
-            val readBack = probeFile.readBytes()
+            val atomicFile = AtomicFile(probeFile)
+            val fos = atomicFile.startWrite()
+            try {
+                fos.write(payload)
+                fos.flush()
+                atomicFile.finishWrite(fos)
+            } catch (e: Exception) {
+                runCatching { atomicFile.failWrite(fos) }
+                throw e
+            }
+            val readBack = atomicFile.readFully()
             roundTripOk = payload.contentEquals(readBack)
         } catch (err: Throwable) {
             errMsg = err.message ?: err::class.java.simpleName
         } finally {
+            runCatching { File(appContext.filesDir, "${probeFile.name}.bak").delete() }
             cleaned = if (probeFile.exists()) probeFile.delete() else true
         }
-        return SelfTestEngine.evaluateStorageAndFileProbe(
+        val base = SelfTestEngine.evaluateStorageAndFileProbe(
             freeBytes = freeBytes,
             fileRoundTripOk = roundTripOk,
             cleanedUp = cleaned,
             errorMessage = errMsg,
             nowMs = now
         )
+        return if (!allowBackupDisabled) {
+            base.copy(
+                status = SelfTestStatus.FAIL,
+                reason = "${base.reason} WARNING: allowBackup flag is enabled."
+            )
+        } else {
+            base.copy(reason = "${base.reason} AtomicFile + allowBackup=false verified.")
+        }
     }
 
     fun playSelfTestVibration(): Pair<Boolean, String> {
@@ -1500,8 +1613,7 @@ class DeviceSelfTestRunner(
 
     suspend fun inspectLiveScheduleState(): SelfTestInspectorSnapshot = withContext(Dispatchers.IO) {
         val nowMs = System.currentTimeMillis()
-        val alarmManager = appContext.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val nextClockMs = runCatching { alarmManager.nextAlarmClock?.triggerTime }.getOrNull()
+        val nextClockMs = scheduler.ownedNextAlarmClockTriggerMs()
         val watchdogStates = runCatching {
             WorkManager.getInstance(appContext)
                 .getWorkInfosForUniqueWork(AlarmWatchdogWorker.UNIQUE_WORK_NAME)

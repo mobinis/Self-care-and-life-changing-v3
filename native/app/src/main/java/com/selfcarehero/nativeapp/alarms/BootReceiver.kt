@@ -7,9 +7,11 @@ import android.os.PowerManager
 import androidx.core.os.UserManagerCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Reschedules all enabled alarms and updates notification channels on:
@@ -28,47 +30,62 @@ class BootReceiver : BroadcastReceiver() {
         val pendingResult = goAsync()
         val appContext = context.applicationContext
         val actionShort = action.substringAfterLast('.')
-        CoroutineScope(Dispatchers.IO).launch {
+        bootScope.launch {
             val pm = appContext.getSystemService(Context.POWER_SERVICE) as PowerManager
             val wakeLock = pm.newWakeLock(
                 PowerManager.PARTIAL_WAKE_LOCK,
                 "SelfCareHero::BootRescheduleWakeLock"
             ).apply {
                 setReferenceCounted(false)
-                acquire(20_000L)
+                acquire(10_000L)
             }
             try {
-                bootMutex.withLock {
-                    runCatching {
-                        AlarmChannelManager.recreateDeletedChannelsIfNeeded(appContext)
-                        AlarmChannelManager.ensureChannels(appContext)
-                    }
-                    val scheduler = NativeAlarmScheduler(appContext)
-                    // Always reschedule from device-protected storage FIRST (milliseconds, works before unlock
-                    // AND immediately at BOOT_COMPLETED prior to slower Room/Keystore cold-start initialization).
-                    val directBootCount = runCatching {
-                        scheduler.scheduleFromDeviceProtectedStore()
-                    }.getOrDefault(0)
-                    if (UserManagerCompat.isUserUnlocked(appContext)) {
-                        runCatching { scheduler.flushDirectBootEventsToRoom() }
+                withTimeoutOrNull(8_500L) {
+                    bootMutex.withLock {
                         runCatching {
-                            scheduler.recordEventSync(
-                                alarmId = "boot_receiver",
-                                eventType = com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy.EVENT_RESCHEDULED,
-                                detail = "trigger=$actionShort;directBoot=$directBootCount"
-                            )
+                            AlarmChannelManager.recreateDeletedChannelsIfNeeded(appContext)
+                            AlarmChannelManager.ensureChannels(appContext)
                         }
-                        runCatching { scheduler.scheduleAllFromRoom() }
-                        runCatching { AlarmWatchdogWorker.ensureScheduled(appContext) }
-                    } else {
-                        // Direct Boot window before first unlock: CE storage is locked, so record event
-                        // safely into DeviceProtectedAlarmStore (flushed into Room as soon as user unlocks).
-                        runCatching {
-                            scheduler.recordEventSync(
-                                alarmId = "boot_receiver",
-                                eventType = com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy.EVENT_RESCHEDULED,
-                                detail = "trigger=$actionShort;directBoot=$directBootCount"
-                            )
+                        val scheduler = NativeAlarmScheduler(appContext)
+                        if (UserManagerCompat.isUserUnlocked(appContext)) {
+                            runCatching { scheduler.flushDirectBootEventsToRoom() }
+                            val roomCount = withTimeoutOrNull(7_000L) {
+                                runCatching { scheduler.scheduleAllFromRoom() }.getOrNull()
+                            }
+                            if (roomCount != null) {
+                                runCatching {
+                                    scheduler.recordEventSync(
+                                        alarmId = "boot_receiver",
+                                        eventType = com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy.EVENT_RESCHEDULED,
+                                        detail = "trigger=$actionShort;room=$roomCount"
+                                    )
+                                }
+                            } else {
+                                // Fallback if Room cold-start stalled or threw during boot
+                                val directBootCount = runCatching {
+                                    scheduler.scheduleFromDeviceProtectedStore()
+                                }.getOrDefault(0)
+                                runCatching {
+                                    scheduler.recordEventSync(
+                                        alarmId = "boot_receiver",
+                                        eventType = com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy.EVENT_RESCHEDULED,
+                                        detail = "trigger=$actionShort;fallbackDirectBoot=$directBootCount"
+                                    )
+                                }
+                            }
+                            runCatching { AlarmWatchdogWorker.ensureScheduled(appContext) }
+                        } else {
+                            // Direct Boot window before first unlock: CE storage is locked
+                            val directBootCount = runCatching {
+                                scheduler.scheduleFromDeviceProtectedStore()
+                            }.getOrDefault(0)
+                            runCatching {
+                                scheduler.recordEventSync(
+                                    alarmId = "boot_receiver",
+                                    eventType = com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy.EVENT_RESCHEDULED,
+                                    detail = "trigger=$actionShort;directBoot=$directBootCount"
+                                )
+                            }
                         }
                     }
                 }
@@ -84,6 +101,7 @@ class BootReceiver : BroadcastReceiver() {
     }
 
     companion object {
+        private val bootScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         private val bootMutex = Mutex()
         private const val ACTION_EXACT_ALARM_STATE_CHANGED =
             "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"

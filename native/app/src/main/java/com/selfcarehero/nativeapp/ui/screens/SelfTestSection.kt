@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.sp
 import com.selfcarehero.nativeapp.alarms.AlarmChannelManager
 import com.selfcarehero.nativeapp.alarms.NativeAlarmScheduler
 import com.selfcarehero.nativeapp.data.AlarmEventEntity
+import com.selfcarehero.nativeapp.domain.AlarmPermissionPolicy
 import com.selfcarehero.nativeapp.domain.ChecklistStatus
 import com.selfcarehero.nativeapp.domain.CrashReportSnapshot
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
@@ -151,6 +152,45 @@ fun LazyListScope.selfTestAndChecklistItems(
             onProbeCollision = { viewModel.runSameMinuteCollisionProbe() },
             onVisualPreview = { viewModel.launchLockscreenFsiVisualPreview() }
         )
+    }
+
+    item(key = "selftest_oem_battery_guide") {
+        val style = LocalSanctuaryStyle.current
+        val guide = remember {
+            AlarmPermissionPolicy.resolveOemBatteryGuide(Build.MANUFACTURER.orEmpty(), Build.BRAND.orEmpty())
+        }
+        val context = LocalContext.current
+        CairnCard(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = "PHONE BATTERY TIPS · ${guide.vendorName.uppercase(Locale.ROOT)}",
+                    style = CairnSectionKicker,
+                    fontWeight = FontWeight.SemiBold,
+                    color = style.emberText
+                )
+                Text(
+                    text = guide.summary,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                guide.steps.forEachIndexed { idx, step ->
+                    Text(
+                        text = "${idx + 1}. $step",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                CairnSecondaryButton(
+                    text = "Open App Info",
+                    onClick = {
+                        runCatching { context.startActivity(viewModel.scheduler.buildAppDetailsSettingsIntent()) }
+                    }
+                )
+            }
+        }
     }
 
     item(key = "selftest_section_deep_title") {

@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Message
+import android.os.SystemClock
 import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -22,6 +23,8 @@ import com.selfcarehero.nativeapp.domain.AlarmRingingPolicy
 import com.selfcarehero.nativeapp.domain.BuiltInSoundPreset
 import java.io.File
 import java.util.Locale
+import java.util.UUID
+import kotlin.math.min
 
 /**
  * Background-thread alarm sound & vibration controller adapted from AOSP DeskClock
@@ -41,13 +44,14 @@ object AlarmKlaxonPlayer {
     private const val DEFAULT_CRESCENDO_MS = AlarmRingingPolicy.DEFAULT_CRESCENDO_MS
 
     private val lock = Any()
+    private val wavLock = Any()
     private var handler: Handler? = null
     private var mediaPlayer: MediaPlayer? = null
     private var previewPlayer: MediaPlayer? = null
     private var toneGenerator: ToneGenerator? = null
     private var vibrator: Vibrator? = null
     private var audioFocusRequest: AudioFocusRequest? = null
-    private var startTimestampMs: Long = 0L
+    private var startElapsedRealtimeMs: Long = 0L
     private var crescendoDurationMs: Long = DEFAULT_CRESCENDO_MS
     private var currentConfig: PlayConfig? = null
     private var focusState = AlarmRingingPolicy.AudioFocusState(isRinging = false, userSilenced = false)
@@ -154,7 +158,16 @@ object AlarmKlaxonPlayer {
 
     private fun getOrCreateHandler(appContext: Context): Handler {
         handler?.let { return it }
-        val thread = HandlerThread("selfcare-alarm-klaxon").apply { start() }
+        val thread = HandlerThread("selfcare-alarm-klaxon").apply {
+            setUncaughtExceptionHandler { _, _ ->
+                synchronized(lock) {
+                    handler = null
+                    isPlaying = false
+                    isPreviewing = false
+                }
+            }
+            start()
+        }
         return object : Handler(thread.looper) {
             override fun handleMessage(msg: Message) {
                 when (msg.what) {
@@ -170,7 +183,14 @@ object AlarmKlaxonPlayer {
                         }
                     }
                     MSG_PAUSE_FOR_FOCUS -> pauseForTransientFocusOnWorkerThread()
-                    MSG_DUCK_FOR_FOCUS -> runCatching { mediaPlayer?.setVolume(0.25f, 0.25f) }
+                    MSG_DUCK_FOR_FOCUS -> {
+                        val currentGain = AlarmRingingPolicy.crescendoGain(
+                            elapsedMs = (SystemClock.elapsedRealtime() - startElapsedRealtimeMs).coerceAtLeast(0L),
+                            crescendoDurationMs = crescendoDurationMs
+                        )
+                        val ducked = min(currentGain, 0.25f)
+                        runCatching { mediaPlayer?.setVolume(ducked, ducked) }
+                    }
                     MSG_RESUME_FROM_FOCUS -> resumeAfterFocusGainOnWorkerThread(appContext)
                     MSG_STOP -> stopOnWorkerThread(appContext)
                     MSG_PREVIEW -> {
@@ -183,12 +203,24 @@ object AlarmKlaxonPlayer {
         }.also { handler = it }
     }
 
+    private fun isStillActiveConfig(cfg: PlayConfig): Boolean = synchronized(lock) {
+        focusState.isRinging && currentConfig === cfg
+    }
+
     private fun startOnWorkerThread(context: Context, cfg: PlayConfig) {
+        if (!isStillActiveConfig(cfg)) return
         isPlaying = true
         crescendoDurationMs = cfg.crescendoMs.coerceAtLeast(0L)
-        startTimestampMs = System.currentTimeMillis()
+        startElapsedRealtimeMs = SystemClock.elapsedRealtime()
 
-        requestAlarmAudioFocus(context)
+        val focusResult = requestAlarmAudioFocus(context)
+        if (focusResult == AudioManager.AUDIOFOCUS_REQUEST_DELAYED) {
+            synchronized(lock) {
+                focusState = focusState.copy(pausedByTransientFocus = true)
+            }
+            startVibration(context, cfg.vibrationKey)
+            return
+        }
 
         val candidateUris = buildCandidateUris(context, cfg.soundPreset, cfg.customAudioUrl, logFallback = true)
         var startedPlayer = false
@@ -198,6 +230,10 @@ object AlarmKlaxonPlayer {
             .build()
 
         for (uri in candidateUris) {
+            if (!isStillActiveConfig(cfg)) return
+            if (uri.scheme.equals("content", ignoreCase = true) && !isContentUriReadable(context, uri)) {
+                continue
+            }
             var candidatePlayer: MediaPlayer? = null
             try {
                 candidatePlayer = MediaPlayer().apply {
@@ -214,6 +250,10 @@ object AlarmKlaxonPlayer {
                         true
                     }
                     prepare()
+                    if (!isStillActiveConfig(cfg)) {
+                        runCatching { release() }
+                        return
+                    }
                     val initialVol = if (crescendoDurationMs > 0L) 0.15f else 1.0f
                     setVolume(initialVol, initialVol)
                     start()
@@ -226,18 +266,33 @@ object AlarmKlaxonPlayer {
             }
         }
 
+        if (!isStillActiveConfig(cfg)) {
+            stopPlaybackOnlyOnWorkerThread()
+            return
+        }
+
+        val silencedNow = synchronized(lock) { focusState.userSilenced || focusState.pausedByTransientFocus }
         if (!startedPlayer) {
-            startEmergencyToneFallback()
-        } else if (crescendoDurationMs > 0L) {
+            if (!silencedNow) startEmergencyToneFallback()
+        } else if (crescendoDurationMs > 0L && !silencedNow) {
             handler?.sendEmptyMessageDelayed(MSG_RAMP_VOLUME, VOLUME_STEP_INTERVAL_MS)
         }
 
-        startVibration(context, cfg.vibrationKey)
+        if (!silencedNow) {
+            startVibration(context, cfg.vibrationKey)
+        }
+    }
+
+    private fun isContentUriReadable(context: Context, uri: Uri): Boolean {
+        return runCatching {
+            context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { true } ?: false
+        }.getOrDefault(false)
     }
 
     private fun startPreviewOnWorkerThread(context: Context, cfg: PreviewConfig) {
         stopPreviewOnWorkerThread()
-        if (isPlaying) return
+        val blocked = synchronized(lock) { isPlaying || focusState.isRinging }
+        if (blocked) return
         isPreviewing = true
         val alarmAttrs = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_ALARM)
@@ -291,13 +346,14 @@ object AlarmKlaxonPlayer {
     }
 
     private fun resumeAfterFocusGainOnWorkerThread(context: Context) {
-        val cfg = currentConfig ?: return
+        val cfg = synchronized(lock) { currentConfig } ?: return
+        if (!isStillActiveConfig(cfg)) return
         val player = mediaPlayer
         if (player != null) {
             runCatching {
                 player.start()
                 val gain = AlarmRingingPolicy.crescendoGain(
-                    elapsedMs = System.currentTimeMillis() - startTimestampMs,
+                    elapsedMs = (SystemClock.elapsedRealtime() - startElapsedRealtimeMs).coerceAtLeast(0L),
                     crescendoDurationMs = crescendoDurationMs
                 )
                 player.setVolume(gain, gain)
@@ -308,7 +364,8 @@ object AlarmKlaxonPlayer {
                 startEmergencyToneFallback()
             }
         } else {
-            startEmergencyToneFallback()
+            startOnWorkerThread(context, cfg)
+            return
         }
         startVibration(context, cfg.vibrationKey)
     }
@@ -322,7 +379,7 @@ object AlarmKlaxonPlayer {
             return false
         }
         val gain = AlarmRingingPolicy.crescendoGain(
-            elapsedMs = System.currentTimeMillis() - startTimestampMs,
+            elapsedMs = (SystemClock.elapsedRealtime() - startElapsedRealtimeMs).coerceAtLeast(0L),
             crescendoDurationMs = crescendoDurationMs
         )
         runCatching { player.setVolume(gain, gain) }
@@ -409,28 +466,37 @@ object AlarmKlaxonPlayer {
     }
 
     private fun resolveOrCreatePresetWavUri(context: Context, preset: BuiltInSoundPreset): Uri? {
-        return runCatching {
-            val baseDir = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                context.createDeviceProtectedStorageContext().noBackupFilesDir
-            } else {
-                context.noBackupFilesDir
-            }
-            val presetDir = File(baseDir, "preset_sounds").apply { mkdirs() }
-            val wavFile = File(presetDir, "${preset.key}_v1.wav")
-            if (!wavFile.exists() || wavFile.length() < 44L) {
-                val bytes = AlarmPresetWavSynthesizer.synthesizeWav(preset)
-                val tmp = File(presetDir, "${preset.key}_v1.wav.tmp")
-                tmp.writeBytes(bytes)
-                if (!tmp.renameTo(wavFile)) {
-                    wavFile.writeBytes(bytes)
-                    tmp.delete()
+        return synchronized(wavLock) {
+            runCatching {
+                val baseDir = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                    context.createDeviceProtectedStorageContext().noBackupFilesDir
+                } else {
+                    context.noBackupFilesDir
                 }
-            }
-            if (wavFile.exists() && wavFile.canRead()) Uri.fromFile(wavFile) else null
-        }.getOrNull()
+                val presetDir = File(baseDir, "preset_sounds").apply { mkdirs() }
+                val wavFile = File(presetDir, "${preset.key}_v1.wav")
+                if (!wavFile.exists() || wavFile.length() < 44L) {
+                    val bytes = AlarmPresetWavSynthesizer.synthesizeWav(preset)
+                    val tmp = File(presetDir, "${preset.key}_v1.${UUID.randomUUID()}.tmp")
+                    try {
+                        tmp.writeBytes(bytes)
+                        if (!tmp.renameTo(wavFile)) {
+                            wavFile.writeBytes(bytes)
+                        }
+                    } finally {
+                        runCatching { tmp.delete() }
+                    }
+                }
+                if (wavFile.exists() && wavFile.canRead()) Uri.fromFile(wavFile) else null
+            }.getOrNull()
+        }
     }
 
     private fun startEmergencyToneFallback() {
+        val allowed = synchronized(lock) {
+            isPlaying && focusState.isRinging && !focusState.userSilenced && !focusState.pausedByTransientFocus
+        }
+        if (!allowed) return
         try {
             toneGenerator?.release()
             toneGenerator = ToneGenerator(AudioManager.STREAM_ALARM, 90).apply {
@@ -495,8 +561,8 @@ object AlarmKlaxonPlayer {
         }
     }
 
-    private fun requestAlarmAudioFocus(context: Context) {
-        try {
+    private fun requestAlarmAudioFocus(context: Context): Int {
+        return try {
             val appContext = context.applicationContext
             val am = appContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
             // Abandon any prior request so repeated start() calls never leak focus registrations
@@ -516,9 +582,13 @@ object AlarmKlaxonPlayer {
                     handleFocusCallback(appContext, change)
                 }
                 .build()
-            audioFocusRequest = req
-            am.requestAudioFocus(req)
+            val result = am.requestAudioFocus(req)
+            if (result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED || result == AudioManager.AUDIOFOCUS_REQUEST_DELAYED) {
+                audioFocusRequest = req
+            }
+            result
         } catch (_: Exception) {
+            AudioManager.AUDIOFOCUS_REQUEST_FAILED
         }
     }
 

@@ -84,10 +84,11 @@ data class PinLockoutState(
 object PinAttemptLimiter {
     const val FREE_ATTEMPTS_BEFORE_LOCKOUT = 4
     private const val BASE_LOCKOUT_MS = 30_000L
-    private const val MAX_LOCKOUT_MS = 300_000L
+    const val MAX_LOCKOUT_MS = 300_000L
 
     fun remainingCooldownMs(state: PinLockoutState, nowMs: Long = System.currentTimeMillis()): Long {
-        return max(0L, state.lockedUntilEpochMs - nowMs)
+        if (state.lockedUntilEpochMs <= nowMs) return 0L
+        return min(MAX_LOCKOUT_MS, max(0L, state.lockedUntilEpochMs - nowMs))
     }
 
     fun remainingCooldownSeconds(state: PinLockoutState, nowMs: Long = System.currentTimeMillis()): Int {

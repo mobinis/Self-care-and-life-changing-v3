@@ -1,6 +1,8 @@
 package com.selfcarehero.nativeapp.alarms
 
 import android.content.Context
+import android.util.Log
+import androidx.core.util.AtomicFile
 import com.selfcarehero.nativeapp.domain.AlarmInstanceStateMachine
 import com.selfcarehero.nativeapp.domain.SanctuaryJson
 import com.selfcarehero.nativeapp.domain.ScheduledAlarmInstance
@@ -8,8 +10,6 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.encodeToString
 import java.io.File
-import java.io.FileOutputStream
-import java.util.UUID
 
 @Serializable
 data class DirectBootAlarmSnapshot(
@@ -37,7 +37,10 @@ object DirectBootAlarmCodec {
         maxItems: Int = DEFAULT_MAX_CACHED_ALARMS
     ): DirectBootAlarmSnapshot {
         val futureInstances = instances
-            .filter { it.triggerAtEpochMs >= nowMs - 60_000L && it.uniqueKey.isNotBlank() }
+            .filter {
+                it.triggerAtEpochMs >= nowMs - AlarmInstanceStateMachine.DEFAULT_MISSED_GRACE_MS &&
+                    it.uniqueKey.isNotBlank()
+            }
             .sortedBy { it.triggerAtEpochMs }
             .distinctBy { it.uniqueKey }
             .take(maxItems.coerceAtLeast(1))
@@ -151,8 +154,12 @@ class DeviceProtectedAlarmStore(
     }
 
     private fun loadSnapshotLocked(): DirectBootAlarmSnapshot {
-        if (!storeFile.exists() || storeFile.length() > MAX_DE_FILE_BYTES) return DirectBootAlarmSnapshot()
-        val raw = runCatching { storeFile.readText() }.getOrNull()
+        val atomicFile = AtomicFile(storeFile)
+        val raw = runCatching {
+            val bytes = atomicFile.readFully()
+            if (bytes.size > MAX_DE_FILE_BYTES) return DirectBootAlarmSnapshot()
+            bytes.toString(Charsets.UTF_8)
+        }.getOrNull()
         return DirectBootAlarmCodec.decode(raw)
     }
 
@@ -172,42 +179,67 @@ class DeviceProtectedAlarmStore(
         writeAtomic(eventsFile, DirectBootAlarmCodec.encodeEvents(updated))
     }
 
+    fun peekEvents(): List<DirectBootEventEntry> = synchronized(fileLock) {
+        loadEventsLocked()
+    }
+
+    /**
+     * Removes only events that have already been durably flushed to Room (up to maxTimestampMs /
+     * exact entry matches), preserving any newer events appended concurrently while flushing.
+     */
+    fun clearEventsMatching(flushed: List<DirectBootEventEntry>): Unit = synchronized(fileLock) {
+        if (flushed.isEmpty()) return
+        val current = loadEventsLocked()
+        if (current.isEmpty()) return
+        val remaining = current.toMutableList()
+        for (entry in flushed) {
+            remaining.remove(entry)
+        }
+        if (remaining.isEmpty()) {
+            runCatching { eventsFile.delete() }
+            runCatching { File(eventsFile.parentFile, "${eventsFile.name}.bak").delete() }
+        } else {
+            writeAtomic(eventsFile, DirectBootAlarmCodec.encodeEvents(remaining))
+        }
+    }
+
     fun drainEvents(): List<DirectBootEventEntry> = synchronized(fileLock) {
         val events = loadEventsLocked()
         if (events.isNotEmpty()) {
             runCatching { eventsFile.delete() }
+            runCatching { File(eventsFile.parentFile, "${eventsFile.name}.bak").delete() }
         }
         events
     }
 
     private fun loadEventsLocked(): List<DirectBootEventEntry> {
-        if (!eventsFile.exists() || eventsFile.length() > MAX_DE_FILE_BYTES) return emptyList()
-        val raw = runCatching { eventsFile.readText() }.getOrNull()
+        val atomicFile = AtomicFile(eventsFile)
+        val raw = runCatching {
+            val bytes = atomicFile.readFully()
+            if (bytes.size > MAX_DE_FILE_BYTES) return emptyList()
+            bytes.toString(Charsets.UTF_8)
+        }.getOrNull()
         return DirectBootAlarmCodec.decodeEvents(raw)
     }
 
-    private fun writeAtomic(target: File, encoded: String) {
+    private fun writeAtomic(target: File, encoded: String): Boolean {
         val parent = target.parentFile ?: File(".")
-        val tmpFile = File(parent, "${target.name}.${UUID.randomUUID()}.tmp")
-        try {
-            parent.mkdirs()
+        parent.mkdirs()
+        val atomicFile = AtomicFile(target)
+        var fos: java.io.FileOutputStream? = null
+        return try {
+            fos = atomicFile.startWrite()
             val bytes = encoded.toByteArray(Charsets.UTF_8)
-            FileOutputStream(tmpFile).use { fos ->
-                fos.write(bytes)
-                fos.flush()
-                fos.fd.sync()
+            fos.write(bytes)
+            fos.flush()
+            atomicFile.finishWrite(fos)
+            true
+        } catch (e: Exception) {
+            if (fos != null) {
+                runCatching { atomicFile.failWrite(fos) }
             }
-            if (!tmpFile.renameTo(target)) {
-                // On filesystems where renameTo cannot overwrite an existing file, replace cleanly after removing target
-                if (target.exists()) {
-                    target.delete()
-                }
-                if (!tmpFile.renameTo(target)) {
-                    throw java.io.IOException("Atomic rename failed for ${target.name}")
-                }
-            }
-        } catch (_: Exception) {
-            runCatching { tmpFile.delete() }
+            Log.w("DeviceProtectedStore", "Atomic write failed for ${target.name}: ${e.javaClass.simpleName}")
+            false
         }
     }
 

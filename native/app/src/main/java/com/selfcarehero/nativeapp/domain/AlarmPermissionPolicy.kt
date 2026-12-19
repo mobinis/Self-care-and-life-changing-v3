@@ -227,4 +227,101 @@ object AlarmPermissionPolicy {
                 "🔔 Normal exact reminder test armed for ${delaySeconds}s"
         }
     }
+
+    data class OemBatteryKillerGuide(
+        val vendorName: String,
+        val hasAggressiveKiller: Boolean,
+        val summary: String,
+        val steps: List<String>
+    )
+
+    fun resolveOemBatteryGuide(manufacturer: String, brand: String = ""): OemBatteryKillerGuide {
+        val id = "$manufacturer $brand".lowercase(java.util.Locale.ROOT)
+        return when {
+            "samsung" in id -> OemBatteryKillerGuide(
+                vendorName = "Samsung (One UI)",
+                hasAggressiveKiller = true,
+                summary = "One UI can freeze alarms if Cairn lands in Sleeping or Deep Sleeping apps.",
+                steps = listOf(
+                    "Open Device Care -> Battery -> Background usage limits -> Never sleeping apps and add Cairn.",
+                    "Open App Info -> Battery and choose Unrestricted.",
+                    "Keep Remove permissions if app is unused turned off."
+                )
+            )
+            "xiaomi" in id || "redmi" in id || "poco" in id -> OemBatteryKillerGuide(
+                vendorName = "Xiaomi / Redmi / POCO (MIUI / HyperOS)",
+                hasAggressiveKiller = true,
+                summary = "MIUI and HyperOS block background alarm launches unless Autostart and Lockscreen display are enabled.",
+                steps = listOf(
+                    "Open App Info -> Autostart and turn it on.",
+                    "Open App Info -> Battery saver and choose No restrictions.",
+                    "Open Other permissions and allow Show on Lock screen and Display pop-up windows."
+                )
+            )
+            "oneplus" in id || "oppo" in id || "realme" in id -> OemBatteryKillerGuide(
+                vendorName = "OnePlus / Oppo / Realme (ColorOS / OxygenOS)",
+                hasAggressiveKiller = true,
+                summary = "ColorOS and OxygenOS pause background apps aggressively overnight unless auto-launch is allowed.",
+                steps = listOf(
+                    "Open App Info -> Battery usage -> Allow background activity and Allow auto-launch.",
+                    "Turn off Sleep standby optimization if alarms still slip overnight.",
+                    "Lock Cairn in the Recent Apps switcher if needed."
+                )
+            )
+            "huawei" in id || "honor" in id -> OemBatteryKillerGuide(
+                vendorName = "Huawei / Honor (EMUI / MagicOS)",
+                hasAggressiveKiller = true,
+                summary = "Automatic App Launch management can cancel alarm broadcasts when the screen stays off.",
+                steps = listOf(
+                    "Open Settings -> Battery -> App launch -> find Cairn.",
+                    "Switch to Manage manually and keep Auto-launch, Secondary launch, and Run in background enabled."
+                )
+            )
+            "vivo" in id || "iqoo" in id -> OemBatteryKillerGuide(
+                vendorName = "Vivo / iQOO (FuntouchOS / OriginOS)",
+                hasAggressiveKiller = true,
+                summary = "High background power usage limits can suppress locked alarms overnight.",
+                steps = listOf(
+                    "Open Settings -> Battery -> Background power consumption management -> allow Cairn.",
+                    "Enable Autostart in App Info -> Permissions."
+                )
+            )
+            "asus" in id -> OemBatteryKillerGuide(
+                vendorName = "Asus (ZenUI / ROG)",
+                hasAggressiveKiller = true,
+                summary = "Auto-start Manager and PowerMaster can block overnight alarm receivers.",
+                steps = listOf(
+                    "Allow Cairn in Auto-start Manager and set Battery mode to Unrestricted."
+                )
+            )
+            "motorola" in id -> OemBatteryKillerGuide(
+                vendorName = "Motorola",
+                hasAggressiveKiller = false,
+                summary = "Usually follows standard Android Doze, though Background battery optimization should be Unrestricted.",
+                steps = listOf(
+                    "Open App Info -> App battery usage and select Unrestricted."
+                )
+            )
+            "google" in id || "pixel" in id -> OemBatteryKillerGuide(
+                vendorName = "Google Pixel",
+                hasAggressiveKiller = false,
+                summary = "Uses standard Android Doze rules. Keep Unrestricted battery and Exact Alarms enabled.",
+                steps = listOf(
+                    "Open App Info -> App battery usage and choose Unrestricted.",
+                    "Do not Force Stop Cairn—Android pauses all scheduled alarms after Force Stop until you reopen the app."
+                )
+            )
+            else -> OemBatteryKillerGuide(
+                vendorName = manufacturer.ifBlank { "Android" },
+                hasAggressiveKiller = true,
+                summary = "Some Android phones add extra background limits beyond standard battery optimization.",
+                steps = listOf(
+                    "Set Cairn battery usage to Unrestricted in App Info.",
+                    "Check phone Battery settings for any Sleeping apps, Autostart, or Background limits list and exempt Cairn.",
+                    "Avoid Force Stop in Settings—it disables all scheduled alarms until you reopen Cairn."
+                )
+            )
+        }
+    }
 }
+

@@ -350,48 +350,48 @@ object SelfTestEngine {
             id = GUIDED_GD01_SCREEN_ON,
             number = 1,
             title = "GD1: Ring with screen on (10s)",
-            instructions = "Keep phone unlocked and screen on. Wait 10s. Test Snooze and Dismiss.",
+            instructions = "Keep phone unlocked and screen on for 10s. Verify loud audio, full-screen controls, Mute, Snooze, and Dismiss.",
             actionLabel = "Start 10s Screen-On Alarm",
             delaySeconds = 10,
             questions = listOf(
-                GuidedQuestion("GD1_Q1_LOUD", "Did it ring loudly?"),
-                GuidedQuestion("GD1_Q2_SCREEN", "Did the alarm screen show?"),
-                GuidedQuestion("GD1_Q3_DISMISS", "Does Dismiss work cleanly?"),
-                GuidedQuestion("GD1_Q4_SNOOZE", "Does Snooze work cleanly?")
+                GuidedQuestion("GD1_Q1_LOUD", "Did it ring loudly on the alarm volume stream?"),
+                GuidedQuestion("GD1_Q2_SCREEN", "Did the full-screen alarm UI open?"),
+                GuidedQuestion("GD1_Q3_DISMISS", "Did Dismiss silence immediately and clear the alert?"),
+                GuidedQuestion("GD1_Q4_SNOOZE", "Did Snooze schedule the follow-up alarm cleanly?")
             )
         ),
         GuidedTestItem(
             id = GUIDED_GD02_LOCKED,
             number = 2,
             title = "GD2: Ring with screen locked (30s)",
-            instructions = "Tap Start, immediately press power button to lock screen, wait 30s.",
+            instructions = "Tap Start, lock the screen right away, and wait 30s without touching the phone.",
             actionLabel = "Arm 30s Locked-Screen Alarm",
             delaySeconds = 30,
-            questions = listOf(GuidedQuestion("GD2_Q1_WOKE", "Did the screen wake and show the full-screen alarm?"))
+            questions = listOf(GuidedQuestion("GD2_Q1_WOKE", "Did the screen wake and show the lockscreen alarm UI?"))
         ),
         GuidedTestItem(
             id = GUIDED_GD03_SWIPED,
             number = 3,
             title = "GD3: Ring after swiping app away (60s)",
-            instructions = "Tap Start, swipe Cairn away from Recents right away, and wait 60s.",
+            instructions = "Tap Start, swipe Cairn out of Recents (do NOT press Force Stop), lock screen, and wait 60s.",
             actionLabel = "Arm 60s Swiped-Away Alarm",
             delaySeconds = 60,
-            questions = listOf(GuidedQuestion("GD3_Q1_RANG", "Did it ring after swiping the app away?"))
+            questions = listOf(GuidedQuestion("GD3_Q1_RANG", "Did it ring on time after swiping Cairn from Recents?"))
         ),
         GuidedTestItem(
             id = GUIDED_GD04_DND,
             number = 4,
             title = "GD4: Do Not Disturb on (15s)",
-            instructions = "Turn ON Android Do Not Disturb, tap Start, wait 15s.",
+            instructions = "Turn ON Android Do Not Disturb, tap Start, wait 15s (check channel DND bypass if silent).",
             actionLabel = "Arm 15s DND Override Alarm",
             delaySeconds = 15,
-            questions = listOf(GuidedQuestion("GD4_Q1_BYPASS", "Did the hard alarm ring loudly and bypass DND?"))
+            questions = listOf(GuidedQuestion("GD4_Q1_BYPASS", "Did the hard alarm ring loudly through Do Not Disturb?"))
         ),
         GuidedTestItem(
             id = GUIDED_GD05_BATTERY_SAVER,
             number = 5,
             title = "GD5: Battery saver on (30s)",
-            instructions = "Enable OS Battery Saver, tap Start, lock phone, wait 30s.",
+            instructions = "Turn ON OS Battery Saver, tap Start, lock phone, and wait 30s.",
             actionLabel = "Arm 30s Battery-Saver Alarm",
             delaySeconds = 30,
             questions = listOf(GuidedQuestion("GD5_Q1_SAVER", "Did it still wake & ring with Battery Saver ON?"))
@@ -400,7 +400,7 @@ object SelfTestEngine {
             id = GUIDED_GD06_SCREEN_OFF_5M,
             number = 6,
             title = "GD6: Screen off for 5 minutes (Doze)",
-            instructions = "Tap Start, unplug USB, lock phone, leave untouched for 5 minutes.",
+            instructions = "Tap Start, unplug charger, lock screen, and leave the phone face-down untouched for 5 minutes.",
             actionLabel = "Arm 5-Minute Doze Alarm",
             delaySeconds = 300,
             questions = listOf(GuidedQuestion("GD6_Q1_DOZE", "Did it ring on time after 5 minutes screen-off?"))
@@ -409,16 +409,16 @@ object SelfTestEngine {
             id = GUIDED_GD07_REBOOT_BEFORE_UNLOCK,
             number = 7,
             title = "GD7: Reboot BEFORE first unlock (Direct Boot)",
-            instructions = "Tap 'Arm 3m Probe', restart phone, stay on PIN lockscreen until trigger time. Unlock later and tap 'Check Reboot Log' to evaluate.",
+            instructions = "Tap 'Arm 3m Probe', restart the phone, and leave it on the PIN screen until after trigger time. Unlock later and tap 'Check Reboot Log'.",
             actionLabel = "Arm 3-Min Pre-Unlock Reboot Alarm",
             delaySeconds = 180,
-            questions = listOf(GuidedQuestion("GD7_Q1_LOCKED_BOOT", "Did it ring/notify before unlock & log LOCKED_BOOT_COMPLETED?"))
+            questions = listOf(GuidedQuestion("GD7_Q1_LOCKED_BOOT", "Did it ring before unlock and record LOCKED_BOOT_COMPLETED?"))
         ),
         GuidedTestItem(
             id = GUIDED_GD08_REBOOT_AFTER_UNLOCK,
             number = 8,
             title = "GD8: Reboot AFTER unlock (3m)",
-            instructions = "Tap 'Arm 3m Probe', reboot phone, unlock PIN, wait ~3m, tap 'Check Reboot Log' for automatic evaluation.",
+            instructions = "Tap 'Arm 3m Probe', restart phone, unlock PIN promptly, wait for the trigger, then tap 'Check Reboot Log'.",
             actionLabel = "Arm 3-Min Post-Unlock Reboot Alarm",
             delaySeconds = 180,
             questions = listOf(GuidedQuestion("GD8_Q1_BOOT", "Did it ring & log BOOT_COMPLETED after unlock?"))
@@ -427,16 +427,16 @@ object SelfTestEngine {
             id = GUIDED_GD09_TIMEZONE,
             number = 9,
             title = "GD9: Change time zone",
-            instructions = "Ensure a recurring alarm is enabled, tap Open Date & Time to shift timezone +3h, then verify next trigger recomputed cleanly.",
+            instructions = "Keep at least one recurring alarm enabled, open Date & Time, shift timezone +3h, then inspect the Live Schedule Inspector for clean recompute.",
             actionLabel = "Open Date & Time Settings + Log Check",
             delaySeconds = 0,
-            questions = listOf(GuidedQuestion("GD9_Q1_TZ", "Did alarms reschedule to the new timezone without duplicates?"))
+            questions = listOf(GuidedQuestion("GD9_Q1_TZ", "Did alarms reschedule to the new timezone with no duplicates?"))
         ),
         GuidedTestItem(
             id = GUIDED_GD10_CLOCK_CHANGE,
             number = 10,
             title = "GD10: Change the clock",
-            instructions = "Open Date & Time, disable automatic time, shift clock 1h forward/back, confirm TIME_SET reschedules in event log.",
+            instructions = "Open Date & Time, turn off automatic time, shift clock +/-1h, confirm TIME_SET appears in the event log without false firing.",
             actionLabel = "Open Date & Time Settings",
             delaySeconds = 0,
             questions = listOf(GuidedQuestion("GD10_Q1_CLOCK", "Did shifting clock reschedule cleanly without false firing?"))
@@ -445,52 +445,52 @@ object SelfTestEngine {
             id = GUIDED_GD11_AIRPLANE,
             number = 11,
             title = "GD11: Airplane mode",
-            instructions = "Turn ON Airplane Mode, tap Start, wait 15s.",
+            instructions = "Turn ON Airplane Mode, tap Start, and wait 15s (alarms use local AlarmManager & local preset sound).",
             actionLabel = "Arm 15s Offline Alarm",
             delaySeconds = 15,
-            questions = listOf(GuidedQuestion("GD11_Q1_AIRPLANE", "Did offline AlarmManager & local sound work with zero network?"))
+            questions = listOf(GuidedQuestion("GD11_Q1_AIRPLANE", "Did the offline alarm ring with zero network connection?"))
         ),
         GuidedTestItem(
             id = GUIDED_GD12_PHONE_CALL,
             number = 12,
             title = "GD12: Phone call during an alarm",
-            instructions = "Tap Start (15s), place or receive a call right before it rings.",
+            instructions = "Tap Start (15s), then place or receive a call right before it fires to test audio focus & delayed focus handling.",
             actionLabel = "Arm 15s Call-Concurrency Alarm",
             delaySeconds = 15,
-            questions = listOf(GuidedQuestion("GD12_Q1_CALL", "Did the app stay crash-free and handle audio focus cleanly during the call?"))
+            questions = listOf(GuidedQuestion("GD12_Q1_CALL", "Did Cairn stay crash-free and respect call audio focus?"))
         ),
         GuidedTestItem(
             id = GUIDED_GD13_BLUETOOTH,
             number = 13,
             title = "GD13: Bluetooth headphones connected",
-            instructions = "Connect Bluetooth headphones, tap Start (15s), observe warning & playback.",
+            instructions = "Connect Bluetooth earbuds/speaker, tap Start (15s), and confirm AD11 flags the external audio route.",
             actionLabel = "Arm 15s Bluetooth Output Probe",
             delaySeconds = 15,
-            questions = listOf(GuidedQuestion("GD13_Q1_BT", "Did AD11/banner warn about Bluetooth and did audio play reliably?"))
+            questions = listOf(GuidedQuestion("GD13_Q1_BT", "Did AD11 flag Bluetooth and did you hear the alarm reliably?"))
         ),
         GuidedTestItem(
             id = GUIDED_GD14_SAME_MINUTE,
             number = 14,
             title = "GD14: Two alarms in the same minute",
-            instructions = "Tap Start to verify same-minute Hard vs Normal collision resolution (or trigger two alarms simultaneously).",
+            instructions = "Tap Start to fire a concurrent Hard + Normal pair and verify priority handling without overlapping audio.",
             actionLabel = "Arm Concurrent 10s Hard + Normal Pair",
             delaySeconds = 10,
-            questions = listOf(GuidedQuestion("GD14_Q1_COLLISION", "Did Hard alarm win without double-ringing audio overlap?"))
+            questions = listOf(GuidedQuestion("GD14_Q1_COLLISION", "Did the Hard alarm take priority without double-ringing audio?"))
         ),
         GuidedTestItem(
             id = GUIDED_GD15_NOTIFS_OFF,
             number = 15,
             title = "GD15: Notifications off detection & recovery",
-            instructions = "Tap Open App Notifications, toggle OFF, run Automatic Tests -> confirm fail & Fix button, then re-enable.",
+            instructions = "Open App Notifications, turn OFF, re-run A8/AD8/AD10 -> confirm honest FAIL/warning + Fix button, then turn back ON.",
             actionLabel = "Open Notification Settings",
             delaySeconds = 0,
-            questions = listOf(GuidedQuestion("GD15_Q1_NOTIF_OFF", "Did disabling notifications get detected and offer a working Fix?"))
+            questions = listOf(GuidedQuestion("GD15_Q1_NOTIF_OFF", "Did turning notifications off show a clear warning and working Fix?"))
         ),
         GuidedTestItem(
             id = GUIDED_GD16_EXACT_OFF,
             number = 16,
             title = "GD16: Exact-alarm permission off detection",
-            instructions = "Tap Open Alarms & Reminders permission, turn OFF, re-run AD10/A8 to confirm warning, then restore.",
+            instructions = "Open Alarms & Reminders permission, turn OFF, re-run A7/A8/AD10 to verify honest warning + Fix button, then restore.",
             actionLabel = "Open Exact-Alarm Settings",
             delaySeconds = 0,
             questions = listOf(GuidedQuestion("GD16_Q1_EXACT_OFF", "Did revoking Exact Alarms trigger an honest warning + Fix button?"))
@@ -499,10 +499,10 @@ object SelfTestEngine {
             id = GUIDED_GD17_VOL_ZERO,
             number = 17,
             title = "GD17: Alarm volume at zero warning",
-            instructions = "Open Sound Settings, slide Alarm volume to 0, re-run AD10/A8 to verify zero-volume warning, then raise volume.",
+            instructions = "Open Sound Settings, slide Alarm volume to 0, re-run A8/AD10/AD11 to confirm warning, then restore volume.",
             actionLabel = "Open Sound Settings",
             delaySeconds = 0,
-            questions = listOf(GuidedQuestion("GD17_Q1_VOL", "Did alarm volume 0 show NEEDS ATTENTION / Fix action?"))
+            questions = listOf(GuidedQuestion("GD17_Q1_VOL", "Did alarm volume 0 show NEEDS ATTENTION with a Fix action?"))
         ),
         GuidedTestItem(
             id = GUIDED_GD18_VIBRATION,
@@ -517,22 +517,22 @@ object SelfTestEngine {
             id = GUIDED_GD19_REMINDER_ACTIONS,
             number = 19,
             title = "GD19: Reminder notification & its actions",
-            instructions = "Tap Start to post a reminder notification with Complete (+20 XP) & Snooze buttons, then tap one from the shade.",
+            instructions = "Tap Start to post a reminder notification with Complete (+20 XP) & Snooze 5m buttons, then tap one from the shade.",
             actionLabel = "Post Test Reminder With Actions",
             delaySeconds = 0,
             questions = listOf(
-                GuidedQuestion("GD19_Q1_SHOWN", "Did the reminder notification appear with action buttons?"),
-                GuidedQuestion("GD19_Q2_ACTION", "Did tapping Complete/Snooze act cleanly and log once?")
+                GuidedQuestion("GD19_Q1_SHOWN", "Did the reminder appear with both action buttons?"),
+                GuidedQuestion("GD19_Q2_ACTION", "Did tapping Complete/Snooze dismiss the alert and persist cleanly?")
             )
         ),
         GuidedTestItem(
             id = GUIDED_GD20_UPGRADE_KEEP_DATA,
             number = 20,
             title = "GD20: Install over previous build keeps data & alarms",
-            instructions = "Add a sample note/alarm, install a newer APK signed with the same key over this build, verify all data & alarms persist.",
+            instructions = "Create a test note/alarm, install a newer APK signed with the same key over this build, verify all data, PIN & alarms survive.",
             actionLabel = "Verify Current Data Snapshot Count",
             delaySeconds = 0,
-            questions = listOf(GuidedQuestion("GD20_Q1_UPGRADE", "Did installing over the previous build keep habits, PIN & alarms intact?"))
+            questions = listOf(GuidedQuestion("GD20_Q1_UPGRADE", "Did upgrading over the previous build keep data, PIN & alarms intact?"))
         )
     )
 
@@ -541,7 +541,7 @@ object SelfTestEngine {
             id = CHECKLIST_C01_REBOOT_BEFORE_UNLOCK,
             number = 1,
             title = "Reboot before unlock (Direct Boot)",
-            howTo = "Arm the 3-min Reboot Probe, restart phone, leave locked until after trigger time, then tap 'Check Reboot Log'."
+            howTo = "Arm the 3-min Reboot Probe, restart phone, stay locked until after trigger time, unlock, then tap 'Check Reboot Log'."
         ),
         PhoneChecklistItem(
             id = CHECKLIST_C02_REBOOT_AFTER_UNLOCK,
@@ -553,25 +553,25 @@ object SelfTestEngine {
             id = "C03_CHANGE_TIMEZONE",
             number = 3,
             title = "Change time zone",
-            howTo = "Change Android time zone in Date & Time settings and verify enabled alarms update cleanly."
+            howTo = "Shift Android time zone in Date & Time settings and confirm enabled alarms recompute cleanly with no duplicates."
         ),
         PhoneChecklistItem(
             id = "C04_CHANGE_CLOCK",
             number = 4,
             title = "Change the clock",
-            howTo = "Shift system clock +/- 1h manually and verify TIME_SET reschedules without false firing."
+            howTo = "Shift system clock +/-1h manually and confirm TIME_SET reschedules without false firing or permanent PIN lockout."
         ),
         PhoneChecklistItem(
             id = "C05_DND_ON",
             number = 5,
             title = "Do Not Disturb on",
-            howTo = "Enable OS DND and run GD4/GD1 to verify hard alarm rings through."
+            howTo = "Enable OS DND and run GD4 to confirm hard alarm rings through."
         ),
         PhoneChecklistItem(
             id = "C06_BATTERY_SAVER_ON",
             number = 6,
             title = "Battery saver on",
-            howTo = "Enable OS Battery Saver and confirm GD5 alarm rings on locked screen."
+            howTo = "Enable OS Battery Saver and confirm GD5 alarm wakes and rings on locked screen."
         ),
         PhoneChecklistItem(
             id = "C07_AIRPLANE_MODE",
@@ -583,7 +583,7 @@ object SelfTestEngine {
             id = "C08_PHONE_CALL",
             number = 8,
             title = "Phone call during an alarm",
-            howTo = "Place/receive a voice call as an alarm triggers; confirm graceful audio focus handling."
+            howTo = "Place or receive a voice call as an alarm triggers; confirm graceful audio focus handling."
         ),
         PhoneChecklistItem(
             id = "C09_BLUETOOTH_HEADPHONES",
@@ -595,7 +595,7 @@ object SelfTestEngine {
             id = "C10_NOTIFICATIONS_OFF",
             number = 10,
             title = "Notifications off detected & fixed",
-            howTo = "Toggle app Notifications off, verify A8/AD10 report FAIL + working Fix button, then re-enable."
+            howTo = "Toggle app Notifications off, verify A8/AD8/AD10 report warning/fail + Fix button, then re-enable."
         ),
         PhoneChecklistItem(
             id = "C11_EXACT_ALARM_OFF",
@@ -613,7 +613,7 @@ object SelfTestEngine {
             id = "C13_UPGRADE_KEEPS_DATA",
             number = 13,
             title = "Install over previous build keeps data",
-            howTo = "Install a newer build with same key over an existing install; confirm habits, PIN & alarms survive."
+            howTo = "Install a newer build signed with the same key over an existing install; confirm habits, PIN & alarms survive."
         ),
         PhoneChecklistItem(
             id = "C14_KILLED_FROM_RECENTS",
@@ -625,19 +625,19 @@ object SelfTestEngine {
             id = "C15_FORCE_STOP_OS_LIMIT",
             number = 15,
             title = "Force-stop OS limit verified",
-            howTo = "Android stops all alarms after manual Settings -> Force Stop until the app is opened again (OS limit). Confirm recovery when reopened."
+            howTo = "Android pauses every scheduled alarm after Settings -> Force Stop until you reopen the app. Confirm alarms reschedule on reopen."
         ),
         PhoneChecklistItem(
             id = "C16_LOW_BATTERY_LOW_STORAGE",
             number = 16,
             title = "Low battery (<15%) & storage almost full",
-            howTo = "Verify A13 reports low free space cleanly without crashing and alarms work under low-battery throttling."
+            howTo = "Confirm A13 reports low free space cleanly without crashing and alarms still work under battery throttling."
         ),
         PhoneChecklistItem(
             id = "C17_ROTATE_DURING_ALARM",
             number = 17,
             title = "Rotate screen during active Hard Alarm",
-            howTo = "Trigger GD1 or Visual Preview, rotate portrait <-> landscape; confirm buttons stay reachable & no audio restart."
+            howTo = "Open GD1 or Visual Preview, rotate portrait <-> landscape; confirm buttons remain reachable & sound never restarts."
         ),
         PhoneChecklistItem(
             id = "C18_FONT_SIZE_MAXIMUM",
@@ -842,13 +842,17 @@ object SelfTestEngine {
             val correctOk = PinSecurity.verifyPin(syntheticPin, hash)
             val wrongRejected = !PinSecurity.verifyPin("0000", hash)
             val malformedRejected = !PinSecurity.verifyPin(syntheticPin, "v2$999$00$11")
-            if (hash.startsWith("v2$") && correctOk && wrongRejected && malformedRejected) {
+            // Verify clock-rollback cannot lock a user out past MAX_LOCKOUT_MS
+            val farFutureState = PinLockoutState(failedAttempts = 8, lockedUntilEpochMs = nowMs + 86_400_000L * 365L)
+            val clampedMs = PinAttemptLimiter.remainingCooldownMs(farFutureState, nowMs)
+            val lockoutClampOk = clampedMs in 1L..PinAttemptLimiter.MAX_LOCKOUT_MS
+            if (hash.startsWith("v2$") && correctOk && wrongRejected && malformedRejected && lockoutClampOk) {
                 SelfTestAutoResult(
                     CHECK_A05_PIN,
                     5,
                     "PIN hash & verify round trip (test PIN)",
                     SelfTestStatus.PASS,
-                    "Synthetic PBKDF2 PIN verified; wrong PIN & malformed hash rejected (real PIN untouched).",
+                    "Synthetic PBKDF2 PIN verified; wrong PIN, malformed hash & clock-rollback lockout clamp verified (real PIN untouched).",
                     nowMs
                 )
             } else {
@@ -857,7 +861,7 @@ object SelfTestEngine {
                     5,
                     "PIN hash & verify round trip (test PIN)",
                     SelfTestStatus.FAIL,
-                    "PIN crypto check failed (ok=$correctOk, wrongRej=$wrongRejected, malRej=$malformedRejected).",
+                    "PIN crypto check failed (ok=$correctOk, wrongRej=$wrongRejected, malRej=$malformedRejected, clamp=$lockoutClampOk).",
                     nowMs
                 )
             }
@@ -1078,7 +1082,8 @@ object SelfTestEngine {
         directBootCopyPresent: Boolean,
         cleanedUp: Boolean,
         errorMessage: String?,
-        nowMs: Long
+        nowMs: Long,
+        osQuotaHealthy: Boolean = true
     ): SelfTestAutoResult {
         if (errorMessage != null) {
             return SelfTestAutoResult(
@@ -1116,19 +1121,23 @@ object SelfTestEngine {
         when {
             !pendingIntentCreated || !roomCopyPresent || !directBootCopyPresent || !cleanedUp -> {
                 status = SelfTestStatus.FAIL
-                reason = "Missing persistence after scheduling (PI=$pendingIntentCreated, nextClock=${nextAlarmClockMs != null}, Room=$roomCopyPresent, DirectBoot=$directBootCopyPresent, cleaned=$cleanedUp)."
+                reason = "Missing persistence after scheduling (PI=$pendingIntentCreated, ownedClock=${nextAlarmClockMs != null}, Room=$roomCopyPresent, DirectBoot=$directBootCopyPresent, cleaned=$cleanedUp)."
+            }
+            !osQuotaHealthy -> {
+                status = SelfTestStatus.NEEDS_ATTENTION
+                reason = "PendingIntent, Room & Direct Boot verified, but scheduled alarm count is approaching Android's per-app OS limit."
             }
             clockMatchesProbe -> {
                 status = SelfTestStatus.PASS
-                reason = "1h test alarm confirmed in getNextAlarmClock(), Room, & Direct Boot store, then cancelled."
+                reason = "1h test alarm confirmed as Cairn-owned AlarmClock, in Room, & Direct Boot store, then cancelled."
             }
             earlierClockMasked -> {
                 status = SelfTestStatus.NEEDS_ATTENTION
-                reason = "PendingIntent, Room & Direct Boot verified, but an earlier system/real alarm masks getNextAlarmClock()."
+                reason = "PendingIntent, Room & Direct Boot verified, but an earlier Cairn alarm masks getNextAlarmClock()."
             }
             else -> {
                 status = SelfTestStatus.FAIL
-                reason = "AlarmManager.getNextAlarmClock() returned ${nextAlarmClockMs ?: "null"} instead of probe timestamp."
+                reason = "Cairn-owned AlarmManager.getNextAlarmClock() returned ${nextAlarmClockMs ?: "null"} instead of probe timestamp."
                 fixAction = SelfTestFixAction.OPEN_EXACT_ALARM_SETTINGS
                 fixLabel = "Check Exact Alarm"
             }
@@ -1299,7 +1308,12 @@ object SelfTestEngine {
         val alarmReceiverDirectBootAware: Boolean,
         val ringingServiceDirectBootAware: Boolean,
         val hardActivityDirectBootAware: Boolean,
-        val hasExactAlarmStateChanged: Boolean = true
+        val hasExactAlarmStateChanged: Boolean = true,
+        val hasQuickbootPowerOn: Boolean = true,
+        val hasHtcQuickbootPowerOn: Boolean = true,
+        val hasLocaleChanged: Boolean = true,
+        val internalComponentsNotExported: Boolean = true,
+        val ringingServiceMediaPlaybackFgs: Boolean = true
     )
 
     fun evaluateReceiversAndDirectBoot(
@@ -1320,14 +1334,19 @@ object SelfTestEngine {
         val missing = buildList {
             if (!signals.hasBootCompleted) add("BOOT_COMPLETED")
             if (!signals.hasLockedBootCompleted) add("LOCKED_BOOT_COMPLETED")
+            if (!signals.hasQuickbootPowerOn) add("QUICKBOOT_POWERON")
+            if (!signals.hasHtcQuickbootPowerOn) add("HTC_QUICKBOOT_POWERON")
             if (!signals.hasTimeSet) add("TIME_SET")
             if (!signals.hasTimezoneChanged) add("TIMEZONE_CHANGED")
+            if (!signals.hasLocaleChanged) add("LOCALE_CHANGED")
             if (!signals.hasPackageReplaced) add("MY_PACKAGE_REPLACED")
             if (!signals.hasExactAlarmStateChanged) add("SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED")
             if (!signals.bootReceiverDirectBootAware) add("BootReceiver.directBootAware")
             if (!signals.alarmReceiverDirectBootAware) add("AlarmReceiver.directBootAware")
             if (!signals.ringingServiceDirectBootAware) add("RingingService.directBootAware")
             if (!signals.hardActivityDirectBootAware) add("HardAlarmActivity.directBootAware")
+            if (!signals.internalComponentsNotExported) add("internalComponents.exported=false")
+            if (!signals.ringingServiceMediaPlaybackFgs) add("RingingService.fgsType=mediaPlayback")
         }
         return if (missing.isEmpty()) {
             SelfTestAutoResult(
@@ -1335,7 +1354,7 @@ object SelfTestEngine {
                 10,
                 "Receivers & Direct Boot flags",
                 SelfTestStatus.PASS,
-                "All 6 system actions & 4 directBootAware flags confirmed via PackageManager.",
+                "All 9 system actions, 4 directBootAware flags, mediaPlayback FGS type & non-exported internal guards confirmed.",
                 nowMs
             )
         } else {
@@ -1344,7 +1363,7 @@ object SelfTestEngine {
                 10,
                 "Receivers & Direct Boot flags",
                 SelfTestStatus.FAIL,
-                "Missing manifest registration or directBootAware: ${missing.joinToString(", ")}.",
+                "Missing manifest registration or security/Direct Boot guard: ${missing.joinToString(", ")}.",
                 nowMs
             )
         }

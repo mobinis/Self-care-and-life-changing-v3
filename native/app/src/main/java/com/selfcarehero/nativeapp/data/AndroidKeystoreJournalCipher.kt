@@ -1,6 +1,7 @@
 package com.selfcarehero.nativeapp.data
 
 import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import com.selfcarehero.nativeapp.domain.AesGcmJournalEnvelope
 import com.selfcarehero.nativeapp.domain.JournalTextCipher
@@ -62,6 +63,8 @@ class AndroidKeystoreJournalCipher(
             System.arraycopy(iv, 0, combined, 1, iv.size)
             System.arraycopy(encrypted, 0, combined, 1 + iv.size, encrypted.size)
             AesGcmJournalEnvelope.PREFIX_V1 + Base64.getEncoder().encodeToString(combined)
+        } catch (inv: KeyPermanentlyInvalidatedException) {
+            throw SecurityException("AndroidKeyStore key '$keyAlias' was permanently invalidated by the OS lock screen.", inv)
         } catch (t: Throwable) {
             if (!keystoreAvailable) {
                 // Host JVM test environments lack AndroidKeyStore; allow unit-test pass-through
@@ -123,6 +126,34 @@ class AndroidKeystoreJournalCipher(
             )
         }
         return String(plain, Charsets.UTF_8)
+    }
+
+    fun verifyRoundTripWithTamperCheck(probeText: String = "cairn_keystore_probe"): Pair<Boolean, String> {
+        return try {
+            val sealed = encrypt(probeText)
+            if (!sealed.startsWith(AesGcmJournalEnvelope.PREFIX_V1)) {
+                return false to "keystore_unavailable_passthrough"
+            }
+            val unsealed = decrypt(sealed)
+            if (unsealed != probeText) {
+                return false to "roundtrip_mismatch"
+            }
+            // Flip one byte in the ciphertext/tag tail and ensure GCM rejects tampering
+            val raw = Base64.getDecoder().decode(sealed.removePrefix(AesGcmJournalEnvelope.PREFIX_V1))
+            if (raw.size < 20) return false to "payload_too_short"
+            raw[raw.lastIndex] = (raw[raw.lastIndex].toInt() xor 0xFF).toByte()
+            val tampered = AesGcmJournalEnvelope.PREFIX_V1 + Base64.getEncoder().encodeToString(raw)
+            val tamperRejected = runCatching { decrypt(tampered) }.isFailure
+            if (!tamperRejected) {
+                false to "tamper_not_rejected"
+            } else {
+                true to "aes256_gcm_verified_tamper_rejected"
+            }
+        } catch (inv: KeyPermanentlyInvalidatedException) {
+            false to "key_permanently_invalidated"
+        } catch (t: Throwable) {
+            false to "error:${t.javaClass.simpleName}"
+        }
     }
 
     companion object {
