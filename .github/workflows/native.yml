@@ -222,7 +222,7 @@ jobs:
 
       - name: Run Android Lint
         id: android_lint
-        if: ${{ inputs.skip_tests != true }}
+        if: ${{ !cancelled() && inputs.skip_tests != true }}
         shell: bash
         run: |
           set +e
@@ -240,8 +240,48 @@ jobs:
             exit "$GRADLE_RC"
           fi
 
+      - name: Generate and verify Cairn QA report
+        id: cairn_qa_verify
+        if: ${{ !cancelled() && inputs.skip_tests != true && (steps.unit_tests.outcome == 'success' || steps.unit_tests.outcome == 'failure') }}
+        shell: bash
+        run: |
+          set +e
+          python3 scripts/generate_qa_report.py \
+            --junit-dir app/build/test-results/testDebugUnitTest \
+            --lint-xml app/build/reports/lint-results-debug.xml \
+            --jacoco-xml app/build/reports/jacoco/jacocoTestDebugUnitTestReport/jacocoTestDebugUnitTestReport.xml \
+            --test-src-dir app/src/test/java \
+            --android-test-dir app/src/androidTest/java \
+            --catalogue-json ../docs/quality/cairn_qa_test_catalogue.json \
+            --output-dir app/build/reports/cairn-qa \
+            --variant debug \
+            --min-tests 950 \
+            --git-sha "${GITHUB_SHA:-}" \
+            --git-branch "${GITHUB_REF_NAME:-}" \
+            --ci-run-id "${GITHUB_RUN_ID:-}"
+          QA_RC=$?
+          set -e
+          if [ -f app/build/reports/cairn-qa/summary.md ]; then
+            cat app/build/reports/cairn-qa/summary.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "$QA_RC"
+
+      - name: Upload Cairn QA, Coverage & Test Reports
+        if: ${{ !cancelled() && inputs.skip_tests != true }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: Cairn-QA-Reports-debug
+          path: |
+            native/app/build/reports/cairn-qa/
+            native/app/build/reports/jacoco/
+            native/app/build/test-results/testDebugUnitTest/
+            native/app/build/reports/lint-results-debug.*
+          if-no-files-found: ignore
+          retention-days: 30
+
       - name: Build Debug APK
         id: build_debug
+        if: ${{ inputs.skip_tests == true || (steps.unit_tests.outcome == 'success' && steps.android_lint.outcome == 'success' && steps.cairn_qa_verify.outcome == 'success') }}
         shell: bash
         run: |
           set +e
@@ -260,6 +300,7 @@ jobs:
 
       - name: Verify and package Debug APK
         id: package_apk
+        if: ${{ steps.build_debug.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -326,6 +367,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload Debug APK and SHA-256 artifact
+        if: ${{ steps.package_apk.outcome == 'success' }}
         uses: actions/upload-artifact@v6
         with:
           name: ${{ steps.package_apk.outputs.apk_name }}
@@ -335,48 +377,9 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Generate and verify Cairn QA report
-        id: cairn_qa_verify
-        if: ${{ always() && inputs.skip_tests != true && (steps.unit_tests.outcome == 'success' || steps.unit_tests.outcome == 'failure') }}
-        shell: bash
-        run: |
-          set +e
-          python3 scripts/generate_qa_report.py \
-            --junit-dir app/build/test-results/testDebugUnitTest \
-            --lint-xml app/build/reports/lint-results-debug.xml \
-            --jacoco-xml app/build/reports/jacoco/jacocoTestDebugUnitTestReport/jacocoTestDebugUnitTestReport.xml \
-            --test-src-dir app/src/test/java \
-            --android-test-dir app/src/androidTest/java \
-            --catalogue-json ../docs/quality/cairn_qa_test_catalogue.json \
-            --output-dir app/build/reports/cairn-qa \
-            --variant debug \
-            --min-tests 950 \
-            --git-sha "${GITHUB_SHA:-}" \
-            --git-branch "${GITHUB_REF_NAME:-}" \
-            --ci-run-id "${GITHUB_RUN_ID:-}"
-          QA_RC=$?
-          set -e
-          if [ -f app/build/reports/cairn-qa/summary.md ]; then
-            cat app/build/reports/cairn-qa/summary.md >> "$GITHUB_STEP_SUMMARY"
-          fi
-          exit "$QA_RC"
-
-      - name: Upload Cairn QA, Coverage & Test Reports
-        if: ${{ always() && inputs.skip_tests != true }}
-        uses: actions/upload-artifact@v6
-        with:
-          name: Cairn-QA-Reports-debug
-          path: |
-            native/app/build/reports/cairn-qa/
-            native/app/build/reports/jacoco/
-            native/app/build/test-results/testDebugUnitTest/
-            native/app/build/reports/lint-results-debug.*
-          if-no-files-found: ignore
-          retention-days: 30
-
       - name: Build signed Release APK (if keystore secret is configured)
         id: release_apk
-        if: ${{ inputs.skip_tests != true }}
+        if: ${{ inputs.skip_tests != true && steps.unit_tests.outcome == 'success' && steps.android_lint.outcome == 'success' && steps.cairn_qa_verify.outcome == 'success' && steps.package_apk.outcome == 'success' }}
         env:
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
           RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}

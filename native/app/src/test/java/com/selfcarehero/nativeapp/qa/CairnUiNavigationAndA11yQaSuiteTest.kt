@@ -230,11 +230,11 @@ class CairnUiNavigationAndA11yQaSuiteTest {
             valuesWhy = "Clarity",
             directionStatement = "Protect 25m daily focus",
             boundaryNote = "Mute phone during block",
-            initialPractice = BecomingPractice(id = "prac_focus_1", title = "25m Focus", estimatedMinutes = 25),
+            initialPractice = BecomingPractice(id = "prac_focus_1", title = "25m Focus", durationMinutes = 25),
             todayStr = "2026-12-18",
             nowMs = 1_797_588_000_000L
         )
-        val pathwayId = baseState.becomingPathways.orEmpty().last().id
+        val pathwayId = baseState.becomingPathways.orEmpty().first { it.domainKey == "focus" }.id
         val first = BecomingEngine.applyPracticeAction(
             state = baseState,
             pathwayId = pathwayId,

@@ -1,6 +1,10 @@
 package com.selfcarehero.nativeapp
 
 import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.isHeading
@@ -54,9 +58,10 @@ class CairnPinAndHomeInstrumentationTest {
     @Test
     fun emptyStateAndSearchFieldMeetAccessibilityAndInteractionContractsInDarkMode() {
         var clicked = false
-        var query = ""
+        var latestQuery = ""
 
         composeRule.setContent {
+            var query by remember { mutableStateOf("") }
             SelfCareHeroNativeTheme(isDarkMode = true) {
                 androidx.compose.foundation.layout.Column {
                     CairnEmptyState(
@@ -70,7 +75,10 @@ class CairnPinAndHomeInstrumentationTest {
                     )
                     CairnSearchField(
                         query = query,
-                        onQueryChange = { query = it },
+                        onQueryChange = {
+                            query = it
+                            latestQuery = it
+                        },
                         placeholder = "Filter notes"
                     )
                 }
@@ -82,7 +90,8 @@ class CairnPinAndHomeInstrumentationTest {
         assertTrue(clicked)
 
         composeRule.onNodeWithText("Filter notes").performTextInput("horizon")
-        assertEquals("horizon", query)
+        composeRule.waitForIdle()
+        assertEquals("horizon", latestQuery)
         composeRule.onNodeWithContentDescription("Clear search").assertIsDisplayed()
     }
 }

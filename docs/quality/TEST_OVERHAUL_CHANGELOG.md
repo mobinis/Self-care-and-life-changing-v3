@@ -55,3 +55,25 @@ Summary of every repair, architectural upgrade, newly added test suite, and CI/s
 - **`native/scripts/generate_qa_report.py` (Schema v2 Upgrade):** Added JaCoCo package coverage breakdown (`--jacoco-xml`), strict Kotlin `@Test` source-discovery reconciliation (`--test-src-dir`, supporting backticked method names), `androidTest` inventory (`--android-test-dir`), `--ts-summary-json`, Git provenance metadata, and fail-closed exit if *any* discovered or catalogued test did not execute or was skipped.
 - **`.github/workflows/repo-checks.yml`:** Preserved `verify-agent-skills` job name required by branch protection rules; added `verify-static-and-ts` running Node 20 `npm run lint`, `npm test`, `npm run build`, `check_kotlin_syntax.py`, and `check_static_quality.py` on every push/PR.
 - **`.github/workflows/native.yml`:** Added nightly `schedule` (`0 3 * * *`), expanded trigger paths to cover `docs/quality/cairn_qa_test_catalogue.json` and `.github/**`, integrated `check_static_quality.py`, `:app:jacocoTestDebugUnitTestReport`, `--min-tests 950` + JaCoCo/source reconciliation flags, and unconditional QA/Coverage/Lint artifact upload when tests run; preserved `skip_tests` gate and `upload_to_gofile: default false`.
+
+---
+
+## 5. Commit `f47b5b3` Unit Test Compilation Recovery & CI Ordering Fix
+
+- **Aligned `GrowthLabAll14HubsAndLearningTest.kt` with current production Kotlin declarations:**
+  - Replaced removed `CalisthenicsEngine` with `WorkoutScienceEngine` (`evaluateWeeklyMuscleBalance`, `getRpeAutoregulationGuidance`, `WorkoutSessionRecord`, `WorkoutExerciseLog`, `WorkoutSet`).
+  - Replaced stale `AppState.domains`, `RewardActionKind.HABIT_TOGGLE`, and `state.xp` with `state.connectedDomains`, `RewardActionKind.HABIT_CHECK`, and `XpAndStreakEngine.computeProgression(ev).totalXp`.
+  - Replaced `FeynmanEngine.PROMPT_MODES` with `FeynmanEngine.FEYNMAN_PROMPT_MODES`, and `CourseAndLearningProgressionEngine.toggleCourseLesson` with `CourseAndLearningProgressionEngine.applyCourseLessonToggleCascade`.
+  - Replaced legacy `BecomingEngine.applyPracticeAction(store=..., actionTitle=..., dateStr=...)` with `BecomingEngine.createPathway(..., initialPractice = BecomingPractice(..., durationMinutes = 10))` + `BecomingEngine.applyPracticeAction(...)` verifying XP awards and `dedupeSameDayPractice = true`.
+  - Replaced removed `state.protectedRestDays` / `XpAndStreakEngine.calculateStreak` with `XpAndStreakEngine.useRestDayToken(...)` and `TimeBlockingAlmanacEngine.buildYearHeatmap(...)` with `TimeBlockTask` + `UnplannedTimeLog` (`outcome = "recovery"`).
+- **Fixed `SanctuaryViewModelCoreAndPersistenceTest.kt`:**
+  - Replaced stale `domains` and `xp` accesses on `AppState` with `connectedDomains` and `XpAndStreakEngine.computeProgression(state.ev).totalXp`.
+- **Fixed `qa/CairnUiNavigationAndA11yQaSuiteTest.kt`:**
+  - Corrected `BecomingPractice(..., estimatedMinutes = 25)` to `durationMinutes = 25` and selected the newly prepended pathway via `first { it.domainKey == "focus" }.id`.
+- **Replaced `testutil/LocalLoopbackHttpServer.kt`:**
+  - Removed desktop-JDK `com.sun.net.httpserver.*` imports unavailable in Android unit-test compilation and implemented a deterministic HTTP/1.1 loopback server on `java.net.ServerSocket(0, 50, 127.0.0.1)` with `Connection: close`, chunked/Content-Length body parsing, case-preserving header capture, and clean shutdown.
+- **Fixed Compose state handling in `androidTest/.../CairnPinAndHomeInstrumentationTest.kt`:**
+  - Replaced non-reactive `var query = ""` inside `setContent` with `var query by remember { mutableStateOf("") }` + `composeRule.waitForIdle()`.
+- **Updated `.github/workflows/native.yml`:**
+  - Ensured `android_lint` executes independently (`if: ${{ !cancelled() && inputs.skip_tests != true }}`), moved `cairn_qa_verify` and `Upload Cairn QA, Coverage & Test Reports` BEFORE APK packaging, and gated Debug/Release APK packaging on `unit_tests`, `android_lint`, and `cairn_qa_verify` unless `skip_tests == true`.
+

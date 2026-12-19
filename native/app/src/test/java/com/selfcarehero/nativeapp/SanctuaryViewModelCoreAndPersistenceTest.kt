@@ -3,6 +3,7 @@ package com.selfcarehero.nativeapp
 import android.app.Application
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
+import com.selfcarehero.nativeapp.domain.XpAndStreakEngine
 import com.selfcarehero.nativeapp.testutil.AsyncTestAwait
 import com.selfcarehero.nativeapp.testutil.CairnTestFixtures
 import com.selfcarehero.nativeapp.testutil.MainDispatcherRule
@@ -54,7 +55,7 @@ class SanctuaryViewModelCoreAndPersistenceTest {
         awaitLoaded(vm)
 
         assertFalse(vm.isStateLoading.value)
-        assertTrue(vm.appState.value.domains.orEmpty().isNotEmpty())
+        assertTrue(vm.appState.value.connectedDomains.orEmpty().isNotEmpty())
         assertEquals(GrowthHub.DOMAINS, vm.selectedGrowthHub.value)
 
         vm.selectGrowthHub(GrowthHub.VIRTUES)
@@ -71,7 +72,7 @@ class SanctuaryViewModelCoreAndPersistenceTest {
         val vm = SanctuaryViewModel(app, SavedStateHandle())
         awaitLoaded(vm)
 
-        val initialXp = vm.appState.value.xp
+        val initialXp = XpAndStreakEngine.computeProgression(vm.appState.value.ev).totalXp
         val targetHabit = vm.appState.value.nodes.first { it.p != "0" && !it.id.isBlank() }
 
         vm.submitQuickAdd(
@@ -132,7 +133,7 @@ class SanctuaryViewModelCoreAndPersistenceTest {
                 s.learnedItems.orEmpty().any { it.title == "Memory Consolidation Notes" } &&
                 s.jr.any { it.t.contains("Calm steady reflection") } &&
                 s.rm.any { it.n == "Evening Hydrate Check" } &&
-                s.xp > initialXp
+                XpAndStreakEngine.computeProgression(s.ev).totalXp > initialXp
         }
 
         // Wait briefly for IO persistence into Room state_vault before instantiating fresh VM
@@ -144,7 +145,7 @@ class SanctuaryViewModelCoreAndPersistenceTest {
                 persisted.learnedItems.orEmpty().any { it.title == "Memory Consolidation Notes" } &&
                 persisted.jr.any { it.t.contains("Calm steady reflection") } &&
                 persisted.rm.any { it.n == "Evening Hydrate Check" } &&
-                persisted.xp > initialXp
+                XpAndStreakEngine.computeProgression(persisted.ev).totalXp > initialXp
         }
 
         val restartedVm = SanctuaryViewModel(app, SavedStateHandle())
@@ -156,7 +157,7 @@ class SanctuaryViewModelCoreAndPersistenceTest {
         assertTrue(restored.learnedItems.orEmpty().any { it.title == "Memory Consolidation Notes" })
         assertTrue(restored.jr.any { it.t.contains("Calm steady reflection") })
         assertTrue(restored.rm.any { it.n == "Evening Hydrate Check" })
-        assertTrue(restored.xp > initialXp)
+        assertTrue(XpAndStreakEngine.computeProgression(restored.ev).totalXp > initialXp)
     }
 
     @Test

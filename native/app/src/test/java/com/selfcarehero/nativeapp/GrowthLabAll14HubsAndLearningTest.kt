@@ -1,10 +1,11 @@
 package com.selfcarehero.nativeapp
 
 import com.selfcarehero.nativeapp.domain.BecomingEngine
-import com.selfcarehero.nativeapp.domain.CalisthenicsEngine
+import com.selfcarehero.nativeapp.domain.BecomingPractice
 import com.selfcarehero.nativeapp.domain.CompoundingMetric
 import com.selfcarehero.nativeapp.domain.CourseAndLearningProgressionEngine
 import com.selfcarehero.nativeapp.domain.CumulativeHistoryPoint
+import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.ExplorationItem
 import com.selfcarehero.nativeapp.domain.FeynmanEngine
 import com.selfcarehero.nativeapp.domain.FeynmanReviewChoice
@@ -17,12 +18,24 @@ import com.selfcarehero.nativeapp.domain.LifePriority
 import com.selfcarehero.nativeapp.domain.LifeRealm
 import com.selfcarehero.nativeapp.domain.LifeSystemEngine
 import com.selfcarehero.nativeapp.domain.LifeTrackerType
+import com.selfcarehero.nativeapp.domain.MajorMuscleGroup
 import com.selfcarehero.nativeapp.domain.MindMapEngine
+import com.selfcarehero.nativeapp.domain.QuickAddTaskParams
+import com.selfcarehero.nativeapp.domain.RelationshipEngine
 import com.selfcarehero.nativeapp.domain.RewardActionKind
+import com.selfcarehero.nativeapp.domain.RpeIntensityZone
 import com.selfcarehero.nativeapp.domain.SM2ReviewInput
 import com.selfcarehero.nativeapp.domain.SharedTag
 import com.selfcarehero.nativeapp.domain.SpacedRepetitionEngine
+import com.selfcarehero.nativeapp.domain.TimeBlockTask
+import com.selfcarehero.nativeapp.domain.TimeBlockingAlmanacEngine
+import com.selfcarehero.nativeapp.domain.UnplannedTimeLog
 import com.selfcarehero.nativeapp.domain.VirtueEngine
+import com.selfcarehero.nativeapp.domain.WorkoutExerciseLog
+import com.selfcarehero.nativeapp.domain.WorkoutScienceEngine
+import com.selfcarehero.nativeapp.domain.WorkoutSessionRecord
+import com.selfcarehero.nativeapp.domain.WorkoutSet
+import com.selfcarehero.nativeapp.domain.XpAndStreakEngine
 import com.selfcarehero.nativeapp.testutil.CairnTestFixtures
 import com.selfcarehero.nativeapp.ui.GrowthHub
 import org.junit.Assert.assertEquals
@@ -31,6 +44,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.ZoneOffset
 
 class GrowthLabAll14HubsAndLearningTest {
 
@@ -63,7 +77,7 @@ class GrowthLabAll14HubsAndLearningTest {
         val today = CairnTestFixtures.FIXED_TODAY
 
         // 1. DOMAINS
-        val domains = state.domains.orEmpty()
+        val domains = state.connectedDomains.orEmpty()
         val cycles = state.transformationCycles.orEmpty()
         val goals = state.connectedGoals.orEmpty()
         val scienceSummary = GrowthScienceEngine.computeTransformationScience(domains, cycles, goals)
@@ -73,14 +87,61 @@ class GrowthLabAll14HubsAndLearningTest {
         // 2. ROADMAP
         assertTrue(goals.isNotEmpty() || state.nodes.isNotEmpty())
 
-        // 3. BODY (Calisthenics)
-        val bodyTracks = CalisthenicsEngine.SKILLS
-        assertTrue(bodyTracks.isNotEmpty())
+        // 3. BODY (Calisthenics & WorkoutScienceEngine)
+        assertTrue(state.exerciseLibrary.isNotEmpty() || state.workoutTemplates.isNotEmpty())
+        val workoutReport = WorkoutScienceEngine.evaluateWeeklyMuscleBalance(
+            sessions = listOf(
+                WorkoutSessionRecord(
+                    id = "ws_1",
+                    date = DateTimeUtils.addDays(today, -2),
+                    timestamp = CairnTestFixtures.FIXED_EPOCH_MS - 172_800_000L,
+                    routineName = "Upper Balance",
+                    durationMinutes = 35,
+                    exercises = listOf(
+                        WorkoutExerciseLog(
+                            exerciseId = "ex_push",
+                            exerciseName = "Push-ups",
+                            pattern = "push",
+                            sets = listOf(
+                                WorkoutSet(setNumber = 1, reps = 12, isCompleted = true),
+                                WorkoutSet(setNumber = 2, reps = 12, isCompleted = true)
+                            )
+                        )
+                    )
+                ),
+                WorkoutSessionRecord(
+                    id = "ws_2",
+                    date = today,
+                    timestamp = CairnTestFixtures.FIXED_EPOCH_MS,
+                    routineName = "Pull Focus",
+                    durationMinutes = 30,
+                    exercises = listOf(
+                        WorkoutExerciseLog(
+                            exerciseId = "ex_pull",
+                            exerciseName = "Inverted Row",
+                            pattern = "pull",
+                            sets = listOf(
+                                WorkoutSet(setNumber = 1, reps = 10, isCompleted = true),
+                                WorkoutSet(setNumber = 2, reps = 10, isCompleted = true)
+                            )
+                        )
+                    )
+                )
+            ),
+            nowMs = CairnTestFixtures.FIXED_EPOCH_MS,
+            zoneId = ZoneOffset.UTC
+        )
+        assertTrue(workoutReport.meetsWhoStrengthGuideline)
+        assertEquals(2, workoutReport.pushSets)
+        assertEquals(2, workoutReport.pullSets)
+        assertTrue(workoutReport.groups.any { it.group == MajorMuscleGroup.CHEST && it.weeklySets >= 2 })
+        assertEquals(RpeIntensityZone.PRODUCTIVE_RIR, WorkoutScienceEngine.getRpeAutoregulationGuidance(8.0).intensityZone)
 
         // 4. LAB (Progression Lab & Rewards)
+        val initialXp = XpAndStreakEngine.computeProgression(state.ev).totalXp
         val rewarded = GamificationAndRewardEngine.evaluateAndApplyReward(
             state = state,
-            kind = RewardActionKind.HABIT_TOGGLE,
+            kind = RewardActionKind.HABIT_CHECK,
             rawXp = 25,
             rawCoins = 5,
             eventNodeId = "b1",
@@ -88,7 +149,9 @@ class GrowthLabAll14HubsAndLearningTest {
             todayStr = today,
             nowMs = CairnTestFixtures.FIXED_EPOCH_MS
         )
-        assertTrue(rewarded.nextState.xp > state.xp)
+        assertTrue(rewarded.xpAwarded > 0)
+        assertTrue(rewarded.coinsAwarded > 0)
+        assertTrue(XpAndStreakEngine.computeProgression(rewarded.nextState.ev).totalXp > initialXp)
 
         // 5. EXPLORATION
         val exp = ExplorationItem(
@@ -108,6 +171,7 @@ class GrowthLabAll14HubsAndLearningTest {
     fun systemsSpacedRepetitionRecallLibraryAndVirtuesComputeAccurateProgression() {
         val state = CairnTestFixtures.freshState()
         val today = CairnTestFixtures.FIXED_TODAY
+        val initialXp = XpAndStreakEngine.computeProgression(state.ev).totalXp
 
         // SYSTEMS
         val sys = state.systems.orEmpty().firstOrNull()
@@ -133,7 +197,7 @@ class GrowthLabAll14HubsAndLearningTest {
         assertEquals(1, lapse.intervalDays)
 
         // RECALL (Feynman)
-        assertTrue(FeynmanEngine.PROMPT_MODES.isNotEmpty())
+        assertTrue(FeynmanEngine.FEYNMAN_PROMPT_MODES.isNotEmpty())
         assertEquals(4, FeynmanReviewChoice.entries.size)
 
         // LIBRARY
@@ -141,14 +205,16 @@ class GrowthLabAll14HubsAndLearningTest {
         assertTrue(starterCourses.isNotEmpty())
         val firstCourse = starterCourses.first()
         val incompleteLesson = firstCourse.modules.flatMap { it.lessons }.first { !it.completed }
-        val lessonOutcome = CourseAndLearningProgressionEngine.toggleCourseLesson(
+        val lessonOutcome = CourseAndLearningProgressionEngine.applyCourseLessonToggleCascade(
             state = state.copy(courses = starterCourses),
             courseId = firstCourse.id,
             lessonId = incompleteLesson.id,
             todayStr = today,
             nowMs = CairnTestFixtures.FIXED_EPOCH_MS
         )
-        assertTrue(lessonOutcome.nextState.xp >= state.xp)
+        assertTrue(lessonOutcome.xpDelta > 0)
+        assertTrue(XpAndStreakEngine.computeProgression(lessonOutcome.nextState.ev).totalXp > initialXp)
+        assertTrue(lessonOutcome.nextState.courses.orEmpty().first { it.id == firstCourse.id }.studyMinutesLogged > firstCourse.studyMinutesLogged)
 
         // VIRTUES
         val afterToggle = VirtueEngine.toggleVirtueInRecords(state.virtueRecords, today, "temperance", CairnTestFixtures.FIXED_EPOCH_MS)
@@ -181,14 +247,50 @@ class GrowthLabAll14HubsAndLearningTest {
         assertTrue(breadcrumb.contains("Systems Thinking"))
 
         // STUDIO (Becoming)
-        val nextBecoming = BecomingEngine.applyPracticeAction(
-            store = state.becoming ?: com.selfcarehero.nativeapp.domain.BecomingStore(),
-            pathwayId = "clarity",
-            actionTitle = "Morning quiet audit",
-            dateStr = today,
+        val withPathway = BecomingEngine.createPathway(
+            state = state,
+            domainKey = "clarity",
+            domainName = "Clarity & Presence",
+            icon = "sparkles",
+            meaningFocus = "habits",
+            valuesWhy = "Calm morning grounding",
+            directionStatement = "Practice brief daily stillness before screens",
+            boundaryNote = "No pressure on rest days",
+            initialPractice = BecomingPractice(
+                id = "bp_clarity_1",
+                title = "Morning quiet audit",
+                minimumAction = "Take 3 slow breaths at desk",
+                standardAction = "10m quiet desk audit",
+                durationMinutes = 10
+            ),
+            todayStr = today,
+            nowMs = CairnTestFixtures.FIXED_EPOCH_MS
+        )
+        val pathway = withPathway.becomingPathways.orEmpty().first { it.domainKey == "clarity" }
+        val firstOutcome = BecomingEngine.applyPracticeAction(
+            state = withPathway,
+            pathwayId = pathway.id,
+            practiceId = "bp_clarity_1",
+            actionType = "done",
+            todayStr = today,
+            nowMs = CairnTestFixtures.FIXED_EPOCH_MS + 1_000L,
             dedupeSameDayPractice = true
         )
-        assertTrue(nextBecoming.totalPracticeCount >= 1)
+        assertNotNull(firstOutcome)
+        assertTrue(firstOutcome!!.xpAwarded > 0)
+        assertEquals(1, firstOutcome.nextState.becomingLogs.orEmpty().count { it.pathwayId == pathway.id })
+        val dedupedOutcome = BecomingEngine.applyPracticeAction(
+            state = firstOutcome.nextState,
+            pathwayId = pathway.id,
+            practiceId = "bp_clarity_1",
+            actionType = "done",
+            todayStr = today,
+            nowMs = CairnTestFixtures.FIXED_EPOCH_MS + 2_000L,
+            dedupeSameDayPractice = true
+        )
+        assertNotNull(dedupedOutcome)
+        assertEquals(0, dedupedOutcome!!.xpAwarded)
+        assertEquals(firstOutcome.nextState.becomingLogs.orEmpty().size, dedupedOutcome.nextState.becomingLogs.orEmpty().size)
 
         // COMPOUNDING: 0-target guard & multi-point analytics
         val emptyMetric = CompoundingMetric(id = "cm_0", goalId = "Focus", unit = "min", baselineValue = 0.0, targetValue = 0.0, currentValue = 0.0)
@@ -239,35 +341,55 @@ class GrowthLabAll14HubsAndLearningTest {
     @Test
     fun xpAndStreakEnginePreservesProtectedRestDayContinuityAcrossSkippedDay() {
         val state = CairnTestFixtures.freshState()
-        val habit = state.nodes.first { it.p != "0" }
-        val twoDaysAgo = com.selfcarehero.nativeapp.domain.DateTimeUtils.addDays(CairnTestFixtures.FIXED_TODAY, -2)
-        val yesterday = com.selfcarehero.nativeapp.domain.DateTimeUtils.addDays(CairnTestFixtures.FIXED_TODAY, -1)
+        val twoDaysAgo = DateTimeUtils.addDays(CairnTestFixtures.FIXED_TODAY, -2)
+        val yesterday = DateTimeUtils.addDays(CairnTestFixtures.FIXED_TODAY, -1)
 
-        val withHistory = state.copy(
-            ev = state.ev + com.selfcarehero.nativeapp.domain.EventRecord(
-                t = CairnTestFixtures.FIXED_EPOCH_MS - 172_800_000L,
-                d = twoDaysAgo,
-                n = habit.id,
-                c = 1,
-                x = 15
+        val baseWithTokens = state.copy(restDayTokens = 2, usedRestDays = emptyList())
+        val afterRest = XpAndStreakEngine.useRestDayToken(baseWithTokens, yesterday)
+        assertNotNull(afterRest)
+        assertEquals(1, afterRest!!.restDayTokens)
+        assertTrue(afterRest.usedRestDays.contains(yesterday))
+        assertTrue(afterRest.dailyThreeStreak.cur >= baseWithTokens.dailyThreeStreak.cur + 1)
+
+        // Re-using a token for the same date is a safe no-op without burning a second token
+        val idempotentRest = XpAndStreakEngine.useRestDayToken(afterRest, yesterday)
+        assertEquals(1, idempotentRest?.restDayTokens)
+
+        val heatmap = TimeBlockingAlmanacEngine.buildYearHeatmap(
+            tasks = listOf(
+                TimeBlockTask(
+                    id = "tb_two_days_ago",
+                    title = "Deep Focus Session",
+                    category = "deep-work",
+                    estimatedDurationMinutes = 30,
+                    actualDurationMinutes = 30,
+                    scheduledTime = "09:00",
+                    date = twoDaysAgo,
+                    inTimeline = true,
+                    completed = true,
+                    status = "completed"
+                )
             ),
-            protectedRestDays = state.protectedRestDays.orEmpty() + yesterday
+            todayStr = CairnTestFixtures.FIXED_TODAY,
+            unplannedLogs = listOf(
+                UnplannedTimeLog(
+                    id = "upl_rest_yesterday",
+                    date = yesterday,
+                    durationMinutes = 0,
+                    title = "Protected Rest Day",
+                    outcome = "recovery"
+                )
+            ),
+            numWeeks = 12
         )
-
-        val streak = com.selfcarehero.nativeapp.domain.XpAndStreakEngine.calculateStreak(
-            events = withHistory.ev,
-            nodeId = habit.id,
-            goal = habit.g,
-            protectedRestDays = withHistory.protectedRestDays.orEmpty(),
-            clock = CairnTestFixtures.utcClock
-        )
-        assertTrue(streak >= 1)
+        assertEquals(1, heatmap.protectedRestDays)
+        assertTrue(heatmap.currentContinuityStreak >= 2)
     }
 
     @Test
     fun relationshipEngineCreatesQuickAddTaskWithOptionalLinkedTimeBlock() {
-        val (task, block) = com.selfcarehero.nativeapp.domain.RelationshipEngine.createQuickAddTask(
-            com.selfcarehero.nativeapp.domain.QuickAddTaskParams(
+        val (task, block) = RelationshipEngine.createQuickAddTask(
+            QuickAddTaskParams(
                 title = "Draft Weekly Synthesis",
                 pillar = "learn",
                 estimatedDurationMinutes = 40,
