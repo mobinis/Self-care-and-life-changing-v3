@@ -124,6 +124,25 @@ jobs:
       - name: Make Gradle wrapper executable
         run: chmod +x gradlew
 
+      - name: Preflight Kotlin syntax & orphan duplicate check
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/check_kotlin_syntax.py app/src
+          LEGACY_FOUND=0
+          for f in \
+            "app/src/main/java/com/selfcarehero/nativeapp/domain/CopilotRoutingAndBreathEngine.kt" \
+            "app/src/main/java/com/selfcarehero/nativeapp/ui/components/PluginDeclarativeRenderer.kt" \
+            "app/src/main/res/drawable/ic_stat_sanctuary.xml"; do
+            if [ -f "$f" ]; then
+              echo "::error file=native/${f}::Deleted legacy file still exists in repository; run: git rm native/${f}"
+              LEGACY_FOUND=1
+            fi
+          done
+          if [ "$LEGACY_FOUND" -ne 0 ]; then
+            exit 1
+          fi
+
       - name: Build Debug APK
         id: build_debug
         shell: bash

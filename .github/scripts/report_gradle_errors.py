@@ -83,7 +83,10 @@ def parse_log(text: str, workspace: str) -> tuple[list[str], list[BuildIssue]]:
     in_what_went_wrong = False
     what_went_wrong_lines: list[str] = []
 
-    for raw in lines:
+    idx = 0
+    while idx < len(lines):
+        raw = lines[idx]
+        idx += 1
         line = raw.rstrip("\r\n")
         stripped = line.strip()
 
@@ -96,12 +99,24 @@ def parse_log(text: str, workspace: str) -> tuple[list[str], list[BuildIssue]]:
 
         m_kt = KOTLIN_FILE_LINE_COL_RE.match(stripped)
         if m_kt:
-            add_issue(m_kt.group(1), int(m_kt.group(2)), int(m_kt.group(3)), m_kt.group(4))
+            msg = m_kt.group(4)
+            if msg.rstrip().endswith(":") and idx < len(lines):
+                cont = lines[idx].strip()
+                if cont and not cont.startswith(("e:", "w:", "> Task", "FAILURE:", "BUILD FAILED", "gradle/actions:")):
+                    msg = f"{msg.rstrip()} {cont}"
+                    idx += 1
+            add_issue(m_kt.group(1), int(m_kt.group(2)), int(m_kt.group(3)), msg)
             continue
 
         m_kt2 = KOTLIN_FILE_LINE_RE.match(stripped)
         if m_kt2:
-            add_issue(m_kt2.group(1), int(m_kt2.group(2)), None, m_kt2.group(3))
+            msg = m_kt2.group(3)
+            if msg.rstrip().endswith(":") and idx < len(lines):
+                cont = lines[idx].strip()
+                if cont and not cont.startswith(("e:", "w:", "> Task", "FAILURE:", "BUILD FAILED", "gradle/actions:")):
+                    msg = f"{msg.rstrip()} {cont}"
+                    idx += 1
+            add_issue(m_kt2.group(1), int(m_kt2.group(2)), None, msg)
             continue
 
         m_ksp = KSP_ERR_RE.match(stripped)

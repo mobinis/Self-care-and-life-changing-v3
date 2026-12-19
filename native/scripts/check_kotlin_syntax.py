@@ -222,6 +222,43 @@ def check_file(path: Path) -> list[str]:
     return errors
 
 
+PACKAGE_RE = re.compile(r"^package\s+([\w.]+)", re.M)
+TOP_LEVEL_DECL_RE = re.compile(
+    r"^(?:public\s+|internal\s+|data\s+|sealed\s+|enum\s+|abstract\s+|open\s+|annotation\s+|value\s+)*(class|interface|object)\s+([A-Za-z_]\w*)\b"
+)
+
+
+def extract_top_level_decls(path: Path) -> tuple[str, list[tuple[str, int]]]:
+    text = path.read_text(encoding="utf-8", errors="replace")
+    pkg_match = PACKAGE_RE.search(text)
+    pkg = pkg_match.group(1) if pkg_match else ""
+    decls: list[tuple[str, int]] = []
+    for ln, raw_line in enumerate(text.splitlines(), start=1):
+        match = TOP_LEVEL_DECL_RE.match(raw_line)
+        if match:
+            decls.append((match.group(2), ln))
+    return pkg, decls
+
+
+def find_duplicate_decls(kt_files: list[Path]) -> list[str]:
+    by_pkg_name: dict[tuple[str, str], list[tuple[Path, int]]] = {}
+    for kt in kt_files:
+        norm = kt.as_posix()
+        if "/src/test/" in norm or "/src/androidTest/" in norm:
+            continue
+        pkg, decls = extract_top_level_decls(kt)
+        for name, ln in decls:
+            by_pkg_name.setdefault((pkg, name), []).append((kt, ln))
+    errors: list[str] = []
+    for (pkg, name), locs in sorted(by_pkg_name.items()):
+        if len(locs) > 1:
+            joined = ", ".join(f"{p}:{ln}" for p, ln in locs)
+            errors.append(
+                f"duplicate top-level declaration '{pkg}.{name}' in: {joined}"
+            )
+    return errors
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Static Kotlin syntax-trap preflight")
     parser.add_argument(
@@ -245,17 +282,18 @@ def main() -> int:
     all_errors: list[str] = []
     for kt in kt_files:
         all_errors.extend(check_file(kt))
+    all_errors.extend(find_duplicate_decls(kt_files))
 
     if all_errors:
         for err in all_errors:
             print(f"ERROR: {err}", file=sys.stderr)
         print(
-            f"FAIL: {len(all_errors)} syntax trap(s) across {len(kt_files)} Kotlin file(s).",
+            f"FAIL: {len(all_errors)} syntax/duplicate trap(s) across {len(kt_files)} Kotlin file(s).",
             file=sys.stderr,
         )
         return 1
 
-    print(f"OK: 0 syntax traps across {len(kt_files)} Kotlin file(s).")
+    print(f"OK: 0 syntax/duplicate traps across {len(kt_files)} Kotlin file(s).")
     return 0
 
 
