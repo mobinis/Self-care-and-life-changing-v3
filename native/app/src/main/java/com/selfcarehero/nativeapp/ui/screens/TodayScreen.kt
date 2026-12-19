@@ -169,7 +169,7 @@ fun TodayScreen(
     val quickActionSlotContributions by viewModel.quickActionSlotContributions.collectAsState()
     val searchProviderCount by viewModel.searchProviderCount.collectAsState()
 
-    val today = remember { DateTimeUtils.todayStr() }
+    var today by remember { mutableStateOf(DateTimeUtils.todayStr()) }
     val persistedWeatherId = remember(appState.userSettings, today) {
         SanctuaryDepthEngine.readPersistedWeather(appState, today).id
     }
@@ -185,6 +185,10 @@ fun TodayScreen(
     LaunchedEffect(Unit) {
         while (true) {
             delay(30_000L)
+            val freshToday = DateTimeUtils.todayStr()
+            if (freshToday != today) {
+                today = freshToday
+            }
             nowMinutes = LocalTime.now().hour * 60 + LocalTime.now().minute
         }
     }

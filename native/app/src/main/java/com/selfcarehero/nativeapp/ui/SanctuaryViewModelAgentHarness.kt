@@ -30,6 +30,8 @@ import com.selfcarehero.nativeapp.plugins.PluginWorkspaceV2Runtime
 import com.selfcarehero.nativeapp.plugins.studio.StudioBlueprintEngine
 import com.selfcarehero.nativeapp.plugins.studio.StudioEditorState
 import com.selfcarehero.nativeapp.plugins.studio.StudioProject
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
@@ -143,13 +145,19 @@ fun SanctuaryViewModel.removeAgentRedactionTerm(term: String) {
 }
 
 fun SanctuaryViewModel.cancelActiveAgentRun() {
+    activeAgentRunId.incrementAndGet()
     activeAgentCancelFlag.set(true)
+    activeAgentJob?.cancel()
+    activeAgentJob = null
     _agentBusy.value = false
     showToast("Stopping active agent turn...")
 }
 
 fun SanctuaryViewModel.clearAgentThread() {
+    activeAgentRunId.incrementAndGet()
     activeAgentCancelFlag.set(true)
+    activeAgentJob?.cancel()
+    activeAgentJob = null
     _agentBusy.value = false
     _agentErrorBanner.value = null
     updateAgentVault {
@@ -190,8 +198,9 @@ fun SanctuaryViewModel.sendAgentPrompt(
     val clean = prompt.trim()
     if (clean.isBlank() || _agentBusy.value) return
 
-    activeAgentCancelFlag.set(false)
-    val runCancelFlag = activeAgentCancelFlag
+    val runId = activeAgentRunId.incrementAndGet()
+    val runCancelFlag = AtomicBoolean(false)
+    activeAgentCancelFlag = runCancelFlag
     val now = System.currentTimeMillis()
     val vaultSnapshot = _agentVault.value
     val bundle = AiContextGraphBuilder.buildContextBundle(
@@ -216,9 +225,10 @@ fun SanctuaryViewModel.sendAgentPrompt(
         current.copy(messages = (current.messages + userMessage).takeLast(40))
     }
 
-    viewModelScope.launch(pluginIoDispatcher) {
+    activeAgentJob = viewModelScope.launch(pluginIoDispatcher) {
         try {
             val baseState = repository.getCurrentAppStateSync()
+            if (runCancelFlag.get() || activeAgentRunId.get() != runId) return@launch
             val refreshedBundle = AiContextGraphBuilder.buildContextBundle(
                 state = baseState,
                 routeId = routeId,
@@ -251,6 +261,8 @@ fun SanctuaryViewModel.sendAgentPrompt(
                 openCodePassword = currentVault.openCodePassword
             )
 
+            if (runCancelFlag.get() || activeAgentRunId.get() != runId) return@launch
+
             val updated = outcome.updatedState
             if (updated != null) {
                 val remindersChanged = updated.rm != baseState.rm ||
@@ -270,8 +282,13 @@ fun SanctuaryViewModel.sendAgentPrompt(
             outcome.hostEffects.forEach { effect ->
                 _agentHostEffects.tryEmit(effect)
             }
+        } catch (ce: CancellationException) {
+            throw ce
         } finally {
-            _agentBusy.value = false
+            if (activeAgentRunId.get() == runId) {
+                _agentBusy.value = false
+                activeAgentJob = null
+            }
         }
     }
 }
@@ -553,20 +570,46 @@ fun SanctuaryViewModel.startOpenRouterOAuth(context: Context): String {
 fun SanctuaryViewModel.handleOpenRouterOAuthCallback(code: String) {
     val cleanCode = code.trim()
     if (cleanCode.isBlank()) return
-    val verifier = _agentVault.value.pendingOAuthVerifier.orEmpty().trim()
-    if (verifier.length < 16) {
-        _agentErrorBanner.value = "OAuth session expired or missing verifier — tap Sign in with OpenRouter again."
-        showToast("Restart OpenRouter sign-in")
-        return
-    }
+    val runId = activeAgentRunId.incrementAndGet()
+    val runCancelFlag = AtomicBoolean(false)
+    activeAgentCancelFlag = runCancelFlag
     _agentBusy.value = true
     _agentErrorBanner.value = null
-    viewModelScope.launch(pluginIoDispatcher) {
+    activeAgentJob = viewModelScope.launch(pluginIoDispatcher) {
         try {
+            // On cold start from a browser OAuth redirect, hydrate the encrypted agent vault before checking PKCE verifier.
+            var verifier = _agentVault.value.pendingOAuthVerifier.orEmpty().trim()
+            if (verifier.length < 16) {
+                companionStoreMutex.withLock {
+                    verifier = _agentVault.value.pendingOAuthVerifier.orEmpty().trim()
+                    if (verifier.length < 16) {
+                        val encAgentVault = runCatching {
+                            repository.loadEncryptedCompanionStore("cairn_ai_agent_vault_json")
+                        }.getOrNull()
+                        if (!encAgentVault.isNullOrBlank()) {
+                            runCatching {
+                                CloudAiHubEngine.hubJson.decodeFromString(AiAgentVaultStore.serializer(), encAgentVault)
+                            }.onSuccess { loadedVault ->
+                                if (agentVaultWriteSeq.get() == 0L) {
+                                    _agentVault.value = loadedVault
+                                }
+                                verifier = loadedVault.pendingOAuthVerifier.orEmpty().trim()
+                            }
+                        }
+                    }
+                }
+            }
+            if (verifier.length < 16) {
+                _agentErrorBanner.value = "OAuth session expired or missing verifier — tap Sign in with OpenRouter again."
+                showToast("Restart OpenRouter sign-in")
+                return@launch
+            }
             val res = OpenRouterOAuthHelper.exchangeCodeForApiKey(
                 authCode = cleanCode,
-                codeVerifier = verifier
+                codeVerifier = verifier,
+                cancelFlag = runCancelFlag
             )
+            if (runCancelFlag.get() || activeAgentRunId.get() != runId) return@launch
             res.onSuccess { exchanged ->
                 updateAgentVault { current ->
                     val nextModel = if (current.activeProviderKind == DirectAiProviderKind.OPENROUTER &&
@@ -592,8 +635,13 @@ fun SanctuaryViewModel.handleOpenRouterOAuthCallback(code: String) {
                 _agentErrorBanner.value = safeMsg
                 showToast(safeMsg)
             }
+        } catch (ce: CancellationException) {
+            throw ce
         } finally {
-            _agentBusy.value = false
+            if (activeAgentRunId.get() == runId) {
+                _agentBusy.value = false
+                activeAgentJob = null
+            }
         }
     }
 }
@@ -689,8 +737,9 @@ fun SanctuaryViewModel.runAgentSquad(
     val clean = prompt.trim().ifBlank { "Build a realistic, low-friction plan for today." }
     if (_agentBusy.value) return
 
-    activeAgentCancelFlag.set(false)
-    val runCancelFlag = activeAgentCancelFlag
+    val runId = activeAgentRunId.incrementAndGet()
+    val runCancelFlag = AtomicBoolean(false)
+    activeAgentCancelFlag = runCancelFlag
     val now = System.currentTimeMillis()
     val vaultSnapshot = _agentVault.value
     val bundle = AiContextGraphBuilder.buildContextBundle(
@@ -718,9 +767,10 @@ fun SanctuaryViewModel.runAgentSquad(
         )
     }
 
-    viewModelScope.launch(pluginIoDispatcher) {
+    activeAgentJob = viewModelScope.launch(pluginIoDispatcher) {
         try {
             val baseState = repository.getCurrentAppStateSync()
+            if (runCancelFlag.get() || activeAgentRunId.get() != runId) return@launch
             val refreshedBundle = AiContextGraphBuilder.buildContextBundle(
                 state = baseState,
                 routeId = routeId,
@@ -752,6 +802,8 @@ fun SanctuaryViewModel.runAgentSquad(
                 openCodePassword = currentVault.openCodePassword
             )
 
+            if (runCancelFlag.get() || activeAgentRunId.get() != runId) return@launch
+
             val updated = outcome.updatedState
             if (updated != null) {
                 val remindersChanged = updated.rm != baseState.rm ||
@@ -772,8 +824,13 @@ fun SanctuaryViewModel.runAgentSquad(
                 _agentHostEffects.tryEmit(effect)
             }
             showToast("${squad.shortLabel} squad finished · ${outcome.newProposals.size} staged")
+        } catch (ce: CancellationException) {
+            throw ce
         } finally {
-            _agentBusy.value = false
+            if (activeAgentRunId.get() == runId) {
+                _agentBusy.value = false
+                activeAgentJob = null
+            }
         }
     }
 }

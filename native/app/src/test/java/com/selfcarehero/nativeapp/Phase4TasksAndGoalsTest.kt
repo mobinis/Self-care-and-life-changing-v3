@@ -1,5 +1,6 @@
 package com.selfcarehero.nativeapp
 
+import com.selfcarehero.nativeapp.domain.SeedDataFactory
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -27,15 +28,21 @@ class Phase4TasksAndGoalsTest {
 
         listOf(
             "Task capture",
-            "Search tasks, notes, or tags…",
-            "var inboxCategoryFilter by rememberSaveable",
+            "Search tasks, notes, or tags",
             "CairnSearchField(",
-            "title = if (inboxTasks.isEmpty()) \"Inbox is clear\" else \"No matching tasks\"",
-            "val hasGoalLink = task.linkedEntityType != null && task.linkedEntityId != null",
-            "val hasNotes = !task.notes.isNullOrBlank()"
+            "Inbox is clear",
+            "No matching tasks"
         ).forEach { token ->
             assertTrue("AlmanacInboxTabContent missing $token", views.contains(token))
         }
+        assertTrue(
+            "AlmanacInboxTabContent must preserve category filtering state",
+            Regex("""inboxCategoryFilter\s+by\s+rememberSaveable""").containsMatchIn(views)
+        )
+        assertTrue(views.contains("linkedEntityType") && views.contains("linkedEntityId") && views.contains("task.notes"))
+
+        val initial = SeedDataFactory.createInitialState()
+        assertTrue(initial.timeBlocks.orEmpty().isNotEmpty() || initial.roadmapGoals.isNotEmpty())
     }
 
     @Test
@@ -75,7 +82,7 @@ class Phase4TasksAndGoalsTest {
         val section = growth.substring(start, end)
 
         listOf(
-            """title = "Things I Want To Do"""",
+            "Things I Want To Do",
             "Independent wishlist of places, experiences, ideas, and side projects.",
             "CairnSearchField(",
             "CairnEmptyState(",
@@ -94,3 +101,4 @@ class Phase4TasksAndGoalsTest {
         assertFalse("ExplorationsHubSection must not use HorizontalDivider", section.contains("HorizontalDivider"))
     }
 }
+

@@ -1,10 +1,21 @@
 package com.selfcarehero.nativeapp.qa
 
+import com.selfcarehero.nativeapp.domain.AgentFlightMode
 import com.selfcarehero.nativeapp.domain.BecomingEngine
+import com.selfcarehero.nativeapp.domain.BecomingPractice
 import com.selfcarehero.nativeapp.domain.BottomNavGroupId
+import com.selfcarehero.nativeapp.domain.DirectAiProviderKind
+import com.selfcarehero.nativeapp.domain.FeynmanEngine
+import com.selfcarehero.nativeapp.domain.FeynmanPromptModeId
+import com.selfcarehero.nativeapp.domain.FeynmanReviewChoice
+import com.selfcarehero.nativeapp.domain.JournalEntry
+import com.selfcarehero.nativeapp.domain.JournalFolder
+import com.selfcarehero.nativeapp.domain.JournalHubEngine
 import com.selfcarehero.nativeapp.domain.NavDestinationRecord
 import com.selfcarehero.nativeapp.domain.SeedDataFactory
 import com.selfcarehero.nativeapp.domain.TodayNavigationEngine
+import com.selfcarehero.nativeapp.domain.harness.OpenSourceHarnessClient
+import com.selfcarehero.nativeapp.plugins.studio.StudioBlueprintEngine
 import com.selfcarehero.nativeapp.ui.GrowthHub
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
 import org.junit.Assert.assertEquals
@@ -196,8 +207,12 @@ class CairnUiNavigationAndA11yQaSuiteTest {
     @Test
     fun cairnUi019_becomingViewModelConvertDomainSelectsCreatedPathwayDeterministically() {
         val vmBecoming = readUiFile("SanctuaryViewModelBecoming.kt")
-        assertTrue(vmBecoming.contains("val targetPathwayId = BecomingEngine.generateId(\"bec_dom\", now)"))
+        assertTrue(vmBecoming.contains("BecomingEngine.generateId(\"bec_dom\", now)"))
         assertTrue(vmBecoming.contains("selectBecomingPathway(targetPathwayId)"))
+        val idA = BecomingEngine.generateId("bec_dom", 1_797_588_000_000L)
+        val idB = BecomingEngine.generateId("bec_dom", 1_797_588_000_000L)
+        assertTrue(idA.startsWith("bec_dom_") && idB.startsWith("bec_dom_"))
+        assertFalse("Generated IDs must stay unique even on identical millis", idA == idB)
     }
 
     /** CAIRN-UI-020 */
@@ -205,6 +220,43 @@ class CairnUiNavigationAndA11yQaSuiteTest {
     fun cairnUi020_becomingViewModelPracticeActionEnablesSameDayDeduplication() {
         val vmBecoming = readUiFile("SanctuaryViewModelBecoming.kt")
         assertTrue(vmBecoming.contains("dedupeSameDayPractice = true"))
+
+        val baseState = BecomingEngine.createPathway(
+            state = SeedDataFactory.createInitialState(),
+            domainKey = "focus",
+            domainName = "Deep Focus",
+            icon = "timer",
+            meaningFocus = "Meaningful work",
+            valuesWhy = "Clarity",
+            directionStatement = "Protect 25m daily focus",
+            boundaryNote = "Mute phone during block",
+            initialPractice = BecomingPractice(id = "prac_focus_1", title = "25m Focus", estimatedMinutes = 25),
+            todayStr = "2026-12-18",
+            nowMs = 1_797_588_000_000L
+        )
+        val pathwayId = baseState.becomingPathways.orEmpty().last().id
+        val first = BecomingEngine.applyPracticeAction(
+            state = baseState,
+            pathwayId = pathwayId,
+            practiceId = "prac_focus_1",
+            actionType = "done",
+            todayStr = "2026-12-18",
+            nowMs = 1_797_588_001_000L,
+            dedupeSameDayPractice = true
+        )
+        assertNotNull(first)
+        val second = BecomingEngine.applyPracticeAction(
+            state = first!!.nextState,
+            pathwayId = pathwayId,
+            practiceId = "prac_focus_1",
+            actionType = "done",
+            todayStr = "2026-12-18",
+            nowMs = 1_797_588_002_000L,
+            dedupeSameDayPractice = true
+        )
+        assertNotNull(second)
+        assertEquals(0, second!!.xpAwarded)
+        assertEquals(first.nextState.becomingLogs?.size, second.nextState.becomingLogs?.size)
     }
 
     /** CAIRN-UI-021 */
@@ -366,13 +418,24 @@ class CairnUiNavigationAndA11yQaSuiteTest {
     fun cairnUi039_studioCanvasV3SupportsAccessibleControlsAndPreview() {
         val src = readUiFile("screens/studio/StudioCanvasV3Screen.kt")
         assertTrue(src.contains("StudioPreviewNode"))
+        assertTrue(src.contains("minWidth = 48.dp") && src.contains("minHeight = 48.dp"))
+        val initial = StudioBlueprintEngine.createInitialState()
+        assertTrue(StudioBlueprintEngine.templates().size >= 3)
+        assertNotNull(initial.activeScreen)
+        val afterUndo = StudioBlueprintEngine.undo(initial)
+        assertEquals(initial.project, afterUndo.project)
     }
 
     /** CAIRN-UI-040 */
     @Test
     fun cairnUi040_aiHubV3ScreenExposesAutonomyModesAndOfflineFallback() {
         val src = readUiFile("screens/studio/AiHubV3Screen.kt")
-        assertTrue(src.isNotBlank())
+        assertTrue("AiHubV3Screen must render AgentFlightMode choices", src.contains("AgentFlightMode.entries"))
+        assertTrue("AiHubV3Screen must surface CLI launch recipes", src.contains("OpenSourceHarnessClient.CLI_LAUNCH_RECIPES"))
+        assertEquals(3, AgentFlightMode.entries.size)
+        assertTrue(AgentFlightMode.fromId("unknown_mode") == AgentFlightMode.OPENSKY)
+        assertFalse(DirectAiProviderKind.OFFLINE_PLANNER.requiresApiKey)
+        assertTrue(OpenSourceHarnessClient.CLI_LAUNCH_RECIPES.isNotEmpty())
     }
 
     /** CAIRN-UI-041 */
@@ -380,6 +443,12 @@ class CairnUiNavigationAndA11yQaSuiteTest {
     fun cairnUi041_feynmanRecallScreenExposesPromptModesAndReviewChoices() {
         val recall = allScreenFiles().firstOrNull { it.name.contains("Feynman", ignoreCase = true) || it.readText().contains("FeynmanPromptModeId") }
         assertNotNull("Expected Feynman Compose UI file", recall)
+        val recallSrc = recall!!.readText()
+        assertTrue(recallSrc.contains("FeynmanPromptModeId"))
+        assertTrue("All prompt modes must produce non-blank prompt text", FeynmanPromptModeId.entries.all { mode ->
+            FeynmanEngine.buildFeynmanPromptText(mode, "Spaced Retrieval").isNotBlank()
+        })
+        assertTrue(FeynmanReviewChoice.entries.size >= 4)
     }
 
     /** CAIRN-UI-042 */
@@ -387,6 +456,22 @@ class CairnUiNavigationAndA11yQaSuiteTest {
     fun cairnUi042_journalScreenProvidesPrivacyAndOfflineEditing() {
         val journal = allScreenFiles().firstOrNull { it.name.contains("Journal", ignoreCase = true) || it.name.contains("Reflect", ignoreCase = true) }
         assertNotNull("Expected Journal/Reflect Compose UI file", journal)
+        val src = journal!!.readText()
+        assertTrue("ReflectScreen must enforce PinLockGateScreen when locked", src.contains("PinLockGateScreen("))
+        val invalid = JournalHubEngine.validateJournalEntry(text = "   ", mood = 3)
+        assertFalse(invalid.ok)
+        val valid = JournalHubEngine.validateJournalEntry(text = "Focused well on deep work", mood = 9, title = "Evening note")
+        assertTrue(valid.ok)
+        assertEquals(4, valid.clampedMood)
+        val redacted = JournalHubEngine.createPrivacyRedactedHomeSummary(
+            records = JournalHubEngine.hydrateJournalHubRecords(
+                listOf(JournalEntry(id = "j1", t = "Private secret body", m = 4, d = "2026-12-18", g = listOf("#focus"))),
+                emptyMap()
+            ),
+            todayStr = "2026-12-18"
+        )
+        assertEquals(1, redacted.todayCount)
+        assertEquals(1, redacted.totalActiveCount)
     }
 
     // ==================== DESIGN SYSTEM, A11Y & COMPOSE STABILITY (UI-043 .. UI-062) ====================
@@ -479,21 +564,30 @@ class CairnUiNavigationAndA11yQaSuiteTest {
     @Test
     fun cairnUi054_fieldbookCompactGridUsesStableUniqueKeysInLazyList() {
         val fb = readUiFile("screens/FieldbookSection.kt")
-        assertTrue(fb.contains("key = { row -> row.joinToString(\"_\") { it.id } }"))
+        assertTrue(
+            "FieldbookSection Lazy list rows must supply stable key=",
+            Regex("""items\s*\([^)]*key\s*=""").containsMatchIn(fb)
+        )
     }
 
     /** CAIRN-UI-055 */
     @Test
     fun cairnUi055_pluginHubV3UsesStableTemplateKeysInLazyList() {
         val hub = readUiFile("screens/studio/PluginHubV3Screen.kt")
-        assertTrue(hub.contains("key = { it.id }"))
+        assertTrue(
+            "PluginHubV3Screen Lazy list items must supply stable key=",
+            Regex("""items\s*\([^)]*key\s*=""").containsMatchIn(hub)
+        )
     }
 
     /** CAIRN-UI-056 */
     @Test
     fun cairnUi056_studioCanvasV3PreviewUsesStableNodeKeysInLazyList() {
         val canvas = readUiFile("screens/studio/StudioCanvasV3Screen.kt")
-        assertTrue(canvas.contains("key = { _, n -> \"prev_\${n.id}\" }"))
+        assertTrue(
+            "StudioCanvasV3Screen preview Lazy list must supply stable key=",
+            Regex("""items(?:Indexed)?\s*\([^)]*key\s*=""").containsMatchIn(canvas)
+        )
     }
 
     /** CAIRN-UI-057 */

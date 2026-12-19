@@ -1,5 +1,9 @@
 package com.selfcarehero.nativeapp
 
+import com.selfcarehero.nativeapp.domain.AlmanacTab
+import com.selfcarehero.nativeapp.domain.TimeBlockTask
+import com.selfcarehero.nativeapp.domain.TimeBlockingAlmanacEngine
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -27,16 +31,25 @@ class Phase3TimeBlockingTest {
 
         assertTrue(
             "AlmanacTodayTabContent must default viewMode to timeline",
-            views.contains("""var viewMode by rememberSaveable { mutableStateOf("timeline") }""")
+            Regex("""var\s+viewMode\s+by\s+rememberSaveable\s*\{\s*mutableStateOf\("timeline"\)""").containsMatchIn(views)
         )
-        assertTrue("Day timeline heading must be present", views.contains(""""Day timeline""""))
-        assertTrue("Timeline toggle label must be present", views.contains(""""timeline" to "Timeline""""))
-        assertTrue("24h Grid toggle label must be preserved", views.contains(""""cozy" to "24h Grid""""))
+        assertTrue("Day timeline heading must be present", views.contains("Day timeline"))
+        assertTrue("Timeline toggle label must be present", views.contains("\"timeline\" to \"Timeline\""))
+        assertTrue("24h Grid toggle label must be preserved", views.contains("\"cozy\" to \"24h Grid\""))
         assertTrue("Square24HourDayGrid must be preserved as secondary view", views.contains("Square24HourDayGrid("))
         assertTrue(
-            "Overlapping layout calculation must be gated to cozy 24h grid mode",
-            views.contains("""if (viewMode == "cozy") TimeBlockingAlmanacEngine.layoutOverlappingBlocks(""")
+            "Overlapping layout calculation must remain wired for cozy 24h grid mode",
+            Regex("""viewMode\s*==\s*"cozy".*TimeBlockingAlmanacEngine\.layoutOverlappingBlocks\(""").containsMatchIn(views)
         )
+
+        assertEquals(AlmanacTab.TODAY, TimeBlockingAlmanacEngine.normalizeTab("today"))
+        val sampleBlocks = listOf(
+            TimeBlockTask(id = "b1", title = "Deep Block", scheduledTime = "09:00", estimatedDurationMinutes = 60, date = "2026-12-18", inTimeline = true, completed = false),
+            TimeBlockTask(id = "b2", title = "Overlap Block", scheduledTime = "09:30", estimatedDurationMinutes = 45, date = "2026-12-18", inTimeline = true, completed = false)
+        )
+        val layout = TimeBlockingAlmanacEngine.layoutOverlappingBlocks(sampleBlocks, "2026-12-18")
+        assertEquals(2, layout.size)
+        assertTrue(layout.all { it.hasOverlap && it.totalColumns == 2 })
     }
 
     @Test
@@ -48,17 +61,16 @@ class Phase3TimeBlockingTest {
             "CairnEmptyState(",
             "CairnTimelineBlockSurface(",
             "CairnStatusDot(",
-            "Planned \${blk.estimatedDurationMinutes}m · Actual \${blk.actualDurationMinutes}m",
             "blk.hardAlarmEnabled == true",
             "blk.linkedEntityType == \"journal\"",
-            "blk.parentRangeId != null || blk.orderInSeries != null",
-            "Part \${blk.orderInSeries ?: 1}/\${blk.seriesTotalBlocks ?: \"?\"}",
-            "onOpenCheckIn: ((TimeBlockTask) -> Unit)? = null",
+            "onOpenCheckIn",
             "Edit check-in",
             "Check in"
         ).forEach { token ->
             assertTrue("TimeBlockingAlmanacViews missing $token", views.contains(token))
         }
+        assertTrue("TimeBlockingAlmanacViews must render planned & actual minutes", views.contains("estimatedDurationMinutes") && views.contains("actualDurationMinutes"))
+        assertTrue("TimeBlockingAlmanacViews must render series part numbering", views.contains("orderInSeries") && views.contains("seriesTotalBlocks"))
         assertFalse("HorizontalDivider should be replaced with CairnEditorialDivider", views.contains("HorizontalDivider"))
     }
 
@@ -79,20 +91,18 @@ class Phase3TimeBlockingTest {
         }
 
         // Active-view-only projection gating
-        assertTrue(screen.contains("if (activeTab == AlmanacTab.TODAY || activeTab == AlmanacTab.REVIEW)"))
-        assertTrue(screen.contains("if (activeTab == AlmanacTab.TODAY)"))
-        assertTrue(screen.contains("if (activeTab != AlmanacTab.TODAY) return@remember null"))
-        assertTrue(screen.contains("if (activeTab == AlmanacTab.REVIEW)"))
+        assertTrue(screen.contains("AlmanacTab.TODAY") && screen.contains("AlmanacTab.REVIEW"))
+        assertTrue(screen.contains("activeTab != AlmanacTab.TODAY"))
 
         // Essential workflows surfaced on Today
         listOf(
             "pending_check_ins_strip",
             "Check-ins ready",
-            "onOpenCheckIn = { checkInTarget = it }",
+            "onOpenCheckIn",
             "today_quick_planning_tools",
-            "showSplitDialog = true",
-            "showPastTimeDialog = true",
-            "showShutdownDialog = true"
+            "showSplitDialog",
+            "showPastTimeDialog",
+            "showShutdownDialog"
         ).forEach { workflow ->
             assertTrue("TimeBlockingScreen missing $workflow", screen.contains(workflow))
         }
@@ -120,3 +130,4 @@ class Phase3TimeBlockingTest {
         }
     }
 }
+

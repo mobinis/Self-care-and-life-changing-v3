@@ -327,7 +327,7 @@ fun GrowthScreen(
                     }
                     item(key = "level_shortcut") {
                         CairnSelectChip(
-                            label = "Lv.${prog.level} · ${radar.size} pillars",
+                            label = "Lv.${prog.level} · ${radar.dimensions.size} pillars",
                             selected = false,
                             onClick = { viewModel.openProgressionLabTab("milestones") },
                             categoryKey = "deep-work"
@@ -2344,6 +2344,15 @@ private fun LibraryBooksAndVideosHubSection(
     val coursesCount = filteredCourses.size
     val booksCount = filteredBooks.size
     val videosCount = filteredVideos.size
+    val hasSampleCourses = courses.any {
+        CourseAndLearningProgressionEngine.isSeededSampleCourse(it)
+    }
+    val hasSampleBooks = appState.bookResources.any {
+        LibraryResourceEngine.isSeededSampleBook(it)
+    }
+    val hasSampleVideos = appState.videoResources.any {
+        LibraryResourceEngine.isSeededSampleVideo(it)
+    }
     val queuedCount = summary.queuedCount
     val learningPalette = style.categoryPalette("learning")
     val joyPalette = style.categoryPalette("joy")

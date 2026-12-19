@@ -1,6 +1,8 @@
 import java.security.MessageDigest
 import java.time.Instant
 import java.time.temporal.ChronoUnit
+import org.gradle.testing.jacoco.plugins.JacocoTaskExtension
+import org.gradle.testing.jacoco.tasks.JacocoReport
 
 plugins {
     alias(libs.plugins.android.application)
@@ -8,6 +10,11 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
+    id("jacoco")
+}
+
+jacoco {
+    toolVersion = "0.8.12"
 }
 
 fun computeNativeSourceHash(projectRoot: File): String {
@@ -125,6 +132,10 @@ android {
             all {
                 it.maxHeapSize = "2048m"
                 it.jvmArgs("-XX:+UseG1GC", "-XX:+UseStringDeduplication")
+                it.extensions.configure(JacocoTaskExtension::class.java) {
+                    isIncludeNoLocationClasses = true
+                    excludes = listOf("jdk.internal.*")
+                }
             }
         }
     }
@@ -175,19 +186,74 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.androidx.room.testing)
+    testImplementation(libs.androidx.work.testing)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.androidx.test.ext.junit)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.ui.test.junit4)
+
+    androidTestImplementation(libs.junit)
+    androidTestImplementation(libs.kotlinx.coroutines.test)
+    androidTestImplementation(libs.androidx.room.testing)
+    androidTestImplementation(libs.androidx.work.testing)
+    androidTestImplementation(libs.androidx.test.core)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.ui.test.junit4)
+
     debugImplementation(libs.androidx.ui.tooling)
+    debugImplementation(libs.androidx.ui.test.manifest)
+}
+
+tasks.register<JacocoReport>("jacocoTestDebugUnitTestReport") {
+    group = "verification"
+    description = "Generates XML and HTML JaCoCo code coverage reports for debug unit tests."
+    dependsOn("testDebugUnitTest")
+
+    reports {
+        xml.required.set(true)
+        html.required.set(true)
+        xml.outputLocation.set(layout.buildDirectory.file("reports/jacoco/jacocoTestDebugUnitTestReport/jacocoTestDebugUnitTestReport.xml"))
+        html.outputLocation.set(layout.buildDirectory.dir("reports/jacoco/jacocoTestDebugUnitTestReport/html"))
+    }
+
+    val excludes = listOf(
+        "**/R.class",
+        "**/R$*.class",
+        "**/BuildConfig.*",
+        "**/Manifest*.*",
+        "**/*_Impl*.*",
+        "**/ComposableSingletons$*.*"
+    )
+    val kotlinDebugTree = fileTree(layout.buildDirectory.dir("tmp/kotlin-classes/debug")) {
+        exclude(excludes)
+    }
+    val javaDebugTree = fileTree(layout.buildDirectory.dir("intermediates/javac/debug/compileDebugJavaWithJavac/classes")) {
+        exclude(excludes)
+    }
+    classDirectories.setFrom(files(kotlinDebugTree, javaDebugTree))
+    sourceDirectories.setFrom(files("$projectDir/src/main/java"))
+    executionData.setFrom(
+        fileTree(layout.buildDirectory) {
+            include(
+                "jacoco/testDebugUnitTest.exec",
+                "outputs/unit_test_code_coverage/debugUnitTest/testDebugUnitTest.exec"
+            )
+        }
+    )
 }
 
 tasks.register("cairnQaReport") {
     group = "verification"
-    description = "Generates JSON, Markdown, and HTML Cairn QA summary reports from JUnit XML and Android Lint results, failing non-zero on any failure."
-    mustRunAfter("testDebugUnitTest", "lintDebug")
+    description = "Generates JSON, Markdown, and HTML Cairn QA summary reports from JUnit XML, JaCoCo XML, and Android Lint results, failing non-zero on any failure."
+    mustRunAfter("testDebugUnitTest", "jacocoTestDebugUnitTestReport", "lintDebug")
     doLast {
         val junitDir = layout.buildDirectory.dir("test-results/testDebugUnitTest").get().asFile
         val lintXml = layout.buildDirectory.file("reports/lint-results-debug.xml").get().asFile
+        val jacocoXml = layout.buildDirectory.file("reports/jacoco/jacocoTestDebugUnitTestReport/jacocoTestDebugUnitTestReport.xml").get().asFile
+        val testSrcDir = file("src/test/java")
+        val androidTestSrcDir = file("src/androidTest/java")
         val outputDir = layout.buildDirectory.dir("reports/cairn-qa").get().asFile
         val scriptFile = rootDir.resolve("scripts/generate_qa_report.py")
         val catalogueFile = rootDir.parentFile.resolve("docs/quality/cairn_qa_test_catalogue.json")
@@ -199,10 +265,19 @@ tasks.register("cairnQaReport") {
             "--junit-dir", junitDir.absolutePath,
             "--output-dir", outputDir.absolutePath,
             "--variant", "debug",
-            "--min-tests", "400"
+            "--min-tests", "950"
         )
         if (lintXml.exists()) {
             cmd.addAll(listOf("--lint-xml", lintXml.absolutePath))
+        }
+        if (jacocoXml.exists()) {
+            cmd.addAll(listOf("--jacoco-xml", jacocoXml.absolutePath))
+        }
+        if (testSrcDir.exists()) {
+            cmd.addAll(listOf("--test-src-dir", testSrcDir.absolutePath))
+        }
+        if (androidTestSrcDir.exists()) {
+            cmd.addAll(listOf("--android-test-dir", androidTestSrcDir.absolutePath))
         }
         if (catalogueFile.exists()) {
             cmd.addAll(listOf("--catalogue-json", catalogueFile.absolutePath))
@@ -222,7 +297,7 @@ tasks.register("cairnQaReport") {
 
 tasks.register("cairnQaVerify") {
     group = "verification"
-    description = "Runs Cairn's full debug unit test suite (including all 7 QA suites), Android Lint, and generates verified QA summary reports."
-    dependsOn("testDebugUnitTest", "lintDebug", "cairnQaReport")
+    description = "Runs Cairn's full debug unit test suite (including all QA suites), JaCoCo report, Android Lint, and generates verified QA summary reports."
+    dependsOn("testDebugUnitTest", "jacocoTestDebugUnitTestReport", "lintDebug", "cairnQaReport")
 }
 

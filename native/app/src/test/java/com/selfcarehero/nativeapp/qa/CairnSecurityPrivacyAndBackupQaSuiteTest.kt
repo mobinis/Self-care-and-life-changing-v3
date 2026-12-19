@@ -1,5 +1,6 @@
 package com.selfcarehero.nativeapp.qa
 
+import com.selfcarehero.nativeapp.data.AndroidKeystoreJournalCipher
 import com.selfcarehero.nativeapp.domain.AesGcmJournalEnvelope
 import com.selfcarehero.nativeapp.domain.AppState
 import com.selfcarehero.nativeapp.domain.BackupEngine
@@ -13,8 +14,18 @@ import com.selfcarehero.nativeapp.domain.PinLockoutState
 import com.selfcarehero.nativeapp.domain.PinSecurity
 import com.selfcarehero.nativeapp.domain.SafeExternalLinkPolicy
 import com.selfcarehero.nativeapp.domain.SeedDataFactory
+import com.selfcarehero.nativeapp.domain.TimeBlockingAlmanacEngine
+import com.selfcarehero.nativeapp.domain.harness.McpErrorCodes
+import com.selfcarehero.nativeapp.domain.harness.McpProtocolKernel
+import com.selfcarehero.nativeapp.domain.harness.UniversalToolCallParser
 import com.selfcarehero.nativeapp.importexport.BackupSafManager
 import com.selfcarehero.nativeapp.plugins.PluginCryptoAndPath
+import com.selfcarehero.nativeapp.plugins.PluginTextSanitizer
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -26,6 +37,7 @@ import java.io.File
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
+import java.util.Base64
 
 /**
  * Category F — Security, Privacy, Encryption, Backup & Offline-First QA Suite
@@ -111,6 +123,11 @@ class CairnSecurityPrivacyAndBackupQaSuiteTest {
         val text = cipherFile.readText()
         assertTrue(text.contains("throw SecurityException("))
         assertTrue(text.contains("KeyPermanentlyInvalidatedException"))
+
+        val cipher = AndroidKeystoreJournalCipher()
+        assertTrue(runCatching { cipher.decrypt("enc_v1:!!!not-base64!!!") }.isFailure)
+        val truncatedB64 = Base64.getEncoder().encodeToString(ByteArray(8) { 7 })
+        assertTrue(runCatching { cipher.decrypt("enc_v1:$truncatedB64") }.isFailure)
     }
 
     // ==================== ENCRYPTED BACKUP & ARCHIVE SECURITY (SEC-009 .. SEC-016) ====================
@@ -318,10 +335,21 @@ class CairnSecurityPrivacyAndBackupQaSuiteTest {
     /** CAIRN-SEC-032 */
     @Test
     fun cairnSec032_aiMcpKernelBlocksHardAlarmMutations() {
-        val mcpFile = mainSrcRoot().walkTopDown().firstOrNull { it.name.contains("Mcp", ignoreCase = true) || it.name.contains("AgentHarness", ignoreCase = true) }
-        assertNotNull(mcpFile)
-        val combined = mainSrcRoot().walkTopDown().filter { it.isFile && it.extension == "kt" && (it.name.contains("Mcp") || it.name.contains("Agent")) }.joinToString("\n") { it.readText() }
-        assertTrue(combined.contains("hard", ignoreCase = true))
+        val lockedArgs = buildJsonObject {
+            put("title", "Morning medicine")
+            put("deliveryMode", "hard")
+            put("hardAlarmEnabled", true)
+        }
+        assertTrue(McpProtocolKernel.isHardAlarmMutationAttempt("create_gentle_reminder", lockedArgs))
+        val rpc = """{"jsonrpc":"2.0","id":77,"method":"tools/call","params":{"name":"create_gentle_reminder","arguments":{"deliveryMode":"wakeup","hardAlarmEnabled":true}}}"""
+        val response = McpProtocolKernel.dispatchJsonRpc(
+            rawJson = rpc,
+            state = SeedDataFactory.createInitialState(fixedClock),
+            allowWrite = true
+        )
+        val errorObj = response["error"]?.jsonObject
+        assertNotNull("Hard alarm mutation must return JSON-RPC error", errorObj)
+        assertEquals(McpErrorCodes.SAFETY_LOCKED.toString(), errorObj!!["code"]?.jsonPrimitive?.content)
     }
 
     /** CAIRN-SEC-033 */
@@ -353,7 +381,8 @@ class CairnSecurityPrivacyAndBackupQaSuiteTest {
         assertFalse(src.contains(".jsonObject"))
         assertFalse(src.contains(".jsonArray"))
         assertFalse(src.contains(".jsonPrimitive"))
-        assertTrue(src.contains("coerceIn(0, 100_000)"))
+        assertTrue(PluginTextSanitizer.containsUnsafeMarkupOrUri("<script>alert(1)</script>"))
+        assertTrue(PluginTextSanitizer.escapeFormulaPrefix("=cmd|' /C calc'!A0").startsWith("'"))
     }
 
     /** CAIRN-SEC-035 */
@@ -366,15 +395,24 @@ class CairnSecurityPrivacyAndBackupQaSuiteTest {
             if (line.contains("LocalDate.parse(") && !line.contains("runCatching")) idx + 1 else null
         }
         assertTrue("Unguarded LocalDate.parse lines: $unguarded", unguarded.isEmpty())
+        assertTrue(TimeBlockingAlmanacEngine.detectOverlaps(emptyList(), "not-a-date").isEmpty())
+        assertEquals(0, TimeBlockingAlmanacEngine.heatLevelForMinutes(0, hasRestProtection = false))
     }
 
     /** CAIRN-SEC-036 */
     @Test
     fun cairnSec036_universalToolCallParserGuardsSubstringBounds() {
-        val file = mainSrcRoot().walkTopDown().firstOrNull { it.name == "UniversalToolCallParser.kt" }
-        assertNotNull(file)
-        val src = file!!.readText()
-        assertTrue(src.contains("endIdx.coerceIn(0, text.length)"))
-        assertTrue(src.contains("groupValues?.getOrNull(1)"))
+        val tooLong = "x".repeat(UniversalToolCallParser.MAX_INPUT_CHARS + 5)
+        assertNotNull(UniversalToolCallParser.parse(tooLong).rejectedReason)
+
+        val nullInjected = "Thought: test\u0000\nAction: inspect_today_overview\nAction Input: {}"
+        assertNotNull(UniversalToolCallParser.parse(nullInjected).rejectedReason)
+
+        val deepNest = "{".repeat(McpProtocolKernel.MAX_JSON_NESTING_DEPTH + 10) + "}".repeat(McpProtocolKernel.MAX_JSON_NESTING_DEPTH + 10)
+        val deepParsed = UniversalToolCallParser.parse(deepNest)
+        assertTrue(deepParsed.toolCalls.isEmpty())
+
+        val edgeReact = UniversalToolCallParser.parse("Action: inspect_today_overview\nAction Input: ")
+        assertEquals(1, edgeReact.toolCalls.size)
     }
 }

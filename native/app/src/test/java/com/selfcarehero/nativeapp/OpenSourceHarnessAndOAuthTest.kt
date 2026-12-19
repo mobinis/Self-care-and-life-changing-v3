@@ -263,4 +263,65 @@ class OpenSourceHarnessAndOAuthTest {
         )
         assertTrue(cancelledOutcome.assistantMessage.traceSteps.any { it.summary.contains("Cancelled") })
     }
+
+    @Test
+    fun healthProbeRedactsSensitiveTokensAndRejectsRedirects() {
+        val leaked = OpenSourceHarnessClient.probeServerHealth("http://127.0.0.1:4096") { url, _ ->
+            if (url.endsWith("/global/health")) {
+                Result.success(200 to """{"token":"sk-or-v1-secret-leak-9999999999"}""")
+            } else {
+                Result.success(404 to "not found")
+            }
+        }
+        assertTrue(leaked.reachable)
+        assertFalse(leaked.detail.contains("secret-leak-9999999999"))
+
+        val redirectBlocked = OpenSourceHarnessClient.dispatchOpenCodeTurn(
+            baseUrl = "http://127.0.0.1:4096",
+            modelId = "opencode-default",
+            systemPrompt = "hi",
+            turns = emptyList(),
+            tools = emptyList()
+        ) { _, _, _, _ ->
+            Result.failure(SecurityException("Redirects blocked for security (HTTP 302)."))
+        }
+        assertTrue(redirectBlocked.isFailure)
+        assertTrue(redirectBlocked.exceptionOrNull() is SecurityException)
+    }
+
+    @Test
+    fun aiHubTabsColdStartOAuthAndPerRunCancellationContractsHold() {
+        val candidates = listOf(java.io.File("native/app"), java.io.File("."), java.io.File("app"), java.io.File("../app"))
+        val appDir = candidates.firstOrNull {
+            java.io.File(it, "src/main/AndroidManifest.xml").exists()
+        } ?: error("Unable to locate native/app directory")
+
+        fun readSrc(rel: String): String {
+            val f = java.io.File(appDir, "src/main/java/com/selfcarehero/nativeapp/$rel")
+            assertTrue("Missing source file: $rel", f.exists())
+            return f.readText()
+        }
+
+        val aiHub = readSrc("ui/screens/studio/AiHubV3Screen.kt")
+        val mainActivity = readSrc("MainActivity.kt")
+        val harnessVm = readSrc("ui/SanctuaryViewModelAgentHarness.kt")
+
+        // D-11: All 5 AI Hub tabs + non-saveable transient probe state
+        listOf("\"Agent\"", "\"Squads\"", "\"Connect\"", "\"MCP Tools\"", "\"Queue\"").forEach { label ->
+            assertTrue("AiHubV3Screen missing tab $label", aiHub.contains(label))
+        }
+        assertTrue(aiHub.contains("var probingServer by remember { mutableStateOf(false) }"))
+
+        // D-11: Cold-start OAuth deep link navigates to ai_hub & hydrates verifier from encrypted vault
+        assertTrue(mainActivity.contains("""if (pendingOAuthCode.value != null && pendingOpenRoute.value == null)"""))
+        assertTrue(mainActivity.contains("""pendingOpenRoute.value = "ai_hub""""))
+        assertTrue(harnessVm.contains("""repository.loadEncryptedCompanionStore("cairn_ai_agent_vault_json")"""))
+
+        // D-11: Per-run cancellation uses fresh AtomicBoolean + activeAgentRunId + CancellationException propagation
+        assertTrue(harnessVm.contains("val runId = activeAgentRunId.incrementAndGet()"))
+        assertTrue(harnessVm.contains("val runCancelFlag = AtomicBoolean(false)"))
+        assertTrue(harnessVm.contains("activeAgentJob?.cancel()"))
+        assertTrue(harnessVm.contains("catch (ce: CancellationException)"))
+        assertTrue(harnessVm.contains("if (activeAgentRunId.get() == runId)"))
+    }
 }

@@ -123,7 +123,7 @@ fun TimeBlockingScreen(
     val isStateLoading by viewModel.isStateLoading.collectAsState()
     val stateLoadError by viewModel.stateLoadError.collectAsState()
     val timeBlockSlotContributions by viewModel.timeBlockSlotContributions.collectAsState()
-    val today = remember { DateTimeUtils.todayStr() }
+    var today by remember { mutableStateOf(DateTimeUtils.todayStr()) }
     var selectedDate by rememberSaveable { mutableStateOf(today) }
     var mainTab by rememberSaveable { mutableStateOf("today") }
     val activeTab = remember(mainTab) { TimeBlockingAlmanacEngine.normalizeTab(mainTab) }
@@ -147,6 +147,13 @@ fun TimeBlockingScreen(
     var currentMinutes by remember { mutableIntStateOf(LocalTime.now().let { it.hour * 60 + it.minute }) }
     LaunchedEffect(Unit) {
         while (true) {
+            val freshToday = DateTimeUtils.todayStr()
+            if (freshToday != today) {
+                if (selectedDate == today) {
+                    selectedDate = freshToday
+                }
+                today = freshToday
+            }
             currentMinutes = LocalTime.now().let { it.hour * 60 + it.minute }
             delay(30_000L)
         }

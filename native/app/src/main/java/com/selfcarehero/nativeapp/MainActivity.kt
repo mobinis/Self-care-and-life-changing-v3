@@ -123,6 +123,9 @@ class MainActivity : FragmentActivity() {
         pendingOpenRoute.value = sanitizeNavExtra(intent?.getStringExtra(EXTRA_OPEN_ROUTE))
         pendingOpenHub.value = sanitizeNavExtra(intent?.getStringExtra(EXTRA_OPEN_HUB))
         pendingOAuthCode.value = OpenRouterOAuthHelper.parseCallbackCode(intent?.dataString)
+        if (pendingOAuthCode.value != null && pendingOpenRoute.value == null) {
+            pendingOpenRoute.value = "ai_hub"
+        }
 
         setContent {
             val viewModel: SanctuaryViewModel = viewModel()

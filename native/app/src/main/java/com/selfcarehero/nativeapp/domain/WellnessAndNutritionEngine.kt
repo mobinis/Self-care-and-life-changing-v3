@@ -127,7 +127,7 @@ object WellnessAndNutritionEngine {
         val items = state.lifeAtlasItems.orEmpty().filterNot { it.archived }
         val logs = state.lifeAtlasLogs.orEmpty()
         val weekStart = runCatching {
-            DateTimeUtils.daysAgoDateFrom(todayStr, 6)
+            DateTimeUtils.addDays(todayStr, -6)
         }.getOrElse { todayStr }
         val rawPref = (state.userSettings?.get("dietaryPreference") as? JsonPrimitive)?.contentOrNull
         val dietaryPref = DietaryPreference.fromId(rawPref)
@@ -196,7 +196,12 @@ object WellnessAndNutritionEngine {
 
         val workoutsThisWeek = state.workoutSessions.count { it.date in weekStart..todayStr }
         val cfg = state.circadianConfig ?: CircadianConfig()
-        val windows = CircadianSleepEngine.computeWindows(cfg)
+        val windows = CircadianSleepEngine.computeCircadianWindows(
+            wakeTime = cfg.wakeTimeStr,
+            bedTime = cfg.bedTimeStr,
+            caffeineCutoffHoursBeforeSleep = cfg.caffeineCutoffHoursBeforeSleep,
+            screenCurfewHoursBeforeSleep = cfg.screenCurfewHoursBeforeSleep
+        )
         val caffeineCutoffStr = CircadianSleepEngine.formatMinutes(windows.caffeineCutoffMins)
         val sleepWindDownStr = CircadianSleepEngine.formatMinutes(windows.melatoninStartMins)
 

@@ -134,4 +134,41 @@ class Phase2NavigationAndHomeTest {
                 manifest.contains("""android:pathPrefix="/callback"""")
         )
     }
+
+    @Test
+    fun homeTabsAndAgendaActionsAndMidnightRefreshAreWired() {
+        val today = readMainSource("ui/screens/TodayScreen.kt")
+        val timeBlock = readMainSource("ui/screens/TimeBlockingScreen.kt")
+
+        // D-10: All 4 tabs exist and are explicitly rendered with saved active tab state
+        listOf("NOW", "AGENDA", "PULSE", "HUBS").forEach { tab ->
+            assertTrue("TodayHomeTab missing $tab", today.contains(tab))
+            assertTrue(
+                "TodayScreen missing rendering branch for TodayHomeTab.$tab",
+                today.contains("activeHomeTab == TodayHomeTab.$tab")
+            )
+        }
+        listOf("\"Now\"", "\"Agenda\"", "\"Pulse\"", "\"Hubs\"").forEach { label ->
+            assertTrue("TodayScreen segment bar missing $label", today.contains(label))
+        }
+        assertTrue(today.contains("rememberSaveable { mutableStateOf(TodayHomeTab.NOW.name) }"))
+
+        // D-10: Agenda actions, quick add, and empty states remain intact
+        listOf(
+            "viewModel.startTimeBlock(",
+            "viewModel.pauseTimeBlock(",
+            "viewModel.resumeTimeBlock(",
+            "viewModel.toggleCompleteTimeBlock(",
+            "viewModel.rescheduleTimeBlock(",
+            "viewModel.openFocusSession(",
+            "showQuickAddModal = true",
+            "An open day"
+        ).forEach { token ->
+            assertTrue("TodayScreen Agenda missing $token", today.contains(token))
+        }
+
+        // Midnight rollover refresh inside 30s tickers
+        assertTrue("TodayScreen must refresh today across midnight", today.contains("val freshToday = DateTimeUtils.todayStr()"))
+        assertTrue("TimeBlockingScreen must refresh today across midnight", timeBlock.contains("val freshToday = DateTimeUtils.todayStr()"))
+    }
 }

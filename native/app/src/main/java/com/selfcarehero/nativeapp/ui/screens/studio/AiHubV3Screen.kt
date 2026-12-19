@@ -155,7 +155,7 @@ fun AiHubV3Screen(
     var openCodePassDraft by rememberSaveable { mutableStateOf(vault.openCodePassword) }
     var showOpenCodeAuth by rememberSaveable { mutableStateOf(false) }
     var serverHealth by remember { mutableStateOf<HarnessServerHealth?>(null) }
-    var probingServer by rememberSaveable { mutableStateOf(false) }
+    var probingServer by remember { mutableStateOf(false) }
     var lastOAuthUrl by rememberSaveable { mutableStateOf<String?>(null) }
     var apiKeyDraft by rememberSaveable { mutableStateOf("") }
     var showApiVault by rememberSaveable { mutableStateOf(false) }

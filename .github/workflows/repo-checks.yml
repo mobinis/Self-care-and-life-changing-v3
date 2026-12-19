@@ -21,3 +21,33 @@ jobs:
 
       - name: Verify installed agent skills, licenses, and check-in links
         run: python3 .github/scripts/verify_agent_skills.py
+
+  verify-static-and-ts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript typecheck
+        run: npm run lint
+
+      - name: Run TypeScript engine tests
+        run: npm test
+
+      - name: Build web preview bundle
+        run: npm run build
+
+      - name: Verify Kotlin syntax & static quality policy
+        run: |
+          python3 native/scripts/check_kotlin_syntax.py native/app/src
+          python3 native/scripts/check_static_quality.py

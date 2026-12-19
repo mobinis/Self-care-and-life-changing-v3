@@ -312,6 +312,9 @@ class SanctuaryViewModel(
     internal val _studioEditorState = MutableStateFlow(StudioBlueprintEngine.createInitialState())
     val studioEditorState: StateFlow<StudioEditorState> = _studioEditorState.asStateFlow()
 
+    internal val activeAgentRunId = AtomicLong(0L)
+    internal var activeAgentJob: Job? = null
+    @Volatile
     internal var activeAgentCancelFlag = AtomicBoolean(false)
 
     val alarms: StateFlow<List<AlarmReminderEntity>> = repository.alarmsFlow
@@ -3355,7 +3358,10 @@ class SanctuaryViewModel(
                     _manualAiSession.value = ManualAiHandoffSessionState()
                     _manualAiLastParseErrors.value = emptyList()
                     _manualAiRepairPrompt.value = null
+                    activeAgentRunId.incrementAndGet()
                     activeAgentCancelFlag.set(true)
+                    activeAgentJob?.cancel()
+                    activeAgentJob = null
                     _agentVault.value = AiAgentVaultStore()
                     _agentBusy.value = false
                     _agentErrorBanner.value = null

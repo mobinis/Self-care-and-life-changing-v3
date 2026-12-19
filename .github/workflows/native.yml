@@ -21,13 +21,18 @@ on:
       - "v*"
     paths:
       - "native/**"
-      - ".github/workflows/native.yml"
-      - ".github/scripts/**"
+      - "docs/quality/cairn_qa_test_catalogue.json"
+      - ".github/**"
   pull_request:
     paths:
       - "native/**"
-      - ".github/workflows/native.yml"
-      - ".github/scripts/**"
+      - "docs/quality/cairn_qa_test_catalogue.json"
+      - ".github/**"
+  schedule:
+    - cron: "0 3 * * *"
+
+permissions:
+  contents: read
 
 concurrency:
   group: native-apk-${{ github.ref }}
@@ -38,16 +43,29 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
-      contents: write
+      contents: read
     defaults:
       run:
         working-directory: native
+    outputs:
+      app_id: ${{ steps.app_meta.outputs.app_id }}
+      app_version: ${{ steps.app_meta.outputs.app_version }}
+      app_version_code: ${{ steps.app_meta.outputs.app_version_code }}
+      apk_name: ${{ steps.package_apk.outputs.apk_name }}
+      apk_path: ${{ steps.package_apk.outputs.apk_path }}
+      apk_sha256: ${{ steps.package_apk.outputs.apk_sha256 }}
+      has_release: ${{ steps.release_apk.outputs.has_release }}
+      release_name: ${{ steps.release_apk.outputs.release_name }}
+      release_path: ${{ steps.release_apk.outputs.release_path }}
+      release_sha256: ${{ steps.release_apk.outputs.release_sha256 }}
+      tests_verified: ${{ steps.verify_meta.outputs.tests_verified }}
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
 
       - name: Read Android app metadata
+        id: app_meta
         working-directory: .
         shell: bash
         run: |
@@ -68,6 +86,9 @@ jobs:
           echo "APP_ID=$APP_ID" >> "$GITHUB_ENV"
           echo "APP_VERSION=$VER_NAME" >> "$GITHUB_ENV"
           echo "APP_VERSION_CODE=$VER_CODE" >> "$GITHUB_ENV"
+          echo "app_id=$APP_ID" >> "$GITHUB_OUTPUT"
+          echo "app_version=$VER_NAME" >> "$GITHUB_OUTPUT"
+          echo "app_version_code=$VER_CODE" >> "$GITHUB_OUTPUT"
 
       - name: Set up JDK 17
         uses: actions/setup-java@v6
@@ -178,6 +199,46 @@ jobs:
             echo "Legacy sync cleanup pruned ${PRUNED} stale file(s) from CI workspace."
           fi
           python3 scripts/check_kotlin_syntax.py app/src
+          python3 scripts/check_static_quality.py
+
+      - name: Run unit tests and generate JaCoCo coverage
+        id: unit_tests
+        if: ${{ inputs.skip_tests != true }}
+        shell: bash
+        run: |
+          set +e
+          set -o pipefail
+          ./gradlew :app:testDebugUnitTest :app:jacocoTestDebugUnitTestReport \
+            --no-daemon --max-workers=1 --console=plain --stacktrace 2>&1 | tee build-tests.log
+          GRADLE_RC=$?
+          set -e
+          if [ "$GRADLE_RC" -ne 0 ]; then
+            python3 ../.github/scripts/report_gradle_errors.py \
+              --log build-tests.log \
+              --title "Unit Tests" \
+              --level error
+            exit "$GRADLE_RC"
+          fi
+
+      - name: Run Android Lint
+        id: android_lint
+        if: ${{ inputs.skip_tests != true }}
+        shell: bash
+        run: |
+          set +e
+          set -o pipefail
+          ./gradlew :app:lintDebug \
+            -Pandroid.lint.checkTestSources=false \
+            --no-daemon --max-workers=1 --console=plain --stacktrace 2>&1 | tee build-lint.log
+          GRADLE_RC=$?
+          set -e
+          if [ "$GRADLE_RC" -ne 0 ]; then
+            python3 ../.github/scripts/report_gradle_errors.py \
+              --log build-lint.log \
+              --title "Android Lint" \
+              --level error
+            exit "$GRADLE_RC"
+          fi
 
       - name: Build Debug APK
         id: build_debug
@@ -186,7 +247,7 @@ jobs:
           set +e
           set -o pipefail
           ./gradlew :app:assembleDebug \
-            --no-daemon --max-workers=1 --console=plain 2>&1 | tee build-debug.log
+            --no-daemon --max-workers=1 --console=plain --stacktrace 2>&1 | tee build-debug.log
           GRADLE_RC=$?
           set -e
           if [ "$GRADLE_RC" -ne 0 ]; then
@@ -253,72 +314,46 @@ jobs:
           echo "apk_bytes=$APK_BYTES" >> "$GITHUB_OUTPUT"
 
           {
-            echo "## Cairn Native Android Build (v${APP_VERSION}, code ${APP_VERSION_CODE})"
+            if [ "${{ inputs.skip_tests }}" = "true" ]; then
+              echo "## Cairn Native Android Build — UNVERIFIED (skip_tests=true)"
+              echo "> **Warning:** Unit tests, Android Lint, and QA verification were skipped. This artifact is NOT verified for release."
+            else
+              echo "## Cairn Native Android Verified Build (v${APP_VERSION}, code ${APP_VERSION_CODE})"
+            fi
             echo "- **Debug APK:** \`${APK_NAME}\` (${APK_BYTES} bytes)"
             echo "- **Debug SHA-256:** \`${APK_SHA256}\`"
             echo "- **Package:** \`${APP_ID}\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload Debug APK artifact
+      - name: Upload Debug APK and SHA-256 artifact
         uses: actions/upload-artifact@v6
         with:
           name: ${{ steps.package_apk.outputs.apk_name }}
-          path: ${{ steps.package_apk.outputs.apk_path }}
+          path: |
+            ${{ steps.package_apk.outputs.apk_path }}
+            ${{ steps.package_apk.outputs.apk_path }}.sha256
           if-no-files-found: error
           retention-days: 30
 
-      - name: Run unit tests
-        id: unit_tests
-        if: ${{ inputs.skip_tests != true }}
-        shell: bash
-        run: |
-          set +e
-          set -o pipefail
-          ./gradlew :app:testDebugUnitTest \
-            --no-daemon --max-workers=1 --console=plain 2>&1 | tee build-tests.log
-          GRADLE_RC=$?
-          set -e
-          if [ "$GRADLE_RC" -ne 0 ]; then
-            python3 ../.github/scripts/report_gradle_errors.py \
-              --log build-tests.log \
-              --title "Unit Tests" \
-              --level error
-            exit "$GRADLE_RC"
-          fi
-
-      - name: Run Android Lint
-        id: android_lint
-        if: ${{ inputs.skip_tests != true }}
-        shell: bash
-        run: |
-          set +e
-          set -o pipefail
-          ./gradlew :app:lintDebug \
-            -Pandroid.lint.checkTestSources=false \
-            --no-daemon --max-workers=1 --console=plain 2>&1 | tee build-lint.log
-          GRADLE_RC=$?
-          set -e
-          if [ "$GRADLE_RC" -ne 0 ]; then
-            python3 ../.github/scripts/report_gradle_errors.py \
-              --log build-lint.log \
-              --title "Android Lint" \
-              --level error
-            exit "$GRADLE_RC"
-          fi
-
       - name: Generate and verify Cairn QA report
         id: cairn_qa_verify
-        if: ${{ always() && inputs.skip_tests != true && steps.build_debug.outcome == 'success' }}
+        if: ${{ always() && inputs.skip_tests != true && (steps.unit_tests.outcome == 'success' || steps.unit_tests.outcome == 'failure') }}
         shell: bash
         run: |
           set +e
           python3 scripts/generate_qa_report.py \
             --junit-dir app/build/test-results/testDebugUnitTest \
             --lint-xml app/build/reports/lint-results-debug.xml \
+            --jacoco-xml app/build/reports/jacoco/jacocoTestDebugUnitTestReport/jacocoTestDebugUnitTestReport.xml \
+            --test-src-dir app/src/test/java \
+            --android-test-dir app/src/androidTest/java \
             --catalogue-json ../docs/quality/cairn_qa_test_catalogue.json \
             --output-dir app/build/reports/cairn-qa \
             --variant debug \
-            --min-tests 400
+            --min-tests 950 \
+            --git-sha "${GITHUB_SHA:-}" \
+            --git-branch "${GITHUB_REF_NAME:-}" \
+            --ci-run-id "${GITHUB_RUN_ID:-}"
           QA_RC=$?
           set -e
           if [ -f app/build/reports/cairn-qa/summary.md ]; then
@@ -326,8 +361,22 @@ jobs:
           fi
           exit "$QA_RC"
 
+      - name: Upload Cairn QA, Coverage & Test Reports
+        if: ${{ always() && inputs.skip_tests != true }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: Cairn-QA-Reports-debug
+          path: |
+            native/app/build/reports/cairn-qa/
+            native/app/build/reports/jacoco/
+            native/app/build/test-results/testDebugUnitTest/
+            native/app/build/reports/lint-results-debug.*
+          if-no-files-found: ignore
+          retention-days: 30
+
       - name: Build signed Release APK (if keystore secret is configured)
         id: release_apk
+        if: ${{ inputs.skip_tests != true }}
         env:
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
           RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
@@ -352,7 +401,7 @@ jobs:
           set +e
           set -o pipefail
           ./gradlew :app:assembleRelease \
-            --no-daemon --max-workers=1 --console=plain 2>&1 | tee build-release.log
+            --no-daemon --max-workers=1 --console=plain --stacktrace 2>&1 | tee build-release.log
           GRADLE_RC=$?
           set -e
           if [ "$GRADLE_RC" -ne 0 ]; then
@@ -386,32 +435,99 @@ jobs:
           echo "release_path=native/${REL_OUT}" >> "$GITHUB_OUTPUT"
           echo "release_sha256=${REL_SHA256}" >> "$GITHUB_OUTPUT"
 
-      - name: Upload signed Release APK artifact
-        if: ${{ steps.release_apk.outputs.has_release == 'true' }}
+      - name: Upload signed Release APK and SHA-256 artifact
+        if: ${{ inputs.skip_tests != true && steps.release_apk.outputs.has_release == 'true' }}
         uses: actions/upload-artifact@v6
         with:
           name: ${{ steps.release_apk.outputs.release_name }}
-          path: ${{ steps.release_apk.outputs.release_path }}
+          path: |
+            ${{ steps.release_apk.outputs.release_path }}
+            ${{ steps.release_apk.outputs.release_path }}.sha256
           if-no-files-found: error
           retention-days: 30
 
+      - name: Record verification status for downstream release gate
+        id: verify_meta
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${{ inputs.skip_tests }}" = "true" ]; then
+            echo "tests_verified=false" >> "$GITHUB_OUTPUT"
+          elif [ "${{ steps.unit_tests.outcome }}" = "success" ] \
+            && [ "${{ steps.android_lint.outcome }}" = "success" ] \
+            && [ "${{ steps.cairn_qa_verify.outcome }}" = "success" ] \
+            && [ "${{ steps.build_debug.outcome }}" = "success" ] \
+            && [ "${{ steps.package_apk.outcome }}" = "success" ]; then
+            echo "tests_verified=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "tests_verified=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Upload build logs and failure reports
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: Cairn-Failure-Reports
+          path: |
+            native/build-debug.log
+            native/build-tests.log
+            native/build-lint.log
+            native/build-release.log
+            native/app/build/reports/cairn-qa/
+            native/app/build/reports/tests/
+            native/app/build/test-results/
+            native/app/build/reports/lint-results-debug.*
+          if-no-files-found: ignore
+          retention-days: 14
+
+  publish-release:
+    needs: build-native-apk
+    if: ${{ github.event_name != 'pull_request' && inputs.skip_tests != true && needs.build-native-apk.outputs.tests_verified == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download verified Debug APK artifact
+        uses: actions/download-artifact@v6
+        with:
+          name: ${{ needs.build-native-apk.outputs.apk_name }}
+          path: native/dist
+
+      - name: Download verified Release APK artifact (if built)
+        if: ${{ needs.build-native-apk.outputs.has_release == 'true' }}
+        uses: actions/download-artifact@v6
+        with:
+          name: ${{ needs.build-native-apk.outputs.release_name }}
+          path: native/dist
+
+      - name: Verify downloaded APK SHA-256 checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd native/dist && sha256sum -c "${{ needs.build-native-apk.outputs.apk_name }}.sha256")
+          if [ "${{ needs.build-native-apk.outputs.has_release }}" = "true" ]; then
+            (cd native/dist && sha256sum -c "${{ needs.build-native-apk.outputs.release_name }}.sha256")
+          fi
+
       - name: Publish APK to GitHub Release
-        if: ${{ github.event_name != 'pull_request' }}
-        working-directory: .
         env:
           GH_TOKEN: ${{ github.token }}
-          APK_NAME: ${{ steps.package_apk.outputs.apk_name }}
-          APK_PATH: ${{ steps.package_apk.outputs.apk_path }}
-          APK_SHA256: ${{ steps.package_apk.outputs.apk_sha256 }}
-          HAS_RELEASE: ${{ steps.release_apk.outputs.has_release }}
-          RELEASE_NAME: ${{ steps.release_apk.outputs.release_name }}
-          RELEASE_PATH: ${{ steps.release_apk.outputs.release_path }}
-          RELEASE_SHA256: ${{ steps.release_apk.outputs.release_sha256 }}
+          APP_VERSION: ${{ needs.build-native-apk.outputs.app_version }}
+          APP_VERSION_CODE: ${{ needs.build-native-apk.outputs.app_version_code }}
+          APK_NAME: ${{ needs.build-native-apk.outputs.apk_name }}
+          APK_PATH: ${{ needs.build-native-apk.outputs.apk_path }}
+          APK_SHA256: ${{ needs.build-native-apk.outputs.apk_sha256 }}
+          HAS_RELEASE: ${{ needs.build-native-apk.outputs.has_release }}
+          RELEASE_NAME: ${{ needs.build-native-apk.outputs.release_name }}
+          RELEASE_PATH: ${{ needs.build-native-apk.outputs.release_path }}
+          RELEASE_SHA256: ${{ needs.build-native-apk.outputs.release_sha256 }}
         shell: bash
         run: |
           set -euo pipefail
           FILES=("${APK_PATH}" "${APK_PATH}.sha256")
-          NOTES="Automated Cairn v${APP_VERSION} (versionCode ${APP_VERSION_CODE}) build #${{ github.run_number }} (${{ github.sha }}). Debug SHA-256: ${APK_SHA256}"
+          NOTES="Verified Cairn v${APP_VERSION} (versionCode ${APP_VERSION_CODE}) build #${{ github.run_number }} (${{ github.sha }}). Debug SHA-256: ${APK_SHA256}"
           if [ "${HAS_RELEASE}" = "true" ] && [ -f "${RELEASE_PATH}" ]; then
             FILES+=("${RELEASE_PATH}" "${RELEASE_PATH}.sha256")
             NOTES="${NOTES} | Release SHA-256: ${RELEASE_SHA256}"
@@ -427,11 +543,11 @@ jobs:
             TITLE="Cairn v${APP_VERSION} Latest APK (Build #${{ github.run_number }})"
           fi
 
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "${FILES[@]}" --clobber
-            gh release edit "$TAG" --title "$TITLE" --notes "$NOTES" "${EXTRA_ARGS[@]}"
+          if gh release view "$TAG" -R "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${FILES[@]}" --clobber -R "${{ github.repository }}"
+            gh release edit "$TAG" --title "$TITLE" --notes "$NOTES" ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"} -R "${{ github.repository }}"
           else
-            gh release create "$TAG" "${FILES[@]}" --target "${{ github.sha }}" --title "$TITLE" --notes "$NOTES" "${EXTRA_ARGS[@]}"
+            gh release create "$TAG" "${FILES[@]}" --target "${{ github.sha }}" --title "$TITLE" --notes "$NOTES" ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"} -R "${{ github.repository }}"
           fi
 
           DIRECT_URL="https://github.com/${{ github.repository }}/releases/download/${TAG}/${APK_NAME}"
@@ -445,28 +561,11 @@ jobs:
       - name: Optional Gofile.io mirror upload
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.upload_to_gofile == true }}
         continue-on-error: true
-        working-directory: .
         shell: bash
         run: |
           set -euo pipefail
-          APK_FILE="${{ steps.package_apk.outputs.apk_path }}"
+          APK_FILE="${{ needs.build-native-apk.outputs.apk_path }}"
           SERVER=$(curl -fsSL https://api.gofile.io/servers | python3 -c "import json,sys; print(json.load(sys.stdin)['data']['servers'][0]['name'])")
           DOWNLOAD_PAGE=$(curl -fsSL -F "file=@${APK_FILE}" "https://${SERVER}.gofile.io/contents/uploadfile" | python3 -c "import json,sys; print(json.load(sys.stdin)['data']['downloadPage'])")
           echo "- **Gofile Mirror:** ${DOWNLOAD_PAGE}" >> "$GITHUB_STEP_SUMMARY"
           echo "Uploaded to Gofile: ${DOWNLOAD_PAGE}"
-
-      - name: Upload build logs and failure reports
-        if: failure()
-        uses: actions/upload-artifact@v6
-        with:
-          name: Cairn-Failure-Reports
-          path: |
-            native/build-debug.log
-            native/build-tests.log
-            native/build-lint.log
-            native/build-release.log
-            native/app/build/reports/cairn-qa/
-            native/app/build/reports/tests/
-            native/app/build/reports/lint-results-debug.*
-          if-no-files-found: ignore
-          retention-days: 14

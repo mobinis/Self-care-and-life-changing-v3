@@ -270,11 +270,15 @@ object OpenSourceHarnessClient {
                         "/api/tags" -> "Ollama Server"
                         else -> "OpenAI-Compatible Server"
                     }
+                    val safeSnippet = CloudAiHubEngine.redactSensitiveText(body)
+                        .take(80)
+                        .replace('\n', ' ')
+                        .replace('\r', ' ')
                     return HarnessServerHealth(
                         reachable = true,
                         statusCode = code,
                         label = "Connected · $kind",
-                        detail = "HTTP $code from $path (${body.take(80).replace('\n', ' ')})"
+                        detail = "HTTP $code from $path ($safeSnippet)"
                     )
                 }
                 if (code == 401 || code == 403) {

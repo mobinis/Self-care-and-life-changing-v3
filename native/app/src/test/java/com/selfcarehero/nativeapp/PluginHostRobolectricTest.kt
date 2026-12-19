@@ -11,11 +11,17 @@ import com.selfcarehero.nativeapp.plugins.PluginLifecycleState
 import com.selfcarehero.nativeapp.plugins.PluginNodeType
 import com.selfcarehero.nativeapp.plugins.PluginVisualEditorEngine
 import com.selfcarehero.nativeapp.plugins.Tier2ReferencePluginFactory
+import com.selfcarehero.nativeapp.testutil.AsyncTestAwait
+import com.selfcarehero.nativeapp.testutil.CairnTestFixtures
+import com.selfcarehero.nativeapp.testutil.MainDispatcherRule
 import com.selfcarehero.nativeapp.ui.*
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -26,10 +32,25 @@ import java.io.File
 @Config(sdk = [34])
 class PluginHostRobolectricTest {
 
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
+    private fun appContext(): SelfCareHeroApp = ApplicationProvider.getApplicationContext()
+
+    @Before
+    fun setUp() {
+        CairnTestFixtures.resetRobolectricAppStorage(appContext())
+    }
+
+    @After
+    fun tearDown() {
+        CairnTestFixtures.resetRobolectricAppStorage(appContext())
+    }
+
     // 18. Process recreation test via Robolectric SanctuaryViewModel + SavedStateHandle + disk store
     @Test
     fun `18 process recreation restores selected plugin, registry, and committed records across ViewModel instances`() {
-        val app = ApplicationProvider.getApplicationContext<SelfCareHeroApp>()
+        val app = appContext()
         val store = IsolatedPluginStore(app.filesDir)
         val entries = PluginContextPackGenerator.buildDailyCalmCheckinPackageEntries()
         val (_, rep) = store.stageAndValidatePackage(entries, nowEpochMs = 1_765_000_000_000L)
@@ -62,28 +83,20 @@ class PluginHostRobolectricTest {
             cancelled = false
         )
 
-        // Wait briefly for IO coroutine flush on Robolectric background executor
-        val deadline = System.currentTimeMillis() + 5_000L
-        var savedCount = 0
-        while (System.currentTimeMillis() < deadline) {
-            savedCount = store.loadInstanceState(activated.pluginId, activated.installationId)
-                .records["checkins"]?.size ?: 0
-            if (savedCount >= 1) break
-            Thread.sleep(50)
+        AsyncTestAwait.awaitCondition(timeoutMs = 10_000L, description = "plugin checkin record flush") {
+            (store.loadInstanceState(activated.pluginId, activated.installationId)
+                .records["checkins"]?.size ?: 0) >= 1
         }
+        val savedCount = store.loadInstanceState(activated.pluginId, activated.installationId)
+            .records["checkins"]?.size ?: 0
         assertEquals(1, savedCount)
 
         // Simulate OS process death: construct fresh SavedStateHandle preserving saved keys + new SanctuaryViewModel
         val restoredHandle = SavedStateHandle(mapOf("selectedPluginId" to savedHandle1.get<String>("selectedPluginId")))
         val vm2 = SanctuaryViewModel(app, restoredHandle)
-        val loadDeadline = System.currentTimeMillis() + 5_000L
-        while (System.currentTimeMillis() < loadDeadline) {
-            if (vm2.activePluginRender.value != null &&
+        AsyncTestAwait.awaitCondition(timeoutMs = 10_000L, description = "vm2 activePluginRender hydration") {
+            vm2.activePluginRender.value != null &&
                 !vm2.activePluginRender.value?.recordCollections?.get("checkins").isNullOrEmpty()
-            ) {
-                break
-            }
-            Thread.sleep(50)
         }
 
         assertEquals(activated.pluginId, vm2.selectedPluginId.value)
@@ -99,7 +112,7 @@ class PluginHostRobolectricTest {
     // 25. Host remains usable after plugin failure
     @Test
     fun `25 host workspace and ViewModel remain responsive and intact after malformed or quarantined plugin failure`() {
-        val app = ApplicationProvider.getApplicationContext<SelfCareHeroApp>()
+        val app = appContext()
         val vm = SanctuaryViewModel(app, SavedStateHandle())
 
         // Attempt importing a corrupted ZIP byte payload
@@ -130,11 +143,9 @@ class PluginHostRobolectricTest {
             nodeId = "form_checkin",
             formInputs = mapOf("state" to "calm", "note" to "Should quarantine cleanly")
         )
-        val deadline = System.currentTimeMillis() + 5_000L
-        while (System.currentTimeMillis() < deadline) {
-            val st = vm.pluginRegistry.value.firstOrNull { it.pluginId == activated.pluginId }?.lifecycleState
-            if (st == PluginLifecycleState.QUARANTINED.id) break
-            Thread.sleep(50)
+        AsyncTestAwait.awaitCondition(timeoutMs = 10_000L, description = "tampered plugin transition to QUARANTINED") {
+            vm.pluginRegistry.value.firstOrNull { it.pluginId == activated.pluginId }?.lifecycleState ==
+                PluginLifecycleState.QUARANTINED.id
         }
         assertEquals(
             PluginLifecycleState.QUARANTINED.id,
@@ -152,7 +163,7 @@ class PluginHostRobolectricTest {
     // 64. Phase 3c Visual Builder process-death recovery (SavedStateHandle + disk) of valid & invalid local drafts and export gate safety
     @Test
     fun `64 process recreation recovers both valid and incomplete local studio drafts via SavedStateHandle and disk while blocking invalid export`() {
-        val app = ApplicationProvider.getApplicationContext<SelfCareHeroApp>()
+        val app = appContext()
         val handle1 = SavedStateHandle()
         val vm1 = SanctuaryViewModel(app, handle1)
 
@@ -172,11 +183,8 @@ class PluginHostRobolectricTest {
         )
         assertFalse("Incomplete <48dp draft must report blocking error live", vm1.editorCompatibilityReport.value.valid)
 
-        // Wait briefly for disk recovery snapshot flush
-        val deadline = System.currentTimeMillis() + 5_000L
-        while (System.currentTimeMillis() < deadline) {
-            if (vm1.pluginStore.loadRecoveryEditorSession()?.draft?.pluginId == initialPluginId) break
-            Thread.sleep(50)
+        AsyncTestAwait.awaitCondition(timeoutMs = 10_000L, description = "editor recovery snapshot disk flush") {
+            vm1.pluginStore.loadRecoveryEditorSession()?.draft?.pluginId == initialPluginId
         }
         assertNotNull(vm1.pluginStore.loadRecoveryEditorSession())
 
@@ -204,19 +212,14 @@ class PluginHostRobolectricTest {
 
         // 2. Repair touch target cleanly and confirm disk recovery on a fresh empty SavedStateHandle also works
         vm2.applyEditorPropertyValues(addedNodeId, mapOf("minTouchTargetDp" to "48"))
-        val repairDeadline = System.currentTimeMillis() + 5_000L
-        while (System.currentTimeMillis() < repairDeadline) {
+        AsyncTestAwait.awaitCondition(timeoutMs = 10_000L, description = "repaired editor recovery flush") {
             val snap = vm2.pluginStore.loadRecoveryEditorSession()
-            val repaired = snap?.draft?.document?.nodes?.firstOrNull { it.nodeId == addedNodeId }
-            if (repaired?.minTouchTargetDp == 48) break
-            Thread.sleep(50)
+            snap?.draft?.document?.nodes?.firstOrNull { it.nodeId == addedNodeId }?.minTouchTargetDp == 48
         }
 
         val vm3 = SanctuaryViewModel(app, SavedStateHandle())
-        val diskDeadline = System.currentTimeMillis() + 5_000L
-        while (System.currentTimeMillis() < diskDeadline) {
-            if (vm3.pluginEditorSession.value.draft.pluginId == initialPluginId) break
-            Thread.sleep(50)
+        AsyncTestAwait.awaitCondition(timeoutMs = 10_000L, description = "vm3 disk editor session restore") {
+            vm3.pluginEditorSession.value.draft.pluginId == initialPluginId
         }
         assertEquals(initialPluginId, vm3.pluginEditorSession.value.draft.pluginId)
         assertEquals(EditorCanvasMode.ACCESSIBLE_OUTLINE, vm3.pluginEditorSession.value.mode)
@@ -226,7 +229,7 @@ class PluginHostRobolectricTest {
     // 77. Phase 4 Tier-2 Process-Death Survival of Route Navigation Stack, Tags, Favorites, Drafts & [[WikiLinks]]
     @Test
     fun `77 process recreation preserves Tier 2 activeRouteId routeStack tags favorites drafts and wikilinked notes`() {
-        val app = ApplicationProvider.getApplicationContext<SelfCareHeroApp>()
+        val app = appContext()
         val store = IsolatedPluginStore(app.filesDir)
         val entries = Tier2ReferencePluginFactory.buildSecondBrainPackageEntries()
         val (_, rep) = store.stageAndValidatePackage(entries, nowEpochMs = 1_765_000_000_000L)
@@ -259,41 +262,34 @@ class PluginHostRobolectricTest {
             confirmed = true
         )
 
-        val saveDeadline = System.currentTimeMillis() + 15_000L
         var targetRecordId: String? = null
-        while (System.currentTimeMillis() < saveDeadline) {
-            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+        AsyncTestAwait.awaitCondition(timeoutMs = 15_000L, description = "Tier-2 note persistence on disk") {
             val st = store.loadInstanceState(activated.pluginId, activated.installationId)
             val note = st.records["notes"]?.firstOrNull { it.fields["title"] == "Evergreen Note" }
             if (note != null && st.activeRouteId == "notes") {
                 targetRecordId = note.id
-                break
+                true
+            } else {
+                false
             }
-            Thread.sleep(50)
         }
         assertNotNull("Expected Tier-2 note to persist on disk", targetRecordId)
         vm1.togglePluginRecordFlag(activated.pluginId, "notes", targetRecordId!!, favorite = true)
 
-        val flagDeadline = System.currentTimeMillis() + 15_000L
-        while (System.currentTimeMillis() < flagDeadline) {
-            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+        AsyncTestAwait.awaitCondition(timeoutMs = 15_000L, description = "Tier-2 favorite flag persistence") {
             val note = store.loadInstanceState(activated.pluginId, activated.installationId)
                 .records["notes"]?.firstOrNull { it.id == targetRecordId }
-            if (note?.isFavorite == true) break
-            Thread.sleep(50)
+            note?.isFavorite == true
         }
 
         // Simulate process death by restoring only SavedStateHandle keys into fresh SanctuaryViewModel
         val restoredHandle = SavedStateHandle(mapOf("selectedPluginId" to handle1.get<String>("selectedPluginId")))
         val vm2 = SanctuaryViewModel(app, restoredHandle)
-        val reloadDeadline = System.currentTimeMillis() + 15_000L
-        while (System.currentTimeMillis() < reloadDeadline) {
-            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+        AsyncTestAwait.awaitCondition(timeoutMs = 15_000L, description = "vm2 Tier-2 render restoration") {
             val r = vm2.activePluginRender.value
-            if (r != null && r.activeRouteId == "notes" && !r.recordCollections["notes"].isNullOrEmpty()) break
-            Thread.sleep(50)
+            r != null && r.activeRouteId == "notes" && !r.recordCollections["notes"].isNullOrEmpty()
         }
-        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+        AsyncTestAwait.drainMainLooper()
 
         val rendered = vm2.activePluginRender.value
         assertNotNull(rendered)
@@ -308,3 +304,4 @@ class PluginHostRobolectricTest {
         assertEquals("Spaced Retrieval", rendered.wikiLinkIndex?.danglingLinks?.first()?.targetTitle)
     }
 }
+
