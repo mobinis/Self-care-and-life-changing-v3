@@ -226,9 +226,12 @@ PACKAGE_RE = re.compile(r"^package\s+([\w.]+)", re.M)
 TOP_LEVEL_DECL_RE = re.compile(
     r"^(?:public\s+|internal\s+|data\s+|sealed\s+|enum\s+|abstract\s+|open\s+|annotation\s+|value\s+)*(class|interface|object)\s+([A-Za-z_]\w*)\b"
 )
+TOP_LEVEL_PROP_RE = re.compile(
+    r"^(?:public\s+|internal\s+|const\s+)*(val|var)\s+([A-Za-z_]\w*)\s*(?::|=)"
+)
 
 
-def extract_top_level_decls(path: Path) -> tuple[str, list[tuple[str, int]]]:
+def extract_top_level_decls(path: Path, include_props: bool) -> tuple[str, list[tuple[str, int]]]:
     text = path.read_text(encoding="utf-8", errors="replace")
     pkg_match = PACKAGE_RE.search(text)
     pkg = pkg_match.group(1) if pkg_match else ""
@@ -236,26 +239,34 @@ def extract_top_level_decls(path: Path) -> tuple[str, list[tuple[str, int]]]:
     for ln, raw_line in enumerate(text.splitlines(), start=1):
         match = TOP_LEVEL_DECL_RE.match(raw_line)
         if match:
-            decls.append((match.group(2), ln))
+            decls.append((f"type:{match.group(2)}", ln))
+            continue
+        if include_props:
+            pmatch = TOP_LEVEL_PROP_RE.match(raw_line)
+            if pmatch:
+                decls.append((f"prop:{pmatch.group(2)}", ln))
     return pkg, decls
 
 
 def find_duplicate_decls(kt_files: list[Path]) -> list[str]:
-    by_pkg_name: dict[tuple[str, str], list[tuple[Path, int]]] = {}
+    main_by_pkg_name: dict[tuple[str, str], list[tuple[Path, int]]] = {}
+    test_by_pkg_name: dict[tuple[str, str], list[tuple[Path, int]]] = {}
     for kt in kt_files:
         norm = kt.as_posix()
-        if "/src/test/" in norm or "/src/androidTest/" in norm:
-            continue
-        pkg, decls = extract_top_level_decls(kt)
+        is_test = "/src/test/" in norm or "/src/androidTest/" in norm
+        pkg, decls = extract_top_level_decls(kt, include_props=not is_test)
+        bucket = test_by_pkg_name if is_test else main_by_pkg_name
         for name, ln in decls:
-            by_pkg_name.setdefault((pkg, name), []).append((kt, ln))
+            bucket.setdefault((pkg, name), []).append((kt, ln))
     errors: list[str] = []
-    for (pkg, name), locs in sorted(by_pkg_name.items()):
-        if len(locs) > 1:
-            joined = ", ".join(f"{p}:{ln}" for p, ln in locs)
-            errors.append(
-                f"duplicate top-level declaration '{pkg}.{name}' in: {joined}"
-            )
+    for label, bucket in (("declaration", main_by_pkg_name), ("test declaration", test_by_pkg_name)):
+        for (pkg, key), locs in sorted(bucket.items()):
+            if len(locs) > 1:
+                display_name = key.split(":", 1)[1]
+                joined = ", ".join(f"{p}:{ln}" for p, ln in locs)
+                errors.append(
+                    f"duplicate top-level {label} '{pkg}.{display_name}' in: {joined}"
+                )
     return errors
 
 

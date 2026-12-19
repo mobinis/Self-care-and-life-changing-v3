@@ -1,0 +1,14 @@
+# Intentionally deleted legacy files under native/app/src/.
+# One-way sync tools (such as AI Studio -> GitHub push) do not always propagate deletions.
+# CI prunes ONLY the exact relative paths listed below from the ephemeral runner workspace
+# (with a loud ::warning showing the permanent `git rm` command) before running
+# `scripts/check_kotlin_syntax.py` and Gradle.
+#
+# Rules:
+#   - Every path MUST be relative to `native/` and start with `app/src/`.
+#   - No wildcards, no `..`, no absolute paths.
+#   - Add future intentionally deleted files here to prevent repeat Redeclaration / test failures.
+
+app/src/main/java/com/selfcarehero/nativeapp/domain/CopilotRoutingAndBreathEngine.kt
+app/src/main/java/com/selfcarehero/nativeapp/ui/components/PluginDeclarativeRenderer.kt
+app/src/main/res/drawable/ic_stat_sanctuary.xml

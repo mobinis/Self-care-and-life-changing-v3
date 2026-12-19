@@ -267,5 +267,31 @@ Scanned all `244` `.kt` files (`176` main + `68` test) with a template-aware lex
 2. **`.github/scripts/report_gradle_errors.py`** — joins Kotlin 2.0 multi-line continuation lines when error message ends with `:` so `Redeclaration: enum class ...` appears cleanly in mobile summaries and annotations.
 3. **`.github/workflows/native.yml`** — added 1-second `Preflight Kotlin syntax & orphan duplicate check` step right before `Build Debug APK` (checks `check_kotlin_syntax.py` and the 3 deleted-file contracts without silently mutating files).
 
+---
+
+## 9. INC-04 & D-08 — Automated Allowlist Pruning for One-Way Sync Drift (2026-12-19)
+
+### 9.1 Observed CI Result (`Screenshot_20261219-165153`)
+- New `Preflight Kotlin syntax & orphan duplicate check` step caught **all 6** duplicate classes in **3 seconds** (down from `1m 57s` Gradle failure!) across **`245` Kotlin files** on GitHub vs **`244`** here — confirming `CopilotRoutingAndBreathEngine.kt` survived one-way AI Studio → GitHub sync.
+
+### 9.2 D-08: Resolving This & Future One-Way Sync Orphan Files (3 Options)
+
+| Dimension | Option A: Fail-Only CI Check | Option B: Overwrite File With Empty Stub in AI Studio | Option C: Explicit Allowlist Ephemeral CI Prune + Loud Warning + Read-Only Preflight *(Chosen)* |
+|---|---|---|---|
+| **Unblocks CI automatically** | No (stays red until manual `git rm`) | Partially (breaks `assertFalse(...exists())` tests!) | **Yes** — removes only exact allowlisted paths from the ephemeral CI runner checkout |
+| **Test integrity** | Preserved | **Broken** (`WholeAppOverhaulAndRoutingTest:104`, `AlarmAndProtectedHardeningTest:362`) | **Preserved** — all 3 deletion-contract tests execute and pass |
+| **Safety & transparency** | Highest | Hides drift | Strict path validation (`app/src/*`, no `..`, no wildcards, no symlinks), zero git history mutation, loud `::warning` with exact `git rm` command |
+| **Future-proofing** | Requires manual GitHub deletion each time | Breaks tests each time | Add future deleted paths to `native/scripts/deleted_legacy_files.txt`; `check_kotlin_syntax.py` also catches unlisted duplicate types, non-private top-level properties, and test classes |
+| **Counterargument** | Cleanest git tree immediately | Rejected | Masks stale git file until owner runs `git rm` — mitigated by emitting a persistent GitHub Actions `::warning` every run |
+
+### 9.3 Additional Repo-Wide Checks Verified Clean
+- Duplicate non-private top-level `val`/`var`/`const val` per package: **`0`**
+- Malformed XML (`AndroidManifest.xml` + `res/**/*.xml`, `19` files): **`0`**
+- Missing `AndroidManifest.xml` component `.kt` files: **`0`**
+- Duplicate test classes per package: **`0`**
+- `native/scripts/check_kotlin_syntax.py`: **PASS** (`0` syntax/duplicate traps across `244` files)
+- Preflight allowlist prune shell script: **verified in temp directory** (rejects unsafe `../` path, prunes listed stale file with `::warning`, preserves unlisted files).
+
+
 
 

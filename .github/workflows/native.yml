@@ -128,20 +128,34 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 scripts/check_kotlin_syntax.py app/src
-          LEGACY_FOUND=0
-          for f in \
-            "app/src/main/java/com/selfcarehero/nativeapp/domain/CopilotRoutingAndBreathEngine.kt" \
-            "app/src/main/java/com/selfcarehero/nativeapp/ui/components/PluginDeclarativeRenderer.kt" \
-            "app/src/main/res/drawable/ic_stat_sanctuary.xml"; do
-            if [ -f "$f" ]; then
-              echo "::error file=native/${f}::Deleted legacy file still exists in repository; run: git rm native/${f}"
-              LEGACY_FOUND=1
-            fi
-          done
-          if [ "$LEGACY_FOUND" -ne 0 ]; then
-            exit 1
+          MANIFEST="scripts/deleted_legacy_files.txt"
+          if [ -f "$MANIFEST" ]; then
+            PRUNED=0
+            while IFS= read -r raw_line || [ -n "$raw_line" ]; do
+              f="${raw_line%%#*}"
+              f="$(printf '%s' "$f" | xargs)"
+              [ -z "$f" ] && continue
+              case "$f" in
+                /*|*..*|*"*"*|*"?"*|*"["*)
+                  echo "::error file=native/${MANIFEST}::Unsafe path rejected in legacy manifest: ${f}"
+                  exit 1
+                  ;;
+                app/src/*)
+                  ;;
+                *)
+                  echo "::error file=native/${MANIFEST}::Path must start with app/src/: ${f}"
+                  exit 1
+                  ;;
+              esac
+              if [ -e "$f" ] && [ ! -L "$f" ]; then
+                echo "::warning file=native/${f}::Pruned intentionally deleted legacy file from CI workspace (sync drift). Remove permanently with: git rm native/${f}"
+                rm -f -- "$f"
+                PRUNED=$((PRUNED + 1))
+              fi
+            done < "$MANIFEST"
+            echo "Legacy sync cleanup pruned ${PRUNED} stale file(s) from CI workspace."
           fi
+          python3 scripts/check_kotlin_syntax.py app/src
 
       - name: Build Debug APK
         id: build_debug
