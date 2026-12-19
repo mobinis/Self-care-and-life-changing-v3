@@ -155,3 +155,63 @@ Files inspected directly during Pass 3:
   - Physical Samsung Galaxy M31s (`360x800 dp`, Android 12 / One UI 4.1) verification: soft-keyboard overlap, TalkBack focus order, dark/light contrast, font scale `1.3x`/`1.5x`, Doze/One UI battery killer behavior, lockscreen FSI, reboot Direct Boot firing.
 - **Play Store distribution ambiguity:** Owner must confirm whether distribution stays direct GitHub APK / sideloaded or targets Google Play (determines **D-01** `USE_EXACT_ALARM` decision).
 - **Upstream deleted history:** Legacy `docs/quality/catalog/` (1,450 JSONL records) was deleted upstream in commit `c4042e5` prior to this snapshot and is intentionally not fabricated.
+
+---
+
+## 6. INC-01 — GitHub Actions Run #96 (`:app:kspDebugKotlin`) Failure Log (2026-12-19)
+
+### 6.1 What Was Observed (7 Attached CI Screenshots)
+- **Workflow / Run:** `Native Android APK` (`native.yml`), job `build-native-apk`, run `#96` (`feat(security): add defensive security skill and QA report CI step`), failed in `1m 7s`.
+- **Failing Step:** `Build Debug APK` (`./gradlew :app:assembleDebug --no-daemon --max-workers=1 --console=plain`) failed in `41s` at task **`:app:kspDebugKotlin`** (`42` parser errors reported).
+- **Root Error Lines:**
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/ui/screens/TimeBlockingAlmanacViews.kt:157:16 — Expecting ')'`
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/ui/screens/TimeBlockingAlmanacViews.kt:157:17 — Property getter or setter expected`
+  - `native/app/src/main/java/com/selfcarehero/nativeapp/ui/screens/TimeBlockingAlmanacViews.kt:158:5..163:1 — Expecting a top level declaration` (`40` cascading errors).
+- **Downstream Impact:** `Verify and package Debug APK`, `Run unit tests`, `Run Android Lint`, `Generate and verify Cairn QA report`, and release/publish steps were skipped. `Cairn-Failure-Reports` (`1.23 KB`) was uploaded.
+- **Secondary Observations:**
+  1. **Annotation Spam (UI UX Defect):** GitHub Actions Annotations showed `TimeBlockingAlmanacViews.kt#L158 Expecting a top level declaration` repeated **8 times**, pushing the root-cause `L157 Expecting ')'` error to the bottom of the mobile view.
+  2. **Gradle Version Notice:** `Gradle 8.10.2` triggered `gradle/actions/setup-gradle`'s generic "Gradle version is out of date" notice (NOT the cause of the failure).
+  3. **Minor Non-Blocking UI Note:** While inspecting `COZY_FILTER_KEYS` consumer at `TimeBlockingAlmanacViews.kt:760`, observed `.heightIn(min = 38.dp)` on the category filter chip (below `48.dp` target; left untouched to keep this fix surgical).
+
+### 6.2 Reverse-Engineered Root Cause
+In `TimeBlockingAlmanacViews.kt:155-163`:
+```kotlin
+private val COZY_FILTER_KEYS = listOf(
+    "all" to "All",
+    "deep-work" -> "Craft",   // BUG: Kotlin `when` arrow instead of Pair infix `to`
+    "health" -> "Vitality",
+    "learning" -> "Learn",
+    "systems" -> "Systems",
+    "relationships" -> "Care",
+    "rest" -> "Rest"
+)
+```
+- Copied from the `when` expression immediately above (`categoryShortLabel`, lines 145–153), leaving `"all" to "All"` valid and lines 157–162 using `->` instead of `to`.
+- Both call sites (`TimeBlockingAlmanacViews.kt:748` and `938`) destructure `(key, label)` as `Pair<String, String>`.
+- The Kotlin parser rejected `->` inside `listOf(...)` at `157:16`, exited the call early, and misparsed lines `158–163` as top-level declarations (40 cascade errors).
+- **Why earlier container checks missed it:** Naive delimiter balancing only verifies `()`/`{}`/`[]` counts, which were balanced here.
+- **Why Annotations repeated `L158`:** `.github/scripts/report_gradle_errors.py` deduplicated by `(file, line, col, message)`, treating each column of the same cascade on line 158 as a separate error.
+
+### 6.3 Full 244-File Kotlin Sweep Results
+Scanned all `244` `.kt` files (`176` main + `68` test) with a template-aware lexer:
+- Collection builders with top-level `->`: **`1`** (`TimeBlockingAlmanacViews.kt:155` — **fixed**).
+- Template-aware delimiter mismatches: **`0`** (`CloudAiHubDialogContent.kt:256` verified valid nested `${...}` template).
+- Missing commas between `Pair` lines / `when` with `to` / late `import`s / JS `=>`: **`0`**.
+- `===` matches: **`1`** (`AlarmKlaxonPlayer.kt:207` — valid Kotlin referential equality `currentConfig === cfg`).
+- `-> to in setOf(...)`: **`5`** (`AlarmInstanceStateMachine.kt` — valid `when` branches referencing parameter `to`).
+
+### 6.4 Options Considered & Best-Part Selection
+
+| Decision | Option A | Option B | Option C (Chosen — Best Parts) |
+|---|---|---|---|
+| **Fix `COZY_FILTER_KEYS`** | Replace `->` with `to` on lines 157–162 | Derive labels dynamically from `categoryShortLabel` (adds special-case `"all"` override & extra runtime call) | Keep static `listOf("all" to "All", ...)` with `to` — zero allocation, clearest diff, exact `Pair<String, String>` contract |
+| **Prevent future no-JDK parse bugs** | Do nothing (rely only on CI) | Add full Kotlin parser dependency | Add zero-dependency `native/scripts/check_kotlin_syntax.py` (template-aware delimiters, collection `->` vs `to`, unterminated strings, JS `=>`) |
+| **Mobile CI error readability** | Keep per-column dedup (spams 8 `L158` boxes) | Hide all cascades completely (loses count info) | Collapse by `(file, line, message)` keeping first/lowest column and appending `(+N more on line L)` in `.github/scripts/report_gradle_errors.py` |
+| **D-06: Gradle `8.10.2` notice** | Blindly bump to Gradle 9.x *(breaks AGP `8.7.3`)* | Coordinate full AGP + Gradle + KSP + Kotlin upgrade *(separate PR risk)* | Keep `Gradle 8.10.2` (within AGP `8.7.3` compatible `8.9–8.11.x` band) until a dedicated toolchain upgrade PR |
+
+### 6.5 Implemented Changes & Verification Log
+1. **`native/app/src/main/java/com/selfcarehero/nativeapp/ui/screens/TimeBlockingAlmanacViews.kt:155-163`** — replaced `->` with `to` on lines 157–162.
+2. **`native/scripts/check_kotlin_syntax.py`** — created zero-dependency template-aware Kotlin preflight script; **verified negative probe rejects synthetic `listOf("b" -> "B")` (rc=1) and passes (`0` errors / `244` real `.kt` files) after the fix**.
+3. **`.github/scripts/report_gradle_errors.py`** — added `collapse_same_line_issues(...)` + `format_issue_message(...)`; **verified with synthetic CI run `#96` log (`42` raw issues → `8` clean unique line/message entries with `L157:16 Expecting ')'` #1 and `L158:5 (+7 more on line 158)` collapsed)**.
+4. **Still Blocked in Container:** Re-running `./gradlew :app:assembleDebug`, `:app:testDebugUnitTest`, `:app:lintDebug`, and `:app:cairnQaVerify` requires GitHub Actions CI or a local JDK 17 + Android SDK 36 machine.
+

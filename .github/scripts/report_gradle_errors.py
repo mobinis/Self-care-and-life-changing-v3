@@ -165,6 +165,34 @@ def parse_log(text: str, workspace: str) -> tuple[list[str], list[BuildIssue]]:
     return failed_tasks, issues
 
 
+def collapse_same_line_issues(issues: list[BuildIssue]) -> list[tuple[BuildIssue, int]]:
+    """Keep the first (root-cause) error per (file, line, message) and count cascades on that line."""
+    grouped: dict[tuple[str | None, int | None, str], tuple[BuildIssue, int]] = {}
+    order: list[tuple[str | None, int | None, str]] = []
+    for issue in issues:
+        key = (issue.file, issue.line, issue.message)
+        if key not in grouped:
+            grouped[key] = (issue, 1)
+            order.append(key)
+        else:
+            first, count = grouped[key]
+            if (
+                first.col is not None
+                and issue.col is not None
+                and issue.col < first.col
+            ):
+                first = issue
+            grouped[key] = (first, count + 1)
+    return [grouped[k] for k in order]
+
+
+def format_issue_message(issue: BuildIssue, repeat_count: int) -> str:
+    if repeat_count > 1:
+        extra = repeat_count - 1
+        return f"{issue.message} (+{extra} more on line {issue.line})"
+    return issue.message
+
+
 def format_location(issue: BuildIssue) -> str:
     if not issue.file:
         return ""
@@ -175,7 +203,7 @@ def format_location(issue: BuildIssue) -> str:
     return issue.file
 
 
-def emit_annotation(level: str, issue: BuildIssue, title: str) -> None:
+def emit_annotation(level: str, issue: BuildIssue, title: str, message_override: str | None = None) -> None:
     props: list[str] = []
     if issue.file:
         props.append(f"file={escape_prop(issue.file)}")
@@ -186,7 +214,8 @@ def emit_annotation(level: str, issue: BuildIssue, title: str) -> None:
     if title:
         props.append(f"title={escape_prop(title)}")
     prop_str = (" " + ",".join(props)) if props else ""
-    print(f"::{level}{prop_str}::{escape_data(issue.message)}")
+    msg = message_override if message_override is not None else issue.message
+    print(f"::{level}{prop_str}::{escape_data(msg)}")
 
 
 def main() -> int:
@@ -207,53 +236,62 @@ def main() -> int:
     text = log_path.read_text(encoding="utf-8", errors="replace")
     workspace = os.environ.get("GITHUB_WORKSPACE", "")
     failed_tasks, issues = parse_log(text, workspace)
+    grouped = collapse_same_line_issues(issues)
 
     # 1. Emit GitHub Actions annotations (readable in UI + public Check Runs API)
-    for issue in issues[: args.max_annotations]:
-        emit_annotation(args.level, issue, args.title)
-    if len(issues) > args.max_annotations:
-        remaining = len(issues) - args.max_annotations
+    for issue, count in grouped[: args.max_annotations]:
+        emit_annotation(args.level, issue, args.title, format_issue_message(issue, count))
+    if len(grouped) > args.max_annotations:
+        remaining = len(grouped) - args.max_annotations
         print(
             f"::{args.level} title={escape_prop(args.title)}::"
-            f"... and {remaining} more issue(s). Download Cairn-Failure-Reports for the full log."
+            f"... and {remaining} more unique error line(s). Download Cairn-Failure-Reports for the full log."
         )
 
     # 2. Print concise mobile-friendly summary at the bottom of stdout
     banner = "=" * 64
     print("")
     print(banner)
-    print(f"{args.title.upper()} — {len(issues)} issue(s) detected")
+    print(
+        f"{args.title.upper()} — {len(issues)} issue(s) ({len(grouped)} unique line/message)"
+    )
     if failed_tasks:
         print(f"Failed task(s): {', '.join(failed_tasks)}")
     print(banner)
-    for idx, issue in enumerate(issues[: args.max_annotations], start=1):
+    for idx, (issue, count) in enumerate(grouped[: args.max_annotations], start=1):
         loc = format_location(issue)
+        msg = format_issue_message(issue, count)
         if loc:
-            print(f"{idx}. {loc} — {issue.message}")
+            print(f"{idx}. {loc} — {msg}")
         else:
-            print(f"{idx}. {issue.message}")
-    if len(issues) > args.max_annotations:
-        print(f"... and {len(issues) - args.max_annotations} more issue(s) in {log_path.name}")
+            print(f"{idx}. {msg}")
+    if len(grouped) > args.max_annotations:
+        print(
+            f"... and {len(grouped) - args.max_annotations} more unique error line(s) in {log_path.name}"
+        )
     print(banner)
 
     # 3. Append Markdown summary to $GITHUB_STEP_SUMMARY
     summary_path = os.environ.get("GITHUB_STEP_SUMMARY", "")
     if summary_path:
         icon = "Warning" if args.level == "warning" else "Failed"
-        md_lines = [f"### {args.title} ({icon} — {len(issues)} issue(s))"]
+        md_lines = [
+            f"### {args.title} ({icon} — {len(issues)} issue(s), {len(grouped)} unique line/message)"
+        ]
         if failed_tasks:
             tasks_fmt = ", ".join(f"`{t}`" for t in failed_tasks)
             md_lines.append(f"- **Failed task(s):** {tasks_fmt}")
         md_lines.append("")
-        for idx, issue in enumerate(issues[:50], start=1):
+        for idx, (issue, count) in enumerate(grouped[:50], start=1):
             loc = format_location(issue)
+            msg = format_issue_message(issue, count)
             if loc:
-                md_lines.append(f"{idx}. `{loc}` — {issue.message}")
+                md_lines.append(f"{idx}. `{loc}` — {msg}")
             else:
-                md_lines.append(f"{idx}. {issue.message}")
-        if len(issues) > 50:
+                md_lines.append(f"{idx}. {msg}")
+        if len(grouped) > 50:
             md_lines.append(
-                f"\n_...and {len(issues) - 50} more issue(s). See `Cairn-Failure-Reports` artifact._"
+                f"\n_...and {len(grouped) - 50} more unique error line(s). See `Cairn-Failure-Reports` artifact._"
             )
         md_lines.append("")
         with open(summary_path, "a", encoding="utf-8") as fh:

@@ -154,12 +154,12 @@ private fun categoryShortLabel(categoryId: String): String =
 
 private val COZY_FILTER_KEYS = listOf(
     "all" to "All",
-    "deep-work" -> "Craft",
-    "health" -> "Vitality",
-    "learning" -> "Learn",
-    "systems" -> "Systems",
-    "relationships" -> "Care",
-    "rest" -> "Rest"
+    "deep-work" to "Craft",
+    "health" to "Vitality",
+    "learning" to "Learn",
+    "systems" to "Systems",
+    "relationships" to "Care",
+    "rest" to "Rest"
 )
 
 @Composable
