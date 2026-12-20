@@ -90,9 +90,17 @@ fun CloudAiHubDialogContent(
     }
 
     val activeProvider = mergedCatalog.providers.firstOrNull { it.id == session.selectedProviderId }
-        ?: mergedCatalog.providers.first()
-    val activeModel = activeProvider.models.firstOrNull { it.id == session.selectedModelId }
-        ?: activeProvider.models.first()
+        ?: mergedCatalog.providers.firstOrNull()
+    val activeModel = activeProvider?.models?.firstOrNull { it.id == session.selectedModelId }
+        ?: activeProvider?.models?.firstOrNull()
+    if (activeProvider == null || activeModel == null) {
+        Text(
+            text = "No AI providers or models are currently available in this catalog. Add a custom platform or reconnect your gateway.",
+            style = MaterialTheme.typography.bodySmall,
+            color = style.text2
+        )
+        return
+    }
     val preflight = remember(appState, session.contextPolicy) {
         CloudAiHubEngine.buildPreflightContextDiff(appState, session.contextPolicy)
     }

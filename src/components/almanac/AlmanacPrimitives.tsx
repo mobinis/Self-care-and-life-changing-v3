@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { useDialogEscape } from '../useDialogA11y';
 import {
   Check,
   Shield,
@@ -381,12 +382,15 @@ export const AlmanacBlockModal: React.FC<{
     onSave({ ...draft, title: draft.title.trim() });
   };
 
+  useDialogEscape(true, onClose);
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-0 sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="almanac-block-modal-title"
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
       <form
         onSubmit={handleSubmit}
@@ -609,12 +613,15 @@ export const AlmanacPreferencesDrawer: React.FC<{
   onUpdateCircadian: (patch: Partial<CircadianConfig>) => void;
   onToggleSound: () => void;
   onClose: () => void;
-}> = ({ circadianConfig, soundEnabled, onUpdateCircadian, onToggleSound, onClose }) => (
+}> = ({ circadianConfig, soundEnabled, onUpdateCircadian, onToggleSound, onClose }) => {
+  useDialogEscape(true, onClose);
+  return (
   <div
     className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center sm:p-4"
     role="dialog"
     aria-modal="true"
     aria-labelledby="almanac-prefs-title"
+    onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
   >
     <div className="w-full max-w-md rounded-t-[var(--radius-card)] border border-[var(--line-strong)] bg-[var(--surface)] p-5 shadow-2xl sm:rounded-[var(--radius-card)]">
       <div className="flex items-center justify-between border-b border-[var(--line)] pb-3">
@@ -703,7 +710,8 @@ export const AlmanacPreferencesDrawer: React.FC<{
       </div>
     </div>
   </div>
-);
+  );
+};
 
 export function emptyBlockDraft(date: string, scheduledTime = '09:00', energy: TimeBlockEnergy = 'deep', inTimeline = true): BlockDraft {
   return {

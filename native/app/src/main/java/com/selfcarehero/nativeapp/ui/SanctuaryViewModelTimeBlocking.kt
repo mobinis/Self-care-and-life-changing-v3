@@ -618,11 +618,12 @@ fun SanctuaryViewModel.toggleCompleteTimeBlock(blockId: String) {
         if (committed != null && committed.first != committed.second) {
             if (clearedSnooze) scheduler.clearPendingSnooze(blockId)
             val wrapped = pendingRipple
-            if (wrapped != null && pendingRippleToast != null) {
+            val rippleToast = pendingRippleToast
+            if (wrapped != null && rippleToast != null) {
                 recordUndoSnapshot(
                     EcosystemCascadeAndUndoEngine.capturePreRippleSnapshot(committed.first, wrapped.ripple.id, nowMs)
                 )
-                showUndoableRippleToast(pendingRippleToast!!, wrapped.ripple.id)
+                showUndoableRippleToast(rippleToast, wrapped.ripple.id)
             } else {
                 pendingPlainToast?.let { showToast(it) }
             }

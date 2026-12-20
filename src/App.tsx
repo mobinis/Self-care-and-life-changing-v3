@@ -164,6 +164,8 @@ const SanctuaryShell: React.FC = () => {
         e.preventDefault();
         setPaletteOpen((open) => !open);
         setMoreOpen(false);
+      } else if (e.key === 'Escape') {
+        setMoreOpen(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -465,7 +467,13 @@ const SanctuaryShell: React.FC = () => {
           label={screenMeta.title}
           onRetry={() => setLazyRetryNonce((n) => n + 1)}
         >
-          <Suspense fallback={null}>
+          <Suspense
+            fallback={
+              <div className="py-12 text-center text-sm text-[var(--text-2)]" role="status" aria-live="polite">
+                Loading workspace...
+              </div>
+            }
+          >
             {(() => {
               const TimeBlockingView = timeBlockingViewLazy.getComponent();
               const GrowthView = growthViewLazy.getComponent();

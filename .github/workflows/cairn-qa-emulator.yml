@@ -43,6 +43,7 @@ on:
 
 permissions:
   contents: read
+  issues: write
 
 concurrency:
   group: cairn-emulator-qa-${{ github.ref }}
@@ -164,6 +165,20 @@ jobs:
             cat native/app/build/reports/cairn-qa/summary.md >> "$GITHUB_STEP_SUMMARY"
           fi
 
+      - name: Auto-log unique JVM QA failures to GitHub Issues
+        if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { syncBugsToGitHubIssues } = require('./scripts/quality/sync-bugs-to-github-issues.js');
+            await syncBugsToGitHubIssues({
+              github,
+              context,
+              core,
+              bugJsonPath: 'native/app/build/reports/cairn-qa/bug-log.json',
+              jobLabel: 'JVM Unit & Fuzz Suite',
+            });
+
       - name: Upload JVM QA, JaCoCo, and Lint reports
         if: always()
         uses: actions/upload-artifact@v6
@@ -269,7 +284,7 @@ jobs:
 
             cd native
             chmod +x ./gradlew
-            ./gradlew :app:connectedDebugAndroidTest \
+            ./gradlew :app:assembleDebug :app:connectedDebugAndroidTest \
               --no-daemon \
               --max-workers=1 \
               --console=plain \
@@ -311,6 +326,20 @@ jobs:
           if [ -f native/app/build/reports/cairn-emulator/instrumentation-summary.md ]; then
             cat native/app/build/reports/cairn-emulator/instrumentation-summary.md >> "$GITHUB_STEP_SUMMARY"
           fi
+
+      - name: Auto-log unique Emulator/Monkey/Logcat bugs to GitHub Issues
+        if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { syncBugsToGitHubIssues } = require('./scripts/quality/sync-bugs-to-github-issues.js');
+            await syncBugsToGitHubIssues({
+              github,
+              context,
+              core,
+              bugJsonPath: 'native/app/build/reports/cairn-emulator/bug-log.json',
+              jobLabel: "Android Emulator & Chaos Lab (API ${{ inputs.api_level || '35' }})",
+            });
 
       - name: Upload instrumentation reports and emulator evidence
         if: always()

@@ -1116,14 +1116,22 @@ private fun SanctuaryAppRoot(
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                                 CairnPrimaryButton(
                                     onClick = {
-                                        createEncryptedBackupLauncher.launch("cairn-backup-${DateTimeUtils.todayStr()}.scb")
+                                        runCatching {
+                                            createEncryptedBackupLauncher.launch("cairn-backup-${DateTimeUtils.todayStr()}.scb")
+                                        }.onFailure {
+                                            viewModel.showToast("No file saver app available on this device.")
+                                        }
                                     },
                                     enabled = hubPassphrase.length >= 6,
                                     modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                                 ) { Text("Export .scb") }
                                 CairnSecondaryButton(
                                     onClick = {
-                                        openEncryptedBackupLauncher.launch(arrayOf("application/octet-stream", "*/*"))
+                                        runCatching {
+                                            openEncryptedBackupLauncher.launch(arrayOf("application/octet-stream", "*/*"))
+                                        }.onFailure {
+                                            viewModel.showToast("No file picker app available on this device.")
+                                        }
                                     },
                                     enabled = hubPassphrase.isNotEmpty(),
                                     modifier = Modifier.weight(1f).heightIn(min = 48.dp)

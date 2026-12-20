@@ -566,7 +566,11 @@ fun PluginVisualEditorScreen(
                             onClick = {
                                 val rep = viewModel.evaluateEditorPreExportGates()
                                 if (rep.allPassed) {
-                                    exportZipLauncher.launch("${draft.pluginId.ifBlank { "custom-addon" }}.bloomplugin")
+                                    runCatching {
+                                        exportZipLauncher.launch("${draft.pluginId.ifBlank { "custom-addon" }}.bloomplugin")
+                                    }.onFailure {
+                                        viewModel.showToast("No file saver app available on this device.")
+                                    }
                                 }
                             }
                         ) {
@@ -2674,7 +2678,11 @@ fun PluginVisualEditorScreen(
             },
             onProceedExportZip = {
                 viewModel.dismissEditorGateReport()
-                exportZipLauncher.launch("${draft.pluginId.ifBlank { "custom-addon" }}.bloomplugin")
+                runCatching {
+                    exportZipLauncher.launch("${draft.pluginId.ifBlank { "custom-addon" }}.bloomplugin")
+                }.onFailure {
+                    viewModel.showToast("No file saver app available on this device.")
+                }
             },
             onProceedStage = {
                 viewModel.dismissEditorGateReport()

@@ -691,8 +691,8 @@ fun SanctuaryViewModel.logBookReadingSession(bookId: String, pagesRead: Int, dur
             pendingCascade = wrapped
             wrapped.nextState
         }
-        if (validationError != null) {
-            showToast(validationError!!)
+        validationError?.let {
+            showToast(it)
             return@launch
         }
         val cascade = pendingCascade

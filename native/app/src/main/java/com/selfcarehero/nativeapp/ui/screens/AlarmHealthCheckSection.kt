@@ -335,7 +335,11 @@ fun AlarmHealthCheckSection(
             fixLabel = "Fix Notifications",
             onFix = {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    requestNotifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    runCatching {
+                        requestNotifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }.onFailure {
+                        launchSafeSettings(context, scheduler.buildNotificationSettingsIntent(), scheduler)
+                    }
                 } else {
                     launchSafeSettings(context, scheduler.buildNotificationSettingsIntent(), scheduler)
                 }
