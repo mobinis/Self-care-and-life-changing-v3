@@ -139,25 +139,44 @@ jobs:
           cache-cleanup: on-success
 
       - name: Run JVM unit tests, JaCoCo coverage, Android Lint, and QA Report
+        id: jvm_gradle
         shell: bash
         run: |
-          set -euo pipefail
+          set -uo pipefail
+          mkdir -p native/app/build/reports/cairn-qa
           cd native
           chmod +x ./gradlew
-          ./gradlew :app:testDebugUnitTest :app:jacocoTestDebugUnitTestReport :app:lintDebug :app:cairnQaReport \
-            --no-daemon \
-            --max-workers=2 \
-            --console=plain \
-            --stacktrace
+          (
+            ./gradlew :app:testDebugUnitTest :app:jacocoTestDebugUnitTestReport :app:lintDebug :app:cairnQaReport \
+              --no-daemon \
+              --max-workers=2 \
+              --console=plain \
+              --stacktrace 2>&1
+            echo $? > app/build/reports/cairn-qa/gradle-unit.rc
+          ) | tee app/build/reports/cairn-qa/gradle-unit.log
+          RC=$(cat app/build/reports/cairn-qa/gradle-unit.rc 2>/dev/null || echo "1")
+          exit "$RC"
 
       - name: Publish JVM QA summary and deduplicated BUG_LOG.md
         if: always()
         shell: bash
         run: |
           mkdir -p native/app/build/reports/cairn-qa
-          python3 scripts/quality/generate-bug-report.py \
-            --jvm-xml-dir native/app/build/test-results/testDebugUnitTest \
-            --output-dir native/app/build/reports/cairn-qa
+          GRADLE_RC=$(cat native/app/build/reports/cairn-qa/gradle-unit.rc 2>/dev/null || echo "")
+          if [ -n "$GRADLE_RC" ]; then
+            python3 scripts/quality/generate-bug-report.py \
+              --jvm-xml-dir native/app/build/test-results/testDebugUnitTest \
+              --gradle-log native/app/build/reports/cairn-qa/gradle-unit.log \
+              --gradle-rc "$GRADLE_RC" \
+              --require-tests \
+              --output-dir native/app/build/reports/cairn-qa
+          else
+            python3 scripts/quality/generate-bug-report.py \
+              --jvm-xml-dir native/app/build/test-results/testDebugUnitTest \
+              --gradle-log native/app/build/reports/cairn-qa/gradle-unit.log \
+              --require-tests \
+              --output-dir native/app/build/reports/cairn-qa
+          fi
           if [ -f native/app/build/reports/cairn-qa/BUG_LOG.md ]; then
             cat native/app/build/reports/cairn-qa/BUG_LOG.md >> "$GITHUB_STEP_SUMMARY"
           fi
@@ -284,18 +303,26 @@ jobs:
 
             cd native
             chmod +x ./gradlew
-            ./gradlew :app:assembleDebug :app:connectedDebugAndroidTest \
-              --no-daemon \
-              --max-workers=1 \
-              --console=plain \
-              --stacktrace
-            GRADLE_RC=$?
+            (
+              ./gradlew :app:assembleDebug :app:connectedDebugAndroidTest \
+                --no-daemon \
+                --max-workers=1 \
+                --console=plain \
+                --stacktrace 2>&1
+              echo $? > "../$DIAG_DIR/gradle-emulator.rc"
+            ) | tee "../$DIAG_DIR/gradle-emulator.log"
             cd ..
+            GRADLE_RC=$(cat "$DIAG_DIR/gradle-emulator.rc" 2>/dev/null || echo "1")
 
-            # Run aggressive chaos (deep-link fuzzing, rotation, fontScale 1.5x, scoped Android Monkey)
-            MONKEY_EVENTS="${{ inputs.monkey_events || '1500' }}"
-            bash scripts/quality/run-aggressive-emulator-chaos.sh "$DIAG_DIR" "$MONKEY_EVENTS"
-            CHAOS_RC=$?
+            # Only run aggressive chaos when build + instrumentation actually succeeded/installed
+            CHAOS_RC=0
+            if [ "$GRADLE_RC" -eq 0 ]; then
+              MONKEY_EVENTS="${{ inputs.monkey_events || '1500' }}"
+              bash scripts/quality/run-aggressive-emulator-chaos.sh "$DIAG_DIR" "$MONKEY_EVENTS"
+              CHAOS_RC=$?
+            else
+              echo "SKIP_CHAOS: Gradle exited with $GRADLE_RC (see gradle-emulator.log)" > "$DIAG_DIR/chaos-summary.txt"
+            fi
 
             # Always capture emulator evidence BEFORE runner tears down the emulator
             bash scripts/quality/collect-android-diagnostics.sh "$DIAG_DIR" "$GRADLE_RC" || true
@@ -309,11 +336,25 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 scripts/quality/generate-bug-report.py \
-            --android-xml-dir native/app/build/outputs/androidTest-results/connected \
-            --monkey-log native/app/build/reports/cairn-emulator/monkey.txt \
-            --logcat-log native/app/build/reports/cairn-emulator/logcat.txt \
-            --output-dir native/app/build/reports/cairn-emulator
+          GRADLE_RC=$(cat native/app/build/reports/cairn-emulator/gradle-emulator.rc 2>/dev/null || echo "")
+          if [ -n "$GRADLE_RC" ]; then
+            python3 scripts/quality/generate-bug-report.py \
+              --android-xml-dir native/app/build/outputs/androidTest-results/connected \
+              --gradle-log native/app/build/reports/cairn-emulator/gradle-emulator.log \
+              --gradle-rc "$GRADLE_RC" \
+              --require-tests \
+              --monkey-log native/app/build/reports/cairn-emulator/monkey.txt \
+              --logcat-log native/app/build/reports/cairn-emulator/logcat.txt \
+              --output-dir native/app/build/reports/cairn-emulator
+          else
+            python3 scripts/quality/generate-bug-report.py \
+              --android-xml-dir native/app/build/outputs/androidTest-results/connected \
+              --gradle-log native/app/build/reports/cairn-emulator/gradle-emulator.log \
+              --require-tests \
+              --monkey-log native/app/build/reports/cairn-emulator/monkey.txt \
+              --logcat-log native/app/build/reports/cairn-emulator/logcat.txt \
+              --output-dir native/app/build/reports/cairn-emulator
+          fi
           if [ -f native/app/build/reports/cairn-emulator/BUG_LOG.md ]; then
             cat native/app/build/reports/cairn-emulator/BUG_LOG.md >> "$GITHUB_STEP_SUMMARY"
           fi
@@ -446,13 +487,16 @@ jobs:
 
             cd native
             chmod +x ./gradlew
-            ./gradlew :app:connectedDebugAndroidTest \
-              --no-daemon \
-              --max-workers=1 \
-              --console=plain \
-              --stacktrace
-            GRADLE_RC=$?
+            (
+              ./gradlew :app:assembleDebug :app:connectedDebugAndroidTest \
+                --no-daemon \
+                --max-workers=1 \
+                --console=plain \
+                --stacktrace 2>&1
+              echo $? > "../$DIAG_DIR/gradle-emulator.rc"
+            ) | tee "../$DIAG_DIR/gradle-emulator.log"
             cd ..
+            GRADLE_RC=$(cat "$DIAG_DIR/gradle-emulator.rc" 2>/dev/null || echo "1")
 
             bash scripts/quality/collect-android-diagnostics.sh "$DIAG_DIR" "$GRADLE_RC" || true
             exit "$GRADLE_RC"
@@ -462,22 +506,50 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 scripts/quality/generate-bug-report.py \
-            --android-xml-dir native/app/build/outputs/androidTest-results/connected \
-            --logcat-log "native/app/build/reports/cairn-emulator-api${{ matrix.api_level }}/logcat.txt" \
-            --output-dir "native/app/build/reports/cairn-emulator-api${{ matrix.api_level }}"
+          DIAG_DIR="native/app/build/reports/cairn-emulator-api${{ matrix.api_level }}"
+          GRADLE_RC=$(cat "$DIAG_DIR/gradle-emulator.rc" 2>/dev/null || echo "")
+          if [ -n "$GRADLE_RC" ]; then
+            python3 scripts/quality/generate-bug-report.py \
+              --android-xml-dir native/app/build/outputs/androidTest-results/connected \
+              --gradle-log "$DIAG_DIR/gradle-emulator.log" \
+              --gradle-rc "$GRADLE_RC" \
+              --require-tests \
+              --logcat-log "$DIAG_DIR/logcat.txt" \
+              --output-dir "$DIAG_DIR"
+          else
+            python3 scripts/quality/generate-bug-report.py \
+              --android-xml-dir native/app/build/outputs/androidTest-results/connected \
+              --gradle-log "$DIAG_DIR/gradle-emulator.log" \
+              --require-tests \
+              --logcat-log "$DIAG_DIR/logcat.txt" \
+              --output-dir "$DIAG_DIR"
+          fi
           python3 native/scripts/summarize_android_tests.py \
             --results-dir native/app/build/outputs/androidTest-results/connected \
             --android-test-src native/app/src/androidTest/java \
-            --output-dir "native/app/build/reports/cairn-emulator-api${{ matrix.api_level }}" \
+            --output-dir "$DIAG_DIR" \
             --min-tests 26 \
             --require-all-discovered
-          if [ -f "native/app/build/reports/cairn-emulator-api${{ matrix.api_level }}/BUG_LOG.md" ]; then
-            cat "native/app/build/reports/cairn-emulator-api${{ matrix.api_level }}/BUG_LOG.md" >> "$GITHUB_STEP_SUMMARY"
+          if [ -f "$DIAG_DIR/BUG_LOG.md" ]; then
+            cat "$DIAG_DIR/BUG_LOG.md" >> "$GITHUB_STEP_SUMMARY"
           fi
-          if [ -f "native/app/build/reports/cairn-emulator-api${{ matrix.api_level }}/instrumentation-summary.md" ]; then
-            cat "native/app/build/reports/cairn-emulator-api${{ matrix.api_level }}/instrumentation-summary.md" >> "$GITHUB_STEP_SUMMARY"
+          if [ -f "$DIAG_DIR/instrumentation-summary.md" ]; then
+            cat "$DIAG_DIR/instrumentation-summary.md" >> "$GITHUB_STEP_SUMMARY"
           fi
+
+      - name: Auto-log unique Matrix bugs to GitHub Issues
+        if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { syncBugsToGitHubIssues } = require('./scripts/quality/sync-bugs-to-github-issues.js');
+            await syncBugsToGitHubIssues({
+              github,
+              context,
+              core,
+              bugJsonPath: "native/app/build/reports/cairn-emulator-api${{ matrix.api_level }}/bug-log.json",
+              jobLabel: "Android Matrix (API ${{ matrix.api_level }})",
+            });
 
       - name: Upload compatibility matrix artifacts
         if: always()

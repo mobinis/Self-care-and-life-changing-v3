@@ -104,7 +104,7 @@ object ProviderModelCatalog {
                     providerKey = catalogId,
                     isFreeTier = spec.label.contains("Free", ignoreCase = true) ||
                         spec.id.endsWith(":free", ignoreCase = true),
-                    note = spec.notes
+                    note = spec.costHint
                 )
             }
         }
