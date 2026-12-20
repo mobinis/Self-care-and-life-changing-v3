@@ -2,10 +2,10 @@
 
 - **App ID:** `io.github.mobinis.cairn` (`com.selfcarehero.nativeapp`)
 - **Categorized QA Catalogue IDs:** **425** unique IDs across 7 categorized suites
-- **Native JVM/Robolectric Unit Tests (`src/test/java`):** **1,006** `@Test` annotations across **94** files (base `a865138e` had 1,000 across 93 files; +6 added in `Phase2AuditRegressionTest.kt`)
+- **Native JVM/Robolectric Unit Tests (`src/test/java`):** **1,008** `@Test` annotations across **91** test files (**95** total `.kt` files including helpers/fixtures; base `a865138e` had 1,000, Phase 2 added +6 in `Phase2AuditRegressionTest.kt`, Phase 3 added +2 in `Phase3AuditRegressionTest.kt`)
 - **Android Instrumentation Tests (`src/androidTest/java`):** **5** `@Test` annotations across **2** files (`NOT_EXECUTED_REQUIRES_DEVICE`)
 - **Historical Drift Note:** Earlier snapshot header listed **871** total native tests (446 pre-existing + 425 QA); superseded by the scope-labelled counts above.
-- **Execution Status:** Statically verified in container (`0` syntax/brace/signature defects); **JVM/Gradle/Robolectric execution `BLOCKED`** (no JDK/Android SDK in container).
+- **Execution Status:** Through Phase 2 (`8c49dd04b6c5`, 1,006 unit tests) **verified `success` in GitHub Actions CI #122 (`50648478415`)**; Phase 3 additions (`+2` tests, `N-004..N-007`) statically verified in container (`0` syntax/static violations), JVM/Gradle execution awaiting next CI run (no JDK/Android SDK in container).
 - **Upstream Legacy Note:** `docs/quality/catalog/` (1,450 JSONL records) was deleted upstream in commit `c4042e5` prior to this snapshot and is NOT fabricated or recreated.
 
 ## Category Summary

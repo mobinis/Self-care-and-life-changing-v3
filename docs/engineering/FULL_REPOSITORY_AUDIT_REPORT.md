@@ -2,69 +2,67 @@
 
 - **Repository:** `https://github.com/mobinis/Self-care-and-life-changing-v3`
 - **Android Identity:** `io.github.mobinis.cairn` (`versionCode = 37`, `versionName = 3.6.0`, Room schema `v5`, `androidx.core:core-ktx:1.15.0`)
-- **Base `main` HEAD:** `a865138e8f5b94f41d1e85731039ffdfb06ad021` (fetched fresh; CI #115 run `50606560428`: 995 passed / 5 failed / 0 errors / 0 skipped out of 1,000)
-- **Active Repair Branch:** `fix/cairn-full-audit-v3` (local only; prior branch `fix/full-repo-bug-elimination` preserved at `3fae74f`)
+- **Latest `origin/main` HEAD:** `8c49dd04b6c5f7637958951ad0c1249a9366bf61` (previous baseline: `a865138e8f5b94f41d1e85731039ffdfb06ad021`)
+- **Active Repair Branch:** `fix/cairn-full-audit-v4` (local only; prior branch `fix/full-repo-bug-elimination` preserved at `3fae74f`)
 - **Push Status:** **Blocked externally** (no `GH_TOKEN`, `GITHUB_TOKEN`, or `gh` CLI credentials)
-- **APK Built:** **No**
+- **Local APK Built:** **No**
 
-## 1. Root-Cause Fixes for All 5 CI #115 Failures
+## 1. Real GitHub Actions CI Verification (`8c49dd04b6c5`)
 
-| CI Failure | Related ID | Root Cause | Minimal Safe Fix |
-|---|---|---|---|
-| **F-001** (`DeviceProtectedAlarmStoreTest.corruptJsonDegradesGracefullyWithoutThrowing`) | B-013 | Plain JUnit test hit `android.util.Log.w(...)` in `quarantineCorruptFile()` and retained an obsolete empty-on-corruption assertion. | Injected optional `warnLogger` into `DeviceProtectedAlarmStore` (defaults to `Log.w`). Updated test to assert typed `DirectBootLoadResult.Corrupt`, exact raw bytes in both `file` and `quarantinedFile`, emitted warnings, and `DecodeResult` `Missing` vs `Corrupt`. |
-| **F-002** (`OpenSourceHarnessAndOAuthTest:318`) | B-012 | Source-contract test expected legacy `loadEncryptedCompanionStore` while `SanctuaryViewModelAgentHarness.kt:604` upgraded to `loadEncryptedCompanionStoreChecked`. | Updated assertion to `loadEncryptedCompanionStoreChecked` and asserted `DecryptFailed` blocks overwrite via `companionStoreDecryptBlockedKeys.add(...)`. Added Robolectric behavioral test in `Phase2AuditRegressionTest.kt`. |
-| **F-003** (`Phase1AuditRegressionTest.b002...:134`) | B-014 | **Proven AndroidX `core:1.15.0` bug:** `AtomicFile.openRead()` deletes `target` (destroying corrupt primary evidence!) and renames legacy `.bak` → `target` whenever `.bak` exists, causing `recoveredFromBackup = false` and letting a stale `.bak` overwrite a valid primary. | Updated `loadWithRecovery()` to read `target` directly via `readFileBoundedOrNull()` **before** any `AtomicFile.openRead()`, quarantine corrupt primary bytes non-destructively, then explicitly recover `.bak` with `DirectBootRecoverySource.BACKUP_FILE`. Kept `AtomicFile(storeFile)` in `writeAtomic()`. |
-| **F-004** (`Phase1AuditRegressionTest.b006...:169`) | B-014 | Same `AtomicFile.openRead()` legacy `.bak` swap through the event journal path. | Fixed by the same shared `loadWithRecovery()` direct-read fix; added `loadEventsOrThrow()` and `AtomicFile` permutation tests. |
-| **F-005** (`WholeAppOverhaulAndRoutingTest:107`) | B-012 | Source-contract test expected legacy `loadEncryptedCompanionStore(` in `SanctuaryViewModel.kt`, while all 5 call sites (and extracted harness) use `loadEncryptedCompanionStoreChecked(`. | Updated ownership assertion to check `loadEncryptedCompanionStoreChecked(` in both `SanctuaryViewModel.kt` and `SanctuaryViewModelAgentHarness.kt`; kept save/delete checks intact. |
+- **`Repository Checks` Run #40 (`50648478445`):** `completed` / **`success`**
+- **`Native Android APK` Run #122 (`50648478415`):** `completed` / **`success`**
+  - Step 10 (`Preflight Kotlin syntax & orphan duplicate check`): **`success`**
+  - Step 11 (`Run unit tests and generate JaCoCo coverage`): **`success`** (all 5 historical CI #115 failures **F-001..F-005** plus all 6 `Phase2AuditRegressionTest` tests passed in real Gradle/Robolectric CI)
+  - Step 12 (`Run Android Lint`): **`success`** (0 errors)
+  - Step 13 (`Generate and verify Cairn QA report`): **`success`**
+  - Step 14 (`Upload Cairn QA, Coverage & Test Reports`): **`success`**
+  - Step 15 (`Build Debug APK`) & Step 16 (`Verify and package Debug APK`): **`success`**
+  - Step 17 (`Upload Debug APK and SHA-256 artifact`): **`success`**
 
-## 2. Additional Bugs Found & Repaired in This Pass
+Accordingly, **F-001..F-005**, **B-001..B-004**, **B-006**, **B-011..B-015**, **TB-001**, and **N-001..N-003** are now **`FIXED_VERIFIED`** by CI #122.
 
-- **N-001 (P1, B-003):** `BootReceiver.runWithWakeLockAndFinish` caught `Exception`, swallowing coroutine `CancellationException`, and lacked an at-most-once guard for `onFinish`/`PendingResult.finish()`. Added explicit `catch (ce: CancellationException) { throw ce }` and `AtomicBoolean` single-finish guard.
-- **N-002 (P1, B-001/B-002/B-006/B-011):** `NativeAlarmScheduler` still called `peekEvents()` in `flushDirectBootEventsToRoom()`, `loadUpcoming()` in `scheduleFromDeviceProtectedStore()`, and swallowed `removeByKey()` exceptions in `removeFromDirectBootStore()` and `cancelSelfTestAlarm()`. Migrated to typed `loadEventsResult()` / `loadSnapshotResult()` and `tryRemoveByKey()` with `Log.w` diagnostics; added `loadSnapshotOrThrow()` and `loadEventsOrThrow()` on `DeviceProtectedAlarmStore`; updated `AlarmAndProtectedHardeningTest.kt:343`.
-- **N-003 (P1, B-004/B-015):** `SanctuaryViewModel.updateStateLocked()` now fails closed immediately with a user-facing toast when `vaultLoadState.value is VaultLoadState.LockedOrCorrupt` before running transform callbacks (backing up `SanctuaryRepository.ensureInitialized()`).
-- **B-010 (P2):** Reconciled stale `871` test count in `docs/quality/CAIRN_QA_TEST_CATALOGUE.md` to exact scope-labelled counts: base `a865138e` = **1,000** unit tests / 93 files + **5** instrumentation tests / 2 files; post-Phase-2 = **1,006** unit tests / 94 files + **5** instrumentation tests / 2 files (**425** QA catalogue IDs).
+## 2. Phase 3 Defects Found & Repaired (Awaiting Next CI Run)
 
-## 3. Historical & Security Revalidation Summary
+- **N-004 (P1 Security — `OpenRouterOAuthHelper.kt:249-295`):** `parseCallbackCode()` used `.firstOrNull { (k, _) -> k == "code" }` (accepting duplicate `code` and `state` params), did not reject `userInfo`, explicit ports, control characters, malformed percent-encoding, URL-encoded/case-variant keys (`%63ode`, `CODE`, `%73tate`), or whitespace inside decoded codes. Hardened `parseCallbackCode()` and added 11 adversarial assertions in `OpenSourceHarnessAndOAuthTest.kt`.
+- **N-005 (P1 Security — `CloudAiHubEngine.kt:560-655`):** Closed native URL-validation parity gaps vs web `agentHarnessEngine.ts`: rejected trailing-dot hosts, zoned IPv6 literals (`%`), bare single-label remote HTTPS hostnames, internal domains (`.localdomain`, `.home.arpa`, `metadata`), IPv4 relay/TEST-NET ranges (`192.88.99.0/24`, `198.51.100.0/24`, `203.0.113.0/24`), and IPv6 special-use prefixes (site-local `fec0::/10`, NAT64 `64:ff9b::/96` & `64:ff9b:1::/48`, discard `100::/64`, Teredo `2001:0000::/32`, benchmarking `2001:0002::/48`, documentation `2001:0db8::/32`, 6to4 `2002::/16`), while preserving documented `http://10.0.2.2` and local loopback exceptions. Added 17 regression assertions in `CloudAiHubEngineTest.kt`.
+- **N-006 (P2 Reliability — `DeviceSelfTestRunner.kt:970-1270`):** Replaced lossy `directBootStore.loadSnapshot()` calls in `AD16` and real-scheduling probe/cleanup with typed `loadSnapshotResult()` handling so corrupt or unreadable Direct Boot snapshots fail explicitly instead of masquerading as empty or cleaned up (`dbGone = true`). Added contract test in `Phase3AuditRegressionTest.kt`.
+- **N-007 (P2 Data Integrity — `TimeBlockLifecycleEngine.kt:2098-2136`):** Guarded `combineAdjacentBlocks()` against merging blocks from different dates (`if (first.date != second.date) return tasks`), preventing silent deletion of the other day's block. Added behavioral test in `Phase3AuditRegressionTest.kt`.
+- **O-001 (P3 Observation — `DateTimeUtils.kt:151-156`):** `getMonthGridDays()` returns 35 cells (contract-tested in `BugAndPoisonHardeningTest.kt:53`); 31-day months starting on Saturday/Sunday require 42 cells. Unused by production screens; left untouched to preserve contract test.
 
-- **B-005:** Verified absent at `a865138e` (CI #115 executed 1,000 discovered unit tests).
-- **B-007:** Verified all 4 native HTTP client classes (`CloudAiHubEngine`, `DirectAiTransportClient`, `OpenRouterOAuthHelper`, `OpenSourceHarnessClient`) set `instanceFollowRedirects = false` with explicit timeouts, and web `AiHubView.tsx` sets `redirect: 'error'`, `credentials: 'omit'`, `referrerPolicy: 'no-referrer'`.
-- **B-008:** Confirmed `src/engines/__tests__/agentHarnessEngine.test.ts` tests 40+ adversarial IPv4/IPv6/trailing-dot/NAT64/zone-ID/localhost-subdomain/metadata/single-label SSRF vectors (52/52 JS/TS tests passed).
-- **B-009:** Confirmed `parseOAuthCallbackCode()` rejects control chars, >2048 chars, duplicate `code`/`state` via `getAll()`, uses `constantTimeEqual`, and enforces single-use replay/expiry checks.
-- **TB-001:** Confirmed present on `a865138e` (`TimeBlockingAlmanacEngine.kt:352`).
-- **AL-001:** Deferred P3 theoretical modular `offsetRequestCode(base, 10_000)` collision.
+## 3. Remaining External Blockers & Deferred Items
+
 - **B-016 (External Blocker):** 5 Android instrumentation tests across 2 files require a device/emulator (`adb`/SDK unavailable in container).
-- **B-017 (External Blocker):** 63 Android Lint warnings from CI #115 require downloading `lint-results-debug.xml` (auth-gated HTTP 401/403) or running `:app:lintDebug` in JDK 17 / Android SDK 36.
+- **B-017 (External Blocker):** Android Lint passed with 0 errors in CI #122; downloading `lint-results-debug.xml` to triage warnings is auth-gated (`HTTP 401/403`) without a token.
+- **AL-001 (Deferred P3):** Theoretical modular `offsetRequestCode(base, 10_000)` collision in `AlarmScheduleGateway.kt:109`.
 
 ## 4. Test Execution Matrix
 
-### Passed (Executed Locally)
-- `python3 .github/scripts/verify_agent_skills.py` — exit `0` (16 skill files, 4 license files, 3 workflow docs)
-- `python3 native/scripts/check_kotlin_syntax.py native/app/src` — exit `0` (0 traps across 276 Kotlin files)
-- `python3 native/scripts/check_static_quality.py` — exit `0` (0 violations: 180 main, 94 unit test, 2 androidTest)
+### Verified in Real GitHub Actions CI (`8c49dd04b6c5`)
+- `Repository Checks` #40 (`50648478445`) — `success`
+- `Native Android APK` #122 (`50648478415`) — `success` (Kotlin syntax, Unit tests + JaCoCo, Android Lint, Cairn QA report, Debug APK build/verify/upload)
+
+### Passed Locally (Phase 3 Changes)
+- `python3 .github/scripts/verify_agent_skills.py` — exit `0` (`16` skill files, `4` license files, `3` workflow docs)
+- `python3 native/scripts/check_kotlin_syntax.py native/app/src` — exit `0` (`0` traps across `277` Kotlin files)
+- `python3 native/scripts/check_static_quality.py` — exit `0` (`0` violations: `180` main, `95` unit test, `2` androidTest)
 - `npm run lint` — exit `0`
 - `npx --yes tsx --test src/engines/__tests__/*.test.ts src/utils/__tests__/*.test.ts` — exit `0` (`52/52` passed)
-- `npm run build` — exit `0` (`vite build` succeeded in `1.11s`)
-- Source-contract assertions & zero `.readBytes(` check in `native/app/src/main/java/` — all passed
-
-### Failed / Skipped
-- None among locally executable checks.
+- `npm run build` — exit `0` (`vite build` succeeded in `1.01s`)
+- `@Test` count check: **`1,008`** unit `@Test` methods across **91** test files (**95** total `.kt` files in `src/test/java`) + **`5`** instrumentation `@Test` methods across **2** files
 
 ### Not Executed / Blocked
-- `./gradlew :app:testDebugUnitTest :app:jacocoTestDebugUnitTestReport --no-daemon` — blocked (no JDK 17 / Android SDK)
-- `./gradlew :app:lintDebug -Pandroid.lint.checkTestSources=false --no-daemon` — blocked (no JDK 17 / Android SDK)
-- 5 Android instrumentation tests (`src/androidTest/java`) — blocked (no `adb` / device / emulator)
-- APK assembly — **not executed** (prohibited without explicit request + no JDK/SDK)
+- Phase 3 Gradle unit tests (`OpenSourceHarnessAndOAuthTest`, `CloudAiHubEngineTest`, `Phase3AuditRegressionTest`) — blocked locally (no JDK 17 / Android SDK in container)
+- Android instrumentation tests (`5` tests / `2` files) — blocked (no `adb` / device / emulator)
+- Local APK assembly — **not executed**
 - Remote push / PR — blocked (no GitHub credentials)
 
 ## 5. Exact Next Commands (JDK 17 / Android SDK 36 Environment)
 
 ```bash
 cd native
-./gradlew :app:testDebugUnitTest --tests "com.selfcarehero.nativeapp.DeviceProtectedAlarmStoreTest" --no-daemon
 ./gradlew :app:testDebugUnitTest --tests "com.selfcarehero.nativeapp.OpenSourceHarnessAndOAuthTest" --no-daemon
-./gradlew :app:testDebugUnitTest --tests "com.selfcarehero.nativeapp.WholeAppOverhaulAndRoutingTest" --no-daemon
-./gradlew :app:testDebugUnitTest --tests "com.selfcarehero.nativeapp.Phase1AuditRegressionTest" --no-daemon
-./gradlew :app:testDebugUnitTest --tests "com.selfcarehero.nativeapp.Phase2AuditRegressionTest" --no-daemon
+./gradlew :app:testDebugUnitTest --tests "com.selfcarehero.nativeapp.domain.CloudAiHubEngineTest" --no-daemon
+./gradlew :app:testDebugUnitTest --tests "com.selfcarehero.nativeapp.Phase3AuditRegressionTest" --no-daemon
 ./gradlew :app:testDebugUnitTest :app:jacocoTestDebugUnitTestReport --no-daemon
 ./gradlew :app:lintDebug -Pandroid.lint.checkTestSources=false --no-daemon
 ```

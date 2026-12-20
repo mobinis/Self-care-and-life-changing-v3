@@ -44,6 +44,24 @@ class CloudAiHubEngineTest {
         assertFalse(CloudAiHubEngine.isSafeServerBaseUrl("https://service.internal"))
         assertFalse(CloudAiHubEngine.isSafeServerBaseUrl("http://remote.example.com"))
         assertFalse(CloudAiHubEngine.isSafeServerBaseUrl("file:///etc/passwd"))
+        // N-005: Trailing dots, bare hostnames, zoned IPv6, internal domains, and special-use IPv4/IPv6 ranges
+        assertFalse(CloudAiHubEngine.isSafeServerBaseUrl("https://api.example.com."))
+        assertFalse(CloudAiHubEngine.isSafeServerBaseUrl("https://intranet"))
+        assertFalse(CloudAiHubEngine.isSafeServerBaseUrl("https://metadata"))
+        assertFalse(CloudAiHubEngine.isSafeServerBaseUrl("https://host.localdomain"))
+        assertFalse(CloudAiHubEngine.isSafeServerBaseUrl("https://router.home.arpa"))
+        assertFalse(CloudAiHubEngine.isSafeServerBaseUrl("https://[fe80::1%25eth0]"))
+        assertFalse(CloudAiHubEngine.isSafeServerBaseUrl("https://[64:ff9b::127.0.0.1]"))
+        assertFalse(CloudAiHubEngine.isSafeServerBaseUrl("https://[64:ff9b:1::1]"))
+        assertFalse(CloudAiHubEngine.isSafeServerBaseUrl("https://[100::1]"))
+        assertFalse(CloudAiHubEngine.isSafeServerBaseUrl("https://[2001::1]"))
+        assertFalse(CloudAiHubEngine.isSafeServerBaseUrl("https://[2001:2::1]"))
+        assertFalse(CloudAiHubEngine.isSafeServerBaseUrl("https://[2001:db8::1]"))
+        assertFalse(CloudAiHubEngine.isSafeServerBaseUrl("https://[2002:7f00:1::]"))
+        assertFalse(CloudAiHubEngine.isSafeServerBaseUrl("https://192.88.99.1"))
+        assertFalse(CloudAiHubEngine.isSafeServerBaseUrl("https://198.51.100.1"))
+        assertFalse(CloudAiHubEngine.isSafeServerBaseUrl("https://203.0.113.1"))
+        assertTrue(CloudAiHubEngine.isSafeServerBaseUrl("https://[2606:2800:220:1:248:1893:25c8:1946]"))
     }
 
     @Test

@@ -2103,6 +2103,7 @@ object TimeBlockLifecycleEngine {
         val first = tasks.firstOrNull { it.id == firstBlockId } ?: return tasks
         val second = tasks.firstOrNull { it.id == secondBlockId } ?: return tasks
         if (first.id == second.id) return tasks
+        if (first.date != second.date) return tasks
 
         val ordered = listOf(first, second).sortedBy {
             DateTimeUtils.parseTimeMinutes(it.scheduledTime.ifBlank { "23:59" })

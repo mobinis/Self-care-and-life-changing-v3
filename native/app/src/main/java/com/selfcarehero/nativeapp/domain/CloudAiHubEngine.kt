@@ -565,19 +565,26 @@ object CloudAiHubEngine {
         if (a == 172 && b in 16..31) return true
         if (a == 100 && b in 64..127) return true
         if (a == 192 && b == 0 && (c == 0 || c == 2)) return true
+        if (a == 192 && b == 88 && c == 99) return true
         if (a == 198 && (b == 18 || b == 19)) return true
+        if (a == 198 && b == 51 && c == 100) return true
+        if (a == 203 && b == 0 && c == 113) return true
         if (a >= 224) return true
         return false
     }
 
     private fun isPrivateOrMetadataHost(rawHost: String): Boolean {
-        val host = rawHost.trim().lowercase(Locale.ROOT).removePrefix("[").removeSuffix("]").trimEnd('.')
+        val host = rawHost.trim().lowercase(Locale.ROOT).removePrefix("[").removeSuffix("]")
         if (host.isBlank()) return true
+        if (host.endsWith('.') || host.contains('%')) return true
         if (
             host == "localhost" ||
             host.endsWith(".localhost") ||
             host.endsWith(".local") ||
+            host.endsWith(".localdomain") ||
+            host.endsWith(".home.arpa") ||
             host.endsWith(".internal") ||
+            host == "metadata" ||
             host == "metadata.google.internal" ||
             host == "0.0.0.0" ||
             host == "::" ||
@@ -586,8 +593,7 @@ object CloudAiHubEngine {
             return true
         }
         if (host.contains(':')) {
-            val zoneStripped = host.substringBefore('%')
-            val addr = runCatching { InetAddress.getByName(zoneStripped) }.getOrNull() ?: return true
+            val addr = runCatching { InetAddress.getByName(host) }.getOrNull() ?: return true
             if (
                 addr.isLoopbackAddress ||
                 addr.isAnyLocalAddress ||
@@ -607,20 +613,27 @@ object CloudAiHubEngine {
                 )
             }
             if (bytes.size == 16) {
-                val b0 = bytes[0].toInt() and 0xFF
-                val b1 = bytes[1].toInt() and 0xFF
-                if ((b0 and 0xFE) == 0xFC) return true
-                if (b0 == 0xFE && (b1 and 0xC0) == 0x80) return true
-                val first10Zero = (0 until 10).all { bytes[it].toInt() == 0 }
-                val isCompat = first10Zero && bytes[10].toInt() == 0 && bytes[11].toInt() == 0
-                val isMapped = first10Zero && (bytes[10].toInt() and 0xFF) == 0xFF && (bytes[11].toInt() and 0xFF) == 0xFF
+                fun octet(index: Int): Int = bytes[index].toInt() and 0xFF
+                val b0 = octet(0)
+                val b1 = octet(1)
+                if ((b0 and 0xFE) == 0xFC) return true // ULA fc00::/7
+                if (b0 == 0xFE && (b1 and 0xC0) == 0x80) return true // Link-local fe80::/10
+                if (b0 == 0xFE && (b1 and 0xC0) == 0xC0) return true // Site-local fec0::/10
+                if (b0 == 0x00 && b1 == 0x64 && octet(2) == 0xFF && octet(3) == 0x9B) {
+                    val isWellKnownNat64 = (4 until 12).all { octet(it) == 0 }
+                    val isLocalNat64 = octet(4) == 0x00 && octet(5) == 0x01
+                    if (isWellKnownNat64 || isLocalNat64) return true
+                }
+                if (b0 == 0x01 && b1 == 0x00 && (2 until 8).all { octet(it) == 0 }) return true // Discard 100::/64
+                if (b0 == 0x20 && b1 == 0x01 && octet(2) == 0x00 && octet(3) == 0x00) return true // Teredo 2001:0000::/32
+                if (b0 == 0x20 && b1 == 0x01 && octet(2) == 0x00 && octet(3) == 0x02 && octet(4) == 0x00 && octet(5) == 0x00) return true // Benchmarking 2001:0002::/48
+                if (b0 == 0x20 && b1 == 0x01 && octet(2) == 0x0D && octet(3) == 0xB8) return true // Documentation 2001:0db8::/32
+                if (b0 == 0x20 && b1 == 0x02) return true // 6to4 2002::/16
+                val first10Zero = (0 until 10).all { octet(it) == 0 }
+                val isCompat = first10Zero && octet(10) == 0 && octet(11) == 0
+                val isMapped = first10Zero && octet(10) == 0xFF && octet(11) == 0xFF
                 if (isCompat || isMapped) {
-                    return isPrivateIpv4Bytes(
-                        bytes[12].toInt() and 0xFF,
-                        bytes[13].toInt() and 0xFF,
-                        bytes[14].toInt() and 0xFF,
-                        bytes[15].toInt() and 0xFF
-                    )
+                    return isPrivateIpv4Bytes(octet(12), octet(13), octet(14), octet(15))
                 }
             }
             return false
@@ -638,6 +651,7 @@ object CloudAiHubEngine {
             val d = parts[3].toIntOrNull() ?: return true
             return isPrivateIpv4Bytes(a, b, c, d)
         }
+        if (!host.contains('.')) return true
         return false
     }
 

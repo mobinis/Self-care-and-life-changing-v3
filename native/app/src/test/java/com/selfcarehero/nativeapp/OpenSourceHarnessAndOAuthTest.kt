@@ -55,6 +55,18 @@ class OpenSourceHarnessAndOAuthTest {
         assertNull(OpenRouterOAuthHelper.parseCallbackCode("cairn://auth/callback?code=short"))
         assertNull(OpenRouterOAuthHelper.parseCallbackCode("cairn://auth/callback?code=bad%0Acode123"))
         assertNull(OpenRouterOAuthHelper.parseCallbackCode("cairn://auth/callback?code=" + "a".repeat(600)))
+        // N-004: Reject duplicate code/state, encoded or case-variant keys, userInfo, explicit ports, control chars, and whitespace
+        assertNull(OpenRouterOAuthHelper.parseCallbackCode("cairn://auth/callback?code=first12345&code=second6789"))
+        assertNull(OpenRouterOAuthHelper.parseCallbackCode("cairn://auth/callback?code=validcode123&state=a&state=b"))
+        assertNull(OpenRouterOAuthHelper.parseCallbackCode("cairn://auth/callback?%63ode=validcode123"))
+        assertNull(OpenRouterOAuthHelper.parseCallbackCode("cairn://auth/callback?CODE=validcode123"))
+        assertNull(OpenRouterOAuthHelper.parseCallbackCode("cairn://auth/callback?code=validcode123&%73tate=ok"))
+        assertNull(OpenRouterOAuthHelper.parseCallbackCode("cairn://user:pass@auth/callback?code=validcode123"))
+        assertNull(OpenRouterOAuthHelper.parseCallbackCode("cairn://auth:8080/callback?code=validcode123"))
+        assertNull(OpenRouterOAuthHelper.parseCallbackCode("cairn://auth/callback?code=%20validcode123"))
+        assertNull(OpenRouterOAuthHelper.parseCallbackCode("cairn://auth/callback?code=%ZZvalidcode123"))
+        assertNull(OpenRouterOAuthHelper.parseCallbackCode("cairn://auth/callback?code=valid\ncode123"))
+        assertNull(OpenRouterOAuthHelper.parseCallbackCode("cairn://auth/callback?code&state=ok"))
     }
 
     @Test

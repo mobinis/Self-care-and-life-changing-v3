@@ -970,7 +970,18 @@ class DeviceSelfTestRunner(
             val freshScheduler = NativeAlarmScheduler(appContext)
             roomSurvived = freshRepo.dao.getAlarmInstanceByKeySync(snoozeKey)?.state == AlarmInstanceState.SNOOZED.name
             prefSurvived = freshScheduler.getPendingSnoozes(now).any { it.sourceId == sourceId }
-            deSurvived = directBootStore.loadSnapshot().instances.any { it.uniqueKey == snoozeKey }
+            deSurvived = when (val snapRes = directBootStore.loadSnapshotResult()) {
+                is DirectBootLoadResult.Loaded -> snapRes.value.instances.any { it.uniqueKey == snoozeKey }
+                DirectBootLoadResult.Missing -> false
+                is DirectBootLoadResult.Corrupt -> {
+                    errMsg = "Direct Boot snapshot corrupt: ${snapRes.reason}"
+                    false
+                }
+                is DirectBootLoadResult.Unreadable -> {
+                    errMsg = "Direct Boot snapshot unreadable: ${snapRes.reason}"
+                    false
+                }
+            }
             hasPi = freshScheduler.hasTriggerPendingIntent(snoozeKey)
         } catch (t: Throwable) {
             errMsg = t.message ?: t::class.java.simpleName
@@ -1241,7 +1252,18 @@ class DeviceSelfTestRunner(
             // Verify ownership so another clock app's alarm never masks Cairn's AlarmClock result
             nextClockMs = scheduler.ownedNextAlarmClockTriggerMs()
             roomPresent = repository.dao.getAlarmInstanceByKeySync(probeKey) != null
-            directBootPresent = directBootStore.loadSnapshot().instances.any { it.uniqueKey == probeKey }
+            directBootPresent = when (val snapRes = directBootStore.loadSnapshotResult()) {
+                is DirectBootLoadResult.Loaded -> snapRes.value.instances.any { it.uniqueKey == probeKey }
+                DirectBootLoadResult.Missing -> false
+                is DirectBootLoadResult.Corrupt -> {
+                    errorMsg = "Direct Boot snapshot corrupt: ${snapRes.reason}"
+                    false
+                }
+                is DirectBootLoadResult.Unreadable -> {
+                    errorMsg = "Direct Boot snapshot unreadable: ${snapRes.reason}"
+                    false
+                }
+            }
             quotaHealthy = scheduler.getAlarmHealthReport().scheduledCount <= NativeAlarmScheduler.MAX_ACTIVE_OS_ALARMS + 10
         } catch (err: Throwable) {
             errorMsg = err.message ?: err::class.java.simpleName
@@ -1250,7 +1272,12 @@ class DeviceSelfTestRunner(
                 scheduler.cancelSelfTestAlarm(probeKey)
                 val piGone = !scheduler.hasTriggerPendingIntent(probeKey)
                 val roomGone = repository.dao.getAlarmInstanceByKeySync(probeKey) == null
-                val dbGone = directBootStore.loadSnapshot().instances.none { it.uniqueKey == probeKey }
+                val dbGone = when (val snapRes = directBootStore.loadSnapshotResult()) {
+                    is DirectBootLoadResult.Loaded -> snapRes.value.instances.none { it.uniqueKey == probeKey }
+                    DirectBootLoadResult.Missing -> true
+                    is DirectBootLoadResult.Corrupt,
+                    is DirectBootLoadResult.Unreadable -> false
+                }
                 cleanedUp = piGone && roomGone && dbGone
             }
         }

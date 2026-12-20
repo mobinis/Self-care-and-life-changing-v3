@@ -244,26 +244,53 @@ object OpenRouterOAuthHelper {
 
     /**
      * Strictly validates and extracts an OAuth authorization code from `cairn://auth/callback?code=...`.
-     * Rejects unexpected schemes, hosts, paths, oversized tokens, or control characters.
+     * Rejects unexpected schemes, hosts, paths, userInfo, explicit ports, oversized tokens,
+     * control characters, encoded/case-variant key names, malformed percent-encoding,
+     * and duplicate `code` or `state` query parameters.
      */
     fun parseCallbackCode(rawUri: String?): String? {
         val clean = rawUri?.trim()?.takeIf { it.isNotEmpty() && it.length <= 2048 } ?: return null
+        if (clean.any { it <= '\u001F' || it == '\u007F' }) return null
         val uri = runCatching { URI(clean) }.getOrNull() ?: return null
+        if (uri.rawUserInfo != null || uri.port != -1) return null
         if (!CALLBACK_SCHEME.equals(uri.scheme, ignoreCase = true)) return null
         if (!CALLBACK_HOST.equals(uri.host, ignoreCase = true)) return null
         val path = uri.path.orEmpty()
         if (path != CALLBACK_PATH && path != "$CALLBACK_PATH/") return null
         val query = uri.rawQuery.orEmpty()
-        val codeParam = query.split('&')
-            .mapNotNull { pair ->
-                val idx = pair.indexOf('=')
-                if (idx <= 0) null else pair.substring(0, idx) to pair.substring(idx + 1)
+        if (query.isEmpty()) return null
+        val codes = mutableListOf<String>()
+        val states = mutableListOf<String>()
+        for (pair in query.split('&')) {
+            if (pair.isEmpty()) continue
+            val idx = pair.indexOf('=')
+            val rawKey = if (idx < 0) pair else pair.substring(0, idx)
+            val rawVal = if (idx < 0) "" else pair.substring(idx + 1)
+            val decodedKey = runCatching {
+                java.net.URLDecoder.decode(rawKey, StandardCharsets.UTF_8.name())
+            }.getOrNull() ?: return null
+            if (decodedKey.any { it <= '\u001F' || it == '\u007F' }) return null
+            when {
+                decodedKey.equals("code", ignoreCase = true) -> {
+                    if (rawKey != "code" || idx <= 0) return null
+                    val decodedVal = runCatching {
+                        java.net.URLDecoder.decode(rawVal, StandardCharsets.UTF_8.name())
+                    }.getOrNull() ?: return null
+                    if (decodedVal.any { it <= '\u001F' || it == '\u007F' || it.isWhitespace() }) return null
+                    codes.add(decodedVal)
+                }
+                decodedKey.equals("state", ignoreCase = true) -> {
+                    if (rawKey != "state" || idx <= 0) return null
+                    val decodedVal = runCatching {
+                        java.net.URLDecoder.decode(rawVal, StandardCharsets.UTF_8.name())
+                    }.getOrNull() ?: return null
+                    if (decodedVal.any { it <= '\u001F' || it == '\u007F' }) return null
+                    states.add(decodedVal)
+                }
             }
-            .firstOrNull { (k, _) -> k == "code" }
-            ?.second
-            ?.let { raw -> runCatching { java.net.URLDecoder.decode(raw, StandardCharsets.UTF_8.name()) }.getOrNull() }
-            ?.trim()
-            ?: return null
+        }
+        if (codes.size != 1 || states.size > 1) return null
+        val codeParam = codes[0]
         if (codeParam.length > MAX_CODE_LENGTH || !SAFE_OAUTH_CODE_REGEX.matches(codeParam)) return null
         return codeParam
     }
