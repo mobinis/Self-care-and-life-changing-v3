@@ -1028,6 +1028,11 @@ object ManualAiHandoffEngine {
                 params["name"] = name
                 val routineTime = params["routineTime"]?.lowercase()?.takeIf { it in setOf("morning", "afternoon", "evening", "anytime") } ?: "anytime"
                 params["routineTime"] = routineTime
+                val pillarHint = params["pillarId"]?.trim().takeIf { !it.isNullOrBlank() }
+                    ?: params["pillar"]?.trim().takeIf { !it.isNullOrBlank() }
+                    ?: params["parentId"]?.trim().takeIf { !it.isNullOrBlank() }
+                val resolvedPillar = resolveHabitParentPillarId(state, pillarHint)
+                params["pillarId"] = resolvedPillar
                 summary = "Create habit '$name' ($routineTime)"
             }
             "log_habit_checkin" -> {
@@ -1274,9 +1279,13 @@ object ManualAiHandoffEngine {
                 }
                 "create_habit" -> {
                     val newId = DateTimeUtils.nextUniqueId("hab_ai", nowMs)
+                    val pillarHint = p["pillarId"]?.trim().takeIf { !it.isNullOrBlank() }
+                        ?: p["pillar"]?.trim().takeIf { !it.isNullOrBlank() }
+                        ?: p["parentId"]?.trim().takeIf { !it.isNullOrBlank() }
+                    val resolvedParentId = resolveHabitParentPillarId(appState, pillarHint)
                     val node = NodeItem(
                         id = newId,
-                        p = "0",
+                        p = resolvedParentId,
                         e = p["emoji"]?.take(2)?.ifBlank { "✨" } ?: "✨",
                         n = p["name"].orEmpty(),
                         k = "check",
@@ -1290,7 +1299,7 @@ object ManualAiHandoffEngine {
                     )
                     nextState = appState.copy(nodes = appState.nodes + node)
                     undoRecord = ActionUndoRecord(kind = "remove_habit", targetId = newId)
-                    detail = "Added habit '${node.n}'."
+                    detail = "Added habit '${node.n}' under pillar '$resolvedParentId'."
                 }
                 "log_habit_checkin" -> {
                     val habitId = p["habitId"].orEmpty()
@@ -1643,5 +1652,19 @@ object ManualAiHandoffEngine {
             if (preserveNewlines) it.replace("\r\n", "\n") else it.replace(Regex("[\\r\\n]+"), " ")
         }.trim()
         return if (cleaned.length <= maxLen) cleaned else cleaned.substring(0, maxLen)
+    }
+
+    internal fun resolveHabitParentPillarId(state: AppState, hint: String?): String {
+        val roots = state.nodes.filter { it.p == "0" }
+        val trimmed = hint?.trim().orEmpty()
+        if (trimmed.isNotBlank() && trimmed != "0") {
+            roots.firstOrNull { it.id.equals(trimmed, ignoreCase = true) || it.n.equals(trimmed, ignoreCase = true) }
+                ?.let { return it.id }
+            roots.firstOrNull { it.n.contains(trimmed, ignoreCase = true) }
+                ?.let { return it.id }
+        }
+        return roots.firstOrNull { it.id == "learn" }?.id
+            ?: roots.firstOrNull()?.id
+            ?: "learn"
     }
 }

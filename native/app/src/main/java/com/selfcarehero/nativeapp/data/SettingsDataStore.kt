@@ -271,11 +271,24 @@ class SettingsDataStore(context: Context) {
                 prefs[Keys.LOCK_URGES] = state.lockUrges == true
                 prefs[Keys.LOCK_REVIEWS] = state.lockReviews == true
                 prefs[Keys.BIOMETRIC_UNLOCK_ENABLED] = state.biometricUnlockEnabled == true
+            } else {
+                prefs[Keys.PIN_LOCK_ENABLED] = false
+                prefs[Keys.PIN_HASH] = ""
+                prefs[Keys.LOCK_APP_LAUNCH] = false
+                prefs[Keys.LOCK_JOURNAL] = false
+                prefs[Keys.LOCK_URGES] = false
+                prefs[Keys.LOCK_REVIEWS] = false
+                prefs[Keys.BIOMETRIC_UNLOCK_ENABLED] = false
             }
             if (importSource != null) {
                 prefs[Keys.LAST_IMPORT_TIMESTAMP] = nowMs
                 prefs[Keys.LAST_IMPORT_SOURCE] = importSource
             }
         }
+    }
+
+    suspend fun resetToDefaults(freshState: AppState) {
+        dataStore.edit { it.clear() }
+        syncFromAppState(freshState)
     }
 }

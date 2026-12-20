@@ -1,0 +1,268 @@
+package com.selfcarehero.nativeapp
+
+import android.app.Application
+import androidx.lifecycle.SavedStateHandle
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.selfcarehero.nativeapp.data.AppDatabase
+import com.selfcarehero.nativeapp.data.SanctuaryRepository
+import com.selfcarehero.nativeapp.domain.AlertItem
+import com.selfcarehero.nativeapp.domain.CloudAiHubSessionState
+import com.selfcarehero.nativeapp.domain.CompanionStateBackupBridge
+import com.selfcarehero.nativeapp.domain.EntityRelationEngine
+import com.selfcarehero.nativeapp.domain.JournalCompanionStoreSnapshot
+import com.selfcarehero.nativeapp.domain.ManualAiHandoffEngine
+import com.selfcarehero.nativeapp.domain.ManualAiHandoffSessionState
+import com.selfcarehero.nativeapp.domain.MeasurableTarget
+import com.selfcarehero.nativeapp.domain.RoadmapGoal
+import com.selfcarehero.nativeapp.domain.VideoPlaybackProgress
+import com.selfcarehero.nativeapp.domain.XpAndStreakEngine
+import com.selfcarehero.nativeapp.importexport.BackupSafManager
+import com.selfcarehero.nativeapp.testutil.AsyncTestAwait
+import com.selfcarehero.nativeapp.testutil.CairnTestFixtures
+import com.selfcarehero.nativeapp.testutil.MainDispatcherRule
+import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
+import com.selfcarehero.nativeapp.ui.deleteMeasurableTarget
+import com.selfcarehero.nativeapp.ui.deleteRoadmapGoal
+import com.selfcarehero.nativeapp.ui.saveMeasurableTarget
+import com.selfcarehero.nativeapp.ui.saveRoadmapGoal
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.io.File
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class AuditRootFixRegressionTest {
+
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
+    private lateinit var app: Application
+    private lateinit var db: AppDatabase
+    private lateinit var repo: SanctuaryRepository
+    private val nowMs = CairnTestFixtures.FIXED_EPOCH_MS
+
+    @Before
+    fun setUp() {
+        app = ApplicationProvider.getApplicationContext()
+        clearStorage()
+        db = Room.inMemoryDatabaseBuilder(app, AppDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        repo = SanctuaryRepository(app, customDb = db)
+    }
+
+    @After
+    fun tearDown() {
+        db.close()
+        clearStorage()
+    }
+
+    private fun clearStorage() {
+        CairnTestFixtures.resetRobolectricAppStorage(app)
+        File(app.filesDir, "restore_points").deleteRecursively()
+    }
+
+    @Test
+    fun manualAiCreateHabitAttachesToRealRootPillarInsteadOfOrphanRootZero() {
+        val state = CairnTestFixtures.freshState()
+        val reply = """
+            ```json
+            {
+              "cairn_action_plan": {
+                "actions": [
+                  {
+                    "type": "create_habit",
+                    "params": { "name": "Read 10 pages", "routineTime": "evening", "pillar": "0" }
+                  }
+                ]
+              }
+            }
+            ```
+        """.trimIndent()
+        val parsed = ManualAiHandoffEngine.parseAndValidateAiReply(
+            rawReply = reply,
+            state = state,
+            todayIso = CairnTestFixtures.FIXED_TODAY,
+            nowMs = nowMs
+        )
+        assertTrue("Expected create_habit validation to succeed: ${parsed.errors}", parsed.ok)
+        val exec = ManualAiHandoffEngine.executeApprovedAction(
+            proposalId = parsed.proposals.first().id,
+            appState = state,
+            session = ManualAiHandoffSessionState(proposals = parsed.proposals),
+            todayIso = CairnTestFixtures.FIXED_TODAY,
+            nowMs = nowMs + 100L
+        )
+        assertTrue(exec.ok)
+        val created = exec.nextAppState.nodes.firstOrNull { it.n == "Read 10 pages" }
+        assertNotNull(created)
+        assertTrue("Created habit must attach to a real pillar (p != \"0\")", created!!.p != "0")
+        assertTrue("Parent pillar must exist in roots", exec.nextAppState.nodes.any { it.id == created.p && it.p == "0" })
+        val completion = XpAndStreakEngine.applyHabitCheck(
+            nodes = exec.nextAppState.nodes,
+            ev = exec.nextAppState.ev,
+            habitId = created.id,
+            todayStr = CairnTestFixtures.FIXED_TODAY,
+            nowMs = nowMs + 200L
+        )
+        assertTrue(completion.awardedXp > 0)
+    }
+
+    @Test
+    fun deleteRoadmapGoalCascadesRemovalOfRmRgReminder() {
+        val goal = RoadmapGoal(id = "rg_42", title = "Ship Clean Release", reminderEnabled = true, sessionTime = "08:30")
+        val state = CairnTestFixtures.freshState().let { base ->
+            base.copy(
+                roadmapGoals = listOf(goal) + base.roadmapGoals,
+                rm = listOf(AlertItem(id = "rm_rg_rg_42", n = "Roadmap: Ship Clean Release", tm = "08:30", active = true)) + base.rm
+            )
+        }
+        val after = EntityRelationEngine.deleteRoadmapGoalAndCascade(state, "rg_42", nowMs)
+        assertFalse(after.roadmapGoals.any { it.id == "rg_42" })
+        assertFalse(after.rm.any { it.id == "rm_rg_rg_42" })
+    }
+
+    @Test
+    fun companionBridgeRoundTripsManualAiHandoffSession() {
+        val base = CairnTestFixtures.freshState()
+        val manual = ManualAiHandoffSessionState(draftGoal = "Finish architecture audit")
+        val wrapped = CompanionStateBackupBridge.attachCompanionStores(
+            state = base,
+            journalStore = JournalCompanionStoreSnapshot(),
+            videoProgressMap = mapOf("v1" to VideoPlaybackProgress(videoId = "v1", watchedSeconds = 45, durationSeconds = 120)),
+            cloudAiSession = CloudAiHubSessionState(),
+            manualAiSession = manual
+        )
+        assertEquals(manual, wrapped.manualAiSessionBackup)
+        val extracted = CompanionStateBackupBridge.extractCompanionStores(wrapped)
+        assertEquals(manual, extracted.manualAiSession)
+    }
+
+    @Test
+    fun backupSafManagerFallsBackToAtomicBakTimestampWhenPrimaryMissing() {
+        val saf = BackupSafManager(app)
+        val t1 = nowMs - 10_000L
+        assertTrue(saf.savePreImportRestorePoint("{\"v\":25,\"coins\":10}", nowMs = t1).isSuccess)
+        val primary = File(app.filesDir, "restore_points/pre_import_latest.json")
+        val bak = File(app.filesDir, "restore_points/pre_import_latest.json.bak")
+        primary.copyTo(bak, overwrite = true)
+        bak.setLastModified(t1)
+        assertTrue(primary.delete())
+
+        assertEquals(t1, saf.getPreImportRestorePointTimestamp())
+    }
+
+    @Test
+    fun repositoryPersistFullStatePreservesAlarmAuditHistoryAndAlertStartDate() = runBlocking {
+        val base = CairnTestFixtures.freshState()
+        val alert = AlertItem(id = "al_keep", n = "Hydrate", tm = "10:00", active = true)
+        val stateWithAlert = base.copy(rm = listOf(alert) + base.rm)
+        repo.persistFullState(stateWithAlert, nowMs = nowMs)
+
+        val alarmId = "rm:al_keep"
+        db.sanctuaryDao().updateAlarmTriggerAudit(
+            id = alarmId,
+            firedAt = nowMs + 5000L,
+            status = "fired",
+            nextTrigger = nowMs + 86_400_000L
+        )
+        val beforeResync = db.sanctuaryDao().getAlarmByIdSync(alarmId)
+        assertNotNull(beforeResync)
+
+        repo.persistFullState(stateWithAlert.copy(coins = stateWithAlert.coins + 10), nowMs = nowMs + 10_000L)
+        val afterResync = db.sanctuaryDao().getAlarmByIdSync(alarmId)
+        assertNotNull(afterResync)
+        assertEquals(nowMs + 5000L, afterResync!!.lastFiredEpochMs)
+        assertEquals("fired", afterResync.lastTriggerStatus)
+        assertEquals(beforeResync!!.startDate, afterResync.startDate)
+    }
+
+    @Test
+    fun settingsStoreSyncClearsStalePinAndResetToDefaultsClearsAllPreferences() = runBlocking {
+        val settings = repo.settingsStore
+        settings.setPin(rawPin = "1357", lockApp = true, lockJournal = true, biometricEnabled = true)
+        settings.setDarkMode(true)
+        assertTrue(settings.getSnapshot().pinLockEnabled)
+
+        val noPinState = CairnTestFixtures.freshState().copy(pinLockEnabled = false, pinHash = "", isDarkMode = false)
+        settings.syncFromAppState(noPinState, nowMs = nowMs)
+        val synced = settings.getSnapshot()
+        assertFalse(synced.pinLockEnabled)
+        assertEquals("", synced.pinHash)
+        assertFalse(synced.lockAppLaunch)
+        assertFalse(synced.lockJournal)
+
+        settings.setPin(rawPin = "2468", lockApp = true)
+        settings.resetToDefaults(noPinState)
+        val reset = settings.getSnapshot()
+        assertFalse(reset.pinLockEnabled)
+        assertEquals("", reset.pinHash)
+        assertEquals(false, reset.isDarkMode)
+    }
+
+    @Test
+    fun viewModelRoadmapAndTargetReminderToggleOffRemovesStaleRemindersCleanly() {
+        val vm = SanctuaryViewModel(app, SavedStateHandle())
+        AsyncTestAwait.awaitCondition(description = "VM initial hydration") {
+            !vm.isStateLoading.value && vm.appState.value.nodes.isNotEmpty()
+        }
+
+        val goalOn = RoadmapGoal(
+            id = "rg_tog",
+            title = "Daily Practice",
+            sessionTime = "09:15",
+            reminderEnabled = true
+        )
+        vm.saveRoadmapGoal(goalOn)
+        AsyncTestAwait.awaitCondition(description = "roadmap reminder created") {
+            vm.appState.value.rm.any { it.id == "rm_rg_rg_tog" }
+        }
+
+        vm.saveRoadmapGoal(goalOn.copy(reminderEnabled = false))
+        AsyncTestAwait.awaitCondition(description = "roadmap reminder removed when toggled off") {
+            vm.appState.value.rm.none { it.id == "rm_rg_rg_tog" }
+        }
+
+        val targetOn = MeasurableTarget(
+            id = "tgt_tog",
+            title = "Read Pages",
+            targetValue = 100.0,
+            unit = "pages",
+            reminderEnabled = true,
+            reminderTime = "20:00"
+        )
+        vm.saveMeasurableTarget(targetOn)
+        AsyncTestAwait.awaitCondition(description = "target reminder created") {
+            vm.appState.value.rm.any { it.id == "rm_tgt_tgt_tog" }
+        }
+
+        vm.deleteMeasurableTarget("tgt_tog")
+        AsyncTestAwait.awaitCondition(description = "target and reminder removed on delete") {
+            vm.appState.value.measurableTargets.none { it.id == "tgt_tog" } &&
+                vm.appState.value.rm.none { it.id == "rm_tgt_tgt_tog" }
+        }
+
+        // Verify deleteRoadmapGoal removes rm_rg_ even if previously active
+        vm.saveRoadmapGoal(goalOn)
+        AsyncTestAwait.awaitCondition(description = "roadmap reminder recreated") {
+            vm.appState.value.rm.any { it.id == "rm_rg_rg_tog" }
+        }
+        vm.deleteRoadmapGoal("rg_tog")
+        AsyncTestAwait.awaitCondition(description = "deleteRoadmapGoal cleans rm_rg_") {
+            vm.appState.value.roadmapGoals.none { it.id == "rg_tog" } &&
+                vm.appState.value.rm.none { it.id == "rm_rg_rg_tog" }
+        }
+    }
+}

@@ -13,6 +13,7 @@ import {
 import {
   advanceWeeklyQuests,
   applyPacedReward,
+  applyVideoWatchProgress,
   claimWeeklyQuest,
   createHabitContract,
   redeemRewardStoreItem,
@@ -1215,13 +1216,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const logUnplannedTime = useCallback(
     (log: Omit<UnplannedTimeLog, 'id'>) => {
+      const now = Date.now();
       const curr = stateRef.current;
-      commitState({
-        ...curr,
-        unplannedTimeLogs: [{ ...log, id: nextId('upl') }, ...curr.unplannedTimeLogs],
-        ev: [...curr.ev, { t: Date.now(), d: log.date, n: `upl_${log.title}`, c: 1, x: 5 }],
+      const rewarded = applyPacedReward(curr, {
+        actionKey: 'unplanned_time',
+        rawXp: 5,
+        rawCoins: 0,
+        entityId: `upl_${log.title}`,
+        today: log.date,
+        nowMs: now,
       });
-      showToast('Logged retroactive time record (+5 XP)');
+      commitState({
+        ...rewarded.nextState,
+        unplannedTimeLogs: [{ ...log, id: nextId('upl') }, ...rewarded.nextState.unplannedTimeLogs],
+      });
+      showToast(
+        rewarded.awardedXp > 0
+          ? `Logged retroactive time record (+${rewarded.awardedXp} XP)`
+          : 'Logged retroactive time record (daily XP pace cap reached)'
+      );
     },
     [commitState, nextId, showToast]
   );
@@ -1231,7 +1244,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const tomorrow = addDays(dateStr, 1);
       const now = Date.now();
       const curr = stateRef.current;
-      const rolled = curr.timeBlocks.map((b) => {
+      const rewarded = applyPacedReward(curr, {
+        actionKey: 'daily_shutdown',
+        rawXp: 15,
+        rawCoins: 3,
+        entityId: 'shutdown_ritual',
+        today: dateStr,
+        nowMs: now,
+      });
+      const rolled = rewarded.nextState.timeBlocks.map((b) => {
         if (b.date === dateStr && b.inTimeline && !b.completed && b.status !== 'skipped') {
           return rolloverToTomorrow ? { ...b, date: tomorrow, updatedAt: now } : { ...b, inTimeline: false, scheduledTime: '', updatedAt: now };
         }
@@ -1250,17 +1271,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               folder: 'active' as const,
               timestamp: now,
             },
-            ...curr.jr,
+            ...rewarded.nextState.jr,
           ]
-        : curr.jr;
+        : rewarded.nextState.jr;
       commitState({
-        ...curr,
+        ...rewarded.nextState,
         timeBlocks: rolled,
-        dayNotes: { ...curr.dayNotes, [dateStr]: noteText.trim() || curr.dayNotes[dateStr] || '' },
+        dayNotes: { ...rewarded.nextState.dayNotes, [dateStr]: noteText.trim() || rewarded.nextState.dayNotes[dateStr] || '' },
         jr: nextJr,
-        ev: [...curr.ev, { t: now, d: dateStr, n: 'shutdown_ritual', c: 1, x: 15 }],
       });
-      showToast('Daily shutdown complete — carryover & reflection saved (+15 XP)');
+      showToast(
+        rewarded.awardedXp > 0
+          ? `Daily shutdown complete — carryover & reflection saved (+${rewarded.awardedXp} XP)`
+          : 'Daily shutdown complete — carryover & reflection saved'
+      );
     },
     [commitState, nextId, showToast]
   );
@@ -1890,19 +1914,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const updateVideoProgress = useCallback(
     (videoId: string, watchedSeconds: number) => {
-      if (!Number.isFinite(watchedSeconds) || watchedSeconds < 0) return;
-      const today = todayStr();
       const curr = stateRef.current;
-      commitState({
-        ...curr,
-        ev: [...curr.ev, { t: Date.now(), d: today, n: videoId, c: 1, x: 10 }],
-        videoResources: curr.videoResources.map((v) => {
-          if (v.id !== videoId) return v;
-          const clamped = Math.max(0, Math.min(v.durationSeconds, watchedSeconds));
-          return { ...v, watchedSeconds: clamped, completed: clamped >= v.durationSeconds * 0.95 };
-        }),
+      const res = applyVideoWatchProgress(curr, {
+        videoId,
+        watchedSeconds,
+        today: todayStr(),
+        nowMs: Date.now(),
       });
-      showToast('Updated course watch progress (+10 XP)');
+      if (!res.changed) return;
+      commitState(res.nextState);
+      showToast(
+        res.awardedXp > 0
+          ? `Updated course watch progress (+${res.awardedXp} XP)`
+          : 'Updated course watch progress'
+      );
     },
     [commitState, showToast]
   );
@@ -1932,16 +1957,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const logCalisthenicsSet = useCallback(
     (exerciseId: string) => {
       const today = todayStr();
+      const now = Date.now();
       const curr = stateRef.current;
+      const rewarded = applyPacedReward(curr, {
+        actionKey: 'calisthenics_set',
+        rawXp: 15,
+        rawCoins: 2,
+        entityId: exerciseId,
+        today,
+        nowMs: now,
+      });
       commitState({
-        ...curr,
-        ev: [...curr.ev, { t: Date.now(), d: today, n: exerciseId, c: 1, x: 15 }],
-        calisthenicsExercises: curr.calisthenicsExercises.map((ex) =>
+        ...rewarded.nextState,
+        calisthenicsExercises: rewarded.nextState.calisthenicsExercises.map((ex) =>
           ex.id === exerciseId ? { ...ex, sessionsCompleted: ex.sessionsCompleted + 1, lastLoggedDate: today } : ex
         ),
-        weeklyQuests: advanceWeeklyQuests(curr.weeklyQuests, 'vitality', 1),
+        weeklyQuests: advanceWeeklyQuests(rewarded.nextState.weeklyQuests, 'vitality', 1),
       });
-      showToast('Logged workout set (+15 XP)');
+      showToast(
+        rewarded.awardedXp > 0
+          ? `Logged workout set (+${rewarded.awardedXp} XP)`
+          : 'Logged workout set (daily XP pace cap reached)'
+      );
     },
     [commitState, showToast]
   );
@@ -2622,12 +2659,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     (pluginId: string) => {
       const today = todayStr();
       const curr = stateRef.current;
-      commitState({
-        ...curr,
-        ev: [...curr.ev, { t: Date.now(), d: today, n: pluginId, c: 1, x: 10 }],
-        plugins: curr.plugins.map((p) => (p.id === pluginId ? { ...p, runsCount: p.runsCount + 1 } : p)),
+      const rewarded = applyPacedReward(curr, {
+        actionKey: 'offline_plugin',
+        rawXp: 10,
+        rawCoins: 1,
+        entityId: pluginId,
+        today,
+        nowMs: Date.now(),
       });
-      showToast('Plugin routine completed (+10 XP)');
+      commitState({
+        ...rewarded.nextState,
+        plugins: rewarded.nextState.plugins.map((p) => (p.id === pluginId ? { ...p, runsCount: p.runsCount + 1 } : p)),
+      });
+      showToast(
+        rewarded.awardedXp > 0
+          ? `Plugin routine completed (+${rewarded.awardedXp} XP)`
+          : 'Plugin routine completed'
+      );
     },
     [commitState, showToast]
   );
@@ -2665,6 +2713,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (!res.ok) {
         return { ok: false, error: res.error };
       }
+      ecosystemUndoRef.current = [];
+      setCanUndoEcosystem(false);
+      setMindMapUndoStack([]);
       commitState(res.state);
       showToast('Imported workspace backup cleanly');
       return { ok: true };

@@ -516,36 +516,55 @@ fun SanctuaryViewModel.recordBecomingPracticeAction(
         return
     }
 
-    updateStateWithRipple(nowMs = now) { s ->
-        val outcome = BecomingEngine.applyPracticeAction(
-            state = s,
-            pathwayId = pathwayId,
-            practiceId = practiceId,
-            actionType = actionType,
-            sizeUsed = sizeUsed,
-            frictionTags = frictionTags,
-            note = note,
-            contextLabel = contextLabel,
-            entryKind = entryKind,
-            todayStr = today,
-            nowMs = now,
-            dedupeSameDayPractice = true
-        ) ?: return@updateStateWithRipple null
-        if (outcome.nextState == s) {
-            showToast(outcome.toastSummary)
-            return@updateStateWithRipple null
+    viewModelScope.launch(Dispatchers.IO) {
+        var alreadyPracticedToast: String? = null
+        var pendingCascade: EcosystemCascadeAndUndoEngine.CascadeResult? = null
+        val committed = updateStateLocked { s ->
+            val outcome = BecomingEngine.applyPracticeAction(
+                state = s,
+                pathwayId = pathwayId,
+                practiceId = practiceId,
+                actionType = actionType,
+                sizeUsed = sizeUsed,
+                frictionTags = frictionTags,
+                note = note,
+                contextLabel = contextLabel,
+                entryKind = entryKind,
+                todayStr = today,
+                nowMs = now,
+                dedupeSameDayPractice = true
+            ) ?: return@updateStateLocked null
+            if (outcome.nextState == s) {
+                alreadyPracticedToast = outcome.toastSummary
+                return@updateStateLocked null
+            }
+            val cascade = EcosystemCascadeAndUndoEngine.wrapExistingCascadeWithRipple(
+                state = s,
+                sourceHub = "becoming",
+                actionTitle = if (actionType == "adapted") "Adapted Practice" else "Practiced Becoming",
+                summary = outcome.toastSummary,
+                affectedHubs = listOf("becoming", "transformation", "insights"),
+                xpDelta = outcome.xpAwarded,
+                coinsDelta = outcome.coinsAwarded,
+                nowMs = now,
+                todayStr = today
+            ) { outcome.nextState }
+            pendingCascade = cascade
+            cascade.nextState
         }
-        EcosystemCascadeAndUndoEngine.wrapExistingCascadeWithRipple(
-            state = s,
-            sourceHub = "becoming",
-            actionTitle = if (actionType == "adapted") "Adapted Practice" else "Practiced Becoming",
-            summary = outcome.toastSummary,
-            affectedHubs = listOf("becoming", "transformation", "insights"),
-            xpDelta = outcome.xpAwarded,
-            coinsDelta = outcome.coinsAwarded,
-            nowMs = now,
-            todayStr = today
-        ) { outcome.nextState }
+        val cascade = pendingCascade
+        if (committed != null && committed.first != committed.second && cascade != null) {
+            recordUndoSnapshot(
+                EcosystemCascadeAndUndoEngine.capturePreRippleSnapshot(
+                    state = committed.first,
+                    rippleId = cascade.ripple.id,
+                    nowMs = now
+                )
+            )
+            showUndoableRippleToast(cascade.ripple.summary, cascade.ripple.id)
+        } else if (alreadyPracticedToast != null) {
+            alreadyPracticedToast?.let { showToast(it) }
+        }
     }
 }
 
@@ -727,7 +746,7 @@ fun SanctuaryViewModel.moveBecomingPractice(pathwayId: String, practiceId: Strin
 fun SanctuaryViewModel.saveBecomingRehearsalScript(pathwayId: String, script: BecomingRehearsalScript) {
     val check = BecomingEngine.validateRehearsalScript(script)
     if (!check.ok) {
-        updateState(toast = check.error ?: "Could not save rehearsal script") { it }
+        showToast(check.error ?: "Could not save rehearsal script")
         return
     }
     val now = System.currentTimeMillis()

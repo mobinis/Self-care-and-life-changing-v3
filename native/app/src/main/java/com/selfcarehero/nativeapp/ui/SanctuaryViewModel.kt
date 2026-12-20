@@ -807,58 +807,61 @@ class SanctuaryViewModel(
                 AlarmChannelManager.ensureChannels(app)
                 AlarmWatchdogWorker.ensureScheduled(app)
                 _preImportRestorePointMs.value = safManager.getPreImportRestorePointTimestamp()
-                val loaded = repository.ensureInitialized()
-                scheduler.runWatchdogReconciliation(source = "app_open")
-                scheduler.scheduleAllFromRoom()
-                refreshAlarmHealthInternal()
-                loadSelfTestStateAndRefreshRebootLog()
-                _selfTestInspector.value = selfTestRunner.inspectLiveScheduleState()
                 val today = DateTimeUtils.todayStr()
-                var updated = loaded
-                var changed = false
-                if (loaded.lastVisitDate.isNotBlank() && loaded.lastVisitDate != today) {
-                    val cb = XpAndStreakEngine.evaluateComebackBonus(loaded.lastVisitDate, today)
-                    updated = updated.copy(
-                        lastVisitDate = today,
-                        comebackBonus = cb ?: updated.comebackBonus
-                    )
-                    changed = true
-                }
-                val withStore = GamificationAndRewardEngine.ensureStarterCatalogIfEmpty(updated)
-                if (withStore != updated) {
-                    updated = withStore
-                    changed = true
-                }
-                val withQuests = GamificationAndRewardEngine.ensureWeeklyQuestsForCurrentWeek(updated, today)
-                if (withQuests != updated) {
-                    updated = withQuests
-                    changed = true
-                }
-                val withContracts = GamificationAndRewardEngine.evaluateHabitContracts(updated, today)
-                if (withContracts != updated) {
-                    updated = withContracts
-                    changed = true
-                }
-                val activeTimer = updated.activeTimeBlockTimer
-                if (activeTimer != null && activeTimer.phase != "ended") {
-                    val recovered = TimeBlockTimerEngine.recoverSessionAfterRestart(
-                        session = activeTimer,
-                        nowEpochMs = System.currentTimeMillis()
-                    )
-                    if (recovered != null) {
-                        syncMonotonicAnchor(recovered)
-                        updated = updated.copy(activeTimeBlockTimer = recovered)
-                        changed = true
+                val nowMs = System.currentTimeMillis()
+                val finalLoaded = stateMutationMutex.withLock {
+                    val committedState = repository.withStateLock {
+                        val loaded = repository.ensureInitialized()
+                        var updated = loaded
+                        var changed = false
+                        if (loaded.lastVisitDate.isNotBlank() && loaded.lastVisitDate != today) {
+                            val cb = XpAndStreakEngine.evaluateComebackBonus(loaded.lastVisitDate, today)
+                            updated = updated.copy(
+                                lastVisitDate = today,
+                                comebackBonus = cb ?: updated.comebackBonus
+                            )
+                            changed = true
+                        }
+                        val withStore = GamificationAndRewardEngine.ensureStarterCatalogIfEmpty(updated)
+                        if (withStore != updated) {
+                            updated = withStore
+                            changed = true
+                        }
+                        val withQuests = GamificationAndRewardEngine.ensureWeeklyQuestsForCurrentWeek(updated, today)
+                        if (withQuests != updated) {
+                            updated = withQuests
+                            changed = true
+                        }
+                        val withContracts = GamificationAndRewardEngine.evaluateHabitContracts(updated, today)
+                        if (withContracts != updated) {
+                            updated = withContracts
+                            changed = true
+                        }
+                        val activeTimer = updated.activeTimeBlockTimer
+                        if (activeTimer != null && activeTimer.phase != "ended") {
+                            val recovered = TimeBlockTimerEngine.recoverSessionAfterRestart(
+                                session = activeTimer,
+                                nowEpochMs = nowMs
+                            )
+                            if (recovered != null) {
+                                updated = updated.copy(activeTimeBlockTimer = recovered)
+                                changed = true
+                            }
+                        }
+                        if (changed) {
+                            repository.persistFullState(updated, nowMs = nowMs)
+                        }
+                        updated
                     }
-                } else {
-                    syncMonotonicAnchor(null)
+                    syncMonotonicAnchor(committedState.activeTimeBlockTimer)
+                    scheduler.runWatchdogReconciliation(source = "app_open")
+                    scheduler.scheduleAllFromRoom()
+                    refreshAlarmHealthInternal()
+                    loadSelfTestStateAndRefreshRebootLog()
+                    _selfTestInspector.value = selfTestRunner.inspectLiveScheduleState()
+                    hydrateAndMigrateEncryptedCompanionStores(committedState)
+                    committedState
                 }
-                if (changed) {
-                    repository.withStateLock {
-                        repository.persistFullState(updated)
-                    }
-                }
-                hydrateAndMigrateEncryptedCompanionStores(updated)
                 withContext(pluginIoDispatcher) {
                     restoreEditorSessionFromDiskIfNeeded()
                     refreshPluginsInternal()
@@ -920,19 +923,23 @@ class SanctuaryViewModel(
             }
             if (com.selfcarehero.nativeapp.domain.PinSecurity.isLegacyHash(stored)) {
                 val upgradedHash = com.selfcarehero.nativeapp.domain.PinSecurity.hashPin(inputPin)
-                val cur = appState.value
-                withContext(Dispatchers.IO) {
-                    repository.settingsStore.setPin(
-                        rawPin = inputPin,
-                        lockApp = cur.lockAppLaunch,
-                        lockJournal = cur.lockJournal,
-                        lockUrges = cur.lockUrges,
-                        lockReviews = cur.lockReviews == true,
-                        biometricEnabled = cur.biometricUnlockEnabled == true,
-                        precomputedHash = upgradedHash
-                    )
+                val committed = withContext(Dispatchers.IO) {
+                    updateStateLocked { s -> s.copy(pinHash = upgradedHash) }
                 }
-                updateState { s -> s.copy(pinHash = upgradedHash) }
+                if (committed != null) {
+                    val after = committed.second
+                    withContext(Dispatchers.IO) {
+                        repository.settingsStore.setPin(
+                            rawPin = inputPin,
+                            lockApp = after.lockAppLaunch,
+                            lockJournal = after.lockJournal,
+                            lockUrges = after.lockUrges,
+                            lockReviews = after.lockReviews == true,
+                            biometricEnabled = after.biometricUnlockEnabled == true,
+                            precomputedHash = upgradedHash
+                        )
+                    }
+                }
             }
         } else {
             withContext(Dispatchers.IO) {
@@ -1016,6 +1023,7 @@ class SanctuaryViewModel(
     internal suspend fun updateStateLocked(
         rescheduleAlarms: Boolean = false,
         toast: String? = null,
+        onCommitted: suspend (before: AppState, after: AppState) -> Unit = { _, _ -> },
         transform: (AppState) -> AppState?
     ): Pair<AppState, AppState>? {
         return runCatching {
@@ -1041,6 +1049,7 @@ class SanctuaryViewModel(
                 val current = currentState ?: return@withLock null
                 val next = nextState ?: return@withLock null
                 if (unchanged) return@withLock current to current
+                onCommitted(current, next)
                 val committedProg = afterProg ?: XpAndStreakEngine.computeProgression(next.ev)
                 if (rescheduleAlarms) {
                     scheduler.scheduleAllFromRoom()
@@ -1062,32 +1071,16 @@ class SanctuaryViewModel(
     internal fun updateState(
         rescheduleAlarms: Boolean = false,
         toast: String? = null,
+        onCommitted: suspend (before: AppState, after: AppState) -> Unit = { _, _ -> },
         transform: (AppState) -> AppState
     ) {
         viewModelScope.launch(Dispatchers.IO) {
-            runCatching {
-                stateMutationMutex.withLock {
-                    val (beforeLvl, afterProg) = repository.withStateLock {
-                        val current = repository.getCurrentAppStateSync()
-                        val next = transform(current)
-                        val bLvl = XpAndStreakEngine.computeProgression(current.ev).level
-                        val aProg = XpAndStreakEngine.computeProgression(next.ev)
-                        repository.persistFullState(next)
-                        bLvl to aProg
-                    }
-                    if (rescheduleAlarms) {
-                        scheduler.scheduleAllFromRoom()
-                        refreshAlarmHealth()
-                    }
-                    if (afterProg.level > beforeLvl) {
-                        showToast("🎉 Level Up! You reached Level ${afterProg.level} (${afterProg.rankTitle})!")
-                    } else if (toast != null) {
-                        showToast(toast)
-                    }
-                    sendWidgetUpdateBroadcast()
-                }
-            }.onFailure { err ->
-                showToast("Could not save change locally: ${err.message ?: "try again"}")
+            updateStateLocked(
+                rescheduleAlarms = rescheduleAlarms,
+                toast = toast,
+                onCommitted = onCommitted
+            ) { current ->
+                transform(current)
             }
         }
     }
@@ -1096,6 +1089,7 @@ class SanctuaryViewModel(
         rescheduleAlarms: Boolean = false,
         toastOverride: String? = null,
         nowMs: Long = System.currentTimeMillis(),
+        onCommitted: suspend (before: AppState, after: AppState) -> Unit = { _, _ -> },
         buildCascade: (AppState) -> EcosystemCascadeAndUndoEngine.CascadeResult?
     ) {
         viewModelScope.launch(Dispatchers.IO) {
@@ -1109,7 +1103,8 @@ class SanctuaryViewModel(
             }
             val cascade = pendingCascade
             val before = preState
-            if (committed != null && cascade != null && before != null) {
+            if (committed != null && committed.first != committed.second && cascade != null && before != null) {
+                onCommitted(committed.first, committed.second)
                 recordUndoSnapshot(
                     EcosystemCascadeAndUndoEngine.capturePreRippleSnapshot(
                         state = before,
@@ -1140,12 +1135,13 @@ class SanctuaryViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             runCatching {
                 stateMutationMutex.withLock {
-                    repository.withStateLock {
+                    val nextDark = repository.withStateLock {
                         val curr = repository.getCurrentAppStateSync()
-                        val nextDark = !(prefs.value.isDarkMode ?: curr.isDarkMode)
-                        repository.settingsStore.setDarkMode(nextDark)
-                        repository.persistFullState(curr.copy(isDarkMode = nextDark))
+                        val targetDark = !(prefs.value.isDarkMode ?: curr.isDarkMode)
+                        repository.persistFullState(curr.copy(isDarkMode = targetDark))
+                        targetDark
                     }
+                    repository.settingsStore.setDarkMode(nextDark)
                 }
             }.onFailure { err ->
                 showToast("Could not update theme: ${err.message ?: "try again"}")
@@ -1189,14 +1185,21 @@ class SanctuaryViewModel(
 
     fun useRestDayToken() {
         val today = DateTimeUtils.todayStr()
-        updateState { s ->
-            val next = XpAndStreakEngine.useRestDayToken(s, today)
-            if (next != null) {
+        var noTokensLeft = false
+        viewModelScope.launch(Dispatchers.IO) {
+            val committed = updateStateLocked { s ->
+                val next = XpAndStreakEngine.useRestDayToken(s, today)
+                if (next == null) {
+                    noTokensLeft = true
+                    null
+                } else {
+                    GamificationAndRewardEngine.evaluateHabitContracts(next, today)
+                }
+            }
+            if (committed != null && committed.first != committed.second) {
                 showToast("🛡️ Rest-Day Shield applied! Streak & contracts protected today.")
-                GamificationAndRewardEngine.evaluateHabitContracts(next, today)
-            } else {
+            } else if (noTokensLeft) {
                 showToast("No Rest-Day Shield tokens left — earn or buy one in Rewards!")
-                s
             }
         }
     }
@@ -1204,7 +1207,10 @@ class SanctuaryViewModel(
     fun claimComebackBonus() {
         val today = DateTimeUtils.todayStr()
         val now = System.currentTimeMillis()
-        updateState { s ->
+        var toastText: String? = null
+        updateState(
+            onCommitted = { _, _ -> toastText?.let { showToast(it) } }
+        ) { s ->
             val cb = s.comebackBonus?.takeIf { it.pending } ?: return@updateState s
             val reward = GamificationAndRewardEngine.evaluateAndApplyReward(
                 state = s.copy(comebackBonus = cb.copy(pending = false)),
@@ -1216,7 +1222,7 @@ class SanctuaryViewModel(
                 todayStr = today,
                 nowMs = now
             )
-            showToast("🌟 Welcome back ${GamificationAndRewardEngine.formatRewardSuffix(reward)}")
+            toastText = "🌟 Welcome back ${GamificationAndRewardEngine.formatRewardSuffix(reward)}"
             reward.nextState
         }
     }
@@ -1310,10 +1316,16 @@ class SanctuaryViewModel(
     }
 
     fun undoLastMindMapChange() {
-        val stack = _mindMapUndoStack.value
-        val last = stack.lastOrNull() ?: return
-        _mindMapUndoStack.value = stack.dropLast(1)
-        updateState(toast = "Undid: ${last.label}") { s ->
+        val last = _mindMapUndoStack.value.lastOrNull() ?: return
+        updateState(
+            toast = "Undid: ${last.label}",
+            onCommitted = { _, _ ->
+                val curStack = _mindMapUndoStack.value
+                if (curStack.lastOrNull() == last) {
+                    _mindMapUndoStack.value = curStack.dropLast(1)
+                }
+            }
+        ) { s ->
             s.copy(nodes = last.nodes, habitStacks = last.habitStacks)
         }
     }
@@ -1338,8 +1350,10 @@ class SanctuaryViewModel(
             showToast(MindMapEngine.validateNodeTitle(title).error ?: "Enter a valid pillar name")
             return null
         }
-        pushMindMapUndo("Create '${created.n}'", current)
-        updateState(toast = "Created pillar '${created.n}'") { s ->
+        updateState(
+            toast = "Created pillar '${created.n}'",
+            onCommitted = { before, _ -> pushMindMapUndo("Create '${created.n}'", before) }
+        ) { s ->
             if (s.nodes.any { it.id == created.id }) s else s.copy(nodes = s.nodes + created)
         }
         return created.id
@@ -1377,8 +1391,10 @@ class SanctuaryViewModel(
             showToast(MindMapEngine.validateNodeTitle(title).error ?: "Could not add child node")
             return null
         }
-        pushMindMapUndo("Add '${created.n}'", current)
-        updateState(toast = "Added '${created.n}' to Mind Map") { s ->
+        updateState(
+            toast = "Added '${created.n}' to Mind Map",
+            onCommitted = { before, _ -> pushMindMapUndo("Add '${created.n}'", before) }
+        ) { s ->
             if (s.nodes.any { it.id == created.id }) s else s.copy(nodes = s.nodes + created)
         }
         return created.id
@@ -1404,8 +1420,10 @@ class SanctuaryViewModel(
             showToast(validation.error ?: "Enter a valid node title")
             return false
         }
-        pushMindMapUndo("Edit '${title.trim()}'", appState.value)
-        updateState(toast = "Updated '${title.trim()}'") { s ->
+        updateState(
+            toast = "Updated '${title.trim()}'",
+            onCommitted = { before, _ -> pushMindMapUndo("Edit '${title.trim()}'", before) }
+        ) { s ->
             val (nextNodes, _) = MindMapEngine.updateNodeDetails(
                 nodes = s.nodes,
                 nodeId = nodeId,
@@ -1441,8 +1459,10 @@ class SanctuaryViewModel(
         } else {
             current.nodes.firstOrNull { it.id == newParentId }?.n ?: "parent"
         }
-        pushMindMapUndo("Move '$movedLabel'", current)
-        updateState(toast = "Moved '$movedLabel' under $destLabel") { s ->
+        updateState(
+            toast = "Moved '$movedLabel' under $destLabel",
+            onCommitted = { before, _ -> pushMindMapUndo("Move '$movedLabel'", before) }
+        ) { s ->
             val (nextNodes, result) = MindMapEngine.moveNodeToParent(s.nodes, nodeId, newParentId)
             if (result.valid) s.copy(nodes = nextNodes) else s
         }
@@ -1453,8 +1473,10 @@ class SanctuaryViewModel(
         val current = appState.value
         val nextPreview = MindMapEngine.reorderSibling(current.nodes, nodeId, direction)
         if (nextPreview == current.nodes) return
-        pushMindMapUndo("Reorder node", current)
-        updateState(toast = "Reordered Mind Map branch") { s ->
+        updateState(
+            toast = "Reordered Mind Map branch",
+            onCommitted = { before, _ -> pushMindMapUndo("Reorder node", before) }
+        ) { s ->
             s.copy(nodes = MindMapEngine.reorderSibling(s.nodes, nodeId, direction))
         }
     }
@@ -1474,8 +1496,10 @@ class SanctuaryViewModel(
         }
         val srcName = current.nodes.firstOrNull { it.id == sourceId }?.n ?: "Node"
         val dstName = current.nodes.firstOrNull { it.id == targetId }?.n ?: "Node"
-        pushMindMapUndo("Link '$srcName' → '$dstName'", current)
-        updateState(toast = "Linked '$srcName' → '$dstName'") { s ->
+        updateState(
+            toast = "Linked '$srcName' → '$dstName'",
+            onCommitted = { before, _ -> pushMindMapUndo("Link '$srcName' → '$dstName'", before) }
+        ) { s ->
             val (nextLinks, res) = MindMapEngine.createRelationship(
                 nodes = s.nodes,
                 existingLinks = s.habitStacks,
@@ -1489,9 +1513,10 @@ class SanctuaryViewModel(
     }
 
     fun removeMindMapRelationship(sourceId: String, targetId: String) {
-        val current = appState.value
-        pushMindMapUndo("Remove relationship", current)
-        updateState(toast = "Removed relationship link") { s ->
+        updateState(
+            toast = "Removed relationship link",
+            onCommitted = { before, _ -> pushMindMapUndo("Remove relationship", before) }
+        ) { s ->
             s.copy(habitStacks = MindMapEngine.removeRelationship(s.habitStacks, sourceId, targetId))
         }
     }
@@ -1499,8 +1524,12 @@ class SanctuaryViewModel(
     fun archiveMindMapSubtree(nodeId: String, archived: Boolean) {
         val current = appState.value
         val label = current.nodes.firstOrNull { it.id == nodeId }?.n ?: "branch"
-        pushMindMapUndo(if (archived) "Archive '$label'" else "Restore '$label'", current)
-        updateState(toast = if (archived) "Archived '$label' (undoable)" else "Restored '$label'") { s ->
+        updateState(
+            toast = if (archived) "Archived '$label' (undoable)" else "Restored '$label'",
+            onCommitted = { before, _ ->
+                pushMindMapUndo(if (archived) "Archive '$label'" else "Restore '$label'", before)
+            }
+        ) { s ->
             val (nextNodes, _) = MindMapEngine.archiveNodeSubtree(s.nodes, nodeId, archived)
             s.copy(nodes = nextNodes)
         }
@@ -1510,8 +1539,10 @@ class SanctuaryViewModel(
         val current = appState.value
         val label = current.nodes.firstOrNull { it.id == nodeId }?.n ?: "branch"
         val now = System.currentTimeMillis()
-        pushMindMapUndo("Delete '$label'", current)
-        updateState(toast = "Deleted '$label' — tap Undo to restore") { s ->
+        updateState(
+            toast = "Deleted '$label' — tap Undo to restore",
+            onCommitted = { before, _ -> pushMindMapUndo("Delete '$label'", before) }
+        ) { s ->
             EntityRelationEngine.deleteNodeSubtreeAndCascade(s, nodeId, now)
         }
     }
@@ -1519,7 +1550,10 @@ class SanctuaryViewModel(
     fun completeRoutine(routine: RoutineFlow) {
         val today = DateTimeUtils.todayStr()
         val now = System.currentTimeMillis()
-        updateState { s ->
+        var toastText: String? = null
+        updateState(
+            onCommitted = { _, _ -> toastText?.let { showToast(it) } }
+        ) { s ->
             val spec = GamificationAndRewardEngine.baseRewardFor(RewardActionKind.ROUTINE_COMPLETE)
             val reward = GamificationAndRewardEngine.evaluateAndApplyReward(
                 state = s,
@@ -1537,7 +1571,7 @@ class SanctuaryViewModel(
                 amount = 1,
                 todayStr = today
             )
-            showToast("✨ Completed '${routine.name}' ${GamificationAndRewardEngine.formatRewardSuffix(reward)}")
+            toastText = "✨ Completed '${routine.name}' ${GamificationAndRewardEngine.formatRewardSuffix(reward)}"
             withQuest
         }
     }
@@ -1665,7 +1699,11 @@ class SanctuaryViewModel(
             todayStr = today,
             nowMs = now
         )
-        updateState(rescheduleAlarms = false) { s ->
+        var toastText: String? = null
+        updateState(
+            rescheduleAlarms = false,
+            onCommitted = { _, _ -> toastText?.let { showToast(it) } }
+        ) { s ->
             val reward = GamificationAndRewardEngine.evaluateAndApplyReward(
                 state = s.copy(learnedItems = listOf(newItem) + s.learnedItems.orEmpty()),
                 kind = RewardActionKind.FEYNMAN_CAPTURE,
@@ -1676,7 +1714,7 @@ class SanctuaryViewModel(
                 todayStr = today,
                 nowMs = now
             )
-            showToast("Captured '${newItem.title}' for recall ${GamificationAndRewardEngine.formatRewardSuffix(reward)}")
+            toastText = "Captured '${newItem.title}' for recall ${GamificationAndRewardEngine.formatRewardSuffix(reward)}"
             reward.nextState
         }
         return newItem.id
@@ -1945,7 +1983,7 @@ class SanctuaryViewModel(
 
     internal fun persistManualAiSession(nextSession: ManualAiHandoffSessionState) {
         _manualAiSession.value = nextSession
-        if ("manual_ai_handoff_json" in companionStoreDecryptBlockedKeys) {
+        if (CompanionStorageContract.KEY_MANUAL_AI_HANDOFF in companionStoreDecryptBlockedKeys) {
             showToast("Manual AI handoff store is unreadable and protected — change not persisted")
             return
         }
@@ -1955,10 +1993,10 @@ class SanctuaryViewModel(
         }.getOrNull() ?: return
         viewModelScope.launch(Dispatchers.IO) {
             companionStoreMutex.withLock {
-                if ("manual_ai_handoff_json" in companionStoreDecryptBlockedKeys) return@withLock
+                if (CompanionStorageContract.KEY_MANUAL_AI_HANDOFF in companionStoreDecryptBlockedKeys) return@withLock
                 if (manualSessionWriteSeq.get() != seq) return@withLock
                 runCatching {
-                    repository.saveEncryptedCompanionStore("manual_ai_handoff_json", serialized)
+                    repository.saveEncryptedCompanionStore(CompanionStorageContract.KEY_MANUAL_AI_HANDOFF, serialized)
                 }.onFailure {
                     showToast("Failed to save manual AI handoff session")
                 }
@@ -1971,7 +2009,8 @@ class SanctuaryViewModel(
             state = base,
             journalStore = _journalCompanionStore.value,
             videoProgressMap = _videoProgressMap.value,
-            cloudAiSession = _cloudAiSession.value
+            cloudAiSession = _cloudAiSession.value,
+            manualAiSession = _manualAiSession.value
         )
     }
 
@@ -2099,17 +2138,28 @@ class SanctuaryViewModel(
             // 4. Manual AI Handoff session (zero-API co-pilot + lossless legacy Cloud AI migration)
             if (manualSessionWriteSeq.get() == 0L) {
                 val manualLoad = runCatching {
-                    repository.loadEncryptedCompanionStoreChecked("manual_ai_handoff_json")
+                    repository.loadEncryptedCompanionStoreChecked(CompanionStorageContract.KEY_MANUAL_AI_HANDOFF)
                 }.getOrElse { CompanionStoreLoadResult.DecryptFailed(it) }
                 if (manualLoad is CompanionStoreLoadResult.DecryptFailed) {
-                    companionStoreDecryptBlockedKeys.add("manual_ai_handoff_json")
+                    companionStoreDecryptBlockedKeys.add(CompanionStorageContract.KEY_MANUAL_AI_HANDOFF)
                 } else {
-                    companionStoreDecryptBlockedKeys.remove("manual_ai_handoff_json")
+                    companionStoreDecryptBlockedKeys.remove(CompanionStorageContract.KEY_MANUAL_AI_HANDOFF)
                     val encManualAi = (manualLoad as? CompanionStoreLoadResult.Loaded)?.json
                     val loadedManual = if (!encManualAi.isNullOrBlank()) {
                         runCatching {
                             ManualAiHandoffEngine.json.decodeFromString(ManualAiHandoffSessionState.serializer(), encManualAi)
                         }.getOrDefault(ManualAiHandoffSessionState())
+                    } else if (extracted.manualAiSession != null) {
+                        runCatching {
+                            repository.saveEncryptedCompanionStore(
+                                CompanionStorageContract.KEY_MANUAL_AI_HANDOFF,
+                                ManualAiHandoffEngine.json.encodeToString(
+                                    ManualAiHandoffSessionState.serializer(),
+                                    extracted.manualAiSession
+                                )
+                            )
+                        }
+                        extracted.manualAiSession
                     } else {
                         ManualAiHandoffSessionState()
                     }
@@ -2118,7 +2168,7 @@ class SanctuaryViewModel(
                         val migrated = ManualAiHandoffEngine.migrateFromLegacyCloudSession(legacyCloudState, loadedManual)
                         runCatching {
                             repository.saveEncryptedCompanionStore(
-                                "manual_ai_handoff_json",
+                                CompanionStorageContract.KEY_MANUAL_AI_HANDOFF,
                                 ManualAiHandoffEngine.json.encodeToString(ManualAiHandoffSessionState.serializer(), migrated)
                             )
                         }
@@ -2160,11 +2210,75 @@ class SanctuaryViewModel(
         }
     }
 
-    private fun applyRestoredCompanionStores(restored: AppState) {
+    private suspend fun applyRestoredCompanionStores(restored: AppState) {
         val extracted = CompanionStateBackupBridge.extractCompanionStores(restored)
-        extracted.journalStore?.let { persistJournalStore(it) }
-        extracted.videoProgressMap?.let { persistVideoProgressMap(it) }
-        extracted.cloudAiSession?.let { applyRestoredCloudSession(it) }
+        companionStoreMutex.withLock {
+            companionStoreDecryptBlockedKeys.removeAll(CompanionStorageContract.ALL_COMPANION_KEYS.toSet())
+
+            journalWriteSeq.incrementAndGet()
+            val nextJournal = extracted.journalStore ?: JournalCompanionStoreSnapshot()
+            _journalCompanionStore.value = nextJournal
+            if (extracted.journalStore != null) {
+                runCatching {
+                    repository.saveEncryptedCompanionStore(
+                        CompanionStorageContract.KEY_JOURNAL_HUB,
+                        JournalHubEngine.serializeStoreSnapshot(nextJournal)
+                    )
+                }.onFailure { showToast("Failed to save restored journal companion data") }
+            } else {
+                runCatching { repository.deleteCompanionStore(CompanionStorageContract.KEY_JOURNAL_HUB) }
+            }
+
+            videoWriteSeq.incrementAndGet()
+            val nextVideo = extracted.videoProgressMap ?: emptyMap()
+            _videoProgressMap.value = nextVideo
+            if (nextVideo.isNotEmpty()) {
+                runCatching {
+                    repository.saveEncryptedCompanionStore(
+                        CompanionStorageContract.KEY_VIDEO_PROGRESS,
+                        LibraryResourceEngine.serializeVideoProgressStore(VideoProgressStoreSnapshot(items = nextVideo))
+                    )
+                }.onFailure { showToast("Failed to save restored video progress") }
+            } else {
+                runCatching { repository.deleteCompanionStore(CompanionStorageContract.KEY_VIDEO_PROGRESS) }
+            }
+
+            cloudSessionWriteSeq.incrementAndGet()
+            val nextCloud = extracted.cloudAiSession ?: CloudAiHubSessionState()
+            _cloudAiSession.value = nextCloud
+            if (extracted.cloudAiSession != null) {
+                runCatching {
+                    val encoded = CloudAiHubEngine.hubJson.encodeToString(CloudAiHubSessionState.serializer(), nextCloud)
+                    repository.saveEncryptedCompanionStore(CompanionStorageContract.KEY_CLOUD_AI_HUB, encoded)
+                }.onFailure { showToast("Failed to save restored AI session data") }
+            } else {
+                runCatching { repository.deleteCompanionStore(CompanionStorageContract.KEY_CLOUD_AI_HUB) }
+            }
+
+            manualSessionWriteSeq.incrementAndGet()
+            val nextManual = extracted.manualAiSession ?: ManualAiHandoffSessionState()
+            _manualAiSession.value = nextManual
+            _manualAiLastParseErrors.value = emptyList()
+            _manualAiRepairPrompt.value = null
+            if (extracted.manualAiSession != null) {
+                runCatching {
+                    val encoded = ManualAiHandoffEngine.json.encodeToString(ManualAiHandoffSessionState.serializer(), nextManual)
+                    repository.saveEncryptedCompanionStore(CompanionStorageContract.KEY_MANUAL_AI_HANDOFF, encoded)
+                }.onFailure { showToast("Failed to save restored manual AI handoff session") }
+            } else {
+                runCatching { repository.deleteCompanionStore(CompanionStorageContract.KEY_MANUAL_AI_HANDOFF) }
+            }
+
+            runCatching {
+                val editor = companionPrefs.edit()
+                CompanionStorageContract.ALL_COMPANION_KEYS.forEach { editor.remove(it) }
+                editor.apply()
+            }
+        }
+        _mindMapUndoStack.value = emptyList()
+        synchronized(_ecosystemUndoSnapshots) { _ecosystemUndoSnapshots.clear() }
+        _activeRippleToast.value = null
+        syncMonotonicAnchor(restored.activeTimeBlockTimer)
     }
 
     fun saveJournalDraft(
@@ -2213,7 +2327,8 @@ class SanctuaryViewModel(
         title: String = "",
         entryType: String = JournalEntryType.DAILY_REFLECTION.id,
         links: List<JournalEntityLink> = emptyList(),
-        awardReward: Boolean = true
+        awardReward: Boolean = true,
+        toastOverride: String? = null
     ) {
         val validation = JournalHubEngine.validateJournalEntry(text, mood, title)
         if (!validation.ok) {
@@ -2231,7 +2346,6 @@ class SanctuaryViewModel(
             t = validation.cleanText,
             g = cleanTags
         )
-        val currentStore = _journalCompanionStore.value
         val meta = JournalHubMetadata(
             entryId = entryId,
             title = validation.cleanTitle,
@@ -2242,13 +2356,19 @@ class SanctuaryViewModel(
             updatedAtMs = now,
             links = links
         )
-        persistJournalStore(
-            currentStore.copy(
-                metadataById = currentStore.metadataById + (entryId to meta),
-                activeDraft = null
-            )
-        )
-        updateStateWithRipple(nowMs = now) { s ->
+        updateStateWithRipple(
+            toastOverride = toastOverride,
+            nowMs = now,
+            onCommitted = { _, _ ->
+                val latestStore = _journalCompanionStore.value
+                persistJournalStore(
+                    latestStore.copy(
+                        metadataById = latestStore.metadataById + (entryId to meta),
+                        activeDraft = null
+                    )
+                )
+            }
+        ) { s ->
             val withEntry = s.copy(jr = listOf(entry) + s.jr)
             val actionLabel = validation.cleanTitle.ifBlank {
                 JournalEntryType.fromId(entryType).label
@@ -2314,16 +2434,20 @@ class SanctuaryViewModel(
         }
         val now = System.currentTimeMillis()
         val cleanTags = JournalHubEngine.normalizeTags(tags)
-        val currentStore = _journalCompanionStore.value
-        val prevMeta = currentStore.metadataById[entryId] ?: JournalHubMetadata(entryId = entryId, createdAtMs = now)
-        val nextMeta = prevMeta.copy(
-            title = validation.cleanTitle,
-            entryType = entryType,
-            updatedAtMs = now,
-            links = links
-        )
-        persistJournalStore(currentStore.copy(metadataById = currentStore.metadataById + (entryId to nextMeta)))
-        updateState(toast = "Updated journal entry") { s ->
+        updateState(
+            toast = "Updated journal entry",
+            onCommitted = { _, _ ->
+                val latestStore = _journalCompanionStore.value
+                val prevMeta = latestStore.metadataById[entryId] ?: JournalHubMetadata(entryId = entryId, createdAtMs = now)
+                val nextMeta = prevMeta.copy(
+                    title = validation.cleanTitle,
+                    entryType = entryType,
+                    updatedAtMs = now,
+                    links = links
+                )
+                persistJournalStore(latestStore.copy(metadataById = latestStore.metadataById + (entryId to nextMeta)))
+            }
+        ) { s ->
             s.copy(
                 jr = s.jr.map { j ->
                     if (j.id == entryId) j.copy(m = validation.clampedMood, t = validation.cleanText, g = cleanTags) else j
@@ -2369,9 +2493,13 @@ class SanctuaryViewModel(
     }
 
     fun purgeJournalEntry(entryId: String) {
-        val currentStore = _journalCompanionStore.value
-        persistJournalStore(currentStore.copy(metadataById = currentStore.metadataById - entryId))
-        updateState(toast = "Permanently deleted entry") { s ->
+        updateState(
+            toast = "Permanently deleted entry",
+            onCommitted = { _, _ ->
+                val latestStore = _journalCompanionStore.value
+                persistJournalStore(latestStore.copy(metadataById = latestStore.metadataById - entryId))
+            }
+        ) { s ->
             s.copy(jr = s.jr.filterNot { it.id == entryId })
         }
     }
@@ -2381,7 +2509,10 @@ class SanctuaryViewModel(
         val now = System.currentTimeMillis()
         val spec = VirtueEngine.findVirtue(virtueKey)
         val idempotencyKey = "virtue_${virtueKey}_$today"
-        updateState { s ->
+        var toastText: String? = null
+        updateState(
+            onCommitted = { _, _ -> toastText?.let { showToast(it) } }
+        ) { s ->
             val outcome = VirtueEngine.toggleVirtueInRecords(s.virtueRecords, today, virtueKey, now)
             val withRecords = s.copy(virtueRecords = outcome.nextRecords)
             if (outcome.newlyUpheld) {
@@ -2401,7 +2532,7 @@ class SanctuaryViewModel(
                     amount = 1,
                     todayStr = today
                 )
-                showToast("Virtue '${spec.name}' upheld ${GamificationAndRewardEngine.formatRewardSuffix(reward)}")
+                toastText = "Virtue '${spec.name}' upheld ${GamificationAndRewardEngine.formatRewardSuffix(reward)}"
                 withQuest
             } else {
                 val withoutEv = withRecords.copy(
@@ -2413,7 +2544,7 @@ class SanctuaryViewModel(
                     idempotencyKey = idempotencyKey,
                     todayStr = today
                 )
-                showToast("Virtue '${spec.name}' unmarked")
+                toastText = "Virtue '${spec.name}' unmarked"
                 reversed
             }
         }
@@ -2423,7 +2554,10 @@ class SanctuaryViewModel(
         val today = DateTimeUtils.todayStr()
         val now = System.currentTimeMillis()
         val trimmed = eveningReflection.trim()
-        updateState { s ->
+        var toastText: String? = null
+        updateState(
+            onCommitted = { _, _ -> toastText?.let { showToast(it) } }
+        ) { s ->
             val nextRecords = VirtueEngine.saveVirtueReflectionInRecords(
                 records = s.virtueRecords,
                 todayStr = today,
@@ -2445,13 +2579,12 @@ class SanctuaryViewModel(
                 val withQuest = if (reward.xpAwarded > 0) {
                     GamificationAndRewardEngine.recordQuestProgress(reward.nextState, setOf("reflect"), 1, today)
                 } else reward.nextState
-                showToast(
+                toastText =
                     if (reward.xpAwarded > 0) "Evening virtue examination saved ${GamificationAndRewardEngine.formatRewardSuffix(reward)}"
                     else "Evening virtue examination updated"
-                )
                 withQuest
             } else {
-                showToast("Evening virtue examination updated")
+                toastText = "Evening virtue examination updated"
                 base
             }
         }
@@ -2469,7 +2602,10 @@ class SanctuaryViewModel(
         val daysBack = if (periodType == "monthly") 30 else 7
         val startDate = DateTimeUtils.daysAgoStr(daysBack)
         val now = System.currentTimeMillis()
-        updateState { s ->
+        var toastText: String? = null
+        updateState(
+            onCommitted = { _, _ -> toastText?.let { showToast(it) } }
+        ) { s ->
             val summary: ReviewPeriodSummary = AnalyticsAndReviewEngine.aggregateReviewPeriodData(s, periodType)
             val reward = GamificationAndRewardEngine.evaluateAndApplyReward(
                 state = s,
@@ -2502,7 +2638,7 @@ class SanctuaryViewModel(
                 amount = 1,
                 todayStr = today
             )
-            showToast("✨ ${periodType.replaceFirstChar { it.uppercase() }} Review completed ${GamificationAndRewardEngine.formatRewardSuffix(reward)}")
+            toastText = "✨ ${periodType.replaceFirstChar { it.uppercase() }} Review completed ${GamificationAndRewardEngine.formatRewardSuffix(reward)}"
             withQuest
         }
     }
@@ -2523,7 +2659,10 @@ class SanctuaryViewModel(
         val now = System.currentTimeMillis()
         val resisted = outcome == "SURFED" || outcome == "RESISTED"
         val spec = GamificationAndRewardEngine.baseRewardFor(RewardActionKind.URGE_SURF, flag = resisted)
-        updateState { s ->
+        var toastText: String? = null
+        updateState(
+            onCommitted = { _, _ -> toastText?.let { showToast(it) } }
+        ) { s ->
             val reward = GamificationAndRewardEngine.evaluateAndApplyReward(
                 state = s,
                 kind = RewardActionKind.URGE_SURF,
@@ -2558,7 +2697,7 @@ class SanctuaryViewModel(
                 amount = 1,
                 todayStr = today
             )
-            showToast("🌊 Urge wave logged ($outcome) ${GamificationAndRewardEngine.formatRewardSuffix(reward)}")
+            toastText = "🌊 Urge wave logged ($outcome) ${GamificationAndRewardEngine.formatRewardSuffix(reward)}"
             withQuest
         }
     }
@@ -2581,27 +2720,36 @@ class SanctuaryViewModel(
     fun incrementAntiGoalCleanDay(id: String) {
         val today = DateTimeUtils.todayStr()
         val now = System.currentTimeMillis()
-        updateState { s ->
-            val target = s.antiGoals.firstOrNull { it.id == id } ?: return@updateState s
-            if (target.lastCleanDate == today) {
-                showToast("🛡️ Today's clean day already logged for '${target.name}'")
-                return@updateState s
+        var duplicateName: String? = null
+        var toastText: String? = null
+        viewModelScope.launch(Dispatchers.IO) {
+            val committed = updateStateLocked(
+                onCommitted = { _, _ -> toastText?.let { showToast(it) } }
+            ) { s ->
+                val target = s.antiGoals.firstOrNull { it.id == id } ?: return@updateStateLocked null
+                if (target.lastCleanDate == today) {
+                    duplicateName = target.name
+                    return@updateStateLocked null
+                }
+                val updated = s.antiGoals.map {
+                    if (it.id == id) it.copy(cleanStreakDays = it.cleanStreakDays + 1, lastCleanDate = today) else it
+                }
+                val reward = GamificationAndRewardEngine.evaluateAndApplyReward(
+                    state = s.copy(antiGoals = updated),
+                    kind = RewardActionKind.ANTIGOAL_CLEAN_DAY,
+                    rawXp = 10,
+                    rawCoins = 1,
+                    eventNodeId = id,
+                    idempotencyKey = "antigoal_${id}_$today",
+                    todayStr = today,
+                    nowMs = now
+                )
+                toastText = "🛡️ Clean day logged ${GamificationAndRewardEngine.formatRewardSuffix(reward)}"
+                reward.nextState
             }
-            val updated = s.antiGoals.map {
-                if (it.id == id) it.copy(cleanStreakDays = it.cleanStreakDays + 1, lastCleanDate = today) else it
+            if (committed == null && duplicateName != null) {
+                showToast("🛡️ Today's clean day already logged for '$duplicateName'")
             }
-            val reward = GamificationAndRewardEngine.evaluateAndApplyReward(
-                state = s.copy(antiGoals = updated),
-                kind = RewardActionKind.ANTIGOAL_CLEAN_DAY,
-                rawXp = 10,
-                rawCoins = 1,
-                eventNodeId = id,
-                idempotencyKey = "antigoal_${id}_$today",
-                todayStr = today,
-                nowMs = now
-            )
-            showToast("🛡️ Clean day logged ${GamificationAndRewardEngine.formatRewardSuffix(reward)}")
-            reward.nextState
         }
     }
 
@@ -2875,7 +3023,10 @@ class SanctuaryViewModel(
     ) {
         val today = DateTimeUtils.todayStr()
         val now = System.currentTimeMillis()
-        updateState { s ->
+        var toastText: String? = null
+        updateState(
+            onCommitted = { _, _ -> toastText?.let { showToast(it) } }
+        ) { s ->
             val nextSystems = s.systems.orEmpty().map { sys ->
                 if (sys.id == systemId) {
                     LifeSystemEngine.applySystemReviewUpdate(
@@ -2899,7 +3050,7 @@ class SanctuaryViewModel(
                 todayStr = today,
                 nowMs = now
             )
-            showToast("Saved system review ${GamificationAndRewardEngine.formatRewardSuffix(reward)}")
+            toastText = "Saved system review ${GamificationAndRewardEngine.formatRewardSuffix(reward)}"
             reward.nextState
         }
     }
@@ -2914,7 +3065,10 @@ class SanctuaryViewModel(
         val now = System.currentTimeMillis()
         val weekStart = LifeSystemEngine.getWeekMondayForDate(today)
         val weekEnd = DateTimeUtils.addDays(weekStart, 6)
-        updateState { s ->
+        var toastText: String? = null
+        updateState(
+            onCommitted = { _, _ -> toastText?.let { showToast(it) } }
+        ) { s ->
             val reviewedSet = reviewedSystemIds.toSet()
             val nextSystems = s.systems.orEmpty().map { sys ->
                 if (sys.id in reviewedSet || (reviewedSet.isEmpty() && sys.status == "active")) {
@@ -2944,7 +3098,7 @@ class SanctuaryViewModel(
                 nextPeriodCommitments = commitmentsText.trim().takeIf { it.isNotEmpty() },
                 coinsAwarded = reward.coinsAwarded
             )
-            showToast("Weekly Life Systems review logged ${GamificationAndRewardEngine.formatRewardSuffix(reward)}")
+            toastText = "Weekly Life Systems review logged ${GamificationAndRewardEngine.formatRewardSuffix(reward)}"
             reward.nextState.copy(weeklyReviews = reward.nextState.weeklyReviews + entry)
         }
     }
@@ -2974,13 +3128,12 @@ class SanctuaryViewModel(
             nowMinutes = nowMinutes,
             nowMs = nowMs
         )
-        val slotLabel = if (preview.created.inTimeline && preview.created.scheduledTime.isNotBlank()) {
-            "at ${preview.created.scheduledTime} (${preview.created.date})"
-        } else {
-            "to Time Blocking pool"
-        }
+        var toastText: String? = null
         // Keep alarms untouched unless user explicitly adds a reminder in Time Blocking
-        updateState(rescheduleAlarms = false) { s ->
+        updateState(
+            rescheduleAlarms = false,
+            onCommitted = { _, _ -> toastText?.let { showToast(it) } }
+        ) { s ->
             val liveSys = s.systems.orEmpty().firstOrNull { it.id == systemId } ?: return@updateState s
             val liveInput = LifeSystemEngine.buildSuggestedTimeBlockInput(
                 system = liveSys,
@@ -3011,7 +3164,7 @@ class SanctuaryViewModel(
             } else {
                 "to Time Blocking pool"
             }
-            showToast("Scheduled '${liveSys.name}' $liveSlotLabel")
+            toastText = "Scheduled '${liveSys.name}' $liveSlotLabel"
             synced.copy(systems = updatedSystems)
         }
         return preview.created.id
@@ -3155,16 +3308,24 @@ class SanctuaryViewModel(
     fun redeemReward(rewardId: String, note: String? = null) {
         val today = DateTimeUtils.todayStr()
         val now = System.currentTimeMillis()
-        updateState { s ->
-            val res = GamificationAndRewardEngine.redeemReward(
-                state = s,
-                rewardId = rewardId,
-                nowMs = now,
-                todayStr = today,
-                note = note
-            )
-            showToast(res.message)
-            res.nextState
+        var toastText: String? = null
+        viewModelScope.launch(Dispatchers.IO) {
+            val committed = updateStateLocked { s ->
+                val res = GamificationAndRewardEngine.redeemReward(
+                    state = s,
+                    rewardId = rewardId,
+                    nowMs = now,
+                    todayStr = today,
+                    note = note
+                )
+                toastText = res.message
+                if (res.nextState == s) null else res.nextState
+            }
+            val msg = toastText
+            if (msg != null && (committed != null || msg.isNotBlank())) {
+                if (committed == null && msg.startsWith("Could not")) return@launch
+                showToast(msg)
+            }
         }
     }
 
@@ -3178,39 +3339,56 @@ class SanctuaryViewModel(
         cooldownHours: Int
     ) {
         val now = System.currentTimeMillis()
-        updateState { s ->
-            val res = GamificationAndRewardEngine.saveRewardItem(
-                state = s,
-                id = id,
-                title = title,
-                cost = cost,
-                icon = icon,
-                description = description,
-                category = category,
-                cooldownHours = cooldownHours,
-                nowMs = now
-            )
-            showToast(res.message)
-            res.nextState
+        var toastText: String? = null
+        viewModelScope.launch(Dispatchers.IO) {
+            val committed = updateStateLocked { s ->
+                val res = GamificationAndRewardEngine.saveRewardItem(
+                    state = s,
+                    id = id,
+                    title = title,
+                    cost = cost,
+                    icon = icon,
+                    description = description,
+                    category = category,
+                    cooldownHours = cooldownHours,
+                    nowMs = now
+                )
+                toastText = res.message
+                if (res.nextState == s) null else res.nextState
+            }
+            if (committed != null || toastText != null) {
+                toastText?.let { showToast(it) }
+            }
         }
     }
 
     fun deleteReward(rewardId: String) {
-        updateState { s ->
-            val res = GamificationAndRewardEngine.deleteRewardItem(s, rewardId)
-            showToast(res.message)
-            res.nextState
+        var toastText: String? = null
+        viewModelScope.launch(Dispatchers.IO) {
+            val committed = updateStateLocked { s ->
+                val res = GamificationAndRewardEngine.deleteRewardItem(s, rewardId)
+                toastText = res.message
+                if (res.nextState == s) null else res.nextState
+            }
+            if (committed != null || toastText != null) {
+                toastText?.let { showToast(it) }
+            }
         }
     }
 
     fun buyRestDayShield(costCoins: Int = 15) {
-        updateState { s ->
-            if (s.coins < costCoins) {
-                showToast("Need ${costCoins - s.coins} more coins for a Rest-Day Shield")
-                s
-            } else {
-                showToast("🛡️ Acquired +1 Rest-Day Shield Token! (-$costCoins 🪙)")
-                s.copy(coins = s.coins - costCoins, restDayTokens = s.restDayTokens + 1)
+        var rejectedToast: String? = null
+        viewModelScope.launch(Dispatchers.IO) {
+            val committed = updateStateLocked(toast = "🛡️ Acquired +1 Rest-Day Shield Token! (-$costCoins 🪙)") { s ->
+                if (s.coins < costCoins) {
+                    rejectedToast = "Need ${costCoins - s.coins} more coins for a Rest-Day Shield"
+                    null
+                } else {
+                    s.copy(coins = s.coins - costCoins, restDayTokens = s.restDayTokens + 1)
+                }
+            }
+            if (committed == null && rejectedToast != null) {
+                rejectedToast?.let { showToast(it) }
             }
         }
     }
@@ -3218,40 +3396,58 @@ class SanctuaryViewModel(
     fun claimWeeklyQuest(questId: String) {
         val today = DateTimeUtils.todayStr()
         val now = System.currentTimeMillis()
-        updateState { s ->
-            val res = GamificationAndRewardEngine.claimWeeklyQuest(
-                state = s,
-                questId = questId,
-                nowMs = now,
-                todayStr = today
-            )
-            showToast(res.message)
-            res.nextState
+        var toastText: String? = null
+        viewModelScope.launch(Dispatchers.IO) {
+            val committed = updateStateLocked { s ->
+                val res = GamificationAndRewardEngine.claimWeeklyQuest(
+                    state = s,
+                    questId = questId,
+                    nowMs = now,
+                    todayStr = today
+                )
+                toastText = res.message
+                if (res.nextState == s) null else res.nextState
+            }
+            if (committed != null || toastText != null) {
+                toastText?.let { showToast(it) }
+            }
         }
     }
 
     fun createHabitContract(habitId: String, targetDays: Int = 7, stakedCoins: Int = 10) {
         val today = DateTimeUtils.todayStr()
         val now = System.currentTimeMillis()
-        updateState { s ->
-            val res = GamificationAndRewardEngine.createHabitContract(
-                state = s,
-                habitId = habitId,
-                targetDays = targetDays,
-                stakedCoins = stakedCoins,
-                todayStr = today,
-                nowMs = now
-            )
-            showToast(res.message)
-            res.nextState
+        var toastText: String? = null
+        viewModelScope.launch(Dispatchers.IO) {
+            val committed = updateStateLocked { s ->
+                val res = GamificationAndRewardEngine.createHabitContract(
+                    state = s,
+                    habitId = habitId,
+                    targetDays = targetDays,
+                    stakedCoins = stakedCoins,
+                    todayStr = today,
+                    nowMs = now
+                )
+                toastText = res.message
+                if (res.nextState == s) null else res.nextState
+            }
+            if (committed != null || toastText != null) {
+                toastText?.let { showToast(it) }
+            }
         }
     }
 
     fun cancelHabitContract(contractId: String) {
-        updateState { s ->
-            val res = GamificationAndRewardEngine.cancelHabitContract(s, contractId)
-            showToast(res.message)
-            res.nextState
+        var toastText: String? = null
+        viewModelScope.launch(Dispatchers.IO) {
+            val committed = updateStateLocked { s ->
+                val res = GamificationAndRewardEngine.cancelHabitContract(s, contractId)
+                toastText = res.message
+                if (res.nextState == s) null else res.nextState
+            }
+            if (committed != null || toastText != null) {
+                toastText?.let { showToast(it) }
+            }
         }
     }
 
@@ -3308,10 +3504,12 @@ class SanctuaryViewModel(
 
     fun updateThemePersonalization(nextTheme: ThemePersonalizationSettings) {
         val presetName = nextTheme.activePreset ?: nextTheme.preset ?: "ink_ember_default"
-        viewModelScope.launch(Dispatchers.IO) {
-            repository.settingsStore.setProfileAndTheme(prefs.value.userName, presetName)
-        }
-        updateState(toast = "Updated theme ($presetName)") { s ->
+        updateState(
+            toast = "Updated theme ($presetName)",
+            onCommitted = { _, _ ->
+                repository.settingsStore.setProfileAndTheme(prefs.value.userName, presetName)
+            }
+        ) { s ->
             s.copy(themePersonalization = nextTheme)
         }
     }
@@ -3379,27 +3577,31 @@ class SanctuaryViewModel(
         val enabled = cleanPin.length == 4
         viewModelScope.launch(Dispatchers.Default) {
             val hash = if (enabled) com.selfcarehero.nativeapp.domain.PinSecurity.hashPin(cleanPin) else ""
-            withContext(Dispatchers.IO) {
-                repository.settingsStore.setPin(
-                    rawPin = if (enabled) cleanPin else "",
-                    lockApp = lockAppLaunch,
-                    lockJournal = lockJournal,
-                    lockUrges = lockUrges,
-                    lockReviews = lockReviews,
-                    biometricEnabled = biometricEnabled,
-                    precomputedHash = hash
-                )
+            val committed = withContext(Dispatchers.IO) {
+                updateStateLocked(toast = if (enabled) "🔐 Salted PBKDF2 PIN lock saved" else "PIN protection disabled") { s ->
+                    s.copy(
+                        pinLockEnabled = enabled,
+                        pinHash = hash,
+                        lockAppLaunch = enabled && lockAppLaunch,
+                        lockJournal = enabled && lockJournal,
+                        lockUrges = enabled && lockUrges,
+                        lockReviews = enabled && lockReviews,
+                        biometricUnlockEnabled = enabled && biometricEnabled
+                    )
+                }
             }
-            updateState(toast = if (enabled) "🔐 Salted PBKDF2 PIN lock saved" else "PIN protection disabled") { s ->
-                s.copy(
-                    pinLockEnabled = enabled,
-                    pinHash = hash,
-                    lockAppLaunch = enabled && lockAppLaunch,
-                    lockJournal = enabled && lockJournal,
-                    lockUrges = enabled && lockUrges,
-                    lockReviews = enabled && lockReviews,
-                    biometricUnlockEnabled = enabled && biometricEnabled
-                )
+            if (committed != null) {
+                withContext(Dispatchers.IO) {
+                    repository.settingsStore.setPin(
+                        rawPin = if (enabled) cleanPin else "",
+                        lockApp = lockAppLaunch,
+                        lockJournal = lockJournal,
+                        lockUrges = lockUrges,
+                        lockReviews = lockReviews,
+                        biometricEnabled = biometricEnabled,
+                        precomputedHash = hash
+                    )
+                }
             }
         }
     }
@@ -3414,6 +3616,7 @@ class SanctuaryViewModel(
     fun performFactoryReset() {
         viewModelScope.launch(Dispatchers.IO) {
             stateMutationMutex.withLock {
+                val previousAvatarPath = prefs.value.userAvatarPath
                 val fresh = SeedDataFactory.createInitialState()
                 val persistResult = runCatching {
                     repository.withStateLock {
@@ -3429,6 +3632,11 @@ class SanctuaryViewModel(
                 scheduler.clearAllPendingSnoozes()
                 companionStoreMutex.withLock {
                     companionStoreDecryptBlockedKeys.clear()
+                    journalWriteSeq.incrementAndGet()
+                    videoWriteSeq.incrementAndGet()
+                    cloudSessionWriteSeq.incrementAndGet()
+                    manualSessionWriteSeq.incrementAndGet()
+                    agentVaultWriteSeq.incrementAndGet()
                     _journalCompanionStore.value = JournalCompanionStoreSnapshot()
                     _videoProgressMap.value = emptyMap()
                     _cloudAiSession.value = CloudAiHubSessionState()
@@ -3446,25 +3654,29 @@ class SanctuaryViewModel(
                     CompanionStorageContract.ALL_COMPANION_KEYS.forEach { key ->
                         runCatching { repository.deleteCompanionStore(key) }
                     }
-                    runCatching { repository.deleteCompanionStore("manual_ai_handoff_json") }
                     runCatching { repository.deleteCompanionStore("cairn_ai_agent_vault_json") }
                     runCatching {
                         val editor = companionPrefs.edit()
                         CompanionStorageContract.ALL_COMPANION_KEYS.forEach { editor.remove(it) }
-                        editor.remove(CompanionStorageContract.KEY_CLOUD_AI_HUB)
                         editor.apply()
                     }
                 }
+                _mindMapUndoStack.value = emptyList()
+                synchronized(_ecosystemUndoSnapshots) { _ecosystemUndoSnapshots.clear() }
+                _activeRippleToast.value = null
+                syncMonotonicAnchor(null)
+                lastTimerFinalizeSessionId = null
+                if (previousAvatarPath.isNotBlank()) {
+                    runCatching {
+                        val appFilesDir = getApplication<Application>().filesDir.canonicalFile
+                        val avatarFile = java.io.File(previousAvatarPath).canonicalFile
+                        if (avatarFile.path.startsWith(appFilesDir.path + java.io.File.separator) && avatarFile.exists()) {
+                            avatarFile.delete()
+                        }
+                    }
+                }
                 runCatching {
-                    repository.settingsStore.setPin(
-                        rawPin = "",
-                        lockApp = false,
-                        lockJournal = false,
-                        lockUrges = false,
-                        lockReviews = false,
-                        biometricEnabled = false,
-                        precomputedHash = ""
-                    )
+                    repository.settingsStore.resetToDefaults(fresh)
                 }
                 _isUnlocked.value = false
                 runCatching { safManager.clearPreImportRestorePoint() }

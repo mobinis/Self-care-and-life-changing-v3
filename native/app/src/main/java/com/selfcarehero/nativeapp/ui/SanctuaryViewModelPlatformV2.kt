@@ -615,17 +615,16 @@ fun SanctuaryViewModel.validateAndStageManualAiReply(rawOverride: String? = null
     viewModelScope.launch(pluginIoDispatcher) {
         var toastText: String? = null
         var nextSessToSave: ManualAiHandoffSessionState? = null
-        updateStateLocked { currentAppState ->
+        var validationError: String? = null
+        val committed = updateStateLocked { currentAppState ->
             val session = _manualAiSession.value
             val parsed = ManualAiHandoffEngine.parseAndValidateAiReply(raw, currentAppState)
             if (!parsed.ok) {
                 _manualAiLastParseErrors.value = parsed.errors
                 _manualAiRepairPrompt.value = parsed.repairPrompt
-                toastText = parsed.errors.firstOrNull() ?: "Could not validate AI response"
+                validationError = parsed.errors.firstOrNull() ?: "Could not validate AI response"
                 return@updateStateLocked null
             }
-            _manualAiLastParseErrors.value = emptyList()
-            _manualAiRepairPrompt.value = null
             val now = System.currentTimeMillis()
             val replyEntry = ManualAiThreadEntry(
                 id = DateTimeUtils.nextUniqueId("reply", now),
@@ -668,15 +667,24 @@ fun SanctuaryViewModel.validateAndStageManualAiReply(rawOverride: String? = null
             }
             workingState
         }
-        nextSessToSave?.let { persistManualAiSession(it) }
-        toastText?.let { showToast(it) }
+        val err = validationError
+        if (err != null) {
+            showToast(err)
+            return@launch
+        }
+        if (committed != null) {
+            _manualAiLastParseErrors.value = emptyList()
+            _manualAiRepairPrompt.value = null
+            nextSessToSave?.let { persistManualAiSession(it) }
+            toastText?.let { showToast(it) }
+        }
     }
 }
 
 fun SanctuaryViewModel.approveManualAiProposal(proposalId: String) {
     viewModelScope.launch(pluginIoDispatcher) {
         var finalOutcome: com.selfcarehero.nativeapp.domain.ActionExecutionOutcome? = null
-        updateStateLocked { currentAppState ->
+        val committed = updateStateLocked { currentAppState ->
             val outcome = ManualAiHandoffEngine.executeApprovedAction(
                 proposalId = proposalId,
                 appState = currentAppState,
@@ -687,6 +695,11 @@ fun SanctuaryViewModel.approveManualAiProposal(proposalId: String) {
             if (outcome.ok) outcome.nextAppState else null
         }
         val outcome = finalOutcome ?: return@launch
+        if (!outcome.ok) {
+            showToast(outcome.message)
+            return@launch
+        }
+        if (committed == null) return@launch
         persistManualAiSession(outcome.nextSession)
         showToast(outcome.message)
         outcome.handoffPluginDraft?.let { draft ->
@@ -709,7 +722,7 @@ fun SanctuaryViewModel.rejectManualAiProposal(proposalId: String) {
 fun SanctuaryViewModel.undoManualAiHistoryEntry(historyEntryId: String) {
     viewModelScope.launch(pluginIoDispatcher) {
         var finalOutcome: com.selfcarehero.nativeapp.domain.ActionUndoOutcome? = null
-        updateStateLocked { currentAppState ->
+        val committed = updateStateLocked { currentAppState ->
             val outcome = ManualAiHandoffEngine.undoActionEntry(
                 historyEntryId = historyEntryId,
                 appState = currentAppState,
@@ -719,6 +732,11 @@ fun SanctuaryViewModel.undoManualAiHistoryEntry(historyEntryId: String) {
             if (outcome.ok) outcome.nextAppState else null
         }
         val outcome = finalOutcome ?: return@launch
+        if (!outcome.ok) {
+            showToast(outcome.message)
+            return@launch
+        }
+        if (committed == null) return@launch
         persistManualAiSession(outcome.nextSession)
         showToast(outcome.message)
     }

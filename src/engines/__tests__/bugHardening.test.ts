@@ -8,6 +8,7 @@ import {
 } from '../ecosystemCascadeEngine';
 import {
   applyPacedReward,
+  applyVideoWatchProgress,
   createHabitContract,
 } from '../gamificationEngine';
 import {
@@ -235,3 +236,67 @@ test('ecosystemCascadeEngine emits unique ripple IDs and guards non-finite durat
   const updated = res.nextState.timeBlocks.find((b) => b.id === blk.id);
   assert.ok(updated && Number.isFinite(updated.actualDurationMinutes));
 });
+
+test('applyVideoWatchProgress grants paced XP only on forward progress and respects daily hard cap', () => {
+  const seed = createSeedState();
+  const targetVideo = seed.videoResources[0];
+  assert.ok(targetVideo && targetVideo.durationSeconds > 60);
+
+  // Backward or NaN progress grants zero XP
+  const nanRes = applyVideoWatchProgress(seed, {
+    videoId: targetVideo.id,
+    watchedSeconds: Number.NaN,
+    today: '2026-12-18',
+    nowMs: 1700000000000,
+  });
+  assert.equal(nanRes.changed, false);
+  assert.equal(nanRes.awardedXp, 0);
+
+  const forwardRes = applyVideoWatchProgress(seed, {
+    videoId: targetVideo.id,
+    watchedSeconds: targetVideo.watchedSeconds + 30,
+    today: '2026-12-18',
+    nowMs: 1700000001000,
+  });
+  assert.equal(forwardRes.changed, true);
+  assert.equal(forwardRes.forwardProgress, true);
+  assert.equal(forwardRes.awardedXp, 10);
+  assert.equal(forwardRes.nextState.xpLimiterLedger['2026-12-18']?.awardedXp, 10);
+
+  // Seeking backward updates timestamp without awarding extra XP
+  const backwardRes = applyVideoWatchProgress(forwardRes.nextState, {
+    videoId: targetVideo.id,
+    watchedSeconds: targetVideo.watchedSeconds,
+    today: '2026-12-18',
+    nowMs: 1700000002000,
+  });
+  assert.equal(backwardRes.forwardProgress, false);
+  assert.equal(backwardRes.awardedXp, 0);
+  assert.equal(backwardRes.nextState.xpLimiterLedger['2026-12-18']?.awardedXp, 10);
+
+  // Reaching hard XP cap throttles awarded XP to 0 even on forward progress
+  const capped = {
+    ...forwardRes.nextState,
+    dailyXpSoftCap: 100,
+    dailyXpHardCap: 200,
+    xpLimiterLedger: {
+      '2026-12-18': {
+        dateStr: '2026-12-18',
+        rawXpEarned: 200,
+        awardedXp: 200,
+        coinsEarned: 10,
+        actionCounts: {},
+      },
+    },
+  };
+  const cappedRes = applyVideoWatchProgress(capped, {
+    videoId: targetVideo.id,
+    watchedSeconds: targetVideo.durationSeconds,
+    today: '2026-12-18',
+    nowMs: 1700000003000,
+  });
+  assert.equal(cappedRes.forwardProgress, true);
+  assert.equal(cappedRes.awardedXp, 0);
+  assert.equal(cappedRes.nextState.videoResources.find((v) => v.id === targetVideo.id)?.completed, true);
+});
+

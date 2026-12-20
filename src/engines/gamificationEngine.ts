@@ -398,3 +398,60 @@ export function nextMondayOfWeek(today = todayStr()): string {
   const dow = (dt.getDay() + 6) % 7;
   return addDays(today, -dow);
 }
+
+export function applyVideoWatchProgress(
+  state: AppState,
+  opts: {
+    videoId: string;
+    watchedSeconds: number;
+    today?: string;
+    nowMs?: number;
+  }
+): {
+  nextState: AppState;
+  changed: boolean;
+  forwardProgress: boolean;
+  awardedXp: number;
+  awardedCoins: number;
+} {
+  if (!Number.isFinite(opts.watchedSeconds) || opts.watchedSeconds < 0) {
+    return { nextState: state, changed: false, forwardProgress: false, awardedXp: 0, awardedCoins: 0 };
+  }
+  const target = state.videoResources.find((v) => v.id === opts.videoId);
+  if (!target) {
+    return { nextState: state, changed: false, forwardProgress: false, awardedXp: 0, awardedCoins: 0 };
+  }
+  const clamped = Math.max(0, Math.min(target.durationSeconds, opts.watchedSeconds));
+  const nextCompleted = target.completed || clamped >= target.durationSeconds * 0.95;
+  const forwardProgress = clamped > target.watchedSeconds;
+  const changed = clamped !== target.watchedSeconds || nextCompleted !== target.completed;
+
+  const updatedVideos = state.videoResources.map((v) =>
+    v.id === opts.videoId ? { ...v, watchedSeconds: clamped, completed: nextCompleted } : v
+  );
+  const baseState: AppState = changed ? { ...state, videoResources: updatedVideos } : state;
+
+  if (!forwardProgress) {
+    return { nextState: baseState, changed, forwardProgress: false, awardedXp: 0, awardedCoins: 0 };
+  }
+
+  const today = opts.today ?? todayStr();
+  const nowMs = opts.nowMs ?? Date.now();
+  const rewarded = applyPacedReward(baseState, {
+    actionKey: 'video_progress',
+    rawXp: 10,
+    rawCoins: 1,
+    entityId: opts.videoId,
+    today,
+    nowMs,
+  });
+
+  return {
+    nextState: rewarded.nextState,
+    changed: true,
+    forwardProgress: true,
+    awardedXp: rewarded.awardedXp,
+    awardedCoins: rewarded.awardedCoins,
+  };
+}
+

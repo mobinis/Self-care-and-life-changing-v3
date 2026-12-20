@@ -196,9 +196,9 @@ fun SanctuaryViewModel.saveCompassionToReflect(draft: SelfCompassionDraft) {
         tags = listOf("self-compassion", "kindness", "gratitude"),
         title = "Self-Compassion Pause",
         entryType = JournalEntryType.DAILY_REFLECTION.id,
-        awardReward = true
+        awardReward = true,
+        toastOverride = "Saved to Reflect with warmth"
     )
-    showToast("Saved to Reflect with warmth")
 }
 
 fun SanctuaryViewModel.savePocketKindnessNote(text: String, target: String = "self") {
@@ -247,9 +247,9 @@ fun SanctuaryViewModel.saveThoughtReframeToReflect(draft: ThoughtReframeDraft) {
         tags = listOf("reframe", "self-compassion", "clarity"),
         title = "Thought Reframe (${draft.trap.label})",
         entryType = JournalEntryType.DAILY_REFLECTION.id,
-        awardReward = true
+        awardReward = true,
+        toastOverride = "Saved balanced reframe to Reflect"
     )
-    showToast("Saved balanced reframe to Reflect")
 }
 
 fun SanctuaryViewModel.saveEveningShutdownToReflect(
@@ -270,9 +270,9 @@ fun SanctuaryViewModel.saveEveningShutdownToReflect(
         tags = listOf("evening-closure", "gratitude", "rest"),
         title = "Evening Closure",
         entryType = JournalEntryType.EVENING_WIND_DOWN.id,
-        awardReward = true
+        awardReward = true,
+        toastOverride = "Day gently sealed — rest well tonight"
     )
-    showToast("Day gently sealed — rest well tonight")
 }
 
 fun SanctuaryViewModel.carryBlockToTomorrow(blockId: String) {

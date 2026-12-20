@@ -143,7 +143,10 @@ fun SanctuaryViewModel.logLifeAtlasProgress(
 ) {
     val today = DateTimeUtils.todayStr()
     val nowMs = System.currentTimeMillis()
-    updateState { state ->
+    var toastText: String? = null
+    updateState(
+        onCommitted = { _, _ -> toastText?.let { showToast(it) } }
+    ) { state ->
         val items = state.lifeAtlasItems.orEmpty()
         val logs = state.lifeAtlasLogs.orEmpty()
         val target = items.firstOrNull { it.id == itemId } ?: return@updateState state
@@ -174,7 +177,7 @@ fun SanctuaryViewModel.logLifeAtlasProgress(
             nowMs = nowMs
         )
         val xpSuffix = if (reward.xpAwarded > 0) " (+${reward.xpAwarded} XP)" else ""
-        showToast("Logged '${target.title}'$xpSuffix")
+        toastText = "Logged '${target.title}'$xpSuffix"
         reward.nextState
     }
 }
@@ -307,11 +310,14 @@ fun SanctuaryViewModel.deleteLifeAtlasEntry(entryId: String) {
 
 fun SanctuaryViewModel.toggleLifeAtlasPinned(itemId: String) {
     val nowMs = System.currentTimeMillis()
-    updateState { state ->
+    var toastText: String? = null
+    updateState(
+        onCommitted = { _, _ -> toastText?.let { showToast(it) } }
+    ) { state ->
         val items = state.lifeAtlasItems.orEmpty()
         val target = items.firstOrNull { it.id == itemId } ?: return@updateState state
         val nextPinned = !target.pinned
-        showToast(if (nextPinned) "Pinned '${target.title}'" else "Unpinned '${target.title}'")
+        toastText = if (nextPinned) "Pinned '${target.title}'" else "Unpinned '${target.title}'"
         state.copy(
             lifeAtlasItems = items.map {
                 if (it.id == itemId) it.copy(pinned = nextPinned, updatedAtMs = nowMs) else it

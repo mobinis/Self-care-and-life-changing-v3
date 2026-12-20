@@ -167,12 +167,15 @@ class SanctuaryRepository(
             )
         }
 
+        val existingAlarmsById = dao.getAllAlarmsSync().associateBy { it.id }
         val alarms = buildList {
             val defaultMode = migrated.adaptiveReminderSettings?.defaultDeliveryMode ?: "normal"
             migrated.multiDayAlarms.orEmpty().forEach { m ->
+                val entityId = "mda:${m.id}"
+                val prev = existingAlarmsById[entityId]
                 add(
                     AlarmReminderEntity(
-                        id = "mda:${m.id}",
+                        id = entityId,
                         sourceType = "multi_day_alarm",
                         label = m.label.ifBlank { "Multi-Day Alarm" },
                         enabled = m.enabled,
@@ -187,22 +190,25 @@ class SanctuaryRepository(
                         vibrationPattern = m.vibrationPattern ?: "pulse",
                         customMessage = m.customMessage,
                         nextTriggerEpochMs = AlarmNextTriggerCalculator.computeNextTriggerMs(m, nowMs),
-                        lastFiredEpochMs = null,
+                        lastFiredEpochMs = prev?.lastFiredEpochMs,
+                        lastTriggerStatus = prev?.lastTriggerStatus ?: "scheduled",
                         jsonPayload = SanctuaryJson.encodeToString(m)
                     )
                 )
             }
             migrated.rm.forEach { a ->
+                val entityId = "rm:${a.id}"
+                val prev = existingAlarmsById[entityId]
                 add(
                     AlarmReminderEntity(
-                        id = "rm:${a.id}",
+                        id = entityId,
                         sourceType = "alert_item",
                         label = a.n,
                         enabled = a.active != false,
                         deliveryMode = a.deliveryMode ?: defaultMode,
                         timesCsv = (a.times ?: listOf(a.tm)).joinToString(","),
                         intervalDays = 1,
-                        startDate = DateTimeUtils.todayStr(),
+                        startDate = prev?.startDate?.takeIf { it.isNotBlank() } ?: DateTimeUtils.todayStr(),
                         targetDate = null,
                         daysOfWeekCsv = a.days.orEmpty().joinToString(","),
                         perDayTimesJson = null,
@@ -210,7 +216,8 @@ class SanctuaryRepository(
                         vibrationPattern = "pulse",
                         customMessage = a.medNote ?: a.skillName,
                         nextTriggerEpochMs = AlarmNextTriggerCalculator.computeNextTriggerMs(a, nowMs),
-                        lastFiredEpochMs = null,
+                        lastFiredEpochMs = prev?.lastFiredEpochMs,
+                        lastTriggerStatus = prev?.lastTriggerStatus ?: "scheduled",
                         jsonPayload = SanctuaryJson.encodeToString(a)
                     )
                 )

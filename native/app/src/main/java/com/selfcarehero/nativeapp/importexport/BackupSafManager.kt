@@ -336,7 +336,15 @@ class BackupSafManager(
 
     fun getPreImportRestorePointTimestamp(): Long? {
         val target = restorePointFile()
-        return if (target.exists() && target.isFile && target.length() > 0L) target.lastModified() else null
+        if (target.exists() && target.isFile && target.length() > 0L) {
+            return target.lastModified()
+        }
+        val backup = File(target.parentFile, "${target.name}.bak")
+        return if (backup.exists() && backup.isFile && backup.length() > 0L) {
+            backup.lastModified()
+        } else {
+            null
+        }
     }
 
     fun buildSampleLegacyV23Json(): String {

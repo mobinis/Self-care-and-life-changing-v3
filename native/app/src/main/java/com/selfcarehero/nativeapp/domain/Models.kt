@@ -1671,6 +1671,7 @@ data class AppState(
     val journalCompanionStore: JournalCompanionStoreSnapshot? = null,
     val videoProgressStore: VideoProgressStoreSnapshot? = null,
     val cloudAiSessionBackup: CloudAiHubSessionState? = null,
+    val manualAiSessionBackup: ManualAiHandoffSessionState? = null,
     // Ecosystem activity feed & ripple history
     val ecosystemFeed: List<EcosystemRippleEvent>? = null,
     // Subtle gamification: XP/coin daily limiter ledger, store history & pacing settings

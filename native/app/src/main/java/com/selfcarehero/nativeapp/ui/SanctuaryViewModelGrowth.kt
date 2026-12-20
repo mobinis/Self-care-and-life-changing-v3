@@ -1,6 +1,8 @@
 package com.selfcarehero.nativeapp.ui
 
+import androidx.lifecycle.viewModelScope
 import com.selfcarehero.nativeapp.domain.AlertItem
+import com.selfcarehero.nativeapp.domain.AppState
 import com.selfcarehero.nativeapp.domain.BookChapter
 import com.selfcarehero.nativeapp.domain.BookResourceItem
 import com.selfcarehero.nativeapp.domain.CompoundingMetric
@@ -11,6 +13,7 @@ import com.selfcarehero.nativeapp.domain.EntityRelationEngine
 import com.selfcarehero.nativeapp.domain.ExerciseItem
 import com.selfcarehero.nativeapp.domain.ExplorationItem
 import com.selfcarehero.nativeapp.domain.LibraryResourceEngine
+import com.selfcarehero.nativeapp.domain.MindMapEngine
 import com.selfcarehero.nativeapp.domain.VideoPlaybackProgress
 import com.selfcarehero.nativeapp.domain.MeasurableTarget
 import com.selfcarehero.nativeapp.domain.QuickPlacement
@@ -32,17 +35,18 @@ import com.selfcarehero.nativeapp.domain.VideoResourceItem
 import com.selfcarehero.nativeapp.domain.WorkoutExerciseLog
 import com.selfcarehero.nativeapp.domain.WorkoutRoutineExercise
 import com.selfcarehero.nativeapp.domain.WorkoutRoutineTemplate
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonPrimitive
 import kotlin.math.max
 
 // === GROWTH LAB (ROADMAP, MINDMAP, WORKOUTS, STUDIO, LAB, LIBRARY, EXPLORATION, COMPOUNDING, WELLBEING, IMPACT) ===
 fun SanctuaryViewModel.saveRoadmapGoal(goal: RoadmapGoal) {
-    val now = System.currentTimeMillis()
-    updateState(rescheduleAlarms = goal.reminderEnabled == true, toast = "Saved roadmap goal '${goal.title}'") { s ->
+    updateState(rescheduleAlarms = true, toast = "Saved roadmap goal '${goal.title}'") { s ->
         val exists = s.roadmapGoals.any { it.id == goal.id }
         val next = if (exists) s.roadmapGoals.map { if (it.id == goal.id) goal else it } else listOf(goal) + s.roadmapGoals
+        val remId = "rm_rg_${goal.id}"
         val nextRm = if (goal.reminderEnabled == true && !goal.sessionTime.isNullOrBlank()) {
-            val remId = "rm_rg_${goal.id}"
             val newAlert = AlertItem(
                 id = remId,
                 n = "Roadmap: ${goal.title}",
@@ -53,7 +57,9 @@ fun SanctuaryViewModel.saveRoadmapGoal(goal: RoadmapGoal) {
                 deliveryMode = "normal"
             )
             if (s.rm.any { it.id == remId }) s.rm.map { if (it.id == remId) newAlert else it } else listOf(newAlert) + s.rm
-        } else s.rm
+        } else {
+            s.rm.filterNot { it.id == remId }
+        }
         s.copy(roadmapGoals = next, rm = nextRm)
     }
 }
@@ -193,29 +199,39 @@ fun SanctuaryViewModel.applyRoadmapTemplate(
 fun SanctuaryViewModel.sendRoadmapStepToTodayAgenda(stepId: String) {
     val today = DateTimeUtils.todayStr()
     val now = System.currentTimeMillis()
-    updateState { s ->
-        val step = s.roadmapSteps.firstOrNull { it.id == stepId } ?: return@updateState s
-        val existing = s.connectedTasks.orEmpty().any { it.title.equals(step.title, true) && it.scheduledDate == today }
-        if (existing) {
-            showToast("📌 '${step.title}' is already on Today Agenda")
-            s
-        } else {
-            val task = ConnectedTask(
-                id = "ct_rm_$now",
-                title = step.title,
-                description = step.description,
-                goalId = step.goalId,
-                pillar = "learn",
-                priority = "high",
-                status = "todo",
-                estimatedDurationMinutes = step.durationMinutes ?: 30,
-                scheduledDate = today,
-                isBacklog = false,
-                createdAt = now,
-                updatedAt = now
-            )
-            showToast("📌 Sent '${step.title}' to Today Agenda")
-            s.copy(connectedTasks = listOf(task) + s.connectedTasks.orEmpty())
+    viewModelScope.launch(Dispatchers.IO) {
+        var alreadyOnAgenda = false
+        var stepTitle = ""
+        val committed = updateStateLocked(rescheduleAlarms = false) { s ->
+            val step = s.roadmapSteps.firstOrNull { it.id == stepId } ?: return@updateStateLocked s
+            stepTitle = step.title
+            val existing = s.connectedTasks.orEmpty().any { it.title.equals(step.title, true) && it.scheduledDate == today }
+            if (existing) {
+                alreadyOnAgenda = true
+                s
+            } else {
+                alreadyOnAgenda = false
+                val task = ConnectedTask(
+                    id = "ct_rm_$now",
+                    title = step.title,
+                    description = step.description,
+                    goalId = step.goalId,
+                    pillar = "learn",
+                    priority = "high",
+                    status = "todo",
+                    estimatedDurationMinutes = step.durationMinutes ?: 30,
+                    scheduledDate = today,
+                    isBacklog = false,
+                    createdAt = now,
+                    updatedAt = now
+                )
+                s.copy(connectedTasks = listOf(task) + s.connectedTasks.orEmpty())
+            }
+        }
+        if (alreadyOnAgenda) {
+            showToast("📌 '$stepTitle' is already on Today Agenda")
+        } else if (committed != null && committed.first != committed.second) {
+            showToast("📌 Sent '$stepTitle' to Today Agenda")
         }
     }
 }
@@ -281,7 +297,7 @@ fun SanctuaryViewModel.updateRoadmapGoalStatus(goalId: String, status: String) {
 
 fun SanctuaryViewModel.deleteRoadmapGoal(goalId: String) {
     val now = System.currentTimeMillis()
-    updateState(toast = "Removed roadmap goal") { s ->
+    updateState(rescheduleAlarms = true, toast = "Removed roadmap goal") { s ->
         EntityRelationEngine.deleteRoadmapGoalAndCascade(s, goalId, now)
     }
 }
@@ -443,7 +459,8 @@ fun SanctuaryViewModel.startTransformationCycle(domainIds: List<String>, days: I
 fun SanctuaryViewModel.completeTransformationCycle(cycleId: String, notes: String?) {
     val now = System.currentTimeMillis()
     val today = DateTimeUtils.todayStr()
-    updateState { s ->
+    var toastText: String? = null
+    updateState(onCommitted = { _, _ -> toastText?.let { showToast(it) } }) { s ->
         val updated = s.copy(
             transformationCycles = s.transformationCycles.orEmpty().map { c ->
                 if (c.id == cycleId) c.copy(status = "completed", reflectionNotes = notes?.takeIf { it.isNotBlank() }, updatedAt = now) else c
@@ -459,7 +476,7 @@ fun SanctuaryViewModel.completeTransformationCycle(cycleId: String, notes: Strin
             todayStr = today,
             nowMs = now
         )
-        showToast("✨ Transformation cycle completed ${GamificationAndRewardEngine.formatRewardSuffix(reward)}")
+        toastText = "✨ Transformation cycle completed ${GamificationAndRewardEngine.formatRewardSuffix(reward)}"
         reward.nextState
     }
 }
@@ -467,7 +484,11 @@ fun SanctuaryViewModel.completeTransformationCycle(cycleId: String, notes: Strin
 fun SanctuaryViewModel.generateTransformationCycleBundle(cycleId: String) {
     val today = DateTimeUtils.todayStr()
     val now = System.currentTimeMillis()
-    updateState(rescheduleAlarms = true) { s ->
+    var toastText: String? = null
+    updateState(
+        rescheduleAlarms = true,
+        onCommitted = { _, _ -> toastText?.let { showToast(it) } }
+    ) { s ->
         val cycle = s.transformationCycles.orEmpty().firstOrNull { it.id == cycleId } ?: return@updateState s
         val focusDom = s.connectedDomains.orEmpty().firstOrNull { it.id in cycle.domainIds || it.key in cycle.domainIds }
         val domName = focusDom?.name ?: "Core Focus"
@@ -509,7 +530,7 @@ fun SanctuaryViewModel.generateTransformationCycleBundle(cycleId: String) {
             inTimeline = true,
             notes = focusDom?.baseline?.ifThenCue?.takeIf { it.isNotBlank() } ?: "30m daily cycle sprint"
         )
-        showToast("Created Target + slotted $domName at $slotTime ($bandLabel)")
+        toastText = "Created Target + slotted $domName at $slotTime ($bandLabel)"
         val synced = TimeBlockingEngine.syncTimeBlockingToAppState(tbState.copy(tasks = tbState.tasks + newBlock), s, now)
         synced.copy(measurableTargets = listOf(newTarget) + synced.measurableTargets)
     }
@@ -539,7 +560,7 @@ fun SanctuaryViewModel.addMeasurableTarget(title: String, category: String, unit
 fun SanctuaryViewModel.saveMeasurableTarget(target: MeasurableTarget) {
     val now = System.currentTimeMillis()
     updateState(
-        rescheduleAlarms = target.reminderEnabled == true,
+        rescheduleAlarms = true,
         toast = "Saved target '${target.title}'"
     ) { s ->
         val exists = s.measurableTargets.any { it.id == target.id }
@@ -593,7 +614,7 @@ fun SanctuaryViewModel.toggleTargetMilestone(targetId: String, milestoneId: Stri
 }
 
 fun SanctuaryViewModel.deleteMeasurableTarget(targetId: String) {
-    updateState(toast = "Removed target") { s ->
+    updateState(rescheduleAlarms = true, toast = "Removed target") { s ->
         s.copy(
             measurableTargets = s.measurableTargets.filterNot { it.id == targetId },
             rm = s.rm.filterNot { it.id == "rm_tgt_$targetId" }
@@ -641,27 +662,51 @@ fun SanctuaryViewModel.logMeasurableTargetProgress(targetId: String, deltaValue:
 fun SanctuaryViewModel.logBookReadingSession(bookId: String, pagesRead: Int, durationMinutes: Int, quote: String? = null) {
     val today = DateTimeUtils.todayStr()
     val now = System.currentTimeMillis()
-    updateStateWithRipple(nowMs = now) { s ->
-        val target = s.bookResources.firstOrNull { it.id == bookId } ?: return@updateStateWithRipple null
-        val startPage = target.pagesRead
-        val clampedEnd = if (target.totalPages > 0) (startPage + max(0, pagesRead)).coerceAtMost(target.totalPages) else startPage + max(0, pagesRead)
-        val validation = LibraryResourceEngine.validateReadingSessionInput(startPage, clampedEnd, target.totalPages, max(1, durationMinutes))
-        if (!validation.ok) {
-            showToast(validation.error ?: "Invalid reading session.")
-            return@updateStateWithRipple null
+    viewModelScope.launch(Dispatchers.IO) {
+        var validationError: String? = null
+        var pendingCascade: EcosystemCascadeAndUndoEngine.CascadeResult? = null
+        var preState: AppState? = null
+        val committed = updateStateLocked(rescheduleAlarms = false) { s ->
+            val target = s.bookResources.firstOrNull { it.id == bookId } ?: return@updateStateLocked null
+            val startPage = target.pagesRead
+            val clampedEnd = if (target.totalPages > 0) (startPage + max(0, pagesRead)).coerceAtMost(target.totalPages) else startPage + max(0, pagesRead)
+            val validation = LibraryResourceEngine.validateReadingSessionInput(startPage, clampedEnd, target.totalPages, max(1, durationMinutes))
+            if (!validation.ok) {
+                validationError = validation.error ?: "Invalid reading session."
+                return@updateStateLocked null
+            }
+            val cascade = CrossHubSynergyEngine.applyReadingLoggedCascade(s, bookId, pagesRead, durationMinutes, quote, today, now)
+            val wrapped = EcosystemCascadeAndUndoEngine.wrapExistingCascadeWithRipple(
+                state = s,
+                sourceHub = "reading",
+                actionTitle = "Reading: ${target.title}",
+                summary = cascade.summaryToast,
+                affectedHubs = listOf("reading", "targets", "compounding", "progression"),
+                xpDelta = cascade.xpDelta,
+                coinsDelta = cascade.coinsDelta,
+                nowMs = now,
+                todayStr = today
+            ) { cascade.nextState }
+            preState = s
+            pendingCascade = wrapped
+            wrapped.nextState
         }
-        val cascade = CrossHubSynergyEngine.applyReadingLoggedCascade(s, bookId, pagesRead, durationMinutes, quote, today, now)
-        EcosystemCascadeAndUndoEngine.wrapExistingCascadeWithRipple(
-            state = s,
-            sourceHub = "reading",
-            actionTitle = "Reading: ${target.title}",
-            summary = cascade.summaryToast,
-            affectedHubs = listOf("reading", "targets", "compounding", "progression"),
-            xpDelta = cascade.xpDelta,
-            coinsDelta = cascade.coinsDelta,
-            nowMs = now,
-            todayStr = today
-        ) { cascade.nextState }
+        if (validationError != null) {
+            showToast(validationError!!)
+            return@launch
+        }
+        val cascade = pendingCascade
+        val before = preState
+        if (committed != null && committed.first != committed.second && cascade != null && before != null) {
+            recordUndoSnapshot(
+                EcosystemCascadeAndUndoEngine.capturePreRippleSnapshot(
+                    state = before,
+                    rippleId = cascade.ripple.id,
+                    nowMs = now
+                )
+            )
+            showUndoableRippleToast(cascade.ripple.summary, cascade.ripple.id)
+        }
     }
 }
 
@@ -813,11 +858,15 @@ fun SanctuaryViewModel.deleteCustomVideo(videoId: String) {
         showToast("Starter sample videos can be removed via 'Remove Samples'.")
         return
     }
-    val currentMap = _videoProgressMap.value
-    if (currentMap.containsKey(videoId)) {
-        persistVideoProgressMap(currentMap - videoId)
-    }
-    updateState(toast = "Removed custom video '${target.title}'") { s ->
+    updateState(
+        toast = "Removed custom video '${target.title}'",
+        onCommitted = { _, _ ->
+            val currentMap = _videoProgressMap.value
+            if (currentMap.containsKey(videoId)) {
+                persistVideoProgressMap(currentMap - videoId)
+            }
+        }
+    ) { s ->
         s.copy(videoResources = s.videoResources.filterNot { it.id == videoId })
     }
 }
@@ -934,9 +983,10 @@ fun SanctuaryViewModel.convertExplorationToGoal(explorationId: String) {
 fun SanctuaryViewModel.convertExplorationToKind(explorationId: String, kind: String) {
     val now = System.currentTimeMillis()
     val today = DateTimeUtils.todayStr()
-    updateState { s ->
+    var toastText: String? = null
+    updateState(onCommitted = { _, _ -> toastText?.let { showToast(it) } }) { s ->
         val cascade = CrossHubSynergyEngine.applyExplorationMultiConvert(s, explorationId, kind, now, today)
-        showToast(cascade.summaryToast)
+        toastText = cascade.summaryToast
         cascade.nextState
     }
 }
@@ -951,7 +1001,11 @@ fun SanctuaryViewModel.deleteExploration(explorationId: String) {
 fun SanctuaryViewModel.launchExplorationMicroPilot(explorationId: String) {
     val today = DateTimeUtils.todayStr()
     val now = System.currentTimeMillis()
-    updateState(rescheduleAlarms = true) { s ->
+    var toastText: String? = null
+    updateState(
+        rescheduleAlarms = true,
+        onCommitted = { _, _ -> toastText?.let { showToast(it) } }
+    ) { s ->
         val item = s.explorationItems.orEmpty().firstOrNull { it.id == explorationId } ?: return@updateState s
         val dur = (item.timeEstimateMinutes ?: 30).coerceIn(15, 90)
         val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
@@ -976,7 +1030,7 @@ fun SanctuaryViewModel.launchExplorationMicroPilot(explorationId: String) {
             linkedEntityId = item.id,
             notes = item.motivation
         )
-        showToast("Scheduled '${item.title}' 7d pilot at $slotTime ($bandLabel)")
+        toastText = "Scheduled '${item.title}' 7d pilot at $slotTime ($bandLabel)"
         val nextExp = s.explorationItems.orEmpty().map {
             if (it.id == explorationId) it.copy(status = "testing", updatedAt = now) else it
         }
@@ -1334,33 +1388,42 @@ fun SanctuaryViewModel.quickAddSkillOrSubSkill(
     microDrillPrompt: String? = null,
     microDrillMinutes: Int? = null
 ): String? {
-    val createdId = addMindMapChildNode(
+    val current = appState.value
+    val now = System.currentTimeMillis()
+    val (_, created) = MindMapEngine.addChildNode(
+        nodes = current.nodes,
         parentId = parentId,
         title = title,
         emoji = if (nature == "habit") "🔁" else "🌱",
         nature = nature,
         importance = importance,
         routineTime = "anytime",
-        masteryLevel = 3
-    ) ?: return null
-
-    updateState { s ->
-        val updated = s.nodes.map { n ->
-            if (n.id == createdId) {
-                n.copy(
-                    skillStage = "learning",
-                    microDrillPrompt = microDrillPrompt?.trim()?.takeIf { it.isNotBlank() },
-                    microDrillMinutes = microDrillMinutes?.coerceIn(5, 120)
-                )
-            } else {
-                n
-            }
-        }
-        s.copy(
-            nodes = com.selfcarehero.nativeapp.domain.SkillMasteryLedgerEngine.recomputeParentMasteryRollups(updated)
-        )
+        masteryLevel = 3,
+        nowMs = now
+    )
+    if (created == null) {
+        showToast(MindMapEngine.validateNodeTitle(title).error ?: "Could not add child node")
+        return null
     }
-    return createdId
+    val enriched = created.copy(
+        skillStage = "learning",
+        microDrillPrompt = microDrillPrompt?.trim()?.takeIf { it.isNotBlank() },
+        microDrillMinutes = microDrillMinutes?.coerceIn(5, 120)
+    )
+    updateState(
+        toast = "Added '${enriched.n}' to Mind Map",
+        onCommitted = { before, _ -> pushMindMapUndo("Add '${enriched.n}'", before) }
+    ) { s ->
+        if (s.nodes.any { it.id == enriched.id }) {
+            s
+        } else {
+            val nextNodes = s.nodes + enriched
+            s.copy(
+                nodes = com.selfcarehero.nativeapp.domain.SkillMasteryLedgerEngine.recomputeParentMasteryRollups(nextNodes)
+            )
+        }
+    }
+    return enriched.id
 }
 
 

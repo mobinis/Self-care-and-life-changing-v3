@@ -101,8 +101,14 @@ fun SanctuaryViewModel.startPersistedTimer(
     val nowMs = System.currentTimeMillis()
     val nowTime = DateTimeUtils.nowTimeStr()
     val today = DateTimeUtils.todayStr()
-    lastTimerFinalizeSessionId = null
-    updateState(rescheduleAlarms = false, toast = "Focus timer running") { s ->
+    updateState(
+        rescheduleAlarms = false,
+        toast = "Focus timer running",
+        onCommitted = { _, after ->
+            lastTimerFinalizeSessionId = null
+            syncMonotonicAnchor(after.activeTimeBlockTimer)
+        }
+    ) { s ->
         val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
         val linked = blockId?.let { id -> tbState.tasks.firstOrNull { it.id == id } }
         val chosenVariant = variant ?: linked?.activeScopeVariant ?: "standard"
@@ -122,7 +128,6 @@ fun SanctuaryViewModel.startPersistedTimer(
             variant = chosenVariant,
             nowEpochMs = nowMs
         )
-        syncMonotonicAnchor(session)
         val updatedTasks = if (linked != null) {
             TimeBlockLifecycleEngine.startTimeBlock(
                 tasks = tbState.tasks,
@@ -140,11 +145,14 @@ fun SanctuaryViewModel.startPersistedTimer(
 
 fun SanctuaryViewModel.pausePersistedTimer() {
     val nowMs = System.currentTimeMillis()
-    updateState(rescheduleAlarms = false, toast = "Timer paused — paused time is excluded from work") { s ->
+    updateState(
+        rescheduleAlarms = false,
+        toast = "Timer paused — paused time is excluded from work",
+        onCommitted = { _, after -> syncMonotonicAnchor(after.activeTimeBlockTimer) }
+    ) { s ->
         val cur = s.activeTimeBlockTimer ?: return@updateState s
         val monoDelta = monotonicDeltaSecondsOrNull(cur)
         val paused = TimeBlockTimerEngine.pauseSession(cur, nowMs, monoDelta)
-        syncMonotonicAnchor(paused)
         val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
         val nextTasks = if (!paused.linkedBlockId.isNullOrBlank()) {
             TimeBlockLifecycleEngine.pauseTimeBlock(tbState.tasks, paused.linkedBlockId, "Timer paused calmly")
@@ -160,12 +168,15 @@ fun SanctuaryViewModel.resumePersistedTimer() {
     val nowMs = System.currentTimeMillis()
     val nowTime = DateTimeUtils.nowTimeStr()
     val today = DateTimeUtils.todayStr()
-    updateState(rescheduleAlarms = false, toast = "Timer resumed") { s ->
+    updateState(
+        rescheduleAlarms = false,
+        toast = "Timer resumed",
+        onCommitted = { _, after -> syncMonotonicAnchor(after.activeTimeBlockTimer) }
+    ) { s ->
         val cur = s.activeTimeBlockTimer ?: return@updateState s
         val monoDelta = monotonicDeltaSecondsOrNull(cur)
         val resumed = TimeBlockTimerEngine.resumeSession(cur, nowMs, monoDelta)
             .copy(recoveredFromRestart = false)
-        syncMonotonicAnchor(resumed)
         val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
         val nextTasks = if (!resumed.linkedBlockId.isNullOrBlank()) {
             TimeBlockLifecycleEngine.resumeTimeBlock(tbState.tasks, resumed.linkedBlockId, nowTime, today)
@@ -184,22 +195,28 @@ fun SanctuaryViewModel.startPersistedTimerRest(restKind: String, restMinutes: In
         "custom_rest" -> "Custom rest (${restMinutes}m) started"
         else -> "Short rest (${restMinutes}m) started"
     }
-    updateState(rescheduleAlarms = false, toast = label) { s ->
+    updateState(
+        rescheduleAlarms = false,
+        toast = label,
+        onCommitted = { _, after -> syncMonotonicAnchor(after.activeTimeBlockTimer) }
+    ) { s ->
         val cur = s.activeTimeBlockTimer ?: return@updateState s
         val monoDelta = monotonicDeltaSecondsOrNull(cur)
         val rested = TimeBlockTimerEngine.startRestPhase(cur, restKind, restMinutes, nowMs, monoDelta)
-        syncMonotonicAnchor(rested)
         s.copy(activeTimeBlockTimer = rested)
     }
 }
 
 fun SanctuaryViewModel.resumeWorkFromRest() {
     val nowMs = System.currentTimeMillis()
-    updateState(rescheduleAlarms = false, toast = "Back to work interval") { s ->
+    updateState(
+        rescheduleAlarms = false,
+        toast = "Back to work interval",
+        onCommitted = { _, after -> syncMonotonicAnchor(after.activeTimeBlockTimer) }
+    ) { s ->
         val cur = s.activeTimeBlockTimer ?: return@updateState s
         val monoDelta = monotonicDeltaSecondsOrNull(cur)
         val resumed = TimeBlockTimerEngine.resumeWorkFromRest(cur, nowMs, monoDelta)
-        syncMonotonicAnchor(resumed)
         s.copy(activeTimeBlockTimer = resumed)
     }
 }
@@ -207,18 +224,25 @@ fun SanctuaryViewModel.resumeWorkFromRest() {
 fun SanctuaryViewModel.extendPersistedTimer(extraMinutes: Int) {
     val safeExtra = extraMinutes.coerceIn(1, 120)
     val nowMs = System.currentTimeMillis()
-    updateState(rescheduleAlarms = false, toast = "Extended work interval by +${safeExtra}m") { s ->
+    updateState(
+        rescheduleAlarms = false,
+        toast = "Extended work interval by +${safeExtra}m",
+        onCommitted = { _, after -> syncMonotonicAnchor(after.activeTimeBlockTimer) }
+    ) { s ->
         val cur = s.activeTimeBlockTimer ?: return@updateState s
         val monoDelta = monotonicDeltaSecondsOrNull(cur)
         val extended = TimeBlockTimerEngine.extendWorkSession(cur, safeExtra, nowMs, monoDelta)
-        syncMonotonicAnchor(extended)
         s.copy(activeTimeBlockTimer = extended)
     }
 }
 
 fun SanctuaryViewModel.switchTimerToSmallerVersion(smallerMinutes: Int = 15, smallerTitle: String? = null) {
     val nowMs = System.currentTimeMillis()
-    updateState(rescheduleAlarms = false, toast = "Switched to smaller ${smallerMinutes}m scope") { s ->
+    updateState(
+        rescheduleAlarms = false,
+        toast = "Switched to smaller ${smallerMinutes}m scope",
+        onCommitted = { _, after -> syncMonotonicAnchor(after.activeTimeBlockTimer) }
+    ) { s ->
         val cur = s.activeTimeBlockTimer ?: return@updateState s
         val monoDelta = monotonicDeltaSecondsOrNull(cur)
         val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
@@ -234,7 +258,6 @@ fun SanctuaryViewModel.switchTimerToSmallerVersion(smallerMinutes: Int = 15, sma
             nowEpochMs = nowMs,
             monotonicElapsedDeltaSeconds = monoDelta
         )
-        syncMonotonicAnchor(updatedTimer)
         val nextTasks = if (linked != null) {
             tbState.tasks.map { tb ->
                 if (tb.id == linked.id) tb.copy(activeScopeVariant = "minimum", estimatedDurationMinutes = targetMins) else tb
@@ -249,11 +272,14 @@ fun SanctuaryViewModel.switchTimerToSmallerVersion(smallerMinutes: Int = 15, sma
 
 fun SanctuaryViewModel.logTimerInterruption(reason: String, pauseTimer: Boolean = true) {
     val nowMs = System.currentTimeMillis()
-    updateState(rescheduleAlarms = false, toast = if (pauseTimer) "Interruption logged & timer paused" else "Interruption logged") { s ->
+    updateState(
+        rescheduleAlarms = false,
+        toast = if (pauseTimer) "Interruption logged & timer paused" else "Interruption logged",
+        onCommitted = { _, after -> syncMonotonicAnchor(after.activeTimeBlockTimer) }
+    ) { s ->
         val cur = s.activeTimeBlockTimer ?: return@updateState s
         val monoDelta = monotonicDeltaSecondsOrNull(cur)
         val updated = TimeBlockTimerEngine.logInterruption(cur, reason, pauseTimer, nowMs, monoDelta)
-        syncMonotonicAnchor(updated)
         s.copy(activeTimeBlockTimer = updated)
     }
 }
@@ -263,12 +289,18 @@ fun SanctuaryViewModel.finishPersistedTimer(outcomeOverride: String? = null, not
     val nowMs = System.currentTimeMillis()
     val nowIso = java.time.Instant.ofEpochMilli(nowMs).toString()
     val nowTime = DateTimeUtils.nowTimeStr()
-    updateStateWithRipple(rescheduleAlarms = true, nowMs = nowMs) { s ->
+    updateStateWithRipple(
+        rescheduleAlarms = true,
+        nowMs = nowMs,
+        onCommitted = { before, _ ->
+            lastTimerFinalizeSessionId = before.activeTimeBlockTimer?.sessionId
+            syncMonotonicAnchor(null)
+        }
+    ) { s ->
         val cur = s.activeTimeBlockTimer ?: return@updateStateWithRipple null
         if (cur.phase == "ended" || lastTimerFinalizeSessionId == cur.sessionId) {
             return@updateStateWithRipple null
         }
-        lastTimerFinalizeSessionId = cur.sessionId
         val monoDelta = monotonicDeltaSecondsOrNull(cur)
         val summary = TimeBlockTimerEngine.finalizeSession(
             session = cur,
@@ -277,7 +309,6 @@ fun SanctuaryViewModel.finishPersistedTimer(outcomeOverride: String? = null, not
             nowEpochMs = nowMs,
             monotonicElapsedDeltaSeconds = monoDelta
         )
-        syncMonotonicAnchor(null)
         val safeOutcome = when (summary.outcome) {
             "partly_done" -> FocusSessionOutcome.PARTLY_DONE
             "interrupted" -> FocusSessionOutcome.INTERRUPTED
@@ -366,9 +397,12 @@ fun SanctuaryViewModel.finishPersistedTimer(outcomeOverride: String? = null, not
 
 fun SanctuaryViewModel.cancelPersistedTimer() {
     val nowMs = System.currentTimeMillis()
-    updateState(rescheduleAlarms = false, toast = "Timer cancelled — scheduled block kept") { s ->
+    updateState(
+        rescheduleAlarms = false,
+        toast = "Timer cancelled — scheduled block kept",
+        onCommitted = { _, _ -> syncMonotonicAnchor(null) }
+    ) { s ->
         val cur = s.activeTimeBlockTimer ?: return@updateState s
-        syncMonotonicAnchor(null)
         val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
         val nextTasks = if (!cur.linkedBlockId.isNullOrBlank()) {
             tbState.tasks.map { tb ->
@@ -387,6 +421,7 @@ fun SanctuaryViewModel.cancelPersistedTimer() {
 fun SanctuaryViewModel.dismissTimerRecoveredNotice() {
     updateState(rescheduleAlarms = false) { s ->
         val cur = s.activeTimeBlockTimer ?: return@updateState s
+        if (!cur.recoveredFromRestart) return@updateState s
         s.copy(activeTimeBlockTimer = cur.copy(recoveredFromRestart = false))
     }
 }
@@ -402,8 +437,11 @@ fun SanctuaryViewModel.saveTimeBlock(task: TimeBlockTask) {
 
 fun SanctuaryViewModel.deleteTimeBlock(blockId: String) {
     val now = System.currentTimeMillis()
-    scheduler.clearPendingSnooze(blockId)
-    updateState(rescheduleAlarms = true, toast = "Block removed") { s ->
+    updateState(
+        rescheduleAlarms = true,
+        toast = "Block removed",
+        onCommitted = { _, _ -> scheduler.clearPendingSnooze(blockId) }
+    ) { s ->
         EntityRelationEngine.deleteTimeBlockAndCascade(s, blockId, now)
     }
 }
@@ -502,82 +540,103 @@ fun SanctuaryViewModel.toggleCompleteTimeBlock(blockId: String) {
     val nowMs = System.currentTimeMillis()
     val nowIso = java.time.Instant.ofEpochMilli(nowMs).toString()
     val idempotencyKey = "tb_done_${blockId}_$today"
-    updateState(rescheduleAlarms = true) { s ->
-        val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
-        val toggled = TimeBlockLifecycleEngine.completeOrReopenTimeBlock(tbState.tasks, blockId, nowIso)
-        val synced = TimeBlockingEngine.syncTimeBlockingToAppState(tbState.copy(tasks = toggled.tasks), s, nowMs)
-        if (toggled.becameCompleted) {
-            scheduler.clearPendingSnooze(blockId)
-            val completedBlock = toggled.tasks.firstOrNull { it.id == blockId }
-            val blockTitle = completedBlock?.title ?: "Time Block"
-            val reward = GamificationAndRewardEngine.evaluateAndApplyReward(
-                state = synced,
-                kind = RewardActionKind.TIME_BLOCK_COMPLETE,
-                rawXp = 15,
-                rawCoins = 2,
-                eventNodeId = "tb_done_$blockId",
-                idempotencyKey = idempotencyKey,
-                todayStr = today,
-                nowMs = nowMs
-            )
-            var working = GamificationAndRewardEngine.recordQuestProgress(
-                state = reward.nextState,
-                questTypes = setOf("focus"),
-                amount = 1,
-                todayStr = today
-            )
-            var backSummary = ""
-            var backTriggered = emptyList<String>()
-            if (completedBlock != null) {
-                val cascade = CrossHubSynergyEngine.applyTimeBlockCompletedBackCascade(working, completedBlock, today, nowMs)
-                backSummary = cascade.summaryToast
-                backTriggered = cascade.triggeredLinks
-                working = cascade.nextState
+    viewModelScope.launch(Dispatchers.IO) {
+        var pendingRipple: EcosystemCascadeAndUndoEngine.CascadeResult? = null
+        var pendingRippleToast: String? = null
+        var pendingPlainToast: String? = null
+        var clearedSnooze = false
+        val committed = updateStateLocked(rescheduleAlarms = true) { s ->
+            val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
+            val toggled = TimeBlockLifecycleEngine.completeOrReopenTimeBlock(tbState.tasks, blockId, nowIso)
+            val synced = TimeBlockingEngine.syncTimeBlockingToAppState(tbState.copy(tasks = toggled.tasks), s, nowMs)
+            if (toggled.becameCompleted) {
+                clearedSnooze = true
+                val completedBlock = toggled.tasks.firstOrNull { it.id == blockId }
+                val blockTitle = completedBlock?.title ?: "Time Block"
+                val reward = GamificationAndRewardEngine.evaluateAndApplyReward(
+                    state = synced,
+                    kind = RewardActionKind.TIME_BLOCK_COMPLETE,
+                    rawXp = 15,
+                    rawCoins = 2,
+                    eventNodeId = "tb_done_$blockId",
+                    idempotencyKey = idempotencyKey,
+                    todayStr = today,
+                    nowMs = nowMs
+                )
+                var working = GamificationAndRewardEngine.recordQuestProgress(
+                    state = reward.nextState,
+                    questTypes = setOf("focus"),
+                    amount = 1,
+                    todayStr = today
+                )
+                var backSummary = ""
+                if (completedBlock != null) {
+                    val cascade = CrossHubSynergyEngine.applyTimeBlockCompletedBackCascade(working, completedBlock, today, nowMs)
+                    backSummary = cascade.summaryToast
+                    working = cascade.nextState
+                }
+                val rewardTag = GamificationAndRewardEngine.formatRewardSuffix(reward)
+                val finalToast = if (backSummary.isNotBlank()) "Block completed $rewardTag • $backSummary" else "Block completed $rewardTag"
+                val wrapped = EcosystemCascadeAndUndoEngine.wrapExistingCascadeWithRipple(
+                    state = s,
+                    sourceHub = "focus",
+                    actionTitle = "Block: $blockTitle",
+                    summary = finalToast,
+                    affectedHubs = listOf("focus", "time_blocking", "progression"),
+                    xpDelta = reward.xpAwarded,
+                    coinsDelta = reward.coinsAwarded,
+                    nowMs = nowMs,
+                    todayStr = today
+                ) { working }
+                pendingRipple = wrapped
+                pendingRippleToast = finalToast
+                pendingPlainToast = null
+                wrapped.nextState
+            } else {
+                clearedSnooze = false
+                pendingRipple = null
+                pendingRippleToast = null
+                val withoutEv = synced.copy(
+                    ev = synced.ev.filterNot { (it.n == "tb_done_$blockId" || it.n == blockId) && it.d == today }
+                )
+                val reversed = GamificationAndRewardEngine.reverseAwardedAction(
+                    state = withoutEv,
+                    kind = RewardActionKind.TIME_BLOCK_COMPLETE,
+                    idempotencyKey = idempotencyKey,
+                    todayStr = today
+                )
+                val decremented = GamificationAndRewardEngine.recordQuestProgress(
+                    state = reversed,
+                    questTypes = setOf("focus"),
+                    amount = -1,
+                    todayStr = today
+                )
+                pendingPlainToast = "Block reopened"
+                decremented
             }
-            val rewardTag = GamificationAndRewardEngine.formatRewardSuffix(reward)
-            val finalToast = if (backSummary.isNotBlank()) "Block completed $rewardTag • $backSummary" else "Block completed $rewardTag"
-            val wrapped = EcosystemCascadeAndUndoEngine.wrapExistingCascadeWithRipple(
-                state = s,
-                sourceHub = "focus",
-                actionTitle = "Block: $blockTitle",
-                summary = finalToast,
-                affectedHubs = listOf("focus", "time_blocking", "progression"),
-                xpDelta = reward.xpAwarded,
-                coinsDelta = reward.coinsAwarded,
-                nowMs = nowMs,
-                todayStr = today
-            ) { working }
-            recordUndoSnapshot(
-                EcosystemCascadeAndUndoEngine.capturePreRippleSnapshot(s, wrapped.ripple.id, nowMs)
-            )
-            showUndoableRippleToast(finalToast, wrapped.ripple.id)
-            wrapped.nextState
-        } else {
-            val withoutEv = synced.copy(
-                ev = synced.ev.filterNot { (it.n == "tb_done_$blockId" || it.n == blockId) && it.d == today }
-            )
-            val reversed = GamificationAndRewardEngine.reverseAwardedAction(
-                state = withoutEv,
-                kind = RewardActionKind.TIME_BLOCK_COMPLETE,
-                idempotencyKey = idempotencyKey,
-                todayStr = today
-            )
-            val decremented = GamificationAndRewardEngine.recordQuestProgress(
-                state = reversed,
-                questTypes = setOf("focus"),
-                amount = -1,
-                todayStr = today
-            )
-            showToast("Block reopened")
-            decremented
+        }
+        if (committed != null && committed.first != committed.second) {
+            if (clearedSnooze) scheduler.clearPendingSnooze(blockId)
+            val wrapped = pendingRipple
+            if (wrapped != null && pendingRippleToast != null) {
+                recordUndoSnapshot(
+                    EcosystemCascadeAndUndoEngine.capturePreRippleSnapshot(committed.first, wrapped.ripple.id, nowMs)
+                )
+                showUndoableRippleToast(pendingRippleToast!!, wrapped.ripple.id)
+            } else {
+                pendingPlainToast?.let { showToast(it) }
+            }
         }
     }
 }
 
 fun SanctuaryViewModel.skipTimeBlock(blockId: String, reason: String = "Skipped intentionally; history preserved") {
     val nowMs = System.currentTimeMillis()
-    scheduler.clearPendingSnooze(blockId)
-    updateState(rescheduleAlarms = true, toast = "Block skipped — history preserved") { s ->
+    updateState(
+        rescheduleAlarms = true,
+        toast = "Block skipped — history preserved",
+        onCommitted = { _, _ -> scheduler.clearPendingSnooze(blockId) }
+    ) { s ->
         val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
         val nextTasks = TimeBlockLifecycleEngine.skipTimeBlock(tbState.tasks, blockId, reason)
         TimeBlockingEngine.syncTimeBlockingToAppState(tbState.copy(tasks = nextTasks), s, nowMs)
@@ -612,69 +671,82 @@ fun SanctuaryViewModel.completeTimeBlockWithCheckIn(
     val nowIso = java.time.Instant.now().toString()
     val today = DateTimeUtils.todayStr()
     val nowMs = System.currentTimeMillis()
-    if (outcome == "completed" || outcome == "overran") {
-        scheduler.clearPendingSnooze(blockId)
-    }
-    updateState(rescheduleAlarms = true) { s ->
-        val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
-        val isCompleted = outcome == "completed" || outcome == "overran"
-        val nextTasks = tbState.tasks.map { tb ->
-            if (tb.id == blockId) {
-                tb.copy(
-                    completed = isCompleted,
-                    completedAt = if (isCompleted) nowIso else tb.completedAt,
-                    outcome = outcome,
-                    actualDurationMinutes = max(1, actualDurationMinutes),
-                    actualActivity = actualActivity?.takeIf { it.isNotBlank() } ?: tb.title,
-                    actualNotes = actualNotes?.takeIf { it.isNotBlank() },
-                    contextReason = contextReason?.takeIf { it.isNotBlank() },
-                    checkInStatus = "resolved",
-                    checkInCompletedAt = nowIso
+    val shouldClearSnooze = outcome == "completed" || outcome == "overran"
+    viewModelScope.launch(Dispatchers.IO) {
+        var pendingRipple: EcosystemCascadeAndUndoEngine.CascadeResult? = null
+        var pendingPlainToast: String? = null
+        val committed = updateStateLocked(rescheduleAlarms = true) { s ->
+            val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
+            val isCompleted = outcome == "completed" || outcome == "overran"
+            val nextTasks = tbState.tasks.map { tb ->
+                if (tb.id == blockId) {
+                    tb.copy(
+                        completed = isCompleted,
+                        completedAt = if (isCompleted) nowIso else tb.completedAt,
+                        outcome = outcome,
+                        actualDurationMinutes = max(1, actualDurationMinutes),
+                        actualActivity = actualActivity?.takeIf { it.isNotBlank() } ?: tb.title,
+                        actualNotes = actualNotes?.takeIf { it.isNotBlank() },
+                        contextReason = contextReason?.takeIf { it.isNotBlank() },
+                        checkInStatus = "resolved",
+                        checkInCompletedAt = nowIso
+                    )
+                } else tb
+            }
+            val synced = TimeBlockingEngine.syncTimeBlockingToAppState(tbState.copy(tasks = nextTasks), s, nowMs)
+            if (isCompleted) {
+                val resolvedBlock = nextTasks.firstOrNull { it.id == blockId }
+                val blockTitle = resolvedBlock?.title ?: "Time Block"
+                val reward = GamificationAndRewardEngine.evaluateAndApplyReward(
+                    state = synced,
+                    kind = RewardActionKind.TIME_BLOCK_CHECKIN,
+                    rawXp = 20,
+                    rawCoins = 3,
+                    eventNodeId = blockId,
+                    idempotencyKey = "tb_done_${blockId}_$today",
+                    todayStr = today,
+                    nowMs = nowMs
                 )
-            } else tb
+                val withQuests = GamificationAndRewardEngine.recordQuestProgress(
+                    state = reward.nextState,
+                    questTypes = setOf("focus"),
+                    amount = 1,
+                    todayStr = today
+                )
+                val afterBack = if (resolvedBlock != null) {
+                    CrossHubSynergyEngine.applyTimeBlockCompletedBackCascade(withQuests, resolvedBlock, today, nowMs).nextState
+                } else withQuests
+                val wrapped = EcosystemCascadeAndUndoEngine.wrapExistingCascadeWithRipple(
+                    state = s,
+                    sourceHub = "focus",
+                    actionTitle = "Check-In: $blockTitle",
+                    summary = "Checked in '$blockTitle' ($outcome, ${GamificationAndRewardEngine.formatRewardSuffix(reward)})",
+                    affectedHubs = listOf("focus", "time_blocking", "progression"),
+                    xpDelta = reward.xpAwarded,
+                    coinsDelta = reward.coinsAwarded,
+                    nowMs = nowMs,
+                    todayStr = today
+                ) { afterBack }
+                pendingRipple = wrapped
+                pendingPlainToast = null
+                wrapped.nextState
+            } else {
+                pendingRipple = null
+                pendingPlainToast = "Check-in recorded ($outcome)"
+                synced
+            }
         }
-        val synced = TimeBlockingEngine.syncTimeBlockingToAppState(tbState.copy(tasks = nextTasks), s, nowMs)
-        if (isCompleted) {
-            val resolvedBlock = nextTasks.firstOrNull { it.id == blockId }
-            val blockTitle = resolvedBlock?.title ?: "Time Block"
-            val reward = GamificationAndRewardEngine.evaluateAndApplyReward(
-                state = synced,
-                kind = RewardActionKind.TIME_BLOCK_CHECKIN,
-                rawXp = 20,
-                rawCoins = 3,
-                eventNodeId = blockId,
-                idempotencyKey = "tb_done_${blockId}_$today",
-                todayStr = today,
-                nowMs = nowMs
-            )
-            val withQuests = GamificationAndRewardEngine.recordQuestProgress(
-                state = reward.nextState,
-                questTypes = setOf("focus"),
-                amount = 1,
-                todayStr = today
-            )
-            val afterBack = if (resolvedBlock != null) {
-                CrossHubSynergyEngine.applyTimeBlockCompletedBackCascade(withQuests, resolvedBlock, today, nowMs).nextState
-            } else withQuests
-            val wrapped = EcosystemCascadeAndUndoEngine.wrapExistingCascadeWithRipple(
-                state = s,
-                sourceHub = "focus",
-                actionTitle = "Check-In: $blockTitle",
-                summary = "Checked in '$blockTitle' ($outcome, ${GamificationAndRewardEngine.formatRewardSuffix(reward)})",
-                affectedHubs = listOf("focus", "time_blocking", "progression"),
-                xpDelta = reward.xpAwarded,
-                coinsDelta = reward.coinsAwarded,
-                nowMs = nowMs,
-                todayStr = today
-            ) { afterBack }
-            recordUndoSnapshot(
-                EcosystemCascadeAndUndoEngine.capturePreRippleSnapshot(s, wrapped.ripple.id, nowMs)
-            )
-            showUndoableRippleToast(wrapped.ripple.summary, wrapped.ripple.id)
-            wrapped.nextState
-        } else {
-            showToast("Check-in recorded ($outcome)")
-            synced
+        if (committed != null && committed.first != committed.second) {
+            if (shouldClearSnooze) scheduler.clearPendingSnooze(blockId)
+            val wrapped = pendingRipple
+            if (wrapped != null) {
+                recordUndoSnapshot(
+                    EcosystemCascadeAndUndoEngine.capturePreRippleSnapshot(committed.first, wrapped.ripple.id, nowMs)
+                )
+                showUndoableRippleToast(wrapped.ripple.summary, wrapped.ripple.id)
+            } else {
+                pendingPlainToast?.let { showToast(it) }
+            }
         }
     }
 }
@@ -863,7 +935,16 @@ fun SanctuaryViewModel.createRecoveryAdaptationBlock(sourceBlockId: String, useM
     val nowMs = System.currentTimeMillis()
     val today = DateTimeUtils.todayStr()
     val nowTime = DateTimeUtils.nowTimeStr()
-    updateState(rescheduleAlarms = false, toast = "Created recovery block — original kept in ledger") { s ->
+    updateState(
+        rescheduleAlarms = false,
+        toast = "Created recovery block — original kept in ledger",
+        onCommitted = { before, after ->
+            if (after.activeTimeBlockTimer != null && before.activeTimeBlockTimer == null) {
+                lastTimerFinalizeSessionId = null
+                syncMonotonicAnchor(after.activeTimeBlockTimer)
+            }
+        }
+    ) { s ->
         val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
         val (updated, adapted) = TimeBlockLifecycleEngine.createRecoveryAdaptationBlock(
             tasks = tbState.tasks,
@@ -926,7 +1007,11 @@ fun SanctuaryViewModel.autoSlotTimeBlockToSkyWindow(
     targetDate: String = DateTimeUtils.todayStr()
 ) {
     val nowMs = System.currentTimeMillis()
-    updateState(rescheduleAlarms = true) { s ->
+    var toastText: String? = null
+    updateState(
+        rescheduleAlarms = true,
+        onCommitted = { _, _ -> toastText?.let { showToast(it) } }
+    ) { s ->
         val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
         val target = tbState.tasks.firstOrNull { it.id == blockId } ?: return@updateState s
         val dur = max(15, target.estimatedDurationMinutes)
@@ -948,7 +1033,7 @@ fun SanctuaryViewModel.autoSlotTimeBlockToSkyWindow(
                 )
             } else tb
         }
-        showToast("Slotted '${target.title}' at $slotTime ($bandLabel window)")
+        toastText = "Slotted '${target.title}' at $slotTime ($bandLabel window)"
         TimeBlockingEngine.syncTimeBlockingToAppState(tbState.copy(tasks = updated), s, nowMs)
     }
 }

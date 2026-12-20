@@ -280,7 +280,7 @@ fun SanctuaryViewModel.approveCloudToolProposal(proposalId: String) {
             val preview = proposal.goalPreview ?: return
             viewModelScope.launch(pluginIoDispatcher) {
                 var applyOutcome: CloudAiHubEngine.GoalApplyResult? = null
-                updateStateLocked(toast = "Goal adjustment applied (Undo available)") { current ->
+                val committed = updateStateLocked(toast = "Goal adjustment applied (Undo available)") { current ->
                     val res = CloudAiHubEngine.applyGoalAdjustmentProposal(preview, current)
                     applyOutcome = res
                     if (res.ok && res.nextState != null) res.nextState else null
@@ -290,6 +290,7 @@ fun SanctuaryViewModel.approveCloudToolProposal(proposalId: String) {
                     showToast(res?.error ?: "Could not apply goal adjustment")
                     return@launch
                 }
+                if (committed == null) return@launch
                 val snap = res.undoSnapshot
                 updateCloudSession { s ->
                     s.copy(
@@ -422,7 +423,7 @@ fun SanctuaryViewModel.undoLastCloudGoalChange() {
     viewModelScope.launch(pluginIoDispatcher) {
         var nextSess: CloudAiHubSessionState? = null
         var didRestore = false
-        updateStateLocked(toast = "Reverted last AI goal/roadmap change") { current ->
+        val committed = updateStateLocked(toast = "Reverted last AI goal/roadmap change") { current ->
             val (restored, s, nextState) = CloudAiHubEngine.undoLastGoalRoadmapChange(_cloudAiSession.value, current)
             didRestore = restored
             if (restored) {
@@ -433,7 +434,7 @@ fun SanctuaryViewModel.undoLastCloudGoalChange() {
             }
         }
         val restoredSess = nextSess
-        if (didRestore && restoredSess != null) {
+        if (committed != null && didRestore && restoredSess != null) {
             updateCloudSession { restoredSess }
         }
     }
@@ -482,16 +483,22 @@ fun SanctuaryViewModel.restoreJournalPreRewriteOriginal(entryId: String): String
     val meta = currentStore.metadataById[entryId] ?: return null
     val orig = meta.rewriteOriginalBody ?: return null
     val now = System.currentTimeMillis()
-    persistJournalStore(
-        currentStore.copy(
-            metadataById = currentStore.metadataById + (entryId to meta.copy(
-                rewriteOriginalBody = null,
-                rewriteProviderLabel = null,
-                updatedAtMs = now
-            ))
-        )
-    )
-    updateState(toast = "Restored original text before AI rewrite") { s ->
+    updateState(
+        toast = "Restored original text before AI rewrite",
+        onCommitted = { _, _ ->
+            val latestStore = _journalCompanionStore.value
+            val latestMeta = latestStore.metadataById[entryId] ?: meta
+            persistJournalStore(
+                latestStore.copy(
+                    metadataById = latestStore.metadataById + (entryId to latestMeta.copy(
+                        rewriteOriginalBody = null,
+                        rewriteProviderLabel = null,
+                        updatedAtMs = now
+                    ))
+                )
+            )
+        }
+    ) { s ->
         s.copy(jr = s.jr.map { j -> if (j.id == entryId) j.copy(t = orig) else j })
     }
     return orig

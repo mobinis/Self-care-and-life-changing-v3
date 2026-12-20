@@ -256,6 +256,7 @@ object EntityRelationEngine {
         val nextCourses = state.courses?.map { course ->
             if (course.linkedRoadmapGoalId == goalId) course.copy(linkedRoadmapGoalId = null, updatedAt = nowMs) else course
         }
+        val nextRm = state.rm.filterNot { it.id == "rm_rg_$goalId" }
         return state.copy(
             roadmapGoals = nextGoals,
             roadmapSteps = nextSteps,
@@ -263,6 +264,7 @@ object EntityRelationEngine {
             measurableTargets = nextTargets,
             connectedTimeBlocks = nextConnectedBlocks,
             courses = nextCourses,
+            rm = nextRm,
             becomingPathways = BecomingEngine.pruneMissingLinksFromPathways(state, removedRoadmapId = goalId)
         )
     }

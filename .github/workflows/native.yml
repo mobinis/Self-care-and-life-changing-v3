@@ -13,6 +13,11 @@ on:
         required: false
         default: false
         type: boolean
+      publish_release:
+        description: "Publish verified build as a GitHub Release"
+        required: false
+        default: false
+        type: boolean
   push:
     branches:
       - main
@@ -485,7 +490,7 @@ jobs:
 
   publish-release:
     needs: build-native-apk
-    if: ${{ github.event_name != 'pull_request' && inputs.skip_tests != true && needs.build-native-apk.outputs.tests_verified == 'true' }}
+    if: ${{ ((github.event_name == 'workflow_dispatch' && inputs.publish_release == true) || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))) && inputs.skip_tests != true && needs.build-native-apk.outputs.tests_verified == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
