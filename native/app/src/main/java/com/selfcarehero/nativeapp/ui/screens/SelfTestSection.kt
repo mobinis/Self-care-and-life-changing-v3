@@ -431,14 +431,16 @@ private fun SelfTestSummaryCard(
             }
             CairnSecondaryButton(
                 onClick = {
-                    exportJsonLauncher.launch("cairn-selftest-${DateTimeUtils.todayStr()}.json")
+                    runCatching { exportJsonLauncher.launch("cairn-selftest-${DateTimeUtils.todayStr()}.json") }
+                        .onFailure { onToast("No file picker available — use Copy report") }
                 }
             ) {
                 Text("Export JSON", fontSize = 12.sp)
             }
             CairnSecondaryButton(
                 onClick = {
-                    exportMdLauncher.launch("cairn-selftest-${DateTimeUtils.todayStr()}.md")
+                    runCatching { exportMdLauncher.launch("cairn-selftest-${DateTimeUtils.todayStr()}.md") }
+                        .onFailure { onToast("No file picker available — use Copy report") }
                 }
             ) {
                 Text("Export Markdown", fontSize = 12.sp)
@@ -855,7 +857,8 @@ private fun SelfTestAutoCheckCard(
                         action = fixAction,
                         requestNotifPermission = {
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                runCatching { notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
+                                    .onFailure { onToast("Could not open notification permission prompt.") }
                             }
                         },
                         onEnsureWatchdog = onEnsureWatchdog,

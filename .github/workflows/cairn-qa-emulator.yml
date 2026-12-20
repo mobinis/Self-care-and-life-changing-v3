@@ -17,6 +17,11 @@ on:
         required: false
         default: false
         type: boolean
+      monkey_events:
+        description: "Number of aggressive Android Monkey chaos events to inject"
+        required: false
+        default: "1500"
+        type: string
   push:
     branches:
       - main
@@ -144,10 +149,17 @@ jobs:
             --console=plain \
             --stacktrace
 
-      - name: Publish JVM QA summary
+      - name: Publish JVM QA summary and deduplicated BUG_LOG.md
         if: always()
         shell: bash
         run: |
+          mkdir -p native/app/build/reports/cairn-qa
+          python3 scripts/quality/generate-bug-report.py \
+            --jvm-xml-dir native/app/build/test-results/testDebugUnitTest \
+            --output-dir native/app/build/reports/cairn-qa
+          if [ -f native/app/build/reports/cairn-qa/BUG_LOG.md ]; then
+            cat native/app/build/reports/cairn-qa/BUG_LOG.md >> "$GITHUB_STEP_SUMMARY"
+          fi
           if [ -f native/app/build/reports/cairn-qa/summary.md ]; then
             cat native/app/build/reports/cairn-qa/summary.md >> "$GITHUB_STEP_SUMMARY"
           fi
@@ -265,20 +277,36 @@ jobs:
             GRADLE_RC=$?
             cd ..
 
+            # Run aggressive chaos (deep-link fuzzing, rotation, fontScale 1.5x, scoped Android Monkey)
+            MONKEY_EVENTS="${{ inputs.monkey_events || '1500' }}"
+            bash scripts/quality/run-aggressive-emulator-chaos.sh "$DIAG_DIR" "$MONKEY_EVENTS"
+            CHAOS_RC=$?
+
             # Always capture emulator evidence BEFORE runner tears down the emulator
             bash scripts/quality/collect-android-diagnostics.sh "$DIAG_DIR" "$GRADLE_RC" || true
-            exit "$GRADLE_RC"
+            if [ "$GRADLE_RC" -ne 0 ]; then
+              exit "$GRADLE_RC"
+            fi
+            exit "$CHAOS_RC"
 
-      - name: Summarize and enforce instrumentation test execution
+      - name: Summarize instrumentation tests and generate deduplicated BUG_LOG.md
         if: always()
         shell: bash
         run: |
           set -euo pipefail
+          python3 scripts/quality/generate-bug-report.py \
+            --android-xml-dir native/app/build/outputs/androidTest-results/connected \
+            --monkey-log native/app/build/reports/cairn-emulator/monkey.txt \
+            --logcat-log native/app/build/reports/cairn-emulator/logcat.txt \
+            --output-dir native/app/build/reports/cairn-emulator
+          if [ -f native/app/build/reports/cairn-emulator/BUG_LOG.md ]; then
+            cat native/app/build/reports/cairn-emulator/BUG_LOG.md >> "$GITHUB_STEP_SUMMARY"
+          fi
           python3 native/scripts/summarize_android_tests.py \
             --results-dir native/app/build/outputs/androidTest-results/connected \
             --android-test-src native/app/src/androidTest/java \
             --output-dir native/app/build/reports/cairn-emulator \
-            --min-tests 20 \
+            --min-tests 26 \
             --require-all-discovered
           if [ -f native/app/build/reports/cairn-emulator/instrumentation-summary.md ]; then
             cat native/app/build/reports/cairn-emulator/instrumentation-summary.md >> "$GITHUB_STEP_SUMMARY"
@@ -405,12 +433,19 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          python3 scripts/quality/generate-bug-report.py \
+            --android-xml-dir native/app/build/outputs/androidTest-results/connected \
+            --logcat-log "native/app/build/reports/cairn-emulator-api${{ matrix.api_level }}/logcat.txt" \
+            --output-dir "native/app/build/reports/cairn-emulator-api${{ matrix.api_level }}"
           python3 native/scripts/summarize_android_tests.py \
             --results-dir native/app/build/outputs/androidTest-results/connected \
             --android-test-src native/app/src/androidTest/java \
             --output-dir "native/app/build/reports/cairn-emulator-api${{ matrix.api_level }}" \
-            --min-tests 20 \
+            --min-tests 26 \
             --require-all-discovered
+          if [ -f "native/app/build/reports/cairn-emulator-api${{ matrix.api_level }}/BUG_LOG.md" ]; then
+            cat "native/app/build/reports/cairn-emulator-api${{ matrix.api_level }}/BUG_LOG.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
           if [ -f "native/app/build/reports/cairn-emulator-api${{ matrix.api_level }}/instrumentation-summary.md" ]; then
             cat "native/app/build/reports/cairn-emulator-api${{ matrix.api_level }}/instrumentation-summary.md" >> "$GITHUB_STEP_SUMMARY"
           fi

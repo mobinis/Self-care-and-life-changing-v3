@@ -272,7 +272,11 @@ fun SanctuaryViewModel.sendAgentPrompt(
                 flightMode = currentVault.flightMode,
                 providerKind = currentVault.activeProviderKind,
                 baseUrl = effectiveBaseUrl,
-                modelId = currentVault.selectedModelId.ifBlank { currentVault.activeProviderKind.defaultModelId },
+                modelId = ProviderModelCatalog.sanitizeModelForProvider(
+                    modelId = currentVault.selectedModelId,
+                    kind = currentVault.activeProviderKind,
+                    baseUrl = effectiveBaseUrl
+                ),
                 apiKey = apiKey,
                 contextBundle = refreshedBundle,
                 priorConversation = currentVault.messages.dropLast(1),

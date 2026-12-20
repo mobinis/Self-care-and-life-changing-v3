@@ -1686,7 +1686,7 @@ private fun StructuredStepsListEditor(
                     Row {
                         IconButton(
                             onClick = {
-                                if (idx > 0) {
+                                if (idx in 1 until steps.size) {
                                     val mutable = steps.toMutableList()
                                     val cur = mutable.removeAt(idx)
                                     mutable.add(idx - 1, cur)

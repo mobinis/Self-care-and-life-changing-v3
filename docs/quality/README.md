@@ -13,14 +13,16 @@ The script reports honest statuses (`PASS`, `FAIL`, `SKIP_ENVIRONMENT`) and neve
 - Triggers: `push` on `main`, `pull_request` to `main`, `workflow_dispatch` (API `35`/`34`/`26` + optional compatibility matrix), and daily `schedule` at `04:20 UTC`.
 - SDK Setup: Deterministic Google `commandlinetools-linux-11076708_latest.zip` + `actions/cache@v6` (mirrors `.github/workflows/native.yml`; avoids broken `android-actions/setup-android@v3`).
 - Evidence: `scripts/quality/collect-android-diagnostics.sh` captures Logcat, `dumpsys`, memory info, crash triage, and final screen PNG **inside** `android-emulator-runner@v2` before emulator teardown.
-- Summary Gate: `native/scripts/summarize_android_tests.py` enforces `--min-tests 20 --require-all-discovered`.
+- Aggressive Chaos Runner: `scripts/quality/run-aggressive-emulator-chaos.sh` runs deep-link fuzzing, portrait↔landscape rotation, `font_scale 1.5x`, and scoped `adb shell monkey` (`1500` events default, configurable via `monkey_events` workflow input) inside the live emulator (auto-reinstalling `app-debug.apk` after `connectedDebugAndroidTest` tears down the APK).
+- Automated Bug Triage: `scripts/quality/generate-bug-report.py` aggregates JVM JUnit XML, Android emulator JUnit XML, `monkey.txt`, and `logcat.txt` into deduplicated, severity-ranked `BUG_LOG.md` + `bug-log.json` appended directly to `$GITHUB_STEP_SUMMARY`.
+- Summary Gate: `native/scripts/summarize_android_tests.py` enforces `--min-tests 26 --require-all-discovered`.
 
 ## Current Verified Counts (Static Source Scan)
 | Layer | Files | Test Cases / `@Test` | Status in gVisor Sandbox |
 |---|---:|---:|---|
-| Kotlin JVM Unit Tests (`native/app/src/test/java`) | 96 | 1013 | `SKIP_ENVIRONMENT` (no JDK/SDK) |
-| Android Instrumentation (`native/app/src/androidTest/java`) | 7 (6 test classes + 1 helper) | 22 | `SKIP_ENVIRONMENT` (no JDK/SDK/KVM) |
-| Web Engine Tests (`src/engines/__tests__`) | 10 | 50 | `PASS` via `npm test` |
+| Kotlin JVM Unit Tests (`native/app/src/test/java`) | 97 | 1021 | `SKIP_ENVIRONMENT` (no JDK/SDK) |
+| Android Instrumentation (`native/app/src/androidTest/java`) | 8 (7 test classes + 1 helper) | 28 | `SKIP_ENVIRONMENT` (no JDK/SDK/KVM) |
+| Web Engine & UI Tests (`src/**/*.test.ts*`) | 11 | 52 | `PASS` via `npm test` |
 
 ## Documentation Index
 - [FEATURE_INVENTORY.md](FEATURE_INVENTORY.md) — Core surfaces & existing deep inventory links

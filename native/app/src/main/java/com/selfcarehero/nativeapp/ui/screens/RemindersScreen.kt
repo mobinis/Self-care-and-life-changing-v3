@@ -1266,7 +1266,10 @@ private fun MultiDayAlarmDialog(
                 }
 
                 CairnSecondaryButton(
-                    onClick = { audioLauncher.launch(arrayOf("audio/*")) },
+                    onClick = {
+                        runCatching { audioLauncher.launch(arrayOf("audio/*")) }
+                            .onFailure { viewModel.showToast("No audio file picker available on this device.") }
+                    },
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Icon(CairnIcons.Bell, contentDescription = null, modifier = Modifier.size(16.dp))

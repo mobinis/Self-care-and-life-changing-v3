@@ -6,7 +6,8 @@ Run before cutting a release APK/tag of **Cairn** (`io.github.mobinis.cairn`):
 - [ ] `.github/workflows/repo-checks.yml` green on `main` (`verify-agent-skills` + `verify-static-and-ts`).
 - [ ] `.github/workflows/native.yml` green on `main` (`:app:testDebugUnitTest`, `:app:lintDebug`, `:app:cairnQaReport`, `:app:assembleDebug`).
 - [ ] `.github/workflows/cairn-qa-emulator.yml` green on `main` for API 35 smoke **plus** manual/nightly API 34 & API 26 (`minSdk`) matrix.
-- [ ] `instrumentation-summary.md` confirms `>= 20` executed tests, `0` failed, `0` errored, `0` skipped, `0` missing discovered `@Test` methods.
+- [ ] `instrumentation-summary.md` confirms `>= 26` executed tests, `0` failed, `0` errored, `0` skipped, `0` missing discovered `@Test` methods.
+- [ ] `BUG_LOG.md` confirms `CLEAN` (`0` unique findings across JVM tests, emulator tests, Monkey chaos, and Logcat).
 - [ ] Manual spot-check on a physical Android device:
   - [ ] Hard alarm rings under Doze & after device reboot (Direct Boot).
   - [ ] PIN + biometric lock/unlock & 5-attempt cooldown work.

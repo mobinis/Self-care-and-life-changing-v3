@@ -1838,9 +1838,9 @@ private fun JournalSelectionRewriteDialog(
         }
     }
 
-    val activeProvider = catalog.providers.firstOrNull { it.id == selectedProviderId } ?: catalog.providers.first()
-    val activeModel = activeProvider.models.firstOrNull { it.id == selectedModelId } ?: activeProvider.models.first()
-    val customConfig = customPlatforms.firstOrNull { it.id == activeProvider.id }
+    val activeProvider = catalog.providers.firstOrNull { it.id == selectedProviderId } ?: catalog.providers.firstOrNull()
+    val activeModel = activeProvider?.models?.firstOrNull { it.id == selectedModelId } ?: activeProvider?.models?.firstOrNull()
+    val customConfig = activeProvider?.let { ap -> customPlatforms.firstOrNull { it.id == ap.id } }
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
@@ -1914,10 +1914,10 @@ private fun JournalSelectionRewriteDialog(
                         catalog.providers.forEach { p ->
                             CairnSelectChip(
                                 label = p.label.substringBefore(" (") + if (p.configured) " • Ready" else " • Off",
-                                selected = p.id == activeProvider.id,
+                                selected = p.id == activeProvider?.id,
                                 onClick = {
                                     selectedProviderId = p.id
-                                    p.models.firstOrNull()?.let { selectedModelId = it.id }
+                                    selectedModelId = p.models.firstOrNull()?.id.orEmpty()
                                 },
                                 isEmberHighlight = true
                             )
@@ -1927,16 +1927,25 @@ private fun JournalSelectionRewriteDialog(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        activeProvider.models.forEach { m ->
-                            CairnSelectChip(
-                                label = m.label,
-                                selected = m.id == activeModel.id,
-                                onClick = { selectedModelId = m.id },
-                                isEmberHighlight = false
+                        val modelsForProvider = activeProvider?.models.orEmpty()
+                        if (modelsForProvider.isEmpty()) {
+                            Text(
+                                text = "No models registered for this provider yet.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = style.warn
                             )
+                        } else {
+                            modelsForProvider.forEach { m ->
+                                CairnSelectChip(
+                                    label = m.label,
+                                    selected = m.id == activeModel?.id,
+                                    onClick = { selectedModelId = m.id },
+                                    isEmberHighlight = false
+                                )
+                            }
                         }
                     }
-                    if (!activeProvider.configured) {
+                    if (activeProvider != null && !activeProvider.configured) {
                         Text(
                             text = activeProvider.statusDetail,
                             style = MaterialTheme.typography.labelSmall,
@@ -1990,6 +1999,12 @@ private fun JournalSelectionRewriteDialog(
                                 errorMsg = "Highlight a non-empty journal passage first."
                                 return@CairnSecondaryButton
                             }
+                            val providerSnapshot = activeProvider
+                            val modelSnapshot = activeModel
+                            if (providerSnapshot == null || modelSnapshot == null) {
+                                errorMsg = "Select a provider with at least one model first."
+                                return@CairnSecondaryButton
+                            }
                             submitting = true
                             errorMsg = null
                             preview = null
@@ -1997,8 +2012,8 @@ private fun JournalSelectionRewriteDialog(
                                 val res = withContext(Dispatchers.IO) {
                                     CloudAiHubEngine.dispatchRemoteChatCompletion(
                                         baseUrl = gatewayBaseUrl,
-                                        providerId = activeProvider.id,
-                                        modelId = activeModel.id,
+                                        providerId = providerSnapshot.id,
+                                        modelId = modelSnapshot.id,
                                         mode = "rewrite_selection",
                                         approvedContextText = "",
                                         messages = emptyList(),
@@ -2009,7 +2024,7 @@ private fun JournalSelectionRewriteDialog(
                                         activeJournalBody = target.fullBody,
                                         selectionStart = safeStart,
                                         selectionEnd = safeEnd,
-                                        supportsToolCalls = activeModel.supportsToolCalls,
+                                        supportsToolCalls = modelSnapshot.supportsToolCalls,
                                         customProviderConfig = customConfig
                                     )
                                 }

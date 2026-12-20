@@ -108,7 +108,9 @@ internal fun LoadBloomDraftIntoBuilderDialog(
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     CairnSecondaryButton(
-                        onClick = { openLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
+                        onClick = {
+                            runCatching { openLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) }
+                        },
                         modifier = Modifier.weight(1f)
                     ) { Text("Pick File") }
                     CairnPrimaryButton(
@@ -188,7 +190,10 @@ internal fun ExportBloomDraftDialog(
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    CairnPrimaryButton(onClick = { saveLauncher.launch(fileName) }, modifier = Modifier.weight(1f)) { Text("Save .bloomdraft.json") }
+                    CairnPrimaryButton(
+                        onClick = { runCatching { saveLauncher.launch(fileName) } },
+                        modifier = Modifier.weight(1f)
+                    ) { Text("Save .bloomdraft.json") }
                     CairnSecondaryButton(onClick = onCopy) { Text("Copy") }
                 }
             }
@@ -464,7 +469,7 @@ internal fun ExportContextDialog(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     CairnPrimaryButton(
-                        onClick = { saveMarkdownLauncher.launch(preview.fileName) },
+                        onClick = { runCatching { saveMarkdownLauncher.launch(preview.fileName) } },
                         modifier = Modifier.weight(1f)
                     ) {
                         Icon(CairnIcons.Save, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -557,7 +562,7 @@ internal fun ImportAiDraftDialog(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     CairnSecondaryButton(
-                        onClick = { openDraftLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) }
+                        onClick = { runCatching { openDraftLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) } }
                     ) {
                         Icon(CairnIcons.FolderOpen, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))

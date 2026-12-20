@@ -290,13 +290,21 @@ fun PluginsManagerScreen(
                         Text("Load Sample .bloomplugin")
                     }
                     CairnSecondaryButton(
-                        onClick = { openZipLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) }
+                        onClick = {
+                            runCatching { openZipLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) }
+                                .onFailure { viewModel.showToast("No file picker available on this device.") }
+                        }
                     ) {
                         Icon(CairnIcons.Upload, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
                         Text("Import .bloomplugin")
                     }
-                    CairnSecondaryButton(onClick = { openFolderLauncher.launch(null) }) {
+                    CairnSecondaryButton(
+                        onClick = {
+                            runCatching { openFolderLauncher.launch(null) }
+                                .onFailure { viewModel.showToast("No folder picker available on this device.") }
+                        }
+                    ) {
                         Icon(CairnIcons.FolderOpen, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
                         Text("Import Folder")
@@ -572,8 +580,12 @@ fun PluginsManagerScreen(
                                 ) { Text("Export JSON") }
                                 CairnSecondaryButton(
                                     onClick = {
-                                        openZipLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*"))
-                                        viewModel.showToast("Select replacement package to validate re-link compatibility")
+                                        runCatching {
+                                            openZipLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*"))
+                                            viewModel.showToast("Select replacement package to validate re-link compatibility")
+                                        }.onFailure {
+                                            viewModel.showToast("No file picker available on this device.")
+                                        }
                                     }
                                 ) { Text("Re-link Plugin") }
                                 CairnSecondaryButton(

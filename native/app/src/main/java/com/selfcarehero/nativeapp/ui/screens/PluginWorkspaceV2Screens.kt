@@ -894,8 +894,10 @@ fun PluginWorkspaceV2StudioScreen(
                                                         if (s.id != activeScreen.id) s
                                                         else {
                                                             val list = s.blocks.toMutableList()
-                                                            val moved = list.removeAt(idx)
-                                                            list.add(idx - 1, moved)
+                                                            if (idx in 1 until list.size) {
+                                                                val moved = list.removeAt(idx)
+                                                                list.add(idx - 1, moved)
+                                                            }
                                                             s.copy(blocks = list)
                                                         }
                                                     })

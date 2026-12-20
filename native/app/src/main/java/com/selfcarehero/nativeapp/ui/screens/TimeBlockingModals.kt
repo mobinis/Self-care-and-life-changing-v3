@@ -1166,7 +1166,7 @@ fun ConsecutiveRangeSplitDialog(
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                             Text("Block #${idx + 1}", fontWeight = FontWeight.SemiBold, color = style.text)
                             if (segments.size > 1) {
-                                IconButton(onClick = { segments.removeAt(idx) }) {
+                                IconButton(onClick = { if (segments.size > 1 && idx in segments.indices) segments.removeAt(idx) }) {
                                     Icon(CairnIcons.Trash2, contentDescription = "Remove segment", tint = style.text2, modifier = Modifier.size(18.dp))
                                 }
                             }
