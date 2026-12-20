@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Bot,
@@ -53,6 +53,7 @@ import {
   type DeniedActionFeedback,
 } from '../engines/agentHarnessEngine';
 import { todayStr } from '../engines/scienceAndSky';
+import { readGuardedLocalStorageJson } from '../engines/stateSanitizer';
 import { useAppStore } from '../store/AppStore';
 
 type AiHubTabId = 'agent' | 'squads' | 'connect' | 'tools' | 'queue';
@@ -72,7 +73,7 @@ interface PersistedAiHubState {
 
 const STORAGE_KEY = 'cairn_ai_hub_v3';
 
-function loadPersistedAiHub(): PersistedAiHubState {
+function loadPersistedAiHub(): { state: PersistedAiHubState; corrupt: boolean } {
   const fallback: PersistedAiHubState = {
     messages: [
       {
@@ -96,27 +97,54 @@ function loadPersistedAiHub(): PersistedAiHubState {
     selectedModel: OPENROUTER_RECOMMENDED_MODELS[0].id,
     apiKeyHint: '',
   };
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return fallback;
-    const parsed = JSON.parse(raw) as Partial<PersistedAiHubState>;
-    return {
-      ...fallback,
-      ...parsed,
-      messages: Array.isArray(parsed.messages) && parsed.messages.length > 0 ? parsed.messages.slice(-40) : fallback.messages,
-      proposals: Array.isArray(parsed.proposals) ? parsed.proposals.slice(-30) : [],
-      executedActions: Array.isArray(parsed.executedActions) ? parsed.executedActions.slice(-20) : [],
-      deniedFeedback: Array.isArray(parsed.deniedFeedback) ? parsed.deniedFeedback.slice(-20) : [],
-    };
-  } catch {
-    return fallback;
+  const guarded = readGuardedLocalStorageJson(STORAGE_KEY, typeof window !== 'undefined' ? window.localStorage : null, true);
+  if (guarded.corrupt || !guarded.value || typeof guarded.value !== 'object' || Array.isArray(guarded.value)) {
+    return { state: fallback, corrupt: guarded.corrupt };
   }
+  const parsed = guarded.value as Record<string, unknown>;
+  const validRole = AGENT_ROLE_PRESETS.some((r) => r.id === parsed.roleId)
+    ? (parsed.roleId as AgentRoleId)
+    : fallback.roleId;
+  const validMode = AGENT_FLIGHT_MODES.some((m) => m.id === parsed.flightMode)
+    ? (parsed.flightMode as AgentFlightMode)
+    : fallback.flightMode;
+  return {
+    corrupt: false,
+    state: {
+      messages: Array.isArray(parsed.messages) && parsed.messages.length > 0
+        ? (parsed.messages.filter((m) => m && typeof m === 'object') as AgentTurnMessage[]).slice(-40)
+        : fallback.messages,
+      roleId: validRole,
+      flightMode: validMode,
+      proposals: Array.isArray(parsed.proposals)
+        ? (parsed.proposals.filter((p) => p && typeof p === 'object') as AgentProposal[]).slice(-30)
+        : [],
+      executedActions: Array.isArray(parsed.executedActions)
+        ? (parsed.executedActions.filter((a) => a && typeof a === 'object') as AgentExecutedAction[]).slice(-20)
+        : [],
+      deniedFeedback: Array.isArray(parsed.deniedFeedback)
+        ? (parsed.deniedFeedback.filter((d) => d && typeof d === 'object') as DeniedActionFeedback[]).slice(-20)
+        : [],
+      serverUrl: typeof parsed.serverUrl === 'string' && parsed.serverUrl.trim()
+        ? parsed.serverUrl.trim().slice(0, 256)
+        : fallback.serverUrl,
+      selectedByokId: typeof parsed.selectedByokId === 'string' && parsed.selectedByokId.trim()
+        ? parsed.selectedByokId.trim().slice(0, 64)
+        : fallback.selectedByokId,
+      selectedModel: typeof parsed.selectedModel === 'string' && parsed.selectedModel.trim()
+        ? parsed.selectedModel.trim().slice(0, 128)
+        : fallback.selectedModel,
+      apiKeyHint: typeof parsed.apiKeyHint === 'string' ? parsed.apiKeyHint.slice(0, 64) : '',
+    },
+  };
 }
 
 export const AiHubView: React.FC = () => {
   const { state, createTimeBlock, addHabit, deleteBlock, showToast } = useAppStore();
 
-  const [hub, setHub] = useState<PersistedAiHubState>(() => loadPersistedAiHub());
+  const [initialHubLoad] = useState(() => loadPersistedAiHub());
+  const [hub, setHub] = useState<PersistedAiHubState>(initialHubLoad.state);
+  const skipFirstHubWrite = useRef(initialHubLoad.corrupt);
   const [tab, setTab] = useState<AiHubTabId>('agent');
   const [promptDraft, setPromptDraft] = useState('');
   const [squadGoal, setSquadGoal] = useState('Build a realistic, low-friction plan for today.');
@@ -135,12 +163,22 @@ export const AiHubView: React.FC = () => {
   const today = todayStr();
 
   useEffect(() => {
+    if (initialHubLoad.corrupt) {
+      showToast('Saved AI Hub state was unreadable and backed up before resetting.');
+    }
+  }, [initialHubLoad.corrupt, showToast]);
+
+  useEffect(() => {
+    if (skipFirstHubWrite.current) {
+      skipFirstHubWrite.current = false;
+      return;
+    }
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(hub));
     } catch {
-      // Ignore storage quota errors
+      showToast('Could not save AI Hub state — storage may be full.');
     }
-  }, [hub]);
+  }, [hub, showToast]);
 
   const activeRole = useMemo(
     () => AGENT_ROLE_PRESETS.find((r) => r.id === hub.roleId) ?? AGENT_ROLE_PRESETS[0],

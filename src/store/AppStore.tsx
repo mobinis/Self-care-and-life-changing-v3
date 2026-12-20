@@ -36,6 +36,7 @@ import {
   todayStr,
 } from '../engines/scienceAndSky';
 import {
+  loadPersistedSnapshotWithGuard,
   parseSafeNumberInput,
   sanitizeImportedSnapshot,
 } from '../engines/stateSanitizer';
@@ -283,67 +284,84 @@ interface AppContextValue {
 
 const AppContext = createContext<AppContextValue | null>(null);
 
-function loadPersistedState(): AppState {
+interface InitialLoadMeta {
+  state: AppState;
+  corruptedRawToPreserve: string | null;
+  warning: string | null;
+}
+
+function loadPersistedStateWithMeta(): InitialLoadMeta {
   const seed = createSeedState();
   try {
-    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('cairn_unified_state_v27');
-    if (!raw) return seed;
-    const res = sanitizeImportedSnapshot(raw, seed);
-    if (res.ok) {
-      const s = res.state;
+    const rawPrimary = localStorage.getItem(STORAGE_KEY);
+    const rawLegacy = rawPrimary ? null : localStorage.getItem('cairn_unified_state_v27');
+    const loaded = loadPersistedSnapshotWithGuard(rawPrimary, rawLegacy, seed);
+    if (!loaded.corruptedRawToPreserve && (rawPrimary || rawLegacy)) {
+      const s = loaded.state;
       return {
-        ...seed,
-        ...s,
-        nodes: Array.isArray(s.nodes) ? s.nodes : seed.nodes,
-        ev: Array.isArray(s.ev) ? s.ev : seed.ev,
-        jr: Array.isArray(s.jr) ? s.jr : seed.jr,
-        urges: Array.isArray(s.urges) ? s.urges : seed.urges,
-        roadmapGoals: Array.isArray(s.roadmapGoals) ? s.roadmapGoals : seed.roadmapGoals,
-        habitStacks: Array.isArray(s.habitStacks) ? s.habitStacks : seed.habitStacks,
-        screenTimeSessions: Array.isArray(s.screenTimeSessions) ? s.screenTimeSessions : seed.screenTimeSessions,
-        measurableTargets: Array.isArray(s.measurableTargets) ? s.measurableTargets : seed.measurableTargets,
-        goodDeeds: Array.isArray(s.goodDeeds) ? s.goodDeeds : seed.goodDeeds,
-        relationshipContacts: Array.isArray(s.relationshipContacts) ? s.relationshipContacts : seed.relationshipContacts,
-        futureHorizonPlans: Array.isArray(s.futureHorizonPlans) ? s.futureHorizonPlans : seed.futureHorizonPlans,
-        systems: Array.isArray(s.systems) ? s.systems : seed.systems,
-        timeBlocks: Array.isArray(s.timeBlocks) ? s.timeBlocks : seed.timeBlocks,
-        unplannedTimeLogs: Array.isArray(s.unplannedTimeLogs) ? s.unplannedTimeLogs : seed.unplannedTimeLogs,
-        learnedItems: Array.isArray(s.learnedItems) ? s.learnedItems : seed.learnedItems,
-        feynmanAttempts: Array.isArray(s.feynmanAttempts) ? s.feynmanAttempts : seed.feynmanAttempts,
-        calisthenicsExercises: Array.isArray(s.calisthenicsExercises) ? s.calisthenicsExercises : seed.calisthenicsExercises,
-        workoutTemplates: Array.isArray(s.workoutTemplates) ? s.workoutTemplates : seed.workoutTemplates,
-        workoutSessions: Array.isArray(s.workoutSessions) ? s.workoutSessions : seed.workoutSessions,
-        connectedDomains: Array.isArray(s.connectedDomains) ? s.connectedDomains : seed.connectedDomains,
-        transformationCycles: Array.isArray(s.transformationCycles) ? s.transformationCycles : seed.transformationCycles,
-        antiGoals: Array.isArray(s.antiGoals) ? s.antiGoals : seed.antiGoals,
-        bookResources: Array.isArray(s.bookResources) ? s.bookResources : seed.bookResources,
-        videoResources: Array.isArray(s.videoResources) ? s.videoResources : seed.videoResources,
-        explorationItems: Array.isArray(s.explorationItems) ? s.explorationItems : seed.explorationItems,
-        compoundingMetrics: Array.isArray(s.compoundingMetrics) ? s.compoundingMetrics : seed.compoundingMetrics,
-        virtueRecords: Array.isArray(s.virtueRecords) ? s.virtueRecords : seed.virtueRecords,
-        reminders: Array.isArray(s.reminders) ? s.reminders : seed.reminders,
-        plugins: Array.isArray(s.plugins) ? s.plugins : seed.plugins,
-        rewardCatalog: Array.isArray(s.rewardCatalog) ? s.rewardCatalog : seed.rewardCatalog,
-        rewardHistory: Array.isArray(s.rewardHistory) ? s.rewardHistory : seed.rewardHistory,
-        weeklyQuests: Array.isArray(s.weeklyQuests) ? s.weeklyQuests : seed.weeklyQuests,
-        habitContracts: Array.isArray(s.habitContracts) ? s.habitContracts : seed.habitContracts,
-        ecosystemFeed: Array.isArray(s.ecosystemFeed) ? s.ecosystemFeed : seed.ecosystemFeed,
+        corruptedRawToPreserve: null,
+        warning: null,
+        state: {
+          ...seed,
+          ...s,
+          nodes: Array.isArray(s.nodes) ? s.nodes : seed.nodes,
+          ev: Array.isArray(s.ev) ? s.ev : seed.ev,
+          jr: Array.isArray(s.jr) ? s.jr : seed.jr,
+          urges: Array.isArray(s.urges) ? s.urges : seed.urges,
+          roadmapGoals: Array.isArray(s.roadmapGoals) ? s.roadmapGoals : seed.roadmapGoals,
+          habitStacks: Array.isArray(s.habitStacks) ? s.habitStacks : seed.habitStacks,
+          screenTimeSessions: Array.isArray(s.screenTimeSessions) ? s.screenTimeSessions : seed.screenTimeSessions,
+          measurableTargets: Array.isArray(s.measurableTargets) ? s.measurableTargets : seed.measurableTargets,
+          goodDeeds: Array.isArray(s.goodDeeds) ? s.goodDeeds : seed.goodDeeds,
+          relationshipContacts: Array.isArray(s.relationshipContacts) ? s.relationshipContacts : seed.relationshipContacts,
+          futureHorizonPlans: Array.isArray(s.futureHorizonPlans) ? s.futureHorizonPlans : seed.futureHorizonPlans,
+          systems: Array.isArray(s.systems) ? s.systems : seed.systems,
+          timeBlocks: Array.isArray(s.timeBlocks) ? s.timeBlocks : seed.timeBlocks,
+          unplannedTimeLogs: Array.isArray(s.unplannedTimeLogs) ? s.unplannedTimeLogs : seed.unplannedTimeLogs,
+          learnedItems: Array.isArray(s.learnedItems) ? s.learnedItems : seed.learnedItems,
+          feynmanAttempts: Array.isArray(s.feynmanAttempts) ? s.feynmanAttempts : seed.feynmanAttempts,
+          calisthenicsExercises: Array.isArray(s.calisthenicsExercises) ? s.calisthenicsExercises : seed.calisthenicsExercises,
+          workoutTemplates: Array.isArray(s.workoutTemplates) ? s.workoutTemplates : seed.workoutTemplates,
+          workoutSessions: Array.isArray(s.workoutSessions) ? s.workoutSessions : seed.workoutSessions,
+          connectedDomains: Array.isArray(s.connectedDomains) ? s.connectedDomains : seed.connectedDomains,
+          transformationCycles: Array.isArray(s.transformationCycles) ? s.transformationCycles : seed.transformationCycles,
+          antiGoals: Array.isArray(s.antiGoals) ? s.antiGoals : seed.antiGoals,
+          bookResources: Array.isArray(s.bookResources) ? s.bookResources : seed.bookResources,
+          videoResources: Array.isArray(s.videoResources) ? s.videoResources : seed.videoResources,
+          explorationItems: Array.isArray(s.explorationItems) ? s.explorationItems : seed.explorationItems,
+          compoundingMetrics: Array.isArray(s.compoundingMetrics) ? s.compoundingMetrics : seed.compoundingMetrics,
+          virtueRecords: Array.isArray(s.virtueRecords) ? s.virtueRecords : seed.virtueRecords,
+          reminders: Array.isArray(s.reminders) ? s.reminders : seed.reminders,
+          plugins: Array.isArray(s.plugins) ? s.plugins : seed.plugins,
+          rewardCatalog: Array.isArray(s.rewardCatalog) ? s.rewardCatalog : seed.rewardCatalog,
+          rewardHistory: Array.isArray(s.rewardHistory) ? s.rewardHistory : seed.rewardHistory,
+          weeklyQuests: Array.isArray(s.weeklyQuests) ? s.weeklyQuests : seed.weeklyQuests,
+          habitContracts: Array.isArray(s.habitContracts) ? s.habitContracts : seed.habitContracts,
+          ecosystemFeed: Array.isArray(s.ecosystemFeed) ? s.ecosystemFeed : seed.ecosystemFeed,
+        },
       };
     }
-    return seed;
+    return loaded;
   } catch {
-    return seed;
+    return { state: seed, corruptedRawToPreserve: null, warning: null };
   }
 }
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [state, setState] = useState<AppState>(loadPersistedState);
+  const initialLoadRef = useRef<InitialLoadMeta | null>(null);
+  if (initialLoadRef.current === null) {
+    initialLoadRef.current = loadPersistedStateWithMeta();
+  }
+  const [state, setState] = useState<AppState>(() => initialLoadRef.current!.state);
+  const blockOverwriteUntilMutatedRef = useRef<boolean>(Boolean(initialLoadRef.current!.corruptedRawToPreserve));
+  const quotaWarningShownRef = useRef<boolean>(false);
   const stateRef = useRef<AppState>(state);
   stateRef.current = state;
   const idSeqRef = useRef(0);
   const nextId = useCallback((prefix: string) => `${prefix}_${Date.now()}_${++idSeqRef.current}`, []);
 
   const commitState = useCallback((next: AppState) => {
+    blockOverwriteUntilMutatedRef.current = false;
     stateRef.current = next;
     setState(next);
   }, []);
@@ -396,6 +414,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     hadTimer: Boolean(state.activeTimer),
   });
 
+  // Preserve unreadable raw workspace snapshots once on mount and surface warning
+  useEffect(() => {
+    const loadMeta = initialLoadRef.current;
+    if (!loadMeta?.corruptedRawToPreserve) return;
+    try {
+      const backupKey = `${STORAGE_KEY}_corrupt_backup_${Date.now()}`;
+      localStorage.setItem(backupKey, loadMeta.corruptedRawToPreserve);
+    } catch {
+      // Storage may be full; blockOverwriteUntilMutatedRef keeps the original key untouched.
+    }
+    if (loadMeta.warning) {
+      setToast(loadMeta.warning);
+    }
+  }, []);
+
   // Persist to localStorage (throttling 1s timer ticks to 15s) & sync theme/density attributes
   useEffect(() => {
     const root = document.documentElement;
@@ -406,6 +439,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     } else {
       root.classList.remove('dark');
     }
+
+    if (blockOverwriteUntilMutatedRef.current) return;
 
     const now = Date.now();
     const tId = state.activeTimer?.sessionId ?? null;
@@ -425,6 +460,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      quotaWarningShownRef.current = false;
       lastPersistMetaRef.current = {
         savedAtMs: now,
         timerSessionId: tId,
@@ -432,17 +468,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         hadTimer: hasTimer,
       };
     } catch {
-      // ignore storage quota failures
+      if (!quotaWarningShownRef.current) {
+        quotaWarningShownRef.current = true;
+        setToast('Could not save workspace locally (storage limit reached). Export a backup JSON.');
+      }
     }
   }, [state]);
 
   // Flush latest timer & state on tab hide / page unload
   useEffect(() => {
     const flush = () => {
+      if (blockOverwriteUntilMutatedRef.current) return;
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(stateRef.current));
       } catch {
-        // ignore storage quota failures
+        // Storage quota warning is already surfaced by the persistence effect.
       }
     };
     const onVisibility = () => {

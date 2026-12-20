@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createSeedState } from '../../data/seedState';
 import {
+  loadPersistedSnapshotWithGuard,
   parseSafeNumberInput,
+  readGuardedLocalStorageJson,
   sanitizeImportedSnapshot,
   stripDangerousKeys,
 } from '../stateSanitizer';
@@ -71,3 +73,59 @@ test('parseSafeNumberInput guards empty, NaN, Infinity, and bounds safely', () =
   assert.equal(parseSafeNumberInput(999, 10, 5, 100), 100);
   assert.equal(parseSafeNumberInput('42', 10, 5, 100), 42);
 });
+
+test('loadPersistedSnapshotWithGuard preserves corrupt payloads instead of silently returning seed', () => {
+  const seed = createSeedState();
+
+  const empty = loadPersistedSnapshotWithGuard(null, null, seed);
+  assert.equal(empty.corruptedRawToPreserve, null);
+  assert.equal(empty.warning, null);
+
+  const corruptPrimary = '{broken-user-workspace';
+  const corruptRes = loadPersistedSnapshotWithGuard(corruptPrimary, null, seed);
+  assert.equal(corruptRes.corruptedRawToPreserve, corruptPrimary);
+  assert.equal(typeof corruptRes.warning, 'string');
+  assert.equal(corruptRes.warning!.includes('preserved'), true);
+
+  const validLegacy = JSON.stringify({ ...seed, coins: 777 });
+  const legacyRes = loadPersistedSnapshotWithGuard(null, validLegacy, seed);
+  assert.equal(legacyRes.corruptedRawToPreserve, null);
+  assert.equal(legacyRes.warning, null);
+  assert.equal(legacyRes.state.coins, 777);
+});
+
+test('readGuardedLocalStorageJson strips dangerous keys and quarantines corrupt payloads', () => {
+  const store = new Map<string, string>();
+  const mockStorage = {
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      store.set(k, v);
+    },
+  };
+
+  assert.deepEqual(readGuardedLocalStorageJson('missing', mockStorage), {
+    value: null,
+    corrupt: false,
+    backupKey: null,
+  });
+
+  store.set('polluted', '{"ok":1,"__proto__":{"bad":true}}');
+  const clean = readGuardedLocalStorageJson('polluted', mockStorage, true, 1000);
+  assert.equal(clean.corrupt, false);
+  assert.equal((clean.value as Record<string, unknown>).ok, 1);
+  assert.equal(({} as Record<string, unknown>).bad, undefined);
+
+  store.set('broken', '{not-json');
+  const broken = readGuardedLocalStorageJson('broken', mockStorage, false, 12345);
+  assert.equal(broken.corrupt, true);
+  assert.equal(broken.value, null);
+  assert.equal(broken.backupKey, 'broken_corrupt_backup_12345');
+  assert.equal(store.get('broken_corrupt_backup_12345'), '{not-json');
+
+  store.set('arrayNotObj', '[1,2,3]');
+  const wrongShape = readGuardedLocalStorageJson('arrayNotObj', mockStorage, true, 67890);
+  assert.equal(wrongShape.corrupt, true);
+  assert.equal(wrongShape.backupKey, 'arrayNotObj_corrupt_backup_67890');
+  assert.equal(store.get('arrayNotObj_corrupt_backup_67890'), '[1,2,3]');
+});
+

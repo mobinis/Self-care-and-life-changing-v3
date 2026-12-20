@@ -422,17 +422,20 @@ fun SanctuaryViewModel.quickCreateTimeBlock(
     viewModelScope.launch(Dispatchers.IO) {
         runCatching {
             stateMutationMutex.withLock {
-                val current = repository.getCurrentAppStateSync()
-                val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(current)
-                val liveRes = TimeBlockLifecycleEngine.createTimeBlockTask(
-                    existingTasks = tbState.tasks,
-                    input = input.copy(title = cleanTitle),
-                    todayStr = today,
-                    nowMinutes = currentMinutes,
-                    nowMs = nowMs
-                )
-                val next = TimeBlockingEngine.syncTimeBlockingToAppState(tbState.copy(tasks = liveRes.tasks), current, nowMs)
-                repository.persistFullState(next)
+                val liveRes = repository.withStateLock {
+                    val current = repository.getCurrentAppStateSync()
+                    val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(current)
+                    val res = TimeBlockLifecycleEngine.createTimeBlockTask(
+                        existingTasks = tbState.tasks,
+                        input = input.copy(title = cleanTitle),
+                        todayStr = today,
+                        nowMinutes = currentMinutes,
+                        nowMs = nowMs
+                    )
+                    val next = TimeBlockingEngine.syncTimeBlockingToAppState(tbState.copy(tasks = res.tasks), current, nowMs)
+                    repository.persistFullState(next)
+                    res
+                }
                 val shouldRescheduleAlarms = liveRes.created.inTimeline &&
                     (liveRes.created.reminderEnabled == true || liveRes.created.hardAlarmEnabled == true)
                 if (shouldRescheduleAlarms) {

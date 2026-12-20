@@ -25,8 +25,19 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.OutputStreamWriter
 import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
 import java.util.Locale
 import java.util.UUID
+
+data class PreservedRawVaultReceipt(
+    val fileName: String,
+    val filePath: String,
+    val schemaVersion: Int,
+    val vaultUpdatedAtMs: Long,
+    val preservedAtMs: Long,
+    val byteCount: Int,
+    val sha256Hex: String
+)
 
 class BackupSafManager(
     private val context: Context,
@@ -107,16 +118,23 @@ class BackupSafManager(
 
     private fun writeBytesAtomically(target: File, bytes: ByteArray) {
         val dir = target.parentFile ?: throw IllegalStateException("Missing parent directory.")
-        dir.mkdirs()
+        if (dir.exists() && !dir.isDirectory) {
+            throw IllegalStateException("Parent path is not a directory.")
+        }
+        if (!dir.exists() && !dir.mkdirs()) {
+            throw IllegalStateException("Could not create parent directory.")
+        }
         val atomicFile = AtomicFile(target)
         var out: FileOutputStream? = null
+        var committed = false
         try {
             out = atomicFile.startWrite()
             out.write(bytes)
             out.flush()
             atomicFile.finishWrite(out)
+            committed = true
         } catch (err: Exception) {
-            if (out != null) {
+            if (out != null && !committed) {
                 runCatching { atomicFile.failWrite(out) }
             }
             throw err
@@ -125,17 +143,174 @@ class BackupSafManager(
 
     /**
      * Atomically writes an encrypted-at-rest local snapshot before committing any backup import.
+     * Encrypts and round-trip verifies in memory first, writes and verifies a separate temporary
+     * candidate file via AtomicFile, and only then commits the verified bytes to the target
+     * through AtomicFile's backup-and-commit mechanism (no unsafe rename fallback or post-commit
+     * verification failure that could misreport state after replacement).
      */
-    fun savePreImportRestorePoint(rawExportJson: String, nowMs: Long = System.currentTimeMillis()): Result<Long> {
+    fun savePreImportRestorePoint(rawExportJson: String, nowMs: Long = System.currentTimeMillis()): Result<Long> =
+        savePreImportRestorePointInternal(
+            rawExportJson = rawExportJson,
+            nowMs = nowMs,
+            targetCommit = ::writeBytesAtomically
+        )
+
+    internal fun savePreImportRestorePointInternal(
+        rawExportJson: String,
+        nowMs: Long = System.currentTimeMillis(),
+        targetCommit: (target: File, bytes: ByteArray) -> Unit = ::writeBytesAtomically
+    ): Result<Long> {
+        if (rawExportJson.isBlank()) {
+            return Result.failure(IllegalArgumentException("Pre-import snapshot payload is empty."))
+        }
+        var candidate: File? = null
         return try {
-            val target = restorePointFile()
+            val dir = File(context.filesDir, RESTORE_POINTS_DIR)
+            if (dir.exists() && !dir.isDirectory) {
+                return Result.failure(IllegalStateException("Restore points path is not a directory."))
+            }
+            if (!dir.exists() && !dir.mkdirs()) {
+                return Result.failure(IllegalStateException("Could not create restore points directory."))
+            }
+            val target = File(dir, PRE_IMPORT_FILENAME)
+            if (target.canonicalFile.parentFile != dir.canonicalFile) {
+                return Result.failure(SecurityException("Resolved restore point path outside restore points directory."))
+            }
+
+            // Step 1: Encrypt and verify round-trip in memory before touching disk.
             val sealed = atRestCipher.encrypt(rawExportJson)
-            writeBytesAtomically(target, sealed.toByteArray(StandardCharsets.UTF_8))
-            target.setLastModified(nowMs)
+            if (sealed.isEmpty()) {
+                return Result.failure(IllegalStateException("Encrypted pre-import snapshot is empty."))
+            }
+            val inMemoryCheck = atRestCipher.decrypt(sealed)
+            if (inMemoryCheck != rawExportJson) {
+                return Result.failure(IllegalStateException("Pre-import restore point in-memory round-trip verification failed."))
+            }
+            val sealedBytes = sealed.toByteArray(StandardCharsets.UTF_8)
+
+            // Step 2: Write and verify a separate temporary candidate file via AtomicFile.
+            val shortId = UUID.randomUUID().toString().replace("-", "").take(10)
+            val tempFile = File(dir, "$CANDIDATE_PREFIX${nowMs}_${shortId}.tmp")
+            if (tempFile.canonicalFile.parentFile != dir.canonicalFile) {
+                return Result.failure(SecurityException("Resolved candidate path outside restore points directory."))
+            }
+            candidate = tempFile
+            writeBytesAtomically(tempFile, sealedBytes)
+            val candidateBytes = AtomicFile(tempFile).readFully()
+            if (candidateBytes.isEmpty() || !candidateBytes.contentEquals(sealedBytes)) {
+                return Result.failure(IllegalStateException("Pre-import restore point candidate byte verification failed."))
+            }
+            val candidateDecrypted = atRestCipher.decrypt(String(candidateBytes, StandardCharsets.UTF_8))
+            if (candidateDecrypted != rawExportJson) {
+                return Result.failure(IllegalStateException("Pre-import restore point candidate decrypt verification failed."))
+            }
+
+            // Step 3: Commit verified candidate bytes through the target's AtomicFile backup-and-commit
+            // mechanism. Do not fall back to unverified direct overwrites or delete-then-rename.
+            targetCommit(target, candidateBytes)
+            // Best-effort timestamp update only; never fail after AtomicFile commit already succeeded.
+            runCatching { target.setLastModified(nowMs) }
             Result.success(nowMs)
         } catch (err: Exception) {
             Result.failure(err)
+        } finally {
+            candidate?.let { temp ->
+                if (
+                    temp.exists() ||
+                    File(temp.parentFile, "${temp.name}.new").exists() ||
+                    File(temp.parentFile, "${temp.name}.bak").exists()
+                ) {
+                    runCatching { AtomicFile(temp).delete() }
+                }
+            }
         }
+    }
+
+    /**
+     * Independently preserves the exact raw vault payload (without decrypting or re-encrypting it)
+     * in a unique app-private file before an unreadable vault may be replaced.
+     * Fails closed unless atomic write, file readability, byte-for-byte read-back, and SHA-256 all match.
+     */
+    fun preserveRawUnreadableVault(
+        rawVaultPayload: String,
+        schemaVersion: Int,
+        vaultUpdatedAtMs: Long,
+        nowMs: Long = System.currentTimeMillis()
+    ): Result<PreservedRawVaultReceipt> {
+        if (rawVaultPayload.isEmpty()) {
+            return Result.failure(IllegalArgumentException("Original vault payload is empty."))
+        }
+        var target: File? = null
+        return try {
+            val dir = File(context.filesDir, RESTORE_POINTS_DIR)
+            if (dir.exists() && !dir.isDirectory) {
+                return Result.failure(IllegalStateException("Restore points path is not a directory."))
+            }
+            if (!dir.exists() && !dir.mkdirs()) {
+                return Result.failure(IllegalStateException("Could not create restore points directory."))
+            }
+            val shortId = UUID.randomUUID().toString().replace("-", "").take(10)
+            val fileName = "${RAW_VAULT_PREFIX}${nowMs}_${shortId}.bin"
+            val candidate = File(dir, fileName)
+            if (candidate.canonicalFile.parentFile != dir.canonicalFile) {
+                return Result.failure(SecurityException("Resolved preservation path outside restore points directory."))
+            }
+            target = candidate
+            val rawBytes = rawVaultPayload.toByteArray(StandardCharsets.UTF_8)
+            val expectedSha = sha256Hex(rawBytes)
+            writeBytesAtomically(candidate, rawBytes)
+            if (!candidate.exists() || !candidate.isFile || !candidate.canRead()) {
+                return Result.failure(IllegalStateException("Preserved raw vault file is missing or unreadable."))
+            }
+            val readBack = AtomicFile(candidate).readFully()
+            if (readBack.isEmpty() || !readBack.contentEquals(rawBytes) || sha256Hex(readBack) != expectedSha) {
+                runCatching { AtomicFile(candidate).delete() }
+                return Result.failure(IllegalStateException("Preserved raw vault verification mismatch."))
+            }
+            runCatching { candidate.setLastModified(nowMs) }
+            Result.success(
+                PreservedRawVaultReceipt(
+                    fileName = fileName,
+                    filePath = candidate.absolutePath,
+                    schemaVersion = schemaVersion,
+                    vaultUpdatedAtMs = vaultUpdatedAtMs,
+                    preservedAtMs = nowMs,
+                    byteCount = rawBytes.size,
+                    sha256Hex = expectedSha
+                )
+            )
+        } catch (err: Exception) {
+            target?.let { runCatching { AtomicFile(it).delete() } }
+            Result.failure(err)
+        }
+    }
+
+    fun readPreservedRawVault(receipt: PreservedRawVaultReceipt): Result<String> {
+        return try {
+            val dir = File(context.filesDir, RESTORE_POINTS_DIR)
+            val target = File(dir, receipt.fileName)
+            if (!target.exists() || !target.isFile || !target.canRead()) {
+                return Result.failure(IllegalStateException("Preserved raw vault file is not available."))
+            }
+            if (target.canonicalFile.parentFile != dir.canonicalFile) {
+                return Result.failure(SecurityException("Preserved raw vault path escaped restore points directory."))
+            }
+            val bytes = AtomicFile(target).readFully()
+            if (bytes.size != receipt.byteCount || sha256Hex(bytes) != receipt.sha256Hex) {
+                return Result.failure(IllegalStateException("Preserved raw vault checksum mismatch."))
+            }
+            Result.success(String(bytes, StandardCharsets.UTF_8))
+        } catch (err: Exception) {
+            Result.failure(err)
+        }
+    }
+
+    fun listPreservedRawVaults(): List<File> {
+        val dir = File(context.filesDir, RESTORE_POINTS_DIR)
+        if (!dir.exists() || !dir.isDirectory) return emptyList()
+        return dir.listFiles { file ->
+            file.isFile && file.name.startsWith(RAW_VAULT_PREFIX) && file.name.endsWith(".bin")
+        }?.sortedByDescending { it.lastModified() }.orEmpty()
     }
 
     fun readPreImportRestorePoint(): Result<String> {
@@ -449,7 +624,18 @@ class BackupSafManager(
     companion object {
         private const val RESTORE_POINTS_DIR = "restore_points"
         private const val PRE_IMPORT_FILENAME = "pre_import_latest.json"
+        private const val CANDIDATE_PREFIX = ".pre_import_candidate_"
+        private const val RAW_VAULT_PREFIX = "raw_vault_preserved_"
         const val MAX_MEDIA_COPY_BYTES = MediaValidationPolicy.MAX_AUDIO_BYTES
+
+        private fun sha256Hex(bytes: ByteArray): String {
+            val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
+            val sb = StringBuilder(digest.size * 2)
+            for (b in digest) {
+                sb.append(String.format(Locale.ROOT, "%02x", b))
+            }
+            return sb.toString()
+        }
 
         fun isMediaFileReadable(path: String?): Boolean {
             if (path.isNullOrBlank()) return false

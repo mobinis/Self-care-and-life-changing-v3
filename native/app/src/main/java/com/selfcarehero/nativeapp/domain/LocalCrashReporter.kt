@@ -8,7 +8,6 @@ import java.io.StringWriter
 import java.nio.charset.StandardCharsets
 import java.time.Instant
 import java.time.format.DateTimeFormatter
-import java.util.UUID
 
 data class CrashReportSnapshot(
     val crashedAtUtc: String = "",
@@ -43,22 +42,20 @@ object LocalCrashReporter {
 
     private fun writeTextAtomically(target: File, text: String) {
         val dir = target.parentFile ?: return
-        dir.mkdirs()
-        val tmp = File(dir, ".${target.name}.${UUID.randomUUID()}.tmp")
+        if (!dir.exists() && !dir.mkdirs() && !dir.exists()) return
+        if (!dir.isDirectory) return
+        val atomicFile = androidx.core.util.AtomicFile(target)
+        var out: FileOutputStream? = null
         try {
-            FileOutputStream(tmp).use { out ->
-                out.write(text.toByteArray(StandardCharsets.UTF_8))
-                out.flush()
-                runCatching { out.fd.sync() }
-            }
-            if (!tmp.renameTo(target)) {
-                if (target.exists()) target.delete()
-                if (!tmp.renameTo(target)) {
-                    target.writeText(text, StandardCharsets.UTF_8)
-                }
-            }
-        } finally {
-            if (tmp.exists()) runCatching { tmp.delete() }
+            out = atomicFile.startWrite()
+            out.write(text.toByteArray(StandardCharsets.UTF_8))
+            out.flush()
+            runCatching { out.fd.sync() }
+            atomicFile.finishWrite(out)
+            out = null
+        } catch (err: Exception) {
+            out?.let { runCatching { atomicFile.failWrite(it) } }
+            throw err
         }
     }
 

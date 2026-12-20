@@ -338,3 +338,84 @@ export function sanitizeImportedSnapshot(
 
   return { ok: true, state: sanitized };
 }
+
+export interface PersistedLoadResult {
+  state: AppState;
+  corruptedRawToPreserve: string | null;
+  warning: string | null;
+}
+
+/**
+ * Loads raw persisted workspace JSON without silently discarding unreadable user data.
+ * If primary or legacy storage contains unreadable data, returns seed state alongside the
+ * raw payload so the caller can preserve it before allowing any future overwrite.
+ */
+export function loadPersistedSnapshotWithGuard(
+  rawPrimary: string | null,
+  rawLegacy: string | null,
+  seed: AppState
+): PersistedLoadResult {
+  const candidate = rawPrimary ?? rawLegacy;
+  if (!candidate) {
+    return { state: seed, corruptedRawToPreserve: null, warning: null };
+  }
+  const res = sanitizeImportedSnapshot(candidate, seed);
+  if (res.ok) {
+    return { state: res.state, corruptedRawToPreserve: null, warning: null };
+  }
+  return {
+    state: seed,
+    corruptedRawToPreserve: candidate,
+    warning: `Saved workspace could not be read (${res.error}). Original data was preserved instead of overwriting it.`,
+  };
+}
+
+export interface StorageLike {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}
+
+export interface GuardedJsonLoadResult {
+  value: unknown;
+  corrupt: boolean;
+  backupKey: string | null;
+}
+
+/**
+ * Parses a JSON localStorage entry, strips prototype-polluting keys, and quarantines
+ * corrupt payloads under `<key>_corrupt_backup_<ts>` instead of silently overwriting them.
+ */
+export function readGuardedLocalStorageJson(
+  key: string,
+  storage: StorageLike | null = typeof window !== 'undefined' ? window.localStorage : null,
+  expectPlainObject = false,
+  nowMs = Date.now()
+): GuardedJsonLoadResult {
+  if (!storage) return { value: null, corrupt: false, backupKey: null };
+  let raw: string | null = null;
+  try {
+    raw = storage.getItem(key);
+  } catch {
+    return { value: null, corrupt: false, backupKey: null };
+  }
+  if (raw === null || raw.trim() === '') {
+    return { value: null, corrupt: false, backupKey: null };
+  }
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (expectPlainObject && !isPlainRecord(parsed)) {
+      throw new Error('Expected JSON object');
+    }
+    return { value: stripDangerousKeys(parsed), corrupt: false, backupKey: null };
+  } catch {
+    const backupKey = `${key}_corrupt_backup_${nowMs}`;
+    let storedBackup: string | null = null;
+    try {
+      storage.setItem(backupKey, raw);
+      storedBackup = backupKey;
+    } catch {
+      storedBackup = null;
+    }
+    return { value: null, corrupt: true, backupKey: storedBackup };
+  }
+}

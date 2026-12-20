@@ -224,18 +224,23 @@ class DeviceProtectedAlarmStore(
 
     private fun writeAtomic(target: File, encoded: String): Boolean {
         val parent = target.parentFile ?: File(".")
-        parent.mkdirs()
+        if (!parent.exists() && !parent.mkdirs() && !parent.isDirectory) {
+            Log.w("DeviceProtectedStore", "Could not create directory for ${target.name}")
+            return false
+        }
         val atomicFile = AtomicFile(target)
         var fos: java.io.FileOutputStream? = null
+        var committed = false
         return try {
             fos = atomicFile.startWrite()
             val bytes = encoded.toByteArray(Charsets.UTF_8)
             fos.write(bytes)
             fos.flush()
             atomicFile.finishWrite(fos)
+            committed = true
             true
         } catch (e: Exception) {
-            if (fos != null) {
+            if (!committed && fos != null) {
                 runCatching { atomicFile.failWrite(fos) }
             }
             Log.w("DeviceProtectedStore", "Atomic write failed for ${target.name}: ${e.javaClass.simpleName}")

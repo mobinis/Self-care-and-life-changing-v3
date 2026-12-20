@@ -55,23 +55,25 @@ fun SanctuaryViewModel.captureBrainDumpToTimeBlocks(
         runCatching {
             var scheduledCount = 0
             stateMutationMutex.withLock {
-                val current = repository.getCurrentAppStateSync()
-                val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(current)
-                val (nextTasks, slotted) = LifeToolkitEngine.planBrainDumpCaptures(
-                    lines = lines,
-                    existingTasks = tbState.tasks,
-                    autoSlot = autoSlot,
-                    todayStr = today,
-                    nowMinutes = currentMinutes,
-                    nowMs = nowMs
-                )
-                scheduledCount = slotted
-                val next = TimeBlockingEngine.syncTimeBlockingToAppState(
-                    tbState.copy(tasks = nextTasks),
-                    current,
-                    nowMs
-                )
-                repository.persistFullState(next)
+                repository.withStateLock {
+                    val current = repository.getCurrentAppStateSync()
+                    val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(current)
+                    val (nextTasks, slotted) = LifeToolkitEngine.planBrainDumpCaptures(
+                        lines = lines,
+                        existingTasks = tbState.tasks,
+                        autoSlot = autoSlot,
+                        todayStr = today,
+                        nowMinutes = currentMinutes,
+                        nowMs = nowMs
+                    )
+                    scheduledCount = slotted
+                    val next = TimeBlockingEngine.syncTimeBlockingToAppState(
+                        tbState.copy(tasks = nextTasks),
+                        current,
+                        nowMs
+                    )
+                    repository.persistFullState(next)
+                }
                 if (scheduledCount > 0) {
                     scheduler.scheduleAllFromRoom()
                     refreshAlarmHealth()

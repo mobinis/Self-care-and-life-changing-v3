@@ -21,6 +21,38 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.encodeToString
+import java.io.File
+import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
+import java.util.Locale
+
+sealed class VaultSafeguardStatus {
+    data object NoPriorVault : VaultSafeguardStatus()
+    data class ExportSnapshotSaved(val timestampMs: Long) : VaultSafeguardStatus()
+    data class RawVaultPreserved(
+        val fileName: String,
+        val filePath: String,
+        val timestampMs: Long,
+        val byteCount: Int,
+        val sha256Hex: String
+    ) : VaultSafeguardStatus()
+}
+
+data class GuardedReplaceResult(
+    val restoredState: AppState,
+    val safeguard: VaultSafeguardStatus
+)
+
+class VaultReplacementBlockedException(
+    message: String,
+    cause: Throwable? = null
+) : IllegalStateException(message, cause)
+
+sealed class CompanionStoreLoadResult {
+    data object Missing : CompanionStoreLoadResult()
+    data class Loaded(val json: String) : CompanionStoreLoadResult()
+    data class DecryptFailed(val cause: Throwable) : CompanionStoreLoadResult()
+}
 
 class SanctuaryRepository(
     context: Context,
@@ -268,12 +300,24 @@ class SanctuaryRepository(
         settingsStore.syncFromAppState(migrated, importSource = importSource, nowMs = nowMs)
     }
 
-    suspend fun loadEncryptedCompanionStore(key: String): String? {
-        val entity = dao.getCompanionStoreSync(key) ?: return null
+    suspend fun loadEncryptedCompanionStoreChecked(key: String): CompanionStoreLoadResult {
+        val entity = dao.getCompanionStoreSync(key) ?: return CompanionStoreLoadResult.Missing
         return try {
-            atRestCipher.decrypt(entity.payloadJson)
-        } catch (_: Exception) {
-            if (entity.payloadJson.startsWith("enc_v1:")) null else entity.payloadJson
+            CompanionStoreLoadResult.Loaded(atRestCipher.decrypt(entity.payloadJson))
+        } catch (err: Exception) {
+            if (entity.payloadJson.startsWith("enc_v1:")) {
+                CompanionStoreLoadResult.DecryptFailed(err)
+            } else {
+                CompanionStoreLoadResult.Loaded(entity.payloadJson)
+            }
+        }
+    }
+
+    suspend fun loadEncryptedCompanionStore(key: String): String? {
+        return when (val result = loadEncryptedCompanionStoreChecked(key)) {
+            is CompanionStoreLoadResult.Loaded -> result.json
+            is CompanionStoreLoadResult.Missing,
+            is CompanionStoreLoadResult.DecryptFailed -> null
         }
     }
 
@@ -466,11 +510,140 @@ class SanctuaryRepository(
         block()
     }
 
-    suspend fun commitValidatedImport(validation: BackupValidationResult): Result<AppState> = writeMutex.withLock {
+    /**
+     * Replaces the primary vault only after a durable safeguard succeeds under writeMutex:
+     * - If no vault row exists yet, proceeds with [VaultSafeguardStatus.NoPriorVault].
+     * - If the existing vault decrypts cleanly, requires [saveHealthySnapshot] to succeed.
+     * - If the existing vault is unreadable, requires [preserveUnreadableVault] to succeed AND
+     *   independently verifies the preserved file on disk matches the exact original bytes & SHA-256.
+     */
+    suspend fun replaceVaultWithSafeguard(
+        nextState: AppState,
+        importSource: String,
+        saveHealthySnapshot: (suspend (AppState) -> Result<Long>)? = null,
+        preserveUnreadableVault: (suspend (StateVaultEntity) -> Result<VaultSafeguardStatus.RawVaultPreserved>)? = null,
+        nowMs: Long = System.currentTimeMillis()
+    ): Result<GuardedReplaceResult> = writeMutex.withLock {
+        val existingVault = dao.getPrimaryVaultSync()
+        val safeguard: VaultSafeguardStatus = if (existingVault == null) {
+            VaultSafeguardStatus.NoPriorVault
+        } else {
+            var healthyState: AppState? = null
+            var readFailure: Exception? = null
+            try {
+                val decodedJson = atRestCipher.decrypt(existingVault.fullStateJson)
+                healthyState = SanctuaryJson.decodeFromString(AppState.serializer(), decodedJson)
+            } catch (err: Exception) {
+                readFailure = err
+            }
+
+            if (healthyState != null) {
+                val saver = saveHealthySnapshot
+                    ?: return@withLock Result.failure(
+                        VaultReplacementBlockedException(
+                            "Replacement blocked: pre-import backup safeguard is unavailable."
+                        )
+                    )
+                val ts = saver(healthyState).getOrElse { err ->
+                    return@withLock Result.failure(
+                        VaultReplacementBlockedException(
+                            "Could not save and verify a pre-import restore point (${err.message ?: "storage error"}). Your existing vault was not changed.",
+                            err
+                        )
+                    )
+                }
+                VaultSafeguardStatus.ExportSnapshotSaved(ts)
+            } else {
+                val preserver = preserveUnreadableVault
+                    ?: return@withLock Result.failure(
+                        VaultReplacementBlockedException(
+                            "Existing encrypted vault is unreadable and no verified raw-payload preservation safeguard is configured. Your original vault data was left untouched.",
+                            readFailure
+                        )
+                    )
+                val preserved = preserver(existingVault).getOrElse { err ->
+                    return@withLock Result.failure(
+                        VaultReplacementBlockedException(
+                            "Existing encrypted vault is unreadable and preserving the original encrypted payload failed (${err.message ?: "storage error"}). Your original vault data was left untouched.",
+                            err
+                        )
+                    )
+                }
+                val expectedBytes = existingVault.fullStateJson.toByteArray(StandardCharsets.UTF_8)
+                val expectedSha = sha256Hex(expectedBytes)
+                val expectedDir = runCatching { File(appContext.filesDir, RESTORE_POINTS_DIR).canonicalFile }.getOrNull()
+                val preservedCanonical = if (preserved.filePath.isNotBlank()) {
+                    runCatching { File(preserved.filePath).canonicalFile }.getOrNull()
+                } else {
+                    null
+                }
+                val inAllowedDir = expectedDir != null &&
+                    expectedDir.exists() &&
+                    expectedDir.isDirectory &&
+                    preservedCanonical != null &&
+                    preservedCanonical.parentFile == expectedDir
+                val verified = inAllowedDir &&
+                    preservedCanonical != null &&
+                    preservedCanonical.exists() &&
+                    preservedCanonical.isFile &&
+                    preservedCanonical.canRead() &&
+                    preserved.byteCount == expectedBytes.size &&
+                    preserved.sha256Hex == expectedSha &&
+                    runCatching {
+                        val diskBytes = preservedCanonical.readBytes()
+                        diskBytes.contentEquals(expectedBytes) && sha256Hex(diskBytes) == expectedSha
+                    }.getOrDefault(false)
+                if (!verified) {
+                    return@withLock Result.failure(
+                        VaultReplacementBlockedException(
+                            "Existing encrypted vault is unreadable and the preserved copy could not be verified on disk. Your original vault data was left untouched.",
+                            readFailure
+                        )
+                    )
+                }
+                preserved
+            }
+        }
+        persistFullState(nextState, importSource = importSource, nowMs = nowMs)
+        Result.success(GuardedReplaceResult(restoredState = nextState, safeguard = safeguard))
+    }
+
+    suspend fun commitValidatedImport(
+        validation: BackupValidationResult,
+        saveHealthySnapshot: (suspend (AppState) -> Result<Long>)? = null,
+        preserveUnreadableVault: (suspend (StateVaultEntity) -> Result<VaultSafeguardStatus.RawVaultPreserved>)? = null
+    ): Result<AppState> {
         val parsed = validation.parsedState
-            ?: return@withLock Result.failure(IllegalArgumentException(validation.error ?: "Invalid backup payload"))
-        persistFullState(parsed, importSource = validation.sourceFormat)
-        Result.success(parsed)
+        if (!validation.valid || parsed == null) {
+            return Result.failure(IllegalArgumentException(validation.error ?: "Invalid backup payload"))
+        }
+        return if (saveHealthySnapshot != null || preserveUnreadableVault != null) {
+            replaceVaultWithSafeguard(
+                nextState = parsed,
+                importSource = validation.sourceFormat,
+                saveHealthySnapshot = saveHealthySnapshot,
+                preserveUnreadableVault = preserveUnreadableVault
+            ).map { it.restoredState }
+        } else {
+            writeMutex.withLock {
+                val existingVault = dao.getPrimaryVaultSync()
+                if (existingVault != null) {
+                    try {
+                        val decodedJson = atRestCipher.decrypt(existingVault.fullStateJson)
+                        SanctuaryJson.decodeFromString(AppState.serializer(), decodedJson)
+                    } catch (err: Exception) {
+                        return@withLock Result.failure(
+                            VaultReplacementBlockedException(
+                                "Existing encrypted vault is unreadable and no verified raw-payload preservation safeguard was supplied. Your original vault data was left untouched.",
+                                err
+                            )
+                        )
+                    }
+                }
+                persistFullState(parsed, importSource = validation.sourceFormat)
+                Result.success(parsed)
+            }
+        }
     }
 
     suspend fun buildNativeExportJson(): String {
@@ -502,5 +675,15 @@ class SanctuaryRepository(
     companion object {
         // Shared across all SanctuaryRepository instances so concurrent alarm/UI mutations never overwrite each other
         private val writeMutex = Mutex()
+        private const val RESTORE_POINTS_DIR = "restore_points"
+
+        private fun sha256Hex(bytes: ByteArray): String {
+            val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
+            val sb = StringBuilder(digest.size * 2)
+            for (b in digest) {
+                sb.append(String.format(Locale.ROOT, "%02x", b))
+            }
+            return sb.toString()
+        }
     }
 }

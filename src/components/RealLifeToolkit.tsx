@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   BookOpen,
@@ -31,6 +31,7 @@ import {
 } from '../data/lifeSkillsPlaybook';
 import { useAppStore } from '../store/AppStore';
 import { findTimelineGaps, todayStr } from '../engines/scienceAndSky';
+import { readGuardedLocalStorageJson } from '../engines/stateSanitizer';
 import { useDialogEscape } from './useDialogA11y';
 import type { TimeBlockEnergy } from '../types';
 
@@ -41,16 +42,6 @@ type MatrixItem = PersistedMatrixItem;
 const MATRIX_STORAGE_KEY = 'cairn_toolkit_matrix_v1';
 const DECISION_STORAGE_KEY = 'cairn_toolkit_decision_v1';
 const PLAYBOOK_CHECKS_KEY = 'cairn_playbook_checks_v1';
-
-function readJsonStorage(key: string): unknown {
-  try {
-    const raw = window.localStorage.getItem(key);
-    if (!raw) return null;
-    return JSON.parse(raw);
-  } catch {
-    return null;
-  }
-}
 
 function writeJsonStorage(key: string, value: unknown): void {
   try {
@@ -177,9 +168,11 @@ export const RealLifeToolkitModal: React.FC<{
   const [activePlaybookId, setActivePlaybookId] = useState<string>(
     initialPlaybookId ?? LIFE_SKILL_PLAYBOOKS[0].id
   );
+  const [initialPbLoad] = useState(() => readGuardedLocalStorageJson(PLAYBOOK_CHECKS_KEY));
   const [pbChecks, setPbChecks] = useState<Record<string, boolean>>(() =>
-    sanitizePlaybookChecks(readJsonStorage(PLAYBOOK_CHECKS_KEY))
+    sanitizePlaybookChecks(initialPbLoad.value)
   );
+  const skipFirstPbWrite = useRef(initialPbLoad.corrupt);
 
   useEffect(() => {
     if (open) {
@@ -193,6 +186,10 @@ export const RealLifeToolkitModal: React.FC<{
   }, [open, initialTab, initialPlaybookId]);
 
   useEffect(() => {
+    if (skipFirstPbWrite.current) {
+      skipFirstPbWrite.current = false;
+      return;
+    }
     writeJsonStorage(PLAYBOOK_CHECKS_KEY, pbChecks);
   }, [pbChecks]);
 
@@ -212,12 +209,17 @@ export const RealLifeToolkitModal: React.FC<{
   // 2. Eisenhower 2×2 Matrix (persisted safely in localStorage)
   const [matrixInput, setMatrixInput] = useState('');
   const [matrixQuad, setMatrixQuad] = useState<MatrixItem['quadrant']>('do');
-  const [matrixItems, setMatrixItems] = useState<MatrixItem[]>(() => {
-    const stored = readJsonStorage(MATRIX_STORAGE_KEY);
-    return stored ? sanitizeMatrixItems(stored) : DEFAULT_MATRIX_ITEMS;
-  });
+  const [initialMatrixLoad] = useState(() => readGuardedLocalStorageJson(MATRIX_STORAGE_KEY));
+  const [matrixItems, setMatrixItems] = useState<MatrixItem[]>(() =>
+    initialMatrixLoad.value ? sanitizeMatrixItems(initialMatrixLoad.value) : DEFAULT_MATRIX_ITEMS
+  );
+  const skipFirstMatrixWrite = useRef(initialMatrixLoad.corrupt);
 
   useEffect(() => {
+    if (skipFirstMatrixWrite.current) {
+      skipFirstMatrixWrite.current = false;
+      return;
+    }
     writeJsonStorage(MATRIX_STORAGE_KEY, matrixItems);
   }, [matrixItems]);
 
@@ -248,18 +250,28 @@ export const RealLifeToolkitModal: React.FC<{
   }, [resetRunning, open, showToast]);
 
   // 4. 5-Min Decision Matrix (persisted safely in localStorage)
-  const [initialDecision] = useState(() =>
-    sanitizeDecisionDraft(readJsonStorage(DECISION_STORAGE_KEY))
-  );
+  const [initialDecisionLoad] = useState(() => readGuardedLocalStorageJson(DECISION_STORAGE_KEY));
+  const [initialDecision] = useState(() => sanitizeDecisionDraft(initialDecisionLoad.value));
   const [decTitle, setDecTitle] = useState(initialDecision.decTitle || DEFAULT_DECISION_DRAFT.decTitle);
   const [optA, setOptA] = useState(initialDecision.optA);
   const [optB, setOptB] = useState(initialDecision.optB);
   const [scoresA, setScoresA] = useState<Record<string, number>>(initialDecision.scoresA);
   const [scoresB, setScoresB] = useState<Record<string, number>>(initialDecision.scoresB);
+  const skipFirstDecisionWrite = useRef(initialDecisionLoad.corrupt);
 
   useEffect(() => {
+    if (skipFirstDecisionWrite.current) {
+      skipFirstDecisionWrite.current = false;
+      return;
+    }
     writeJsonStorage(DECISION_STORAGE_KEY, { decTitle, optA, optB, scoresA, scoresB });
   }, [decTitle, optA, optB, scoresA, scoresB]);
+
+  useEffect(() => {
+    if (initialPbLoad.corrupt || initialMatrixLoad.corrupt || initialDecisionLoad.corrupt) {
+      showToast('Some saved toolkit data was unreadable and backed up before resetting.');
+    }
+  }, [initialPbLoad.corrupt, initialMatrixLoad.corrupt, initialDecisionLoad.corrupt, showToast]);
 
   const totalA = DECISION_CRITERIA.reduce((sum, c) => sum + (scoresA[c.id] ?? 3) * c.weight, 0);
   const totalB = DECISION_CRITERIA.reduce((sum, c) => sum + (scoresB[c.id] ?? 3) * c.weight, 0);

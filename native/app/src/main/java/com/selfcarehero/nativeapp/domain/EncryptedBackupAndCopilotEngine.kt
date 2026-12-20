@@ -127,6 +127,18 @@ object EncryptedBackupCodec {
         } catch (err: Exception) {
             throw IllegalArgumentException("Decryption failed. Incorrect passphrase or corrupted backup data.", err)
         }
+        if (payload.checksum.isNotBlank()) {
+            val expectedChecksum = MessageDigest.getInstance("SHA-256")
+                .digest(plaintextBytes)
+                .joinToString("") { "%02x".format(Locale.ROOT, it) }
+                .take(16)
+                .toByteArray(StandardCharsets.US_ASCII)
+            val providedChecksum = payload.checksum.trim().lowercase(Locale.ROOT)
+                .toByteArray(StandardCharsets.US_ASCII)
+            require(MessageDigest.isEqual(expectedChecksum, providedChecksum)) {
+                "Backup checksum mismatch — payload metadata may be tampered or corrupted."
+            }
+        }
         val plaintext = String(plaintextBytes, StandardCharsets.UTF_8)
         return BackupEngine.migrateToLatest(SanctuaryJson.decodeFromString(AppState.serializer(), plaintext))
     }

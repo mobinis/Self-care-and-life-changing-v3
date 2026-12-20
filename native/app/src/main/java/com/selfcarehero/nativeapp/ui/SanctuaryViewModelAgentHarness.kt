@@ -43,18 +43,35 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 
 internal fun SanctuaryViewModel.updateAgentVault(transform: (AiAgentVaultStore) -> AiAgentVaultStore) {
-    val updated = transform(_agentVault.value)
-    _agentVault.value = updated
-    val seq = agentVaultWriteSeq.incrementAndGet()
-    val serialized = runCatching {
-        CloudAiHubEngine.hubJson.encodeToString(AiAgentVaultStore.serializer(), updated)
-    }.getOrNull() ?: return
+    val seq: Long
+    val serialized: String?
+    synchronized(agentVaultUpdateLock) {
+        val updated = transform(_agentVault.value)
+        _agentVault.value = updated
+        if ("cairn_ai_agent_vault_json" in companionStoreDecryptBlockedKeys) {
+            _agentErrorBanner.value = "Encrypted AI agent vault is unreadable and protected — change not persisted."
+            showToast("AI agent vault is protected from overwrite")
+            return
+        }
+        seq = agentVaultWriteSeq.incrementAndGet()
+        serialized = runCatching {
+            CloudAiHubEngine.hubJson.encodeToString(AiAgentVaultStore.serializer(), updated)
+        }.getOrNull()
+    }
+    if (serialized == null) {
+        _agentErrorBanner.value = "Could not serialize AI agent vault settings."
+        return
+    }
 
     viewModelScope.launch(pluginIoDispatcher) {
         companionStoreMutex.withLock {
+            if ("cairn_ai_agent_vault_json" in companionStoreDecryptBlockedKeys) return@withLock
             if (agentVaultWriteSeq.get() != seq) return@withLock
             runCatching {
                 repository.saveEncryptedCompanionStore("cairn_ai_agent_vault_json", serialized)
+            }.onFailure {
+                _agentErrorBanner.value = "Failed to save encrypted AI agent vault."
+                showToast("Failed to save AI agent vault")
             }
         }
     }
@@ -583,9 +600,16 @@ fun SanctuaryViewModel.handleOpenRouterOAuthCallback(code: String) {
                 companionStoreMutex.withLock {
                     verifier = _agentVault.value.pendingOAuthVerifier.orEmpty().trim()
                     if (verifier.length < 16) {
-                        val encAgentVault = runCatching {
-                            repository.loadEncryptedCompanionStore("cairn_ai_agent_vault_json")
-                        }.getOrNull()
+                        val agentLoad = runCatching {
+                            repository.loadEncryptedCompanionStoreChecked("cairn_ai_agent_vault_json")
+                        }.getOrElse { com.selfcarehero.nativeapp.data.CompanionStoreLoadResult.DecryptFailed(it) }
+                        if (agentLoad is com.selfcarehero.nativeapp.data.CompanionStoreLoadResult.DecryptFailed) {
+                            companionStoreDecryptBlockedKeys.add("cairn_ai_agent_vault_json")
+                            _agentErrorBanner.value = "Encrypted AI agent vault could not be decrypted and is protected from overwrite."
+                            showToast("AI agent vault could not be decrypted")
+                            return@launch
+                        }
+                        val encAgentVault = (agentLoad as? com.selfcarehero.nativeapp.data.CompanionStoreLoadResult.Loaded)?.json
                         if (!encAgentVault.isNullOrBlank()) {
                             runCatching {
                                 CloudAiHubEngine.hubJson.decodeFromString(AiAgentVaultStore.serializer(), encAgentVault)

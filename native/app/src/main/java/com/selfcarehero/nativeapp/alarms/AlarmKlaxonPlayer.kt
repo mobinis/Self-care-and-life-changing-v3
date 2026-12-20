@@ -23,7 +23,6 @@ import com.selfcarehero.nativeapp.domain.AlarmRingingPolicy
 import com.selfcarehero.nativeapp.domain.BuiltInSoundPreset
 import java.io.File
 import java.util.Locale
-import java.util.UUID
 import kotlin.math.min
 
 /**
@@ -361,6 +360,8 @@ object AlarmKlaxonPlayer {
                     handler?.sendEmptyMessageDelayed(MSG_RAMP_VOLUME, VOLUME_STEP_INTERVAL_MS)
                 }
             }.onFailure {
+                runCatching { player.release() }
+                if (mediaPlayer === player) mediaPlayer = null
                 startEmergencyToneFallback()
             }
         } else {
@@ -477,14 +478,18 @@ object AlarmKlaxonPlayer {
                 val wavFile = File(presetDir, "${preset.key}_v1.wav")
                 if (!wavFile.exists() || wavFile.length() < 44L) {
                     val bytes = AlarmPresetWavSynthesizer.synthesizeWav(preset)
-                    val tmp = File(presetDir, "${preset.key}_v1.${UUID.randomUUID()}.tmp")
+                    val atomicWav = androidx.core.util.AtomicFile(wavFile)
+                    var out: java.io.FileOutputStream? = null
                     try {
-                        tmp.writeBytes(bytes)
-                        if (!tmp.renameTo(wavFile)) {
-                            wavFile.writeBytes(bytes)
-                        }
-                    } finally {
-                        runCatching { tmp.delete() }
+                        out = atomicWav.startWrite()
+                        out.write(bytes)
+                        out.flush()
+                        runCatching { out.fd.sync() }
+                        atomicWav.finishWrite(out)
+                        out = null
+                    } catch (err: Exception) {
+                        out?.let { runCatching { atomicWav.failWrite(it) } }
+                        throw err
                     }
                 }
                 if (wavFile.exists() && wavFile.canRead()) Uri.fromFile(wavFile) else null

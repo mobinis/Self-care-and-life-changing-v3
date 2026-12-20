@@ -18,9 +18,12 @@ import com.selfcarehero.nativeapp.alarms.DeviceSelfTestRunner
 import com.selfcarehero.nativeapp.alarms.NativeAlarmScheduler
 import com.selfcarehero.nativeapp.data.AlarmEventEntity
 import com.selfcarehero.nativeapp.data.AlarmReminderEntity
+import com.selfcarehero.nativeapp.data.CompanionStoreLoadResult
 import com.selfcarehero.nativeapp.data.FrictionLogEntity
+import com.selfcarehero.nativeapp.data.GuardedReplaceResult
 import com.selfcarehero.nativeapp.data.SanctuaryRepository
 import com.selfcarehero.nativeapp.data.UserPreferencesSnapshot
+import com.selfcarehero.nativeapp.data.VaultSafeguardStatus
 import com.selfcarehero.nativeapp.domain.AdaptiveReminderChannels
 import com.selfcarehero.nativeapp.domain.AdaptiveReminderEngine
 import com.selfcarehero.nativeapp.domain.AdaptiveReminderItem
@@ -239,6 +242,9 @@ class SanctuaryViewModel(
     private val cloudSessionWriteSeq = AtomicLong(0L)
     private val manualSessionWriteSeq = AtomicLong(0L)
     private val toastSeq = AtomicLong(0L)
+    internal val agentVaultUpdateLock = Any()
+    internal val companionStoreDecryptBlockedKeys: MutableSet<String> =
+        java.util.Collections.synchronizedSet(mutableSetOf<String>())
 
     internal val _journalCompanionStore = MutableStateFlow(
         JournalHubEngine.deserializeStoreSnapshot(companionPrefs.getString("journal_hub_json", null))
@@ -848,7 +854,9 @@ class SanctuaryViewModel(
                     syncMonotonicAnchor(null)
                 }
                 if (changed) {
-                    repository.persistFullState(updated)
+                    repository.withStateLock {
+                        repository.persistFullState(updated)
+                    }
                 }
                 hydrateAndMigrateEncryptedCompanionStores(updated)
                 withContext(pluginIoDispatcher) {
@@ -1132,10 +1140,12 @@ class SanctuaryViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             runCatching {
                 stateMutationMutex.withLock {
-                    val curr = repository.getCurrentAppStateSync()
-                    val nextDark = !(prefs.value.isDarkMode ?: curr.isDarkMode)
-                    repository.settingsStore.setDarkMode(nextDark)
-                    repository.persistFullState(curr.copy(isDarkMode = nextDark))
+                    repository.withStateLock {
+                        val curr = repository.getCurrentAppStateSync()
+                        val nextDark = !(prefs.value.isDarkMode ?: curr.isDarkMode)
+                        repository.settingsStore.setDarkMode(nextDark)
+                        repository.persistFullState(curr.copy(isDarkMode = nextDark))
+                    }
                 }
             }.onFailure { err ->
                 showToast("Could not update theme: ${err.message ?: "try again"}")
@@ -1861,16 +1871,23 @@ class SanctuaryViewModel(
 
     internal fun persistJournalStore(nextStore: JournalCompanionStoreSnapshot) {
         _journalCompanionStore.value = nextStore
+        if (CompanionStorageContract.KEY_JOURNAL_HUB in companionStoreDecryptBlockedKeys) {
+            showToast("Journal companion store is unreadable and protected — edit not persisted")
+            return
+        }
         val seq = journalWriteSeq.incrementAndGet()
         val serialized = JournalHubEngine.serializeStoreSnapshot(nextStore)
         viewModelScope.launch(Dispatchers.IO) {
             companionStoreMutex.withLock {
+                if (CompanionStorageContract.KEY_JOURNAL_HUB in companionStoreDecryptBlockedKeys) return@withLock
                 if (journalWriteSeq.get() != seq) return@withLock
                 runCatching {
                     repository.saveEncryptedCompanionStore(CompanionStorageContract.KEY_JOURNAL_HUB, serialized)
                     if (companionPrefs.contains(CompanionStorageContract.KEY_JOURNAL_HUB)) {
                         companionPrefs.edit().remove(CompanionStorageContract.KEY_JOURNAL_HUB).apply()
                     }
+                }.onFailure {
+                    showToast("Failed to save journal companion data")
                 }
             }
         }
@@ -1878,16 +1895,23 @@ class SanctuaryViewModel(
 
     internal fun persistVideoProgressMap(nextMap: Map<String, VideoPlaybackProgress>) {
         _videoProgressMap.value = nextMap
+        if (CompanionStorageContract.KEY_VIDEO_PROGRESS in companionStoreDecryptBlockedKeys) {
+            showToast("Video progress store is unreadable and protected — change not persisted")
+            return
+        }
         val seq = videoWriteSeq.incrementAndGet()
         val serialized = LibraryResourceEngine.serializeVideoProgressStore(VideoProgressStoreSnapshot(items = nextMap))
         viewModelScope.launch(Dispatchers.IO) {
             companionStoreMutex.withLock {
+                if (CompanionStorageContract.KEY_VIDEO_PROGRESS in companionStoreDecryptBlockedKeys) return@withLock
                 if (videoWriteSeq.get() != seq) return@withLock
                 runCatching {
                     repository.saveEncryptedCompanionStore(CompanionStorageContract.KEY_VIDEO_PROGRESS, serialized)
                     if (companionPrefs.contains(CompanionStorageContract.KEY_VIDEO_PROGRESS)) {
                         companionPrefs.edit().remove(CompanionStorageContract.KEY_VIDEO_PROGRESS).apply()
                     }
+                }.onFailure {
+                    showToast("Failed to save video progress")
                 }
             }
         }
@@ -1895,18 +1919,25 @@ class SanctuaryViewModel(
 
     internal fun applyRestoredCloudSession(nextSession: CloudAiHubSessionState) {
         _cloudAiSession.value = nextSession
+        if (CompanionStorageContract.KEY_CLOUD_AI_HUB in companionStoreDecryptBlockedKeys) {
+            showToast("AI session store is unreadable and protected — change not persisted")
+            return
+        }
         val seq = cloudSessionWriteSeq.incrementAndGet()
         val serialized = runCatching {
             CloudAiHubEngine.hubJson.encodeToString(CloudAiHubSessionState.serializer(), nextSession)
         }.getOrNull() ?: return
         viewModelScope.launch(Dispatchers.IO) {
             companionStoreMutex.withLock {
+                if (CompanionStorageContract.KEY_CLOUD_AI_HUB in companionStoreDecryptBlockedKeys) return@withLock
                 if (cloudSessionWriteSeq.get() != seq) return@withLock
                 runCatching {
                     repository.saveEncryptedCompanionStore(CompanionStorageContract.KEY_CLOUD_AI_HUB, serialized)
                     if (companionPrefs.contains(CompanionStorageContract.KEY_CLOUD_AI_HUB)) {
                         companionPrefs.edit().remove(CompanionStorageContract.KEY_CLOUD_AI_HUB).apply()
                     }
+                }.onFailure {
+                    showToast("Failed to save AI session data")
                 }
             }
         }
@@ -1914,15 +1945,22 @@ class SanctuaryViewModel(
 
     internal fun persistManualAiSession(nextSession: ManualAiHandoffSessionState) {
         _manualAiSession.value = nextSession
+        if ("manual_ai_handoff_json" in companionStoreDecryptBlockedKeys) {
+            showToast("Manual AI handoff store is unreadable and protected — change not persisted")
+            return
+        }
         val seq = manualSessionWriteSeq.incrementAndGet()
         val serialized = runCatching {
             ManualAiHandoffEngine.json.encodeToString(ManualAiHandoffSessionState.serializer(), nextSession)
         }.getOrNull() ?: return
         viewModelScope.launch(Dispatchers.IO) {
             companionStoreMutex.withLock {
+                if ("manual_ai_handoff_json" in companionStoreDecryptBlockedKeys) return@withLock
                 if (manualSessionWriteSeq.get() != seq) return@withLock
                 runCatching {
                     repository.saveEncryptedCompanionStore("manual_ai_handoff_json", serialized)
+                }.onFailure {
+                    showToast("Failed to save manual AI handoff session")
                 }
             }
         }
@@ -1948,10 +1986,14 @@ class SanctuaryViewModel(
         val extracted = CompanionStateBackupBridge.extractCompanionStores(state)
         companionStoreMutex.withLock {
             // 1. Journal companion store (drafts, metadata, pre-rewrite originals)
-            val encJournal = runCatching {
-                repository.loadEncryptedCompanionStore(CompanionStorageContract.KEY_JOURNAL_HUB)
-            }.getOrNull()
-            if (journalWriteSeq.get() == 0L) {
+            val journalLoad = runCatching {
+                repository.loadEncryptedCompanionStoreChecked(CompanionStorageContract.KEY_JOURNAL_HUB)
+            }.getOrElse { CompanionStoreLoadResult.DecryptFailed(it) }
+            if (journalLoad is CompanionStoreLoadResult.DecryptFailed) {
+                companionStoreDecryptBlockedKeys.add(CompanionStorageContract.KEY_JOURNAL_HUB)
+            } else if (journalWriteSeq.get() == 0L) {
+                companionStoreDecryptBlockedKeys.remove(CompanionStorageContract.KEY_JOURNAL_HUB)
+                val encJournal = (journalLoad as? CompanionStoreLoadResult.Loaded)?.json
                 if (!encJournal.isNullOrBlank()) {
                     _journalCompanionStore.value = JournalHubEngine.deserializeStoreSnapshot(encJournal)
                     if (companionPrefs.contains(CompanionStorageContract.KEY_JOURNAL_HUB)) {
@@ -1978,10 +2020,14 @@ class SanctuaryViewModel(
             }
 
             // 2. Video progress store
-            val encVideo = runCatching {
-                repository.loadEncryptedCompanionStore(CompanionStorageContract.KEY_VIDEO_PROGRESS)
-            }.getOrNull()
-            if (videoWriteSeq.get() == 0L) {
+            val videoLoad = runCatching {
+                repository.loadEncryptedCompanionStoreChecked(CompanionStorageContract.KEY_VIDEO_PROGRESS)
+            }.getOrElse { CompanionStoreLoadResult.DecryptFailed(it) }
+            if (videoLoad is CompanionStoreLoadResult.DecryptFailed) {
+                companionStoreDecryptBlockedKeys.add(CompanionStorageContract.KEY_VIDEO_PROGRESS)
+            } else if (videoWriteSeq.get() == 0L) {
+                companionStoreDecryptBlockedKeys.remove(CompanionStorageContract.KEY_VIDEO_PROGRESS)
+                val encVideo = (videoLoad as? CompanionStoreLoadResult.Loaded)?.json
                 if (!encVideo.isNullOrBlank()) {
                     _videoProgressMap.value = LibraryResourceEngine.deserializeVideoProgressStore(encVideo).items
                     if (companionPrefs.contains(CompanionStorageContract.KEY_VIDEO_PROGRESS)) {
@@ -2010,10 +2056,14 @@ class SanctuaryViewModel(
             }
 
             // 3. Cloud AI Hub session store (gateway config & transcripts)
-            val encCloud = runCatching {
-                repository.loadEncryptedCompanionStore(CompanionStorageContract.KEY_CLOUD_AI_HUB)
-            }.getOrNull()
-            if (cloudSessionWriteSeq.get() == 0L) {
+            val cloudLoad = runCatching {
+                repository.loadEncryptedCompanionStoreChecked(CompanionStorageContract.KEY_CLOUD_AI_HUB)
+            }.getOrElse { CompanionStoreLoadResult.DecryptFailed(it) }
+            if (cloudLoad is CompanionStoreLoadResult.DecryptFailed) {
+                companionStoreDecryptBlockedKeys.add(CompanionStorageContract.KEY_CLOUD_AI_HUB)
+            } else if (cloudSessionWriteSeq.get() == 0L) {
+                companionStoreDecryptBlockedKeys.remove(CompanionStorageContract.KEY_CLOUD_AI_HUB)
+                val encCloud = (cloudLoad as? CompanionStoreLoadResult.Loaded)?.json
                 if (!encCloud.isNullOrBlank()) {
                     runCatching {
                         CloudAiHubEngine.hubJson.decodeFromString(CloudAiHubSessionState.serializer(), encCloud)
@@ -2048,48 +2098,64 @@ class SanctuaryViewModel(
 
             // 4. Manual AI Handoff session (zero-API co-pilot + lossless legacy Cloud AI migration)
             if (manualSessionWriteSeq.get() == 0L) {
-                val encManualAi = runCatching {
-                    repository.loadEncryptedCompanionStore("manual_ai_handoff_json")
-                }.getOrNull()
-                val loadedManual = if (!encManualAi.isNullOrBlank()) {
-                    runCatching {
-                        ManualAiHandoffEngine.json.decodeFromString(ManualAiHandoffSessionState.serializer(), encManualAi)
-                    }.getOrDefault(ManualAiHandoffSessionState())
+                val manualLoad = runCatching {
+                    repository.loadEncryptedCompanionStoreChecked("manual_ai_handoff_json")
+                }.getOrElse { CompanionStoreLoadResult.DecryptFailed(it) }
+                if (manualLoad is CompanionStoreLoadResult.DecryptFailed) {
+                    companionStoreDecryptBlockedKeys.add("manual_ai_handoff_json")
                 } else {
-                    ManualAiHandoffSessionState()
-                }
-                val legacyCloudState = _cloudAiSession.value
-                val migratedManual = if (!loadedManual.legacyMigrated && (legacyCloudState.messages.isNotEmpty() || legacyCloudState.contextPolicy.customRedactions.isNotEmpty())) {
-                    val migrated = ManualAiHandoffEngine.migrateFromLegacyCloudSession(legacyCloudState, loadedManual)
-                    runCatching {
-                        repository.saveEncryptedCompanionStore(
-                            "manual_ai_handoff_json",
-                            ManualAiHandoffEngine.json.encodeToString(ManualAiHandoffSessionState.serializer(), migrated)
-                        )
+                    companionStoreDecryptBlockedKeys.remove("manual_ai_handoff_json")
+                    val encManualAi = (manualLoad as? CompanionStoreLoadResult.Loaded)?.json
+                    val loadedManual = if (!encManualAi.isNullOrBlank()) {
+                        runCatching {
+                            ManualAiHandoffEngine.json.decodeFromString(ManualAiHandoffSessionState.serializer(), encManualAi)
+                        }.getOrDefault(ManualAiHandoffSessionState())
+                    } else {
+                        ManualAiHandoffSessionState()
                     }
-                    migrated
-                } else {
-                    loadedManual
-                }
-                if (manualSessionWriteSeq.get() == 0L) {
-                    _manualAiSession.value = migratedManual
+                    val legacyCloudState = _cloudAiSession.value
+                    val migratedManual = if (!loadedManual.legacyMigrated && (legacyCloudState.messages.isNotEmpty() || legacyCloudState.contextPolicy.customRedactions.isNotEmpty())) {
+                        val migrated = ManualAiHandoffEngine.migrateFromLegacyCloudSession(legacyCloudState, loadedManual)
+                        runCatching {
+                            repository.saveEncryptedCompanionStore(
+                                "manual_ai_handoff_json",
+                                ManualAiHandoffEngine.json.encodeToString(ManualAiHandoffSessionState.serializer(), migrated)
+                            )
+                        }
+                        migrated
+                    } else {
+                        loadedManual
+                    }
+                    if (manualSessionWriteSeq.get() == 0L) {
+                        _manualAiSession.value = migratedManual
+                    }
                 }
             }
 
             // 5. Integrated AI Agent Vault (encrypted API keys, flight mode, context scope, thread & undo records)
             if (agentVaultWriteSeq.get() == 0L) {
-                val encAgentVault = runCatching {
-                    repository.loadEncryptedCompanionStore("cairn_ai_agent_vault_json")
-                }.getOrNull()
-                if (!encAgentVault.isNullOrBlank()) {
-                    runCatching {
-                        CloudAiHubEngine.hubJson.decodeFromString(AiAgentVaultStore.serializer(), encAgentVault)
-                    }.onSuccess { loadedVault ->
-                        if (agentVaultWriteSeq.get() == 0L) {
-                            _agentVault.value = loadedVault
+                val agentLoad = runCatching {
+                    repository.loadEncryptedCompanionStoreChecked("cairn_ai_agent_vault_json")
+                }.getOrElse { CompanionStoreLoadResult.DecryptFailed(it) }
+                if (agentLoad is CompanionStoreLoadResult.DecryptFailed) {
+                    companionStoreDecryptBlockedKeys.add("cairn_ai_agent_vault_json")
+                    _agentErrorBanner.value = "Encrypted AI agent vault could not be decrypted and is protected from overwrite."
+                } else {
+                    companionStoreDecryptBlockedKeys.remove("cairn_ai_agent_vault_json")
+                    val encAgentVault = (agentLoad as? CompanionStoreLoadResult.Loaded)?.json
+                    if (!encAgentVault.isNullOrBlank()) {
+                        runCatching {
+                            CloudAiHubEngine.hubJson.decodeFromString(AiAgentVaultStore.serializer(), encAgentVault)
+                        }.onSuccess { loadedVault ->
+                            if (agentVaultWriteSeq.get() == 0L) {
+                                _agentVault.value = loadedVault
+                            }
                         }
                     }
                 }
+            }
+            if (companionStoreDecryptBlockedKeys.isNotEmpty()) {
+                showToast("Some encrypted companion data could not be decrypted and is protected from overwrite")
             }
         }
     }
@@ -3349,8 +3415,20 @@ class SanctuaryViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             stateMutationMutex.withLock {
                 val fresh = SeedDataFactory.createInitialState()
+                val persistResult = runCatching {
+                    repository.withStateLock {
+                        repository.persistFullState(fresh)
+                    }
+                }
+                if (persistResult.isFailure) {
+                    val reason = persistResult.exceptionOrNull()?.message ?: "storage error"
+                    showToast("Factory reset aborted — could not write starter state ($reason)")
+                    return@withLock
+                }
+                _stateLoadError.value = null
                 scheduler.clearAllPendingSnoozes()
                 companionStoreMutex.withLock {
+                    companionStoreDecryptBlockedKeys.clear()
                     _journalCompanionStore.value = JournalCompanionStoreSnapshot()
                     _videoProgressMap.value = emptyMap()
                     _cloudAiSession.value = CloudAiHubSessionState()
@@ -3393,7 +3471,6 @@ class SanctuaryViewModel(
                 _preImportRestorePointMs.value = null
                 runCatching { com.selfcarehero.nativeapp.domain.LocalCrashReporter.clearCrashLog(getApplication<Application>()) }
                 _crashReport.value = null
-                repository.persistFullState(fresh)
                 scheduler.scheduleAllFromRoom()
                 refreshAlarmHealthInternal()
                 sendWidgetUpdateBroadcast()
@@ -3416,11 +3493,13 @@ class SanctuaryViewModel(
 
     fun exportSafBackupToUri(uri: Uri) {
         viewModelScope.launch(Dispatchers.IO) {
-            val json = buildUnifiedExportJson()
-            safManager.writeUtf8ToUri(uri, json).onSuccess { bytes ->
+            runCatching {
+                val json = buildUnifiedExportJson()
+                safManager.writeUtf8ToUri(uri, json).getOrThrow()
+            }.onSuccess { bytes ->
                 showToast("📥 Backup saved ($bytes bytes). Keep the file somewhere safe.")
             }.onFailure { err ->
-                showToast("Export failed: ${err.message}")
+                showToast("Export failed: ${err.message ?: "unable to read vault"}")
             }
         }
     }
@@ -3454,25 +3533,71 @@ class SanctuaryViewModel(
         }
     }
 
+    private suspend fun replaceStateWithSafeguard(
+        nextState: AppState,
+        importSource: String
+    ): Result<GuardedReplaceResult> {
+        return repository.replaceVaultWithSafeguard(
+            nextState = nextState,
+            importSource = importSource,
+            saveHealthySnapshot = { healthyState ->
+                val snapshotJson = buildUnifiedExportJson(base = healthyState)
+                safManager.savePreImportRestorePoint(snapshotJson)
+            },
+            preserveUnreadableVault = { existingVault ->
+                safManager.preserveRawUnreadableVault(
+                    rawVaultPayload = existingVault.fullStateJson,
+                    schemaVersion = existingVault.schemaVersion,
+                    vaultUpdatedAtMs = existingVault.updatedAtEpochMs
+                ).map { receipt ->
+                    VaultSafeguardStatus.RawVaultPreserved(
+                        fileName = receipt.fileName,
+                        filePath = receipt.filePath,
+                        timestampMs = receipt.preservedAtMs,
+                        byteCount = receipt.byteCount,
+                        sha256Hex = receipt.sha256Hex
+                    )
+                }
+            }
+        )
+    }
+
+    private fun formatSafeguardSuffix(safeguard: VaultSafeguardStatus): String {
+        return when (safeguard) {
+            is VaultSafeguardStatus.ExportSnapshotSaved ->
+                "Pre-import restore point saved."
+            is VaultSafeguardStatus.RawVaultPreserved ->
+                "Original unreadable encrypted vault preserved as ${safeguard.fileName} (${safeguard.byteCount} bytes)."
+            is VaultSafeguardStatus.NoPriorVault ->
+                "No prior vault existed to back up."
+        }
+    }
+
     fun commitPendingImport() {
         val preview = _pendingImportPreview.value ?: return
+        val incoming = preview.parsedState
+        if (!preview.valid || incoming == null) {
+            showToast("Import blocked: ${preview.error ?: "invalid backup payload"}")
+            return
+        }
         viewModelScope.launch(Dispatchers.IO) {
             stateMutationMutex.withLock {
-                val snapshotJson = runCatching { buildUnifiedExportJson() }.getOrNull()
-                if (snapshotJson != null) {
-                    safManager.savePreImportRestorePoint(snapshotJson).onSuccess { ts ->
-                        _preImportRestorePointMs.value = ts
+                replaceStateWithSafeguard(
+                    nextState = incoming,
+                    importSource = preview.sourceFormat
+                ).onSuccess { result ->
+                    if (result.safeguard is VaultSafeguardStatus.ExportSnapshotSaved) {
+                        _preImportRestorePointMs.value = result.safeguard.timestampMs
                     }
-                }
-                repository.commitValidatedImport(preview).onSuccess { imported ->
-                    applyRestoredCompanionStores(imported)
+                    _stateLoadError.value = null
+                    applyRestoredCompanionStores(result.restoredState)
                     scheduler.scheduleAllFromRoom()
                     refreshAlarmHealth()
                     _pendingImportPreview.value = null
-                    showToast("✅ Restored cleanly! (Pre-import restore point saved)")
+                    showToast("✅ Restored cleanly. ${formatSafeguardSuffix(result.safeguard)}")
                     sendWidgetUpdateBroadcast()
                 }.onFailure { err ->
-                    showToast("Import error: ${err.message}")
+                    showToast("Import blocked: ${err.message ?: "could not safeguard existing vault"}")
                 }
             }
         }
@@ -3481,16 +3606,30 @@ class SanctuaryViewModel(
     fun restoreLastPreImportSnapshot() {
         viewModelScope.launch(Dispatchers.IO) {
             safManager.readPreImportRestorePoint().onSuccess { rawJson ->
-                val validation = repository.previewImportJson(rawJson)
-                if (!validation.valid || validation.parsedState == null) {
-                    showToast("Restore point unreadable: ${validation.error}")
-                } else {
-                    repository.persistFullState(validation.parsedState, importSource = "pre_import_restore_point")
-                    applyRestoredCompanionStores(validation.parsedState)
-                    scheduler.scheduleAllFromRoom()
-                    refreshAlarmHealth()
-                    showToast("⏪ Restored snapshot from before last import")
-                    sendWidgetUpdateBroadcast()
+                stateMutationMutex.withLock {
+                    val readableCurrent = runCatching { repository.getCurrentAppStateSync() }.getOrNull()
+                    val validation = BackupEngine.validateAndPrepareImport(rawJson, readableCurrent)
+                    val incoming = validation.parsedState
+                    if (!validation.valid || incoming == null) {
+                        showToast("Restore point unreadable: ${validation.error}")
+                        return@withLock
+                    }
+                    replaceStateWithSafeguard(
+                        nextState = incoming,
+                        importSource = "pre_import_restore_point"
+                    ).onSuccess { result ->
+                        if (result.safeguard is VaultSafeguardStatus.ExportSnapshotSaved) {
+                            _preImportRestorePointMs.value = result.safeguard.timestampMs
+                        }
+                        _stateLoadError.value = null
+                        applyRestoredCompanionStores(result.restoredState)
+                        scheduler.scheduleAllFromRoom()
+                        refreshAlarmHealth()
+                        showToast("⏪ Restored snapshot from before last import. ${formatSafeguardSuffix(result.safeguard)}")
+                        sendWidgetUpdateBroadcast()
+                    }.onFailure { err ->
+                        showToast("Restore blocked: ${err.message ?: "could not safeguard existing vault"}")
+                    }
                 }
             }.onFailure { err ->
                 showToast(err.message ?: "No pre-import restore point available")
@@ -3503,9 +3642,10 @@ class SanctuaryViewModel(
     }
 
     fun generateEncryptedSyncToken(passphrase: String) {
-        viewModelScope.launch(Dispatchers.Default) {
+        viewModelScope.launch(Dispatchers.IO) {
             runCatching {
-                val unified = buildUnifiedExportState(appState.value)
+                val current = repository.getCurrentAppStateSync()
+                val unified = buildUnifiedExportState(current)
                 val payload = EncryptedBackupCodec.encryptAppState(unified, passphrase, label = "Encrypted Backup")
                 EncryptedBackupCodec.exportSyncToken(payload)
             }.onSuccess { token ->
@@ -3519,24 +3659,30 @@ class SanctuaryViewModel(
 
     fun restoreFromEncryptedSyncToken(token: String, passphrase: String) {
         viewModelScope.launch(Dispatchers.IO) {
-            runCatching {
+            val restored = runCatching {
                 val payload = EncryptedBackupCodec.importSyncToken(token)
                 EncryptedBackupCodec.decryptAppState(payload, passphrase)
-            }.onSuccess { restored ->
-                val snapshotJson = runCatching { buildUnifiedExportJson() }.getOrNull()
-                if (snapshotJson != null) {
-                    safManager.savePreImportRestorePoint(snapshotJson).onSuccess { ts ->
-                        _preImportRestorePointMs.value = ts
-                    }
-                }
-                repository.persistFullState(restored, importSource = "encrypted_sync_token")
-                applyRestoredCompanionStores(restored)
-                scheduler.scheduleAllFromRoom()
-                refreshAlarmHealth()
-                showToast("🔓 Decrypted & restored! (Restore point saved)")
-                sendWidgetUpdateBroadcast()
-            }.onFailure { err ->
+            }.getOrElse { err ->
                 showToast("Decrypt failed: ${err.message}")
+                return@launch
+            }
+            stateMutationMutex.withLock {
+                replaceStateWithSafeguard(
+                    nextState = restored,
+                    importSource = "encrypted_sync_token"
+                ).onSuccess { result ->
+                    if (result.safeguard is VaultSafeguardStatus.ExportSnapshotSaved) {
+                        _preImportRestorePointMs.value = result.safeguard.timestampMs
+                    }
+                    _stateLoadError.value = null
+                    applyRestoredCompanionStores(result.restoredState)
+                    scheduler.scheduleAllFromRoom()
+                    refreshAlarmHealth()
+                    showToast("🔓 Decrypted & restored. ${formatSafeguardSuffix(result.safeguard)}")
+                    sendWidgetUpdateBroadcast()
+                }.onFailure { err ->
+                    showToast("Restore blocked: ${err.message ?: "could not safeguard existing vault"}")
+                }
             }
         }
     }
@@ -3546,42 +3692,49 @@ class SanctuaryViewModel(
     }
 
     fun previewPastedBackupJson(rawJson: String) {
-        val validation = BackupEngine.validateAndPrepareImport(rawJson, appState.value)
+        val diffBase = if (_stateLoadError.value.isNullOrBlank() && !_isStateLoading.value) {
+            appState.value
+        } else {
+            null
+        }
+        val validation = BackupEngine.validateAndPrepareImport(rawJson, diffBase)
         _pendingImportPreview.value = validation
         showToast(if (validation.valid) "Parsed ${validation.sourceFormat}" else "Rejected: ${validation.error}")
     }
 
     fun exportMarkdownSummaryToUri(uri: Uri) {
         viewModelScope.launch(Dispatchers.IO) {
-            val s = appState.value
-            val inv = BackupEngine.getAppStateInventory(s)
-            val md = buildString {
-                appendLine("# Cairn System Report (${DateTimeUtils.todayStr()})")
-                appendLine()
-                appendLine("- **Level**: ${inv.level} (${inv.xp} XP · ${inv.coins} coins)")
-                appendLine("- **Habits & Skills**: ${inv.habitsCount}")
-                appendLine("- **Connected Goals / Tasks**: ${inv.goalsCount} / ${inv.tasksCount}")
-                appendLine("- **Life Systems**: ${inv.systemsCount}")
-                appendLine("- **Time Blocks**: ${inv.timeBlocksCount}")
-                appendLine("- **Workout Sessions**: ${inv.workoutsCount}")
-                appendLine("- **Reading Sessions**: ${inv.readingSessionsCount}")
-                appendLine("- **Journal Entries**: ${inv.journalEntriesCount}")
-                appendLine("- **Period Reviews**: ${inv.reviewsCount}")
-                appendLine()
-                appendLine("## Active Life Systems")
-                s.systems.orEmpty().forEach { sys ->
-                    appendLine("- ${sys.icon} **${sys.name}** (${sys.status}) — Min: ${sys.minimum.title}")
+            runCatching {
+                val s = repository.getCurrentAppStateSync()
+                val inv = BackupEngine.getAppStateInventory(s)
+                val md = buildString {
+                    appendLine("# Cairn System Report (${DateTimeUtils.todayStr()})")
+                    appendLine()
+                    appendLine("- **Level**: ${inv.level} (${inv.xp} XP · ${inv.coins} coins)")
+                    appendLine("- **Habits & Skills**: ${inv.habitsCount}")
+                    appendLine("- **Connected Goals / Tasks**: ${inv.goalsCount} / ${inv.tasksCount}")
+                    appendLine("- **Life Systems**: ${inv.systemsCount}")
+                    appendLine("- **Time Blocks**: ${inv.timeBlocksCount}")
+                    appendLine("- **Workout Sessions**: ${inv.workoutsCount}")
+                    appendLine("- **Reading Sessions**: ${inv.readingSessionsCount}")
+                    appendLine("- **Journal Entries**: ${inv.journalEntriesCount}")
+                    appendLine("- **Period Reviews**: ${inv.reviewsCount}")
+                    appendLine()
+                    appendLine("## Active Life Systems")
+                    s.systems.orEmpty().forEach { sys ->
+                        appendLine("- ${sys.icon} **${sys.name}** (${sys.status}) — Min: ${sys.minimum.title}")
+                    }
+                    appendLine()
+                    appendLine("## Recent Reflections")
+                    s.jr.takeLast(5).reversed().forEach { j ->
+                        appendLine("- **${j.d}** (Mood ${j.m}/5): ${j.t.take(180)}")
+                    }
                 }
-                appendLine()
-                appendLine("## Recent Reflections")
-                s.jr.takeLast(5).reversed().forEach { j ->
-                    appendLine("- **${j.d}** (Mood ${j.m}/5): ${j.t.take(180)}")
-                }
-            }
-            safManager.writeUtf8ToUri(uri, md).onSuccess { bytes ->
+                safManager.writeUtf8ToUri(uri, md).getOrThrow()
+            }.onSuccess { bytes ->
                 showToast("📄 Markdown summary saved ($bytes bytes)")
             }.onFailure { err ->
-                showToast("Summary export failed: ${err.message}")
+                showToast("Summary export failed: ${err.message ?: "unable to read vault"}")
             }
         }
     }
@@ -3606,24 +3759,41 @@ class SanctuaryViewModel(
     }
 
     fun restoreLocalSnapshot(snapshotId: String) {
-        val snap = appState.value.snapshots.firstOrNull { it.id == snapshotId } ?: return
         viewModelScope.launch(Dispatchers.IO) {
-            val validation = BackupEngine.validateAndPrepareImport(snap.stateJson, appState.value)
-            if (!validation.valid || validation.parsedState == null) {
-                showToast("Snapshot unreadable: ${validation.error}")
-            } else {
-                val snapshotJson = runCatching { buildUnifiedExportJson() }.getOrNull()
-                if (snapshotJson != null) {
-                    safManager.savePreImportRestorePoint(snapshotJson).onSuccess { ts ->
-                        _preImportRestorePointMs.value = ts
+            stateMutationMutex.withLock {
+                val currentPersisted = runCatching { repository.getCurrentAppStateSync() }
+                    .getOrElse { err ->
+                        showToast(
+                            "Restore blocked: existing encrypted vault is unreadable, so local snapshots cannot be verified safely (${err.message ?: "vault locked"}). Your original vault data was left untouched."
+                        )
+                        return@withLock
                     }
+                val snap = currentPersisted.snapshots.firstOrNull { it.id == snapshotId }
+                if (snap == null) {
+                    showToast("Restore blocked: selected local snapshot was not found in the stored vault.")
+                    return@withLock
                 }
-                repository.persistFullState(validation.parsedState, importSource = "local_snapshot_${snap.id}")
-                applyRestoredCompanionStores(validation.parsedState)
-                scheduler.scheduleAllFromRoom()
-                refreshAlarmHealth()
-                showToast("⏪ Restored '${snap.label}' (Pre-import checkpoint saved)")
-                sendWidgetUpdateBroadcast()
+                val validation = BackupEngine.validateAndPrepareImport(snap.stateJson, currentPersisted)
+                val parsed = validation.parsedState
+                if (!validation.valid || parsed == null) {
+                    showToast("Snapshot unreadable: ${validation.error}")
+                    return@withLock
+                }
+                replaceStateWithSafeguard(
+                    nextState = parsed,
+                    importSource = "local_snapshot_${snap.id}"
+                ).onSuccess { result ->
+                    if (result.safeguard is VaultSafeguardStatus.ExportSnapshotSaved) {
+                        _preImportRestorePointMs.value = result.safeguard.timestampMs
+                    }
+                    applyRestoredCompanionStores(result.restoredState)
+                    scheduler.scheduleAllFromRoom()
+                    refreshAlarmHealth()
+                    showToast("⏪ Restored '${snap.label}'. ${formatSafeguardSuffix(result.safeguard)}")
+                    sendWidgetUpdateBroadcast()
+                }.onFailure { err ->
+                    showToast("Restore blocked: ${err.message ?: "could not safeguard existing vault"}")
+                }
             }
         }
     }

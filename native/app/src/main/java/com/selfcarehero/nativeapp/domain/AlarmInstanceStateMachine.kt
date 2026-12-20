@@ -378,7 +378,7 @@ object AlarmInstanceStateMachine {
     ): AlarmInstanceRecord {
         if (existing != null &&
             existing.state == AlarmInstanceState.RINGING &&
-            (nowMs - existing.updatedAtMs) in 0L until DEFAULT_MISSED_GRACE_MS
+            kotlin.math.abs(nowMs - existing.updatedAtMs) < DEFAULT_MISSED_GRACE_MS
         ) {
             return existing
         }

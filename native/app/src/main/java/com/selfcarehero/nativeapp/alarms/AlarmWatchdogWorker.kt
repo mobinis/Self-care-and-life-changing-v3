@@ -32,7 +32,16 @@ class AlarmWatchdogWorker(
             Result.success()
         }.getOrElse { error ->
             if (error is CancellationException) throw error
-            Result.retry()
+            if (error is IllegalStateException &&
+                error.message?.contains("Unable to unlock local encrypted vault", ignoreCase = true) == true
+            ) {
+                runCatching {
+                    NativeAlarmScheduler(applicationContext).scheduleFromDeviceProtectedStore()
+                }
+                Result.failure()
+            } else {
+                Result.retry()
+            }
         }
     }
 

@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -13,10 +14,12 @@ import com.selfcarehero.nativeapp.domain.PinAttemptLimiter
 import com.selfcarehero.nativeapp.domain.PinLockoutState
 import com.selfcarehero.nativeapp.domain.PinSecurity
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+import java.io.IOException
 
 private val Context.sanctuaryDataStore by preferencesDataStore(name = "selfcare_hero_settings")
 
@@ -84,7 +87,15 @@ class SettingsDataStore(context: Context) {
         val SELFTEST_STATE_JSON = stringPreferencesKey("__selftest_state_json")
     }
 
-    val preferencesFlow: Flow<UserPreferencesSnapshot> = dataStore.data.map { prefs: Preferences ->
+    val preferencesFlow: Flow<UserPreferencesSnapshot> = dataStore.data
+        .catch { err ->
+            if (err is IOException) {
+                emit(emptyPreferences())
+            } else {
+                throw err
+            }
+        }
+        .map { prefs: Preferences ->
         UserPreferencesSnapshot(
             isDarkMode = if (prefs[Keys.HAS_DARK_PREF] == true) prefs[Keys.IS_DARK_MODE] else null,
             mvdModeEnabled = prefs[Keys.MVD_MODE_ENABLED] ?: false,
