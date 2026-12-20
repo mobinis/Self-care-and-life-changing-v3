@@ -1306,7 +1306,7 @@ class SanctuaryViewModel(
         }
     }
 
-    private fun pushMindMapUndo(label: String, state: AppState) {
+    internal fun pushMindMapUndo(label: String, state: AppState) {
         val snap = MindMapUndoSnapshot(
             label = label,
             nodes = state.nodes,
@@ -3747,7 +3747,8 @@ class SanctuaryViewModel(
 
     private suspend fun replaceStateWithSafeguard(
         nextState: AppState,
-        importSource: String
+        importSource: String,
+        checksumVerified: Boolean? = null
     ): Result<GuardedReplaceResult> {
         return repository.replaceVaultWithSafeguard(
             nextState = nextState,
@@ -3756,6 +3757,7 @@ class SanctuaryViewModel(
                 val snapshotJson = buildUnifiedExportJson(base = healthyState)
                 safManager.savePreImportRestorePoint(snapshotJson)
             },
+            checksumVerified = checksumVerified,
             preserveUnreadableVault = { existingVault ->
                 safManager.preserveRawUnreadableVault(
                     rawVaultPayload = existingVault.fullStateJson,
@@ -3792,11 +3794,16 @@ class SanctuaryViewModel(
             showToast("Import blocked: ${preview.error ?: "invalid backup payload"}")
             return
         }
+        if (preview.checksumVerified == false) {
+            showToast("Import blocked: backup integrity checksum mismatch.")
+            return
+        }
         viewModelScope.launch(Dispatchers.IO) {
             stateMutationMutex.withLock {
                 replaceStateWithSafeguard(
                     nextState = incoming,
-                    importSource = preview.sourceFormat
+                    importSource = preview.sourceFormat,
+                    checksumVerified = preview.checksumVerified
                 ).onSuccess { result ->
                     if (result.safeguard is VaultSafeguardStatus.ExportSnapshotSaved) {
                         _preImportRestorePointMs.value = result.safeguard.timestampMs
@@ -3826,9 +3833,14 @@ class SanctuaryViewModel(
                         showToast("Restore point unreadable: ${validation.error}")
                         return@withLock
                     }
+                    if (validation.checksumVerified == false) {
+                        showToast("Restore blocked: pre-import restore point checksum mismatch.")
+                        return@withLock
+                    }
                     replaceStateWithSafeguard(
                         nextState = incoming,
-                        importSource = "pre_import_restore_point"
+                        importSource = "pre_import_restore_point",
+                        checksumVerified = validation.checksumVerified
                     ).onSuccess { result ->
                         if (result.safeguard is VaultSafeguardStatus.ExportSnapshotSaved) {
                             _preImportRestorePointMs.value = result.safeguard.timestampMs
@@ -3991,9 +4003,15 @@ class SanctuaryViewModel(
                     showToast("Snapshot unreadable: ${validation.error}")
                     return@withLock
                 }
+                if (validation.checksumVerified == false) {
+                    showToast("Restore blocked: snapshot integrity checksum mismatch.")
+                    return@withLock
+                }
+                val restoredWithSnapshots = parsed.copy(snapshots = currentPersisted.snapshots)
                 replaceStateWithSafeguard(
-                    nextState = parsed,
-                    importSource = "local_snapshot_${snap.id}"
+                    nextState = restoredWithSnapshots,
+                    importSource = "local_snapshot_${snap.id}",
+                    checksumVerified = validation.checksumVerified
                 ).onSuccess { result ->
                     if (result.safeguard is VaultSafeguardStatus.ExportSnapshotSaved) {
                         _preImportRestorePointMs.value = result.safeguard.timestampMs

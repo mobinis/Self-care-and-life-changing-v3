@@ -568,11 +568,14 @@ export function isSafeServerBaseUrl(raw: string): { ok: boolean; reason?: string
   const rawAuthority = clean.replace(/^https?:\/\//i, '').split(/[/?#]/)[0] ?? '';
   const rawHost = rawAuthority.includes('@') ? rawAuthority.slice(rawAuthority.lastIndexOf('@') + 1) : rawAuthority;
   const rawHostNoPort = rawHost.startsWith('[') ? rawHost.slice(0, rawHost.indexOf(']') + 1) : rawHost.split(':')[0] ?? '';
-  if (
-    /^(0x[0-9a-f]+|\d+)$/i.test(rawHostNoPort) ||
-    /^0\d+\./.test(rawHostNoPort)
-  ) {
-    return { ok: false, reason: 'Metadata, local, and non-canonical numeric hosts are blocked.' };
+  if (!rawHostNoPort.startsWith('[')) {
+    const rawLabels = rawHostNoPort.split('.');
+    const allNumericLabels =
+      rawLabels.length > 0 && rawLabels.every((lbl) => /^(0x[0-9a-f]+|\d+)$/i.test(lbl));
+    const hasLeadingZeroOctet = rawLabels.some((lbl) => /^0\d+$/.test(lbl));
+    if (allNumericLabels && (rawLabels.length !== 4 || rawLabels.some((lbl) => /^0x/i.test(lbl)) || hasLeadingZeroOctet)) {
+      return { ok: false, reason: 'Metadata, local, and non-canonical numeric hosts are blocked.' };
+    }
   }
   const host = parsed.hostname.toLowerCase();
   const bareHost = host.startsWith('[') && host.endsWith(']') ? host.slice(1, -1) : host;
@@ -583,7 +586,7 @@ export function isSafeServerBaseUrl(raw: string): { ok: boolean; reason?: string
       reason: 'Plain http:// is allowed only for loopback (127.0.0.1 / localhost). Use https:// (e.g. Tailscale Serve) for remote hosts.',
     };
   }
-  // Block cloud metadata, internal domains, private/link-local IPv4/IPv6, and obfuscated numeric IPs
+  // Block cloud metadata, internal domains, private/link-local/CGNAT/multicast/reserved IPv4/IPv6, and obfuscated numeric IPs
   if (
     bareHost === '169.254.169.254' ||
     bareHost === 'metadata.google.internal' ||
@@ -601,12 +604,14 @@ export function isSafeServerBaseUrl(raw: string): { ok: boolean; reason?: string
       octets.some((o) => o > 255) ||
       a === 0 ||
       a === 10 ||
+      (a === 100 && b >= 64 && b <= 127) ||
       a === 127 ||
       (a === 169 && b === 254) ||
       (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 168)
+      (a === 192 && b === 168) ||
+      a >= 224
     ) {
-      return { ok: false, reason: 'Private, link-local, or unspecified IPv4 endpoints are blocked.' };
+      return { ok: false, reason: 'Private, link-local, CGNAT, multicast, reserved, or unspecified IPv4 endpoints are blocked.' };
     }
   }
   if (
@@ -615,15 +620,37 @@ export function isSafeServerBaseUrl(raw: string): { ok: boolean; reason?: string
     (bareHost.startsWith('fe80:') ||
       bareHost.startsWith('fc') ||
       bareHost.startsWith('fd') ||
+      bareHost.startsWith('ff') ||
       bareHost.startsWith('::ffff:') ||
       bareHost === '::')
   ) {
-    return { ok: false, reason: 'Private, link-local, or IPv4-mapped IPv6 endpoints are blocked.' };
+    return { ok: false, reason: 'Private, link-local, multicast, or IPv4-mapped IPv6 endpoints are blocked.' };
   }
   return { ok: true, normalized: clean };
 }
 
-export function parseOAuthCallbackCode(rawUri: string | null | undefined): string | null {
+function constantTimeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+export function generateOAuthState(lengthBytes = 24): string {
+  if (typeof crypto === 'undefined' || typeof crypto.getRandomValues !== 'function') {
+    throw new Error('Cryptographically secure random source (crypto.getRandomValues) is unavailable.');
+  }
+  const bytes = new Uint8Array(lengthBytes);
+  crypto.getRandomValues(bytes);
+  return base64UrlEncodeBytes(bytes);
+}
+
+export function parseOAuthCallbackCode(
+  rawUri: string | null | undefined,
+  expectedState?: string | null
+): string | null {
   const clean = rawUri?.trim();
   if (!clean || clean.length > 2048) return null;
   let parsed: URL;
@@ -636,6 +663,13 @@ export function parseOAuthCallbackCode(rawUri: string | null | undefined): strin
   if (parsed.hostname.toLowerCase() !== CALLBACK_HOST) return null;
   const path = parsed.pathname;
   if (path !== CALLBACK_PATH && path !== `${CALLBACK_PATH}/`) return null;
+  if (expectedState !== undefined && expectedState !== null) {
+    const cleanExpected = expectedState.trim();
+    const returnedState = parsed.searchParams.get('state')?.trim() ?? '';
+    if (!cleanExpected || !returnedState || returnedState.length > 256 || !constantTimeEqual(returnedState, cleanExpected)) {
+      return null;
+    }
+  }
   const code = parsed.searchParams.get('code')?.trim();
   if (!code || !SAFE_OAUTH_CODE_REGEX.test(code)) return null;
   return code;
@@ -643,13 +677,18 @@ export function parseOAuthCallbackCode(rawUri: string | null | undefined): strin
 
 export function buildOpenRouterAuthUrl(
   codeChallenge: string,
-  callbackUrl: string = DEFAULT_CALLBACK_URL
+  callbackUrl: string = DEFAULT_CALLBACK_URL,
+  state?: string
 ): string {
   const params = new URLSearchParams({
     callback_url: callbackUrl,
     code_challenge: codeChallenge,
     code_challenge_method: 'S256',
   });
+  const cleanState = state?.trim();
+  if (cleanState) {
+    params.set('state', cleanState);
+  }
   return `${OPENROUTER_AUTH_ENDPOINT}?${params.toString()}`;
 }
 

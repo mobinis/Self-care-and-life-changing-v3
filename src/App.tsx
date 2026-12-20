@@ -128,6 +128,45 @@ function resolveScreenMeta(route: SanctuaryRouteId, growthHub: GrowthHubId) {
   }
 }
 
+interface LazyBoundaryState {
+  hasError: boolean;
+}
+
+class LazyBoundary extends React.Component<{ children: React.ReactNode; resetKey?: string }, LazyBoundaryState> {
+  state: LazyBoundaryState = { hasError: false };
+
+  static getDerivedStateFromError(): LazyBoundaryState {
+    return { hasError: true };
+  }
+
+  componentDidUpdate(prevProps: { resetKey?: string }) {
+    if (this.state.hasError && prevProps.resetKey !== this.props.resetKey) {
+      this.setState({ hasError: false });
+    }
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="cairn-card mx-auto my-8 max-w-md space-y-3 text-center">
+          <p className="text-sm font-semibold text-[var(--text)]">Unable to load this view</p>
+          <p className="text-xs text-[var(--text-2)]">
+            A view module failed to load. Check your connection or retry below.
+          </p>
+          <button
+            type="button"
+            onClick={() => this.setState({ hasError: false })}
+            className="min-h-[40px] rounded-[var(--radius-ctrl)] bg-[var(--ember)] px-4 text-xs font-semibold text-[var(--on-ember)]"
+          >
+            Retry
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 const SanctuaryShell: React.FC = () => {
   const {
     state,
@@ -457,7 +496,8 @@ const SanctuaryShell: React.FC = () => {
         className="mx-auto max-w-6xl px-3 py-4 sm:px-6 sm:py-5"
         onClick={() => moreOpen && setMoreOpen(false)}
       >
-        <Suspense fallback={null}>
+        <LazyBoundary resetKey={`${route}:${growthHub}`}>
+          <Suspense fallback={null}>
           {route === 'today' && (
             <TodayView
               onNavigate={(r, h, m) => navigateTo(r, h, m)}
@@ -501,7 +541,8 @@ const SanctuaryShell: React.FC = () => {
           {(route === 'plugins' || route === 'plugin_editor' || route === 'plugin_detail') && (
             <PluginsView />
           )}
-        </Suspense>
+          </Suspense>
+        </LazyBoundary>
       </main>
 
       {/* Floating Toast Notification */}
@@ -573,7 +614,8 @@ const SanctuaryShell: React.FC = () => {
       </footer>
 
       {/* Shared App Modals (lazy-loaded and mounted only when opened) */}
-      <Suspense fallback={null}>
+      <LazyBoundary>
+        <Suspense fallback={null}>
         {speedDialOpen && (
           <SpeedDialAndCaptureModal
             open={speedDialOpen}
@@ -614,7 +656,8 @@ const SanctuaryShell: React.FC = () => {
             onOpenQuickCapture={() => setSpeedDialOpen(true)}
           />
         )}
-      </Suspense>
+        </Suspense>
+      </LazyBoundary>
     </div>
   );
 };

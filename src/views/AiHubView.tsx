@@ -38,6 +38,7 @@ import {
   exportOpenCodeConfigJson,
   generateCodeChallengeS256,
   generateCodeVerifier,
+  generateOAuthState,
   isSafeServerBaseUrl,
   parseHarnessCliCommand,
   parseOAuthCallbackCode,
@@ -156,7 +157,7 @@ export const AiHubView: React.FC = () => {
   const [denyReasonDraft, setDenyReasonDraft] = useState('');
   const [serverProbeStatus, setServerProbeStatus] = useState<string | null>(null);
   const [probingServer, setProbingServer] = useState(false);
-  const [pkcePreview, setPkcePreview] = useState<{ authUrl: string; verifierLen: number } | null>(null);
+  const [pkcePreview, setPkcePreview] = useState<{ authUrl: string; verifierLen: number; state: string } | null>(null);
   const [callbackInput, setCallbackInput] = useState('');
   const [apiKeyDraft, setApiKeyDraft] = useState('');
 
@@ -227,23 +228,29 @@ export const AiHubView: React.FC = () => {
   const handleStartPkce = async () => {
     try {
       const verifier = generateCodeVerifier();
+      const state = generateOAuthState();
       const challenge = await generateCodeChallengeS256(verifier);
-      const authUrl = buildOpenRouterAuthUrl(challenge);
-      setPkcePreview({ authUrl, verifierLen: verifier.length });
-      showToast('Generated OpenRouter PKCE S256 session');
+      const authUrl = buildOpenRouterAuthUrl(challenge, undefined, state);
+      setPkcePreview({ authUrl, verifierLen: verifier.length, state });
+      showToast('Generated OpenRouter PKCE S256 session with state nonce');
     } catch {
       showToast('Web Crypto SHA-256 unavailable in this browser context');
     }
   };
 
   const handleValidateCallback = () => {
-    const code = parseOAuthCallbackCode(callbackInput);
-    if (!code) {
-      showToast('Rejected callback: must match cairn://auth/callback?code=...');
+    if (!pkcePreview) {
+      showToast('Generate a PKCE session first to bind the OAuth state nonce');
       return;
     }
-    showToast(`Valid PKCE code extracted (${code.slice(0, 6)}…) — exchange runs on Android app`);
+    const code = parseOAuthCallbackCode(callbackInput, pkcePreview.state);
+    if (!code) {
+      showToast('Rejected callback: must match cairn://auth/callback with valid code and state');
+      return;
+    }
+    setPkcePreview(null);
     setCallbackInput('');
+    showToast(`Valid PKCE code & state verified (${code.slice(0, 6)}…) — exchange runs on Android app`);
   };
 
   const handleProbeServer = async () => {

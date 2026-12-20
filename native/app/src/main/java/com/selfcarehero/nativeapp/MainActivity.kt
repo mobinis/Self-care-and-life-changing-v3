@@ -263,16 +263,20 @@ private fun SanctuaryAppRoot(
     val createEncryptedBackupLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/octet-stream")
     ) { uri ->
-        if (uri != null) {
-            viewModel.exportEncryptedArchiveToUri(uri, hubPassphrase)
+        val pass = hubPassphrase
+        hubPassphrase = ""
+        if (uri != null && pass.isNotEmpty()) {
+            viewModel.exportEncryptedArchiveToUri(uri, pass)
         }
     }
 
     val openEncryptedBackupLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
-        if (uri != null) {
-            viewModel.previewEncryptedArchiveFromUri(uri, hubPassphrase)
+        val pass = hubPassphrase
+        hubPassphrase = ""
+        if (uri != null && pass.isNotEmpty()) {
+            viewModel.previewEncryptedArchiveFromUri(uri, pass)
         }
     }
 
@@ -1064,7 +1068,10 @@ private fun SanctuaryAppRoot(
             val preview by viewModel.pendingImportPreview.collectAsState()
             val preImportRestoreMs by viewModel.preImportRestorePointMs.collectAsState()
             val style = LocalSanctuaryStyle.current
-            Dialog(onDismissRequest = { viewModel.setBackupHubOpen(false) }) {
+            Dialog(onDismissRequest = {
+                hubPassphrase = ""
+                viewModel.setBackupHubOpen(false)
+            }) {
                 Surface(
                     shape = RoundedCornerShape(style.cardCorner),
                     color = style.surfaceRaised,
@@ -1174,7 +1181,10 @@ private fun SanctuaryAppRoot(
                                 .padding(horizontal = 18.dp, vertical = 12.dp)
                         ) {
                             CairnSecondaryButton(
-                                onClick = { viewModel.setBackupHubOpen(false) },
+                                onClick = {
+                                    hubPassphrase = ""
+                                    viewModel.setBackupHubOpen(false)
+                                },
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                             ) {
                                 Text("Close")

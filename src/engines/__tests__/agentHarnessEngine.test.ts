@@ -15,6 +15,8 @@ import {
   exportA2aAgentCard,
   exportMcpJsonConfig,
   exportOpenCodeConfigJson,
+  generateCodeVerifier,
+  generateOAuthState,
   isSafeServerBaseUrl,
   parseHarnessCliCommand,
   parseOAuthCallbackCode,
@@ -39,35 +41,76 @@ test('OAuth policy matrix honestly marks consumer OAuth as ToS-restricted and Op
   assert.ok(MCP_TOOL_CATALOG.length >= 8);
 });
 
-test('PKCE callback validator strictly rejects spoofed schemes, hosts, paths, and short codes', () => {
+test('PKCE callback validator strictly rejects spoofed schemes, hosts, paths, short codes, and mismatched OAuth state', () => {
   assert.equal(parseOAuthCallbackCode('cairn://auth/callback?code=validCode_12345'), 'validCode_12345');
   assert.equal(parseOAuthCallbackCode('https://auth/callback?code=validCode_12345'), null);
   assert.equal(parseOAuthCallbackCode('cairn://evil/callback?code=validCode_12345'), null);
   assert.equal(parseOAuthCallbackCode('cairn://auth/other?code=validCode_12345'), null);
   assert.equal(parseOAuthCallbackCode('cairn://auth/callback?code=short'), null);
-  const url = buildOpenRouterAuthUrl('challenge_xyz_123');
+  const state = generateOAuthState();
+  assert.ok(state.length >= 24);
+  const url = buildOpenRouterAuthUrl('challenge_xyz_123', undefined, state);
   assert.ok(url.startsWith('https://openrouter.ai/auth?'));
   assert.ok(url.includes('code_challenge_method=S256'));
   assert.ok(url.includes('code_challenge=challenge_xyz_123'));
+  assert.ok(url.includes(`state=${encodeURIComponent(state)}`));
+  assert.equal(
+    parseOAuthCallbackCode(`cairn://auth/callback?code=validCode_12345&state=${encodeURIComponent(state)}`, state),
+    'validCode_12345'
+  );
+  assert.equal(parseOAuthCallbackCode('cairn://auth/callback?code=validCode_12345', state), null);
+  assert.equal(parseOAuthCallbackCode('cairn://auth/callback?code=validCode_12345&state=wrong_state', state), null);
+  assert.equal(parseOAuthCallbackCode('cairn://auth/callback?code=validCode_12345&state=any', ''), null);
 });
 
-test('isSafeServerBaseUrl blocks SSRF metadata IPs and plain remote HTTP while allowing localhost', () => {
+test('generateCodeVerifier throws when crypto.getRandomValues is unavailable', () => {
+  const originalCrypto = globalThis.crypto;
+  Object.defineProperty(globalThis, 'crypto', {
+    value: undefined,
+    configurable: true,
+    writable: true,
+  });
+  try {
+    assert.throws(() => generateCodeVerifier(), /crypto\.getRandomValues/);
+    assert.throws(() => generateOAuthState(), /crypto\.getRandomValues/);
+  } finally {
+    Object.defineProperty(globalThis, 'crypto', {
+      value: originalCrypto,
+      configurable: true,
+      writable: true,
+    });
+  }
+});
+
+test('isSafeServerBaseUrl blocks SSRF metadata IPs, shorthand/CGNAT/multicast/reserved IPs, and plain remote HTTP while allowing localhost', () => {
   assert.equal(isSafeServerBaseUrl('http://127.0.0.1:4096').ok, true);
   assert.equal(isSafeServerBaseUrl('http://localhost:11434').ok, true);
   assert.equal(isSafeServerBaseUrl('http://[::1]:4096').ok, true);
   assert.equal(isSafeServerBaseUrl('https://my-host.tailnet.ts.net').ok, true);
+  assert.equal(isSafeServerBaseUrl('https://100.63.0.1/api').ok, true);
   assert.equal(isSafeServerBaseUrl('http://example.com:4096').ok, false);
   assert.equal(isSafeServerBaseUrl('https://169.254.169.254/latest').ok, false);
   assert.equal(isSafeServerBaseUrl('https://10.0.0.5/api').ok, false);
+  assert.equal(isSafeServerBaseUrl('https://100.64.0.1/api').ok, false);
+  assert.equal(isSafeServerBaseUrl('https://100.127.255.254/api').ok, false);
   assert.equal(isSafeServerBaseUrl('https://172.16.0.1/api').ok, false);
   assert.equal(isSafeServerBaseUrl('https://192.168.1.1/api').ok, false);
+  assert.equal(isSafeServerBaseUrl('https://224.0.0.1/api').ok, false);
+  assert.equal(isSafeServerBaseUrl('https://240.0.0.1/api').ok, false);
   assert.equal(isSafeServerBaseUrl('https://0.0.0.0/api').ok, false);
   assert.equal(isSafeServerBaseUrl('https://2130706433/api').ok, false);
+  assert.equal(isSafeServerBaseUrl('https://0x7f000001/api').ok, false);
+  assert.equal(isSafeServerBaseUrl('https://127.1/api').ok, false);
+  assert.equal(isSafeServerBaseUrl('https://10.1/api').ok, false);
+  assert.equal(isSafeServerBaseUrl('https://192.168.1/api').ok, false);
+  assert.equal(isSafeServerBaseUrl('https://127.0.0.01/api').ok, false);
+  assert.equal(isSafeServerBaseUrl('https://0177.0.0.1/api').ok, false);
   assert.equal(isSafeServerBaseUrl('https://router.local/api').ok, false);
   assert.equal(isSafeServerBaseUrl('https://svc.internal/api').ok, false);
   assert.equal(isSafeServerBaseUrl('https://user:pass@my-host.tailnet.ts.net').ok, false);
   assert.equal(isSafeServerBaseUrl('https://[fe80::1]/api').ok, false);
   assert.equal(isSafeServerBaseUrl('https://[fd00::1]/api').ok, false);
+  assert.equal(isSafeServerBaseUrl('https://[ff02::1]/api').ok, false);
   assert.equal(isSafeServerBaseUrl('https://[::ffff:169.254.169.254]/api').ok, false);
   assert.equal(isSafeServerBaseUrl('javascript:alert(1)').ok, false);
 });

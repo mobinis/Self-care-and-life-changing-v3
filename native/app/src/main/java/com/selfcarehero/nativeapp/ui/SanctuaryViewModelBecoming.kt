@@ -1,5 +1,8 @@
 package com.selfcarehero.nativeapp.ui
 
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import com.selfcarehero.nativeapp.domain.AlertItem
 import com.selfcarehero.nativeapp.domain.BecomingEngine
 import com.selfcarehero.nativeapp.domain.BecomingPractice

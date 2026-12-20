@@ -529,8 +529,14 @@ class SanctuaryRepository(
         importSource: String,
         saveHealthySnapshot: (suspend (AppState) -> Result<Long>)? = null,
         preserveUnreadableVault: (suspend (StateVaultEntity) -> Result<VaultSafeguardStatus.RawVaultPreserved>)? = null,
+        checksumVerified: Boolean? = null,
         nowMs: Long = System.currentTimeMillis()
     ): Result<GuardedReplaceResult> = writeMutex.withLock {
+        if (checksumVerified == false) {
+            return@withLock Result.failure(
+                IllegalArgumentException("Backup integrity checksum mismatch. Import rejected to protect your vault.")
+            )
+        }
         val existingVault = dao.getPrimaryVaultSync()
         val safeguard: VaultSafeguardStatus = if (existingVault == null) {
             VaultSafeguardStatus.NoPriorVault
@@ -596,33 +602,7 @@ class SanctuaryRepository(
                     preservedCanonical.canRead() &&
                     preserved.byteCount == expectedBytes.size &&
                     preserved.sha256Hex == expectedSha &&
-                    runCatching {
-                        val digest = MessageDigest.getInstance("SHA-256")
-                        val buffer = ByteArray(8192)
-                        var offset = 0
-                        var matches = true
-                        preservedCanonical.inputStream().use { input ->
-                            while (true) {
-                                val read = input.read(buffer)
-                                if (read <= 0) break
-                                if (offset + read > expectedBytes.size) {
-                                    matches = false
-                                    break
-                                }
-                                for (i in 0 until read) {
-                                    if (buffer[i] != expectedBytes[offset + i]) {
-                                        matches = false
-                                        break
-                                    }
-                                }
-                                if (!matches) break
-                                digest.update(buffer, 0, read)
-                                offset += read
-                            }
-                        }
-                        val computedSha = digest.digest().joinToString("") { "%02x".format(Locale.ROOT, it) }
-                        matches && offset == expectedBytes.size && computedSha == expectedSha
-                    }.getOrDefault(false)
+                    verifyPreservedFileMatchesBytes(preservedCanonical, expectedBytes, expectedSha)
                 if (!verified) {
                     return@withLock Result.failure(
                         VaultReplacementBlockedException(
@@ -657,7 +637,8 @@ class SanctuaryRepository(
                 nextState = parsed,
                 importSource = validation.sourceFormat,
                 saveHealthySnapshot = saveHealthySnapshot,
-                preserveUnreadableVault = preserveUnreadableVault
+                preserveUnreadableVault = preserveUnreadableVault,
+                checksumVerified = validation.checksumVerified
             ).map { it.restoredState }
         } else {
             writeMutex.withLock {
@@ -711,6 +692,41 @@ class SanctuaryRepository(
         // Shared across all SanctuaryRepository instances so concurrent alarm/UI mutations never overwrite each other
         private val writeMutex = Mutex()
         private const val RESTORE_POINTS_DIR = "restore_points"
+
+        internal fun verifyPreservedFileMatchesBytes(
+            file: File,
+            expectedBytes: ByteArray,
+            expectedShaHex: String
+        ): Boolean = runCatching {
+            val digest = MessageDigest.getInstance("SHA-256")
+            val buffer = ByteArray(8192)
+            var offset = 0
+            var matches = true
+            file.inputStream().use { input ->
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read <= 0) break
+                    if (offset + read > expectedBytes.size) {
+                        matches = false
+                        break
+                    }
+                    for (i in 0 until read) {
+                        if (buffer[i] != expectedBytes[offset + i]) {
+                            matches = false
+                            break
+                        }
+                    }
+                    if (!matches) break
+                    digest.update(buffer, 0, read)
+                    offset += read
+                }
+            }
+            if (!matches || offset != expectedBytes.size) {
+                return@runCatching false
+            }
+            val computedSha = digest.digest().joinToString("") { "%02x".format(Locale.ROOT, it) }
+            computedSha == expectedShaHex
+        }.getOrDefault(false)
 
         private fun sha256Hex(bytes: ByteArray): String {
             val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
