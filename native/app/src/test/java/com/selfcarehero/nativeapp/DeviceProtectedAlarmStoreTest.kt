@@ -2,9 +2,11 @@ package com.selfcarehero.nativeapp
 
 import com.selfcarehero.nativeapp.alarms.DeviceProtectedAlarmStore
 import com.selfcarehero.nativeapp.alarms.DirectBootAlarmCodec
+import com.selfcarehero.nativeapp.alarms.DirectBootLoadResult
 import com.selfcarehero.nativeapp.domain.AlarmInstanceStateMachine
 import com.selfcarehero.nativeapp.domain.ScheduledAlarmInstance
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.nio.file.Files
@@ -32,7 +34,7 @@ class DeviceProtectedAlarmStoreTest {
         val tempDir = Files.createTempDirectory("direct_boot_store_test").toFile()
         try {
             val file = tempDir.resolve("direct_boot_alarm_snapshot.json")
-            val store = DeviceProtectedAlarmStore(file)
+            val store = DeviceProtectedAlarmStore(file, warnLogger = {})
             val nowMs = 1_700_000_000_000L
 
             val past = sampleInstance("past", nowMs - AlarmInstanceStateMachine.DEFAULT_MISSED_GRACE_MS - 1L)
@@ -74,12 +76,23 @@ class DeviceProtectedAlarmStoreTest {
     fun corruptJsonDegradesGracefullyWithoutThrowing() {
         val tempDir = Files.createTempDirectory("direct_boot_corrupt_test").toFile()
         try {
+            val rawCorruptJson = "{not-valid-json"
             val file = tempDir.resolve("corrupt.json")
-            file.writeText("{not-valid-json")
-            val store = DeviceProtectedAlarmStore(file)
-            val decoded = store.loadSnapshot()
-            assertTrue(decoded.instances.isEmpty())
-            assertTrue(DirectBootAlarmCodec.decode("").instances.isEmpty())
+            file.writeText(rawCorruptJson)
+            val warnings = mutableListOf<String>()
+            val store = DeviceProtectedAlarmStore(
+                storeFile = file,
+                warnLogger = { warnings.add(it) }
+            )
+            val result = store.loadSnapshotResult()
+            assertTrue("Expected typed Corrupt result", result is DirectBootLoadResult.Corrupt)
+            val quarantined = (result as DirectBootLoadResult.Corrupt).quarantinedFile
+            assertNotNull("Expected corrupt primary bytes to be quarantined", quarantined)
+            assertEquals(rawCorruptJson, quarantined!!.readText())
+            assertEquals("Corrupt primary file must remain intact", rawCorruptJson, file.readText())
+            assertTrue("Expected warning log on corruption/quarantine", warnings.isNotEmpty())
+            assertTrue(DirectBootAlarmCodec.decodeResult("") is DirectBootLoadResult.Corrupt)
+            assertTrue(DirectBootAlarmCodec.decodeResult(null) is DirectBootLoadResult.Missing)
         } finally {
             tempDir.deleteRecursively()
         }

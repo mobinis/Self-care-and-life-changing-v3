@@ -1031,6 +1031,10 @@ class SanctuaryViewModel(
         onCommitted: suspend (before: AppState, after: AppState) -> Unit = { _, _ -> },
         transform: (AppState) -> AppState?
     ): Pair<AppState, AppState>? {
+        if (vaultLoadState.value is VaultLoadState.LockedOrCorrupt) {
+            showToast("Vault is locked or unreadable — unlock or restore a backup before making changes.")
+            return null
+        }
         return runCatching {
             stateMutationMutex.withLock {
                 var currentState: AppState? = null

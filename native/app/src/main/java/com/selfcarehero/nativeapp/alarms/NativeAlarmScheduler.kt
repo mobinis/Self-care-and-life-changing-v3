@@ -319,7 +319,24 @@ class NativeAlarmScheduler(
 
     suspend fun flushDirectBootEventsToRoom(): Int {
         if (!UserManagerCompat.isUserUnlocked(appContext)) return 0
-        val buffered = directBootStore.peekEvents()
+        val buffered = when (val loaded = directBootStore.loadEventsResult()) {
+            is DirectBootLoadResult.Loaded -> loaded.value
+            DirectBootLoadResult.Missing -> return 0
+            is DirectBootLoadResult.Corrupt -> {
+                android.util.Log.w(
+                    "NativeAlarmScheduler",
+                    "Direct Boot event journal corrupt (${loaded.reason}); evidence preserved without clearing."
+                )
+                return 0
+            }
+            is DirectBootLoadResult.Unreadable -> {
+                android.util.Log.w(
+                    "NativeAlarmScheduler",
+                    "Direct Boot event journal unreadable (${loaded.reason}); skipping flush."
+                )
+                return 0
+            }
+        }
         if (buffered.isEmpty()) return 0
         val flushed = mutableListOf<DirectBootEventEntry>()
         runCatching {
@@ -342,7 +359,9 @@ class NativeAlarmScheduler(
 
     fun removeFromDirectBootStore(uniqueKey: String) {
         if (uniqueKey.isBlank()) return
-        runCatching { directBootStore.removeByKey(uniqueKey) }
+        directBootStore.tryRemoveByKey(uniqueKey).onFailure { err ->
+            android.util.Log.w("NativeAlarmScheduler", "Direct Boot remove failed for $uniqueKey: ${err.message}")
+        }
     }
 
     fun buildDiagnosticReportText(
@@ -455,7 +474,25 @@ class NativeAlarmScheduler(
      */
     fun scheduleFromDeviceProtectedStore(nowMs: Long = System.currentTimeMillis()): Int {
         AlarmChannelManager.ensureChannels(appContext)
-        val upcoming = directBootStore.loadUpcoming(nowMs)
+        val snapshot = when (val loaded = directBootStore.loadSnapshotResult()) {
+            is DirectBootLoadResult.Loaded -> loaded.value
+            DirectBootLoadResult.Missing -> return 0
+            is DirectBootLoadResult.Corrupt -> {
+                android.util.Log.w(
+                    "NativeAlarmScheduler",
+                    "Direct Boot snapshot corrupt (${loaded.reason}); evidence preserved."
+                )
+                return 0
+            }
+            is DirectBootLoadResult.Unreadable -> {
+                android.util.Log.w(
+                    "NativeAlarmScheduler",
+                    "Direct Boot snapshot unreadable (${loaded.reason})."
+                )
+                return 0
+            }
+        }
+        val upcoming = DirectBootAlarmCodec.upcomingForReschedule(snapshot, nowMs)
         var count = 0
         upcoming.forEach { instance ->
             if (scheduleInstance(instance)) {
@@ -923,7 +960,9 @@ class NativeAlarmScheduler(
 
     suspend fun cancelSelfTestAlarm(uniqueKey: String) {
         cancelAlarm(uniqueKey)
-        runCatching { directBootStore.removeByKey(uniqueKey) }
+        directBootStore.tryRemoveByKey(uniqueKey).onFailure { err ->
+            android.util.Log.w("NativeAlarmScheduler", "Direct Boot self-test remove failed: ${err.message}")
+        }
         cePrefsOrNull()?.let { cePrefs ->
             val keys = cePrefs.getStringSet(KEY_SCHEDULED_KEYS, emptySet()).orEmpty() - uniqueKey
             cePrefs.edit().putStringSet(KEY_SCHEDULED_KEYS, keys).commit()

@@ -13,6 +13,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Reschedules all enabled alarms and updates notification channels on:
@@ -157,6 +158,7 @@ class BootReceiver : BroadcastReceiver() {
             val wakeLock = runCatching {
                 powerManagerProvider(appContext)?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, wakeLockTag)
             }.getOrNull()
+            val finished = AtomicBoolean(false)
             var wakeLockAcquired = false
             try {
                 if (wakeLock != null) {
@@ -167,6 +169,8 @@ class BootReceiver : BroadcastReceiver() {
                     }.getOrDefault(false)
                 }
                 block()
+            } catch (ce: CancellationException) {
+                throw ce
             } catch (_: Exception) {
                 // Swallow unexpected broadcast errors so WakeLock and finish() always execute cleanly.
             } finally {
@@ -177,7 +181,9 @@ class BootReceiver : BroadcastReceiver() {
                         }
                     }
                 }
-                runCatching { onFinish() }
+                if (finished.compareAndSet(false, true)) {
+                    runCatching { onFinish() }
+                }
             }
         }
     }

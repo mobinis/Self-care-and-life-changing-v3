@@ -1,0 +1,337 @@
+{
+  "schema_version": "4.0",
+  "title": "Cairn / BloomQuest — Full Repository Audit Findings & Repair Ledger",
+  "repository": "https://github.com/mobinis/Self-care-and-life-changing-v3",
+  "android_identity": {
+    "applicationId": "io.github.mobinis.cairn",
+    "versionCode": 37,
+    "versionName": "3.6.0",
+    "roomSchemaVersion": 5,
+    "compileSdk": 36,
+    "targetSdk": 36,
+    "minSdk": 26,
+    "androidxCoreKtx": "1.15.0"
+  },
+  "timestamp_utc": "2026-12-20T10:03:00Z",
+  "branch": "fix/cairn-full-audit-v3",
+  "base_main_commit": "a865138e8f5b94f41d1e85731039ffdfb06ad021",
+  "prior_repair_branch_preserved": "fix/full-repo-bug-elimination (3fae74f)",
+  "remote_push_status": "BLOCKED_EXTERNAL (no GH_TOKEN, GITHUB_TOKEN, or gh CLI credentials)",
+  "apk_built": false,
+  "ci_evidence": {
+    "baseline_main_commit": "a865138e8f5b94f41d1e85731039ffdfb06ad021",
+    "native_workflow": {
+      "run_number": 115,
+      "run_id": 50606560428,
+      "url": "https://github.com/mobinis/Self-care-and-life-changing-v3/actions/runs/50606560428",
+      "status": "completed",
+      "conclusion": "failure",
+      "failed_steps": [
+        "Step 11: Run unit tests and generate JaCoCo coverage",
+        "Step 13: Generate and verify Cairn QA report"
+      ],
+      "reported_counts": {
+        "passed": 995,
+        "failed": 5,
+        "errors": 0,
+        "skipped": 0,
+        "total": 1000,
+        "qa_catalogue_executed": 425,
+        "qa_catalogue_missing": 0,
+        "android_lint_warnings": 63,
+        "android_lint_errors": 0,
+        "instrumentation_tests_not_executed": 5,
+        "instrumentation_files": 2
+      },
+      "artifacts_access": "auth_gated_http_401_403_no_token"
+    },
+    "repository_checks_workflow": {
+      "run_number": 32,
+      "run_id": 50606560361,
+      "status": "completed",
+      "conclusion": "success"
+    }
+  },
+  "historical_ci_failures": [
+    {
+      "id": "F-001",
+      "related_finding": "B-013",
+      "severity": "P2",
+      "confidence": "CONFIRMED",
+      "test": "DeviceProtectedAlarmStoreTest.corruptJsonDegradesGracefullyWithoutThrowing",
+      "previous_status": "FAILING_IN_CI_115",
+      "status": "FIXED_NOT_FULLY_VERIFIED",
+      "location": {
+        "file": "native/app/src/test/java/com/selfcarehero/nativeapp/DeviceProtectedAlarmStoreTest.kt",
+        "line_start": 74,
+        "line_end": 97
+      },
+      "root_cause": "Plain JUnit test invoked Log.w(...) inside DeviceProtectedAlarmStore.quarantineCorruptFile() without Robolectric/logger injection, and still asserted obsolete empty-list-on-corruption behavior.",
+      "fix_summary": "Added narrow optional warnLogger parameter to DeviceProtectedAlarmStore (defaulting to Log.w in production). Updated DeviceProtectedAlarmStoreTest to pass a capturing warnLogger and assert typed DirectBootLoadResult.Corrupt, quarantined raw evidence equality, intact primary file bytes, emitted warnings, and DirectBootAlarmCodec Missing vs Corrupt.",
+      "verification": {
+        "static_checks": "PASS",
+        "gradle_execution": "BLOCKED_EXTERNAL (no JDK 17 / Android SDK in container)"
+      }
+    },
+    {
+      "id": "F-002",
+      "related_finding": "B-012",
+      "severity": "P2",
+      "confidence": "CONFIRMED",
+      "test": "OpenSourceHarnessAndOAuthTest.aiHubTabsColdStartOAuthAndPerRunCancellationContractsHold",
+      "previous_status": "FAILING_IN_CI_115",
+      "status": "FIXED_NOT_FULLY_VERIFIED",
+      "location": {
+        "file": "native/app/src/test/java/com/selfcarehero/nativeapp/OpenSourceHarnessAndOAuthTest.kt",
+        "line_start": 315,
+        "line_end": 320
+      },
+      "root_cause": "Source-contract test asserted legacy unchecked loadEncryptedCompanionStore(\"cairn_ai_agent_vault_json\") while SanctuaryViewModelAgentHarness.kt:604 uses loadEncryptedCompanionStoreChecked(...).",
+      "fix_summary": "Updated source contract to loadEncryptedCompanionStoreChecked(\"cairn_ai_agent_vault_json\") and verified DecryptFailed blocks overwrite via companionStoreDecryptBlockedKeys.add(...). Added behavioral Robolectric test b012_loadEncryptedCompanionStoreCheckedReturnsMissingLoadedAndDecryptFailed in Phase2AuditRegressionTest.kt.",
+      "verification": {
+        "static_contract_grep": "PASS",
+        "gradle_execution": "BLOCKED_EXTERNAL (no JDK 17 / Android SDK in container)"
+      }
+    },
+    {
+      "id": "F-003",
+      "related_finding": "B-014",
+      "severity": "P1",
+      "confidence": "CONFIRMED",
+      "test": "Phase1AuditRegressionTest.b002_missingVsCorruptVsBackupRecoveryAndOversizedSnapshot",
+      "previous_status": "FAILING_IN_CI_115",
+      "status": "FIXED_NOT_FULLY_VERIFIED",
+      "location": {
+        "file": "native/app/src/main/java/com/selfcarehero/nativeapp/alarms/DeviceProtectedAlarmStore.kt",
+        "symbol": "loadWithRecovery",
+        "line_start": 420,
+        "line_end": 530
+      },
+      "root_cause": "AndroidX core:1.15.0 AtomicFile.openRead() restores mLegacyBackupName (.bak) by deleting the primary file and renaming .bak -> primary whenever .bak exists. Calling atomicFile.readFully() before inspecting target destroyed corrupt primary evidence, returned recoveredFromBackup = false, and allowed a stale .bak to overwrite a valid primary.",
+      "fix_summary": "Read target directly via readFileBoundedOrNull() before touching AtomicFile.openRead(). Preserve corrupt/oversized primary evidence via non-destructive copy to .corrupt, then recover explicitly from .bak with recoveredFromBackup = true and DirectBootRecoverySource.BACKUP_FILE. Kept AtomicFile(storeFile) in writeAtomic() for crash-safe atomic writes.",
+      "regression_tests": [
+        "Phase1AuditRegressionTest.b002_missingVsCorruptVsBackupRecoveryAndOversizedSnapshot",
+        "Phase2AuditRegressionTest.b014_validPrimaryWinsOverStaleBakAndLeftoverNewFile",
+        "Phase2AuditRegressionTest.b014_missingPrimaryRecoversValidBackupWithTruthfulProvenance",
+        "Phase2AuditRegressionTest.b014_corruptPrimaryQuarantinesExactBytesAndRecoversBackup"
+      ],
+      "verification": {
+        "static_checks": "PASS",
+        "androidx_behavior_confirmed": "PASS (verified via official AndroidX AtomicFile source docs)",
+        "gradle_execution": "BLOCKED_EXTERNAL (no JDK 17 / Android SDK in container)"
+      }
+    },
+    {
+      "id": "F-004",
+      "related_finding": "B-014",
+      "severity": "P1",
+      "confidence": "CONFIRMED",
+      "test": "Phase1AuditRegressionTest.b006_eventJournalDistinguishesCorruptOversizedAndPreservesEvidence",
+      "previous_status": "FAILING_IN_CI_115",
+      "status": "FIXED_NOT_FULLY_VERIFIED",
+      "location": {
+        "file": "native/app/src/main/java/com/selfcarehero/nativeapp/alarms/DeviceProtectedAlarmStore.kt",
+        "symbol": "loadWithRecovery",
+        "line_start": 420,
+        "line_end": 530
+      },
+      "root_cause": "Same AndroidX AtomicFile.openRead() legacy .bak swap bug as F-003, executed through the event journal path.",
+      "fix_summary": "Resolved by shared loadWithRecovery() direct-read fix. Added b011_loadOrThrowDistinguishesMissingFromCorrupt and verified clearEventsMatching refuses to delete corrupt/unreadable evidence.",
+      "verification": {
+        "static_checks": "PASS",
+        "gradle_execution": "BLOCKED_EXTERNAL (no JDK 17 / Android SDK in container)"
+      }
+    },
+    {
+      "id": "F-005",
+      "related_finding": "B-012",
+      "severity": "P2",
+      "confidence": "CONFIRMED",
+      "test": "WholeAppOverhaulAndRoutingTest.reviewPinLockQuickAlertsAndDeadRendererContractsHold",
+      "previous_status": "FAILING_IN_CI_115",
+      "status": "FIXED_NOT_FULLY_VERIFIED",
+      "location": {
+        "file": "native/app/src/test/java/com/selfcarehero/nativeapp/WholeAppOverhaulAndRoutingTest.kt",
+        "line_start": 106,
+        "line_end": 111
+      },
+      "root_cause": "Source-contract test asserted legacy unchecked loadEncryptedCompanionStore( while all 5 SanctuaryViewModel.kt call sites and SanctuaryViewModelAgentHarness.kt:604 use loadEncryptedCompanionStoreChecked(.",
+      "fix_summary": "Updated ownership contract to check loadEncryptedCompanionStoreChecked( in both SanctuaryViewModel.kt and SanctuaryViewModelAgentHarness.kt while retaining saveEncryptedCompanionStore( and deleteCompanionStore( checks.",
+      "verification": {
+        "static_contract_grep": "PASS (5 matches in SanctuaryViewModel.kt, 1 in SanctuaryViewModelAgentHarness.kt)",
+        "gradle_execution": "BLOCKED_EXTERNAL (no JDK 17 / Android SDK in container)"
+      }
+    }
+  ],
+  "findings_ledger": [
+    {
+      "id": "B-001",
+      "severity": "P1",
+      "previous_status": "IMPLEMENTED_FIX_NEEDS_CALLSITE_VERIFICATION",
+      "status": "FIXED_NOT_FULLY_VERIFIED",
+      "summary": "All NativeAlarmScheduler Direct Boot write callers now use trySavePlan/tryUpsertSingleInstance/tryRemoveByKey with explicit Log.w diagnostics; fixed last two silent runCatching { directBootStore.removeByKey(...) } call sites (removeFromDirectBootStore, cancelSelfTestAlarm)."
+    },
+    {
+      "id": "B-002",
+      "severity": "P1",
+      "previous_status": "PARTIALLY_FIXED",
+      "status": "FIXED_NOT_FULLY_VERIFIED",
+      "summary": "Migrated NativeAlarmScheduler.scheduleFromDeviceProtectedStore() from loadUpcoming() to typed loadSnapshotResult(), logging explicit Corrupt/Unreadable diagnostics without overwriting evidence."
+    },
+    {
+      "id": "B-003",
+      "severity": "P1",
+      "previous_status": "IMPLEMENTED_FIX_NEEDS_EDGE_TESTS",
+      "status": "FIXED_NOT_FULLY_VERIFIED",
+      "summary": "Fixed N-001: BootReceiver.runWithWakeLockAndFinish now rethrows CancellationException before catching Exception and guards onFinish/PendingResult.finish() with AtomicBoolean for at-most-once completion. Added regression test."
+    },
+    {
+      "id": "B-004",
+      "severity": "P1",
+      "previous_status": "PARTIALLY_FIXED",
+      "status": "FIXED_NOT_FULLY_VERIFIED",
+      "summary": "Fixed N-003: SanctuaryViewModel.updateStateLocked now fails closed immediately when vaultLoadState.value is VaultLoadState.LockedOrCorrupt before running transform callbacks (backing up SanctuaryRepository.ensureInitialized())."
+    },
+    {
+      "id": "B-005",
+      "severity": "P2",
+      "previous_status": "FIXED_FOR_LATEST_REPORTED_CI",
+      "status": "FIXED_VERIFIED",
+      "summary": "Stale applyHabitCheck API absent at base a865138e; CI #115 discovered and executed 1,000 unit tests with zero compile errors."
+    },
+    {
+      "id": "B-006",
+      "severity": "P1",
+      "previous_status": "PARTIALLY_FIXED",
+      "status": "FIXED_NOT_FULLY_VERIFIED",
+      "summary": "Migrated NativeAlarmScheduler.flushDirectBootEventsToRoom() from peekEvents() to typed loadEventsResult(); preserves corrupt/unreadable event journals and logs warnings; updated AlarmAndProtectedHardeningTest contract accordingly."
+    },
+    {
+      "id": "B-007",
+      "severity": "P2",
+      "previous_status": "FIXED_IN_PREVIOUS_SOURCE_REVIEW",
+      "status": "FIXED_VERIFIED",
+      "summary": "Verified all native HTTP clients (CloudAiHubEngine, DirectAiTransportClient, OpenRouterOAuthHelper, OpenSourceHarnessClient) set instanceFollowRedirects = false with explicit timeouts, and web AiHubView.tsx sets redirect: 'error', credentials: 'omit', referrerPolicy: 'no-referrer'."
+    },
+    {
+      "id": "B-008",
+      "severity": "P1",
+      "previous_status": "SUBSTANTIALLY_HARDENED_NEEDS_ADVERSARIAL_TESTS",
+      "status": "FIXED_VERIFIED",
+      "summary": "Confirmed src/engines/__tests__/agentHarnessEngine.test.ts exercises 40+ adversarial IPv4/IPv6/trailing-dot/NAT64/zone-ID/localhost-subdomain/metadata/single-label SSRF vectors (52/52 JS/TS tests passed)."
+    },
+    {
+      "id": "B-009",
+      "severity": "P1",
+      "previous_status": "FIXED_IN_PREVIOUS_SOURCE_REVIEW",
+      "status": "FIXED_VERIFIED",
+      "summary": "Confirmed parseOAuthCallbackCode() rejects control chars, >2048 bytes, duplicate code/state via getAll(), uses constantTimeEqual, and enforces single-use expiry/replay checks in validateAndConsumeOAuthCallback."
+    },
+    {
+      "id": "B-010",
+      "severity": "P2",
+      "previous_status": "NOT_RECHECKED",
+      "status": "FIXED_VERIFIED",
+      "summary": "Reconciled stale 871 count in docs/quality/CAIRN_QA_TEST_CATALOGUE.md to scope-labelled exact counts (base a865138e: 1,000 unit / 93 files + 5 instrumentation / 2 files; post-Phase-2: 1,006 unit / 94 files + 5 instrumentation / 2 files; 425 QA catalogue IDs)."
+    },
+    {
+      "id": "B-011",
+      "severity": "P1",
+      "previous_status": "CONFIRMED_SOURCE_GAP_IN_PREVIOUS_REVIEW",
+      "status": "FIXED_NOT_FULLY_VERIFIED",
+      "summary": "Added loadSnapshotOrThrow() and loadEventsOrThrow() on DeviceProtectedAlarmStore and migrated critical NativeAlarmScheduler callers to typed load*Result() APIs."
+    },
+    {
+      "id": "B-012",
+      "severity": "P2",
+      "previous_status": "CONFIRMED_TEST_QUALITY_GAP",
+      "status": "FIXED_NOT_FULLY_VERIFIED",
+      "summary": "Updated F-002, F-005, and AlarmAndProtectedHardeningTest source-contract tests to match checked APIs and actual file ownership, and added behavioral tests in Phase2AuditRegressionTest.kt."
+    },
+    {
+      "id": "B-013",
+      "severity": "P2",
+      "previous_status": "CONFIRMED_TEST_INFRA_GAP",
+      "status": "FIXED_NOT_FULLY_VERIFIED",
+      "summary": "Added injectable warnLogger on DeviceProtectedAlarmStore and updated DeviceProtectedAlarmStoreTest to assert typed Corrupt result, raw evidence retention, and captured warning."
+    },
+    {
+      "id": "B-014",
+      "severity": "P1",
+      "previous_status": "LIKELY_REPRODUCIBLE_NOT_CONFIRMED",
+      "status": "FIXED_NOT_FULLY_VERIFIED",
+      "summary": "Proven AndroidX core:1.15.0 AtomicFile.openRead() legacy .bak restoration root cause. Fixed loadWithRecovery() to read target directly before any backup fallback and introduced DirectBootRecoverySource (PRIMARY vs BACKUP_FILE)."
+    },
+    {
+      "id": "B-015",
+      "severity": "P1",
+      "previous_status": "CONFIRMED_CONTRACT_GAP_IN_PREVIOUS_REVIEW",
+      "status": "FIXED_NOT_FULLY_VERIFIED",
+      "summary": "Gated SanctuaryViewModel.updateStateLocked on VaultLoadState.LockedOrCorrupt before executing transform callbacks."
+    },
+    {
+      "id": "B-016",
+      "severity": "P1",
+      "previous_status": "CONFIRMED_VERIFICATION_GAP",
+      "status": "BLOCKED_EXTERNAL",
+      "summary": "5 instrumentation tests across 2 files require an Android device/emulator (no adb/emulator/SDK in container)."
+    },
+    {
+      "id": "B-017",
+      "severity": "P2",
+      "previous_status": "CONFIRMED_QUALITY_GAP",
+      "status": "BLOCKED_EXTERNAL",
+      "summary": "63 Android Lint warnings from CI #115 require downloading lint-results-debug.xml (auth-gated HTTP 401/403) or running :app:lintDebug in a JDK 17 / Android SDK 36 environment."
+    },
+    {
+      "id": "TB-001",
+      "severity": "P2",
+      "status": "FIXED_NOT_FULLY_VERIFIED",
+      "summary": "Already landed on main a865138e: TimeBlockingAlmanacEngine.buildMonthCalendarMatrix sorts by DateTimeUtils.parseTimeMinutes(it.scheduledTime)."
+    },
+    {
+      "id": "AL-001",
+      "severity": "P3",
+      "status": "NOT_VERIFIABLE",
+      "summary": "Theoretical modular offsetRequestCode(base, 10_000) collision in AlarmScheduleGateway.kt:109; deferred to avoid alarm identity churn without Android runtime verification."
+    },
+    {
+      "id": "N-001",
+      "severity": "P1",
+      "status": "FIXED_NOT_FULLY_VERIFIED",
+      "summary": "BootReceiver.runWithWakeLockAndFinish swallowed CancellationException and lacked an AtomicBoolean guard for at-most-once onFinish execution."
+    },
+    {
+      "id": "N-002",
+      "severity": "P1",
+      "status": "FIXED_NOT_FULLY_VERIFIED",
+      "summary": "NativeAlarmScheduler still collapsed corrupt Direct Boot data in flushDirectBootEventsToRoom() / scheduleFromDeviceProtectedStore() and swallowed removeByKey errors in removeFromDirectBootStore() / cancelSelfTestAlarm()."
+    },
+    {
+      "id": "N-003",
+      "severity": "P1",
+      "status": "FIXED_NOT_FULLY_VERIFIED",
+      "summary": "SanctuaryViewModel.updateStateLocked() invoked transform callbacks before verifying vaultLoadState was not LockedOrCorrupt."
+    }
+  ],
+  "test_execution_matrix": {
+    "passed": [
+      "python3 .github/scripts/verify_agent_skills.py (16 skill files, 4 license files, 3 workflow docs)",
+      "python3 native/scripts/check_kotlin_syntax.py native/app/src (0 syntax/duplicate traps across 276 Kotlin files)",
+      "python3 native/scripts/check_static_quality.py (0 violations across 180 main, 94 unit test, 2 androidTest files)",
+      "npm run lint (0 errors)",
+      "npx --yes tsx --test src/engines/__tests__/*.test.ts src/utils/__tests__/*.test.ts (52/52 passed)",
+      "npm run build (vite build succeeded in 1.11s)",
+      "Static contract & safety greps (loadEventsResult(), clearEventsMatching(, AtomicFile(storeFile), loadEncryptedCompanionStoreChecked, companionStoreDecryptBlockedKeys, wakeLock.release(), pendingResult.finish(), SUPPORTED_ACTIONS, zero .readBytes() in main/java)"
+    ],
+    "failed": [],
+    "skipped": [],
+    "not_executed_blocked": [
+      "Android Gradle unit tests (:app:testDebugUnitTest :app:jacocoTestDebugUnitTestReport) — blocked: no JDK 17 / Gradle / Android SDK",
+      "Android Lint (:app:lintDebug) & 63-warning triage — blocked: no JDK 17 / Android SDK & CI artifacts auth-gated",
+      "Android instrumentation tests (5 tests / 2 files) — blocked: no adb / emulator / device",
+      "APK assembly — NOT executed (prohibited without explicit request + no JDK/SDK)",
+      "GitHub push / PR creation — blocked: no GH_TOKEN / GITHUB_TOKEN / gh CLI credentials"
+    ]
+  }
+}

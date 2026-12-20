@@ -340,12 +340,12 @@ class AlarmAndProtectedHardeningTest {
         assertTrue(schedulerSrc.contains("MAX_ACTIVE_OS_ALARMS"))
         assertTrue(schedulerSrc.contains("fun isCairnAlarmClock("))
         assertTrue(schedulerSrc.contains("fun ownedNextAlarmClockTriggerMs("))
-        assertTrue(schedulerSrc.contains("peekEvents()"))
+        assertTrue(schedulerSrc.contains("loadEventsResult()"))
         assertTrue(schedulerSrc.contains("clearEventsMatching("))
 
         val deStoreSrc = resolveMainFile("java/com/selfcarehero/nativeapp/alarms/DeviceProtectedAlarmStore.kt").readText()
         assertTrue(deStoreSrc.contains("AtomicFile("))
-        assertTrue("loadSnapshotLocked should read through AtomicFile for .bak recovery", deStoreSrc.contains("AtomicFile(storeFile)"))
+        assertTrue("writeAtomic should use AtomicFile(storeFile) for crash-safe writes", deStoreSrc.contains("AtomicFile(storeFile)"))
 
         val backupSrc = resolveMainFile("java/com/selfcarehero/nativeapp/importexport/BackupSafManager.kt").readText()
         assertTrue(backupSrc.contains("AtomicFile("))

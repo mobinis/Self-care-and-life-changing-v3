@@ -1,10 +1,11 @@
 # Cairn Native QA Test Catalogue (1:1 Reconciled)
 
 - **App ID:** `io.github.mobinis.cairn` (`com.selfcarehero.nativeapp`)
-- **New QA Tests:** **425** unique IDs across 7 categorized suites
-- **Pre-Existing Native Tests (Untouched):** **446** `@Test` methods across 61 files
-- **Total Native Tests:** **871** `@Test` methods
-- **Execution Status:** Statically verified in container (`0` syntax/brace/signature defects found); **JVM/Gradle/Robolectric execution `BLOCKED`** (no JDK/Android SDK in container).
+- **Categorized QA Catalogue IDs:** **425** unique IDs across 7 categorized suites
+- **Native JVM/Robolectric Unit Tests (`src/test/java`):** **1,006** `@Test` annotations across **94** files (base `a865138e` had 1,000 across 93 files; +6 added in `Phase2AuditRegressionTest.kt`)
+- **Android Instrumentation Tests (`src/androidTest/java`):** **5** `@Test` annotations across **2** files (`NOT_EXECUTED_REQUIRES_DEVICE`)
+- **Historical Drift Note:** Earlier snapshot header listed **871** total native tests (446 pre-existing + 425 QA); superseded by the scope-labelled counts above.
+- **Execution Status:** Statically verified in container (`0` syntax/brace/signature defects); **JVM/Gradle/Robolectric execution `BLOCKED`** (no JDK/Android SDK in container).
 - **Upstream Legacy Note:** `docs/quality/catalog/` (1,450 JSONL records) was deleted upstream in commit `c4042e5` prior to this snapshot and is NOT fabricated or recreated.
 
 ## Category Summary

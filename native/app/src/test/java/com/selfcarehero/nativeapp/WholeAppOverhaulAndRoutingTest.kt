@@ -104,7 +104,9 @@ class WholeAppOverhaulAndRoutingTest {
         assertFalse("Duplicate domain/CopilotRoutingAndBreathEngine.kt must stay deleted", duplicateDomainFile.exists())
 
         val vm = readMainSource("ui/SanctuaryViewModel.kt")
-        assertTrue(vm.contains("repository.loadEncryptedCompanionStore("))
+        val harnessVm = readMainSource("ui/SanctuaryViewModelAgentHarness.kt")
+        assertTrue(vm.contains("repository.loadEncryptedCompanionStoreChecked("))
+        assertTrue(harnessVm.contains("repository.loadEncryptedCompanionStoreChecked("))
         assertTrue(vm.contains("repository.saveEncryptedCompanionStore("))
         assertTrue(vm.contains("repository.deleteCompanionStore("))
 

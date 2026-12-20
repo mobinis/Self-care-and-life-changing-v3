@@ -312,10 +312,11 @@ class OpenSourceHarnessAndOAuthTest {
         }
         assertTrue(aiHub.contains("var probingServer by remember { mutableStateOf(false) }"))
 
-        // D-11: Cold-start OAuth deep link navigates to ai_hub & hydrates verifier from encrypted vault
+        // D-11: Cold-start OAuth deep link navigates to ai_hub & hydrates verifier from checked encrypted vault
         assertTrue(mainActivity.contains("""if (pendingOAuthCode.value != null && pendingOpenRoute.value == null)"""))
         assertTrue(mainActivity.contains("""pendingOpenRoute.value = "ai_hub""""))
-        assertTrue(harnessVm.contains("""repository.loadEncryptedCompanionStore("cairn_ai_agent_vault_json")"""))
+        assertTrue(harnessVm.contains("""repository.loadEncryptedCompanionStoreChecked("cairn_ai_agent_vault_json")"""))
+        assertTrue(harnessVm.contains("""companionStoreDecryptBlockedKeys.add("cairn_ai_agent_vault_json")"""))
 
         // D-11: Per-run cancellation uses fresh AtomicBoolean + activeAgentRunId + CancellationException propagation
         assertTrue(harnessVm.contains("val runId = activeAgentRunId.incrementAndGet()"))

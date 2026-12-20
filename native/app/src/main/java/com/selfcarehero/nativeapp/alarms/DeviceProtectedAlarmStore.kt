@@ -29,11 +29,21 @@ data class DirectBootEventEntry(
     val detail: String = ""
 )
 
+enum class DirectBootRecoverySource {
+    PRIMARY,
+    BACKUP_FILE
+}
+
 sealed class DirectBootLoadResult<out T> {
     data object Missing : DirectBootLoadResult<Nothing>()
     data class Loaded<T>(
         val value: T,
-        val recoveredFromBackup: Boolean = false
+        val recoveredFromBackup: Boolean = false,
+        val recoverySource: DirectBootRecoverySource = if (recoveredFromBackup) {
+            DirectBootRecoverySource.BACKUP_FILE
+        } else {
+            DirectBootRecoverySource.PRIMARY
+        }
     ) : DirectBootLoadResult<T>()
     data class Corrupt(
         val reason: String,
@@ -165,7 +175,8 @@ object DirectBootAlarmCodec {
 class DeviceProtectedAlarmStore(
     private val storeFile: File,
     private val eventsFile: File = File(storeFile.parentFile ?: File("."), EVENTS_FILENAME),
-    private val atomicWriteOverride: ((File, ByteArray) -> Boolean)? = null
+    private val atomicWriteOverride: ((File, ByteArray) -> Boolean)? = null,
+    private val warnLogger: (String) -> Unit = { message -> Log.w("DeviceProtectedStore", message) }
 ) {
     constructor(context: Context) : this(
         storeFile = resolveDeviceProtectedFile(context),
@@ -282,15 +293,26 @@ class DeviceProtectedAlarmStore(
         }
     }
 
+    fun loadSnapshotOrThrow(): DirectBootAlarmSnapshot = synchronized(fileLock) {
+        when (val result = loadSnapshotResultLocked()) {
+            is DirectBootLoadResult.Loaded -> result.value
+            DirectBootLoadResult.Missing -> DirectBootAlarmSnapshot()
+            is DirectBootLoadResult.Corrupt -> {
+                throw DirectBootPersistenceException("Corrupt Direct Boot snapshot: ${result.reason}")
+            }
+            is DirectBootLoadResult.Unreadable -> {
+                throw DirectBootPersistenceException("Unreadable Direct Boot snapshot: ${result.reason}")
+            }
+        }
+    }
+
     fun loadSnapshotResult(): DirectBootLoadResult<DirectBootAlarmSnapshot> = synchronized(fileLock) {
         loadSnapshotResultLocked()
     }
 
     private fun loadSnapshotResultLocked(): DirectBootLoadResult<DirectBootAlarmSnapshot> {
-        // Primary AtomicFile lookup handles missing primary -> .bak transparently.
         return loadWithRecovery(
             target = storeFile,
-            atomicFile = AtomicFile(storeFile),
             label = "snapshot",
             decoder = DirectBootAlarmCodec::decodeResult
         )
@@ -348,6 +370,19 @@ class DeviceProtectedAlarmStore(
         }
     }
 
+    fun loadEventsOrThrow(): List<DirectBootEventEntry> = synchronized(fileLock) {
+        when (val result = loadEventsResultLocked()) {
+            is DirectBootLoadResult.Loaded -> result.value
+            DirectBootLoadResult.Missing -> emptyList()
+            is DirectBootLoadResult.Corrupt -> {
+                throw DirectBootPersistenceException("Corrupt Direct Boot event journal: ${result.reason}")
+            }
+            is DirectBootLoadResult.Unreadable -> {
+                throw DirectBootPersistenceException("Unreadable Direct Boot event journal: ${result.reason}")
+            }
+        }
+    }
+
     fun loadEventsResult(): DirectBootLoadResult<List<DirectBootEventEntry>> = synchronized(fileLock) {
         loadEventsResultLocked()
     }
@@ -373,7 +408,7 @@ class DeviceProtectedAlarmStore(
             runCatching { backupFileFor(eventsFile).delete() }
         } else {
             if (!writeAtomic(eventsFile, DirectBootAlarmCodec.encodeEvents(remaining))) {
-                Log.w("DeviceProtectedStore", "Could not rewrite remaining events after Room flush")
+                warnLogger("Could not rewrite remaining events after Room flush")
             }
         }
     }
@@ -394,15 +429,20 @@ class DeviceProtectedAlarmStore(
     private fun loadEventsResultLocked(): DirectBootLoadResult<List<DirectBootEventEntry>> {
         return loadWithRecovery(
             target = eventsFile,
-            atomicFile = AtomicFile(eventsFile),
             label = "events",
             decoder = DirectBootAlarmCodec::decodeEventsResult
         )
     }
 
+    /**
+     * Reads the primary file directly before touching AtomicFile.openRead().
+     *
+     * AndroidX core:1.15.0 AtomicFile.openRead() restores a legacy `.bak` file by deleting `target`
+     * and renaming `.bak` -> `target` whenever `.bak` exists, which would destroy corrupt primary
+     * evidence, mask backup-recovery provenance, and allow a stale `.bak` to overwrite a valid primary.
+     */
     private fun <T> loadWithRecovery(
         target: File,
-        atomicFile: AtomicFile,
         label: String,
         decoder: (String?) -> DirectBootLoadResult<T>
     ): DirectBootLoadResult<T> {
@@ -425,7 +465,18 @@ class DeviceProtectedAlarmStore(
                         quarantinedFile = quarantined
                     )
                 }
-                atomicFile.readFully()
+                val bytes = readFileBoundedOrNull(target, MAX_DE_FILE_BYTES.toInt())
+                if (bytes == null) {
+                    val quarantined = quarantineCorruptFile(target, label)
+                    return tryRecoverBackup(
+                        backup = backup,
+                        label = label,
+                        decoder = decoder,
+                        fallbackReason = "Direct Boot $label payload exceeded size limit or became unreadable.",
+                        quarantinedFile = quarantined
+                    )
+                }
+                bytes
             } catch (err: Exception) {
                 return tryRecoverBackup(
                     backup = backup,
@@ -437,7 +488,7 @@ class DeviceProtectedAlarmStore(
                 )
             }
         } else {
-            // Primary missing while .bak exists -> attempt AtomicFile backup recovery.
+            // Primary missing while .bak exists -> recover directly from backup with truthful provenance.
             return tryRecoverBackup(
                 backup = backup,
                 label = label,
@@ -447,22 +498,14 @@ class DeviceProtectedAlarmStore(
             )
         }
 
-        if (primaryBytes.size > MAX_DE_FILE_BYTES) {
-            val quarantined = quarantineCorruptFile(target, label)
-            return tryRecoverBackup(
-                backup = backup,
-                label = label,
-                decoder = decoder,
-                fallbackReason = "Direct Boot $label payload exceeded size limit.",
-                quarantinedFile = quarantined
-            )
-        }
-
         return when (val decoded = decoder(primaryBytes.toString(Charsets.UTF_8))) {
-            is DirectBootLoadResult.Loaded -> decoded
+            is DirectBootLoadResult.Loaded -> decoded.copy(
+                recoveredFromBackup = false,
+                recoverySource = DirectBootRecoverySource.PRIMARY
+            )
             is DirectBootLoadResult.Corrupt -> {
                 val quarantined = quarantineCorruptFile(target, label)
-                Log.w("DeviceProtectedStore", "Corrupt Direct Boot $label detected: ${decoded.reason}")
+                warnLogger("Corrupt Direct Boot $label detected: ${decoded.reason}")
                 tryRecoverBackup(
                     backup = backup,
                     label = label,
@@ -490,12 +533,16 @@ class DeviceProtectedAlarmStore(
                 if (backupBytes != null) {
                     val decodedBackup = decoder(backupBytes.toString(Charsets.UTF_8))
                     if (decodedBackup is DirectBootLoadResult.Loaded) {
-                        Log.w("DeviceProtectedStore", "Recovered Direct Boot $label from AtomicFile backup.")
-                        return DirectBootLoadResult.Loaded(decodedBackup.value, recoveredFromBackup = true)
+                        warnLogger("Recovered Direct Boot $label from AtomicFile backup.")
+                        return DirectBootLoadResult.Loaded(
+                            value = decodedBackup.value,
+                            recoveredFromBackup = true,
+                            recoverySource = DirectBootRecoverySource.BACKUP_FILE
+                        )
                     }
                 }
             } catch (err: Exception) {
-                Log.w("DeviceProtectedStore", "Backup read failed for $label: ${err.javaClass.simpleName}")
+                warnLogger("Backup read failed for $label: ${err.javaClass.simpleName}")
             }
         }
         return if (asUnreadableIfNoBackup) {
@@ -513,10 +560,10 @@ class DeviceProtectedAlarmStore(
             if (!quarantined.exists()) {
                 target.copyTo(quarantined, overwrite = false)
             }
-            Log.w("DeviceProtectedStore", "Quarantined corrupt Direct Boot $label bytes to ${quarantined.name}")
+            warnLogger("Quarantined corrupt Direct Boot $label bytes to ${quarantined.name}")
             quarantined
         } catch (err: Exception) {
-            Log.w("DeviceProtectedStore", "Could not quarantine corrupt $label: ${err.javaClass.simpleName}")
+            warnLogger("Could not quarantine corrupt $label: ${err.javaClass.simpleName}")
             null
         }
     }
@@ -545,7 +592,7 @@ class DeviceProtectedAlarmStore(
     private fun writeAtomic(target: File, encoded: String): Boolean {
         val bytes = encoded.toByteArray(Charsets.UTF_8)
         if (bytes.size > MAX_DE_FILE_BYTES) {
-            Log.w("DeviceProtectedStore", "Refusing oversized write (${bytes.size} bytes) for ${target.name}")
+            warnLogger("Refusing oversized write (${bytes.size} bytes) for ${target.name}")
             return false
         }
         val override = atomicWriteOverride
@@ -553,16 +600,16 @@ class DeviceProtectedAlarmStore(
             return try {
                 override(target, bytes)
             } catch (e: Exception) {
-                Log.w("DeviceProtectedStore", "Injected write failed for ${target.name}: ${e.javaClass.simpleName}")
+                warnLogger("Injected write failed for ${target.name}: ${e.javaClass.simpleName}")
                 false
             }
         }
         val parent = target.parentFile ?: File(".")
         if (!parent.exists() && !parent.mkdirs() && !parent.isDirectory) {
-            Log.w("DeviceProtectedStore", "Could not create directory for ${target.name}")
+            warnLogger("Could not create directory for ${target.name}")
             return false
         }
-        val atomicFile = AtomicFile(target)
+        val atomicFile = if (target === storeFile) AtomicFile(storeFile) else AtomicFile(target)
         var fos: java.io.FileOutputStream? = null
         var committed = false
         return try {
@@ -576,7 +623,7 @@ class DeviceProtectedAlarmStore(
             if (!committed && fos != null) {
                 runCatching { atomicFile.failWrite(fos) }
             }
-            Log.w("DeviceProtectedStore", "Atomic write failed for ${target.name}: ${e.javaClass.simpleName}")
+            warnLogger("Atomic write failed for ${target.name}: ${e.javaClass.simpleName}")
             false
         }
     }

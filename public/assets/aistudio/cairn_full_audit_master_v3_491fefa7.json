@@ -1,0 +1,679 @@
+{
+  "schema_version": "3.0",
+  "title": "Cairn / BloomQuest — Consolidated Historical Findings, Current-State Revalidation, Full Bug Hunt and Repair Mandate",
+  "repository": "https://github.com/mobinis/Self-care-and-life-changing-v3",
+  "created_utc": "2026-12-20T09:45:16.551847+00:00",
+  "baseline": {
+    "last_reported_commit": "a865138e8f5b94f41d1e85731039ffdfb06ad021",
+    "branch": "main",
+    "latest_reported_ci": {
+      "workflow": "Native Android APK #115",
+      "url": "https://github.com/mobinis/Self-care-and-life-changing-v3/actions/runs/50606560428",
+      "status": "failure",
+      "duration": "12m 11s",
+      "tests": {
+        "passed": 995,
+        "failed": 5,
+        "errors": 0,
+        "skipped": 0,
+        "total": 1000
+      },
+      "qa_catalogue": {
+        "executed": 425,
+        "missing": 0
+      },
+      "source_discovery": {
+        "discovered": 1000,
+        "executed": 1000,
+        "unexecuted": 0
+      },
+      "instrumentation": {
+        "tests": 5,
+        "files": 2,
+        "status": "NOT_EXECUTED_REQUIRES_DEVICE"
+      },
+      "android_lint": {
+        "warnings": 63,
+        "errors": 0,
+        "fatal_errors": 0
+      },
+      "gradle": {
+        "version": "8.10.2",
+        "notice": "out of date; compatibility review required before upgrade"
+      },
+      "artifacts": [
+        {
+          "name": "Cairn-Failure-Reports",
+          "sha256": "2011c32ff3111ce39d73ecfa31c9751d0bde28b8f12d083b4ddf0cae50726704"
+        },
+        {
+          "name": "Cairn-QA-Reports-debug",
+          "sha256": "c1bd9131ee10b88eeeefd441574e8a74ae826c9a4e965f6aaa65154ea6d17321"
+        }
+      ]
+    },
+    "freshness_warning": "The baseline above is historical, not proof of current main HEAD or current CI. The next agent MUST fetch current repository state and latest workflow runs before assigning any current status. If repository access fails, record the exact permission/error and continue using available source; do not fabricate a current audit.",
+    "current_repo_access_note": "A repository read attempt through the currently available GitHub integration returned HTTP 404 and installed-repository search returned no match. This does not prove the repository is deleted or private; verify access from the coding environment used for the next run."
+  },
+  "mission": "Reconstruct the actual current architecture and development workflow; import every previous finding/report; verify each against current code; find all additional actionable bugs, regressions, security/data-integrity risks, broken flows, test gaps and workflow defects; repair safely with regression tests; keep auditing and fixing until no actionable issue remains or a genuine external blocker prevents further work. Do not stop at a green build or a finite checklist.",
+  "status_vocabulary": [
+    "FIXED_VERIFIED",
+    "FIXED_NOT_FULLY_VERIFIED",
+    "PARTIALLY_FIXED",
+    "STILL_BROKEN",
+    "REGRESSED",
+    "NOT_REPRODUCIBLE",
+    "NOT_VERIFIABLE",
+    "BLOCKED_EXTERNAL"
+  ],
+  "severity_scale": {
+    "P0": "Critical: active data loss/corruption, exploitable security issue, or core app failure affecting broad usage; immediate containment.",
+    "P1": "High: significant data-integrity, security, alarm/reminder, persistence, or core workflow failure.",
+    "P2": "Medium: meaningful defect, reliability/performance/accessibility issue, or test/CI weakness with bounded impact.",
+    "P3": "Low: minor defect, maintainability/documentation issue, or low-impact polish."
+  },
+  "previous_latest_ci_failures": [
+    {
+      "id": "F-001",
+      "severity": "P2",
+      "test": "DeviceProtectedAlarmStoreTest.corruptJsonDegradesGracefullyWithoutThrowing",
+      "location": "native/app/src/test/java/com/selfcarehero/nativeapp/DeviceProtectedAlarmStoreTest.kt:80",
+      "reported_failure": "Method android.util.Log.w not mocked; stack reaches DeviceProtectedAlarmStore.quarantineCorruptFile(DeviceProtectedAlarmStore.kt:519).",
+      "diagnosis": "Plain JUnit test enters Android logging/quarantine code and retains an obsolete empty-on-corruption expectation.",
+      "required_repair": "Change the test to assert typed Corrupt result and evidence preservation. Use existing Robolectric support or inject a narrow logger. Never restore corrupt-to-empty behavior.",
+      "expected_code_shape": "val result = store.loadSnapshotResult(); assertTrue(result is DirectBootLoadResult.Corrupt); assertEquals(rawCorruptJson, quarantinedFile.readText())",
+      "verification": [
+        "Run focused test",
+        "Run complete native unit suite",
+        "Verify corrupt evidence bytes remain unchanged"
+      ]
+    },
+    {
+      "id": "F-002",
+      "severity": "P2",
+      "test": "OpenSourceHarnessAndOAuthTest.aiHubTabsColdStartOAuthAndPerRunCancellationContractsHold",
+      "location": "native/app/src/test/java/com/selfcarehero/nativeapp/OpenSourceHarnessAndOAuthTest.kt:318",
+      "reported_failure": "Assertion expects repository.loadEncryptedCompanionStore(\"cairn_ai_agent_vault_json\").",
+      "diagnosis": "Agent harness was extracted to SanctuaryViewModelAgentHarness.kt and now calls loadEncryptedCompanionStoreChecked; source-contract test is stale.",
+      "required_repair": "Inspect actual owner and update brittle source contract to checked API. Add behavioral tests for Missing, Loaded, DecryptFailed. Do not revert production API.",
+      "expected_code_shape": "val source = readSrc(\"ui/SanctuaryViewModelAgentHarness.kt\"); assertTrue(source.contains(\"loadEncryptedCompanionStoreChecked(\"))",
+      "verification": [
+        "Focused OAuth/harness tests",
+        "Cancellation and vault-state behavior tests",
+        "Full native suite"
+      ]
+    },
+    {
+      "id": "F-003",
+      "severity": "P1",
+      "test": "Phase1AuditRegressionTest.b002_missingVsCorruptVsBackupRecoveryAndOversizedSnapshot",
+      "location": "native/app/src/test/java/com/selfcarehero/nativeapp/Phase1AuditRegressionTest.kt:134",
+      "reported_failure": "Likely recoveredLoaded.recoveredFromBackup expectation; exact assertion MUST be inspected before changing.",
+      "diagnosis_to_verify": "AndroidX AtomicFile.readFully may automatically restore .bak before custom recovery logic can determine provenance.",
+      "required_repair": "Inspect exact AndroidX version and reproduce real crash layouts. Make provenance truthful; represent automatic/unknown recovery if source cannot be known. Assert recovered content and integrity; do not remove backup recovery or weaken tests.",
+      "verification": [
+        "Inspect dependency implementation/version",
+        "Test primary/backup permutations and interrupted writes",
+        "Test snapshot and oversized/corrupt handling"
+      ]
+    },
+    {
+      "id": "F-004",
+      "severity": "P1",
+      "test": "Phase1AuditRegressionTest.b006_eventJournalDistinguishesCorruptOversizedAndPreservesEvidence",
+      "location": "native/app/src/test/java/com/selfcarehero/nativeapp/Phase1AuditRegressionTest.kt:169",
+      "reported_failure": "Likely event-journal recoveredFromBackup expectation; exact assertion MUST be inspected.",
+      "diagnosis_to_verify": "Same AtomicFile recovery/provenance issue as F-003, through event-journal path.",
+      "required_repair": "Fix shared recovery path once; verify journal evidence preservation, recovered content, and durable Room flush before journal clear.",
+      "verification": [
+        "Focused journal recovery tests",
+        "Interrupted-write permutations",
+        "Durability/flush-order tests"
+      ]
+    },
+    {
+      "id": "F-005",
+      "severity": "P2",
+      "test": "WholeAppOverhaulAndRoutingTest.reviewPinLockQuickAlertsAndDeadRendererContractsHold",
+      "location": "native/app/src/test/java/com/selfcarehero/nativeapp/WholeAppOverhaulAndRoutingTest.kt:107",
+      "reported_failure": "Test reads SanctuaryViewModel.kt and expects old loadEncryptedCompanionStore call.",
+      "diagnosis": "Source test is coupled to former file ownership and method spelling; current checked API belongs to extracted harness.",
+      "required_repair": "Update ownership mapping and checked API assertion; retain save/delete checks against real owners; add behavioral coverage.",
+      "verification": [
+        "Focused routing/harness test",
+        "Full native suite"
+      ]
+    }
+  ],
+  "previous_findings": [
+    {
+      "id": "B-001",
+      "severity": "P1",
+      "title": "Direct Boot writes silently reported success",
+      "previous_status": "IMPLEMENTED_FIX_NEEDS_CALLSITE_VERIFICATION",
+      "reported_evidence": "trySavePlan/tryUpsertSingleInstance/tryRemoveByKey return Result; compatibility methods call getOrThrow; writeAtomic returns false on failure.",
+      "remaining_work": "Trace every scheduler, receiver, worker, boot and UI caller. Find swallowed exceptions, ignored Result, false success UI, retries that duplicate work. Verify end-to-end failure propagation.",
+      "repair_shape": "Use a typed Result/exception at boundaries; callers must branch on failure and never report success or schedule based on failed persistence.",
+      "must_test": [
+        "Disk full",
+        "Permission/read-only failure",
+        "Serialization failure",
+        "Concurrent update",
+        "Caller propagation"
+      ]
+    },
+    {
+      "id": "B-002",
+      "severity": "P1",
+      "title": "Corrupt Direct Boot snapshot silently became empty schedule",
+      "previous_status": "PARTIALLY_FIXED",
+      "reported_evidence": "Typed Missing/Loaded/Corrupt/Unreadable, quarantine and backup attempt exist; loadSnapshot() returns empty snapshot for every non-Loaded and loadUpcoming() calls loadSnapshot().",
+      "remaining_work": "Trace all call sites and remove unsafe collapse. Missing can represent initial empty state; Corrupt/Unreadable must remain explicit and prevent unsafe mutation/scheduling.",
+      "repair_shape": "when (val result = loadSnapshotResult()) { is Loaded -> use(result.value); Missing -> validEmptyInitialState(); Corrupt -> surfacePersistenceErrorAndBlockUnsafeMutation(); Unreadable -> surfacePersistenceErrorAndBlockUnsafeMutation() }",
+      "must_test": [
+        "Missing vs corrupt vs unreadable",
+        "Scheduler behavior",
+        "No overwrite of corrupt evidence",
+        "Recovery path"
+      ]
+    },
+    {
+      "id": "B-003",
+      "severity": "P1",
+      "title": "Broadcast cleanup could be bypassed by wake-lock setup",
+      "previous_status": "IMPLEMENTED_FIX_NEEDS_EDGE_TESTS",
+      "reported_evidence": "BootReceiver.runWithWakeLockAndFinish reportedly uses try/finally, releases acquired lock and finishes pending result.",
+      "remaining_work": "Verify exact source and test PowerManager lookup, lock create/acquire, launch, timeout, cancellation, exception and exactly-once finish. Do not swallow cancellation incorrectly.",
+      "repair_shape": "Acquire state tracked explicitly; a single finally path releases only acquired lock and completes PendingResult exactly once; cleanup must survive setup exceptions.",
+      "must_test": [
+        "Service lookup failure",
+        "Lock create/acquire failure",
+        "Launch failure",
+        "Timeout",
+        "Cancellation",
+        "Double-finish prevention"
+      ]
+    },
+    {
+      "id": "B-004",
+      "severity": "P1",
+      "title": "Vault observer hides decrypt/decode failure",
+      "previous_status": "PARTIALLY_FIXED",
+      "reported_evidence": "vaultLoadStateFlow exposes Missing/Ready/LockedOrCorrupt, while appStateFlow maps LockedOrCorrupt to lastValidAppState or starter seed.",
+      "remaining_work": "Inventory every appStateFlow consumer and ensure fallback data cannot authorize writes/imports/restores or masquerade as decrypted user data.",
+      "repair_shape": "Model vault state explicitly; render safe read-only fallback with visible error; gate mutations and destructive actions until state is Ready or explicit new-vault creation is confirmed.",
+      "must_test": [
+        "Cold-start decrypt failure",
+        "Corruption after valid state",
+        "No writes from fallback state",
+        "No accidental seed overwrite"
+      ]
+    },
+    {
+      "id": "B-005",
+      "severity": "P2",
+      "title": "Stale applyHabitCheck API broke test compilation",
+      "previous_status": "FIXED_FOR_LATEST_REPORTED_CI",
+      "reported_evidence": "Latest reported CI executed 1,000 discovered tests, so the old compile blocker was absent at that baseline.",
+      "remaining_work": "Recheck current HEAD; preserve habit completion, XP, idempotency and persistence behavior.",
+      "repair_shape": "Update tests only to current supported API while asserting actual behavior; do not remove regression coverage.",
+      "must_test": [
+        "Habit complete/uncomplete",
+        "Duplicate action idempotency",
+        "XP correctness",
+        "Persistence round trip"
+      ]
+    },
+    {
+      "id": "B-006",
+      "severity": "P1",
+      "title": "Corrupt Direct Boot event journal silently dropped events",
+      "previous_status": "PARTIALLY_FIXED",
+      "reported_evidence": "Typed event results and evidence-preservation behavior exist; peekEvents()/drainEvents() reportedly collapse non-Loaded to empty.",
+      "remaining_work": "Trace all consumers. Never interpret corruption as no events. Never clear before durable Room transaction/flush.",
+      "repair_shape": "Return typed journal state; drain transaction must commit to Room first, then clear journal; on failure preserve journal for retry with idempotent event IDs.",
+      "must_test": [
+        "Corrupt journal",
+        "Unreadable journal",
+        "Room commit failure",
+        "Crash between commit and clear",
+        "Duplicate replay idempotency"
+      ]
+    },
+    {
+      "id": "B-007",
+      "severity": "P2",
+      "title": "Agent harness health probe followed redirects",
+      "previous_status": "FIXED_IN_PREVIOUS_SOURCE_REVIEW",
+      "reported_evidence": "AiHubView fetch reportedly uses redirect:'error', credentials:'omit', referrerPolicy:'no-referrer'.",
+      "remaining_work": "Recheck all fetch/HTTP clients and redirects, not just health probe.",
+      "repair_shape": "Reject redirects by default for untrusted endpoints; if redirects are needed, validate every hop and prohibit credential forwarding to untrusted origins.",
+      "must_test": [
+        "302/307 redirect",
+        "Cross-origin redirect",
+        "Credential/referrer absence",
+        "Timeout/cancel"
+      ]
+    },
+    {
+      "id": "B-008",
+      "severity": "P1",
+      "title": "Incomplete IP/hostname classifier",
+      "previous_status": "SUBSTANTIALLY_HARDENED_NEEDS_ADVERSARIAL_TESTS",
+      "reported_evidence": "Prior source review found blocks for special IPv4 ranges, noncanonical numeric hosts, localhost subdomains and many IPv6 special ranges.",
+      "remaining_work": "Adversarially test IDNA, URL normalization, IPv4 shorthand/hex/octal, IPv6 mapped/transition, zone IDs, trailing dots, mixed encodings, DNS rebinding and redirects.",
+      "repair_shape": "Canonicalize with one well-tested parser, reject ambiguous numeric host forms and non-global address classes; resolve/validate at connection boundary where possible. Document browser-only DNS rebinding limitations.",
+      "must_test": [
+        "IPv4 special ranges",
+        "IPv6 special ranges",
+        "IDNA/punycode",
+        "Trailing dot",
+        "Numeric shorthand",
+        "Mapped IPv6",
+        "DNS rebinding threat model"
+      ]
+    },
+    {
+      "id": "B-009",
+      "severity": "P1",
+      "title": "OAuth callback accepted duplicate query parameters",
+      "previous_status": "FIXED_IN_PREVIOUS_SOURCE_REVIEW",
+      "reported_evidence": "parseOAuthCallbackCode() reportedly uses getAll(), requires exactly one code and rejects duplicate state.",
+      "remaining_work": "Recheck implementation and tests for missing/mismatched state, duplicate code/state, malformed/oversized code, expiry, replay and PKCE verifier binding.",
+      "repair_shape": "Require exactly one code and state, constant-time state comparison where applicable, single-use state with expiry, bind code exchange to PKCE verifier and exact redirect URI.",
+      "must_test": [
+        "Duplicate parameters",
+        "Missing state",
+        "Mismatch",
+        "Replay",
+        "Expiry",
+        "Oversized/malformed input",
+        "PKCE mismatch"
+      ]
+    },
+    {
+      "id": "B-010",
+      "severity": "P2",
+      "title": "Test-count documentation drift",
+      "previous_status": "NOT_RECHECKED",
+      "reported_evidence": "Earlier documentation showed 871/951/991 while latest report showed 1,000 discovered methods; scope may differ.",
+      "remaining_work": "Identify what each count measures and generate all counts from canonical inventory; do not compare unlike scopes.",
+      "repair_shape": "One inventory script emits discovered/executed/skipped/unexecuted by suite and test type; docs consume generated artifact.",
+      "must_test": [
+        "Inventory reproducibility",
+        "No duplicate test IDs",
+        "Discovered equals executed plus explicit skips/unexecuted"
+      ]
+    },
+    {
+      "id": "B-011",
+      "severity": "P1",
+      "title": "Legacy Direct Boot read wrappers collapse corruption into empty data",
+      "previous_status": "CONFIRMED_SOURCE_GAP_IN_PREVIOUS_REVIEW",
+      "reported_evidence": "loadSnapshot() returns empty snapshot for non-Loaded; loadUpcoming() calls loadSnapshot(); peekEvents()/drainEvents() return empty list for non-Loaded.",
+      "remaining_work": "Reconfirm current source and enumerate all callers. Migrate critical callers to typed APIs.",
+      "repair_shape": "fun loadSnapshotOrThrow() = when (val r = loadSnapshotResult()) { is Loaded -> r.value; Missing -> DirectBootAlarmSnapshot(); is Corrupt -> throw DirectBootPersistenceException(...); is Unreadable -> throw DirectBootPersistenceException(...) }",
+      "must_test": [
+        "Every caller behavior for Missing/Corrupt/Unreadable",
+        "No silent data loss",
+        "Evidence retained"
+      ]
+    },
+    {
+      "id": "B-012",
+      "severity": "P2",
+      "title": "Source-text tests coupled to method spelling and file layout",
+      "previous_status": "CONFIRMED_TEST_QUALITY_GAP",
+      "reported_evidence": "Two latest failures expect old method spelling in SanctuaryViewModel.kt while current implementation is in extracted harness.",
+      "remaining_work": "Correct stale source ownership assertions and add behavioral tests; reduce fragile raw string checks.",
+      "repair_shape": "Read the actual owning source file only for architectural contracts; use unit/behavior tests for runtime semantics.",
+      "must_test": [
+        "Harness vault states",
+        "OAuth hydration",
+        "Cancellation",
+        "Save/delete owner mapping"
+      ]
+    },
+    {
+      "id": "B-013",
+      "severity": "P2",
+      "title": "Android logging prevents plain JVM corruption test reaching assertions",
+      "previous_status": "CONFIRMED_TEST_INFRA_GAP",
+      "reported_evidence": "Latest stack failed at android.util.Log.w in quarantineCorruptFile.",
+      "remaining_work": "Use Robolectric or narrow logger abstraction; do not blanket mock Android APIs.",
+      "repair_shape": "Run Android-dependent test under Robolectric with explicit SDK, or inject Logger interface with production Android implementation and deterministic test fake.",
+      "must_test": [
+        "Quarantine path",
+        "Typed Corrupt",
+        "Raw bytes preserved",
+        "No global mock leakage"
+      ]
+    },
+    {
+      "id": "B-014",
+      "severity": "P1",
+      "title": "AtomicFile recovery provenance may be nondeterministic",
+      "previous_status": "LIKELY_REPRODUCIBLE_NOT_CONFIRMED",
+      "reported_evidence": "loadWithRecovery() calls AtomicFile.readFully() before custom backup decode; snapshot and journal tests likely fail on recoveredFromBackup.",
+      "remaining_work": "Inspect exact AndroidX implementation and test real interrupted-write states before changing contract.",
+      "repair_shape": "Distinguish application-level backup recovery only when reliably observable; otherwise expose RecoverySource.UNKNOWN_OR_ATOMICFILE and never claim a provenance not proven.",
+      "must_test": [
+        "Primary valid",
+        "Backup valid",
+        "Both valid",
+        "Primary corrupt/backup valid",
+        "Both corrupt",
+        "Crash during startWrite",
+        "Crash after write before finish"
+      ]
+    },
+    {
+      "id": "B-015",
+      "severity": "P1",
+      "title": "Vault typed load state not propagated to legacy appStateFlow consumers",
+      "previous_status": "CONFIRMED_CONTRACT_GAP_IN_PREVIOUS_REVIEW",
+      "reported_evidence": "vaultLoadStateFlow emits LockedOrCorrupt but appStateFlow maps it to lastValidAppState or seed.",
+      "remaining_work": "Map all consumers and gate any mutation/destructive action while vault is locked/corrupt.",
+      "repair_shape": "Use sealed VaultLoadState at repository/ViewModel boundary; only expose last-known state as explicitly stale/read-only, never as writable current state.",
+      "must_test": [
+        "Cold start",
+        "Corruption after successful load",
+        "Mutation gating",
+        "Restore/import gating",
+        "No starter-seed overwrite"
+      ]
+    },
+    {
+      "id": "B-016",
+      "severity": "P1",
+      "title": "Android instrumentation not executed in reported CI",
+      "previous_status": "CONFIRMED_VERIFICATION_GAP",
+      "reported_evidence": "Five tests across two files were marked NOT_EXECUTED_REQUIRES_DEVICE.",
+      "remaining_work": "Add emulator-backed CI if runner constraints permit; otherwise create a mandatory device smoke gate and document evidence.",
+      "repair_shape": "Separate JVM/Robolectric confidence from emulator/device proof; emit explicit external gate with device/API/build identity and results.",
+      "must_test": [
+        "Boot/Direct Boot",
+        "Alarm delivery",
+        "Notification/full-screen permission behavior",
+        "Process death/restart",
+        "Locked/unlocked transitions"
+      ]
+    },
+    {
+      "id": "B-017",
+      "severity": "P2",
+      "title": "63 Android lint warnings untriaged",
+      "previous_status": "CONFIRMED_QUALITY_GAP",
+      "reported_evidence": "Latest reported run had 63 warnings and no errors/fatal.",
+      "remaining_work": "Export exact lint ID, file, line, message, severity and disposition. Fix real defects; accept only with written rationale and owner/scope.",
+      "repair_shape": "Machine-readable lint baseline/report; no blanket suppressions; re-run lint and compare warning delta.",
+      "must_test": [
+        "All warning IDs accounted for",
+        "No new warnings",
+        "Accepted suppressions narrowly scoped"
+      ]
+    }
+  ],
+  "additional_audit_domains_not_yet_verified": [
+    {
+      "domain": "Time blocking and calendar",
+      "checklist": [
+        "Chronological ordering and stable tie-breakers",
+        "Exact-time entry and locale parsing",
+        "Timezone changes and DST gaps/overlaps",
+        "Cross-midnight blocks",
+        "Overlap policy and conflict resolution",
+        "Sub-block splitting and consecutive intervals",
+        "Parent/child identity and edits/resizes",
+        "Planned versus actual duration/outcome",
+        "Journal linkage and notes",
+        "Process death/restart restoration",
+        "Mandatory end-of-block reminders and hard-alarm behavior",
+        "Clock source and wall-clock changes"
+      ]
+    },
+    {
+      "domain": "Alarms and notifications",
+      "checklist": [
+        "PendingIntent identity/action/data/request-code collisions",
+        "Stable request-code derivation and migration",
+        "Snooze replacement/cancel race conditions",
+        "Exact alarm permission denied/revoked/regranted",
+        "POST_NOTIFICATIONS denied/regranted",
+        "Android 12+ full-screen intent restrictions and eligibility",
+        "Boot ordering and Direct Boot storage",
+        "Wake lock cleanup and watchdog timeout",
+        "Foreground service start restrictions",
+        "Doze/app standby/battery optimization",
+        "Audio focus, volume, DND and vibration fallback",
+        "OEM process-kill and reboot recovery"
+      ]
+    },
+    {
+      "domain": "Persistence and data integrity",
+      "checklist": [
+        "Room v5 schema and all migration paths",
+        "Schema export and migration test completeness",
+        "DAO transaction boundaries and partial failure",
+        "Concurrent writes and lost updates",
+        "StateFlow/database synchronization",
+        "Encrypted companion stores and format versioning",
+        "Keystore invalidation and key rotation",
+        "Backup/restore compatibility and checksums",
+        "Corrupt/oversized import handling",
+        "Rollback after partial restore",
+        "Event journal flush ordering and idempotency",
+        "Atomic file crash consistency and evidence retention",
+        "Disk full/read-only/storage permission errors"
+      ]
+    },
+    {
+      "domain": "UI, navigation and lifecycle",
+      "checklist": [
+        "Cold start and process recreation",
+        "Deep links and malformed routes",
+        "Back stack and state restoration",
+        "Loading/error/empty/locked states",
+        "Stale ViewModel state and race conditions",
+        "Lifecycle cancellation and duplicate collectors",
+        "Accessibility labels, focus and contrast",
+        "Large font/small screen/RTL/localization",
+        "Offline and slow-network states",
+        "No accidental data reset during onboarding"
+      ]
+    },
+    {
+      "domain": "AI, OAuth and plugin security",
+      "checklist": [
+        "Every HTTP client endpoint validation",
+        "Redirect and credential/referrer policy",
+        "DNS rebinding and IP canonicalization",
+        "OAuth state/PKCE/redirect URI/replay/expiry",
+        "Secrets at rest and log redaction",
+        "Permission boundaries and user consent",
+        "Untrusted JSON/schema validation and size limits",
+        "Plugin isolation and tool argument validation",
+        "Cancellation, timeout, retry and duplicate execution",
+        "Prompt/data injection boundaries and sensitive data exposure"
+      ]
+    },
+    {
+      "domain": "Tasks, goals, learning, habits, journal and analytics",
+      "checklist": [
+        "CRUD and persistence round trips",
+        "Duplicate IDs and collision handling",
+        "Archive/restore and relationship integrity",
+        "Idempotent completion and XP calculations",
+        "Ordering, sorting and pagination",
+        "Date/timezone boundaries and recurring schedules",
+        "Delete cascades and orphan prevention",
+        "Large datasets and export/import compatibility",
+        "Analytics aggregation correctness and empty datasets"
+      ]
+    },
+    {
+      "domain": "Performance and resource use",
+      "checklist": [
+        "Main-thread disk/network/database work",
+        "Recomposition/collector churn",
+        "Large immutable state copies",
+        "Unbounded logs/lists/cache growth",
+        "Visualizer memory/CPU and lifecycle cleanup",
+        "Startup and cold-start latency",
+        "Worker scheduling and battery usage",
+        "Leaks from receivers/services/flows",
+        "Low-memory behavior and graceful degradation"
+      ]
+    },
+    {
+      "domain": "Build, CI and release",
+      "checklist": [
+        "Gradle/AGP/Kotlin/KSP/JDK compatibility",
+        "Dependency drift and known vulnerabilities",
+        "Reproducible builds and pinned actions",
+        "Signing secrets and no secret leakage",
+        "R8/ProGuard release-only behavior",
+        "Manifest/permission changes",
+        "Artifact commit/version/package identity",
+        "Checksums and provenance",
+        "CI fail-fast semantics and reliable reports",
+        "Emulator availability and hardware gate",
+        "No accidental APK upload/publish"
+      ]
+    },
+    {
+      "domain": "Repository hygiene and workflow",
+      "checklist": [
+        "Current branch/HEAD/worktree and user changes",
+        "Instructions and agent handoff consistency",
+        "Duplicate/dead/unused code verified by references",
+        "Generated files and build artifacts policy",
+        "Script portability and deterministic outputs",
+        "Test inventory truth and ownership",
+        "Docs matching actual commands and architecture",
+        "No CI step masks earlier failure",
+        "Small safe patches and rollback strategy"
+      ]
+    }
+  ],
+  "required_finding_schema": {
+    "id": "Stable ID, never reuse or renumber old IDs",
+    "title": "Short precise issue title",
+    "severity": "P0|P1|P2|P3",
+    "confidence": "CONFIRMED|HIGH|MEDIUM|LOW|HYPOTHESIS",
+    "status": "One status from status_vocabulary",
+    "first_reported_in": "Previous report/run/date if known",
+    "last_checked_commit": "Exact SHA",
+    "location": {
+      "file": "repo-relative path",
+      "symbol": "class/function/property",
+      "line_start": 0,
+      "line_end": 0
+    },
+    "evidence": [
+      "Exact source/test/log evidence, not guesses"
+    ],
+    "reproduction": [
+      "Deterministic steps or explicit not-reproduced reason"
+    ],
+    "root_cause": "Mechanism and why the defect exists",
+    "introduction_or_regression_cause": "Commit/change/architecture transition if proven; otherwise unknown",
+    "user_impact": "Concrete data, alarm, security, UX or reliability impact",
+    "fix_plan": [
+      "Minimal safe ordered steps"
+    ],
+    "expected_fixed_code": "Patch/diff or realistic code shape adapted to actual types",
+    "regression_tests": [
+      "Named test and scenario"
+    ],
+    "verification": {
+      "commands": [],
+      "exit_codes": [],
+      "results": [],
+      "evidence_refs": []
+    },
+    "residual_risk": "Remaining uncertainty",
+    "dependencies_or_blockers": []
+  },
+  "workflow_review_and_improvements": {
+    "first": [
+      "Verify repo access, branch, HEAD, clean/dirty worktree and current CI before trusting historical baseline",
+      "Read all previous reports and append findings rather than replacing history",
+      "Map modules, entry points, data flow, background work and test ownership",
+      "Create an issue-to-source-to-test matrix"
+    ],
+    "repair_loop": [
+      "Reproduce one issue",
+      "Capture failing test/log and current source lines",
+      "Identify root cause and blast radius",
+      "Make smallest safe patch",
+      "Add regression test that fails before and passes after",
+      "Run focused test",
+      "Run affected module suite",
+      "Update finding status with commit and evidence",
+      "Continue to next finding and repeat"
+    ],
+    "phase_gates": [
+      "Gate A: repository truth and baseline",
+      "Gate B: P0/P1 data/security/alarm issues",
+      "Gate C: all previous CI failures and historical findings",
+      "Gate D: domain-by-domain full audit",
+      "Gate E: native/web full verification",
+      "Gate F: diff/data/schema/release safety review"
+    ],
+    "reported_commands_to_revalidate": [
+      "cd native && ./gradlew :app:cairnQaVerify --no-daemon",
+      "cd native && ./gradlew :app:testDebugUnitTest :app:jacocoTestDebugUnitTestReport --no-daemon",
+      "cd native && ./gradlew :app:lintDebug -Pandroid.lint.checkTestSources=false --no-daemon",
+      "python3 native/scripts/check_static_quality.py",
+      "npm run lint && npm test && npm run build"
+    ],
+    "improvements_allowed_only_with_evidence": [
+      "Keep test failures hard-failing; summaries may run after failure but never convert failure to success",
+      "Make test inventory generated and scope-labelled",
+      "Add emulator instrumentation if feasible; otherwise explicit physical-device release gate",
+      "Publish machine-readable reports, lint HTML/SARIF and checksums as CI artifacts",
+      "Pin compatible toolchains and isolate Gradle/AGP upgrades",
+      "Use targeted tests after each small patch and full suites at phase boundaries",
+      "Add deterministic fixtures and fault injection for disk, process death, network and permission failures",
+      "Avoid repeated redundant full suites with no code change"
+    ],
+    "branch_policy": "Never push directly to main, force-push, rewrite history or overwrite user work. Use a feature branch and PR if permissions permit. If GitHub write permissions fail, do not retry the same forbidden operation; continue read-only and provide exact patch files.",
+    "release_policy": "Do not build/publish/upload/deliver APK unless user explicitly asks. Verification of code and tests is not release authorization."
+  },
+  "safety_invariants": [
+    "Preserve all current features, workflows, UI, visual design, navigation, theme and app identity.",
+    "Preserve Room schema v5 unless a migration is explicitly justified, designed and tested; no destructive schema shortcut.",
+    "Preserve encryption format, keys, backup compatibility and existing user data.",
+    "Never reset, reseed, overwrite, silently drop or discard user data to pass tests.",
+    "Never delete, skip, weaken or rewrite tests merely to obtain green CI.",
+    "Never map corrupt or unreadable persisted data to a valid empty state.",
+    "Never clear event journal before durable transactional persistence and idempotent recovery.",
+    "Never report a test, fix, device behavior or build as verified without execution evidence.",
+    "No feature removal, visual redesign, broad refactor or dependency upgrade without a demonstrated need and regression coverage.",
+    "No secrets, tokens, private keys or personal data in reports, logs, commits or artifacts."
+  ],
+  "completion_criteria": [
+    "Current repository HEAD and current CI are confirmed and recorded.",
+    "Every historical F-001..F-005 and B-001..B-017 is rechecked against current code; no inherited status is assumed.",
+    "Every previous finding is fixed and verified, or explicitly NOT_REPRODUCIBLE/NOT_VERIFIABLE/BLOCKED_EXTERNAL with detailed evidence and next action.",
+    "Every newly discovered actionable issue is fixed with regression coverage or explicitly blocked with exact reason; no known actionable issue is silently deferred.",
+    "Native tests pass; QA catalogue/source discovery reconcile; no hidden skipped/unexecuted tests.",
+    "TypeScript lint/tests/production build pass if those scripts exist; absent scripts are documented with actual package scripts.",
+    "All Android lint warnings are individually triaged and genuine defects fixed; no blanket suppression.",
+    "Room migration, backup/restore, corruption recovery, encryption and data-preservation tests pass.",
+    "Instrumentation is run on emulator/device or retained as a clearly visible external hardware gate; Robolectric is not represented as device proof.",
+    "Performance/resource issues are measured where alleged; no speculative optimization that changes behavior.",
+    "Final diff, schema, manifests, permissions, encryption, user data and UI are reviewed for unintended changes.",
+    "Reports are updated with current commit, exact changes, commands, exit codes, counts, logs/artifact refs and residual risks.",
+    "A fresh AI account can continue from the reports without needing chat history."
+  ],
+  "stop_rule": "DO NOT STOP after fixing five tests, after a green build, after a green CI run, after known findings, or after writing a report. Continue the audit-repair-verify loop across all modules and all audit domains until every actionable finding is fixed and verified, or a genuine external blocker prevents the remaining work. If blocked in one area, continue independent areas. Never fabricate completion, test results, line numbers, current HEAD, or root causes.",
+  "required_outputs": [
+    "Updated JSON master ledger: docs/engineering/FULL_REPOSITORY_AUDIT_FINDINGS.json",
+    "Detailed human-readable report: docs/engineering/FULL_REPOSITORY_AUDIT_REPORT.md",
+    "Current handoff JSON: cairn_latest_full_audit.json (or repository copy plus downloadable copy)",
+    "Current execution prompt: cairn_full_audit_repair_prompt.md",
+    "Machine-readable test/lint/instrumentation reports and artifact checksums where CI supports them"
+  ]
+}
