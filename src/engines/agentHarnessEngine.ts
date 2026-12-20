@@ -562,17 +562,63 @@ export function isSafeServerBaseUrl(raw: string): { ok: boolean; reason?: string
   if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
     return { ok: false, reason: 'Only http:// (localhost) or https:// endpoints are allowed.' };
   }
+  if (parsed.username || parsed.password) {
+    return { ok: false, reason: 'Embedded URL credentials are not allowed.' };
+  }
+  const rawAuthority = clean.replace(/^https?:\/\//i, '').split(/[/?#]/)[0] ?? '';
+  const rawHost = rawAuthority.includes('@') ? rawAuthority.slice(rawAuthority.lastIndexOf('@') + 1) : rawAuthority;
+  const rawHostNoPort = rawHost.startsWith('[') ? rawHost.slice(0, rawHost.indexOf(']') + 1) : rawHost.split(':')[0] ?? '';
+  if (
+    /^(0x[0-9a-f]+|\d+)$/i.test(rawHostNoPort) ||
+    /^0\d+\./.test(rawHostNoPort)
+  ) {
+    return { ok: false, reason: 'Metadata, local, and non-canonical numeric hosts are blocked.' };
+  }
   const host = parsed.hostname.toLowerCase();
-  const isLoopback = host === '127.0.0.1' || host === 'localhost' || host === '::1' || host === '[::1]';
+  const bareHost = host.startsWith('[') && host.endsWith(']') ? host.slice(1, -1) : host;
+  const isLoopback = bareHost === '127.0.0.1' || bareHost === 'localhost' || bareHost === '::1';
   if (parsed.protocol === 'http:' && !isLoopback) {
     return {
       ok: false,
       reason: 'Plain http:// is allowed only for loopback (127.0.0.1 / localhost). Use https:// (e.g. Tailscale Serve) for remote hosts.',
     };
   }
-  // Block cloud metadata IP SSRF targets
-  if (host === '169.254.169.254' || host === 'metadata.google.internal') {
-    return { ok: false, reason: 'Metadata endpoints are blocked.' };
+  // Block cloud metadata, internal domains, private/link-local IPv4/IPv6, and obfuscated numeric IPs
+  if (
+    bareHost === '169.254.169.254' ||
+    bareHost === 'metadata.google.internal' ||
+    bareHost.endsWith('.internal') ||
+    bareHost.endsWith('.local') ||
+    /^(0x[0-9a-f]+|\d+)$/i.test(bareHost)
+  ) {
+    return { ok: false, reason: 'Metadata, local, and non-canonical numeric hosts are blocked.' };
+  }
+  const ipv4Match = bareHost.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (ipv4Match && !isLoopback) {
+    const octets = ipv4Match.slice(1).map((n) => Number.parseInt(n, 10));
+    const [a, b] = octets;
+    if (
+      octets.some((o) => o > 255) ||
+      a === 0 ||
+      a === 10 ||
+      a === 127 ||
+      (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168)
+    ) {
+      return { ok: false, reason: 'Private, link-local, or unspecified IPv4 endpoints are blocked.' };
+    }
+  }
+  if (
+    bareHost.includes(':') &&
+    !isLoopback &&
+    (bareHost.startsWith('fe80:') ||
+      bareHost.startsWith('fc') ||
+      bareHost.startsWith('fd') ||
+      bareHost.startsWith('::ffff:') ||
+      bareHost === '::')
+  ) {
+    return { ok: false, reason: 'Private, link-local, or IPv4-mapped IPv6 endpoints are blocked.' };
   }
   return { ok: true, normalized: clean };
 }
@@ -617,12 +663,11 @@ export function base64UrlEncodeBytes(bytes: Uint8Array): string {
 }
 
 export function generateCodeVerifier(lengthBytes = 32): string {
-  const bytes = new Uint8Array(lengthBytes);
-  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
-    crypto.getRandomValues(bytes);
-  } else {
-    for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+  if (typeof crypto === 'undefined' || typeof crypto.getRandomValues !== 'function') {
+    throw new Error('Cryptographically secure random source (crypto.getRandomValues) is unavailable.');
   }
+  const bytes = new Uint8Array(lengthBytes);
+  crypto.getRandomValues(bytes);
   return base64UrlEncodeBytes(bytes);
 }
 

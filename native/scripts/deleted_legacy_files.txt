@@ -12,3 +12,5 @@
 app/src/main/java/com/selfcarehero/nativeapp/domain/CopilotRoutingAndBreathEngine.kt
 app/src/main/java/com/selfcarehero/nativeapp/ui/components/PluginDeclarativeRenderer.kt
 app/src/main/res/drawable/ic_stat_sanctuary.xml
+app/src/main/java/com/selfcarehero/nativeapp/ui/components/CloudAiHubDialogContent.kt
+app/src/main/res/drawable/ic_launcher_background.xml

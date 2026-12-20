@@ -54,9 +54,21 @@ test('PKCE callback validator strictly rejects spoofed schemes, hosts, paths, an
 test('isSafeServerBaseUrl blocks SSRF metadata IPs and plain remote HTTP while allowing localhost', () => {
   assert.equal(isSafeServerBaseUrl('http://127.0.0.1:4096').ok, true);
   assert.equal(isSafeServerBaseUrl('http://localhost:11434').ok, true);
+  assert.equal(isSafeServerBaseUrl('http://[::1]:4096').ok, true);
   assert.equal(isSafeServerBaseUrl('https://my-host.tailnet.ts.net').ok, true);
   assert.equal(isSafeServerBaseUrl('http://example.com:4096').ok, false);
   assert.equal(isSafeServerBaseUrl('https://169.254.169.254/latest').ok, false);
+  assert.equal(isSafeServerBaseUrl('https://10.0.0.5/api').ok, false);
+  assert.equal(isSafeServerBaseUrl('https://172.16.0.1/api').ok, false);
+  assert.equal(isSafeServerBaseUrl('https://192.168.1.1/api').ok, false);
+  assert.equal(isSafeServerBaseUrl('https://0.0.0.0/api').ok, false);
+  assert.equal(isSafeServerBaseUrl('https://2130706433/api').ok, false);
+  assert.equal(isSafeServerBaseUrl('https://router.local/api').ok, false);
+  assert.equal(isSafeServerBaseUrl('https://svc.internal/api').ok, false);
+  assert.equal(isSafeServerBaseUrl('https://user:pass@my-host.tailnet.ts.net').ok, false);
+  assert.equal(isSafeServerBaseUrl('https://[fe80::1]/api').ok, false);
+  assert.equal(isSafeServerBaseUrl('https://[fd00::1]/api').ok, false);
+  assert.equal(isSafeServerBaseUrl('https://[::ffff:169.254.169.254]/api').ok, false);
   assert.equal(isSafeServerBaseUrl('javascript:alert(1)').ok, false);
 });
 

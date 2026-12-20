@@ -3955,7 +3955,7 @@ class SanctuaryViewModel(
         val now = System.currentTimeMillis()
         updateState(toast = "📸 Snapshot checkpoint saved") { s ->
             val inv = BackupEngine.getAppStateInventory(s)
-            val unified = buildUnifiedExportState(s)
+            val unified = buildUnifiedExportState(s).copy(snapshots = emptyList())
             val snap = BackupSnapshot(
                 id = DateTimeUtils.nextUniqueId("snap", now),
                 timestamp = now,

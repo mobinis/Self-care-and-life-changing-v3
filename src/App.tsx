@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import {
   Activity,
   BarChart3,
@@ -24,33 +24,66 @@ import {
   X,
 } from 'lucide-react';
 import { CairnLogoMark } from './components/BrandMark';
-import { CommandPaletteModal } from './components/CommandPalette';
-import {
-  BackupHubModal,
-  BreathPacerModal,
-  OfflineAssistantModal,
-  SpeedDialAndCaptureModal,
-} from './components/NativeModals';
-import { RealLifeToolkitModal, type ToolkitTabId } from './components/RealLifeToolkit';
-import { EcosystemFeedModal, RewardStoreModal } from './components/RewardAndFeedModals';
+import type { ToolkitTabId } from './components/RealLifeToolkit';
 import { AppProvider, useAppStore } from './store/AppStore';
 import type {
   GrowthHubId,
   SanctuaryRouteId,
   TimeBlockingModeId,
 } from './types';
-import { GrowthView } from './views/GrowthView';
-import {
-  InsightsView,
-  PluginsView,
-  ReflectView,
-  RemindersView,
-  SettingsView,
-  UrgeView,
-} from './views/InsightsReflectSettings';
-import { AiHubView } from './views/AiHubView';
-import { TimeBlockingView } from './views/TimeBlockingView';
 import { TodayView } from './views/TodayView';
+
+const CommandPaletteModal = lazy(() =>
+  import('./components/CommandPalette').then((m) => ({ default: m.CommandPaletteModal }))
+);
+const BackupHubModal = lazy(() =>
+  import('./components/NativeModals').then((m) => ({ default: m.BackupHubModal }))
+);
+const BreathPacerModal = lazy(() =>
+  import('./components/NativeModals').then((m) => ({ default: m.BreathPacerModal }))
+);
+const OfflineAssistantModal = lazy(() =>
+  import('./components/NativeModals').then((m) => ({ default: m.OfflineAssistantModal }))
+);
+const SpeedDialAndCaptureModal = lazy(() =>
+  import('./components/NativeModals').then((m) => ({ default: m.SpeedDialAndCaptureModal }))
+);
+const RealLifeToolkitModal = lazy(() =>
+  import('./components/RealLifeToolkit').then((m) => ({ default: m.RealLifeToolkitModal }))
+);
+const EcosystemFeedModal = lazy(() =>
+  import('./components/RewardAndFeedModals').then((m) => ({ default: m.EcosystemFeedModal }))
+);
+const RewardStoreModal = lazy(() =>
+  import('./components/RewardAndFeedModals').then((m) => ({ default: m.RewardStoreModal }))
+);
+const GrowthView = lazy(() =>
+  import('./views/GrowthView').then((m) => ({ default: m.GrowthView }))
+);
+const InsightsView = lazy(() =>
+  import('./views/InsightsReflectSettings').then((m) => ({ default: m.InsightsView }))
+);
+const PluginsView = lazy(() =>
+  import('./views/InsightsReflectSettings').then((m) => ({ default: m.PluginsView }))
+);
+const ReflectView = lazy(() =>
+  import('./views/InsightsReflectSettings').then((m) => ({ default: m.ReflectView }))
+);
+const RemindersView = lazy(() =>
+  import('./views/InsightsReflectSettings').then((m) => ({ default: m.RemindersView }))
+);
+const SettingsView = lazy(() =>
+  import('./views/InsightsReflectSettings').then((m) => ({ default: m.SettingsView }))
+);
+const UrgeView = lazy(() =>
+  import('./views/InsightsReflectSettings').then((m) => ({ default: m.UrgeView }))
+);
+const AiHubView = lazy(() =>
+  import('./views/AiHubView').then((m) => ({ default: m.AiHubView }))
+);
+const TimeBlockingView = lazy(() =>
+  import('./views/TimeBlockingView').then((m) => ({ default: m.TimeBlockingView }))
+);
 
 const GROWTH_META: Record<GrowthHubId, { title: string; subtitle: string }> = {
   domains: { title: 'Domains', subtitle: '14 life areas, scorecards & IF-THEN cues' },
@@ -424,49 +457,51 @@ const SanctuaryShell: React.FC = () => {
         className="mx-auto max-w-6xl px-3 py-4 sm:px-6 sm:py-5"
         onClick={() => moreOpen && setMoreOpen(false)}
       >
-        {route === 'today' && (
-          <TodayView
-            onNavigate={(r, h, m) => navigateTo(r, h, m)}
-            onOpenBreathPacer={() => setBreathOpen(true)}
-            onOpenRewardStore={() => setRewardOpen(true)}
-            onOpenToolkit={openToolkit}
-          />
-        )}
-        {route === 'timeblocking' && (
-          <TimeBlockingView mode={tbMode} onChangeMode={setTbMode} />
-        )}
-        {route === 'growth' && (
-          <GrowthView
-            hub={growthHub}
-            onChangeHub={setGrowthHub}
-            onJumpToSkyCalendar={() => navigateTo('timeblocking', undefined, 'plan')}
-          />
-        )}
-        {route === 'insights' && (
-          <InsightsView
-            onNavigate={(r) => navigateTo(r)}
-            onOpenBackupHub={() => setBackupOpen(true)}
-            onOpenRewardStore={() => setRewardOpen(true)}
-          />
-        )}
-        {route === 'reflect' && (
-          <ReflectView
-            onNavigate={(r) => navigateTo(r)}
-            onOpenBreathPacer={() => setBreathOpen(true)}
-          />
-        )}
-        {route === 'urge' && <UrgeView onOpenBreathPacer={() => setBreathOpen(true)} />}
-        {route === 'ai_hub' && <AiHubView />}
-        {route === 'reminders' && <RemindersView />}
-        {route === 'settings' && (
-          <SettingsView
-            onNavigate={(r) => navigateTo(r)}
-            onOpenBackupHub={() => setBackupOpen(true)}
-          />
-        )}
-        {(route === 'plugins' || route === 'plugin_editor' || route === 'plugin_detail') && (
-          <PluginsView />
-        )}
+        <Suspense fallback={null}>
+          {route === 'today' && (
+            <TodayView
+              onNavigate={(r, h, m) => navigateTo(r, h, m)}
+              onOpenBreathPacer={() => setBreathOpen(true)}
+              onOpenRewardStore={() => setRewardOpen(true)}
+              onOpenToolkit={openToolkit}
+            />
+          )}
+          {route === 'timeblocking' && (
+            <TimeBlockingView mode={tbMode} onChangeMode={setTbMode} />
+          )}
+          {route === 'growth' && (
+            <GrowthView
+              hub={growthHub}
+              onChangeHub={setGrowthHub}
+              onJumpToSkyCalendar={() => navigateTo('timeblocking', undefined, 'plan')}
+            />
+          )}
+          {route === 'insights' && (
+            <InsightsView
+              onNavigate={(r) => navigateTo(r)}
+              onOpenBackupHub={() => setBackupOpen(true)}
+              onOpenRewardStore={() => setRewardOpen(true)}
+            />
+          )}
+          {route === 'reflect' && (
+            <ReflectView
+              onNavigate={(r) => navigateTo(r)}
+              onOpenBreathPacer={() => setBreathOpen(true)}
+            />
+          )}
+          {route === 'urge' && <UrgeView onOpenBreathPacer={() => setBreathOpen(true)} />}
+          {route === 'ai_hub' && <AiHubView />}
+          {route === 'reminders' && <RemindersView />}
+          {route === 'settings' && (
+            <SettingsView
+              onNavigate={(r) => navigateTo(r)}
+              onOpenBackupHub={() => setBackupOpen(true)}
+            />
+          )}
+          {(route === 'plugins' || route === 'plugin_editor' || route === 'plugin_detail') && (
+            <PluginsView />
+          )}
+        </Suspense>
       </main>
 
       {/* Floating Toast Notification */}
@@ -537,39 +572,49 @@ const SanctuaryShell: React.FC = () => {
         </div>
       </footer>
 
-      {/* Shared App Modals */}
-      <SpeedDialAndCaptureModal
-        open={speedDialOpen}
-        onClose={() => setSpeedDialOpen(false)}
-        onNavigate={(r, h) => navigateTo(r, h)}
-        onOpenBreathPacer={() => setBreathOpen(true)}
-      />
-      <BreathPacerModal open={breathOpen} onClose={() => setBreathOpen(false)} />
-      <OfflineAssistantModal
-        open={assistantOpen}
-        onClose={() => setAssistantOpen(false)}
-        onNavigate={(r, h) => navigateTo(r, h)}
-      />
-      <BackupHubModal open={backupOpen} onClose={() => setBackupOpen(false)} />
-      <RewardStoreModal open={rewardOpen} onClose={() => setRewardOpen(false)} />
-      <EcosystemFeedModal open={feedOpen} onClose={() => setFeedOpen(false)} />
-      <RealLifeToolkitModal
-        open={toolkitOpen}
-        initialTab={toolkitTab}
-        initialPlaybookId={toolkitPlaybookId}
-        onClose={() => setToolkitOpen(false)}
-        onJumpToTimeline={() => navigateTo('timeblocking', undefined, 'today')}
-      />
-      <CommandPaletteModal
-        open={paletteOpen}
-        onClose={() => setPaletteOpen(false)}
-        onNavigate={(r, h, m) => navigateTo(r, h, m)}
-        onOpenToolkit={openToolkit}
-        onOpenBreathPacer={() => setBreathOpen(true)}
-        onOpenBackupHub={() => setBackupOpen(true)}
-        onOpenRewardStore={() => setRewardOpen(true)}
-        onOpenQuickCapture={() => setSpeedDialOpen(true)}
-      />
+      {/* Shared App Modals (lazy-loaded and mounted only when opened) */}
+      <Suspense fallback={null}>
+        {speedDialOpen && (
+          <SpeedDialAndCaptureModal
+            open={speedDialOpen}
+            onClose={() => setSpeedDialOpen(false)}
+            onNavigate={(r, h) => navigateTo(r, h)}
+            onOpenBreathPacer={() => setBreathOpen(true)}
+          />
+        )}
+        {breathOpen && <BreathPacerModal open={breathOpen} onClose={() => setBreathOpen(false)} />}
+        {assistantOpen && (
+          <OfflineAssistantModal
+            open={assistantOpen}
+            onClose={() => setAssistantOpen(false)}
+            onNavigate={(r, h) => navigateTo(r, h)}
+          />
+        )}
+        {backupOpen && <BackupHubModal open={backupOpen} onClose={() => setBackupOpen(false)} />}
+        {rewardOpen && <RewardStoreModal open={rewardOpen} onClose={() => setRewardOpen(false)} />}
+        {feedOpen && <EcosystemFeedModal open={feedOpen} onClose={() => setFeedOpen(false)} />}
+        {toolkitOpen && (
+          <RealLifeToolkitModal
+            open={toolkitOpen}
+            initialTab={toolkitTab}
+            initialPlaybookId={toolkitPlaybookId}
+            onClose={() => setToolkitOpen(false)}
+            onJumpToTimeline={() => navigateTo('timeblocking', undefined, 'today')}
+          />
+        )}
+        {paletteOpen && (
+          <CommandPaletteModal
+            open={paletteOpen}
+            onClose={() => setPaletteOpen(false)}
+            onNavigate={(r, h, m) => navigateTo(r, h, m)}
+            onOpenToolkit={openToolkit}
+            onOpenBreathPacer={() => setBreathOpen(true)}
+            onOpenBackupHub={() => setBackupOpen(true)}
+            onOpenRewardStore={() => setRewardOpen(true)}
+            onOpenQuickCapture={() => setSpeedDialOpen(true)}
+          />
+        )}
+      </Suspense>
     </div>
   );
 };

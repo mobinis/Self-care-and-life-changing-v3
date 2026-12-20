@@ -9,6 +9,7 @@
     <exclude domain="file" path="direct_boot_alarm_snapshot.json" />
     <exclude domain="file" path="direct_boot_alarm_events.json" />
     <exclude domain="file" path="cairn_plugins_v1" />
+    <exclude domain="file" path="cairn_plugins_v2" />
     <exclude domain="file" path="icons" />
     <exclude domain="file" path="crash_log_last.txt" />
     <exclude domain="file" path="screen_tour_in_progress.txt" />

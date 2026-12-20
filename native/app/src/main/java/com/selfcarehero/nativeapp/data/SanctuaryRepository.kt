@@ -597,8 +597,31 @@ class SanctuaryRepository(
                     preserved.byteCount == expectedBytes.size &&
                     preserved.sha256Hex == expectedSha &&
                     runCatching {
-                        val diskBytes = preservedCanonical.readBytes()
-                        diskBytes.contentEquals(expectedBytes) && sha256Hex(diskBytes) == expectedSha
+                        val digest = MessageDigest.getInstance("SHA-256")
+                        val buffer = ByteArray(8192)
+                        var offset = 0
+                        var matches = true
+                        preservedCanonical.inputStream().use { input ->
+                            while (true) {
+                                val read = input.read(buffer)
+                                if (read <= 0) break
+                                if (offset + read > expectedBytes.size) {
+                                    matches = false
+                                    break
+                                }
+                                for (i in 0 until read) {
+                                    if (buffer[i] != expectedBytes[offset + i]) {
+                                        matches = false
+                                        break
+                                    }
+                                }
+                                if (!matches) break
+                                digest.update(buffer, 0, read)
+                                offset += read
+                            }
+                        }
+                        val computedSha = digest.digest().joinToString("") { "%02x".format(Locale.ROOT, it) }
+                        matches && offset == expectedBytes.size && computedSha == expectedSha
                     }.getOrDefault(false)
                 if (!verified) {
                     return@withLock Result.failure(
@@ -623,6 +646,11 @@ class SanctuaryRepository(
         val parsed = validation.parsedState
         if (!validation.valid || parsed == null) {
             return Result.failure(IllegalArgumentException(validation.error ?: "Invalid backup payload"))
+        }
+        if (validation.checksumVerified == false) {
+            return Result.failure(
+                IllegalArgumentException("Backup integrity checksum mismatch. Import rejected to protect your vault.")
+            )
         }
         return if (saveHealthySnapshot != null || preserveUnreadableVault != null) {
             replaceVaultWithSafeguard(
