@@ -163,7 +163,7 @@ object HabitAutomaticityAndCbtEngine {
         nodeId: String,
         referenceDateStr: String = "2026-11-26"
     ): HabitAutomaticityReport {
-        val refDay = isoToDayIndex(referenceDateStr) ?: (System.currentTimeMillis() / 86_400_000L)
+        val refDay = isoToDayIndex(referenceDateStr) ?: LocalDate.now().toEpochDay()
 
         val uniqueDayIndices = mutableSetOf<Long>()
         for (ev in events) {

@@ -2,9 +2,10 @@
 
 - **Repository:** `https://github.com/mobinis/Self-care-and-life-changing-v3`
 - **Base Commit (`main`):** `41a3e631c67caff45c18ceab8ab67852c607c16f`
+- **Subsequent `main` Commit (Reconciled):** `3f1864c5804fdc47bbdbf1b68da7441f26ab5b88` (*"feat(app): add backup checksum validation and lazy boundary error handling"*) synced the Phase 0.5 code, doc, test edits and `package-lock.json` deletion onto `main`. However, `public/assets/aistudio/BLOOMPLUGIN_HANDOFF_GEMINI_COMPATIBLE_e2fb5a13.pdf` (34.8 MB / 33.2 MiB) remained present on remote `main`, and `Native Android APK` run `50601183833` still required follow-up verification/repairs. Follow-up branch: `fix/full-repo-bug-elimination`.
 - **Android Identity:** `io.github.mobinis.cairn` (`versionCode = 37`, `versionName = 3.6.0`, Room schema v5 unchanged)
-- **Local Reconciliation Branch:** `phase-0-5/reconciliation-and-repair` (prepared in `/tmp/bq_repo`; patch exported to `/tmp/bq_phase05_reconciliation.patch`)
-- **Push Status:** **BLOCKED** — No `GITHUB_TOKEN`, `GH_TOKEN`, `GIT_TOKEN`, `gh` CLI, or `~/.git-credentials` available in this environment. No push to `main` or PR creation occurred.
+- **Historical Phase 0.5 Branch:** `phase-0-5/reconciliation-and-repair` (superseded by `3f1864c5804fdc47bbdbf1b68da7441f26ab5b88` and `fix/full-repo-bug-elimination`)
+- **Push Status:** **BLOCKED** — No `GITHUB_TOKEN`, `GH_TOKEN`, `GIT_TOKEN`, `gh` CLI, or `~/.git-credentials` available in this environment. No push to `main` or PR creation occurred from this environment.
 
 ---
 

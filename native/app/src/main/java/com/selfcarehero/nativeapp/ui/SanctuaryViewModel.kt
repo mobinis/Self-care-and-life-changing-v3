@@ -23,6 +23,7 @@ import com.selfcarehero.nativeapp.data.FrictionLogEntity
 import com.selfcarehero.nativeapp.data.GuardedReplaceResult
 import com.selfcarehero.nativeapp.data.SanctuaryRepository
 import com.selfcarehero.nativeapp.data.UserPreferencesSnapshot
+import com.selfcarehero.nativeapp.data.VaultLoadState
 import com.selfcarehero.nativeapp.data.VaultSafeguardStatus
 import com.selfcarehero.nativeapp.domain.AdaptiveReminderChannels
 import com.selfcarehero.nativeapp.domain.AdaptiveReminderEngine
@@ -165,6 +166,7 @@ import com.selfcarehero.nativeapp.plugins.TimeBlockSummaryProjection
 import com.selfcarehero.nativeapp.plugins.TodaySummaryProjection
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -228,6 +230,9 @@ class SanctuaryViewModel(
     val scheduler = NativeAlarmScheduler(application)
     val safManager = BackupSafManager(application)
     val selfTestRunner = DeviceSelfTestRunner(application)
+
+    val vaultLoadState: StateFlow<VaultLoadState> = repository.vaultLoadStateFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, VaultLoadState.Loading)
 
     val appState: StateFlow<AppState> = repository.appStateFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, SeedDataFactory.createInitialState())
@@ -3826,7 +3831,13 @@ class SanctuaryViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             safManager.readPreImportRestorePoint().onSuccess { rawJson ->
                 stateMutationMutex.withLock {
-                    val readableCurrent = runCatching { repository.getCurrentAppStateSync() }.getOrNull()
+                    val readableCurrent = try {
+                        repository.getCurrentAppStateSync()
+                    } catch (ce: CancellationException) {
+                        throw ce
+                    } catch (_: Exception) {
+                        null
+                    }
                     val validation = BackupEngine.validateAndPrepareImport(rawJson, readableCurrent)
                     val incoming = validation.parsedState
                     if (!validation.valid || incoming == null) {
@@ -3893,7 +3904,8 @@ class SanctuaryViewModel(
             stateMutationMutex.withLock {
                 replaceStateWithSafeguard(
                     nextState = restored,
-                    importSource = "encrypted_sync_token"
+                    importSource = "encrypted_sync_token",
+                    checksumVerified = true
                 ).onSuccess { result ->
                     if (result.safeguard is VaultSafeguardStatus.ExportSnapshotSaved) {
                         _preImportRestorePointMs.value = result.safeguard.timestampMs
@@ -3985,13 +3997,16 @@ class SanctuaryViewModel(
     fun restoreLocalSnapshot(snapshotId: String) {
         viewModelScope.launch(Dispatchers.IO) {
             stateMutationMutex.withLock {
-                val currentPersisted = runCatching { repository.getCurrentAppStateSync() }
-                    .getOrElse { err ->
-                        showToast(
-                            "Restore blocked: existing encrypted vault is unreadable, so local snapshots cannot be verified safely (${err.message ?: "vault locked"}). Your original vault data was left untouched."
-                        )
-                        return@withLock
-                    }
+                val currentPersisted = try {
+                    repository.getCurrentAppStateSync()
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (err: Exception) {
+                    showToast(
+                        "Restore blocked: existing encrypted vault is unreadable, so local snapshots cannot be verified safely (${err.message ?: "vault locked"}). Your original vault data was left untouched."
+                    )
+                    return@withLock
+                }
                 val snap = currentPersisted.snapshots.firstOrNull { it.id == snapshotId }
                 if (snap == null) {
                     showToast("Restore blocked: selected local snapshot was not found in the stored vault.")

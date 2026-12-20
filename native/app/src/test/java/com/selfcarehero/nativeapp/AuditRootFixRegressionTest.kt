@@ -110,14 +110,21 @@ class AuditRootFixRegressionTest {
         assertNotNull(created)
         assertTrue("Created habit must attach to a real pillar (p != \"0\")", created!!.p != "0")
         assertTrue("Parent pillar must exist in roots", exec.nextAppState.nodes.any { it.id == created.p && it.p == "0" })
-        val completion = XpAndStreakEngine.applyHabitCheck(
-            nodes = exec.nextAppState.nodes,
-            ev = exec.nextAppState.ev,
+        val beforeXp = XpAndStreakEngine.computeProgression(exec.nextAppState.ev).totalXp
+        val completed = XpAndStreakEngine.toggleHabit(
+            state = exec.nextAppState,
             habitId = created.id,
             todayStr = CairnTestFixtures.FIXED_TODAY,
             nowMs = nowMs + 200L
         )
-        assertTrue(completion.awardedXp > 0)
+        assertTrue(
+            "Expected habit completion event for today",
+            completed.ev.any { it.n == created.id && it.d == CairnTestFixtures.FIXED_TODAY }
+        )
+        assertTrue(
+            "Expected XP to increase after completing habit",
+            XpAndStreakEngine.computeProgression(completed.ev).totalXp > beforeXp
+        )
     }
 
     @Test

@@ -460,8 +460,9 @@ class DeviceSelfTestRunner(
             val queueOk = peeked.size == 1 && remaining.size == 1 && remaining.first().alarmId == "ev_probe_2"
 
             storeFile.writeText("{corrupt_json_not_valid!!!")
-            val corruptRecovered = probeStore.loadSnapshot()
-            val corruptHandled = corruptRecovered.instances.isEmpty()
+            val corruptResult = probeStore.loadSnapshotResult()
+            val corruptHandled = corruptResult is DirectBootLoadResult.Corrupt ||
+                (corruptResult is DirectBootLoadResult.Loaded && corruptResult.recoveredFromBackup)
 
             val ok = roundTripOk && queueOk && corruptHandled
             SelfTestAutoResult(

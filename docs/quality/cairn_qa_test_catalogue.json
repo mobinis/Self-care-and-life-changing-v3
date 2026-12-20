@@ -5903,17 +5903,17 @@
       "category_code": "E",
       "category_name": "Android Lifecycle, Alarms, Direct Boot & Device Rules",
       "feature": "Alarms & Reminders",
-      "summary": "Direct Boot Codec Handles Corrupt Json Gracefully",
+      "summary": "Direct Boot Codec Reports Corrupt Json Explicitly",
       "setup": "Deterministic fixture in CairnAndroidLifecycleAndAlarmsQaSuiteTest",
-      "action": "Execute cairnAnd032_directBootCodecHandlesCorruptJsonGracefully() exercising Alarms & Reminders",
-      "expected_result": "Direct Boot Codec Handles Corrupt Json Gracefully passes all JUnit assertions without uncaught exceptions",
+      "action": "Execute cairnAnd032_directBootCodecReportsCorruptJsonExplicitly() exercising Alarms & Reminders",
+      "expected_result": "Malformed Direct Boot JSON returns DecodeResult.Corrupt rather than silently degrading to an empty list",
       "test_layer": "JVM / Contract (JUnit 4)",
       "kotlin_class": "com.selfcarehero.nativeapp.qa.CairnAndroidLifecycleAndAlarmsQaSuiteTest",
-      "kotlin_method": "cairnAnd032_directBootCodecHandlesCorruptJsonGracefully",
+      "kotlin_method": "cairnAnd032_directBootCodecReportsCorruptJsonExplicitly",
       "source_file": "native/app/src/test/java/com/selfcarehero/nativeapp/qa/CairnAndroidLifecycleAndAlarmsQaSuiteTest.kt",
-      "source_line": 378,
+      "source_line": 404,
       "status": "IMPLEMENTED_STATICALLY_VERIFIED_BLOCKED_NO_JDK_IN_CONTAINER",
-      "ci_command": "cd native && ./gradlew :app:testDebugUnitTest --tests \"com.selfcarehero.nativeapp.qa.CairnAndroidLifecycleAndAlarmsQaSuiteTest.cairnAnd032_directBootCodecHandlesCorruptJsonGracefully\" --no-daemon"
+      "ci_command": "cd native && ./gradlew :app:testDebugUnitTest --tests \"com.selfcarehero.nativeapp.qa.CairnAndroidLifecycleAndAlarmsQaSuiteTest.cairnAnd032_directBootCodecReportsCorruptJsonExplicitly\" --no-daemon"
     },
     {
       "id": "CAIRN-AND-033",

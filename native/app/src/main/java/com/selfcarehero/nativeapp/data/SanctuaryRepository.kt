@@ -54,6 +54,13 @@ sealed class CompanionStoreLoadResult {
     data class DecryptFailed(val cause: Throwable) : CompanionStoreLoadResult()
 }
 
+sealed class VaultLoadState {
+    data object Loading : VaultLoadState()
+    data object Missing : VaultLoadState()
+    data class Ready(val state: AppState) : VaultLoadState()
+    data class LockedOrCorrupt(val cause: Throwable) : VaultLoadState()
+}
+
 class SanctuaryRepository(
     context: Context,
     private val atRestCipher: JournalTextCipher = AndroidKeystoreJournalCipher.default(),
@@ -67,18 +74,31 @@ class SanctuaryRepository(
     @Volatile
     private var lastValidAppState: AppState? = null
 
-    val appStateFlow: Flow<AppState> = dao.observePrimaryVault().map { vault ->
+    /**
+     * Explicit typed observation contract distinguishing Loading, Missing (fresh install),
+     * Ready (decrypted user vault), and LockedOrCorrupt (decrypt/decode failure).
+     */
+    val vaultLoadStateFlow: Flow<VaultLoadState> = dao.observePrimaryVault().map { vault ->
         if (vault == null) {
-            SeedDataFactory.createInitialState().also { lastValidAppState = it }
+            VaultLoadState.Missing
         } else {
             try {
                 val decodedJson = atRestCipher.decrypt(vault.fullStateJson)
-                SanctuaryJson.decodeFromString(AppState.serializer(), decodedJson).also {
-                    lastValidAppState = it
-                }
-            } catch (_: Exception) {
-                lastValidAppState ?: SeedDataFactory.createInitialState()
+                val decoded = SanctuaryJson.decodeFromString(AppState.serializer(), decodedJson)
+                lastValidAppState = decoded
+                VaultLoadState.Ready(decoded)
+            } catch (err: Exception) {
+                VaultLoadState.LockedOrCorrupt(err)
             }
+        }
+    }
+
+    val appStateFlow: Flow<AppState> = vaultLoadStateFlow.map { loadState ->
+        when (loadState) {
+            is VaultLoadState.Ready -> loadState.state
+            is VaultLoadState.Missing -> SeedDataFactory.createInitialState().also { lastValidAppState = it }
+            is VaultLoadState.LockedOrCorrupt -> lastValidAppState ?: SeedDataFactory.createInitialState()
+            is VaultLoadState.Loading -> lastValidAppState ?: SeedDataFactory.createInitialState()
         }
     }
 

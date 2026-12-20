@@ -65,16 +65,39 @@ object DirectBootAlarmCodec {
             .take(maxItems.coerceAtLeast(1))
     }
 
+    sealed class DecodeResult {
+        data object Missing : DecodeResult()
+        data class Decoded(val items: List<DirectBootAlarmSnapshot>) : DecodeResult()
+        data class Corrupt(val reason: String) : DecodeResult()
+    }
+
+    fun deserializeSnapshotsResult(
+        rawJson: String?,
+        nowMs: Long,
+        maxItems: Int = MAX_STORED_ITEMS
+    ): DecodeResult {
+        if (rawJson == null) return DecodeResult.Missing
+        if (rawJson.isBlank()) return DecodeResult.Corrupt("Blank Direct Boot JSON payload.")
+        return try {
+            val parsed = SanctuaryJson.decodeFromString(
+                ListSerializer(DirectBootAlarmSnapshot.serializer()),
+                rawJson
+            )
+            DecodeResult.Decoded(pruneExpired(parsed, nowMs = nowMs, maxItems = maxItems))
+        } catch (err: Exception) {
+            DecodeResult.Corrupt("Malformed Direct Boot JSON (${err.javaClass.simpleName}).")
+        }
+    }
+
     fun deserializeSnapshots(
         rawJson: String?,
         nowMs: Long,
         maxItems: Int = MAX_STORED_ITEMS
     ): List<DirectBootAlarmSnapshot> {
-        if (rawJson.isNullOrBlank()) return emptyList()
-        val parsed = runCatching {
-            SanctuaryJson.decodeFromString(ListSerializer(DirectBootAlarmSnapshot.serializer()), rawJson)
-        }.getOrDefault(emptyList())
-        return pruneExpired(parsed, nowMs = nowMs, maxItems = maxItems)
+        return when (val result = deserializeSnapshotsResult(rawJson, nowMs, maxItems)) {
+            is DecodeResult.Decoded -> result.items
+            else -> emptyList()
+        }
     }
 
     fun toScheduledInstances(

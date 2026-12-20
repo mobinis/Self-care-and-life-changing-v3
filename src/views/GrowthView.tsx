@@ -31,6 +31,7 @@ import {
   computeExplorationAmbidexterity,
   computeTransformationPortfolioInsight,
   computeTransformationScience,
+  daysBetween,
   todayStr,
 } from '../engines/scienceAndSky';
 import { parseSafeNumberInput } from '../engines/stateSanitizer';
@@ -455,10 +456,7 @@ export const GrowthView: React.FC<{
               1,
               Math.min(
                 activeCycle.durationDays,
-                Math.floor(
-                  (new Date(`${today}T00:00:00`).getTime() - new Date(`${activeCycle.startDate}T00:00:00`).getTime()) /
-                    86_400_000
-                ) + 1
+                daysBetween(activeCycle.startDate, today) + 1
               )
             )
           : 0;

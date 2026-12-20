@@ -349,7 +349,7 @@ object TimeBlockingAlmanacEngine {
         return (0 until 42).map { offset ->
             val dt = gridStart.plusDays(offset.toLong())
             val iso = dt.format(ISO_FMT)
-            val list = tasksByDate[iso].orEmpty().sortedBy { it.scheduledTime }
+            val list = tasksByDate[iso].orEmpty().sortedBy { DateTimeUtils.parseTimeMinutes(it.scheduledTime) }
             val logs = logsByDate[iso].orEmpty()
             val completed = list.filter { it.completed }
             val planned = list.sumOf { max(0, it.estimatedDurationMinutes) }

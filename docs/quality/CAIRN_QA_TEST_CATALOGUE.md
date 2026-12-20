@@ -369,7 +369,7 @@
 | `CAIRN-AND-029` | E | Alarms & Reminders | Alarm Diagnostic Policy Sanitizes Pii And Clamps Length | JVM / Contract (JUnit 4) | `CairnAndroidLifecycleAndAlarmsQaSuiteTest.kt:348` |
 | `CAIRN-AND-030` | E | Alarms & Reminders | Alarm Diagnostic Policy Normalizes Unknown Event Types | JVM / Contract (JUnit 4) | `CairnAndroidLifecycleAndAlarmsQaSuiteTest.kt:356` |
 | `CAIRN-AND-031` | E | Alarms & Reminders | Direct Boot Codec Caps Prunes Expired And Strips Private Messages | JVM / Contract (JUnit 4) | `CairnAndroidLifecycleAndAlarmsQaSuiteTest.kt:363` |
-| `CAIRN-AND-032` | E | Alarms & Reminders | Direct Boot Codec Handles Corrupt Json Gracefully | JVM / Contract (JUnit 4) | `CairnAndroidLifecycleAndAlarmsQaSuiteTest.kt:378` |
+| `CAIRN-AND-032` | E | Alarms & Reminders | Direct Boot Codec Reports Corrupt Json Explicitly | JVM / Contract (JUnit 4) | `CairnAndroidLifecycleAndAlarmsQaSuiteTest.kt:404` |
 | `CAIRN-AND-033` | E | Becoming (Identity & Practice) | Becoming Reminder Uses Gentle Normal Mode Never Forced Hard Alarm | JVM / Contract (JUnit 4) | `CairnAndroidLifecycleAndAlarmsQaSuiteTest.kt:384` |
 | `CAIRN-AND-034` | E | Alarms & Reminders | Boot Receiver Enforces Explicit Action Allowlist And Wake Lock Release | JVM / Contract (JUnit 4) | `CairnAndroidLifecycleAndAlarmsQaSuiteTest.kt:392` |
 | `CAIRN-AND-035` | E | Alarms & Reminders | Manifest Declares Direct Boot Aware On Boot Receiver And Alarm Receiver | JVM / Contract (JUnit 4) | `CairnAndroidLifecycleAndAlarmsQaSuiteTest.kt:410` |

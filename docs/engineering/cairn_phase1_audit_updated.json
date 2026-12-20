@@ -1,0 +1,259 @@
+{
+  "schema_version": "1.1",
+  "report_title": "Cairn / BloomQuest Phase 1 Audit Repair Report (Updated)",
+  "repository": "https://github.com/mobinis/Self-care-and-life-changing-v3",
+  "android_identity": {
+    "applicationId": "io.github.mobinis.cairn",
+    "versionCode": 37,
+    "versionName": "3.6.0",
+    "roomSchemaVersion": 5
+  },
+  "branch_reviewed": "fix/full-repo-bug-elimination",
+  "base_main_commit": "3f1864c5804fdc47bbdbf1b68da7441f26ab5b88",
+  "prior_repair_commits_on_branch": [
+    "d2fc979 fix(web): harden SSRF/OAuth/PKCE, DST math, and retryable lazy loading",
+    "cdb62fb fix(android): enforce v2 checksum fail-closed, AEAD integritySource, passphrase clearing, and cancellation safety",
+    "3c1edee docs: reconcile Phase 0.5 report with main commit 3f1864c",
+    "9e9c6b9 chore(repo): remove unused 33.2 MiB handoff PDF"
+  ],
+  "remote_push_status": "blocked_no_github_credentials",
+  "apk_built": false,
+  "safety_constraints_preserved": {
+    "preserve_all_existing_features": true,
+    "preserve_visual_design_and_app_identity": true,
+    "preserve_room_schema_v5": true,
+    "preserve_encryption_and_backup_compatibility": true,
+    "preserve_alarm_reminder_and_time_blocking_semantics": true,
+    "do_not_delete_user_data": true,
+    "no_tests_deleted_or_weakened": true,
+    "do_not_push_to_main_or_force_push": true,
+    "do_not_build_or_publish_apk": true
+  },
+  "ci_evidence_baseline": {
+    "base_commit": "3f1864c5804fdc47bbdbf1b68da7441f26ab5b88",
+    "general_checks_run": {
+      "run_id": 50601183841,
+      "status": "completed",
+      "conclusion": "success"
+    },
+    "native_workflow_run": {
+      "run_id": 50601183833,
+      "job_id": 156136249693,
+      "status": "completed",
+      "conclusion": "failure",
+      "production_kotlin_compile": "passed",
+      "android_lint": "passed_with_63_warnings_0_errors",
+      "unit_test_kotlin_compile": "failed",
+      "exact_compile_error": "AuditRootFixRegressionTest.kt:113:44 Unresolved reference 'applyHabitCheck'.",
+      "artifacts_access": "auth_gated_http_401_403"
+    }
+  },
+  "findings": [
+    {
+      "id": "B-005",
+      "severity": "P0_CI_BLOCKER",
+      "status": "fixed_in_source_android_compile_blocked_no_jdk",
+      "title": "Stale Kotlin regression test calls removed API and blocks all unit-test compilation",
+      "files": [
+        "native/app/src/test/java/com/selfcarehero/nativeapp/AuditRootFixRegressionTest.kt"
+      ],
+      "resolution": "Replaced removed XpAndStreakEngine.applyHabitCheck(...) with XpAndStreakEngine.toggleHabit(state, habitId, todayStr, nowMs) and verified today's event record and XP increase via computeProgression(ev).",
+      "verification": {
+        "static_kotlin_syntax": "passed",
+        "static_quality": "passed",
+        "gradle_unit_test": "not_executed_blocked_no_jdk"
+      }
+    },
+    {
+      "id": "B-001",
+      "severity": "P1_HIGH",
+      "status": "fixed_in_source_android_compile_blocked_no_jdk",
+      "title": "Direct Boot alarm snapshot writes can fail while callers report success",
+      "files": [
+        "native/app/src/main/java/com/selfcarehero/nativeapp/alarms/DeviceProtectedAlarmStore.kt",
+        "native/app/src/main/java/com/selfcarehero/nativeapp/alarms/NativeAlarmScheduler.kt",
+        "native/app/src/test/java/com/selfcarehero/nativeapp/Phase1AuditRegressionTest.kt"
+      ],
+      "resolution": "Added DirectBootPersistenceException and Result-returning trySavePlan/tryUpsertSingleInstance/tryRemoveByKey/tryAppendEvent APIs plus injectable atomicWriteOverride for fault-injection testing. savePlan/upsertSingleInstance/removeByKey now throw DirectBootPersistenceException on write failure; appendEvent returns Boolean. NativeAlarmScheduler callers switched to try* variants with Log.w diagnostics so OS scheduling is not aborted.",
+      "verification": {
+        "static_kotlin_syntax": "passed",
+        "static_quality": "passed",
+        "contract_atomic_file_store_file": "passed",
+        "gradle_unit_test": "not_executed_blocked_no_jdk"
+      }
+    },
+    {
+      "id": "B-002",
+      "severity": "P1_HIGH",
+      "status": "fixed_in_source_android_compile_blocked_no_jdk",
+      "title": "Corrupt or unreadable Direct Boot alarm data silently degrades to an empty schedule",
+      "files": [
+        "native/app/src/main/java/com/selfcarehero/nativeapp/alarms/DeviceProtectedAlarmStore.kt",
+        "native/app/src/main/java/com/selfcarehero/nativeapp/domain/DirectBootAlarmCodec.kt",
+        "native/app/src/main/java/com/selfcarehero/nativeapp/alarms/DeviceSelfTestRunner.kt",
+        "native/app/src/test/java/com/selfcarehero/nativeapp/DirectBootAlarmStoreTest.kt",
+        "native/app/src/test/java/com/selfcarehero/nativeapp/qa/CairnAndroidLifecycleAndAlarmsQaSuiteTest.kt",
+        "docs/quality/CAIRN_QA_TEST_CATALOGUE.md",
+        "docs/quality/cairn_qa_test_catalogue.json",
+        "native/app/src/test/java/com/selfcarehero/nativeapp/Phase1AuditRegressionTest.kt"
+      ],
+      "resolution": "Introduced DirectBootLoadResult (Missing, Loaded(recoveredFromBackup), Corrupt(quarantinedFile), Unreadable) in alarms/DeviceProtectedAlarmStore.kt and DecodeResult (Missing, Decoded, Corrupt) in domain/DirectBootAlarmCodec.kt. Added bounded backup recovery via readFileBoundedOrNull(), non-destructive .corrupt quarantine (capped at 2 MiB), and mutation guards refusing to overwrite corrupt/unreadable files. Updated DeviceSelfTestRunner AD03, DirectBootAlarmStoreTest, and CAIRN-AND-032.",
+      "verification": {
+        "static_kotlin_syntax": "passed",
+        "static_quality": "passed",
+        "zero_unbounded_read_bytes": "passed",
+        "contract_atomic_file_store_file": "passed",
+        "gradle_unit_test": "not_executed_blocked_no_jdk"
+      }
+    },
+    {
+      "id": "B-003",
+      "severity": "P1_HIGH",
+      "status": "fixed_in_source_android_compile_blocked_no_jdk",
+      "title": "Wake-lock acquisition occurs before receiver cleanup try/finally",
+      "files": [
+        "native/app/src/main/java/com/selfcarehero/nativeapp/alarms/BootReceiver.kt",
+        "native/app/src/main/java/com/selfcarehero/nativeapp/alarms/AlarmReceiver.kt",
+        "native/app/src/test/java/com/selfcarehero/nativeapp/Phase1AuditRegressionTest.kt"
+      ],
+      "resolution": "Extracted BootReceiver.runWithWakeLockAndFinish with nullable immutable wakeLock, wakeLockAcquired guard, injectable powerManagerProvider, onFinish overload for deterministic testing, and outer try/catch around launch ensuring WakeLock release and PendingResult.finish() even if PowerManager lookup or coroutine launch throws. Reused in AlarmReceiver.",
+      "verification": {
+        "static_kotlin_syntax": "passed",
+        "static_quality": "passed",
+        "contract_wakelock_release_and_finish": "passed",
+        "gradle_unit_test": "not_executed_blocked_no_jdk"
+      }
+    },
+    {
+      "id": "B-004",
+      "severity": "P2_MEDIUM",
+      "status": "fixed_in_source_android_compile_blocked_no_jdk",
+      "title": "Encrypted vault observation hides decrypt/decode failure behind a normal AppState stream",
+      "files": [
+        "native/app/src/main/java/com/selfcarehero/nativeapp/data/SanctuaryRepository.kt",
+        "native/app/src/main/java/com/selfcarehero/nativeapp/ui/SanctuaryViewModel.kt",
+        "native/app/src/test/java/com/selfcarehero/nativeapp/Phase1AuditRegressionTest.kt"
+      ],
+      "resolution": "Added sealed class VaultLoadState (Loading, Missing, Ready, LockedOrCorrupt) and vaultLoadStateFlow on SanctuaryRepository; exposed vaultLoadState StateFlow on SanctuaryViewModel while keeping appStateFlow backwards-compatible.",
+      "verification": {
+        "static_kotlin_syntax": "passed",
+        "static_quality": "passed",
+        "gradle_unit_test": "not_executed_blocked_no_jdk"
+      }
+    },
+    {
+      "id": "B-006",
+      "severity": "P2_MEDIUM",
+      "status": "fixed_in_source_android_compile_blocked_no_jdk",
+      "title": "Alarm event journal also silently drops corrupt or oversized data",
+      "files": [
+        "native/app/src/main/java/com/selfcarehero/nativeapp/alarms/DeviceProtectedAlarmStore.kt",
+        "native/app/src/test/java/com/selfcarehero/nativeapp/Phase1AuditRegressionTest.kt"
+      ],
+      "resolution": "Unified event journal loading through loadWithRecovery with AtomicFile(eventsFile), bounded .bak recovery, quarantine, loadEventsResult(), and refusal to overwrite or delete corrupt/unreadable event journals in tryAppendEvent, clearEventsMatching, and drainEvents.",
+      "verification": {
+        "static_kotlin_syntax": "passed",
+        "static_quality": "passed",
+        "zero_unbounded_read_bytes": "passed",
+        "gradle_unit_test": "not_executed_blocked_no_jdk"
+      }
+    },
+    {
+      "id": "B-007",
+      "severity": "P1_SECURITY",
+      "status": "fixed_and_verified_in_prior_commit",
+      "title": "Agent harness health probe follows redirects after validating only the initial URL",
+      "commit": "d2fc979",
+      "verification": {
+        "web_unit_tests": "passed_52_of_52",
+        "web_build_and_lint": "passed_in_prior_pass"
+      }
+    },
+    {
+      "id": "B-008",
+      "severity": "P2_SECURITY",
+      "status": "fixed_and_verified_in_prior_commit",
+      "title": "Agent harness hostname/IP classifier has incomplete special-use address coverage",
+      "commit": "d2fc979",
+      "verification": {
+        "web_unit_tests": "passed_52_of_52",
+        "web_build_and_lint": "passed_in_prior_pass"
+      }
+    },
+    {
+      "id": "B-009",
+      "severity": "P2_SECURITY",
+      "status": "fixed_and_verified_in_prior_commit",
+      "title": "OAuth callback parser accepts duplicate state and code query parameters",
+      "commit": "d2fc979",
+      "verification": {
+        "web_unit_tests": "passed_52_of_52",
+        "playwright_pkce_smoke": "passed_in_prior_pass"
+      }
+    },
+    {
+      "id": "TB-001",
+      "severity": "P2_MEDIUM",
+      "status": "fixed_in_source_android_compile_blocked_no_jdk",
+      "title": "TimeBlockingAlmanacEngine sorts scheduledTime lexicographically instead of chronologically",
+      "related_follow_up": "F-001",
+      "files": [
+        "native/app/src/main/java/com/selfcarehero/nativeapp/domain/TimeBlockingAlmanacEngine.kt",
+        "native/app/src/test/java/com/selfcarehero/nativeapp/Phase1AuditRegressionTest.kt"
+      ],
+      "resolution": "Replaced .sortedBy { it.scheduledTime } at line 352 with .sortedBy { DateTimeUtils.parseTimeMinutes(it.scheduledTime) } so '9:00' sorts before '10:00'. Added assertion on previewBlocks ordering in Phase1AuditRegressionTest using buildMonthCalendarMatrix.",
+      "verification": {
+        "static_kotlin_syntax": "passed",
+        "static_quality": "passed",
+        "gradle_unit_test": "not_executed_blocked_no_jdk"
+      }
+    },
+    {
+      "id": "AL-001",
+      "severity": "P3_LOW",
+      "status": "confirmed_documented_not_changed",
+      "title": "Modular PendingIntent offsetRequestCode(base, 10_000) can theoretically collide across alarms differing by 10,000",
+      "related_follow_up": "F-002",
+      "files": [
+        "native/app/src/main/java/com/selfcarehero/nativeapp/alarms/AlarmScheduleGateway.kt",
+        "native/app/src/main/java/com/selfcarehero/nativeapp/alarms/AlarmReceiver.kt"
+      ],
+      "notes": "Deferred to avoid changing alarm requestCode identity mapping without full Android runtime verification."
+    }
+  ],
+  "follow_up_areas": [
+    {
+      "id": "F-001",
+      "status": "partially_audited",
+      "summary": "Found and fixed TB-001 in TimeBlockingAlmanacEngine.buildMonthCalendarMatrix (line 352). Remaining planned-vs-actual and UI tests require JDK/SDK."
+    },
+    {
+      "id": "F-002",
+      "status": "partially_audited",
+      "summary": "Confirmed all inspected PendingIntent calls use FLAG_IMMUTABLE (no FLAG_MUTABLE found). Documented theoretical modular offset collision AL-001."
+    },
+    {
+      "id": "F-003",
+      "status": "partially_audited",
+      "summary": "Confirmed AppDatabase uses version = 5, exportSchema = true, explicit MIGRATION_1_2..MIGRATION_4_5, and zero fallbackToDestructiveMigration. BackupSafManager uses AtomicFile with checksum verification and capped stream reads. Room migration execution tests remain blocked by missing JDK/SDK."
+    }
+  ],
+  "test_execution_matrix": {
+    "passed": [
+      "python3 .github/scripts/verify_agent_skills.py (16 skill files, 4 license files, 3 workflow docs)",
+      "python3 native/scripts/check_kotlin_syntax.py native/app/src (0 traps across 275 Kotlin files)",
+      "python3 native/scripts/check_static_quality.py (0 violations: 180 main, 93 unit test, 2 androidTest)",
+      "npx --yes tsx --test src/engines/__tests__/*.test.ts src/utils/__tests__/*.test.ts (52/52 passed)",
+      "Static source-contract checks (AtomicFile(storeFile), AtomicFile(BackupSafManager), peekEvents(), clearEventsMatching(, excludeFiredKeys, wakeLock.release(), pendingResult.finish(), SUPPORTED_ACTIONS, elapsedRealtime(), zero .readBytes() in main/java)"
+    ],
+    "failed": [],
+    "skipped": [],
+    "not_executed_blocked": [
+      "Android Gradle unit tests (:app:testDebugUnitTest) — blocked: no JDK 17 / Gradle / Android SDK in container",
+      "Android Lint (:app:lintDebug) — blocked: no JDK 17 / Android SDK in container",
+      "Android APK assembly (:app:assembleDebug) — intentionally NOT built per safety constraint and blocked by no JDK/SDK",
+      "Device/emulator verification & Accessibility ATF checks — blocked: no adb / emulator / Android device",
+      "GitHub push / PR creation / CI artifact download — blocked: no GH_TOKEN / GITHUB_TOKEN / gh CLI credentials"
+    ]
+  }
+}

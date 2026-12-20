@@ -30,21 +30,18 @@ import {
   MCP_TOOL_CATALOG,
   OPENROUTER_RECOMMENDED_MODELS,
   PROVIDER_OAUTH_POLICY_MATRIX,
-  buildOpenRouterAuthUrl,
   buildRoundTripBrief,
+  createOAuthPkceSession,
   executeReadOnlyMcpTool,
   exportA2aAgentCard,
   exportMcpJsonConfig,
   exportOpenCodeConfigJson,
-  generateCodeChallengeS256,
-  generateCodeVerifier,
-  generateOAuthState,
   isSafeServerBaseUrl,
   parseHarnessCliCommand,
-  parseOAuthCallbackCode,
   parseUniversalToolCalls,
   runOfflineAgentTurn,
   runOfflineSquad,
+  validateAndConsumeOAuthCallback,
   type AgentExecutedAction,
   type AgentFlightMode,
   type AgentProposal,
@@ -52,6 +49,7 @@ import {
   type AgentSquadId,
   type AgentTurnMessage,
   type DeniedActionFeedback,
+  type OAuthPkceSession,
 } from '../engines/agentHarnessEngine';
 import { todayStr } from '../engines/scienceAndSky';
 import { readGuardedLocalStorageJson } from '../engines/stateSanitizer';
@@ -157,7 +155,7 @@ export const AiHubView: React.FC = () => {
   const [denyReasonDraft, setDenyReasonDraft] = useState('');
   const [serverProbeStatus, setServerProbeStatus] = useState<string | null>(null);
   const [probingServer, setProbingServer] = useState(false);
-  const [pkcePreview, setPkcePreview] = useState<{ authUrl: string; verifierLen: number; state: string } | null>(null);
+  const [pkcePreview, setPkcePreview] = useState<OAuthPkceSession | null>(null);
   const [callbackInput, setCallbackInput] = useState('');
   const [apiKeyDraft, setApiKeyDraft] = useState('');
 
@@ -227,11 +225,9 @@ export const AiHubView: React.FC = () => {
 
   const handleStartPkce = async () => {
     try {
-      const verifier = generateCodeVerifier();
-      const state = generateOAuthState();
-      const challenge = await generateCodeChallengeS256(verifier);
-      const authUrl = buildOpenRouterAuthUrl(challenge, undefined, state);
-      setPkcePreview({ authUrl, verifierLen: verifier.length, state });
+      const session = await createOAuthPkceSession();
+      setPkcePreview(session);
+      setCallbackInput('');
       showToast('Generated OpenRouter PKCE S256 session with state nonce');
     } catch {
       showToast('Web Crypto SHA-256 unavailable in this browser context');
@@ -239,18 +235,17 @@ export const AiHubView: React.FC = () => {
   };
 
   const handleValidateCallback = () => {
-    if (!pkcePreview) {
-      showToast('Generate a PKCE session first to bind the OAuth state nonce');
-      return;
-    }
-    const code = parseOAuthCallbackCode(callbackInput, pkcePreview.state);
-    if (!code) {
-      showToast('Rejected callback: must match cairn://auth/callback with valid code and state');
+    const result = validateAndConsumeOAuthCallback(callbackInput, pkcePreview);
+    if (!result.ok) {
+      if (result.nextSession === null) {
+        setPkcePreview(null);
+      }
+      showToast(result.reason);
       return;
     }
     setPkcePreview(null);
     setCallbackInput('');
-    showToast(`Valid PKCE code & state verified (${code.slice(0, 6)}…) — exchange runs on Android app`);
+    showToast(`Valid PKCE code & state verified (${result.code.slice(0, 6)}…) — exchange runs on Android app`);
   };
 
   const handleProbeServer = async () => {
@@ -267,6 +262,9 @@ export const AiHubView: React.FC = () => {
       const res = await fetch(`${check.normalized}/global/health`, {
         method: 'GET',
         signal: controller.signal,
+        redirect: 'error',
+        credentials: 'omit',
+        referrerPolicy: 'no-referrer',
       });
       setServerProbeStatus(
         res.ok

@@ -550,9 +550,153 @@ export function exceedsJsonNestingDepth(raw: string, maxDepth = 12): boolean {
   return false;
 }
 
+function ipv4ToUint32(octets: readonly [number, number, number, number]): number {
+  return (((octets[0] << 24) | (octets[1] << 16) | (octets[2] << 8) | octets[3]) >>> 0);
+}
+
+function inIpv4Cidr(addr: number, base: readonly [number, number, number, number], prefix: number): boolean {
+  const mask = prefix === 0 ? 0 : (0xffffffff << (32 - prefix)) >>> 0;
+  return (addr & mask) === (ipv4ToUint32(base) & mask);
+}
+
+const BLOCKED_IPV4_RANGES: ReadonlyArray<readonly [readonly [number, number, number, number], number]> = [
+  [[0, 0, 0, 0], 8], // RFC 1122 "this host on this network"
+  [[10, 0, 0, 0], 8], // RFC 1918 private
+  [[100, 64, 0, 0], 10], // RFC 6598 CGNAT (raw Tailscale IPs; use HTTPS *.ts.net instead)
+  [[127, 0, 0, 0], 8], // RFC 1122 loopback
+  [[169, 254, 0, 0], 16], // RFC 3927 link-local & cloud metadata
+  [[172, 16, 0, 0], 12], // RFC 1918 private
+  [[192, 0, 0, 0], 24], // RFC 6890 IETF protocol assignments
+  [[192, 0, 2, 0], 24], // RFC 5737 TEST-NET-1 documentation
+  [[192, 88, 99, 0], 24], // RFC 7526 6to4 relay anycast
+  [[192, 168, 0, 0], 16], // RFC 1918 private
+  [[198, 18, 0, 0], 15], // RFC 2544 benchmarking
+  [[198, 51, 100, 0], 24], // RFC 5737 TEST-NET-2 documentation
+  [[203, 0, 113, 0], 24], // RFC 5737 TEST-NET-3 documentation
+  [[224, 0, 0, 0], 4], // RFC 5771 multicast
+  [[240, 0, 0, 0], 4], // RFC 1112 reserved & 255.255.255.255 broadcast
+];
+
+/** Parses ONLY strict canonical dotted-decimal IPv4 (no leading zeros, hex, octal, shorthand, or trailing dot). */
+function parseCanonicalIpv4(rawHost: string): readonly [number, number, number, number] | null {
+  const parts = rawHost.split('.');
+  if (parts.length !== 4) return null;
+  const out: number[] = [];
+  for (const part of parts) {
+    if (!/^(0|[1-9]\d{0,2})$/.test(part)) return null;
+    const n = Number(part);
+    if (!Number.isInteger(n) || n < 0 || n > 255) return null;
+    out.push(n);
+  }
+  return [out[0], out[1], out[2], out[3]];
+}
+
+/** True if rawHost looks like an alternative/malformed IPv4 encoding (decimal int, hex, octal, shorthand, trailing dot numeric). */
+function isNumericLikeHost(rawHost: string): boolean {
+  const stripped = rawHost.replace(/\.+$/, '');
+  if (!stripped) return true;
+  const labels = stripped.split('.');
+  return labels.length > 0 && labels.every((lbl) => /^(0x[0-9a-f]+|\d+)$/i.test(lbl));
+}
+
+/** Parses an RFC 4291 IPv6 literal (without outer brackets) into 8 x 16-bit hextets. Rejects zone IDs. */
+function parseCanonicalIpv6(rawLiteral: string): number[] | null {
+  if (!rawLiteral || rawLiteral.includes('%')) return null;
+  const doubleColons = rawLiteral.split('::');
+  if (doubleColons.length > 2) return null;
+
+  const parseSide = (side: string, allowEmbeddedIpv4: boolean): number[] | null => {
+    if (!side) return [];
+    const tokens = side.split(':');
+    const out: number[] = [];
+    for (let i = 0; i < tokens.length; i++) {
+      const tok = tokens[i];
+      if (!tok) return null;
+      if (tok.includes('.')) {
+        if (!allowEmbeddedIpv4 || i !== tokens.length - 1) return null;
+        const v4 = parseCanonicalIpv4(tok);
+        if (!v4) return null;
+        out.push(((v4[0] << 8) | v4[1]) & 0xffff, ((v4[2] << 8) | v4[3]) & 0xffff);
+      } else {
+        if (!/^[0-9a-f]{1,4}$/i.test(tok)) return null;
+        out.push(Number.parseInt(tok, 16));
+      }
+    }
+    return out;
+  };
+
+  if (doubleColons.length === 1) {
+    const full = parseSide(doubleColons[0], true);
+    return full && full.length === 8 ? full : null;
+  }
+  const left = parseSide(doubleColons[0], false);
+  const right = parseSide(doubleColons[1], true);
+  if (!left || !right) return null;
+  const missing = 8 - (left.length + right.length);
+  if (missing < 1) return null;
+  return [...left, ...new Array<number>(missing).fill(0), ...right];
+}
+
+function isBlockedIpv6Hextets(h: readonly number[]): boolean {
+  const isAllZeroPrefix6 = h[0] === 0 && h[1] === 0 && h[2] === 0 && h[3] === 0 && h[4] === 0 && h[5] === 0;
+  // ::/128 unspecified
+  if (isAllZeroPrefix6 && h[6] === 0 && h[7] === 0) return true;
+  // ::/96 deprecated IPv4-compatible (excluding ::1 loopback handled earlier)
+  if (isAllZeroPrefix6) return true;
+  // ::ffff:0:0/96 IPv4-mapped IPv6
+  if (h[0] === 0 && h[1] === 0 && h[2] === 0 && h[3] === 0 && h[4] === 0 && h[5] === 0xffff) return true;
+  // 64:ff9b::/96 and 64:ff9b:1::/48 NAT64
+  if (h[0] === 0x0064 && h[1] === 0xff9b && ((h[2] === 0 && h[3] === 0 && h[4] === 0 && h[5] === 0) || h[2] === 1)) {
+    return true;
+  }
+  // 100::/64 discard-only
+  if (h[0] === 0x0100 && h[1] === 0 && h[2] === 0 && h[3] === 0) return true;
+  // 2001::/32 Teredo
+  if (h[0] === 0x2001 && h[1] === 0x0000) return true;
+  // 2001:2::/48 benchmarking
+  if (h[0] === 0x2001 && h[1] === 0x0002 && h[2] === 0x0000) return true;
+  // 2001:db8::/32 documentation
+  if (h[0] === 0x2001 && h[1] === 0x0db8) return true;
+  // 2002::/16 6to4
+  if (h[0] === 0x2002) return true;
+  // fc00::/7 unique local addresses (fc00..fdff)
+  if ((h[0] & 0xfe00) === 0xfc00) return true;
+  // fe80::/10 link-local (fe80..febf)
+  if ((h[0] & 0xffc0) === 0xfe80) return true;
+  // fec0::/10 deprecated site-local (fec0..feff)
+  if ((h[0] & 0xffc0) === 0xfec0) return true;
+  // ff00::/8 multicast
+  if ((h[0] & 0xff00) === 0xff00) return true;
+  return false;
+}
+
+function isIpv6Loopback(h: readonly number[]): boolean {
+  return (
+    h[0] === 0 &&
+    h[1] === 0 &&
+    h[2] === 0 &&
+    h[3] === 0 &&
+    h[4] === 0 &&
+    h[5] === 0 &&
+    h[6] === 0 &&
+    h[7] === 1
+  );
+}
+
+/**
+ * Validates an AI harness server URL before issuing browser fetch requests.
+ *
+ * Security note: Browsers cannot inspect DNS resolution results or pin IPs at connect time,
+ * so DNS rebinding cannot be defeated purely in client JS. Always pair this check with
+ * `redirect: 'error'`, `credentials: 'omit'`, and HTTPS (e.g., Tailscale Serve `*.ts.net`)
+ * or explicit localhost loopback (`127.0.0.1` / `localhost` / `[::1]`).
+ */
 export function isSafeServerBaseUrl(raw: string): { ok: boolean; reason?: string; normalized?: string } {
   const clean = raw.trim().replace(/\/+$/, '');
   if (!clean) return { ok: false, reason: 'URL cannot be empty.' };
+  if (/[\u0000-\u001f\u007f]/.test(clean)) {
+    return { ok: false, reason: 'Control characters are not allowed in URL.' };
+  }
   let parsed: URL;
   try {
     parsed = new URL(clean);
@@ -566,66 +710,109 @@ export function isSafeServerBaseUrl(raw: string): { ok: boolean; reason?: string
     return { ok: false, reason: 'Embedded URL credentials are not allowed.' };
   }
   const rawAuthority = clean.replace(/^https?:\/\//i, '').split(/[/?#]/)[0] ?? '';
-  const rawHost = rawAuthority.includes('@') ? rawAuthority.slice(rawAuthority.lastIndexOf('@') + 1) : rawAuthority;
-  const rawHostNoPort = rawHost.startsWith('[') ? rawHost.slice(0, rawHost.indexOf(']') + 1) : rawHost.split(':')[0] ?? '';
-  if (!rawHostNoPort.startsWith('[')) {
-    const rawLabels = rawHostNoPort.split('.');
-    const allNumericLabels =
-      rawLabels.length > 0 && rawLabels.every((lbl) => /^(0x[0-9a-f]+|\d+)$/i.test(lbl));
-    const hasLeadingZeroOctet = rawLabels.some((lbl) => /^0\d+$/.test(lbl));
-    if (allNumericLabels && (rawLabels.length !== 4 || rawLabels.some((lbl) => /^0x/i.test(lbl)) || hasLeadingZeroOctet)) {
-      return { ok: false, reason: 'Metadata, local, and non-canonical numeric hosts are blocked.' };
-    }
+  if (!rawAuthority || rawAuthority.includes('@')) {
+    return { ok: false, reason: 'Embedded URL credentials or empty host are not allowed.' };
   }
-  const host = parsed.hostname.toLowerCase();
-  const bareHost = host.startsWith('[') && host.endsWith(']') ? host.slice(1, -1) : host;
-  const isLoopback = bareHost === '127.0.0.1' || bareHost === 'localhost' || bareHost === '::1';
-  if (parsed.protocol === 'http:' && !isLoopback) {
+  const rawHostNoPort = rawAuthority.startsWith('[')
+    ? rawAuthority.slice(0, rawAuthority.indexOf(']') + 1)
+    : rawAuthority.split(':')[0] ?? '';
+  const rawHostLower = rawHostNoPort.toLowerCase();
+  const parsedHostLower = parsed.hostname.toLowerCase();
+
+  // Reject any trailing-dot form on numeric hosts or localhost/internal domains.
+  const hasTrailingDot = rawHostLower.endsWith('.') || parsedHostLower.endsWith('.');
+  const normalizedDomain = parsedHostLower.replace(/\.+$/, '');
+
+  const isLocalhostName =
+    normalizedDomain === 'localhost' || normalizedDomain.endsWith('.localhost');
+  if (isLocalhostName) {
+    if (hasTrailingDot || normalizedDomain !== 'localhost') {
+      return {
+        ok: false,
+        reason: 'Trailing-dot localhost names and localhost subdomains are blocked; use exact http://localhost or http://127.0.0.1.',
+      };
+    }
+    return { ok: true, normalized: clean };
+  }
+
+  // IPv6 bracketed literal classification (strict 8-hextet parser)
+  if (rawHostLower.startsWith('[') || parsedHostLower.startsWith('[')) {
+    if (!rawHostLower.startsWith('[') || !rawHostLower.endsWith(']')) {
+      return { ok: false, reason: 'Malformed IPv6 host literal.' };
+    }
+    const rawLiteral = rawHostLower.slice(1, -1);
+    const hextets = parseCanonicalIpv6(rawLiteral);
+    if (!hextets) {
+      return { ok: false, reason: 'Invalid or zoned IPv6 host literal.' };
+    }
+    if (isIpv6Loopback(hextets)) {
+      return { ok: true, normalized: clean };
+    }
+    if (isBlockedIpv6Hextets(hextets)) {
+      return { ok: false, reason: 'Private, link-local, multicast, documentation, NAT64, or mapped IPv6 endpoints are blocked.' };
+    }
+    if (parsed.protocol === 'http:') {
+      return {
+        ok: false,
+        reason: 'Plain http:// is allowed only for loopback (127.0.0.1 / localhost / [::1]). Use https:// for remote hosts.',
+      };
+    }
+    return { ok: true, normalized: clean };
+  }
+
+  // Block raw/obfuscated numeric hosts and trailing-dot numeric hosts before DNS/URL normalization.
+  if (isNumericLikeHost(rawHostLower)) {
+    if (hasTrailingDot) {
+      return { ok: false, reason: 'Trailing-dot numeric IP hosts are blocked.' };
+    }
+    const v4 = parseCanonicalIpv4(rawHostLower);
+    if (!v4) {
+      return { ok: false, reason: 'Non-canonical, shorthand, octal, or hexadecimal IPv4 hosts are blocked.' };
+    }
+    const isExactIpv4Loopback = v4[0] === 127 && v4[1] === 0 && v4[2] === 0 && v4[3] === 1;
+    if (isExactIpv4Loopback) {
+      return { ok: true, normalized: clean };
+    }
+    const v4Int = ipv4ToUint32(v4);
+    for (const [base, prefix] of BLOCKED_IPV4_RANGES) {
+      if (inIpv4Cidr(v4Int, base, prefix)) {
+        return { ok: false, reason: 'Private, link-local, CGNAT, multicast, reserved, documentation, or benchmarking IPv4 endpoints are blocked.' };
+      }
+    }
+    if (parsed.protocol === 'http:') {
+      return {
+        ok: false,
+        reason: 'Plain http:// is allowed only for loopback (127.0.0.1 / localhost / [::1]). Use https:// for remote hosts.',
+      };
+    }
+    return { ok: true, normalized: clean };
+  }
+
+  // Reject internal, mDNS, and home-network domains (including trailing-dot variants).
+  if (
+    normalizedDomain === 'metadata.google.internal' ||
+    normalizedDomain === 'metadata' ||
+    normalizedDomain.endsWith('.internal') ||
+    normalizedDomain.endsWith('.local') ||
+    normalizedDomain.endsWith('.localdomain') ||
+    normalizedDomain.endsWith('.home.arpa') ||
+    hasTrailingDot
+  ) {
+    return { ok: false, reason: 'Metadata, internal, local, and trailing-dot hosts are blocked.' };
+  }
+
+  if (parsed.protocol === 'http:') {
     return {
       ok: false,
-      reason: 'Plain http:// is allowed only for loopback (127.0.0.1 / localhost). Use https:// (e.g. Tailscale Serve) for remote hosts.',
+      reason: 'Plain http:// is allowed only for loopback (127.0.0.1 / localhost / [::1]). Use https:// (e.g. Tailscale Serve) for remote hosts.',
     };
   }
-  // Block cloud metadata, internal domains, private/link-local/CGNAT/multicast/reserved IPv4/IPv6, and obfuscated numeric IPs
-  if (
-    bareHost === '169.254.169.254' ||
-    bareHost === 'metadata.google.internal' ||
-    bareHost.endsWith('.internal') ||
-    bareHost.endsWith('.local') ||
-    /^(0x[0-9a-f]+|\d+)$/i.test(bareHost)
-  ) {
-    return { ok: false, reason: 'Metadata, local, and non-canonical numeric hosts are blocked.' };
+
+  // Reject single-label bare hostnames (e.g., https://intranet/)
+  if (!normalizedDomain.includes('.')) {
+    return { ok: false, reason: 'Single-label internal hostnames are blocked.' };
   }
-  const ipv4Match = bareHost.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
-  if (ipv4Match && !isLoopback) {
-    const octets = ipv4Match.slice(1).map((n) => Number.parseInt(n, 10));
-    const [a, b] = octets;
-    if (
-      octets.some((o) => o > 255) ||
-      a === 0 ||
-      a === 10 ||
-      (a === 100 && b >= 64 && b <= 127) ||
-      a === 127 ||
-      (a === 169 && b === 254) ||
-      (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 168) ||
-      a >= 224
-    ) {
-      return { ok: false, reason: 'Private, link-local, CGNAT, multicast, reserved, or unspecified IPv4 endpoints are blocked.' };
-    }
-  }
-  if (
-    bareHost.includes(':') &&
-    !isLoopback &&
-    (bareHost.startsWith('fe80:') ||
-      bareHost.startsWith('fc') ||
-      bareHost.startsWith('fd') ||
-      bareHost.startsWith('ff') ||
-      bareHost.startsWith('::ffff:') ||
-      bareHost === '::')
-  ) {
-    return { ok: false, reason: 'Private, link-local, multicast, or IPv4-mapped IPv6 endpoints are blocked.' };
-  }
+
   return { ok: true, normalized: clean };
 }
 
@@ -638,6 +825,17 @@ function constantTimeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
+export const OAUTH_PKCE_SESSION_TTL_MS = 10 * 60 * 1000;
+
+export interface OAuthPkceSession {
+  authUrl: string;
+  verifierLen: number;
+  state: string;
+  createdAtMs: number;
+  expiresAtMs: number;
+  consumed: boolean;
+}
+
 export function generateOAuthState(lengthBytes = 24): string {
   if (typeof crypto === 'undefined' || typeof crypto.getRandomValues !== 'function') {
     throw new Error('Cryptographically secure random source (crypto.getRandomValues) is unavailable.');
@@ -647,11 +845,33 @@ export function generateOAuthState(lengthBytes = 24): string {
   return base64UrlEncodeBytes(bytes);
 }
 
+export async function createOAuthPkceSession(options?: {
+  callbackUrl?: string;
+  ttlMs?: number;
+  nowMs?: number;
+}): Promise<OAuthPkceSession> {
+  const nowMs = options?.nowMs ?? Date.now();
+  const ttlMs = options?.ttlMs ?? OAUTH_PKCE_SESSION_TTL_MS;
+  const verifier = generateCodeVerifier();
+  const state = generateOAuthState();
+  const challenge = await generateCodeChallengeS256(verifier);
+  const authUrl = buildOpenRouterAuthUrl(challenge, options?.callbackUrl, state);
+  return {
+    authUrl,
+    verifierLen: verifier.length,
+    state,
+    createdAtMs: nowMs,
+    expiresAtMs: nowMs + Math.max(1000, ttlMs),
+    consumed: false,
+  };
+}
+
 export function parseOAuthCallbackCode(
   rawUri: string | null | undefined,
   expectedState?: string | null
 ): string | null {
-  const clean = rawUri?.trim();
+  if (!rawUri || /[\u0000-\u001f\u007f]/.test(rawUri)) return null;
+  const clean = rawUri.trim();
   if (!clean || clean.length > 2048) return null;
   let parsed: URL;
   try {
@@ -661,18 +881,59 @@ export function parseOAuthCallbackCode(
   }
   if (parsed.protocol.toLowerCase() !== `${CALLBACK_SCHEME}:`) return null;
   if (parsed.hostname.toLowerCase() !== CALLBACK_HOST) return null;
+  if (parsed.username || parsed.password || parsed.port) return null;
   const path = parsed.pathname;
   if (path !== CALLBACK_PATH && path !== `${CALLBACK_PATH}/`) return null;
+
+  // Reject ambiguous duplicate code or state query parameters.
+  const allCodes = parsed.searchParams.getAll('code');
+  if (allCodes.length !== 1) return null;
+  const allStates = parsed.searchParams.getAll('state');
+  if (allStates.length > 1) return null;
+
   if (expectedState !== undefined && expectedState !== null) {
     const cleanExpected = expectedState.trim();
-    const returnedState = parsed.searchParams.get('state')?.trim() ?? '';
-    if (!cleanExpected || !returnedState || returnedState.length > 256 || !constantTimeEqual(returnedState, cleanExpected)) {
+    if (allStates.length !== 1) return null;
+    const returnedState = allStates[0].trim();
+    if (!cleanExpected || !returnedState || returnedState.length > 256 || /[\s\u0000-\u001f\u007f]/.test(returnedState)) {
+      return null;
+    }
+    if (!constantTimeEqual(returnedState, cleanExpected)) {
       return null;
     }
   }
-  const code = parsed.searchParams.get('code')?.trim();
+  const code = allCodes[0].trim();
   if (!code || !SAFE_OAUTH_CODE_REGEX.test(code)) return null;
   return code;
+}
+
+export function validateAndConsumeOAuthCallback(
+  rawUri: string | null | undefined,
+  session: OAuthPkceSession | null,
+  nowMs: number = Date.now()
+): { ok: true; code: string; nextSession: OAuthPkceSession } | { ok: false; reason: string; nextSession: OAuthPkceSession | null } {
+  if (!session) {
+    return { ok: false, reason: 'No active PKCE session. Generate a fresh authorization URL first.', nextSession: null };
+  }
+  if (session.consumed) {
+    return { ok: false, reason: 'This OAuth callback session was already used (replay rejected).', nextSession: session };
+  }
+  if (nowMs > session.expiresAtMs || nowMs < session.createdAtMs - 60_000) {
+    return { ok: false, reason: 'This PKCE session expired. Generate a fresh authorization URL.', nextSession: null };
+  }
+  const code = parseOAuthCallbackCode(rawUri, session.state);
+  if (!code) {
+    return {
+      ok: false,
+      reason: 'Rejected callback: must match cairn://auth/callback with unique valid code and matching state.',
+      nextSession: session,
+    };
+  }
+  return {
+    ok: true,
+    code,
+    nextSession: { ...session, consumed: true },
+  };
 }
 
 export function buildOpenRouterAuthUrl(

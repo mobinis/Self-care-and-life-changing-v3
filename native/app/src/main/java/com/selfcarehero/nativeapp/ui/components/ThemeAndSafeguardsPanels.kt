@@ -919,11 +919,19 @@ fun DataSafeguardsPanel(
 
     val exportScbLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/octet-stream")
-    ) { uri -> if (uri != null) viewModel.exportEncryptedArchiveToUri(uri, archivePassphrase) }
+    ) { uri ->
+        val pass = archivePassphrase
+        archivePassphrase = ""
+        if (uri != null) viewModel.exportEncryptedArchiveToUri(uri, pass)
+    }
 
     val importScbLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
-    ) { uri -> if (uri != null) viewModel.previewEncryptedArchiveFromUri(uri, archivePassphrase) }
+    ) { uri ->
+        val pass = archivePassphrase
+        archivePassphrase = ""
+        if (uri != null) viewModel.previewEncryptedArchiveFromUri(uri, pass)
+    }
 
     val inventory = remember(appState) { BackupEngine.getAppStateInventory(appState) }
 
@@ -1182,11 +1190,23 @@ fun DataSafeguardsPanel(
 
                     val currentPreview = preview
                     if (currentPreview != null) {
-                        CairnSunkenBox(borderColor = if (currentPreview.valid) style.ok else style.danger) {
+                        val checksumFailed = currentPreview.checksumVerified == false
+                        val checksumVerified = currentPreview.checksumVerified == true
+                        val borderTint = when {
+                            !currentPreview.valid || checksumFailed -> style.danger
+                            checksumVerified -> style.ok
+                            else -> style.warn
+                        }
+                        CairnSunkenBox(borderColor = borderTint) {
                             if (!currentPreview.valid) {
                                 Text("Validation Error: ${currentPreview.error}", color = style.danger, style = MaterialTheme.typography.bodySmall)
                             } else {
-                                Text("Verified: ${currentPreview.sourceFormat}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = style.ok)
+                                val statusText = when {
+                                    checksumFailed -> "Checksum mismatch: ${currentPreview.sourceFormat} — restore blocked"
+                                    checksumVerified -> "Verified: ${currentPreview.sourceFormat}"
+                                    else -> "Unverified (no checksum): ${currentPreview.sourceFormat}"
+                                }
+                                Text(statusText, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = borderTint)
                                 currentPreview.inventoryDiff.forEach { d ->
                                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                         Text(d.label, style = MaterialTheme.typography.labelSmall, color = style.text2)
@@ -1213,7 +1233,7 @@ fun DataSafeguardsPanel(
                                             restoreConfirmInput = ""
                                             pastedJson = ""
                                         },
-                                        enabled = restoreConfirmInput.trim().equals("RESTORE", ignoreCase = true),
+                                        enabled = !checksumFailed && restoreConfirmInput.trim().equals("RESTORE", ignoreCase = true),
                                         modifier = Modifier.weight(1f)
                                     ) { Text("Commit & Restore") }
                                     CairnSecondaryButton(
@@ -1296,7 +1316,11 @@ fun DataSafeguardsPanel(
                         icon = CairnIcons.Link2
                     )
                     CairnPrimaryButton(
-                        onClick = { viewModel.generateEncryptedSyncToken(archivePassphrase) },
+                        onClick = {
+                            val pass = archivePassphrase
+                            archivePassphrase = ""
+                            viewModel.generateEncryptedSyncToken(pass)
+                        },
                         enabled = archivePassphrase.length >= 4,
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("Generate Encrypted Sync Token") }

@@ -1161,12 +1161,28 @@ private fun SanctuaryAppRoot(
                                         if (!p.valid) {
                                             Text("Invalid backup: ${p.error}", color = style.danger, style = MaterialTheme.typography.bodySmall)
                                         } else {
-                                            Text("Ready: ${p.sourceFormat}", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall, color = style.text)
+                                            val checksumFailed = p.checksumVerified == false
+                                            val checksumOk = p.checksumVerified == true
+                                            val statusLabel = when {
+                                                checksumFailed -> "Checksum mismatch: ${p.sourceFormat} — restore blocked"
+                                                checksumOk -> "Verified: ${p.sourceFormat}"
+                                                else -> "Unverified (no checksum): ${p.sourceFormat}"
+                                            }
+                                            val statusColor = when {
+                                                checksumFailed -> style.danger
+                                                checksumOk -> style.ok
+                                                else -> style.warn
+                                            }
+                                            Text(statusLabel, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall, color = statusColor)
                                             p.inventoryDiff.take(4).forEach { diff ->
                                                 Text("${diff.label}: ${diff.current} -> ${diff.incoming}", style = MaterialTheme.typography.labelSmall, color = style.text2)
                                             }
                                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                CairnPrimaryButton(onClick = { viewModel.commitPendingImport() }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Commit") }
+                                                CairnPrimaryButton(
+                                                    onClick = { viewModel.commitPendingImport() },
+                                                    enabled = !checksumFailed,
+                                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                                ) { Text("Commit") }
                                                 CairnSecondaryButton(onClick = { viewModel.dismissPendingImport() }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Cancel") }
                                             }
                                         }

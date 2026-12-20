@@ -8,8 +8,10 @@ import {
   MCP_TOOL_CATALOG,
   OPENROUTER_RECOMMENDED_MODELS,
   PROVIDER_OAUTH_POLICY_MATRIX,
+  OAUTH_PKCE_SESSION_TTL_MS,
   buildOpenRouterAuthUrl,
   buildRoundTripBrief,
+  createOAuthPkceSession,
   exceedsJsonNestingDepth,
   executeReadOnlyMcpTool,
   exportA2aAgentCard,
@@ -22,6 +24,7 @@ import {
   parseOAuthCallbackCode,
   parseUniversalToolCalls,
   runOfflineSquad,
+  validateAndConsumeOAuthCallback,
 } from '../agentHarnessEngine';
 import { createSeedState } from '../../data/seedState';
 
@@ -61,6 +64,51 @@ test('PKCE callback validator strictly rejects spoofed schemes, hosts, paths, sh
   assert.equal(parseOAuthCallbackCode('cairn://auth/callback?code=validCode_12345', state), null);
   assert.equal(parseOAuthCallbackCode('cairn://auth/callback?code=validCode_12345&state=wrong_state', state), null);
   assert.equal(parseOAuthCallbackCode('cairn://auth/callback?code=validCode_12345&state=any', ''), null);
+  // Duplicate params, embedded creds/ports, control chars, whitespace in state
+  assert.equal(parseOAuthCallbackCode('cairn://auth/callback?code=validCode_12345&code=evilCode_99999'), null);
+  assert.equal(
+    parseOAuthCallbackCode(
+      `cairn://auth/callback?code=validCode_12345&state=${encodeURIComponent(state)}&state=evil`,
+      state
+    ),
+    null
+  );
+  assert.equal(parseOAuthCallbackCode('cairn://user:pass@auth/callback?code=validCode_12345'), null);
+  assert.equal(parseOAuthCallbackCode('cairn://auth:8443/callback?code=validCode_12345'), null);
+  assert.equal(parseOAuthCallbackCode('cairn://auth/callback?code=validCode_12345\n'), null);
+  assert.equal(
+    parseOAuthCallbackCode(`cairn://auth/callback?code=validCode_12345&state=${encodeURIComponent('bad state')}`, 'bad state'),
+    null
+  );
+});
+
+test('PKCE session enforces TTL expiry and one-time replay protection', async () => {
+  const baseMs = 1_750_000_000_000;
+  const session = await createOAuthPkceSession({ nowMs: baseMs, ttlMs: 60_000 });
+  assert.equal(session.consumed, false);
+  assert.equal(session.expiresAtMs, baseMs + 60_000);
+  assert.ok(OAUTH_PKCE_SESSION_TTL_MS >= 60_000);
+
+  const validUri = `cairn://auth/callback?code=validCode_12345&state=${encodeURIComponent(session.state)}`;
+  const expired = validateAndConsumeOAuthCallback(validUri, session, baseMs + 60_001);
+  assert.equal(expired.ok, false);
+  assert.equal(expired.nextSession, null);
+
+  const mismatch = validateAndConsumeOAuthCallback(
+    'cairn://auth/callback?code=validCode_12345&state=wrong_nonce_value',
+    session,
+    baseMs + 1_000
+  );
+  assert.equal(mismatch.ok, false);
+
+  const accepted = validateAndConsumeOAuthCallback(validUri, session, baseMs + 1_000);
+  assert.equal(accepted.ok, true);
+  if (accepted.ok) {
+    assert.equal(accepted.code, 'validCode_12345');
+    assert.equal(accepted.nextSession.consumed, true);
+    const replayed = validateAndConsumeOAuthCallback(validUri, accepted.nextSession, baseMs + 2_000);
+    assert.equal(replayed.ok, false);
+  }
 });
 
 test('generateCodeVerifier throws when crypto.getRandomValues is unavailable', () => {
@@ -112,6 +160,35 @@ test('isSafeServerBaseUrl blocks SSRF metadata IPs, shorthand/CGNAT/multicast/re
   assert.equal(isSafeServerBaseUrl('https://[fd00::1]/api').ok, false);
   assert.equal(isSafeServerBaseUrl('https://[ff02::1]/api').ok, false);
   assert.equal(isSafeServerBaseUrl('https://[::ffff:169.254.169.254]/api').ok, false);
+  // Expanded RFC 6890 IPv4/IPv6, trailing-dot, subdomain, and hostname SSRF vectors
+  assert.equal(isSafeServerBaseUrl('https://127.0.0.1./api').ok, false);
+  assert.equal(isSafeServerBaseUrl('http://localhost.:11434').ok, false);
+  assert.equal(isSafeServerBaseUrl('http://evil.localhost:11434').ok, false);
+  assert.equal(isSafeServerBaseUrl('https://sub.localhost/api').ok, false);
+  assert.equal(isSafeServerBaseUrl('https://192.0.0.1/api').ok, false);
+  assert.equal(isSafeServerBaseUrl('https://192.0.2.1/api').ok, false);
+  assert.equal(isSafeServerBaseUrl('https://192.88.99.1/api').ok, false);
+  assert.equal(isSafeServerBaseUrl('https://198.18.0.1/api').ok, false);
+  assert.equal(isSafeServerBaseUrl('https://198.51.100.1/api').ok, false);
+  assert.equal(isSafeServerBaseUrl('https://203.0.113.1/api').ok, false);
+  assert.equal(isSafeServerBaseUrl('https://[::]/api').ok, false);
+  assert.equal(isSafeServerBaseUrl('https://[::127.0.0.1]/api').ok, false);
+  assert.equal(isSafeServerBaseUrl('https://[::ffff:7f00:1]/api').ok, false);
+  assert.equal(isSafeServerBaseUrl('https://[64:ff9b::127.0.0.1]/api').ok, false);
+  assert.equal(isSafeServerBaseUrl('https://[100::1]/api').ok, false);
+  assert.equal(isSafeServerBaseUrl('https://[2001::1]/api').ok, false);
+  assert.equal(isSafeServerBaseUrl('https://[2001:2::1]/api').ok, false);
+  assert.equal(isSafeServerBaseUrl('https://[2001:db8::1]/api').ok, false);
+  assert.equal(isSafeServerBaseUrl('https://[2002:7f00:0001::]/api').ok, false);
+  assert.equal(isSafeServerBaseUrl('https://[fc00::1]/api').ok, false);
+  assert.equal(isSafeServerBaseUrl('https://[fe81::1]/api').ok, false);
+  assert.equal(isSafeServerBaseUrl('https://[fec0::1]/api').ok, false);
+  assert.equal(isSafeServerBaseUrl('https://[fe80::1%eth0]/api').ok, false);
+  assert.equal(isSafeServerBaseUrl('https://nas.home.arpa/api').ok, false);
+  assert.equal(isSafeServerBaseUrl('https://host.localdomain/api').ok, false);
+  assert.equal(isSafeServerBaseUrl('https://metadata.google.internal./computeMetadata').ok, false);
+  assert.equal(isSafeServerBaseUrl('https://intranet/api').ok, false);
+  assert.equal(isSafeServerBaseUrl('https://api.openai.com/v1').ok, true);
   assert.equal(isSafeServerBaseUrl('javascript:alert(1)').ok, false);
 });
 

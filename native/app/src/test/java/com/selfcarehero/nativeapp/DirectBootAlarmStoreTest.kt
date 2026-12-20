@@ -49,7 +49,8 @@ class DirectBootAlarmStoreTest {
             assertFalse(it.message.contains(secretNote))
         }
 
-        // Passing malformed JSON fails safely with empty list
-        assertTrue(DirectBootAlarmCodec.deserializeSnapshots("{not-valid-json", nowMs = now).isEmpty())
+        // Passing malformed JSON reports explicit corruption instead of masquerading as empty state
+        val corrupt = DirectBootAlarmCodec.deserializeSnapshotsResult("{not-valid-json", nowMs = now)
+        assertTrue(corrupt is DirectBootAlarmCodec.DecodeResult.Corrupt)
     }
 }

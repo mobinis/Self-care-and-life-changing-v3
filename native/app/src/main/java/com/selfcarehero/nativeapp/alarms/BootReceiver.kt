@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.PowerManager
 import androidx.core.os.UserManagerCompat
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -30,17 +31,15 @@ class BootReceiver : BroadcastReceiver() {
         val pendingResult = goAsync()
         val appContext = context.applicationContext
         val actionShort = action.substringAfterLast('.')
-        bootScope.launch {
-            val pm = appContext.getSystemService(Context.POWER_SERVICE) as PowerManager
-            val wakeLock = pm.newWakeLock(
-                PowerManager.PARTIAL_WAKE_LOCK,
-                "SelfCareHero::BootRescheduleWakeLock"
-            ).apply {
-                setReferenceCounted(false)
-                acquire(10_000L)
-            }
-            try {
-                withTimeoutOrNull(8_500L) {
+        try {
+            bootScope.launch {
+                runWithWakeLockAndFinish(
+                    appContext = appContext,
+                    pendingResult = pendingResult,
+                    wakeLockTag = "SelfCareHero::BootRescheduleWakeLock",
+                    acquireTimeoutMs = 10_000L
+                ) {
+                    withTimeoutOrNull(8_500L) {
                     bootMutex.withLock {
                         runCatching {
                             AlarmChannelManager.recreateDeletedChannelsIfNeeded(appContext)
@@ -48,9 +47,20 @@ class BootReceiver : BroadcastReceiver() {
                         }
                         val scheduler = NativeAlarmScheduler(appContext)
                         if (UserManagerCompat.isUserUnlocked(appContext)) {
-                            runCatching { scheduler.flushDirectBootEventsToRoom() }
+                            try {
+                                scheduler.flushDirectBootEventsToRoom()
+                            } catch (ce: CancellationException) {
+                                throw ce
+                            } catch (_: Exception) {
+                            }
                             val roomCount = withTimeoutOrNull(7_000L) {
-                                runCatching { scheduler.scheduleAllFromRoom() }.getOrNull()
+                                try {
+                                    scheduler.scheduleAllFromRoom()
+                                } catch (ce: CancellationException) {
+                                    throw ce
+                                } catch (_: Exception) {
+                                    null
+                                }
                             }
                             if (roomCount != null) {
                                 runCatching {
@@ -89,14 +99,10 @@ class BootReceiver : BroadcastReceiver() {
                         }
                     }
                 }
-            } catch (_: Exception) {
-                // Swallow unexpected broadcast errors so WakeLock and finish() always execute cleanly
-            } finally {
-                if (wakeLock.isHeld) {
-                    wakeLock.release()
                 }
-                pendingResult.finish()
             }
+        } catch (_: Throwable) {
+            runCatching { pendingResult.finish() }
         }
     }
 
@@ -119,5 +125,60 @@ class BootReceiver : BroadcastReceiver() {
             Intent.ACTION_LOCALE_CHANGED,
             ACTION_EXACT_ALARM_STATE_CHANGED
         )
+
+        internal suspend fun runWithWakeLockAndFinish(
+            appContext: Context,
+            pendingResult: PendingResult,
+            wakeLockTag: String,
+            acquireTimeoutMs: Long,
+            powerManagerProvider: (Context) -> PowerManager? = { ctx ->
+                ctx.getSystemService(Context.POWER_SERVICE) as? PowerManager
+            },
+            block: suspend () -> Unit
+        ) = runWithWakeLockAndFinish(
+            appContext = appContext,
+            onFinish = { pendingResult.finish() },
+            wakeLockTag = wakeLockTag,
+            acquireTimeoutMs = acquireTimeoutMs,
+            powerManagerProvider = powerManagerProvider,
+            block = block
+        )
+
+        internal suspend fun runWithWakeLockAndFinish(
+            appContext: Context,
+            onFinish: () -> Unit,
+            wakeLockTag: String,
+            acquireTimeoutMs: Long,
+            powerManagerProvider: (Context) -> PowerManager? = { ctx ->
+                ctx.getSystemService(Context.POWER_SERVICE) as? PowerManager
+            },
+            block: suspend () -> Unit
+        ) {
+            val wakeLock = runCatching {
+                powerManagerProvider(appContext)?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, wakeLockTag)
+            }.getOrNull()
+            var wakeLockAcquired = false
+            try {
+                if (wakeLock != null) {
+                    wakeLockAcquired = runCatching {
+                        wakeLock.setReferenceCounted(false)
+                        wakeLock.acquire(acquireTimeoutMs)
+                        true
+                    }.getOrDefault(false)
+                }
+                block()
+            } catch (_: Exception) {
+                // Swallow unexpected broadcast errors so WakeLock and finish() always execute cleanly.
+            } finally {
+                if (wakeLock != null && wakeLockAcquired) {
+                    runCatching {
+                        if (wakeLock.isHeld) {
+                            wakeLock.release()
+                        }
+                    }
+                }
+                runCatching { onFinish() }
+            }
+        }
     }
 }

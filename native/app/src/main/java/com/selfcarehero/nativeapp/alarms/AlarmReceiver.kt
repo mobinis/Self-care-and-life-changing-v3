@@ -30,17 +30,15 @@ class AlarmReceiver : BroadcastReceiver() {
         val pendingResult = goAsync()
         val appContext = context.applicationContext
 
-        receiverScope.launch {
-            val pm = appContext.getSystemService(Context.POWER_SERVICE) as PowerManager
-            val wakeLock = pm.newWakeLock(
-                PowerManager.PARTIAL_WAKE_LOCK,
-                "SelfCareHero::AlarmReceiverWakeLock"
-            ).apply {
-                setReferenceCounted(false)
-                acquire(10_000L)
-            }
-            try {
-                withTimeoutOrNull(8_500L) {
+        try {
+            receiverScope.launch {
+                BootReceiver.runWithWakeLockAndFinish(
+                    appContext = appContext,
+                    pendingResult = pendingResult,
+                    wakeLockTag = "SelfCareHero::AlarmReceiverWakeLock",
+                    acquireTimeoutMs = 10_000L
+                ) {
+                    withTimeoutOrNull(8_500L) {
                 AlarmChannelManager.recreateDeletedChannelsIfNeeded(appContext)
                 AlarmChannelManager.ensureChannels(appContext)
                 val uniqueKey = intent.getStringExtra(EXTRA_UNIQUE_KEY) ?: ""
@@ -253,15 +251,11 @@ class AlarmReceiver : BroadcastReceiver() {
                         }
                     }
                 }
-                } // end withTimeoutOrNull
-            } catch (_: Exception) {
-                // Swallow unexpected receiver exceptions so WakeLock and PendingResult always finish cleanly
-            } finally {
-                if (wakeLock.isHeld) {
-                    wakeLock.release()
+                    } // end withTimeoutOrNull
                 }
-                pendingResult.finish()
             }
+        } catch (_: Throwable) {
+            runCatching { pendingResult.finish() }
         }
     }
 

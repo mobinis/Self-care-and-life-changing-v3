@@ -283,7 +283,19 @@ object EncryptedBackupCodec {
             )
         }
 
-        return BackupEngine.validateAndPrepareImport(jsonText, currentState)
+        val validated = BackupEngine.validateAndPrepareImport(jsonText, currentState)
+        if (!validated.valid) return validated
+        if (validated.checksumVerified == false) {
+            return validated.copy(
+                valid = false,
+                error = "Encrypted archive inner backup checksum mismatch.",
+                integritySource = "failed"
+            )
+        }
+        return validated.copy(
+            checksumVerified = true,
+            integritySource = "aead_gcm"
+        )
     }
 
     private fun buildArchiveHeader(

@@ -69,7 +69,8 @@ data class BackupValidationResult(
     val valid: Boolean,
     val error: String? = null,
     val sourceFormat: String = "unknown", // 'export_payload_v2' | 'storage_backup' | 'raw_state'
-    val checksumVerified: Boolean? = null, // true=verified, false=mismatch warning, null=not present
+    val checksumVerified: Boolean? = null, // true=verified, false=mismatch/stripped, null=not present
+    val integritySource: String = "none", // 'checksum_v2' | 'checksum_legacy' | 'aead_gcm' | 'unverified' | 'failed' | 'none'
     val payload: ExportPayload? = null,
     val parsedState: AppState? = null,
     val incomingInventory: ExportInventorySummary? = null,
@@ -340,7 +341,9 @@ object BackupEngine {
         val stateEl = rootObj["state"] as? JsonObject
         val (candidateObj, sourceFormat) = when {
             stateEl != null && (stateEl.containsKey("nodes") || stateEl.containsKey("v") || stateEl.containsKey("jr")) -> {
-                val fmt = if (rootObj.containsKey("checksum") && rootObj.containsKey("inventory")) {
+                val isV2Envelope = (rootObj.containsKey("inventory") && rootObj.containsKey("schemaVersion")) ||
+                    (rootObj.containsKey("checksum") && rootObj.containsKey("inventory"))
+                val fmt = if (isV2Envelope) {
                     "export_payload_v2"
                 } else {
                     "storage_backup"
@@ -379,20 +382,26 @@ object BackupEngine {
             }
         } else null
 
-        val checksumVerified: Boolean? = when {
+        val (checksumVerified, integritySource) = when {
             rootObj["checksum"] != null -> {
                 val expected = (rootObj["checksum"] as? JsonPrimitive)?.contentOrNull
                 val rawStateStr = stateEl?.let { SanctuaryJson.encodeToString(JsonObject.serializer(), it) }
                 val canonicalStateStr = SanctuaryJson.encodeToString(AppState.serializer(), decodedState)
                 val rawMatch = rawStateStr != null && computeDeterministicChecksum(rawStateStr) == expected
                 val canonicalMatch = computeDeterministicChecksum(canonicalStateStr) == expected
-                !expected.isNullOrBlank() && (rawMatch || canonicalMatch)
+                val ok = !expected.isNullOrBlank() && (rawMatch || canonicalMatch)
+                ok to if (ok) "checksum_v2" else "failed"
             }
             rootObj["integrityChecksum"] != null -> {
                 val expected = (rootObj["integrityChecksum"] as? JsonPrimitive)?.contentOrNull
-                !expected.isNullOrBlank() && computeLegacySnapshotChecksum(decodedState) == expected
+                val ok = !expected.isNullOrBlank() && computeLegacySnapshotChecksum(decodedState) == expected
+                ok to if (ok) "checksum_legacy" else "failed"
             }
-            else -> null
+            sourceFormat == "export_payload_v2" -> {
+                // Export v2 envelope with stripped checksum field must fail closed rather than downgrade.
+                false to "failed"
+            }
+            else -> null to "unverified"
         }
 
         val migrated = migrateToLatest(decodedState, clock)
@@ -425,6 +434,7 @@ object BackupEngine {
             valid = true,
             sourceFormat = sourceFormat,
             checksumVerified = checksumVerified,
+            integritySource = integritySource,
             payload = wrappedPayload,
             parsedState = migrated,
             incomingInventory = incomingInv,

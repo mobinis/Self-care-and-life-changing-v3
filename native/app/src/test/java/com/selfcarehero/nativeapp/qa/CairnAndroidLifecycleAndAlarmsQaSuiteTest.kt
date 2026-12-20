@@ -401,8 +401,9 @@ class CairnAndroidLifecycleAndAlarmsQaSuiteTest {
 
     /** CAIRN-AND-032 */
     @Test
-    fun cairnAnd032_directBootCodecHandlesCorruptJsonGracefully() {
-        assertTrue(DirectBootAlarmCodec.deserializeSnapshots("{broken-json", baseNowMs).isEmpty())
+    fun cairnAnd032_directBootCodecReportsCorruptJsonExplicitly() {
+        val result = DirectBootAlarmCodec.deserializeSnapshotsResult("{broken-json", baseNowMs)
+        assertTrue("Expected Corrupt result for malformed Direct Boot JSON", result is DirectBootAlarmCodec.DecodeResult.Corrupt)
     }
 
     /** CAIRN-AND-033 */

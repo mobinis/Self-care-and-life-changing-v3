@@ -8,6 +8,8 @@ import com.selfcarehero.nativeapp.data.AppDatabase
 import com.selfcarehero.nativeapp.data.SanctuaryRepository
 import com.selfcarehero.nativeapp.domain.AppState
 import com.selfcarehero.nativeapp.domain.BackupEngine
+import com.selfcarehero.nativeapp.domain.EncryptedBackupCodec
+import com.selfcarehero.nativeapp.domain.HabitAutomaticityAndCbtEngine
 import com.selfcarehero.nativeapp.domain.SanctuaryJson
 import com.selfcarehero.nativeapp.testutil.AsyncTestAwait
 import com.selfcarehero.nativeapp.testutil.CairnTestFixtures
@@ -220,5 +222,47 @@ class Phase05IntegrityAndStreamingTest {
         }
         val afterRestoreIds = runBlocking { vm.repository.getCurrentAppStateSync().snapshots.map { it.id }.toSet() }
         assertEquals("Restoring a local snapshot must preserve all sibling checkpoints", expectedIds, afterRestoreIds)
+    }
+
+    @Test
+    fun strippedExportPayloadV2ChecksumFailsClosed() {
+        val state = CairnTestFixtures.freshState().copy(coins = 321)
+        val payload = BackupEngine.createExportPayload(state, variantId = "native", nowMs = nowMs)
+        val obj = SanctuaryJson.parseToJsonElement(SanctuaryJson.encodeToString(payload)).jsonObject.toMutableMap()
+        obj.remove("checksum")
+        val strippedJson = SanctuaryJson.encodeToString(JsonObject.serializer(), JsonObject(obj))
+
+        val result = BackupEngine.validateAndPrepareImport(strippedJson)
+        assertTrue(result.valid)
+        assertEquals("export_payload_v2", result.sourceFormat)
+        assertEquals(false, result.checksumVerified)
+        assertEquals("failed", result.integritySource)
+    }
+
+    @Test
+    fun encryptedArchiveMarksAeadGcmIntegritySource() {
+        val state = CairnTestFixtures.freshState().copy(coins = 444)
+        val archive = EncryptedBackupCodec.encryptBackupArchive(
+            state = state,
+            passphrase = "archive-passphrase-123",
+            iterations = 1_000,
+            nowMs = nowMs
+        )
+        val decoded = EncryptedBackupCodec.decryptBackupArchive(archive, "archive-passphrase-123")
+        assertTrue(decoded.valid)
+        assertEquals(true, decoded.checksumVerified)
+        assertEquals("aead_gcm", decoded.integritySource)
+        assertEquals(444, decoded.parsedState?.coins)
+    }
+
+    @Test
+    fun habitAutomaticityHandlesBlankReferenceDateWithLocalDateFallback() {
+        val report = HabitAutomaticityAndCbtEngine.computeHabitAutomaticity(
+            events = emptyList(),
+            nodeId = "nonexistent_habit",
+            referenceDateStr = ""
+        )
+        assertEquals(0, report.activeDays66)
+        assertEquals(0, report.automaticityPct)
     }
 }
