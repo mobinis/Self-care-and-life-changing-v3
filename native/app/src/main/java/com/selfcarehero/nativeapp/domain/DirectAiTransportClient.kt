@@ -467,7 +467,13 @@ object DirectAiTransportClient {
     internal fun parseOpenAiResponse(rawJson: String, modelId: String, protocol: String, latencyMs: Long): DirectAiTurnResponse {
         val root = safeRootObject(rawJson)
         val msg = ((root["choices"] as? JsonArray)?.firstOrNull() as? JsonObject)?.get("message") as? JsonObject
-            ?: throw IllegalStateException("Response missing choices[0].message.")
+            ?: return DirectAiTurnResponse(
+                text = "",
+                toolCalls = emptyList(),
+                protocolUsed = protocol,
+                modelUsed = modelId,
+                latencyMs = latencyMs
+            )
         val text = (msg["content"] as? JsonPrimitive)?.contentOrNull.orEmpty().trim()
         val nativeCalls = (msg["tool_calls"] as? JsonArray).orEmpty().mapIndexedNotNull { idx, item ->
             val obj = item as? JsonObject ?: return@mapIndexedNotNull null

@@ -640,6 +640,7 @@ object BecomingEngine {
             linkedGoalIds = matchingDomain?.goalIds.orEmpty(),
             linkedHabitIds = (matchingDomain?.habitIds.orEmpty() + matchingDomain?.skillIds.orEmpty()).distinct(),
             linkedTaskIds = matchingDomain?.taskIds.orEmpty(),
+            userOutcomeTargetPerWeek = normalizedPractice?.weeklyTargetCount ?: 3,
             practices = listOfNotNull(normalizedPractice),
             revisions = listOf(initialRev),
             pinnedOnToday = state.becomingPathways.orEmpty().none { it.status == "active" },
