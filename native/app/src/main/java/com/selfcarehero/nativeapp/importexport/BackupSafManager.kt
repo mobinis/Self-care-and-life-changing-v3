@@ -519,6 +519,8 @@ class BackupSafManager(
             }
             writeBytesAtomically(finalFile, rawBytes)
             Result.success(finalFile.absolutePath)
+        } catch (oom: OutOfMemoryError) {
+            Result.failure(IllegalStateException("Selected image is too large to decode on this device."))
         } catch (err: Exception) {
             Result.failure(err)
         }

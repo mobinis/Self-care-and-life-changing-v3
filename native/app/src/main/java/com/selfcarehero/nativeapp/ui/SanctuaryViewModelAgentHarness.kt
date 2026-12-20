@@ -25,6 +25,7 @@ import com.selfcarehero.nativeapp.domain.harness.McpToolDescriptor
 import com.selfcarehero.nativeapp.domain.harness.MultiAgentSwarmEngine
 import com.selfcarehero.nativeapp.domain.harness.OpenRouterOAuthHelper
 import com.selfcarehero.nativeapp.domain.harness.OpenSourceHarnessClient
+import com.selfcarehero.nativeapp.domain.harness.ProviderModelCatalog
 import com.selfcarehero.nativeapp.plugins.PluginWorkspaceCapability
 import com.selfcarehero.nativeapp.plugins.PluginWorkspaceV2Runtime
 import com.selfcarehero.nativeapp.plugins.studio.StudioBlueprintEngine
@@ -96,8 +97,12 @@ fun SanctuaryViewModel.selectDirectAiProvider(
         return
     }
     updateAgentVault { current ->
-        val nextModel = modelId?.trim()?.takeIf { it.isNotBlank() } ?: kind.defaultModelId
         val nextBase = cleanBase ?: if (current.activeProviderKind == kind) current.customBaseUrl else kind.defaultBaseUrl
+        val nextModel = ProviderModelCatalog.sanitizeModelForProvider(
+            modelId = modelId ?: if (current.activeProviderKind == kind && current.customBaseUrl == nextBase) current.selectedModelId else null,
+            kind = kind,
+            baseUrl = nextBase
+        )
         current.copy(
             activeProviderKind = kind,
             selectedModelId = nextModel,

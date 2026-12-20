@@ -1009,7 +1009,10 @@ fun DataSafeguardsPanel(
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         CairnPrimaryButton(
-                            onClick = { exportJsonLauncher.launch("cairn-backup-${DateTimeUtils.todayStr()}.json") },
+                            onClick = {
+                                runCatching { exportJsonLauncher.launch("cairn-backup-${DateTimeUtils.todayStr()}.json") }
+                                    .onFailure { viewModel.showToast("No file picker available on this device.") }
+                            },
                             modifier = Modifier.weight(1f)
                         ) {
                             Icon(CairnIcons.Download, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -1032,7 +1035,10 @@ fun DataSafeguardsPanel(
                         }
                     }
                     CairnSecondaryButton(
-                        onClick = { exportMarkdownLauncher.launch("cairn-system-report-${DateTimeUtils.todayStr()}.md") },
+                        onClick = {
+                            runCatching { exportMarkdownLauncher.launch("cairn-system-report-${DateTimeUtils.todayStr()}.md") }
+                                .onFailure { viewModel.showToast("No file picker available on this device.") }
+                        },
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Icon(CairnIcons.FileText, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -1167,7 +1173,10 @@ fun DataSafeguardsPanel(
                     )
                     Text("Load a JSON file or paste backup content to inspect collection diffs before overwriting.", style = MaterialTheme.typography.bodySmall, color = style.text2)
                     CairnPrimaryButton(
-                        onClick = { importJsonLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
+                        onClick = {
+                            runCatching { importJsonLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) }
+                                .onFailure { viewModel.showToast("No file picker available on this device.") }
+                        },
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Icon(CairnIcons.Upload, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -1297,12 +1306,18 @@ fun DataSafeguardsPanel(
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         CairnPrimaryButton(
-                            onClick = { exportScbLauncher.launch("cairn-backup-${DateTimeUtils.todayStr()}.scb") },
+                            onClick = {
+                                runCatching { exportScbLauncher.launch("cairn-backup-${DateTimeUtils.todayStr()}.scb") }
+                                    .onFailure { viewModel.showToast("No file picker available on this device.") }
+                            },
                             enabled = archivePassphrase.length >= 6,
                             modifier = Modifier.weight(1f)
                         ) { Text("Export .scb") }
                         CairnSecondaryButton(
-                            onClick = { importScbLauncher.launch(arrayOf("application/octet-stream", "*/*")) },
+                            onClick = {
+                                runCatching { importScbLauncher.launch(arrayOf("application/octet-stream", "*/*")) }
+                                    .onFailure { viewModel.showToast("No file picker available on this device.") }
+                            },
                             enabled = archivePassphrase.isNotEmpty(),
                             modifier = Modifier.weight(1f)
                         ) { Text("Import .scb") }

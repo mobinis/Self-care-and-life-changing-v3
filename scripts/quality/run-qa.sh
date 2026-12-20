@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+set -uo pipefail
+
+# Honest multi-layer QA runner for Cairn.
+# Reports explicit statuses: PASS, FAIL, SKIP_ENVIRONMENT, NOT_CONFIGURED.
+# Never treats missing JDK/Android SDK/emulator/KVM as a passing test run.
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+cd "$REPO_ROOT" || exit 2
+
+FAILURES=0
+
+record() {
+  local label="$1"
+  local status="$2"
+  local detail="$3"
+  printf "%-38s [%-16s] %s\n" "$label" "$status" "$detail"
+  if [ "$status" = "FAIL" ]; then
+    FAILURES=$((FAILURES + 1))
+  fi
+}
+
+run_check() {
+  local label="$1"
+  shift
+  if "$@" >/tmp/cairn_qa_step.log 2>&1; then
+    record "$label" "PASS" "exit=0"
+  else
+    local rc=$?
+    record "$label" "FAIL" "exit=$rc ($(tail -n 1 /tmp/cairn_qa_step.log 2>/dev/null || echo see log))"
+  fi
+}
+
+echo "=== Cairn Unified QA Runner ==="
+echo "Repo root: $REPO_ROOT"
+echo ""
+
+# 1. Repository & Static Checks
+run_check "Agent skills & workflow links" python3 .github/scripts/verify_agent_skills.py
+run_check "Kotlin syntax trap checker" python3 native/scripts/check_kotlin_syntax.py native/app/src
+run_check "Cairn static quality policy" python3 native/scripts/check_static_quality.py
+run_check "Test inventory integrity" python3 scripts/quality/validate-test-inventory.py
+run_check "Quality shell syntax (bash -n)" bash -n scripts/quality/*.sh
+
+# 2. Web Companion Checks
+if command -v npm >/dev/null 2>&1 && [ -f package.json ]; then
+  run_check "Web TypeScript typecheck" npm run lint
+  run_check "Web engine unit tests" npm test
+  run_check "Web production build" npm run build
+else
+  record "Web companion checks" "SKIP_ENVIRONMENT" "npm or package.json missing"
+fi
+
+# 3. Native Android JVM / Lint / Build Checks
+HAS_JAVA=0
+HAS_SDK=0
+if command -v java >/dev/null 2>&1 || [ -n "${JAVA_HOME:-}" ]; then
+  HAS_JAVA=1
+fi
+if [ -n "${ANDROID_HOME:-}" ] || [ -n "${ANDROID_SDK_ROOT:-}" ]; then
+  HAS_SDK=1
+fi
+
+if [ "$HAS_JAVA" -eq 1 ] && [ "$HAS_SDK" -eq 1 ] && [ -x native/gradlew ]; then
+  run_check "Android JVM unit tests" bash -c "cd native && ./gradlew :app:testDebugUnitTest --no-daemon --console=plain"
+  run_check "Android Lint (debug)" bash -c "cd native && ./gradlew :app:lintDebug --no-daemon --console=plain"
+  run_check "Android debug APK build" bash -c "cd native && ./gradlew :app:assembleDebug --no-daemon --console=plain"
+else
+  record "Android JVM unit tests" "SKIP_ENVIRONMENT" "JDK 17 and/or ANDROID_HOME not installed"
+  record "Android Lint (debug)" "SKIP_ENVIRONMENT" "JDK 17 and/or ANDROID_HOME not installed"
+  record "Android debug APK build" "SKIP_ENVIRONMENT" "JDK 17 and/or ANDROID_HOME not installed"
+fi
+
+# 4. Android Instrumentation / Emulator Checks
+if command -v adb >/dev/null 2>&1 && adb devices 2>/dev/null | awk 'NR>1 && $2=="device" {found=1} END {exit !found}'; then
+  if [ "$HAS_JAVA" -eq 1 ] && [ "$HAS_SDK" -eq 1 ]; then
+    run_check "Android instrumentation suite" bash -c "cd native && ./gradlew :app:connectedDebugAndroidTest --no-daemon --console=plain"
+  else
+    record "Android instrumentation suite" "SKIP_ENVIRONMENT" "Device present but JDK/ANDROID_HOME missing"
+  fi
+else
+  record "Android instrumentation suite" "SKIP_ENVIRONMENT" "No online adb device/emulator (use GitHub Actions workflow cairn-qa-emulator.yml)"
+fi
+
+rm -f /tmp/cairn_qa_step.log
+echo ""
+if [ "$FAILURES" -gt 0 ]; then
+  echo "OVERALL: FAIL ($FAILURES failing check(s))"
+  exit 1
+fi
+echo "OVERALL: OK (all runnable checks passed; review any SKIP_ENVIRONMENT lines above)"
+exit 0

@@ -249,13 +249,17 @@ fun SettingsScreen(
                                     val bmp = runCatching {
                                         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                                         BitmapFactory.decodeFile(customAvatarPath, bounds)
-                                        var sample = 1
-                                        val maxDim = maxOf(bounds.outWidth, bounds.outHeight)
-                                        while (maxDim / sample > 256) {
-                                            sample *= 2
+                                        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+                                            null
+                                        } else {
+                                            var sample = 1
+                                            val maxDim = maxOf(bounds.outWidth, bounds.outHeight)
+                                            while (maxDim / sample > 256) {
+                                                sample *= 2
+                                            }
+                                            val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sample }
+                                            BitmapFactory.decodeFile(customAvatarPath, decodeOpts)?.asImageBitmap()
                                         }
-                                        val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sample }
-                                        BitmapFactory.decodeFile(customAvatarPath, decodeOpts)?.asImageBitmap()
                                     }.getOrNull()
                                     bmp to (bmp != null)
                                 }
@@ -340,7 +344,12 @@ fun SettingsScreen(
 
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                             CairnSecondaryButton(
-                                onClick = { imagePicker.launch(arrayOf("image/*")) },
+                                onClick = {
+                                    runCatching { imagePicker.launch(arrayOf("image/*")) }
+                                        .onFailure {
+                                            viewModel.showToast("No image picker available on this device.")
+                                        }
+                                },
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Icon(CairnIcons.Layers, contentDescription = null, modifier = Modifier.size(16.dp))

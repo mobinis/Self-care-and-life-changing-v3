@@ -71,6 +71,7 @@ import com.selfcarehero.nativeapp.domain.harness.McpProtocolKernel
 import com.selfcarehero.nativeapp.domain.harness.OAuthSupportStatus
 import com.selfcarehero.nativeapp.domain.harness.OpenRouterOAuthHelper
 import com.selfcarehero.nativeapp.domain.harness.OpenSourceHarnessClient
+import com.selfcarehero.nativeapp.domain.harness.ProviderModelCatalog
 import com.selfcarehero.nativeapp.domain.harness.UniversalToolCallParser
 import com.selfcarehero.nativeapp.plugins.studio.StudioBlueprintEngine
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
@@ -169,6 +170,18 @@ fun AiHubV3Screen(
         if (!incoming.isNullOrBlank()) {
             composerText = incoming
             activeTab = AiHubTab.AGENT.id
+        }
+    }
+
+    LaunchedEffect(vault.activeProviderKind, vault.customBaseUrl, vault.selectedModelId) {
+        customServerModel = when (vault.activeProviderKind) {
+            DirectAiProviderKind.OPENCODE_SERVER,
+            DirectAiProviderKind.LOCAL_OLLAMA -> ProviderModelCatalog.sanitizeModelForProvider(
+                modelId = vault.selectedModelId,
+                kind = vault.activeProviderKind,
+                baseUrl = vault.customBaseUrl
+            )
+            else -> ProviderModelCatalog.defaultModelFor(DirectAiProviderKind.OPENCODE_SERVER)
         }
     }
 
@@ -346,10 +359,16 @@ fun AiHubV3Screen(
                                 border = learnPal.border
                             )
                         }
+                        val activeProviderLabel = ProviderModelCatalog.providerDisplayLabel(
+                            vault.activeProviderKind,
+                            vault.customBaseUrl
+                        )
                         Text(
-                            "${vault.activeProviderKind.label} · ${allMcpTools.size} tools · ${vault.flightMode.label}",
+                            "$activeProviderLabel · ${vault.selectedModelId.ifBlank { ProviderModelCatalog.defaultModelFor(vault.activeProviderKind, vault.customBaseUrl) }} · ${vault.flightMode.label}",
                             style = MaterialTheme.typography.labelSmall,
-                            color = style.text3
+                            color = style.text3,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                     if (pendingProposals.isNotEmpty()) {
@@ -1191,6 +1210,40 @@ fun AiHubV3Screen(
                                                 selected = vault.activeProviderKind == kind,
                                                 onClick = { viewModel.selectDirectAiProvider(kind) }
                                             )
+                                        }
+                                    }
+                                    val scopedModels = remember(vault.activeProviderKind, vault.customBaseUrl) {
+                                        ProviderModelCatalog.modelsFor(vault.activeProviderKind, vault.customBaseUrl)
+                                    }
+                                    val scopedProviderName = remember(vault.activeProviderKind, vault.customBaseUrl) {
+                                        ProviderModelCatalog.providerDisplayLabel(vault.activeProviderKind, vault.customBaseUrl)
+                                    }
+                                    if (scopedModels.isNotEmpty()) {
+                                        HorizontalDivider(color = style.line)
+                                        Text(
+                                            "$scopedProviderName models",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = style.text3
+                                        )
+                                        FlowRow(
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            scopedModels.forEach { model ->
+                                                CairnSelectChip(
+                                                    label = model.label.substringBefore(" ("),
+                                                    selected = vault.selectedModelId == model.id,
+                                                    isEmberHighlight = model.isFreeTier,
+                                                    onClick = {
+                                                        viewModel.selectDirectAiProvider(
+                                                            kind = vault.activeProviderKind,
+                                                            modelId = model.id,
+                                                            baseUrl = vault.customBaseUrl.ifBlank { vault.activeProviderKind.defaultBaseUrl }
+                                                        )
+                                                        viewModel.showToast("Active $scopedProviderName model: ${model.id}")
+                                                    }
+                                                )
+                                            }
                                         }
                                     }
                                     if (vault.activeProviderKind.requiresApiKey) {

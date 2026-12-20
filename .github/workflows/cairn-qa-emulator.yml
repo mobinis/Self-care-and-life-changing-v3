@@ -1,0 +1,428 @@
+name: Cairn Android Emulator QA Lab
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_level:
+        description: "Android emulator API level for manual run"
+        required: false
+        default: "35"
+        type: choice
+        options:
+          - "35"
+          - "34"
+          - "26"
+      run_compatibility_matrix:
+        description: "Also run API 34 and API 26 (minSdk) compatibility matrix"
+        required: false
+        default: false
+        type: boolean
+  push:
+    branches:
+      - main
+    paths:
+      - "native/**"
+      - "scripts/quality/**"
+      - ".github/workflows/cairn-qa-emulator.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "native/**"
+      - "scripts/quality/**"
+      - "docs/quality/cairn_qa_test_catalogue.json"
+      - ".github/workflows/cairn-qa-emulator.yml"
+  schedule:
+    # Daily at 04:20 UTC on main (includes compatibility matrix)
+    - cron: "20 4 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cairn-emulator-qa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  static-and-unit:
+    name: Static QA, Web & JVM Verification
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Verify agent skills and repository links
+        run: python3 .github/scripts/verify_agent_skills.py
+
+      - name: Verify Kotlin syntax, static QA invariants, and test inventory
+        run: |
+          python3 native/scripts/check_kotlin_syntax.py native/app/src
+          python3 native/scripts/check_static_quality.py
+          python3 scripts/quality/validate-test-inventory.py
+
+      - name: Validate shell scripts
+        run: bash -n scripts/quality/*.sh
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Verify Web companion (install, lint, test, build)
+        run: |
+          bun install --frozen-lockfile
+          bun run lint
+          bun run test
+          bun run build
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Cache Android SDK 36
+        uses: actions/cache@v6
+        with:
+          path: ~/.android-sdk
+          key: ${{ runner.os }}-android-sdk-36-36.0.0-cmdline-11076708
+
+      - name: Configure Android SDK 36 (deterministic Google cmdline-tools)
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="$HOME/.android-sdk"
+          mkdir -p "$SDK_ROOT/cmdline-tools"
+
+          if [ ! -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
+            echo "Downloading Android commandline-tools..."
+            curl -fsSL --retry 3 -o /tmp/cmdline-tools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+            rm -rf "$SDK_ROOT/cmdline-tools/latest"
+            unzip -q /tmp/cmdline-tools.zip -d "$SDK_ROOT/cmdline-tools"
+            mv "$SDK_ROOT/cmdline-tools/cmdline-tools" "$SDK_ROOT/cmdline-tools/latest"
+            rm -f /tmp/cmdline-tools.zip
+          fi
+
+          export ANDROID_HOME="$SDK_ROOT"
+          export ANDROID_SDK_ROOT="$SDK_ROOT"
+          export PATH="$SDK_ROOT/cmdline-tools/latest/bin:$SDK_ROOT/platform-tools:$PATH"
+
+          if [ ! -d "$SDK_ROOT/platforms/android-36" ] || [ ! -d "$SDK_ROOT/build-tools/36.0.0" ] || [ ! -d "$SDK_ROOT/platform-tools" ]; then
+            set +o pipefail
+            yes | sdkmanager --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
+            set -o pipefail
+            sdkmanager --sdk_root="$SDK_ROOT" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+          else
+            echo "Using cached Android SDK 36 & build-tools 36.0.0"
+          fi
+
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-cleanup: on-success
+
+      - name: Run JVM unit tests, JaCoCo coverage, Android Lint, and QA Report
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd native
+          chmod +x ./gradlew
+          ./gradlew :app:testDebugUnitTest :app:jacocoTestDebugUnitTestReport :app:lintDebug :app:cairnQaReport \
+            --no-daemon \
+            --max-workers=2 \
+            --console=plain \
+            --stacktrace
+
+      - name: Publish JVM QA summary
+        if: always()
+        shell: bash
+        run: |
+          if [ -f native/app/build/reports/cairn-qa/summary.md ]; then
+            cat native/app/build/reports/cairn-qa/summary.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload JVM QA, JaCoCo, and Lint reports
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: cairn-static-unit-qa-${{ github.run_id }}
+          path: |
+            native/app/build/reports/cairn-qa/
+            native/app/build/reports/jacoco/
+            native/app/build/reports/lint-results-debug.*
+            native/app/build/test-results/
+          if-no-files-found: warn
+          retention-days: 14
+
+  instrumentation-smoke:
+    name: Android Emulator Smoke (API ${{ inputs.api_level || '35' }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Cache Android SDK 36
+        uses: actions/cache@v6
+        with:
+          path: ~/.android-sdk
+          key: ${{ runner.os }}-android-sdk-36-36.0.0-cmdline-11076708
+
+      - name: Configure Android SDK 36 (deterministic Google cmdline-tools)
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="$HOME/.android-sdk"
+          mkdir -p "$SDK_ROOT/cmdline-tools"
+
+          if [ ! -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
+            echo "Downloading Android commandline-tools..."
+            curl -fsSL --retry 3 -o /tmp/cmdline-tools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+            rm -rf "$SDK_ROOT/cmdline-tools/latest"
+            unzip -q /tmp/cmdline-tools.zip -d "$SDK_ROOT/cmdline-tools"
+            mv "$SDK_ROOT/cmdline-tools/cmdline-tools" "$SDK_ROOT/cmdline-tools/latest"
+            rm -f /tmp/cmdline-tools.zip
+          fi
+
+          export ANDROID_HOME="$SDK_ROOT"
+          export ANDROID_SDK_ROOT="$SDK_ROOT"
+          export PATH="$SDK_ROOT/cmdline-tools/latest/bin:$SDK_ROOT/platform-tools:$PATH"
+
+          if [ ! -d "$SDK_ROOT/platforms/android-36" ] || [ ! -d "$SDK_ROOT/build-tools/36.0.0" ] || [ ! -d "$SDK_ROOT/platform-tools" ]; then
+            set +o pipefail
+            yes | sdkmanager --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
+            set -o pipefail
+            sdkmanager --sdk_root="$SDK_ROOT" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+          else
+            echo "Using cached Android SDK 36 & build-tools 36.0.0"
+          fi
+
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-cleanup: on-success
+
+      - name: Enable KVM group permissions for hardware-accelerated emulator
+        shell: bash
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules || true
+          sudo udevadm trigger --name-match=kvm || true
+          ls -la /dev/kvm || echo "WARN: /dev/kvm not present on runner"
+
+      - name: Run instrumentation tests & capture diagnostics before emulator exit
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ inputs.api_level || '35' }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: >-
+            -no-window
+            -gpu swiftshader_indirect
+            -noaudio
+            -no-boot-anim
+            -camera-back none
+          script: |
+            set +e
+            DIAG_DIR="native/app/build/reports/cairn-emulator"
+            mkdir -p "$DIAG_DIR"
+
+            adb shell input keyevent 82 >/dev/null 2>&1 || true
+            adb shell svc power stayon true >/dev/null 2>&1 || true
+            adb logcat -c >/dev/null 2>&1 || true
+
+            cd native
+            chmod +x ./gradlew
+            ./gradlew :app:connectedDebugAndroidTest \
+              --no-daemon \
+              --max-workers=1 \
+              --console=plain \
+              --stacktrace
+            GRADLE_RC=$?
+            cd ..
+
+            # Always capture emulator evidence BEFORE runner tears down the emulator
+            bash scripts/quality/collect-android-diagnostics.sh "$DIAG_DIR" "$GRADLE_RC" || true
+            exit "$GRADLE_RC"
+
+      - name: Summarize and enforce instrumentation test execution
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 native/scripts/summarize_android_tests.py \
+            --results-dir native/app/build/outputs/androidTest-results/connected \
+            --android-test-src native/app/src/androidTest/java \
+            --output-dir native/app/build/reports/cairn-emulator \
+            --min-tests 20 \
+            --require-all-discovered
+          if [ -f native/app/build/reports/cairn-emulator/instrumentation-summary.md ]; then
+            cat native/app/build/reports/cairn-emulator/instrumentation-summary.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload instrumentation reports and emulator evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: cairn-emulator-smoke-api${{ inputs.api_level || '35' }}-${{ github.run_id }}
+          path: |
+            native/app/build/reports/androidTests/
+            native/app/build/outputs/androidTest-results/
+            native/app/build/reports/cairn-emulator/
+          if-no-files-found: warn
+          retention-days: 14
+
+  instrumentation-matrix:
+    name: Android Compatibility Matrix (API ${{ matrix.api_level }})
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.run_compatibility_matrix == true)
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        api_level: ["34", "26"]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Cache Android SDK 36
+        uses: actions/cache@v6
+        with:
+          path: ~/.android-sdk
+          key: ${{ runner.os }}-android-sdk-36-36.0.0-cmdline-11076708
+
+      - name: Configure Android SDK 36 (deterministic Google cmdline-tools)
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="$HOME/.android-sdk"
+          mkdir -p "$SDK_ROOT/cmdline-tools"
+
+          if [ ! -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
+            curl -fsSL --retry 3 -o /tmp/cmdline-tools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+            rm -rf "$SDK_ROOT/cmdline-tools/latest"
+            unzip -q /tmp/cmdline-tools.zip -d "$SDK_ROOT/cmdline-tools"
+            mv "$SDK_ROOT/cmdline-tools/cmdline-tools" "$SDK_ROOT/cmdline-tools/latest"
+            rm -f /tmp/cmdline-tools.zip
+          fi
+
+          export ANDROID_HOME="$SDK_ROOT"
+          export ANDROID_SDK_ROOT="$SDK_ROOT"
+          export PATH="$SDK_ROOT/cmdline-tools/latest/bin:$SDK_ROOT/platform-tools:$PATH"
+
+          if [ ! -d "$SDK_ROOT/platforms/android-36" ] || [ ! -d "$SDK_ROOT/build-tools/36.0.0" ] || [ ! -d "$SDK_ROOT/platform-tools" ]; then
+            set +o pipefail
+            yes | sdkmanager --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
+            set -o pipefail
+            sdkmanager --sdk_root="$SDK_ROOT" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+          fi
+
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-cleanup: on-success
+
+      - name: Enable KVM group permissions
+        shell: bash
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules || true
+          sudo udevadm trigger --name-match=kvm || true
+
+      - name: Run instrumentation matrix & capture diagnostics before exit
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api_level }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: >-
+            -no-window
+            -gpu swiftshader_indirect
+            -noaudio
+            -no-boot-anim
+            -camera-back none
+          script: |
+            set +e
+            DIAG_DIR="native/app/build/reports/cairn-emulator-api${{ matrix.api_level }}"
+            mkdir -p "$DIAG_DIR"
+
+            adb shell input keyevent 82 >/dev/null 2>&1 || true
+            adb shell svc power stayon true >/dev/null 2>&1 || true
+            adb logcat -c >/dev/null 2>&1 || true
+
+            cd native
+            chmod +x ./gradlew
+            ./gradlew :app:connectedDebugAndroidTest \
+              --no-daemon \
+              --max-workers=1 \
+              --console=plain \
+              --stacktrace
+            GRADLE_RC=$?
+            cd ..
+
+            bash scripts/quality/collect-android-diagnostics.sh "$DIAG_DIR" "$GRADLE_RC" || true
+            exit "$GRADLE_RC"
+
+      - name: Summarize matrix instrumentation run
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 native/scripts/summarize_android_tests.py \
+            --results-dir native/app/build/outputs/androidTest-results/connected \
+            --android-test-src native/app/src/androidTest/java \
+            --output-dir "native/app/build/reports/cairn-emulator-api${{ matrix.api_level }}" \
+            --min-tests 20 \
+            --require-all-discovered
+          if [ -f "native/app/build/reports/cairn-emulator-api${{ matrix.api_level }}/instrumentation-summary.md" ]; then
+            cat "native/app/build/reports/cairn-emulator-api${{ matrix.api_level }}/instrumentation-summary.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload compatibility matrix artifacts
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: cairn-emulator-matrix-api${{ matrix.api_level }}-${{ github.run_id }}
+          path: |
+            native/app/build/reports/androidTests/
+            native/app/build/outputs/androidTest-results/
+            native/app/build/reports/cairn-emulator-api${{ matrix.api_level }}/
+          if-no-files-found: warn
+          retention-days: 14
