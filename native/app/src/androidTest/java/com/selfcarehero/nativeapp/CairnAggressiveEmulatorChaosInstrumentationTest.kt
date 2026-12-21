@@ -95,34 +95,67 @@ class CairnAggressiveEmulatorChaosInstrumentationTest {
         ActivityScenario.launch<MainActivity>(intent).use {
             composeRule.waitUntilAtLeastOneExists(hasText("Connect"), timeoutMillis = 12_000L)
             CairnUiTestDriver.requireClickTab(composeRule, "Connect")
-            composeRule.waitUntilAtLeastOneExists(hasText("BYOK Provider Vault (Encrypted)"), timeoutMillis = 8_000L)
             CairnUiTestDriver.requireClickText(composeRule, "BYOK Provider Vault (Encrypted)")
-            composeRule.waitUntilAtLeastOneExists(hasText("1-Tap OpenAI-Compatible Presets"), timeoutMillis = 6_000L)
+            assertTrue(
+                "Expected '1-Tap OpenAI-Compatible Presets' inside expanded BYOK vault",
+                CairnUiTestDriver.assertTextVisibleOrScroll(composeRule, "1-Tap OpenAI-Compatible Presets")
+            )
 
             // Select Google Gemini and assert strictly Gemini models appear (not Llama 3.3 70B OpenRouter)
             CairnUiTestDriver.requireClickText(composeRule, "Google Gemini")
-            composeRule.waitUntilAtLeastOneExists(hasText("Google Gemini models"), timeoutMillis = 6_000L)
-            assertTrue(composeRule.onAllNodesWithText("Gemini 4 Hydrogen").fetchSemanticsNodes().isNotEmpty())
+            assertTrue(
+                "Expected 'Google Gemini models' scoped header",
+                CairnUiTestDriver.assertTextVisibleOrScroll(composeRule, "Google Gemini models")
+            )
+            assertTrue(
+                "Expected 'Gemini 4 Hydrogen' chip under Google Gemini",
+                CairnUiTestDriver.assertTextVisibleOrScroll(composeRule, "Gemini 4 Hydrogen")
+            )
             assertTrue(
                 "OpenRouter model label leaked under Google Gemini!",
                 composeRule.onAllNodesWithText("DeepSeek V3").fetchSemanticsNodes().isEmpty()
             )
+            assertTrue(
+                "OpenRouter scoped header leaked under Google Gemini!",
+                composeRule.onAllNodesWithText("OpenRouter models").fetchSemanticsNodes().isEmpty()
+            )
 
             // Switch to Anthropic Claude and assert strictly Claude models appear
             CairnUiTestDriver.requireClickText(composeRule, "Anthropic Claude")
-            composeRule.waitUntilAtLeastOneExists(hasText("Anthropic Claude models"), timeoutMillis = 6_000L)
-            assertTrue(composeRule.onAllNodesWithText("Claude Sonnet 4").fetchSemanticsNodes().isNotEmpty())
-            assertTrue(composeRule.onAllNodesWithText("Gemini 4 Hydrogen").fetchSemanticsNodes().isEmpty())
+            assertTrue(
+                "Expected 'Anthropic Claude models' scoped header",
+                CairnUiTestDriver.assertTextVisibleOrScroll(composeRule, "Anthropic Claude models")
+            )
+            assertTrue(
+                "Expected 'Claude Sonnet 4' chip under Anthropic Claude",
+                CairnUiTestDriver.assertTextVisibleOrScroll(composeRule, "Claude Sonnet 4")
+            )
+            assertTrue(
+                "Gemini model leaked under Anthropic Claude!",
+                composeRule.onAllNodesWithText("Gemini 4 Hydrogen").fetchSemanticsNodes().isEmpty()
+            )
 
             // Switch to Groq preset and assert strictly Groq models appear
             CairnUiTestDriver.requireClickText(composeRule, "Groq (Free Tier)")
-            composeRule.waitUntilAtLeastOneExists(hasText("Groq models"), timeoutMillis = 6_000L)
-            assertTrue(composeRule.onAllNodesWithText("Llama 3.3 70B").fetchSemanticsNodes().isNotEmpty())
+            assertTrue(
+                "Expected 'Groq models' scoped header",
+                CairnUiTestDriver.assertTextVisibleOrScroll(composeRule, "Groq models")
+            )
+            assertTrue(
+                "Expected 'Llama 3.3 70B' chip under Groq",
+                CairnUiTestDriver.assertTextVisibleOrScroll(composeRule, "Llama 3.3 70B")
+            )
 
             // Switch to Local Endpoint (Ollama) and verify OpenRouter labels stay absent
             CairnUiTestDriver.requireClickText(composeRule, "Local Endpoint")
-            composeRule.waitUntilAtLeastOneExists(hasText("Local Endpoint models"), timeoutMillis = 6_000L)
-            assertTrue(composeRule.onAllNodesWithText("Qwen 3 8B").fetchSemanticsNodes().isNotEmpty())
+            assertTrue(
+                "Expected 'Local Endpoint models' scoped header",
+                CairnUiTestDriver.assertTextVisibleOrScroll(composeRule, "Local Endpoint models")
+            )
+            assertTrue(
+                "Expected 'Qwen 3 8B' chip under Local Endpoint",
+                CairnUiTestDriver.assertTextVisibleOrScroll(composeRule, "Qwen 3 8B")
+            )
         }
     }
 

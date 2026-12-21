@@ -354,7 +354,13 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
         runBlocking { settings.setPin(rawPin = "2468", lockApp = true, precomputedHash = hash) }
 
         ActivityScenario.launch(MainActivity::class.java).use {
-            composeRule.waitUntilAtLeastOneExists(hasText("2"), timeoutMillis = 12_000L)
+            composeRule.waitUntilAtLeastOneExists(hasContentDescription("Locked"), timeoutMillis = 12_000L)
+            composeRule.waitUntilAtLeastOneExists(hasText("Enter your 4-digit PIN to unlock"), timeoutMillis = 6_000L)
+            composeRule.waitUntilAtLeastOneExists(hasText("2"), timeoutMillis = 6_000L)
+            assertTrue(
+                "Protected Home chrome must be inaccessible while locked at launch",
+                composeRule.onAllNodesWithContentDescription("More Options").fetchSemanticsNodes().isEmpty()
+            )
             listOf("2", "4", "6", "8").forEach { d ->
                 composeRule.onNodeWithText(d).performClick()
             }
@@ -362,7 +368,17 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
             composeRule.onNodeWithContentDescription("More Options").performClick()
             composeRule.waitUntilAtLeastOneExists(hasText("Lock App Now"), timeoutMillis = 6_000L)
             CairnUiTestDriver.requireClickText(composeRule, "Lock App Now")
-            composeRule.waitUntilAtLeastOneExists(hasText("2"), timeoutMillis = 8_000L)
+            composeRule.waitUntilAtLeastOneExists(hasContentDescription("Locked"), timeoutMillis = 8_000L)
+            composeRule.waitUntilAtLeastOneExists(hasText("Enter your 4-digit PIN to unlock"), timeoutMillis = 6_000L)
+            composeRule.waitUntilAtLeastOneExists(hasText("2"), timeoutMillis = 6_000L)
+            assertTrue(
+                "Protected Home chrome must be inaccessible after tapping Lock App Now",
+                composeRule.onAllNodesWithContentDescription("More Options").fetchSemanticsNodes().isEmpty()
+            )
+            listOf("2", "4", "6", "8").forEach { d ->
+                composeRule.onNodeWithText(d).performClick()
+            }
+            CairnUiTestDriver.waitForHomeChrome(composeRule)
         }
     }
 

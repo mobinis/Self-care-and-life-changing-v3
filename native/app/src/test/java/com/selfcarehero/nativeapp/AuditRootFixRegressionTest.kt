@@ -14,6 +14,7 @@ import com.selfcarehero.nativeapp.domain.JournalCompanionStoreSnapshot
 import com.selfcarehero.nativeapp.domain.ManualAiHandoffEngine
 import com.selfcarehero.nativeapp.domain.ManualAiHandoffSessionState
 import com.selfcarehero.nativeapp.domain.MeasurableTarget
+import com.selfcarehero.nativeapp.domain.PinSecurity
 import com.selfcarehero.nativeapp.domain.RoadmapGoal
 import com.selfcarehero.nativeapp.domain.VideoPlaybackProgress
 import com.selfcarehero.nativeapp.domain.XpAndStreakEngine
@@ -217,6 +218,40 @@ class AuditRootFixRegressionTest {
         assertFalse(reset.pinLockEnabled)
         assertEquals("", reset.pinHash)
         assertEquals(false, reset.isDarkMode)
+    }
+
+    @Test
+    fun ensureInitializedPreservesValidPinFromSettingsDataStoreWhenVaultIsEmpty() = runBlocking {
+        val settings = repo.settingsStore
+        val hash = PinSecurity.hashPin("2468")
+        settings.setPin(
+            rawPin = "2468",
+            lockApp = true,
+            lockJournal = true,
+            lockUrges = false,
+            lockReviews = true,
+            biometricEnabled = true,
+            precomputedHash = hash
+        )
+        assertNull("Expected empty Room vault before ensureInitialized()", db.sanctuaryDao().getPrimaryVaultSync())
+
+        val initialized = repo.ensureInitialized()
+        assertTrue(initialized.pinLockEnabled)
+        assertEquals(hash, initialized.pinHash)
+        assertTrue(initialized.lockAppLaunch)
+        assertTrue(initialized.lockJournal)
+        assertFalse(initialized.lockUrges)
+        assertEquals(true, initialized.lockReviews)
+        assertEquals(true, initialized.biometricUnlockEnabled)
+
+        val persistedPrefs = settings.getSnapshot()
+        assertTrue(persistedPrefs.pinLockEnabled)
+        assertEquals(hash, persistedPrefs.pinHash)
+        assertTrue(persistedPrefs.lockAppLaunch)
+        assertTrue(persistedPrefs.lockJournal)
+        assertFalse(persistedPrefs.lockUrges)
+        assertTrue(persistedPrefs.lockReviews)
+        assertTrue(persistedPrefs.biometricUnlockEnabled)
     }
 
     @Test

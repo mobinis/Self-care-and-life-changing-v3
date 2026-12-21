@@ -11,6 +11,7 @@ import com.selfcarehero.nativeapp.domain.EncryptedBackupCodec
 import com.selfcarehero.nativeapp.domain.FrictionLogEntry
 import com.selfcarehero.nativeapp.domain.JournalTextCipher
 import com.selfcarehero.nativeapp.domain.MultiDayAlarm
+import com.selfcarehero.nativeapp.domain.PinSecurity
 import com.selfcarehero.nativeapp.domain.SM2ReviewOutput
 import com.selfcarehero.nativeapp.domain.SanctuaryJson
 import com.selfcarehero.nativeapp.domain.SeedDataFactory
@@ -120,8 +121,26 @@ class SanctuaryRepository(
             }
         }
         val seed = SeedDataFactory.createInitialState()
-        persistFullState(seed)
-        return seed
+        val existingPrefs = settingsStore.getSnapshot()
+        val initial = if (
+            existingPrefs.pinLockEnabled &&
+            existingPrefs.pinHash.isNotBlank() &&
+            PinSecurity.isValidStoredHashFormat(existingPrefs.pinHash)
+        ) {
+            seed.copy(
+                pinLockEnabled = true,
+                pinHash = existingPrefs.pinHash,
+                lockAppLaunch = existingPrefs.lockAppLaunch,
+                lockJournal = existingPrefs.lockJournal,
+                lockUrges = existingPrefs.lockUrges,
+                lockReviews = existingPrefs.lockReviews,
+                biometricUnlockEnabled = existingPrefs.biometricUnlockEnabled
+            )
+        } else {
+            seed
+        }
+        persistFullState(initial)
+        return initial
     }
 
     suspend fun getCurrentAppStateSync(): AppState = ensureInitialized()

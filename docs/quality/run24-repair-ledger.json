@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "run_number": 24,
+  "repository": "mobinis/Self-care-and-life-changing-v3",
+  "commit": "d4d2a58a95a3436b6d3a5bc1df116d5d8e586ca8",
+  "android_qa_run_id": 50829846657,
+  "repository_checks_run_id": 50829846509,
+  "baseline_reported_by_owner": {
+    "debug_app_apk": "PASS",
+    "instrumentation_apk": "PASS",
+    "static_qa_web_jvm": "PASS",
+    "emulator_exploration_and_chaos": "PASS",
+    "repository_checks": "PASS",
+    "api_35_instrumentation": "83/85 PASS (2 FAIL)",
+    "api_34_instrumentation": "83/85 PASS (2 FAIL)",
+    "api_26_instrumentation": "83/85 PASS (2 FAIL)"
+  },
+  "evidence_caveat": "GitHub REST API returned HTTP 403 (unauthenticated rate limit) during this local session; raw job XML/logcat/bug-log.json artifacts are unavailable in this container (no local files, .git absent). Root causes were proven directly from the synced Kotlin source tree and existing regression tests.",
+  "local_verification_status": "ANDROID BASELINE NOT VERIFIED / CI_PENDING",
+  "phase_3_authorization": "NOT AUTHORIZED",
+  "findings": [
+    {
+      "id": "RUN24-INST-01",
+      "bug_register_id": "QA-RUN24-BYOK",
+      "classification": "TEST_INTERACTION_DEFECT",
+      "test": "CairnAggressiveEmulatorChaosInstrumentationTest#aiHubByokVaultNeverLeaksOpenRouterModelsWhenSwitchingProviders",
+      "symptom": "Timed out waiting for \"BYOK Provider Vault (Encrypted)\" across API 35, 34, and 26.",
+      "root_cause": "In AiHubV3Screen.kt:777-1176, \"BYOK Provider Vault (Encrypted)\" is item #4 inside a LazyColumn below three tall cards (OpenRouter OAuth, Open-Source Harness Bridge, Zero-API Chat Round-Trip). Off-screen LazyColumn items are not composed into the semantics tree, so the non-scrolling waitUntilAtLeastOneExists(hasText(\"BYOK Provider Vault (Encrypted)\"), timeoutMillis = 8_000L) always timed out. The passing sibling test CairnWholeAppChaosReceiversAndAccessibilityInstrumentationTest.kt:294 calls CairnUiTestDriver.requireClickText(...) directly and passed on all 3 API levels.",
+      "files_changed": [
+        "native/app/src/androidTest/java/com/selfcarehero/nativeapp/CairnAggressiveEmulatorChaosInstrumentationTest.kt"
+      ],
+      "fix_summary": "Replaced non-scrolling waitUntilAtLeastOneExists calls with CairnUiTestDriver.requireClickText(\"BYOK Provider Vault (Encrypted)\") and CairnUiTestDriver.assertTextVisibleOrScroll(...) for expanded vault headings and provider model chips. Preserved all strict provider-isolation assertions and added explicit OpenRouter scoped-header absence check.",
+      "regression_coverage": "CairnAggressiveEmulatorChaosInstrumentationTest#aiHubByokVaultNeverLeaksOpenRouterModelsWhenSwitchingProviders (plus existing CairnWholeAppChaosReceiversAndAccessibilityInstrumentationTest#aiHubRapidProviderSwitchingLoopNeverLeaksOpenRouterOrCrashes).",
+      "verification_status": "PARTIALLY_VERIFIED_CI_PENDING"
+    },
+    {
+      "id": "RUN24-INST-02",
+      "bug_register_id": "N-BUG-33",
+      "classification": "PRODUCTION_SECURITY_DEFECT_FAIL_OPEN",
+      "test": "CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest#moreOptionsShowsLockAppNowWhenPinEnabledAndLocksScreen",
+      "symptom": "Timed out waiting for text containing \"2\" across API 35, 34, and 26 (Compose formats exact hasText(\"2\") failure as Text + EditableText contains '2').",
+      "root_cause": "When Room primary vault is empty (vault == null), SanctuaryRepository.ensureInitialized() created a PIN-less SeedDataFactory.createInitialState() and called persistFullState(seed) -> SettingsDataStore.syncFromAppState(seed), which executed the else branch at SettingsDataStore.kt:274-282 and wiped PIN_LOCK_ENABLED, PIN_HASH, LOCK_APP_LAUNCH, LOCK_JOURNAL, LOCK_URGES, LOCK_REVIEWS, and BIOMETRIC_UNLOCK_ENABLED from DataStore. MainActivity.kt:314-316 and AppShellChrome.kt:285 therefore saw appState.pinLockEnabled == false, failed open to Home, and never displayed PinLockGateScreen or keypad digit \"2\".",
+      "files_changed": [
+        "native/app/src/main/java/com/selfcarehero/nativeapp/data/SanctuaryRepository.kt",
+        "native/app/src/androidTest/java/com/selfcarehero/nativeapp/CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest.kt",
+        "native/app/src/test/java/com/selfcarehero/nativeapp/AuditRootFixRegressionTest.kt"
+      ],
+      "fix_summary": "Updated SanctuaryRepository.ensureInitialized() (only in the vault == null initial-seed branch, preserving the vault != null fail-closed exception contract required by BugAndPoisonHardeningTest and preserving SettingsDataStore.syncFromAppState explicit PIN-clear behavior required by AuditRootFixRegressionTest) to carry over any valid PIN hash and lock flags already stored in SettingsDataStore before persistFullState(). Hardened moreOptionsShowsLockAppNowWhenPinEnabledAndLocksScreen to assert Locked contentDescription, \"Enter your 4-digit PIN to unlock\", keypad \"2\", and absence of protected \"More Options\" chrome both at cold launch and after tapping \"Lock App Now\", then verify unlocking again.",
+      "regression_coverage": "AuditRootFixRegressionTest#ensureInitializedPreservesValidPinFromSettingsDataStoreWhenVaultIsEmpty (new JVM unit test; inventory now 1,040 @Test) and strengthened CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest#moreOptionsShowsLockAppNowWhenPinEnabledAndLocksScreen.",
+      "verification_status": "PARTIALLY_VERIFIED_CI_PENDING"
+    }
+  ],
+  "next_action": "Manually sync the 4 code/test files plus governance records into mobinis/Self-care-and-life-changing-v3 on top of d4d2a58a95a3436b6d3a5bc1df116d5d8e586ca8 and run Cairn Android Emulator QA Lab (Run #25+) and Repository Checks."
+}
