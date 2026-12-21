@@ -1,9 +1,9 @@
 # Cairn — Current Project State (Authoritative Snapshot)
 
 **Last Updated:** 2026-12-21  
-**Current Development Phase:** `Phase 2.5 — Product Decision Reconciliation, Architecture Challenge, and Implementation Readiness` (**Documentation-Only**)  
-**Phase 2.5 Deliverable Status:** `UNDER REVIEW` (14 specification files authored under `docs/product/phase_2_5/`, linked to `docs/governance/`)  
-**Phase 3 Implementation Authorization:** **`NOT AUTHORIZED`** (Phase 3 code implementation, deletion of legacy AI/Plugin modules, or Room v5->v6 migrations MUST NOT start without explicit owner sign-off and entry-criteria clearance)
+**Current Development Phase:** `Stage 0 — Readiness and Verification` (**`AUTHORIZED` & Executed: `STAGE 0 VERIFIED WITH BLOCKERS`**; Phase 2.5 docs `UNDER REVIEW` for GitHub PR sync)  
+**Stage 0 Deliverable Status:** `COMPLETE` (`4` audit docs under `docs/quality/STAGE_0_*.md`, linked to `docs/governance/`)  
+**Phase 3 Implementation Authorization (`Stages 1–5`):** **`NOT AUTHORIZED`** (Phase 3 code implementation, deletion of legacy AI/Plugin modules, Theme extraction code edits, or Room v5->v6 migrations MUST NOT start without separate explicit owner sign-off and Stage 0 blocker clearance)
 
 ---
 
@@ -33,8 +33,9 @@ Never confuse **Phase 2.5 Target Architecture (`PROPOSED` / `APPROVED` Direction
 | **Phase 0 (Real Baseline)** | `VERIFIED` *(Audit Complete)* | `docs/quality/PHASE_0_BASELINE.md`, `VERIFICATION_EVIDENCE.md`, `UNVERIFIED_FEATURES.md`, `TEST_TRUST_AUDIT.md` | Exposed CI failure, `.git` absence, `86` source-read JVM tests, false-pass `androidTest` patterns, `N-BUG-22`, `P-02`. |
 | **Phase 1 (Strategy & Decisions)** | `APPROVED` *(Superseded by 2.5 Reconciliation)* | `docs/product/PHASE_1_PRODUCT_STRATEGY.md`, `PHASE_1_OPEN_DECISIONS.md` (+ 4 companion docs) | Defined outcomes & `OD-01`–`OD-11`; owner approved all 11 decisions cleanly. |
 | **Phase 2 (Provisional Design)** | `IMPLEMENTED` *(Doc Phase Complete; Partially Superseded by 2.5)* | `docs/product/PHASE_2_ARCHITECTURE.md` (+ 9 companion docs) | Created provisional 4-tab design prior to `OD-01`–`OD-11` approval; challenged/reconciled in Phase 2.5. |
-| **Phase 2.5 (Reconciliation & Readiness)** | `UNDER REVIEW` *(Current Phase)* | `docs/product/phase_2_5/*.md` (14 files) + `docs/governance/*.md` (6 files) | Reconciled all `OD-01`–`OD-11`, audited contradictions, set `CONDITIONALLY READY` gate for Phase 3. **Documentation-only.** |
-| **Phase 3 (Implementation)** | **`BLOCKED / NOT AUTHORIZED`** | `docs/product/phase_2_5/IMPLEMENTATION_ROADMAP_AND_PHASE_3_READINESS.md` | Requires owner approval + CI compilation fix + canonical keystore + v5 fixture before coding begins. |
+| **Phase 2.5 (Reconciliation & Readiness)** | `UNDER REVIEW` *(Remote Sync Pending)* | `docs/product/phase_2_5/*.md` (14 files) + `docs/governance/*.md` (6 files) | Reconciled all `OD-01`–`OD-11`, audited contradictions, set `CONDITIONALLY READY` gate for Stage 0 entry. **Documentation-only.** |
+| **Stage 0 (Readiness & Verification)** | **`VERIFIED WITH BLOCKERS`** *(Authorized 2026-12-21)* | `docs/quality/STAGE_0_READINESS_REPORT.md`, `STAGE_0_VERIFICATION_EVIDENCE.md`, `STAGE_0_BLOCKERS_AND_REMEDIATION.md`, `STAGE_0_INDEPENDENT_AUDIT.md` | Ran local static QA (`run-qa.sh --tier 3`), Web lint/build/64 tests, `./gradlew` env probe (`JAVA_HOME` absent), keystore/Room-v5/Theme-coupling audits, & independent check. Zero code modified. |
+| **Phase 3 (`Stages 1–5` Implementation)** | **`BLOCKED / NOT AUTHORIZED`** | `docs/product/phase_2_5/IMPLEMENTATION_ROADMAP_AND_PHASE_3_READINESS.md` | Requires separate owner Stage 1+ authorization + clearing `B-S0-01`..`B-S0-05` (`P3-GATE-02`, `P3-GATE-03`, `P3-GATE-04`, CI green). |
 
 *(Historical note: Pre-Phase-0 documents under `docs/redesign/` are `DEPRECATED` / superseded where they conflict with `OD-01`–`OD-11` and `docs/product/phase_2_5/`, but are preserved untouched for audit traceability.)*
 
@@ -42,7 +43,7 @@ Never confuse **Phase 2.5 Target Architecture (`PROPOSED` / `APPROVED` Direction
 
 ## 3. Verified Repository State & Build Snapshot
 
-- **Workspace Counts (`VERIFIED` 2026-12-21):** `182` native main `.kt` (`176,629` LOC), `100` unit test `.kt` (`1,034 @Test`), `13` `androidTest` `.kt` (`84 @Test`), `51` Web `.ts`/`.tsx` (`30,565` LOC), `42` `docs/product` `.md` (`28` Phase 1/2 + `14` Phase 2.5), `19` `docs/quality` files (`18` `.md` + `1` `.json`), `6` `docs/governance` `.md`.
+- **Workspace Counts (`VERIFIED` 2026-12-21):** `182` native main `.kt` (`176,629` LOC), `100` unit test `.kt` (`1,034 @Test`), `13` `androidTest` `.kt` (`84 @Test`), `51` Web `.ts`/`.tsx` (`30,565` LOC), `42` `docs/product` `.md` (`28` Phase 1/2 + `14` Phase 2.5), `23` `docs/quality` files (`22` `.md` incl. 4 Stage 0 deliverables + `1` `.json`), `6` `docs/governance` `.md`.
 - **VCS State:** **`GIT_ABSENT`** (`.git` missing from sandbox; exact commit SHA / push status cannot be checked locally).
 - **Last Known Real Android CI Builds:**
   - `Cairn Android Emulator QA Lab` Run `#10` (`c087a38`): **`FAILED`** at `:app:compileDebugKotlin` (`N-BUG-11`, `N-BUG-12`).
@@ -76,6 +77,6 @@ Never confuse **Phase 2.5 Target Architecture (`PROPOSED` / `APPROVED` Direction
 
 ## 5. Exact Next Recommended Action
 
-1. **Reconcile Remote GitHub Docs via PR:** Approve and merge the documentation-only PR scoped in `CAIRN_GITHUB_SYNC_MANIFEST.md` (on a dedicated branch preserving `main` at `ab3af74...`) and verify any local workspace edits against GitHub before starting Stage 0.
-2. **Owner Gate Decision (`P3-GATE-01` & `P3-GATE-03`):** Owner reviews Phase 2.5 specs + `docs/governance/`, confirms canonical release keystore policy (`TD-02`) and `TD-01` default, and explicitly authorizes **Stage 0 Only** (CI/build stabilization & Web freeze—no feature architecture rewrites yet).
-3. **First Authorized Technical Execution (Once Stage 0 Approved):** Run GitHub Actions CI (`native.yml` & `cairn-qa-emulator.yml`) on JDK 17 + Android SDK 36 + API 35 emulator to clear `P3-GATE-02` before any Stage 1 refactor begins.
+1. **Manual Git Synchronization (`B-S0-02`):** Owner manually reconciles `CAIRN_GITHUB_SYNC_MANIFEST.md` and these local `docs/quality/STAGE_0_*.md` + `docs/governance/*.md` updates into `mobinis/Self-care-and-life-changing-v3`.
+2. **Clear Stage 0 -> Stage 1 External Blockers (`B-S0-01`, `B-S0-03`, `B-S0-04`):** Trigger GitHub Actions CI (`native.yml` & `cairn-qa-emulator.yml`) on JDK 17 + Android SDK 36 + API 35 emulator (`P3-GATE-02`), confirm canonical release keystore & `TD-02` policy (`P3-GATE-03`), and supply an anonymized golden Room v5 `.scb`/DB fixture (`P3-GATE-04`).
+3. **Separate Stage 1 Authorization (`P3-GATE-01`):** Only after those blockers clear, issue explicit owner authorization to begin Phase 3 Stage 1 (including `P3-GATE-05` Theme decoupling and `TD-01` v5->v6 migration spike).
