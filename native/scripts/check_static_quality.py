@@ -10,6 +10,8 @@ Enforces deterministic repository invariants without requiring JDK or Android SD
      outside ui/theme/ and widgets/.
   5. Zero real WebView, GlobalScope, allowMainThreadQueries, or embedded API secret tokens
      in production Kotlin code under app/src/main/java.
+  6. Zero raw timestamp entity IDs (`id = "...$now..."` or `System.currentTimeMillis()`)
+     in production Kotlin code under app/src/main/java (use DateTimeUtils.nextUniqueId).
 """
 
 from __future__ import annotations
@@ -27,6 +29,7 @@ SECRET_MAIN_RE = re.compile(r"AIza[0-9A-Za-z_\-]{25,}|sk-proj-[0-9A-Za-z_\-]{16,
 SKIP_ANNOTATION_RE = re.compile(r"@(?:Ignore|Disabled)\b")
 EMPTY_TEST_RE = re.compile(r"@Test\b[\s\S]{0,160}?\bfun\s+(?:`[^`]+`|\w+)\s*\([^)]*\)\s*\{\s*\}")
 THREAD_SLEEP_RE = re.compile(r"\bThread\.sleep\s*\(")
+RAW_TIMESTAMP_ID_RE = re.compile(r'\bid\s*=\s*"[^"]*(?:\$now(?:Ms)?\b|\$\{\s*System\.currentTimeMillis\s*\(\))')
 
 
 def strip_comments_and_strings(text: str) -> str:
@@ -153,6 +156,12 @@ def scan_kotlin_tree(native_dir: Path) -> tuple[list[str], dict[str, int]]:
         for match in FORBIDDEN_MAIN_RE.finditer(code):
             ln = code[: match.start()].count("\n") + 1
             errors.append(f"{path}:{ln}: forbidden main-source symbol '{match.group(0).strip()}'")
+
+        for match in RAW_TIMESTAMP_ID_RE.finditer(raw):
+            ln = raw[: match.start()].count("\n") + 1
+            errors.append(
+                f"{path}:{ln}: raw timestamp entity ID (use DateTimeUtils.nextUniqueId instead)"
+            )
 
         if "/ui/" in norm and "/ui/theme/" not in norm:
             for match in RAW_COLOR_RE.finditer(code):

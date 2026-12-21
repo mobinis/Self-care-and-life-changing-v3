@@ -51,6 +51,11 @@ import {
   type DeniedActionFeedback,
   type OAuthPkceSession,
 } from '../engines/agentHarnessEngine';
+import {
+  canExecuteWebAgentTool,
+  nextMonotonicId,
+  resolveAiUndoBlockTarget,
+} from '../engines/actionValidationEngine';
 import { todayStr } from '../engines/scienceAndSky';
 import { readGuardedLocalStorageJson } from '../engines/stateSanitizer';
 import { useAppStore } from '../store/AppStore';
@@ -213,7 +218,7 @@ export const AiHubView: React.FC = () => {
       messages: [
         ...prev.messages,
         {
-          id: `sys_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          id: nextMonotonicId('sys'),
           role: 'system',
           title,
           text,
@@ -297,7 +302,7 @@ export const AiHubView: React.FC = () => {
       messages: [
         ...prev.messages,
         {
-          id: `usr_${Date.now()}`,
+          id: nextMonotonicId('usr'),
           role: 'user',
           text: `/squad ${squad.id} ${cleanGoal}`,
           timestampMs: Date.now(),
@@ -383,7 +388,7 @@ export const AiHubView: React.FC = () => {
           ...prev,
           messages: [
             {
-              id: `clr_${Date.now()}`,
+              id: nextMonotonicId('clr'),
               role: 'system',
               title: 'Thread cleared',
               text: 'History and staged proposals reset. Type /help for CLI commands.',
@@ -412,7 +417,7 @@ export const AiHubView: React.FC = () => {
           ...prev,
           messages: [
             ...prev.messages,
-            { id: `usr_${Date.now()}`, role: 'user', text: action.prompt, timestampMs: Date.now() },
+            { id: nextMonotonicId('usr'), role: 'user', text: action.prompt, timestampMs: Date.now() },
             outcome.assistantMessage,
           ],
           proposals: [...prev.proposals, ...outcome.newProposals],
@@ -425,16 +430,28 @@ export const AiHubView: React.FC = () => {
   };
 
   const handleApproveProposal = (prop: AgentProposal) => {
+    const disposition = canExecuteWebAgentTool(prop.toolName);
+    if (disposition === 'blocked_hard_alarm') {
+      showToast('Blocked: hard wake-up/medicine alarms are immutable.');
+      return;
+    }
+    if (disposition === 'unsupported') {
+      showToast(`"${prop.toolName}" is not supported in Web Companion — run it on Android or deny.`);
+      return;
+    }
+
     let executed: AgentExecutedAction = {
-      id: `exec_${Date.now()}`,
+      id: nextMonotonicId('exec'),
       toolName: prop.toolName,
       summary: prop.summary,
       createdAt: Date.now(),
       undoKind: 'none',
     };
 
-    if (prop.toolName === 'create_time_block') {
-      const title = typeof prop.args.title === 'string' ? prop.args.title : 'Focused Block';
+    if (disposition === 'create_time_block') {
+      const title = typeof prop.args.title === 'string' && prop.args.title.trim()
+        ? prop.args.title.trim()
+        : 'Focused Block';
       const dur =
         typeof prop.args.durationMinutes === 'number' && Number.isFinite(prop.args.durationMinutes)
           ? Math.max(10, Math.min(240, Math.round(prop.args.durationMinutes)))
@@ -445,8 +462,7 @@ export const AiHubView: React.FC = () => {
         prop.args.energy === 'deep' || prop.args.energy === 'calm' || prop.args.energy === 'steady'
           ? prop.args.energy
           : 'steady';
-      const prevIds = new Set(state.timeBlocks.map((b) => b.id));
-      createTimeBlock({
+      const createdBlockId = createTimeBlock({
         title,
         date: today,
         scheduledTime,
@@ -455,16 +471,21 @@ export const AiHubView: React.FC = () => {
         energy,
         inTimeline: true,
       });
-      const latestHint = [...prevIds].length;
+      if (!createdBlockId) {
+        showToast('Could not create block — enter a valid title.');
+        return;
+      }
       executed = {
         ...executed,
         summary: `Created "${title}" (${dur}m)${scheduledTime ? ` at ${scheduledTime}` : ''}`,
         undoKind: 'delete_block',
-        undoTargetId: `${latestHint}`,
+        undoTargetId: createdBlockId,
       };
       showToast(`Applied: ${title}`);
-    } else if (prop.toolName === 'add_habit') {
-      const name = typeof prop.args.name === 'string' ? prop.args.name : 'Daily Anchor';
+    } else if (disposition === 'add_habit') {
+      const name = typeof prop.args.name === 'string' && prop.args.name.trim()
+        ? prop.args.name.trim()
+        : 'Daily Anchor';
       const pillar = typeof prop.args.pillar === 'string' ? prop.args.pillar : 'mind';
       const cue = typeof prop.args.cue === 'string' ? prop.args.cue : '';
       addHabit(name, pillar, cue, true);
@@ -474,9 +495,6 @@ export const AiHubView: React.FC = () => {
         undoKind: 'none',
       };
       showToast(`Added habit: ${name}`);
-    } else if (prop.toolName === 'modify_hard_alarm') {
-      showToast('Blocked: hard wake-up/medicine alarms are immutable.');
-      return;
     }
 
     setHub((prev) => ({
@@ -515,7 +533,7 @@ export const AiHubView: React.FC = () => {
         return;
       }
       staged.push({
-        id: `rt_${Date.now()}_${idx}`,
+        id: nextMonotonicId(`rt_${idx}`),
         toolName: c.toolName,
         title: c.toolName === 'create_time_block' ? String(c.args.title ?? 'Time Block') : c.toolName,
         summary: `Parsed via ${c.source}: ${c.toolName} ${JSON.stringify(c.args)}`,
@@ -921,7 +939,7 @@ export const AiHubView: React.FC = () => {
                     <button
                       key={m.id}
                       type="button"
-                      onClick={() => setHub((prev) => ({ ...prev, selectedModel: m.id }))}
+                      onClick={() => setHub((prev) => ({ ...prev, selectedByokId: 'openrouter', selectedModel: m.id }))}
                       className={`rounded-[var(--radius-small)] border px-2 py-1 font-mono-num text-[10px] ${
                         hub.selectedModel === m.id
                           ? 'border-[var(--ember)] bg-[var(--ember-soft)] text-[var(--ember-text)]'
@@ -1339,31 +1357,45 @@ export const AiHubView: React.FC = () => {
               <p className="text-xs text-[var(--text-2)]">No approved actions recorded yet.</p>
             ) : (
               <div className="space-y-1.5">
-                {hub.executedActions.map((act) => (
-                  <div
-                    key={act.id}
-                    className="cairn-sunken flex items-center justify-between gap-2 px-3 py-2 text-xs"
-                  >
-                    <span className="truncate text-[var(--text)]">{act.summary}</span>
-                    {act.undoKind === 'delete_block' && state.timeBlocks.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const newest = state.timeBlocks[state.timeBlocks.length - 1];
-                          if (newest) deleteBlock(newest.id);
-                          setHub((prev) => ({
-                            ...prev,
-                            executedActions: prev.executedActions.filter((a) => a.id !== act.id),
-                          }));
-                          showToast('Undid last created block');
-                        }}
-                        className="inline-flex shrink-0 items-center gap-1 rounded-[var(--radius-small)] border border-[var(--line)] bg-[var(--surface)] px-2 py-1 text-[10px] font-semibold"
-                      >
-                        <RotateCcw className="h-3 w-3" /> Undo
-                      </button>
-                    )}
-                  </div>
-                ))}
+                {hub.executedActions.map((act) => {
+                  const undoCheck =
+                    act.undoKind === 'delete_block'
+                      ? resolveAiUndoBlockTarget(state.timeBlocks, act.undoTargetId)
+                      : { target: null, stale: true };
+                  return (
+                    <div
+                      key={act.id}
+                      className="cairn-sunken flex items-center justify-between gap-2 px-3 py-2 text-xs"
+                    >
+                      <span className="truncate text-[var(--text)]">{act.summary}</span>
+                      {undoCheck.target && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const current = resolveAiUndoBlockTarget(state.timeBlocks, act.undoTargetId);
+                            if (!current.target) {
+                              setHub((prev) => ({
+                                ...prev,
+                                executedActions: prev.executedActions.filter((a) => a.id !== act.id),
+                              }));
+                              showToast('That AI-created block was already removed.');
+                              return;
+                            }
+                            deleteBlock(current.target.id);
+                            setHub((prev) => ({
+                              ...prev,
+                              executedActions: prev.executedActions.filter((a) => a.id !== act.id),
+                            }));
+                            showToast(`Undid "${current.target.title}"`);
+                          }}
+                          className="inline-flex shrink-0 items-center gap-1 rounded-[var(--radius-small)] border border-[var(--line)] bg-[var(--surface)] px-2 py-1 text-[10px] font-semibold"
+                        >
+                          <RotateCcw className="h-3 w-3" /> Undo
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             )}
           </section>

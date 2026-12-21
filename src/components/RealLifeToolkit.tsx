@@ -32,6 +32,7 @@ import {
 import { useAppStore } from '../store/AppStore';
 import { findTimelineGaps, todayStr } from '../engines/scienceAndSky';
 import { readGuardedLocalStorageJson } from '../engines/stateSanitizer';
+import { nextMonotonicId } from '../engines/actionValidationEngine';
 import { useDialogEscape } from './useDialogA11y';
 import type { TimeBlockEnergy } from '../types';
 
@@ -332,7 +333,7 @@ export const RealLifeToolkitModal: React.FC<{
   const handleAddMatrixItem = () => {
     const trimmed = matrixInput.trim();
     if (!trimmed) return;
-    setMatrixItems((prev) => [{ id: `mx-${Date.now()}`, text: trimmed, quadrant: matrixQuad }, ...prev]);
+    setMatrixItems((prev) => [{ id: nextMonotonicId('mx'), text: trimmed, quadrant: matrixQuad }, ...prev]);
     setMatrixInput('');
   };
 

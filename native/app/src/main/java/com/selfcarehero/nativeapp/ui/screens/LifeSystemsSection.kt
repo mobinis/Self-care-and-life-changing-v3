@@ -2248,7 +2248,7 @@ fun LifeSystemComposerDialog(
                             val now = System.currentTimeMillis()
                             val linkedList = selectedPracticeIds.distinct()
                             val nextSystem = (initialSystem ?: LifeSystem(
-                                id = "sys_$now",
+                                id = DateTimeUtils.nextUniqueId("sys", now),
                                 createdAt = now
                             )).copy(
                                 name = name.trim(),

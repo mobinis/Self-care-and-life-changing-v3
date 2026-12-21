@@ -707,7 +707,7 @@ private fun buildInitialGuide(
     val nowMs = System.currentTimeMillis()
     val today = DateTimeUtils.todayStr()
     return FieldbookGuide(
-        id = "fb_$nowMs",
+        id = DateTimeUtils.nextUniqueId("fb", nowMs),
         title = title.trim(),
         purpose = purpose,
         shape = shape,
@@ -844,7 +844,7 @@ fun FieldbookQuickMemoryDialog(
                         val nowMs = System.currentTimeMillis()
                         onSave(
                             FieldbookGuide(
-                                id = "fb_$nowMs",
+                                id = DateTimeUtils.nextUniqueId("fb", nowMs),
                                 title = title.trim(),
                                 purpose = FieldbookPurposeIds.REMEMBER,
                                 shape = FieldbookShapeIds.REMEMBER_CARD,
@@ -1670,7 +1670,7 @@ private fun StructuredStepsListEditor(
             Text(header, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.emberText)
             CairnSecondaryButton(
                 onClick = {
-                    onChange(steps + FieldbookStep(id = "st_${System.currentTimeMillis()}_${steps.size}"))
+                    onChange(steps + FieldbookStep(id = DateTimeUtils.nextUniqueId("st")))
                 },
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
             ) { Text("+ Add Step") }
@@ -1792,7 +1792,7 @@ private fun StructuredIngredientListEditor(
             Text("Ingredients", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.emberText)
             CairnSecondaryButton(
                 onClick = {
-                    onChange(ingredients + FieldbookIngredient(id = "ing_${System.currentTimeMillis()}_${ingredients.size}"))
+                    onChange(ingredients + FieldbookIngredient(id = DateTimeUtils.nextUniqueId("ing")))
                 },
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
             ) { Text("+ Add Ingredient") }
@@ -1865,7 +1865,7 @@ private fun StructuredDecisionBranchesEditor(
             Text("If / Then Branches", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.emberText)
             CairnSecondaryButton(
                 onClick = {
-                    onChange(branches + FieldbookDecisionBranch(id = "br_${System.currentTimeMillis()}_${branches.size}"))
+                    onChange(branches + FieldbookDecisionBranch(id = DateTimeUtils.nextUniqueId("br")))
                 },
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
             ) { Text("+ Add Branch") }
@@ -1929,7 +1929,7 @@ private fun StructuredTroubleshootCausesEditor(
             Text("Symptoms & Likely Causes", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.emberText)
             CairnSecondaryButton(
                 onClick = {
-                    onChange(causes + FieldbookTroubleshootCause(id = "ts_${System.currentTimeMillis()}_${causes.size}"))
+                    onChange(causes + FieldbookTroubleshootCause(id = DateTimeUtils.nextUniqueId("ts")))
                 },
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
             ) { Text("+ Add Cause") }
@@ -2004,7 +2004,7 @@ private fun StructuredChecklistGroupsEditor(
             Text("Grouped Sections (Optional)", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.text)
             CairnSecondaryButton(
                 onClick = {
-                    onChange(groups + FieldbookChecklistGroup(id = "grp_${System.currentTimeMillis()}_${groups.size}"))
+                    onChange(groups + FieldbookChecklistGroup(id = DateTimeUtils.nextUniqueId("grp")))
                 },
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
             ) { Text("+ Add Group") }
@@ -2052,7 +2052,7 @@ private fun StructuredProjectPhasesEditor(
             Text("Project Phases", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = style.emberText)
             CairnSecondaryButton(
                 onClick = {
-                    onChange(phases + FieldbookProjectPhase(id = "ph_${System.currentTimeMillis()}_${phases.size}"))
+                    onChange(phases + FieldbookProjectPhase(id = DateTimeUtils.nextUniqueId("ph")))
                 },
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
             ) { Text("+ Add Phase") }

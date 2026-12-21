@@ -957,7 +957,7 @@ object CloudAiHubEngine {
         val addedNotices = mutableListOf<CloudChatMessage>()
         if (wasBusy) {
             addedNotices += CloudChatMessage(
-                id = "msg_sys_cancel_$nowMs",
+                id = DateTimeUtils.nextUniqueId("msg_sys_cancel", nowMs),
                 role = "system",
                 text = "Cancelled in-flight request cleanly before switching model.",
                 timestamp = nowMs
@@ -1100,7 +1100,7 @@ object CloudAiHubEngine {
         nowMs: Long = System.currentTimeMillis()
     ): GoalApplyResult {
         val undoSnapshot = GoalRoadmapUndoSnapshot(
-            id = "undo_ai_$nowMs",
+            id = DateTimeUtils.nextUniqueId("undo_ai", nowMs),
             createdAt = nowMs,
             label = "${if (preview.operation == "add") "Added" else "Updated"} ${preview.targetKind.replace('_', ' ')}: ${preview.afterTitle}",
             connectedGoals = state.connectedGoals,
@@ -1112,7 +1112,7 @@ object CloudAiHubEngine {
             "goal" -> {
                 if (preview.operation == "add") {
                     val created = ConnectedGoal(
-                        id = "cg_ai_$nowMs",
+                        id = DateTimeUtils.nextUniqueId("cg_ai", nowMs),
                         title = preview.afterTitle,
                         description = preview.description.ifBlank { preview.rationale },
                         priority = preview.priority,
@@ -1146,7 +1146,7 @@ object CloudAiHubEngine {
             "roadmap_goal" -> {
                 if (preview.operation == "add") {
                     val created = RoadmapGoal(
-                        id = "rg_ai_$nowMs",
+                        id = DateTimeUtils.nextUniqueId("rg_ai", nowMs),
                         title = preview.afterTitle,
                         description = preview.description.ifBlank { preview.rationale },
                         targetCompletionDate = preview.targetDate,
@@ -1180,7 +1180,7 @@ object CloudAiHubEngine {
                 }
                 if (preview.operation == "add") {
                     val created = RoadmapStep(
-                        id = "rs_ai_$nowMs",
+                        id = DateTimeUtils.nextUniqueId("rs_ai", nowMs),
                         goalId = resolvedParent,
                         title = preview.afterTitle,
                         description = preview.description.ifBlank { null },
@@ -1284,7 +1284,7 @@ object CloudAiHubEngine {
             append("${preview.dateYmd} ${preview.timeHm} (${preview.timezone})")
         }
         return MultiDayAlarm(
-            id = "mda_ai_$nowMs",
+            id = DateTimeUtils.nextUniqueId("mda_ai", nowMs),
             label = preview.title,
             times = listOf(preview.timeHm),
             intervalDays = 1,

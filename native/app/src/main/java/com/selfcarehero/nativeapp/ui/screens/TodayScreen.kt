@@ -3361,7 +3361,7 @@ fun TodayScreen(
                 val now = System.currentTimeMillis()
                 viewModel.addFutureHorizonPlan(
                     FutureHorizonPlan(
-                        id = "hor_$now",
+                        id = DateTimeUtils.nextUniqueId("hor", now),
                         title = title,
                         startDate = startDate,
                         endDate = endDate,
@@ -3416,7 +3416,7 @@ fun TodayScreen(
                     )
                 } else {
                     FutureHorizonPlan(
-                        id = "hor_$now",
+                        id = DateTimeUtils.nextUniqueId("hor", now),
                         title = title,
                         startDate = startDate,
                         isRange = isRange,

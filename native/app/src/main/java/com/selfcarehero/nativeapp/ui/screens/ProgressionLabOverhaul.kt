@@ -1244,7 +1244,7 @@ private fun TargetEditorDialog(
                             onClick = {
                                 if (draftMilestoneTitle.isNotBlank()) {
                                     milestones = milestones + TargetMilestone(
-                                        id = "ms_${System.currentTimeMillis()}_${milestones.size}",
+                                        id = DateTimeUtils.nextUniqueId("ms"),
                                         title = draftMilestoneTitle.trim(),
                                         targetValue = draftMilestoneTarget.toDoubleOrNull()
                                     )
@@ -1323,7 +1323,7 @@ private fun TargetEditorDialog(
                                 else -> {
                                     val now = System.currentTimeMillis()
                                     val saved = (initial ?: MeasurableTarget(
-                                        id = "tgt_$now",
+                                        id = DateTimeUtils.nextUniqueId("tgt", now),
                                         createdAt = now
                                     )).copy(
                                         title = title.trim(),

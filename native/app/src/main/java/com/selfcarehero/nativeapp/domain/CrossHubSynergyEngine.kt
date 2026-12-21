@@ -212,7 +212,7 @@ object CrossHubSynergyEngine {
         )
 
         val session = WorkoutSessionRecord(
-            id = "wo_$nowMs",
+            id = DateTimeUtils.nextUniqueId("wo", nowMs),
             date = todayStr,
             timestamp = nowMs,
             routineName = routineName.trim().ifBlank { "Strength Session" },
@@ -553,7 +553,7 @@ object CrossHubSynergyEngine {
             current = rewardOutcome.nextState
             nextActivity = listOf(
                 ActivityRecord(
-                    id = "act_rm_$nowMs",
+                    id = DateTimeUtils.nextUniqueId("act_rm", nowMs),
                     date = todayStr,
                     timestamp = nowMs,
                     title = "Step: ${targetStep.title}",
@@ -656,7 +656,7 @@ object CrossHubSynergyEngine {
         }
 
         val rec = ActivityRecord(
-            id = "act_$nowMs",
+            id = DateTimeUtils.nextUniqueId("act", nowMs),
             date = todayStr,
             timestamp = nowMs,
             title = "${target.title} (+${formatNum(deltaValue)} ${target.unit})",
@@ -708,7 +708,7 @@ object CrossHubSynergyEngine {
         val matchedApp = state.screenTimeApps.firstOrNull { it.name.equals(cleanApp, ignoreCase = true) }
         val actId = "act_st_$nowMs"
         val session = ScreenTimeSessionRecord(
-            id = "st_$nowMs",
+            id = DateTimeUtils.nextUniqueId("st", nowMs),
             appId = matchedApp?.id,
             appName = cleanApp,
             category = matchedApp?.category ?: "entertainment",
@@ -812,7 +812,7 @@ object CrossHubSynergyEngine {
             } else c
         }
         val deed = ImpactDeedRecord(
-            id = "imp_$nowMs",
+            id = DateTimeUtils.nextUniqueId("imp", nowMs),
             title = "Checked in with ${contact.name} via $resolvedChannel",
             category = "relationship",
             recipientType = contact.relationshipType,
@@ -887,14 +887,14 @@ object CrossHubSynergyEngine {
         )
 
         val good = GoodDeedEntry(
-            id = "gd_$nowMs",
+            id = DateTimeUtils.nextUniqueId("gd", nowMs),
             d = todayStr,
             tm = timeStr,
             target = targetRecipientType,
             text = cleanTitle
         )
         val imp = ImpactDeedRecord(
-            id = "imp_$nowMs",
+            id = DateTimeUtils.nextUniqueId("imp", nowMs),
             title = cleanTitle,
             recipientType = targetRecipientType,
             recipientName = recipientName?.takeIf { it.isNotBlank() },
@@ -1049,7 +1049,7 @@ object CrossHubSynergyEngine {
                 val tpl = current.workoutTemplates.firstOrNull { it.id == entityId }
                 if (tpl != null) {
                     val act = ActivityRecord(
-                        id = "act_tb_$nowMs",
+                        id = DateTimeUtils.nextUniqueId("act_tb", nowMs),
                         date = todayStr,
                         timestamp = nowMs,
                         title = tpl.name,
@@ -1204,7 +1204,7 @@ object CrossHubSynergyEngine {
                 }
                 if (domain != null) {
                     val act = ActivityRecord(
-                        id = "act_dom_$nowMs",
+                        id = DateTimeUtils.nextUniqueId("act_dom", nowMs),
                         date = todayStr,
                         timestamp = nowMs,
                         title = block.title,
@@ -1337,7 +1337,7 @@ object CrossHubSynergyEngine {
         customDescription: String? = null,
         customStepTitles: List<String>? = null
     ): Pair<RoadmapGoal, List<RoadmapStep>> {
-        val id = "rg_tpl_$nowMs"
+        val id = DateTimeUtils.nextUniqueId("rg_tpl", nowMs)
         val due30 = DateTimeUtils.addDays(todayStr, 30)
         val (baseGoal, defaultSteps) = when (templateKey) {
             "book_mastery" -> RoadmapGoal(
@@ -1473,7 +1473,7 @@ object CrossHubSynergyEngine {
     }
 
     fun buildTargetPreset(presetKey: String, todayStr: String, nowMs: Long): MeasurableTarget {
-        val id = "tgt_pre_$nowMs"
+        val id = DateTimeUtils.nextUniqueId("tgt_pre", nowMs)
         return when (presetKey) {
             "screen_ceiling" -> MeasurableTarget(
                 id = id,

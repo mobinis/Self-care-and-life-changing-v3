@@ -973,7 +973,7 @@ fun RemindersScreen(
                                 } else {
                                     viewModel.addQuickAlert(
                                         AlertItem(
-                                            id = "alt_${System.currentTimeMillis()}",
+                                            id = DateTimeUtils.nextUniqueId("alt"),
                                             n = name.trim(),
                                             icon = if (type == "medicine") "💊" else if (type == "prayer") "🕌" else "🔔",
                                             type = type,
@@ -1069,13 +1069,13 @@ fun RemindersScreen(
                                     val now = System.currentTimeMillis()
                                     viewModel.addFutureHorizonPlan(
                                         FutureHorizonPlan(
-                                            id = "fhp_$now",
+                                            id = DateTimeUtils.nextUniqueId("fhp", now),
                                             title = title.trim(),
                                             startDate = startDate.ifBlank { DateTimeUtils.todayStr() },
                                             startTime = startTime.ifBlank { "09:00" },
                                             advanceReminders = listOf(
                                                 AdvanceReminderOffset(
-                                                    id = "adv_$now",
+                                                    id = DateTimeUtils.nextUniqueId("adv", now),
                                                     offsetUnit = "days",
                                                     offsetValue = (offsetDays.toIntOrNull() ?: 1).coerceAtLeast(1),
                                                     enabled = true,
@@ -1337,7 +1337,7 @@ private fun MultiDayAlarmDialog(
                                     .ifEmpty { listOf("08:00") }
                                 onSave(
                                     (initial ?: MultiDayAlarm(
-                                        id = "mda_${System.currentTimeMillis()}",
+                                        id = DateTimeUtils.nextUniqueId("mda"),
                                         startDate = DateTimeUtils.todayStr()
                                     )).copy(
                                         label = label.trim(),

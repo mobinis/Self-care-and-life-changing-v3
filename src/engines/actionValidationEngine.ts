@@ -138,3 +138,48 @@ export function countCompletedWorkoutSets(exercises: WorkoutExerciseLog[]): numb
     0
   );
 }
+
+let monotonicIdSeq = 0;
+
+/**
+ * Generates collision-free monotonic entity IDs even when called multiple times within the same millisecond.
+ * Fixes W-BUG-13 (raw Date.now() ID collisions in Web UI).
+ */
+export function nextMonotonicId(prefix: string, nowMs: number = Date.now()): string {
+  const safePrefix = prefix.trim().replace(/[^a-zA-Z0-9_-]/g, '') || 'id';
+  monotonicIdSeq += 1;
+  return `${safePrefix}_${nowMs}_${monotonicIdSeq}`;
+}
+
+export type WebAgentToolDisposition =
+  | 'create_time_block'
+  | 'add_habit'
+  | 'blocked_hard_alarm'
+  | 'unsupported';
+
+/**
+ * Classifies a queued agent proposal so unsupported tools fail honestly instead of pretending to run.
+ * Fixes W-BUG-12.
+ */
+export function canExecuteWebAgentTool(toolName: string): WebAgentToolDisposition {
+  if (toolName === 'create_time_block') return 'create_time_block';
+  if (toolName === 'add_habit') return 'add_habit';
+  if (toolName === 'modify_hard_alarm') return 'blocked_hard_alarm';
+  return 'unsupported';
+}
+
+/**
+ * Resolves the exact time block created by an AI Hub action for Undo.
+ * Never falls back to deleting the last/newest unrelated block in the list.
+ * Fixes W-BUG-12.
+ */
+export function resolveAiUndoBlockTarget(
+  blocks: TimeBlockTask[],
+  undoTargetId?: string
+): { target: TimeBlockTask | null; stale: boolean } {
+  const cleanId = typeof undoTargetId === 'string' ? undoTargetId.trim() : '';
+  if (!cleanId) return { target: null, stale: true };
+  const exact = blocks.find((b) => b.id === cleanId) ?? null;
+  return exact ? { target: exact, stale: false } : { target: null, stale: true };
+}
+

@@ -142,7 +142,7 @@ interface AppContextValue {
     linkedEntityType?: TimeBlockTask['linkedEntityType'];
     linkedEntityId?: string;
     linkedSystemId?: string;
-  }) => void;
+  }) => string | null;
   autoSlotBlock: (blockId: string, targetDate?: string) => void;
   updateBlock: (blockId: string, patch: Partial<TimeBlockTask>) => void;
   deleteBlock: (blockId: string) => void;
@@ -866,7 +866,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       linkedSystemId?: string;
     }) => {
       const cleanTitle = input.title.trim();
-      if (!cleanTitle) return;
+      if (!cleanTitle) return null;
       const curr = stateRef.current;
       const safeDur = Math.max(5, Math.round(Number.isFinite(input.durationMinutes) ? input.durationMinutes : 30));
       let start = input.scheduledTime?.trim() ?? '';
@@ -906,6 +906,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       };
       commitState({ ...curr, timeBlocks: [...curr.timeBlocks, task] });
       showToast(input.inTimeline ? `Scheduled '${cleanTitle}' on Sky Calendar` : `Added '${cleanTitle}' to Inbox Pool`);
+      return task.id;
     },
     [commitState, nextId, showToast]
   );

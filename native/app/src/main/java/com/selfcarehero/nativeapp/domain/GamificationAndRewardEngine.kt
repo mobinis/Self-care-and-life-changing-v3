@@ -501,7 +501,7 @@ object GamificationAndRewardEngine {
             }
         } else {
             val newItem = RewardItem(
-                id = "rw_$nowMs",
+                id = DateTimeUtils.nextUniqueId("rw", nowMs),
                 title = cleanTitle,
                 cost = safeCost,
                 icon = icon.ifBlank { "🎁" },
@@ -574,7 +574,7 @@ object GamificationAndRewardEngine {
             } else rw
         }
         val entry = RewardRedemptionEntry(
-            id = "rwh_$nowMs",
+            id = DateTimeUtils.nextUniqueId("rwh", nowMs),
             rewardId = reward.id,
             title = reward.title,
             icon = reward.icon,
@@ -773,7 +773,7 @@ object GamificationAndRewardEngine {
         }
         val doneToday = state.ev.any { it.n == habitId && it.d == todayStr }
         val contract = HabitContract(
-            id = "hc_$nowMs",
+            id = DateTimeUtils.nextUniqueId("hc", nowMs),
             targetHabitId = habitId,
             targetHabitName = habit.n,
             stakedCoins = safeStake,

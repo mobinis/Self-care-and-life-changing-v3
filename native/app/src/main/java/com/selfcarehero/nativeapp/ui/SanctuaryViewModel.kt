@@ -1661,7 +1661,7 @@ class SanctuaryViewModel(
         val now = System.currentTimeMillis()
         val today = DateTimeUtils.todayStr()
         val item = LearnedItem(
-            id = "li_$now",
+            id = DateTimeUtils.nextUniqueId("li", now),
             title = title.trim(),
             pillarId = pillarId,
             category = category,
@@ -1837,7 +1837,7 @@ class SanctuaryViewModel(
         val cleanAnswer = userAnswer.trim()
         val effectiveDifficulty = difficulty ?: if (reviewChoice == FeynmanReviewChoice.SOON) "hard" else null
         val attempt = RecallAttempt(
-            id = "rec_$now",
+            id = DateTimeUtils.nextUniqueId("rec", now),
             topicId = topic.id,
             topicTitle = topic.title,
             modeId = modeId.id,
@@ -2627,7 +2627,7 @@ class SanctuaryViewModel(
                 nowMs = now
             )
             val entry = WeeklyReviewEntry(
-                id = "rev_$now",
+                id = DateTimeUtils.nextUniqueId("rev", now),
                 periodType = periodType,
                 weekStartDate = startDate,
                 weekEndDate = today,
@@ -2683,7 +2683,7 @@ class SanctuaryViewModel(
                 nowMs = now
             )
             val item = UrgeItem(
-                id = "urge_$now",
+                id = DateTimeUtils.nextUniqueId("urge", now),
                 d = today,
                 tm = java.time.LocalTime.now().toString().take(5),
                 trigger = trigger,
@@ -2715,7 +2715,7 @@ class SanctuaryViewModel(
         val today = DateTimeUtils.todayStr()
         updateState(toast = "Anti-goal added") { s ->
             val ag = AntiGoalItem(
-                id = "ag_${System.currentTimeMillis()}",
+                id = DateTimeUtils.nextUniqueId("ag"),
                 name = name.trim(),
                 triggerCue = triggerCue.trim(),
                 replacementAction = replacement.trim(),
@@ -2912,7 +2912,7 @@ class SanctuaryViewModel(
         val now = System.currentTimeMillis()
         updateState(toast = "Friction logged without judgment") { s ->
             val entry = FrictionLogEntry(
-                id = "fric_$now",
+                id = DateTimeUtils.nextUniqueId("fric", now),
                 taskId = taskId,
                 taskTitle = taskTitle,
                 reason = reason,
@@ -3095,7 +3095,7 @@ class SanctuaryViewModel(
                 nowMs = now
             )
             val entry = WeeklyReviewEntry(
-                id = "sys_wkrev_$now",
+                id = DateTimeUtils.nextUniqueId("sys_wkrev", now),
                 periodType = "weekly",
                 weekStartDate = weekStart,
                 weekEndDate = weekEnd,
@@ -3244,7 +3244,7 @@ class SanctuaryViewModel(
                 }
                 "learning" -> {
                     val item = LearnedItem(
-                        id = "li_$now",
+                        id = DateTimeUtils.nextUniqueId("li", now),
                         title = cleanTitle,
                         pillarId = categoryOrPillar,
                         category = categoryOrPillar,
@@ -3257,7 +3257,7 @@ class SanctuaryViewModel(
                 }
                 "journal" -> {
                     val entry = JournalEntry(
-                        id = "jr_$now",
+                        id = DateTimeUtils.nextUniqueId("jr", now),
                         d = dateStr,
                         m = 3,
                         t = cleanTitle,
@@ -3267,7 +3267,7 @@ class SanctuaryViewModel(
                 }
                 "experience" -> {
                     val moment = GoodDeedEntry(
-                        id = "exp_moment_$now",
+                        id = DateTimeUtils.nextUniqueId("exp_moment", now),
                         d = dateStr,
                         tm = startTime.ifBlank { DateTimeUtils.nowTimeStr() },
                         target = if (categoryOrPillar == "care") "others" else "self",
@@ -3278,7 +3278,7 @@ class SanctuaryViewModel(
                 "reminder" -> {
                     val alertTime = startTime.takeIf { it.isNotBlank() } ?: "09:00"
                     val alert = AlertItem(
-                        id = "rm_$now",
+                        id = DateTimeUtils.nextUniqueId("rm", now),
                         n = cleanTitle,
                         icon = "🔔",
                         type = "custom",
@@ -3290,7 +3290,7 @@ class SanctuaryViewModel(
                     s.copy(rm = listOf(alert) + s.rm)
                 }
                 "exploration" -> {
-                    val item = ExplorationItem(id = "exp_$now", title = cleanTitle, createdAt = now, updatedAt = now)
+                    val item = ExplorationItem(id = DateTimeUtils.nextUniqueId("exp", now), title = cleanTitle, createdAt = now, updatedAt = now)
                     s.copy(explorationItems = listOf(item) + s.explorationItems.orEmpty())
                 }
                 else -> {
@@ -3298,7 +3298,7 @@ class SanctuaryViewModel(
                         ?: s.nodes.firstOrNull { it.p == "0" }?.id
                         ?: "learn"
                     val node = NodeItem(
-                        id = "n_$now",
+                        id = DateTimeUtils.nextUniqueId("n", now),
                         p = parentPillar,
                         e = if (kind == "skill") "🌱" else "✨",
                         n = cleanTitle,
@@ -3553,7 +3553,7 @@ class SanctuaryViewModel(
                 }
             } else {
                 s.sharedTags + SharedTag(
-                    id = "tag_$now",
+                    id = DateTimeUtils.nextUniqueId("tag", now),
                     name = cleanName,
                     color = colorHex,
                     scope = scope,

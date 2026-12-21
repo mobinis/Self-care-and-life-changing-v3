@@ -100,6 +100,7 @@ import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
 import com.selfcarehero.nativeapp.ui.theme.CairnMonoFamily
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
 import kotlinx.coroutines.delay
+import com.selfcarehero.nativeapp.domain.DateTimeUtils
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -851,7 +852,7 @@ fun PluginWorkspaceV2StudioScreen(
                                         val firstWf = draft.workflows.firstOrNull()?.id.orEmpty()
                                         val firstVar = draft.variables.firstOrNull()?.key.orEmpty()
                                         val newBlock = WorkspaceBlockDef(
-                                            id = "blk_${System.currentTimeMillis() % 100000L}",
+                                            id = DateTimeUtils.nextUniqueId("blk"),
                                             type = bt.id,
                                             title = bt.label,
                                             collectionId = if (bt in setOf(WorkspaceBlockType.FORM, WorkspaceBlockType.RECORD_LIST, WorkspaceBlockType.SEARCH_FILTER_BAR)) firstCol else "",

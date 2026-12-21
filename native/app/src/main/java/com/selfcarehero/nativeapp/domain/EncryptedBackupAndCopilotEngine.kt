@@ -606,7 +606,7 @@ object GrowthLabHelpers {
             lastReadTimestamp = nowMs
         )
         val session = ReadingSessionRecord(
-            id = "rs_$nowMs",
+            id = DateTimeUtils.nextUniqueId("rs", nowMs),
             bookId = book.id,
             bookTitle = book.title,
             author = book.author,

@@ -4980,7 +4980,7 @@ private fun ExplorationsHubSection(
                             onClick = {
                                 if (newQ.isNotBlank()) {
                                     val nextQs = item.researchQuestions + ResearchQuestion(
-                                        id = "rq_${System.currentTimeMillis()}",
+                                        id = DateTimeUtils.nextUniqueId("rq"),
                                         question = newQ.trim(),
                                         resolved = false
                                     )
@@ -5041,7 +5041,7 @@ private fun ExplorationsHubSection(
                             onClick = {
                                 if (newStep.isNotBlank()) {
                                     val nextSubs = item.subtasks + ExplorationSubtask(
-                                        id = "sub_${System.currentTimeMillis()}",
+                                        id = DateTimeUtils.nextUniqueId("sub"),
                                         title = newStep.trim(),
                                         completed = false
                                     )

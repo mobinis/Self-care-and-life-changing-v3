@@ -202,3 +202,41 @@ When a new meaningful defect is discovered and fixed, append an entry containing
   - Entity IDs MUST be generated using monotonic generators (`DateTimeUtils.nextUniqueId`), never raw timestamp strings.
   - Sanitized/normalized parameters MUST be checked at function boundaries to ensure raw unsanitized identifiers cannot leak into downstream API calls.
 - **Related Incidents:** `B-001`, `B-002`, `B-007`, `EL-001`, `EL-003`, `EL-007`.
+
+---
+
+### EL-009 — Destructive Index/Tail Undo, Silent Unsupported Tool Execution & Incomplete Timestamp-ID Sweep
+- **Bug Identifiers & Date:** `W-BUG-12`, `W-BUG-13`, `N-BUG-10` (2026-12)
+- **Root Cause & Technical Explanation:**
+  1. **`W-BUG-12` (Web AI Hub Undo Deleting Unrelated Block + Silent False Execution of Unknown Tools):** In `src/views/AiHubView.tsx`, `handleApproveProposal` stored `undoTargetId` as `${prevIds.length}` (an array length!) instead of the newly created block's ID because `AppStore.createTimeBlock` returned `void`. The Executed History `Undo` button then ignored `undoTargetId` altogether and deleted `state.timeBlocks[state.timeBlocks.length - 1]`, destroying an unrelated user block whenever another block was added or the AI block was removed. In addition, unknown tool names staged via the Zero-API Round-Trip parser fell through the `if/else` chain and were silently removed from `proposals` and appended to `executedActions` as if executed. Clicking an OpenRouter recommended model chip also updated `selectedModel` without setting `selectedByokId: 'openrouter'`.
+  2. **`W-BUG-13` (Remaining Web Raw `Date.now()` Entity IDs):** `RealLifeToolkit.tsx` (`mx-${Date.now()}`) and `AiHubView.tsx` (`sys_`, `usr_`, `clr_`, `exec_`, `rt_`) generated entity IDs directly from millisecond timestamps, risking React key and deletion collisions under rapid consecutive actions.
+  3. **`N-BUG-10` (Incomplete `N-BUG-08` Scope — 56 Remaining Raw Timestamp IDs Across 13 Native Files):** Earlier `N-BUG-08` remediated only 3 ViewModels (`SanctuaryViewModelFieldbook.kt`, `SanctuaryViewModelLifeAtlas.kt`, `SanctuaryViewModelGrowth.kt`). An exhaustive grep across `native/app/src/main/java` uncovered **56** more raw timestamp entity IDs across 13 files (`CloudAiHubEngine.kt`, `CrossHubSynergyEngine.kt`, `EncryptedBackupAndCopilotEngine.kt`, `GamificationAndRewardEngine.kt`, `SanctuaryViewModel.kt`, `FieldbookModals.kt`, `GrowthScreen.kt`, `LifeSystemsSection.kt`, `MindMapSection.kt`, `PluginWorkspaceV2Screens.kt`, `ProgressionLabOverhaul.kt`, `RemindersScreen.kt`, `TodayScreen.kt`), including `blk_${System.currentTimeMillis() % 100000L}` (wraps every 100 seconds!) and `${size}` suffixes that collide after delete-then-re-add.
+- **Why Previous Safeguards Failed to Catch It:**
+  - `check_static_quality.py` lacked a rule banning raw `id = "...$now..."` / `System.currentTimeMillis()` entity IDs, allowing `N-BUG-08` to appear fixed while 56 siblings remained.
+  - Web tests did not exercise AI Hub proposal approval, unsupported tool rejection, or multi-block Undo ordering in `actionValidationEngine.test.ts` or Playwright.
+- **Incorrect Assumption or Implementation Pattern:**
+  - Treating array position / array length (`timeBlocks.length - 1`) as a stable Undo target in a mutable list.
+  - Treating fallthrough `else` branches on tool dispatch as "successfully executed".
+  - Patching only the first few files where a defect pattern is spotted instead of grepping the entire repository and locking it down with a static check.
+- **Impact, Consequences & Scope:**
+  - Web users could lose unrelated scheduled time blocks when undoing an AI action, or be misled into believing an unsupported tool ran.
+  - Rapid double-taps or batch operations in both Web and Native could produce colliding entity IDs (corrupting keys, updates, or deletes).
+- **Actual Correction & Regression Test Added:**
+  - Added pure helpers `nextMonotonicId`, `canExecuteWebAgentTool`, and `resolveAiUndoBlockTarget` in `src/engines/actionValidationEngine.ts`.
+  - Updated `AppStore.createTimeBlock` to return `string | null` (the created `task.id`).
+  - Updated `src/views/AiHubView.tsx` to refuse unsupported tools honestly (leaving them queued with a toast), record the exact created block ID for Undo, delete strictly by exact ID (never falling back to the tail element), sync `selectedByokId: 'openrouter'` on OpenRouter model chips, and use `nextMonotonicId`.
+  - Updated `src/components/RealLifeToolkit.tsx` to use `nextMonotonicId('mx')`.
+  - Replaced all 56 remaining raw timestamp entity IDs across 13 Native Kotlin files with `DateTimeUtils.nextUniqueId(...)`.
+  - Added **3 Web unit tests** in `src/engines/__tests__/actionValidationEngine.test.ts` (`60/60` total), **1 Native unit test** (`nBug10DomainEnginesGenerateUniqueIdsAtIdenticalTimestamp`) in `DirectAiAndViewModelHardeningTest.kt`, and **rule #6 (`RAW_TIMESTAMP_ID_RE`)** in `native/scripts/check_static_quality.py` (enforced on every CI/Tier-1 run).
+- **Verification Status:**
+  - **`W-BUG-12`, `W-BUG-13`: VERIFIED** (`npm test` `60/60` PASS, `bash scripts/quality/run-qa.sh --tier 1` PASS, `compile_applet` PASS, live Playwright end-to-end test confirming `unknown_future_tool` stayed queued with toast, Undo on `"PW AI First Block"` removed it while preserving `"PW AI Second Block"`, `0` console errors/warnings).
+  - **`N-BUG-10`: PARTIALLY VERIFIED** (all 56 replacements verified via grep -> `0` remaining, rule #6 in `check_static_quality.py` PASS, `check_kotlin_syntax.py` PASS, `validate-test-inventory.py` `1028` unit `@Test` / `84` androidTest `@Test` PASS; Gradle JDK 17 compilation/unit test execution remains blocked in this container).
+- **Affected Components & Related Risks:**
+  - Web: `src/engines/actionValidationEngine.ts`, `src/store/AppStore.tsx`, `src/views/AiHubView.tsx`, `src/components/RealLifeToolkit.tsx`, `src/engines/__tests__/actionValidationEngine.test.ts`.
+  - Native: 13 files listed above, `native/app/src/test/java/com/selfcarehero/nativeapp/DirectAiAndViewModelHardeningTest.kt`, `native/scripts/check_static_quality.py`.
+- **Reusable Prevention Rule:**
+  - Every Undo action MUST capture and match an immutable entity ID (`undoTargetId`) — never list length or tail index — and gracefully treat missing targets as stale no-ops.
+  - Every tool/action dispatcher MUST explicitly reject unsupported commands instead of logging them as executed.
+  - Whenever fixing a codebase-wide anti-pattern (like raw timestamp IDs), run a repo-wide grep AND add a permanent static policy rule in `check_static_quality.py` so regressions fail deterministically.
+- **Related Incidents:** `N-BUG-08`, `EL-008`.
+

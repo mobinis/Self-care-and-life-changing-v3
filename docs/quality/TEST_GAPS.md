@@ -17,7 +17,7 @@ Honest record of execution checks **blocked in this container** and remaining te
 ### Native Android
 1. **Compose Interactive UI Coverage on Hubs (`QA-NATIVE-01` — ADDRESSED):**
    - Added `native/app/src/test/java/com/selfcarehero/nativeapp/ComposeHubsAndFormsRobolectricTest.kt` exercising Compose interactive UI, button clicks, and empty form validation rules across Life Atlas, Becoming Studio, Fieldbook, and Library/Courses.
-   - Total native test suite now includes 99 unit test files (`1027` `@Test` methods) and 13 instrumentation test files (`84` `@Test` methods).
+   - Total native test suite now includes 99 unit test files (`1028` `@Test` methods) and 13 instrumentation test files (`84` `@Test` methods).
 2. **Real Live LLM HTTP Endpoints:** Automated tests intentionally run against `LoopbackHttpTestServer` to stay offline, zero-cost, and deterministic; live Gemini / OpenRouter / Groq / Anthropic / Ollama network verification remains a manual opt-in check.
 3. **Physical-Device Power Cycle & OEM Doze Immunity:** True reboot `LOCKED_BOOT_COMPLETED` Direct Boot delivery and One UI / Xiaomi / MIUI background battery killer behavior cannot be fully proven on a cloud emulator.
 4. **Hardware `BiometricPrompt` UI:** Emulator cannot validate real fingerprint/face sensor failures and OS credential fallbacks.
@@ -28,8 +28,8 @@ Honest record of execution checks **blocked in this container** and remaining te
 
 ### Web Companion
 1. **Interactive Form Validation & Action Logic (`actionValidationEngine.ts` — COVERED):**
-   - Added `src/engines/actionValidationEngine.ts` covering CBT thought isolation, reminder time normalization, past-midnight split block clamping, and completed workout set counts (`14` new unit tests in `src/engines/__tests__/actionValidationEngine.test.ts`).
-   - Total web suite includes 12 test files (`57` unit test assertions) passing under `node scripts/quality/run-web-tests.mjs`.
+   - Added `src/engines/actionValidationEngine.ts` covering CBT thought isolation, reminder time normalization, past-midnight split block clamping, completed workout set counts, exact-ID AI Undo targeting, unsupported agent tool refusal, and monotonic ID generation (`src/engines/__tests__/actionValidationEngine.test.ts`).
+   - Total web suite includes 12 test files (`60` unit test cases) passing under `node scripts/quality/run-web-tests.mjs`.
    - Live browser interactions, modal escape resets, and accessibility labels verified via headless Chromium (`playwright-cli`).
 2. **Web Audio Oscillator & Browser Notifications:** Headless Chromium cannot inspect speaker audio frequency fidelity or OS notification tray UI directly; verified only up to browser API call boundaries without exceptions.
 3. **Browser Quota Exhaustion (`QuotaExceededError`):** Simulated via storage guard tests, while physical browser disk-full behavior varies by engine.

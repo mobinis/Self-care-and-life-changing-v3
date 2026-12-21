@@ -1368,7 +1368,7 @@ fun MindMapStudioSection(
                 val endTime = DateTimeUtils.calculateEndTime(startTime, durationMin)
                 viewModel.saveTimeBlock(
                     TimeBlockTask(
-                        id = "mm_${resolvedScheduleNode.id}_${System.currentTimeMillis()}",
+                        id = DateTimeUtils.nextUniqueId("mm_${resolvedScheduleNode.id}"),
                         title = "Practice: ${resolvedScheduleNode.n}",
                         category = category,
                         estimatedDurationMinutes = durationMin,

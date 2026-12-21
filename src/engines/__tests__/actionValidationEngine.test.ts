@@ -3,8 +3,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   buildJournalSubmission,
+  canExecuteWebAgentTool,
   countCompletedWorkoutSets,
+  nextMonotonicId,
   normalizeReminderTime,
+  resolveAiUndoBlockTarget,
   splitTimeBlockPure,
 } from '../actionValidationEngine';
 import type { TimeBlockTask, WorkoutExerciseLog } from '../../types';
@@ -150,3 +153,46 @@ test('W-BUG-11: countCompletedWorkoutSets counts only completed sets with >0 rep
   assert.equal(countCompletedWorkoutSets(logs), 1);
   assert.equal(countCompletedWorkoutSets([]), 0);
 });
+
+test('W-BUG-12: canExecuteWebAgentTool blocks hard alarms and flags unsupported tools honestly', () => {
+  assert.equal(canExecuteWebAgentTool('create_time_block'), 'create_time_block');
+  assert.equal(canExecuteWebAgentTool('add_habit'), 'add_habit');
+  assert.equal(canExecuteWebAgentTool('modify_hard_alarm'), 'blocked_hard_alarm');
+  assert.equal(canExecuteWebAgentTool('delete_all_data'), 'unsupported');
+  assert.equal(canExecuteWebAgentTool('schedule_reminder'), 'unsupported');
+});
+
+test('W-BUG-12: resolveAiUndoBlockTarget matches exact ID and never falls back to an unrelated block', () => {
+  const aiBlock = makeBlock({ id: 'tb_ai_1', title: 'AI Focus Sprint' });
+  const laterUserBlock = makeBlock({ id: 'tb_user_2', title: 'User Dinner' });
+
+  // Exact match even when a newer unrelated block sits at the end of the array
+  const exact = resolveAiUndoBlockTarget([aiBlock, laterUserBlock], 'tb_ai_1');
+  assert.equal(exact.stale, false);
+  assert.equal(exact.target?.id, 'tb_ai_1');
+
+  // If the AI block was already deleted, NEVER delete laterUserBlock
+  const missing = resolveAiUndoBlockTarget([laterUserBlock], 'tb_ai_1');
+  assert.equal(missing.stale, true);
+  assert.equal(missing.target, null);
+
+  // Legacy array-length strings (e.g., "1") must never match a block ID
+  const legacyLengthHint = resolveAiUndoBlockTarget([aiBlock, laterUserBlock], '1');
+  assert.equal(legacyLengthHint.stale, true);
+  assert.equal(legacyLengthHint.target, null);
+
+  const blank = resolveAiUndoBlockTarget([laterUserBlock], '   ');
+  assert.equal(blank.stale, true);
+  assert.equal(blank.target, null);
+});
+
+test('W-BUG-13: nextMonotonicId emits 1000 unique IDs even at an identical timestamp', () => {
+  const ids = new Set<string>();
+  const fixedNow = 1766290000000;
+  for (let i = 0; i < 1000; i += 1) {
+    ids.add(nextMonotonicId('mx', fixedNow));
+  }
+  assert.equal(ids.size, 1000);
+  assert.equal(nextMonotonicId('bad prefix!', fixedNow).startsWith('badprefix_1766290000000_'), true);
+});
+

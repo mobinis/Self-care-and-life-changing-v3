@@ -4,9 +4,13 @@ import android.app.Application
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import com.selfcarehero.nativeapp.domain.AgentConversationTurn
+import com.selfcarehero.nativeapp.domain.AppState
+import com.selfcarehero.nativeapp.domain.CloudAiHubEngine
+import com.selfcarehero.nativeapp.domain.CrossHubSynergyEngine
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.DirectAiProviderKind
 import com.selfcarehero.nativeapp.domain.DirectAiTransportClient
+import com.selfcarehero.nativeapp.domain.GoalAdjustmentPreview
 import com.selfcarehero.nativeapp.domain.LifeCadence
 import com.selfcarehero.nativeapp.domain.LifeRealm
 import com.selfcarehero.nativeapp.domain.LifeTrackerType
@@ -20,6 +24,7 @@ import com.selfcarehero.nativeapp.ui.saveLifeAtlasItem
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -190,4 +195,34 @@ class DirectAiAndViewModelHardeningTest {
         assertEquals(4, atlasIds.size)
         assertEquals(3, dupIds.toSet().size)
     }
+
+    @Test
+    fun nBug10DomainEnginesGenerateUniqueIdsAtIdenticalTimestamp() {
+        val fixedNow = 1_766_290_000_000L
+        val today = "2026-12-20"
+
+        val (goalA, stepsA) = CrossHubSynergyEngine.buildRoadmapTemplate("book_mastery", fixedNow, today)
+        val (goalB, stepsB) = CrossHubSynergyEngine.buildRoadmapTemplate("book_mastery", fixedNow, today)
+        assertNotEquals(goalA.id, goalB.id)
+        assertEquals(stepsA.size, stepsB.size)
+        assertTrue(stepsA.map { it.id }.intersect(stepsB.map { it.id }.toSet()).isEmpty())
+
+        val targetA = CrossHubSynergyEngine.buildTargetPreset("screen_ceiling", today, fixedNow)
+        val targetB = CrossHubSynergyEngine.buildTargetPreset("screen_ceiling", today, fixedNow)
+        assertNotEquals(targetA.id, targetB.id)
+
+        val preview = GoalAdjustmentPreview(
+            targetKind = "goal",
+            operation = "add",
+            afterTitle = "Daily Walk"
+        )
+        val resA = CloudAiHubEngine.applyGoalAdjustmentProposal(preview, AppState(), fixedNow)
+        val resB = CloudAiHubEngine.applyGoalAdjustmentProposal(preview, AppState(), fixedNow)
+        assertTrue(resA.ok && resB.ok)
+        assertNotEquals(resA.undoSnapshot?.id, resB.undoSnapshot?.id)
+        val createdIdA = resA.nextState?.connectedGoals?.firstOrNull()?.id
+        val createdIdB = resB.nextState?.connectedGoals?.firstOrNull()?.id
+        assertNotEquals(createdIdA, createdIdB)
+    }
 }
+
