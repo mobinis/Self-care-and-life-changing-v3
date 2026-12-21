@@ -1,18 +1,21 @@
 #!/usr/bin/env python3
-"""Aggregates JVM JUnit XML, Android instrumentation XML, Gradle compile/build logs,
-Monkey output, and Cairn-scoped Logcat crashes into a deduplicated BUG_LOG.md + bug-log.json.
+"""Bug Radar v3: Aggregates JVM JUnit XML, Android instrumentation XML, Android Lint XML,
+Gradle compile/build logs, Chaos harness failures, Monkey output, Cairn-scoped Logcat
+crashes, and per-test timing leaderboards into a deduplicated BUG_LOG.md + bug-log.json.
 
-Never reports CLEAN when Gradle failed or when --require-tests sees 0 executed tests.
-Filters out benign Android OS / GMS background chatter in logcat so reports point cleanly
-at real Cairn crashes, ANRs, and app-scoped exceptions.
+Never reports CLEAN when Gradle failed, when Lint reported Error/Fatal, or when
+--require-tests sees 0 executed tests. Filters benign Android OS / GMS background
+noise in logcat so reports highlight real Cairn defects.
 """
 
 from __future__ import annotations
 
 import argparse
 import datetime
+import hashlib
 import json
 import re
+import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
@@ -24,7 +27,6 @@ THREADTIME_RE = re.compile(
     r"^\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}\.\d+\s+(\d+)\s+\d+\s+([VDIWEFA])\s+([^:]+):\s*(.*)$"
 )
 START_PROC_CAIRN_RE = re.compile(r"Start proc\s+(\d+):io\.github\.mobinis\.cairn\b")
-FATAL_EXCEPTION_RE = re.compile(r"FATAL EXCEPTION:\s*(\S*)")
 PROCESS_LINE_RE = re.compile(r"\bProcess:\s*([^\s,]+)")
 CAIRN_EXCEPTION_RE = re.compile(
     r"(OutOfMemoryError|SecurityException|SQLite(?:DatabaseCorrupt|Full|CantOpen)?Exception|"
@@ -33,10 +35,56 @@ CAIRN_EXCEPTION_RE = re.compile(
 )
 MONKEY_CRASH_RE = re.compile(r"(CRASH:.*|ANR in .*|shortMsg=.*|// NOT RESPONDING.*)")
 GRADLE_ERROR_RE = re.compile(
-    r"(^e:\s+file:///.*|^FAILURE:\s+Build failed.*|^> Task\s+:[\w:.-]+\s+FAILED|"
+    r"(^e:\s+(?:file:///|native/|/).*|^FAILURE:\s+Build failed.*|^> Task\s+:[\w:.-]+\s+FAILED|"
     r"^Execution failed for task\s+.*|Unresolved reference.*|Type mismatch.*|"
-    r"No parameter with name.*|Argument type mismatch.*)"
+    r"No parameter with name.*|Argument type mismatch.*|'when' expression must be exhaustive.*)"
 )
+
+
+def compute_fingerprint(source: str, signature: str) -> str:
+    raw = f"{source}|{signature}".encode("utf-8", errors="replace")
+    return hashlib.sha256(raw).hexdigest()[:12]
+
+
+def infer_category(source: str, signature: str, message: str = "") -> str:
+    blob = f"{signature} {message}".upper()
+    if source == "gradle_compile":
+        return "COMPILE"
+    if source == "android_lint":
+        return "LINT"
+    if source == "chaos_harness":
+        return "CHAOS"
+    if source in ("gradle_build", "qa_pipeline"):
+        return "INFRA"
+    if "ANR" in blob or "NOT RESPONDING" in blob:
+        return "ANR"
+    if source == "monkey_chaos" or "FATAL:" in blob or "CRASH" in blob or "PROCESSCRASH" in blob:
+        return "CRASH"
+    if source in ("jvm_unit", "android_emulator"):
+        return "TEST_FAILURE"
+    return "CRASH" if source == "logcat" else "INFRA"
+
+
+def make_bug(
+    *,
+    severity: str,
+    source: str,
+    signature: str,
+    location: str,
+    message: str,
+    category: str | None = None,
+) -> dict[str, Any]:
+    sig = signature[:120]
+    cat = category or infer_category(source, sig, message)
+    return {
+        "fingerprint": compute_fingerprint(source, sig),
+        "category": cat,
+        "severity": severity,
+        "source": source,
+        "signature": sig,
+        "location": location,
+        "message": message[:500],
+    }
 
 
 def parse_junit_dir(root: Path | None, source_label: str) -> tuple[list[dict[str, Any]], int, int]:
@@ -50,13 +98,16 @@ def parse_junit_dir(root: Path | None, source_label: str) -> tuple[list[dict[str
         try:
             tree = ET.parse(xml_path)
         except ET.ParseError as exc:
-            bugs.append({
-                "severity": "HIGH",
-                "source": source_label,
-                "signature": f"MALFORMED_XML:{xml_path.name}",
-                "location": str(xml_path),
-                "message": str(exc)[:400],
-            })
+            bugs.append(
+                make_bug(
+                    severity="HIGH",
+                    source=source_label,
+                    signature=f"MALFORMED_XML:{xml_path.name}",
+                    location=str(xml_path),
+                    message=str(exc),
+                    category="INFRA",
+                )
+            )
             continue
         xroot = tree.getroot()
         suites = list(xroot.findall(".//testsuite")) if xroot.tag == "testsuites" else [xroot]
@@ -69,15 +120,99 @@ def parse_junit_dir(root: Path | None, source_label: str) -> tuple[list[dict[str
                 for kind in ("failure", "error"):
                     node = case.find(kind)
                     if node is not None:
+                        err_type = node.attrib.get("type", "")
                         msg = (node.attrib.get("message") or node.text or kind).strip().replace("\n", " ")
-                        bugs.append({
-                            "severity": "HIGH" if kind == "error" else "MEDIUM",
-                            "source": source_label,
-                            "signature": f"{cls}#{meth}",
-                            "location": xml_path.name,
-                            "message": msg[:500],
-                        })
+                        is_crash = err_type == "ProcessCrash" or "process crashed" in msg.lower()
+                        bugs.append(
+                            make_bug(
+                                severity="CRITICAL" if is_crash else ("HIGH" if kind == "error" else "MEDIUM"),
+                                source=source_label,
+                                signature=f"{cls}#{meth}",
+                                location=xml_path.name,
+                                message=msg,
+                                category="CRASH" if is_crash else "TEST_FAILURE",
+                            )
+                        )
     return bugs, xml_count, case_count
+
+
+def parse_lint_xml(path: Path | None) -> list[dict[str, Any]]:
+    """Parses Android Lint XML (lint-results-debug.xml) for Error/Fatal issues."""
+    if not path or not path.is_file():
+        return []
+    bugs: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    try:
+        tree = ET.parse(path)
+    except ET.ParseError as exc:
+        return [
+            make_bug(
+                severity="HIGH",
+                source="android_lint",
+                signature=f"MALFORMED_LINT_XML:{path.name}",
+                location=str(path),
+                message=str(exc),
+                category="INFRA",
+            )
+        ]
+
+    for issue in tree.getroot().findall(".//issue"):
+        sev_raw = issue.attrib.get("severity", "").strip()
+        if sev_raw not in ("Fatal", "Error"):
+            continue
+        issue_id = issue.attrib.get("id", "LintError").strip()
+        message = issue.attrib.get("message", "").strip().replace("\n", " ")
+        loc_node = issue.find("location")
+        loc_str = path.name
+        if loc_node is not None:
+            raw_file = loc_node.attrib.get("file", "")
+            rel_file = re.sub(r"^.*?/native/", "native/", raw_file) if "/native/" in raw_file else Path(raw_file).name
+            line = loc_node.attrib.get("line", "")
+            loc_str = f"{rel_file}:{line}" if line else rel_file
+        sig = f"{issue_id}@{loc_str}"[:120]
+        if sig in seen:
+            continue
+        seen.add(sig)
+        bugs.append(
+            make_bug(
+                severity="CRITICAL" if sev_raw == "Fatal" else "HIGH",
+                source="android_lint",
+                signature=sig,
+                location=loc_str,
+                message=message,
+                category="LINT",
+            )
+        )
+    return bugs
+
+
+def parse_chaos_failures(path: Path | None) -> list[dict[str, Any]]:
+    if not path or not path.is_file():
+        return []
+    bugs: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for line_no, raw in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), start=1):
+        line = raw.strip()
+        if not line:
+            continue
+        parts = [p.strip() for p in line.split("|", 2)]
+        step = parts[0] if parts else line[:60]
+        detail = parts[2] if len(parts) >= 3 else (parts[1] if len(parts) >= 2 else line)
+        sig = f"CHAOS:{step}"[:120]
+        if sig in seen:
+            continue
+        seen.add(sig)
+        bugs.append(
+            make_bug(
+                severity="CRITICAL" if "dead" in detail.lower() or "crash" in detail.lower() else "HIGH",
+                source="chaos_harness",
+                signature=sig,
+                location=f"{path.name}:{line_no}",
+                message=detail,
+                category="CHAOS",
+            )
+        )
+    return bugs
 
 
 def parse_log_file(path: Path | None, source_label: str, pattern: re.Pattern[str]) -> list[dict[str, Any]]:
@@ -92,19 +227,24 @@ def parse_log_file(path: Path | None, source_label: str, pattern: re.Pattern[str
             if sig in seen:
                 continue
             seen.add(sig)
-            bugs.append({
-                "severity": "CRITICAL" if ("FATAL EXCEPTION" in raw or "ANR in" in raw or "CRASH:" in raw) else "HIGH",
-                "source": source_label,
-                "signature": sig,
-                "location": f"{path.name}:{line_no}",
-                "message": normalized[:500],
-            })
+            is_anr = "ANR in" in raw or "NOT RESPONDING" in raw
+            is_crit = is_anr or "FATAL EXCEPTION" in raw or "CRASH:" in raw
+            bugs.append(
+                make_bug(
+                    severity="CRITICAL" if is_crit else "HIGH",
+                    source=source_label,
+                    signature=sig,
+                    location=f"{path.name}:{line_no}",
+                    message=normalized,
+                    category="ANR" if is_anr else "CRASH",
+                )
+            )
     return bugs
 
 
 def parse_logcat_crashes(path: Path | None) -> list[dict[str, Any]]:
-    """Parses Android logcat cleanly, grouping FATAL EXCEPTION blocks and filtering out
-    benign system_server / GMS background logcat noise unrelated to Cairn.
+    """Parses Android logcat, grouping FATAL EXCEPTION blocks and filtering benign
+    system_server / GMS chatter unrelated to Cairn.
     """
     if not path or not path.is_file():
         return []
@@ -117,7 +257,6 @@ def parse_logcat_crashes(path: Path | None) -> list[dict[str, Any]]:
             cairn_pids.add(m.group(1))
         tm = THREADTIME_RE.match(raw)
         if tm and (CAIRN_PKG in tm.group(4) or CAIRN_CODE_PREFIX in tm.group(4)):
-            # Only attribute PID directly if logged by our app tag or Process: line
             if f"Process: {CAIRN_PKG}" in tm.group(4) or CAIRN_CODE_PREFIX in tm.group(3):
                 cairn_pids.add(tm.group(1))
 
@@ -136,13 +275,16 @@ def parse_logcat_crashes(path: Path | None) -> list[dict[str, Any]]:
             sig = f"ANR:{CAIRN_PKG}"
             if sig not in seen:
                 seen.add(sig)
-                bugs.append({
-                    "severity": "CRITICAL",
-                    "source": "logcat",
-                    "signature": sig,
-                    "location": f"{path.name}:{i + 1}",
-                    "message": msg.strip()[:500],
-                })
+                bugs.append(
+                    make_bug(
+                        severity="CRITICAL",
+                        source="logcat",
+                        signature=sig,
+                        location=f"{path.name}:{i + 1}",
+                        message=msg.strip(),
+                        category="ANR",
+                    )
+                )
             i += 1
             continue
 
@@ -152,11 +294,12 @@ def parse_logcat_crashes(path: Path | None) -> list[dict[str, Any]]:
             j = i + 1
             while j < n and j < i + 30:
                 nxt = lines[j]
+                if "FATAL EXCEPTION" in nxt:
+                    break
                 nxt_tm = THREADTIME_RE.match(nxt)
-                nxt_tag = nxt_tm.group(3).strip() if nxt_tm else ""
                 nxt_msg = nxt_tm.group(4).strip() if nxt_tm else nxt.strip()
                 nxt_pid = nxt_tm.group(1) if nxt_tm else None
-                if nxt_tm and pid and nxt_pid != pid and "AndroidRuntime" not in nxt_tag:
+                if nxt_tm and pid and nxt_pid != pid:
                     break
                 if not nxt_msg:
                     break
@@ -165,7 +308,11 @@ def parse_logcat_crashes(path: Path | None) -> list[dict[str, Any]]:
 
             block_text = "\n".join(block_lines)
             proc_match = PROCESS_LINE_RE.search(block_text)
-            other_process = proc_match and proc_match.group(1) != CAIRN_PKG and not proc_match.group(1).startswith(CAIRN_PKG + ":")
+            other_process = (
+                proc_match
+                and proc_match.group(1) != CAIRN_PKG
+                and not proc_match.group(1).startswith(CAIRN_PKG + ":")
+            )
             has_cairn = (
                 (proc_match and proc_match.group(1).startswith(CAIRN_PKG))
                 or (CAIRN_PKG in block_text)
@@ -185,13 +332,16 @@ def parse_logcat_crashes(path: Path | None) -> list[dict[str, Any]]:
                 sig = sig_core[:120]
                 if sig not in seen:
                     seen.add(sig)
-                    bugs.append({
-                        "severity": "CRITICAL",
-                        "source": "logcat",
-                        "signature": sig,
-                        "location": f"{path.name}:{start_line}",
-                        "message": " | ".join(block_lines[:6])[:500],
-                    })
+                    bugs.append(
+                        make_bug(
+                            severity="CRITICAL",
+                            source="logcat",
+                            signature=sig,
+                            location=f"{path.name}:{start_line}",
+                            message=" | ".join(block_lines[:6]),
+                            category="CRASH",
+                        )
+                    )
             i = j
             continue
 
@@ -207,13 +357,16 @@ def parse_logcat_crashes(path: Path | None) -> list[dict[str, Any]]:
                 sig = normalized[:120]
                 if sig not in seen:
                     seen.add(sig)
-                    bugs.append({
-                        "severity": "HIGH",
-                        "source": "logcat",
-                        "signature": sig,
-                        "location": f"{path.name}:{i + 1}",
-                        "message": normalized[:500],
-                    })
+                    bugs.append(
+                        make_bug(
+                            severity="HIGH",
+                            source="logcat",
+                            signature=sig,
+                            location=f"{path.name}:{i + 1}",
+                            message=normalized,
+                            category="CRASH",
+                        )
+                    )
         i += 1
 
     return bugs
@@ -232,23 +385,51 @@ def parse_gradle_log(path: Path | None, gradle_rc: int | None) -> list[dict[str,
                 if sig in seen:
                     continue
                 seen.add(sig)
-                is_compile = stripped.startswith("e: file:///") or "Unresolved reference" in stripped or "mismatch" in stripped
-                bugs.append({
-                    "severity": "CRITICAL",
-                    "source": "gradle_compile" if is_compile else "gradle_build",
-                    "signature": sig,
-                    "location": f"{path.name}:{line_no}",
-                    "message": rel_clean[:500],
-                })
+                is_compile = (
+                    stripped.startswith("e: file:///")
+                    or stripped.startswith("e: native/")
+                    or "Unresolved reference" in stripped
+                    or "mismatch" in stripped
+                    or "must be exhaustive" in stripped
+                )
+                bugs.append(
+                    make_bug(
+                        severity="CRITICAL",
+                        source="gradle_compile" if is_compile else "gradle_build",
+                        signature=sig,
+                        location=f"{path.name}:{line_no}",
+                        message=rel_clean,
+                        category="COMPILE" if is_compile else "INFRA",
+                    )
+                )
     if gradle_rc is not None and gradle_rc != 0 and not bugs:
-        bugs.append({
-            "severity": "CRITICAL",
-            "source": "gradle_build",
-            "signature": f"GRADLE_EXIT_{gradle_rc}",
-            "location": path.name if path else "gradle",
-            "message": f"Gradle exited with code {gradle_rc} without emitting parsed compiler errors or test XML.",
-        })
+        bugs.append(
+            make_bug(
+                severity="CRITICAL",
+                source="gradle_build",
+                signature=f"GRADLE_EXIT_{gradle_rc}",
+                location=path.name if path else "gradle",
+                message=f"Gradle exited with code {gradle_rc} without emitting parsed compiler errors or test XML.",
+                category="INFRA",
+            )
+        )
     return bugs
+
+
+def load_timings(path: Path | None, slow_test_ms: float) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
+    if not path or not path.is_file():
+        return [], None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError):
+        return [], None
+    slow = list(data.get("slow_tests") or [])[:15]
+    summary = {
+        "total_duration_ms": data.get("total_duration_ms", 0),
+        "slow_threshold_ms": slow_test_ms,
+        "slow_count": sum(1 for t in (data.get("tests") or []) if float(t.get("duration_ms", 0)) >= slow_test_ms),
+    }
+    return slow, summary
 
 
 def render_markdown(report: dict[str, Any]) -> str:
@@ -260,36 +441,188 @@ def render_markdown(report: dict[str, Any]) -> str:
         f"- **Status:** `{report['status']}`",
         f"- **JUnit XML Files Parsed:** `{report['junit_files_parsed']}` (`{report['junit_cases_found']}` test cases)",
         f"- **Total Unique Findings:** `{len(bugs)}`",
-        "",
     ]
-    if not bugs:
-        lines.append("No build failures, test failures, Monkey crashes, ANRs, or fatal Cairn exceptions were found.")
-        return "\n".join(lines) + "\n"
-
-    lines.append("| # | Severity | Source | Signature | Location | Details |")
-    lines.append("|---:|---|---|---|---|---|")
-    for idx, b in enumerate(bugs, start=1):
-        msg = b["message"].replace("|", "\\|")
-        sig = b["signature"].replace("|", "\\|")
-        lines.append(f"| {idx} | **{b['severity']}** | `{b['source']}` | `{sig}` | `{b['location']}` | {msg} |")
+    timing_summary = report.get("timing_summary")
+    if timing_summary:
+        lines.append(
+            f"- **Instrumentation Wall Time:** `{float(timing_summary['total_duration_ms']) / 1000.0:.2f}s` "
+            f"(`{timing_summary['slow_count']}` tests >= `{float(timing_summary['slow_threshold_ms']):.0f}ms`)"
+        )
     lines.append("")
-    lines.append("## Fix-One-By-One Checklist")
-    for idx, b in enumerate(bugs, start=1):
-        lines.append(f"- [ ] **Bug #{idx} ({b['severity']}):** `{b['signature']}` — `{b['location']}`")
+
+    if not bugs:
+        lines.append("No build failures, Lint errors, test failures, chaos/Monkey crashes, ANRs, or fatal Cairn exceptions were found.")
+    else:
+        lines.append("| # | Severity | Category | Source | Signature | Location | Details |")
+        lines.append("|---:|---|---|---|---|---|---|")
+        for idx, b in enumerate(bugs, start=1):
+            msg = b["message"].replace("|", "\\|")
+            sig = b["signature"].replace("|", "\\|")
+            lines.append(
+                f"| {idx} | **{b['severity']}** | `{b['category']}` | `{b['source']}` | `{sig}` | `{b['location']}` | {msg} |"
+            )
+        lines.append("")
+        lines.append("## Fix-One-By-One Checklist")
+        for idx, b in enumerate(bugs, start=1):
+            lines.append(
+                f"- [ ] **Bug #{idx} ({b['severity']} / {b['category']}):** `{b['signature']}` — `{b['location']}` (`{b['fingerprint']}`)"
+            )
+
+    slow_tests = report.get("slow_tests") or []
+    if slow_tests:
+        lines.extend(["", "## Slowest Tests", "| # | Duration | Status | Test |", "|---:|---:|---|---|"])
+        for idx, item in enumerate(slow_tests[:10], start=1):
+            cls_short = str(item.get("classname", "")).rsplit(".", 1)[-1]
+            lines.append(
+                f"| {idx} | `{float(item.get('duration_ms', 0)):.0f}ms` | `{item.get('status', 'unknown')}` | `{cls_short}#{item.get('name', 'unknown')}` |"
+            )
     return "\n".join(lines) + "\n"
 
 
+def _run_self_test() -> int:
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_path = Path(tmp)
+
+        # JUnit XML fixture (1 pass, 1 failure, 1 crash error)
+        xml_dir = tmp_path / "junit"
+        xml_dir.mkdir()
+        (xml_dir / "TEST-Sample.xml").write_text(
+            """<?xml version="1.0" encoding="utf-8"?>
+<testsuite name="com.selfcarehero.nativeapp.SampleTest" tests="3" failures="1" errors="1" skipped="0">
+  <testcase classname="com.selfcarehero.nativeapp.SampleTest" name="passes"/>
+  <testcase classname="com.selfcarehero.nativeapp.SampleTest" name="badMath">
+    <failure message="expected 2 but was 3" type="AssertionError">trace</failure>
+  </testcase>
+  <testcase classname="com.selfcarehero.nativeapp.SampleTest" name="boom">
+    <error message="Process crashed while executing boom" type="ProcessCrash">crash</error>
+  </testcase>
+</testsuite>""",
+            encoding="utf-8",
+        )
+
+        # Lint XML fixture (1 Fatal, 1 Error, 1 Warning that MUST be ignored)
+        lint_xml = tmp_path / "lint-results-debug.xml"
+        lint_xml.write_text(
+            """<?xml version="1.0" encoding="UTF-8"?>
+<issues format="6" by="lint">
+  <issue id="MissingPermission" severity="Error" message="Call requires permission">
+    <location file="/repo/native/app/src/main/java/Foo.kt" line="12"/>
+  </issue>
+  <issue id="NewApi" severity="Fatal" message="Requires API 33">
+    <location file="/repo/native/app/src/main/java/Bar.kt" line="88"/>
+  </issue>
+  <issue id="UnusedResources" severity="Warning" message="Unused resource">
+    <location file="/repo/native/app/src/main/res/values/strings.xml" line="4"/>
+  </issue>
+</issues>""",
+            encoding="utf-8",
+        )
+
+        # Gradle log fixture
+        gradle_log = tmp_path / "gradle.log"
+        gradle_log.write_text(
+            "e: file:///repo/native/app/src/main/java/X.kt:12:4 Unresolved reference 'foo'.\n"
+            "> Task :app:compileDebugKotlin FAILED\n",
+            encoding="utf-8",
+        )
+
+        # Logcat fixture (1 real Cairn crash + 1 unrelated GMS crash that MUST be ignored)
+        logcat_log = tmp_path / "logcat.txt"
+        logcat_log.write_text(
+            "12-20 10:00:01.000   100   100 I ActivityManager: Start proc 5555:io.github.mobinis.cairn/u0a123\n"
+            "12-20 10:00:02.000  9999  9999 E AndroidRuntime: FATAL EXCEPTION: main\n"
+            "12-20 10:00:02.001  9999  9999 E AndroidRuntime: Process: com.google.android.gms, PID: 9999\n"
+            "12-20 10:00:02.002  9999  9999 E AndroidRuntime: java.lang.RuntimeException: gms flake\n"
+            "12-20 10:00:03.000  5555  5555 E AndroidRuntime: FATAL EXCEPTION: main\n"
+            "12-20 10:00:03.001  5555  5555 E AndroidRuntime: Process: io.github.mobinis.cairn, PID: 5555\n"
+            "12-20 10:00:03.002  5555  5555 E AndroidRuntime: java.lang.IllegalStateException: broken state\n"
+            "12-20 10:00:03.003  5555  5555 E AndroidRuntime: \tat com.selfcarehero.nativeapp.MainActivity.onCreate(MainActivity.kt:40)\n",
+            encoding="utf-8",
+        )
+
+        # Chaos failures fixture
+        chaos_log = tmp_path / "chaos-failures.txt"
+        chaos_log.write_text("route:settings|DEAD|Process dead after launching settings\n", encoding="utf-8")
+
+        # Monkey crash fixture
+        monkey_log = tmp_path / "monkey.txt"
+        monkey_log.write_text("// CRASH: io.github.mobinis.cairn (pid 5555)\n", encoding="utf-8")
+
+        # Timings fixture
+        timings_json = tmp_path / "test-timings.json"
+        timings_json.write_text(
+            json.dumps({
+                "total_duration_ms": 12450,
+                "slow_tests": [{"classname": "com.selfcarehero.nativeapp.SlowTest", "name": "heavyDb", "status": "passed", "duration_ms": 4820}],
+                "tests": [{"classname": "com.selfcarehero.nativeapp.SlowTest", "name": "heavyDb", "status": "passed", "duration_ms": 4820}],
+            }),
+            encoding="utf-8",
+        )
+
+        out_dir = tmp_path / "out"
+        rc = main([
+            "--android-xml-dir", str(xml_dir),
+            "--lint-xml", str(lint_xml),
+            "--gradle-log", str(gradle_log),
+            "--gradle-rc", "1",
+            "--chaos-failures", str(chaos_log),
+            "--monkey-log", str(monkey_log),
+            "--logcat-log", str(logcat_log),
+            "--timings-json", str(timings_json),
+            "--require-tests",
+            "--output-dir", str(out_dir),
+        ])
+        assert rc == 0
+        report = json.loads((out_dir / "bug-log.json").read_text(encoding="utf-8"))
+        assert report["schema_version"] == 3
+        assert report["status"] == "BUILD_OR_INFRA_FAILED"
+        assert report["junit_cases_found"] == 3
+        assert len(report["slow_tests"]) == 1
+        categories = {b["category"] for b in report["bugs"]}
+        assert {"COMPILE", "INFRA", "LINT", "TEST_FAILURE", "CRASH", "CHAOS"}.issubset(categories), categories
+        # Verify GMS noise ignored & Lint warning ignored
+        all_msgs = " ".join(b["message"] + " " + b["signature"] for b in report["bugs"])
+        assert "gms flake" not in all_msgs
+        assert "UnusedResources" not in all_msgs
+        # Verify deterministic fingerprints
+        for b in report["bugs"]:
+            assert re.fullmatch(r"[a-f0-9]{12}", b["fingerprint"]), b
+            assert b["fingerprint"] == compute_fingerprint(b["source"], b["signature"])
+
+        # Verify ZERO_TESTS_EXECUTED refusal
+        empty_out = tmp_path / "empty_out"
+        empty_dir = tmp_path / "empty_xml"
+        empty_dir.mkdir()
+        main(["--android-xml-dir", str(empty_dir), "--require-tests", "--output-dir", str(empty_out)])
+        empty_report = json.loads((empty_out / "bug-log.json").read_text(encoding="utf-8"))
+        assert empty_report["status"] == "BUILD_OR_INFRA_FAILED"
+        assert any(b["signature"] == "ZERO_TESTS_EXECUTED" for b in empty_report["bugs"])
+
+    print("[self-test] PASS: generate-bug-report.py (Bug Radar v3 checks passed)")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Aggregate all Cairn QA results into a deduplicated bug log.")
+    parser = argparse.ArgumentParser(description="Aggregate all Cairn QA results into a deduplicated BUG_LOG.md.")
     parser.add_argument("--jvm-xml-dir", default="", help="JVM test-results directory")
-    parser.add_argument("--android-xml-dir", default="", help="connectedDebugAndroidTest results directory")
+    parser.add_argument("--android-xml-dir", default="", help="Android instrumentation test-results directory")
+    parser.add_argument("--lint-xml", default="", help="Path to Android Lint XML (lint-results-debug.xml)")
     parser.add_argument("--gradle-log", default="", help="Path to captured Gradle stdout/stderr log")
     parser.add_argument("--gradle-rc", type=int, default=None, help="Exit code of Gradle invocation")
     parser.add_argument("--require-tests", action="store_true", help="Flag an error if 0 JUnit testcases were found")
+    parser.add_argument("--chaos-failures", default="", help="Path to chaos-failures.txt")
     parser.add_argument("--monkey-log", default="", help="Path to monkey.txt")
     parser.add_argument("--logcat-log", default="", help="Path to logcat.txt or crash-triage.txt")
-    parser.add_argument("--output-dir", required=True, help="Output directory for BUG_LOG.md and bug-log.json")
+    parser.add_argument("--timings-json", default="", help="Path to test-timings.json")
+    parser.add_argument("--slow-test-ms", type=float, default=3000.0, help="Threshold for slow-test count")
+    parser.add_argument("--output-dir", default="", help="Output directory for BUG_LOG.md and bug-log.json")
+    parser.add_argument("--self-test", action="store_true", help="Run built-in unit self-tests")
     args = parser.parse_args(argv)
+
+    if args.self_test:
+        return _run_self_test()
+    if not args.output_dir:
+        parser.error("--output-dir is required unless --self-test is specified.")
 
     out_dir = Path(args.output_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -304,8 +637,12 @@ def main(argv: list[str] | None = None) -> int:
     if args.android_xml_dir:
         found, x_n, c_n = parse_junit_dir(Path(args.android_xml_dir), "android_emulator")
         bugs.extend(found); xml_total += x_n; cases_total += c_n
+    if args.lint_xml:
+        bugs.extend(parse_lint_xml(Path(args.lint_xml)))
     if args.gradle_log or args.gradle_rc is not None:
         bugs.extend(parse_gradle_log(Path(args.gradle_log) if args.gradle_log else None, args.gradle_rc))
+    if args.chaos_failures:
+        bugs.extend(parse_chaos_failures(Path(args.chaos_failures)))
     if args.monkey_log:
         bugs.extend(parse_log_file(Path(args.monkey_log), "monkey_chaos", MONKEY_CRASH_RE))
     if args.logcat_log:
@@ -315,16 +652,26 @@ def main(argv: list[str] | None = None) -> int:
         b["source"] in ("gradle_compile", "gradle_build") for b in bugs
     )
     if args.require_tests and cases_total == 0:
-        bugs.append({
-            "severity": "HIGH",
-            "source": "qa_pipeline",
-            "signature": "ZERO_TESTS_EXECUTED",
-            "location": args.android_xml_dir or args.jvm_xml_dir or "junit",
-            "message": "0 JUnit test cases were parsed — refusing to report CLEAN.",
-        })
+        bugs.append(
+            make_bug(
+                severity="HIGH",
+                source="qa_pipeline",
+                signature="ZERO_TESTS_EXECUTED",
+                location=args.android_xml_dir or args.jvm_xml_dir or "junit",
+                message="0 JUnit test cases were parsed — refusing to report CLEAN.",
+                category="INFRA",
+            )
+        )
 
+    # Deduplicate by fingerprint while keeping highest severity
     order = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3}
-    bugs.sort(key=lambda item: (order.get(item["severity"], 9), item["signature"]))
+    deduped: dict[str, dict[str, Any]] = {}
+    for b in bugs:
+        fp = b["fingerprint"]
+        prev = deduped.get(fp)
+        if prev is None or order.get(b["severity"], 9) < order.get(prev["severity"], 9):
+            deduped[fp] = b
+    bugs = sorted(deduped.values(), key=lambda item: (order.get(item["severity"], 9), item["category"], item["signature"]))
 
     if not bugs:
         status = "CLEAN"
@@ -333,14 +680,21 @@ def main(argv: list[str] | None = None) -> int:
     else:
         status = "BUGS_FOUND"
 
+    slow_tests, timing_summary = load_timings(
+        Path(args.timings_json) if args.timings_json else None,
+        args.slow_test_ms,
+    )
+
     report = {
-        "schema_version": 2,
+        "schema_version": 3,
         "generated_at_utc": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "status": status,
         "junit_files_parsed": xml_total,
         "junit_cases_found": cases_total,
         "total_unique_bugs": len(bugs),
         "bugs": bugs,
+        "slow_tests": slow_tests,
+        "timing_summary": timing_summary,
     }
     (out_dir / "bug-log.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     md = render_markdown(report)

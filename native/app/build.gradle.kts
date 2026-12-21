@@ -35,7 +35,11 @@ fun computeNativeSourceHash(projectRoot: File): String {
     return digest.digest().joinToString("") { "%02x".format(it) }.take(12)
 }
 
-val nativeBuildTimeUtc: String = Instant.now().truncatedTo(ChronoUnit.SECONDS).toString()
+// Keep BUILD_TIME_UTC deterministic by default so Gradle's build cache hits across CI runs.
+// Release / manual APK builds can pass CAIRN_BUILD_TIME_UTC to embed a wall-clock build stamp.
+val nativeBuildTimeUtc: String = System.getenv("CAIRN_BUILD_TIME_UTC")
+    ?.takeIf { it.isNotBlank() }
+    ?: "deterministic"
 val nativeSourceHash: String = computeNativeSourceHash(rootDir)
 
 android {
@@ -131,6 +135,7 @@ android {
             isIncludeAndroidResources = true
             all {
                 it.maxHeapSize = "2048m"
+                it.maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
                 it.jvmArgs("-XX:+UseG1GC", "-XX:+UseStringDeduplication")
                 it.extensions.configure(JacocoTaskExtension::class.java) {
                     isIncludeNoLocationClasses = true

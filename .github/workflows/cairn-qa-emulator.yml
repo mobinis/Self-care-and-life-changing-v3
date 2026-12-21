@@ -43,30 +43,142 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  static-and-unit:
-    name: Static QA, Web & JVM Verification
+  build-apks:
+    name: Build Debug & Test APKs (Once)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
 
-      - name: Verify agent skills and repository links
-        run: python3 .github/scripts/verify_agent_skills.py
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
 
-      - name: Verify Kotlin syntax, static QA invariants, and test inventory
+      - name: Cache Android SDK 36
+        uses: actions/cache@v6
+        with:
+          path: ~/.android-sdk
+          key: ${{ runner.os }}-android-sdk-36-36.0.0-cmdline-11076708
+
+      - name: Configure Android SDK 36 (deterministic Google cmdline-tools)
+        shell: bash
         run: |
-          python3 native/scripts/check_kotlin_syntax.py native/app/src
-          python3 native/scripts/check_static_quality.py
-          python3 scripts/quality/validate-test-inventory.py
+          set -euo pipefail
+          SDK_ROOT="$HOME/.android-sdk"
+          mkdir -p "$SDK_ROOT/cmdline-tools"
 
-      - name: Validate shell scripts
-        run: bash -n scripts/quality/*.sh
+          if [ ! -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
+            echo "Downloading Android commandline-tools..."
+            curl -fsSL --retry 3 -o /tmp/cmdline-tools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+            rm -rf "$SDK_ROOT/cmdline-tools/latest"
+            unzip -q /tmp/cmdline-tools.zip -d "$SDK_ROOT/cmdline-tools"
+            mv "$SDK_ROOT/cmdline-tools/cmdline-tools" "$SDK_ROOT/cmdline-tools/latest"
+            rm -f /tmp/cmdline-tools.zip
+          fi
+
+          export ANDROID_HOME="$SDK_ROOT"
+          export ANDROID_SDK_ROOT="$SDK_ROOT"
+          export PATH="$SDK_ROOT/cmdline-tools/latest/bin:$SDK_ROOT/platform-tools:$PATH"
+
+          if [ ! -d "$SDK_ROOT/platforms/android-36" ] || [ ! -d "$SDK_ROOT/build-tools/36.0.0" ] || [ ! -d "$SDK_ROOT/platform-tools" ]; then
+            set +o pipefail
+            yes | sdkmanager --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
+            set -o pipefail
+            sdkmanager --sdk_root="$SDK_ROOT" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+          else
+            echo "Using cached Android SDK 36 & build-tools 36.0.0"
+          fi
+
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-cleanup: on-success
+
+      - name: Build debug and androidTest APKs in parallel
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p native/app/build/reports/cairn-apk-build
+          cd native
+          chmod +x ./gradlew
+          (
+            ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest \
+              --no-daemon \
+              --console=plain \
+              --stacktrace 2>&1
+            echo $? > app/build/reports/cairn-apk-build/gradle-apk-build.rc
+          ) | tee app/build/reports/cairn-apk-build/gradle-apk-build.log
+          RC=$(cat app/build/reports/cairn-apk-build/gradle-apk-build.rc 2>/dev/null || echo "1")
+          exit "$RC"
+
+      - name: Upload prebuilt APKs for zero-Gradle emulator jobs
+        uses: actions/upload-artifact@v6
+        with:
+          name: cairn-debug-apks-${{ github.run_id }}
+          path: |
+            native/app/build/outputs/apk/debug/app-debug.apk
+            native/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          if-no-files-found: error
+          retention-days: 3
+
+      - name: Publish APK build Bug Radar report on failure
+        if: failure()
+        shell: bash
+        run: |
+          GRADLE_RC=$(cat native/app/build/reports/cairn-apk-build/gradle-apk-build.rc 2>/dev/null || echo "1")
+          python3 scripts/quality/generate-bug-report.py \
+            --gradle-log native/app/build/reports/cairn-apk-build/gradle-apk-build.log \
+            --gradle-rc "$GRADLE_RC" \
+            --output-dir native/app/build/reports/cairn-apk-build
+          if [ -f native/app/build/reports/cairn-apk-build/BUG_LOG.md ]; then
+            cat native/app/build/reports/cairn-apk-build/BUG_LOG.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Auto-log APK build failures to GitHub Issues
+        if: failure() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { syncBugsToGitHubIssues } = require('./scripts/quality/sync-bugs-to-github-issues.js');
+            await syncBugsToGitHubIssues({
+              github,
+              context,
+              core,
+              bugJsonPath: 'native/app/build/reports/cairn-apk-build/bug-log.json',
+              jobLabel: 'Android APK Build',
+            });
+
+  static-and-unit:
+    name: Static QA, Web & JVM Verification
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: "22"
+
+      - name: Verify agent skills, Kotlin syntax, static QA, inventory & QA script self-tests
+        run: |
+          python3 .github/scripts/verify_agent_skills.py
+          python3 native/scripts/check_kotlin_syntax.py native/app/src
+          python3 native/scripts/check_static_quality.py
+          python3 scripts/quality/validate-test-inventory.py
+          bash -n scripts/quality/*.sh
+          python3 scripts/quality/run-android-instrumentation-fast.py --self-test
+          python3 scripts/quality/generate-bug-report.py --self-test
+          node --check scripts/quality/sync-bugs-to-github-issues.js
 
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
@@ -142,7 +254,6 @@ jobs:
           (
             ./gradlew :app:testDebugUnitTest :app:jacocoTestDebugUnitTestReport :app:lintDebug :app:cairnQaReport \
               --no-daemon \
-              --max-workers=2 \
               --console=plain \
               --stacktrace 2>&1
             echo $? > app/build/reports/cairn-qa/gradle-unit.rc
@@ -150,26 +261,23 @@ jobs:
           RC=$(cat app/build/reports/cairn-qa/gradle-unit.rc 2>/dev/null || echo "1")
           exit "$RC"
 
-      - name: Publish JVM QA summary and deduplicated BUG_LOG.md
+      - name: Publish JVM QA summary and deduplicated BUG_LOG.md (Bug Radar v3)
         if: always()
         shell: bash
         run: |
           mkdir -p native/app/build/reports/cairn-qa
           GRADLE_RC=$(cat native/app/build/reports/cairn-qa/gradle-unit.rc 2>/dev/null || echo "")
+          ARGS=(
+            --jvm-xml-dir native/app/build/test-results/testDebugUnitTest
+            --lint-xml native/app/build/reports/lint-results-debug.xml
+            --gradle-log native/app/build/reports/cairn-qa/gradle-unit.log
+            --require-tests
+            --output-dir native/app/build/reports/cairn-qa
+          )
           if [ -n "$GRADLE_RC" ]; then
-            python3 scripts/quality/generate-bug-report.py \
-              --jvm-xml-dir native/app/build/test-results/testDebugUnitTest \
-              --gradle-log native/app/build/reports/cairn-qa/gradle-unit.log \
-              --gradle-rc "$GRADLE_RC" \
-              --require-tests \
-              --output-dir native/app/build/reports/cairn-qa
-          else
-            python3 scripts/quality/generate-bug-report.py \
-              --jvm-xml-dir native/app/build/test-results/testDebugUnitTest \
-              --gradle-log native/app/build/reports/cairn-qa/gradle-unit.log \
-              --require-tests \
-              --output-dir native/app/build/reports/cairn-qa
+            ARGS+=(--gradle-rc "$GRADLE_RC")
           fi
+          python3 scripts/quality/generate-bug-report.py "${ARGS[@]}"
           if [ -f native/app/build/reports/cairn-qa/BUG_LOG.md ]; then
             cat native/app/build/reports/cairn-qa/BUG_LOG.md >> "$GITHUB_STEP_SUMMARY"
           fi
@@ -205,63 +313,27 @@ jobs:
           retention-days: 14
 
   instrumentation-smoke:
-    name: Android Emulator Smoke (API ${{ inputs.api_level || '35' }})
+    name: Android Emulator Smoke & Chaos (API ${{ inputs.api_level || '35' }})
+    needs: build-apks
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 35
+    env:
+      EMU_API: ${{ inputs.api_level || '35' }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
 
-      - name: Set up JDK 17
-        uses: actions/setup-java@v6
+      - name: Download prebuilt debug & androidTest APKs
+        uses: actions/download-artifact@v6
         with:
-          distribution: temurin
-          java-version: "17"
+          name: cairn-debug-apks-${{ github.run_id }}
+          path: prebuilt-apks
 
-      - name: Cache Android SDK 36
+      - name: Cache Android emulator system image (API ${{ inputs.api_level || '35' }})
         uses: actions/cache@v6
         with:
-          path: ~/.android-sdk
-          key: ${{ runner.os }}-android-sdk-36-36.0.0-cmdline-11076708
-
-      - name: Configure Android SDK 36 (deterministic Google cmdline-tools)
-        shell: bash
-        run: |
-          set -euo pipefail
-          SDK_ROOT="$HOME/.android-sdk"
-          mkdir -p "$SDK_ROOT/cmdline-tools"
-
-          if [ ! -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
-            echo "Downloading Android commandline-tools..."
-            curl -fsSL --retry 3 -o /tmp/cmdline-tools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
-            rm -rf "$SDK_ROOT/cmdline-tools/latest"
-            unzip -q /tmp/cmdline-tools.zip -d "$SDK_ROOT/cmdline-tools"
-            mv "$SDK_ROOT/cmdline-tools/cmdline-tools" "$SDK_ROOT/cmdline-tools/latest"
-            rm -f /tmp/cmdline-tools.zip
-          fi
-
-          export ANDROID_HOME="$SDK_ROOT"
-          export ANDROID_SDK_ROOT="$SDK_ROOT"
-          export PATH="$SDK_ROOT/cmdline-tools/latest/bin:$SDK_ROOT/platform-tools:$PATH"
-
-          if [ ! -d "$SDK_ROOT/platforms/android-36" ] || [ ! -d "$SDK_ROOT/build-tools/36.0.0" ] || [ ! -d "$SDK_ROOT/platform-tools" ]; then
-            set +o pipefail
-            yes | sdkmanager --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
-            set -o pipefail
-            sdkmanager --sdk_root="$SDK_ROOT" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
-          else
-            echo "Using cached Android SDK 36 & build-tools 36.0.0"
-          fi
-
-          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
-          echo "$SDK_ROOT/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
-          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
-
-      - name: Set up Gradle cache
-        uses: gradle/actions/setup-gradle@v6
-        with:
-          cache-cleanup: on-success
+          path: /usr/local/lib/android/sdk/system-images/android-${{ inputs.api_level || '35' }}
+          key: ${{ runner.os }}-emu-sysimg-google_apis-x86_64-api-${{ inputs.api_level || '35' }}
 
       - name: Enable KVM group permissions for hardware-accelerated emulator
         shell: bash
@@ -271,13 +343,14 @@ jobs:
           sudo udevadm trigger --name-match=kvm || true
           ls -la /dev/kvm || echo "WARN: /dev/kvm not present on runner"
 
-      - name: Run instrumentation tests & capture diagnostics before emulator exit
+      - name: Run zero-Gradle ADB instrumentation & aggressive chaos suite
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ inputs.api_level || '35' }}
           target: google_apis
           arch: x86_64
           profile: pixel_6
+          avd-name: cairn-api-${{ inputs.api_level || '35' }}
           disable-animations: true
           emulator-options: >-
             -no-window
@@ -285,83 +358,84 @@ jobs:
             -noaudio
             -no-boot-anim
             -camera-back none
+            -camera-front none
+            -memory 3072
+            -cores 4
+            -no-metrics
           script: |
             set +e
             DIAG_DIR="native/app/build/reports/cairn-emulator"
-            mkdir -p "$DIAG_DIR"
+            XML_DIR="native/app/build/outputs/androidTest-results/connected"
+            mkdir -p "$DIAG_DIR" "$XML_DIR"
+
+            APP_APK="$(find prebuilt-apks -name 'app-debug.apk' | head -n1)"
+            TEST_APK="$(find prebuilt-apks -name 'app-debug-androidTest.apk' | head -n1)"
+            echo "APP_APK=$APP_APK"
+            echo "TEST_APK=$TEST_APK"
 
             adb shell input keyevent 82 >/dev/null 2>&1 || true
             adb shell svc power stayon true >/dev/null 2>&1 || true
             adb logcat -c >/dev/null 2>&1 || true
 
-            cd native
-            chmod +x ./gradlew
-            (
-              ./gradlew :app:assembleDebug :app:connectedDebugAndroidTest \
-                --no-daemon \
-                --max-workers=1 \
-                --console=plain \
-                --stacktrace 2>&1
-              echo $? > "../$DIAG_DIR/gradle-emulator.rc"
-            ) | tee "../$DIAG_DIR/gradle-emulator.log"
-            cd ..
-            GRADLE_RC=$(cat "$DIAG_DIR/gradle-emulator.rc" 2>/dev/null || echo "1")
+            python3 scripts/quality/run-android-instrumentation-fast.py \
+              --app-apk "$APP_APK" \
+              --test-apk "$TEST_APK" \
+              --xml-out-dir "$XML_DIR" \
+              --report-dir "$DIAG_DIR" \
+              --timeout-seconds 900
+            INSTR_RC=$?
+            echo "$INSTR_RC" > "$DIAG_DIR/instrumentation.rc"
 
-            # Only run aggressive chaos when build + instrumentation actually succeeded/installed
+            # Run chaos whenever the app APK is installed so a single CI run finds ALL defects
             CHAOS_RC=0
-            if [ "$GRADLE_RC" -eq 0 ]; then
+            if adb shell pm path io.github.mobinis.cairn 2>/dev/null | grep -q "package:"; then
               MONKEY_EVENTS="${{ inputs.monkey_events || '2500' }}"
-              bash scripts/quality/run-aggressive-emulator-chaos.sh "$DIAG_DIR" "$MONKEY_EVENTS"
+              bash scripts/quality/run-aggressive-emulator-chaos.sh "$DIAG_DIR" "$MONKEY_EVENTS" "$APP_APK"
               CHAOS_RC=$?
             else
-              echo "SKIP_CHAOS: Gradle exited with $GRADLE_RC (see gradle-emulator.log)" > "$DIAG_DIR/chaos-summary.txt"
+              echo "SKIP_CHAOS: io.github.mobinis.cairn not installed (INSTR_RC=$INSTR_RC)" > "$DIAG_DIR/chaos-summary.txt"
             fi
 
             # Always capture emulator evidence BEFORE runner tears down the emulator
-            bash scripts/quality/collect-android-diagnostics.sh "$DIAG_DIR" "$GRADLE_RC" || true
-            if [ "$GRADLE_RC" -ne 0 ]; then
-              exit "$GRADLE_RC"
+            bash scripts/quality/collect-android-diagnostics.sh "$DIAG_DIR" "$INSTR_RC" || true
+            if [ "$INSTR_RC" -ne 0 ]; then
+              exit "$INSTR_RC"
             fi
             exit "$CHAOS_RC"
 
-      - name: Summarize instrumentation tests and generate deduplicated BUG_LOG.md
+      - name: Summarize instrumentation tests, timings & BUG_LOG.md (Bug Radar v3)
         if: always()
         shell: bash
         run: |
           set -euo pipefail
-          GRADLE_RC=$(cat native/app/build/reports/cairn-emulator/gradle-emulator.rc 2>/dev/null || echo "")
-          if [ -n "$GRADLE_RC" ]; then
-            python3 scripts/quality/generate-bug-report.py \
-              --android-xml-dir native/app/build/outputs/androidTest-results/connected \
-              --gradle-log native/app/build/reports/cairn-emulator/gradle-emulator.log \
-              --gradle-rc "$GRADLE_RC" \
-              --require-tests \
-              --monkey-log native/app/build/reports/cairn-emulator/monkey.txt \
-              --logcat-log native/app/build/reports/cairn-emulator/logcat.txt \
-              --output-dir native/app/build/reports/cairn-emulator
-          else
-            python3 scripts/quality/generate-bug-report.py \
-              --android-xml-dir native/app/build/outputs/androidTest-results/connected \
-              --gradle-log native/app/build/reports/cairn-emulator/gradle-emulator.log \
-              --require-tests \
-              --monkey-log native/app/build/reports/cairn-emulator/monkey.txt \
-              --logcat-log native/app/build/reports/cairn-emulator/logcat.txt \
-              --output-dir native/app/build/reports/cairn-emulator
+          DIAG_DIR="native/app/build/reports/cairn-emulator"
+          XML_DIR="native/app/build/outputs/androidTest-results/connected"
+          mkdir -p "$DIAG_DIR" "$XML_DIR"
+          python3 scripts/quality/generate-bug-report.py \
+            --android-xml-dir "$XML_DIR" \
+            --chaos-failures "$DIAG_DIR/chaos-failures.txt" \
+            --monkey-log "$DIAG_DIR/monkey.txt" \
+            --logcat-log "$DIAG_DIR/logcat.txt" \
+            --timings-json "$DIAG_DIR/test-timings.json" \
+            --require-tests \
+            --output-dir "$DIAG_DIR"
+          if [ -f "$DIAG_DIR/BUG_LOG.md" ]; then
+            cat "$DIAG_DIR/BUG_LOG.md" >> "$GITHUB_STEP_SUMMARY"
           fi
-          if [ -f native/app/build/reports/cairn-emulator/BUG_LOG.md ]; then
-            cat native/app/build/reports/cairn-emulator/BUG_LOG.md >> "$GITHUB_STEP_SUMMARY"
+          if [ -f "$DIAG_DIR/test-timings.md" ]; then
+            cat "$DIAG_DIR/test-timings.md" >> "$GITHUB_STEP_SUMMARY"
           fi
           python3 native/scripts/summarize_android_tests.py \
-            --results-dir native/app/build/outputs/androidTest-results/connected \
+            --results-dir "$XML_DIR" \
             --android-test-src native/app/src/androidTest/java \
-            --output-dir native/app/build/reports/cairn-emulator \
+            --output-dir "$DIAG_DIR" \
             --min-tests 80 \
             --require-all-discovered
-          if [ -f native/app/build/reports/cairn-emulator/instrumentation-summary.md ]; then
-            cat native/app/build/reports/cairn-emulator/instrumentation-summary.md >> "$GITHUB_STEP_SUMMARY"
+          if [ -f "$DIAG_DIR/instrumentation-summary.md" ]; then
+            cat "$DIAG_DIR/instrumentation-summary.md" >> "$GITHUB_STEP_SUMMARY"
           fi
 
-      - name: Auto-log unique Emulator/Monkey/Logcat bugs to GitHub Issues
+      - name: Auto-log unique Emulator/Chaos/Monkey/Logcat bugs to GitHub Issues
         if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
         uses: actions/github-script@v7
         with:
@@ -375,13 +449,12 @@ jobs:
               jobLabel: "Android Emulator & Chaos Lab (API ${{ inputs.api_level || '35' }})",
             });
 
-      - name: Upload instrumentation reports and emulator evidence
+      - name: Upload instrumentation reports, timings, and emulator evidence
         if: always()
         uses: actions/upload-artifact@v6
         with:
           name: cairn-emulator-smoke-api${{ inputs.api_level || '35' }}-${{ github.run_id }}
           path: |
-            native/app/build/reports/androidTests/
             native/app/build/outputs/androidTest-results/
             native/app/build/reports/cairn-emulator/
           if-no-files-found: warn
@@ -389,9 +462,10 @@ jobs:
 
   instrumentation-matrix:
     name: Android Compatibility Matrix (API ${{ matrix.api_level }})
+    needs: build-apks
     if: github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.run_compatibility_matrix == true)
     runs-on: ubuntu-latest
-    timeout-minutes: 65
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
@@ -400,53 +474,17 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v7
 
-      - name: Set up JDK 17
-        uses: actions/setup-java@v6
+      - name: Download prebuilt debug & androidTest APKs
+        uses: actions/download-artifact@v6
         with:
-          distribution: temurin
-          java-version: "17"
+          name: cairn-debug-apks-${{ github.run_id }}
+          path: prebuilt-apks
 
-      - name: Cache Android SDK 36
+      - name: Cache Android emulator system image (API ${{ matrix.api_level }})
         uses: actions/cache@v6
         with:
-          path: ~/.android-sdk
-          key: ${{ runner.os }}-android-sdk-36-36.0.0-cmdline-11076708
-
-      - name: Configure Android SDK 36 (deterministic Google cmdline-tools)
-        shell: bash
-        run: |
-          set -euo pipefail
-          SDK_ROOT="$HOME/.android-sdk"
-          mkdir -p "$SDK_ROOT/cmdline-tools"
-
-          if [ ! -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
-            curl -fsSL --retry 3 -o /tmp/cmdline-tools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
-            rm -rf "$SDK_ROOT/cmdline-tools/latest"
-            unzip -q /tmp/cmdline-tools.zip -d "$SDK_ROOT/cmdline-tools"
-            mv "$SDK_ROOT/cmdline-tools/cmdline-tools" "$SDK_ROOT/cmdline-tools/latest"
-            rm -f /tmp/cmdline-tools.zip
-          fi
-
-          export ANDROID_HOME="$SDK_ROOT"
-          export ANDROID_SDK_ROOT="$SDK_ROOT"
-          export PATH="$SDK_ROOT/cmdline-tools/latest/bin:$SDK_ROOT/platform-tools:$PATH"
-
-          if [ ! -d "$SDK_ROOT/platforms/android-36" ] || [ ! -d "$SDK_ROOT/build-tools/36.0.0" ] || [ ! -d "$SDK_ROOT/platform-tools" ]; then
-            set +o pipefail
-            yes | sdkmanager --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
-            set -o pipefail
-            sdkmanager --sdk_root="$SDK_ROOT" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
-          fi
-
-          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
-          echo "$SDK_ROOT/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
-          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
-
-      - name: Set up Gradle cache
-        uses: gradle/actions/setup-gradle@v6
-        with:
-          cache-cleanup: on-success
+          path: /usr/local/lib/android/sdk/system-images/android-${{ matrix.api_level }}
+          key: ${{ runner.os }}-emu-sysimg-google_apis-x86_64-api-${{ matrix.api_level }}
 
       - name: Enable KVM group permissions
         shell: bash
@@ -455,13 +493,14 @@ jobs:
           sudo udevadm control --reload-rules || true
           sudo udevadm trigger --name-match=kvm || true
 
-      - name: Run instrumentation matrix & capture diagnostics before exit
+      - name: Run zero-Gradle ADB instrumentation matrix & capture diagnostics
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.api_level }}
           target: google_apis
           arch: x86_64
           profile: pixel_6
+          avd-name: cairn-matrix-api-${{ matrix.api_level }}
           disable-animations: true
           emulator-options: >-
             -no-window
@@ -469,62 +508,60 @@ jobs:
             -noaudio
             -no-boot-anim
             -camera-back none
+            -camera-front none
+            -memory 3072
+            -cores 4
+            -no-metrics
           script: |
             set +e
             DIAG_DIR="native/app/build/reports/cairn-emulator-api${{ matrix.api_level }}"
-            mkdir -p "$DIAG_DIR"
+            XML_DIR="native/app/build/outputs/androidTest-results/connected"
+            mkdir -p "$DIAG_DIR" "$XML_DIR"
+
+            APP_APK="$(find prebuilt-apks -name 'app-debug.apk' | head -n1)"
+            TEST_APK="$(find prebuilt-apks -name 'app-debug-androidTest.apk' | head -n1)"
 
             adb shell input keyevent 82 >/dev/null 2>&1 || true
             adb shell svc power stayon true >/dev/null 2>&1 || true
             adb logcat -c >/dev/null 2>&1 || true
 
-            cd native
-            chmod +x ./gradlew
-            (
-              ./gradlew :app:assembleDebug :app:connectedDebugAndroidTest \
-                --no-daemon \
-                --max-workers=1 \
-                --console=plain \
-                --stacktrace 2>&1
-              echo $? > "../$DIAG_DIR/gradle-emulator.rc"
-            ) | tee "../$DIAG_DIR/gradle-emulator.log"
-            cd ..
-            GRADLE_RC=$(cat "$DIAG_DIR/gradle-emulator.rc" 2>/dev/null || echo "1")
+            python3 scripts/quality/run-android-instrumentation-fast.py \
+              --app-apk "$APP_APK" \
+              --test-apk "$TEST_APK" \
+              --xml-out-dir "$XML_DIR" \
+              --report-dir "$DIAG_DIR" \
+              --timeout-seconds 900
+            INSTR_RC=$?
+            echo "$INSTR_RC" > "$DIAG_DIR/instrumentation.rc"
 
-            bash scripts/quality/collect-android-diagnostics.sh "$DIAG_DIR" "$GRADLE_RC" || true
-            exit "$GRADLE_RC"
+            bash scripts/quality/collect-android-diagnostics.sh "$DIAG_DIR" "$INSTR_RC" || true
+            exit "$INSTR_RC"
 
-      - name: Summarize matrix instrumentation run
+      - name: Summarize matrix instrumentation run & timings
         if: always()
         shell: bash
         run: |
           set -euo pipefail
           DIAG_DIR="native/app/build/reports/cairn-emulator-api${{ matrix.api_level }}"
-          GRADLE_RC=$(cat "$DIAG_DIR/gradle-emulator.rc" 2>/dev/null || echo "")
-          if [ -n "$GRADLE_RC" ]; then
-            python3 scripts/quality/generate-bug-report.py \
-              --android-xml-dir native/app/build/outputs/androidTest-results/connected \
-              --gradle-log "$DIAG_DIR/gradle-emulator.log" \
-              --gradle-rc "$GRADLE_RC" \
-              --require-tests \
-              --logcat-log "$DIAG_DIR/logcat.txt" \
-              --output-dir "$DIAG_DIR"
-          else
-            python3 scripts/quality/generate-bug-report.py \
-              --android-xml-dir native/app/build/outputs/androidTest-results/connected \
-              --gradle-log "$DIAG_DIR/gradle-emulator.log" \
-              --require-tests \
-              --logcat-log "$DIAG_DIR/logcat.txt" \
-              --output-dir "$DIAG_DIR"
-          fi
+          XML_DIR="native/app/build/outputs/androidTest-results/connected"
+          mkdir -p "$DIAG_DIR" "$XML_DIR"
+          python3 scripts/quality/generate-bug-report.py \
+            --android-xml-dir "$XML_DIR" \
+            --logcat-log "$DIAG_DIR/logcat.txt" \
+            --timings-json "$DIAG_DIR/test-timings.json" \
+            --require-tests \
+            --output-dir "$DIAG_DIR"
           python3 native/scripts/summarize_android_tests.py \
-            --results-dir native/app/build/outputs/androidTest-results/connected \
+            --results-dir "$XML_DIR" \
             --android-test-src native/app/src/androidTest/java \
             --output-dir "$DIAG_DIR" \
             --min-tests 80 \
             --require-all-discovered
           if [ -f "$DIAG_DIR/BUG_LOG.md" ]; then
             cat "$DIAG_DIR/BUG_LOG.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ -f "$DIAG_DIR/test-timings.md" ]; then
+            cat "$DIAG_DIR/test-timings.md" >> "$GITHUB_STEP_SUMMARY"
           fi
           if [ -f "$DIAG_DIR/instrumentation-summary.md" ]; then
             cat "$DIAG_DIR/instrumentation-summary.md" >> "$GITHUB_STEP_SUMMARY"
@@ -550,7 +587,6 @@ jobs:
         with:
           name: cairn-emulator-matrix-api${{ matrix.api_level }}-${{ github.run_id }}
           path: |
-            native/app/build/reports/androidTests/
             native/app/build/outputs/androidTest-results/
             native/app/build/reports/cairn-emulator-api${{ matrix.api_level }}/
           if-no-files-found: warn
