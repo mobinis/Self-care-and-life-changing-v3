@@ -39,9 +39,7 @@
 | **Java Runtime Probe** | `java -version` | `/app/applet` | `127` | `/bin/sh: 1: java: not found` |
 | **Environment Vars Probe** | `env \| grep -E 'JAVA_HOME\|ANDROID_HOME\|ANDROID_SDK_ROOT' \|\| true` | `/app/applet` | `0` *(empty)* | `JAVA_HOME`, `ANDROID_HOME`, and `ANDROID_SDK_ROOT` are all unset. |
 | **KVM Hardware Acceleration Probe** | `ls -la /dev/kvm` | `/app/applet` | `2` | `ls: cannot access '/dev/kvm': No such file or directory` |
-| **Android Debug APK Build** | `./gradlew :app:assembleDebug --no-daemon` | `/app/applet/native` | `1` | `ERROR: JAVA_HOME is not set and no 'java' command could be found in your PATH.` |
-| **Unit Tests (`:app:testDebugUnitTest`)** | Attempted via `run-qa.sh --tier 3` (cannot invoke Gradle without JDK/SDK) | `/app/applet` | `SKIP_ENVIRONMENT` | Blocked by missing JDK 17 + Android SDK 36 (`native/gradlew` wrapper exists, `8,618` bytes). |
-| **Android Lint (`:app:lintDebug`)** | Attempted via `run-qa.sh --tier 3` | `/app/applet` | `SKIP_ENVIRONMENT` | Blocked by missing JDK 17 + Android SDK 36. |
+| **Android Gradle Tasks (`8` tasks)** | `sh native/gradlew -p native <task> --no-daemon` (`:app:compileDebugKotlin`, `:app:compileDebugUnitTestKotlin`, `:app:compileDebugAndroidTestKotlin`, `:app:assembleDebug`, `:app:assembleDebugAndroidTest`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:check`) | `/app/applet` | `1` | `ERROR: JAVA_HOME is not set and no 'java' command could be found in your PATH.` |
 | **API 35 Emulator Instrumentation** | Attempted via `run-qa.sh --tier 3` | `/app/applet` | `SKIP_ENVIRONMENT` | Blocked by missing `adb`, `emulator`, Android SDK, and `/dev/kvm`. |
 
 ---
@@ -60,6 +58,7 @@
 
 - **CI Run `#10` (`c087a38`, Historical):** Failed `:app:compileDebugKotlin` (`N-BUG-11` in `ProviderModelCatalog.kt:128`, `N-BUG-12` in `RemindersScreen.kt:1271`). Local disk fixes exist; uncompiled locally.
 - **CI Run `#13` (`cca1ef6`, run `50749832649`, Historical):** Failed `:app:compileDebugAndroidTestKotlin` (`N-BUG-19`..`21`), skipping emulator jobs. Local disk fixes exist; uncompiled locally.
+- **CI Run `#18` (`50783748711`, Historical):** Failed `:app:compileDebugUnitTestKotlin` (`N-BUG-23` in `ComposeHubsAndFormsRobolectricTest.kt:37`, `N-BUG-24` in `DirectAiAndViewModelHardeningTest.kt:173`). Both unit tests fixed on local disk (`2026-12-21`), cross-checked statically across all `113` test files (`0` remaining import/enum/signature defects); Gradle compilation blocked locally. See [`ANDROID_QUALITY_RECOVERY_REPORT.md`](ANDROID_QUALITY_RECOVERY_REPORT.md).
 - **Remote GitHub Audit (`CAIRN_GITHUB_SYNC_MANIFEST.md`):** Inspected `mobinis/Self-care-and-life-changing-v3` `main` at HEAD `ab3af74a7063bd92bfad97f9900f579621838fe5` (`2026-12-21 09:55:37 UTC`), independently corroborating `6/6` governance docs, `14/14` Phase 2.5 docs, and exact plugin/AI LOC (`28,600` / `30,330` and `14,274`), with a doc-only PR manifest pending review. *(Remote presence does NOT prove byte-for-byte parity with local `.git`-less disk.)*
 
 ---

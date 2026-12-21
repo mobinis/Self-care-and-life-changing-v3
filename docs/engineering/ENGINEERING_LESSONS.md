@@ -307,3 +307,22 @@ When a new meaningful defect is discovered and fixed, append an entry containing
 - **Reusable Prevention Rule:** Never couple app APK builds with instrumentation test APK builds; never treat `pidof` alone or `--ignore-security-exceptions` as proof of healthy runtime UX; always shell-quote hostile inputs sent through `adb shell`; log every failed diagnostic command explicitly instead of swallowing errors with `|| true`; and always verify workflow lanes with a final `if: always()` aggregator gate.
 - **Related Incidents:** `B-014`, `B-015`, `B-016`, `EL-004`, `EL-010`, `EL-011`.
 
+---
+
+### EL-013 — Unit-Test API Drift Caught by CI Run `#18` (`50783748711`): Stray Member-Method Import & Nonexistent Enum Constant
+- **Bug Identifiers & Date:** `N-BUG-23`, `N-BUG-24` (2026-12-21)
+- **Root Cause & Technical Explanation:**
+  1. **`N-BUG-23` (`ComposeHubsAndFormsRobolectricTest.kt:37`):** Imported `com.selfcarehero.nativeapp.ui.selectGrowthHub`. `selectGrowthHub(hub: GrowthHub)` is declared as a member function inside `class SanctuaryViewModel` (`SanctuaryViewModel.kt:882`), not a top-level or extension function in package `com.selfcarehero.nativeapp.ui`.
+  2. **`N-BUG-24` (`DirectAiAndViewModelHardeningTest.kt:173`):** Passed `LifeRealm.FINANCE_ADMIN` to `vm.saveLifeAtlasItem(...)`. `enum class LifeRealm` (`LifeAtlasModels.kt:10-28`) defines 12 realms including `MONEY_ASSETS` and `DOCS_ADMIN`, with `LifeAtlasCatalog.kt:31-32` using `LifeRealm.MONEY_ASSETS` for finance/assets—`FINANCE_ADMIN` never existed.
+- **Why Previous Safeguards Failed to Catch It:** Local container lacks JDK 17 (`JAVA_HOME` unset), and `check_kotlin_syntax.py` / `check_static_quality.py` only parse single-file syntax/policies without resolving cross-file package-level vs member declarations or enum member sets.
+- **Incorrect Assumption or Implementation Pattern:** Treating `SanctuaryViewModel` member methods like extension functions (`SanctuaryViewModelFieldbook.kt` extensions require package imports; `SanctuaryViewModel` members do not), and writing enum constants from memory without checking the enum declaration.
+- **Impact, Consequences & Scope:** Aborted `:app:compileDebugUnitTestKotlin`, blocking execution of all `1,034` JVM unit tests (`100` files) in CI Run `#18` (`50783748711`). Full cross-file scan across all `100` unit + `13` `androidTest` `.kt` files confirmed `0` other invalid package imports or enum constants.
+- **Actual Correction & Regression Test Added:**
+  - Removed line `37` in `ComposeHubsAndFormsRobolectricTest.kt` (preserving `vm.selectGrowthHub(GrowthHub.LIBRARY)` at line `197` and all `4` Robolectric Compose tests).
+  - Updated `LifeRealm.FINANCE_ADMIN` -> `LifeRealm.MONEY_ASSETS` in `DirectAiAndViewModelHardeningTest.kt:173` (preserving all rapid-ID uniqueness assertions).
+  - Documented full investigation in [`ANDROID_TEST_FAILURE_REGISTER.md`](../quality/ANDROID_TEST_FAILURE_REGISTER.md).
+- **Verification Status:** **`PARTIALLY VERIFIED`** (`check_kotlin_syntax.py`, `check_static_quality.py`, `validate-test-inventory.py` `1,034` unit / `84` `androidTest` / `64` TS, cross-file import & 103-enum checks, `run-qa.sh --tier 1` & `--tier 3`, Web `lint`/`test`/`build` all PASS; all `8` Gradle tasks remain **`BLOCKED`** locally with `exit=1` due to missing JDK 17 / Android SDK 36).
+- **Affected Components & Related Risks:** `ComposeHubsAndFormsRobolectricTest.kt`, `DirectAiAndViewModelHardeningTest.kt`.
+- **Reusable Prevention Rule:** When writing Kotlin tests in a JDK-less sandbox, verify every package-level `com.selfcarehero.nativeapp.*` import resolves to a genuine top-level or extension declaration (not a class member) and cross-check every `Enum.CONSTANT` and named argument against the live `main/` declaration before handoff. Never mark test fixes `VERIFIED` until real `:app:testDebugUnitTest` executes in CI.
+- **Related Incidents:** `B-009`, `B-014`, `N-BUG-11`, `N-BUG-12`, `N-BUG-19`..`N-BUG-21`, `EL-010`, `EL-012`.
+

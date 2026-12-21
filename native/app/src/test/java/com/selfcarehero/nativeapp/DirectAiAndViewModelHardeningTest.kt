@@ -170,7 +170,7 @@ class DirectAiAndViewModelHardeningTest {
         repeat(4) { idx ->
             vm.saveLifeAtlasItem(
                 title = "Rapid Tracker $idx",
-                realm = LifeRealm.FINANCE_ADMIN,
+                realm = LifeRealm.MONEY_ASSETS,
                 trackerType = LifeTrackerType.COUNTER,
                 cadence = LifeCadence.WEEKLY
             )

@@ -34,7 +34,6 @@ import com.selfcarehero.nativeapp.ui.screens.BecomingStudioSection
 import com.selfcarehero.nativeapp.ui.screens.FieldbookWorkspaceOverlay
 import com.selfcarehero.nativeapp.ui.screens.GrowthScreen
 import com.selfcarehero.nativeapp.ui.screens.LifeAtlasContent
-import com.selfcarehero.nativeapp.ui.selectGrowthHub
 import com.selfcarehero.nativeapp.ui.theme.SelfCareHeroNativeTheme
 import org.junit.After
 import org.junit.Assert.assertEquals

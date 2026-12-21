@@ -9,19 +9,19 @@
 **Governance Cross-References:**  
 [`CAIRN_MASTER_CONTEXT.md`](../governance/CAIRN_MASTER_CONTEXT.md) · [`CURRENT_PROJECT_STATE.md`](../governance/CURRENT_PROJECT_STATE.md) · [`DECISION_REGISTER.md`](../governance/DECISION_REGISTER.md) · [`PRODUCT_ROADMAP.md`](../governance/PRODUCT_ROADMAP.md) · [`ENGINEERING_LESSONS.md`](../governance/ENGINEERING_LESSONS.md) · [`VERIFICATION_LEDGER.md`](../governance/VERIFICATION_LEDGER.md)
 
-**Companion Stage 0 Deliverables:**  
-[`STAGE_0_VERIFICATION_EVIDENCE.md`](STAGE_0_VERIFICATION_EVIDENCE.md) · [`STAGE_0_BLOCKERS_AND_REMEDIATION.md`](STAGE_0_BLOCKERS_AND_REMEDIATION.md) · [`STAGE_0_INDEPENDENT_AUDIT.md`](STAGE_0_INDEPENDENT_AUDIT.md)
+**Companion Stage 0 & Recovery Deliverables:**  
+[`STAGE_0_VERIFICATION_EVIDENCE.md`](STAGE_0_VERIFICATION_EVIDENCE.md) · [`STAGE_0_BLOCKERS_AND_REMEDIATION.md`](STAGE_0_BLOCKERS_AND_REMEDIATION.md) · [`STAGE_0_INDEPENDENT_AUDIT.md`](STAGE_0_INDEPENDENT_AUDIT.md) · [`ANDROID_QUALITY_RECOVERY_REPORT.md`](ANDROID_QUALITY_RECOVERY_REPORT.md)
 
 ---
 
 ## 1. Executive Summary & Authorization Boundary
 
-Stage 0 execution completed all permitted local readiness inspections, static quality checks, Web companion builds/tests, technical-inventory counts, gate assessments, and remediation specifications without modifying any production code, tests, CI workflows, manifests, Room schemas, or signing configuration.
+Stage 0 execution completed all permitted local readiness inspections, static quality checks, Web companion builds/tests, technical-inventory counts, gate assessments, and remediation specifications without modifying any production code, CI workflows, manifests, Room schemas, or signing configuration (subsequent Android Quality Recovery patched two unit-test compile errors `N-BUG-23`/`N-BUG-24` from CI Run `#18` in `native/app/src/test/`).
 
 - **Stage 0 (`Readiness and Verification`)**: **`AUTHORIZED`** and executed cleanly across every check possible in the local environment.
 - **Phase 3 (`Stages 1–5` Implementation, Architecture Refactoring, Migrations, Deletions, or Feature Work)**: **`NOT AUTHORIZED`**. Separate explicit owner authorization is required before entering Stage 1 (or any subsequent stage).
 - **Why the verdict is `STAGE 0 VERIFIED WITH BLOCKERS` (and NOT `STAGE 0 VERIFIED`):**
-  1. Local container lacks JDK 17 (`java`/`javac`), Android SDK 36 (`ANDROID_HOME`), `adb`, `emulator`, and `/dev/kvm`, so `:app:assembleDebug`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:compileDebugAndroidTestKotlin`, and API 35 emulator instrumentation are **`BLOCKED`** locally and remain unexecuted after Run `#13` (`P3-GATE-02`).
+  1. Local container lacks JDK 17 (`java`/`javac`), Android SDK 36 (`ANDROID_HOME`), `adb`, `emulator`, and `/dev/kvm`, so `:app:assembleDebug`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:compileDebugAndroidTestKotlin`, and API 35 emulator instrumentation are **`BLOCKED`** locally and remain unexecuted after Run `#13` / Run `#18` (`P3-GATE-02`).
   2. `.git` is absent from the workspace (`GIT_ABSENT`), preventing local `git status`/`git diff`/`git log` comparison against remote `mobinis/Self-care-and-life-changing-v3` (`main` HEAD `ab3af74a7063bd92bfad97f9900f579621838fe5`).
   3. Canonical release keystore continuity (`P3-GATE-03` / `TD-02`) is **not enforced** in `native/app/build.gradle.kts:63-111` (unsigned release APK possible when `RELEASE_KEYSTORE_PATH` is absent) and GitHub release secrets/cert fingerprint cannot be verified locally.
   4. No real-user Room v5 database or `.scb` backup fixture exists in the repository (`P3-GATE-04` / `TD-01`).
@@ -38,7 +38,7 @@ Stage 0 execution completed all permitted local readiness inspections, static qu
 | **Governance & Phase 2.5 Docs** | `6/6` `docs/governance/*.md` + `14/14` `docs/product/phase_2_5/*.md` present, cross-linked (`0` broken links), and explicitly barring Phase 3 implementation. | Local script + file audit |
 | **Protected Source Baseline** | `native/app/build.gradle.kts`, `AndroidManifest.xml`, `AppDatabase.kt`, `Entities.kt`, `.github/workflows/cairn-qa-emulator.yml`, `.github/workflows/native.yml` match baseline SHA-256 checksums verbatim (`6/6` unchanged). | Local `sha256sum` check |
 | **Static QA & Web Companion** | `bash scripts/quality/run-qa.sh --tier 3` (`Tier 1`+Web `build` pass; Android lanes `SKIP_ENVIRONMENT`), `npm run lint` (`exit=0`), `npm run build` (`exit=0`), `npm test` (`64/64 PASS`, `exit=0`). | Direct local CLI execution (`2026-12-21`) |
-| **Android Gradle / Emulator** | `./gradlew :app:assembleDebug --no-daemon` failed (`exit=1`: `JAVA_HOME is not set and no 'java' command could be found`). CI Run `#10` (`c087a38`) failed `:app:compileDebugKotlin`; CI Run `#13` (`cca1ef6`, run `50749832649`) failed `:app:compileDebugAndroidTestKotlin`. Local fixes (`N-BUG-19`..`21`) exist on disk, **uncompiled**. | Direct CLI failure + historical CI record |
+| **Android Gradle / Emulator** | All `8` Gradle commands (`:app:compileDebugKotlin`, `:app:compileDebugUnitTestKotlin`, `:app:compileDebugAndroidTestKotlin`, `:app:assembleDebug`, `:app:assembleDebugAndroidTest`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:check`) failed (`exit=1`: `JAVA_HOME is not set`). CI Run `#10` (`c087a38`) failed `:app:compileDebugKotlin`; CI Run `#13` (`cca1ef6`) failed `:app:compileDebugAndroidTestKotlin`; CI Run `#18` (`50783748711`) failed `:app:compileDebugUnitTestKotlin`. Local fixes (`N-BUG-19`..`21`, `N-BUG-23`, `N-BUG-24`) exist on disk, **uncompiled locally**. | Direct CLI failure + historical CI record |
 
 ---
 
