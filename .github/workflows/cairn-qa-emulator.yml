@@ -25,18 +25,11 @@ on:
   push:
     branches:
       - main
-    paths:
-      - "native/**"
-      - "scripts/quality/**"
-      - ".github/workflows/cairn-qa-emulator.yml"
+      - master
   pull_request:
     branches:
       - main
-    paths:
-      - "native/**"
-      - "scripts/quality/**"
-      - "docs/quality/cairn_qa_test_catalogue.json"
-      - ".github/workflows/cairn-qa-emulator.yml"
+      - master
   schedule:
     # Daily at 04:20 UTC on main (includes compatibility matrix)
     - cron: "20 4 * * *"
@@ -396,7 +389,7 @@ jobs:
 
   instrumentation-matrix:
     name: Android Compatibility Matrix (API ${{ matrix.api_level }})
-    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.run_compatibility_matrix == true)
+    if: github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.run_compatibility_matrix == true)
     runs-on: ubuntu-latest
     timeout-minutes: 65
     strategy:

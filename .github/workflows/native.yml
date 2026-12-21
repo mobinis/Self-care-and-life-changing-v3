@@ -18,23 +18,7 @@ on:
         required: false
         default: false
         type: boolean
-  push:
-    branches:
-      - main
-      - master
-    tags:
-      - "v*"
-    paths:
-      - "native/**"
-      - "docs/quality/cairn_qa_test_catalogue.json"
-      - ".github/**"
-  pull_request:
-    paths:
-      - "native/**"
-      - "docs/quality/cairn_qa_test_catalogue.json"
-      - ".github/**"
-  schedule:
-    - cron: "0 3 * * *"
+  # Manual-only by request: push, pull_request, and schedule triggers disabled until re-enabled.
 
 permissions:
   contents: read
@@ -490,7 +474,7 @@ jobs:
 
   publish-release:
     needs: build-native-apk
-    if: ${{ ((github.event_name == 'workflow_dispatch' && inputs.publish_release == true) || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))) && inputs.skip_tests != true && needs.build-native-apk.outputs.tests_verified == 'true' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_release == true && inputs.skip_tests != true && needs.build-native-apk.outputs.tests_verified == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

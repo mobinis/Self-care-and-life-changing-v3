@@ -240,3 +240,29 @@ When a new meaningful defect is discovered and fixed, append an entry containing
   - Whenever fixing a codebase-wide anti-pattern (like raw timestamp IDs), run a repo-wide grep AND add a permanent static policy rule in `check_static_quality.py` so regressions fail deterministically.
 - **Related Incidents:** `N-BUG-08`, `EL-008`.
 
+---
+
+### EL-010 — Two Kotlin Compile Errors Caught by CI Run #10 (`c087a38`): Non-Exhaustive `String?` `when` & Out-of-Scope `viewModel`
+- **Bug Identifiers & Date:** `N-BUG-11`, `N-BUG-12` (2026-12-21)
+- **Root Cause & Technical Explanation:**
+  1. **`N-BUG-11` (`ProviderModelCatalog.kt:128:55`):** In `modelsFor(...)`, `when (resolveOpenAiPresetId(baseUrl))` returned a value over `String?` and ended with `"openai", "openrouter", null -> fromCatalog("openai")` instead of `else -> fromCatalog("openai")`. Kotlin requires an `else` branch for `when` expressions over open types like `String?`.
+  2. **`N-BUG-12` (`RemindersScreen.kt:1271:42`):** When `B-008` wrapped `audioLauncher.launch(...)` inside `private fun MultiDayAlarmDialog(...)`, it added `.onFailure { viewModel.showToast(...) }` without checking that `MultiDayAlarmDialog` receives callbacks (`isMediaReadable`, `onPreviewSound`, `onStopPreview`, `onDismiss`, `onPickRingtone`, `onSave`) rather than a `viewModel` parameter.
+  3. **Cascading CI Impact:** Because `:app:compileDebugKotlin` failed, all 4 jobs in `Cairn Android Emulator QA Lab #10` (`Static QA, Web & JVM Verification`, `API 35`, `API 34`, `API 26`) aborted with `BUILD_OR_INFRA_FAILED` / `ZERO_TESTS_EXECUTED`.
+- **Why Previous Safeguards Failed to Catch It:**
+  - Static Python syntax/policy checkers (`check_kotlin_syntax.py`, `check_static_quality.py`) cannot perform Kotlin semantic typechecking, exhaustiveness checks, or lexical scope resolution. Only `kotlinc` / Gradle under JDK 17 catches these classes of errors.
+- **Incorrect Assumption or Implementation Pattern:**
+  - Treating `B-008` toast-wrapping as mechanical copy-paste without checking each enclosing composable's parameter list.
+  - Listing known string values + `null` in a value-returning `when (String?)` instead of `else ->`.
+- **Actual Correction & Safeguard:**
+  - Replaced `"openai", "openrouter", null -> fromCatalog("openai")` with `else -> fromCatalog("openai")` in `ProviderModelCatalog.kt`.
+  - Added `onToast: (String) -> Unit = {}` to `MultiDayAlarmDialog`, passed `onToast = { message -> viewModel.showToast(message) }` at its single call site (`RemindersScreen.kt:853`), and replaced line 1271 with `onToast(...)`.
+  - Verified repo-wide that `0` other top-level composables/functions in `ui/` reference an undeclared `viewModel.` and all other string-value `when` blocks in `domain/` include `else ->`.
+- **Verification Status:** **PARTIALLY VERIFIED** locally (`check_kotlin_syntax.py`, `check_static_quality.py`, `run-qa.sh --tier 1` PASS; full verification requires pushing these fixes to GitHub and re-running `Cairn Android Emulator QA Lab`).
+- **Affected Components & Related Risks:** `ProviderModelCatalog.kt`, `RemindersScreen.kt`.
+- **Reusable Prevention Rule:**
+  - Always use `else ->` for value-returning `when` expressions on non-sealed/non-enum types (`String`, `String?`, `Int`).
+  - When adding error feedback inside a composable without JDK 17 compilation available locally, always inspect that function's own parameter list and pass a callback (`onToast`) rather than assuming a parent screen's `viewModel` is in scope.
+  - Treat `B-001`..`B-017` and any JDK-blocked fix as `PARTIALLY VERIFIED` until GitHub Actions `:app:compileDebugKotlin` and test jobs actually pass.
+- **Related Incidents:** `B-001`, `B-008`, `EL-001`, `EL-003`.
+
+

@@ -873,7 +873,8 @@ fun RemindersScreen(
                 viewModel.stopAlarmSoundPreview()
                 viewModel.upsertMultiDayAlarm(alarm)
                 showCreateAlarm = false
-            }
+            },
+            onToast = { message -> viewModel.showToast(message) }
         )
     }
 
@@ -1110,7 +1111,8 @@ private fun MultiDayAlarmDialog(
     onStopPreview: () -> Unit,
     onDismiss: () -> Unit,
     onPickRingtone: (android.net.Uri, (String) -> Unit) -> Unit,
-    onSave: (MultiDayAlarm) -> Unit
+    onSave: (MultiDayAlarm) -> Unit,
+    onToast: (String) -> Unit = {}
 ) {
     val style = LocalSanctuaryStyle.current
     var label by rememberSaveable(initial?.id) { mutableStateOf(initial?.label ?: "") }
@@ -1268,7 +1270,7 @@ private fun MultiDayAlarmDialog(
                 CairnSecondaryButton(
                     onClick = {
                         runCatching { audioLauncher.launch(arrayOf("audio/*")) }
-                            .onFailure { viewModel.showToast("No audio file picker available on this device.") }
+                            .onFailure { onToast("No audio file picker available on this device.") }
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {

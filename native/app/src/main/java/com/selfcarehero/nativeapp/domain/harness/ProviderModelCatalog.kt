@@ -132,8 +132,8 @@ object ProviderModelCatalog {
                 "together" -> fromCatalog("together_ai")
                 "fireworks" -> FIREWORKS_MODELS
                 "xai" -> fromCatalog("xai_grok")
-                // OpenRouter must use DirectAiProviderKind.OPENROUTER; fall back to OpenAI list here.
-                "openai", "openrouter", null -> fromCatalog("openai")
+                // OpenRouter must use DirectAiProviderKind.OPENROUTER; fall back to OpenAI list for openai/openrouter/null/custom hosts.
+                else -> fromCatalog("openai")
             }
 
             DirectAiProviderKind.OPENCODE_SERVER -> OPENCODE_MODELS
