@@ -6,7 +6,7 @@ set -uo pipefail
 # Usage: bash scripts/quality/run-aggressive-emulator-chaos.sh <output_dir> [monkey_events]
 
 OUT_DIR="${1:-native/app/build/reports/cairn-emulator}"
-MONKEY_EVENTS="${2:-1500}"
+MONKEY_EVENTS="${2:-2500}"
 PKG="io.github.mobinis.cairn"
 mkdir -p "$OUT_DIR"
 
@@ -33,27 +33,45 @@ adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb shell am start -W -n "$PKG/com.selfcarehero.nativeapp.MainActivity" > "$OUT_DIR/launch-timing.txt" 2>&1 || CHAOS_RC=1
 sleep 2
 
-# 2. Malformed & valid deep-link fuzzing against MainActivity
-echo "--- Deep-link fuzzing ---" | tee -a "$OUT_DIR/chaos-summary.txt"
-for ROUTE in "" "ai_hub" "settings" "nonexistent_route_xyz" "../../etc/passwd" "javascript:alert(1)" "<script>" "today" "time_blocking" "growth" "reflect"; do
+# 2. All 12 real routes + malformed/adversarial deep-link fuzzing
+echo "--- All 12 routes + adversarial deep-link fuzzing ---" | tee -a "$OUT_DIR/chaos-summary.txt"
+for ROUTE in \
+  "today" "timeblocking" "growth" "insights" "reflect" "urge" \
+  "settings" "reminders" "ai_hub" "plugins" "plugin_editor" "plugin_detail" \
+  "" "nonexistent_route_xyz" "../../etc/passwd" "javascript:alert(1)" "<script>" \
+  "plugin://nonexistent" "plugin://nonexistent/screen" "plugin://"; do
   adb shell am start -W -n "$PKG/com.selfcarehero.nativeapp.MainActivity" --es extra_open_route "$ROUTE" >/dev/null 2>&1 || true
   sleep 1
 done
 
-# 3. Orientation & font_scale accessibility stress
-echo "--- Orientation & font_scale stress ---" | tee -a "$OUT_DIR/chaos-summary.txt"
+# 3. All 14 GrowthHub deep links
+echo "--- All 14 GrowthHub deep links ---" | tee -a "$OUT_DIR/chaos-summary.txt"
+for HUB in \
+  "domains" "systems" "things_learned" "roadmap" "mindmap" "body" "studio" \
+  "lab" "recall" "library" "exploration" "compounding" "virtues" "life_atlas"; do
+  adb shell am start -W -n "$PKG/com.selfcarehero.nativeapp.MainActivity" --es extra_open_route "growth" --es extra_open_hub "$HUB" >/dev/null 2>&1 || true
+  sleep 1
+done
+
+# 4. Orientation, font_scale (0.85, 1.3, 1.5), and background/foreground stress
+echo "--- Orientation, font_scale, and pause/resume stress ---" | tee -a "$OUT_DIR/chaos-summary.txt"
 adb shell settings put system accelerometer_rotation 0 >/dev/null 2>&1 || true
+for SCALE in "0.85" "1.3" "1.5"; do
+  adb shell settings put system font_scale "$SCALE" >/dev/null 2>&1 || true
+  adb shell am start -W -n "$PKG/com.selfcarehero.nativeapp.MainActivity" >/dev/null 2>&1 || true
+  sleep 1
+done
 adb shell settings put system user_rotation 1 >/dev/null 2>&1 || true
 sleep 1
-adb shell settings put system font_scale 1.5 >/dev/null 2>&1 || true
+adb shell input keyevent 3 >/dev/null 2>&1 || true
 sleep 1
 adb shell am start -W -n "$PKG/com.selfcarehero.nativeapp.MainActivity" >/dev/null 2>&1 || true
-sleep 2
+sleep 1
 adb shell settings put system user_rotation 0 >/dev/null 2>&1 || true
 adb shell settings put system font_scale 1.0 >/dev/null 2>&1 || true
 sleep 1
 
-# 4. Aggressive scoped Android Monkey fuzzing (touch, motion, nav, back, major nav)
+# 5. Aggressive scoped Android Monkey fuzzing (touch, motion, nav, back, major nav)
 echo "--- Running Android Monkey ($MONKEY_EVENTS events, seed 20261220) ---" | tee -a "$OUT_DIR/chaos-summary.txt"
 adb shell monkey \
   -p "$PKG" \

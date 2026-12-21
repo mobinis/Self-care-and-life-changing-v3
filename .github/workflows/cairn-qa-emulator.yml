@@ -20,7 +20,7 @@ on:
       monkey_events:
         description: "Number of aggressive Android Monkey chaos events to inject"
         required: false
-        default: "1500"
+        default: "2500"
         type: string
   push:
     branches:
@@ -214,7 +214,7 @@ jobs:
   instrumentation-smoke:
     name: Android Emulator Smoke (API ${{ inputs.api_level || '35' }})
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -317,7 +317,7 @@ jobs:
             # Only run aggressive chaos when build + instrumentation actually succeeded/installed
             CHAOS_RC=0
             if [ "$GRADLE_RC" -eq 0 ]; then
-              MONKEY_EVENTS="${{ inputs.monkey_events || '1500' }}"
+              MONKEY_EVENTS="${{ inputs.monkey_events || '2500' }}"
               bash scripts/quality/run-aggressive-emulator-chaos.sh "$DIAG_DIR" "$MONKEY_EVENTS"
               CHAOS_RC=$?
             else
@@ -362,7 +362,7 @@ jobs:
             --results-dir native/app/build/outputs/androidTest-results/connected \
             --android-test-src native/app/src/androidTest/java \
             --output-dir native/app/build/reports/cairn-emulator \
-            --min-tests 26 \
+            --min-tests 80 \
             --require-all-discovered
           if [ -f native/app/build/reports/cairn-emulator/instrumentation-summary.md ]; then
             cat native/app/build/reports/cairn-emulator/instrumentation-summary.md >> "$GITHUB_STEP_SUMMARY"
@@ -398,7 +398,7 @@ jobs:
     name: Android Compatibility Matrix (API ${{ matrix.api_level }})
     if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.run_compatibility_matrix == true)
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 65
     strategy:
       fail-fast: false
       matrix:
@@ -528,7 +528,7 @@ jobs:
             --results-dir native/app/build/outputs/androidTest-results/connected \
             --android-test-src native/app/src/androidTest/java \
             --output-dir "$DIAG_DIR" \
-            --min-tests 26 \
+            --min-tests 80 \
             --require-all-discovered
           if [ -f "$DIAG_DIR/BUG_LOG.md" ]; then
             cat "$DIAG_DIR/BUG_LOG.md" >> "$GITHUB_STEP_SUMMARY"
