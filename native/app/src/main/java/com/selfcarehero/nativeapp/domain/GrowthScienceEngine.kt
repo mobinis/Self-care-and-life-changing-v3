@@ -98,10 +98,11 @@ object GrowthScienceEngine {
         metric: CompoundingMetric,
         todayStr: String = DateTimeUtils.todayStr()
     ): CompoundingAnalytics {
-        val target = max(1.0, metric.targetValue)
-        val current = max(0.0, metric.currentValue)
-        val baseline = max(0.0, metric.baselineValue)
-        val progressPct = ((current / target) * 100.0).roundToInt().coerceIn(0, 100)
+        val target = if (metric.targetValue.isFinite()) max(1.0, metric.targetValue) else 1.0
+        val current = if (metric.currentValue.isFinite()) max(0.0, metric.currentValue) else 0.0
+        val baseline = if (metric.baselineValue.isFinite()) max(0.0, metric.baselineValue) else 0.0
+        val rawPct = (current / target) * 100.0
+        val progressPct = if (rawPct.isFinite()) rawPct.roundToInt().coerceIn(0, 100) else 0
 
         val history = metric.cumulativeHistory
         val activeDaysLogged = history.mapNotNull { it.date.takeIf { d -> d.isNotBlank() } }.toSet().size
@@ -337,16 +338,17 @@ object GrowthScienceEngine {
 
         items.forEach { item ->
             if (SpacedRepetitionEngine.isLearnedItemDue(item, todayStr)) dueNow++
-            val ef = item.easeFactor
+            val ef = if (item.easeFactor.isFinite() && item.easeFactor > 0.0) item.easeFactor.coerceIn(1.3, 5.0) else 2.5
             efSum += ef
             val reps = max(0, item.repetitions)
-            val interval = max(1, item.intervalDays)
+            val interval = item.intervalDays.coerceIn(1, 3650)
             val stability = max(1.5, interval * (ef / 2.2))
             val overdue = if (item.nextReviewDate.isNotBlank() && item.nextReviewDate < todayStr) {
                 max(0, DateTimeUtils.daysBetween(item.nextReviewDate, todayStr))
             } else 0
             val baseStrength = if (reps == 0) 0.45 else min(0.98, 0.62 + reps * 0.08)
-            val retr = (baseStrength * exp(-overdue / stability)).coerceIn(0.1, 1.0)
+            val retrRaw = baseStrength * exp(-overdue / stability)
+            val retr = if (retrRaw.isFinite()) retrRaw.coerceIn(0.1, 1.0) else 0.1
             retSum += retr
             when (item.masteryLevel) {
                 "mastered" -> durable++
@@ -356,9 +358,9 @@ object GrowthScienceEngine {
         }
 
         val total = items.size
-        val meanEf = ((efSum / total) * 100.0).roundToInt() / 100.0
-        val retIdx = ((retSum / total) * 100.0).roundToInt()
-        val retainedPct = (((retained + durable).toDouble() / total) * 100.0).roundToInt()
+        val meanEf = ((efSum / total).let { if (it.isFinite()) it else 2.5 } * 100.0).roundToInt() / 100.0
+        val retIdx = ((retSum / total).let { if (it.isFinite()) it else 0.0 } * 100.0).roundToInt().coerceIn(0, 100)
+        val retainedPct = (((retained + durable).toDouble() / total) * 100.0).roundToInt().coerceIn(0, 100)
 
         return MemoryRetentionScienceSummary(
             totalItems = total,

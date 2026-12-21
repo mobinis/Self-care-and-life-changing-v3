@@ -513,31 +513,32 @@ object AnalyticsAndReviewEngine {
         days: Int = 30,
         clock: Clock = Clock.systemDefaultZone()
     ): MultiAxisRadarData {
-        val startDate = DateTimeUtils.daysAgoStr(days, clock)
+        val safeDays = days.coerceAtLeast(1)
+        val startDate = DateTimeUtils.daysAgoStr(safeDays, clock)
         val nodeById = state.nodes.associateBy { it.id }
 
         val learnEvents = state.ev.count { it.d >= startDate && (nodeById[it.n]?.p == "learn" || nodeById[it.n]?.id == "learn") }
         val readingSessions = state.readingSessions.count { it.date >= startDate }
         val courseSessions = state.courseSessions.orEmpty().filter { it.date >= startDate }
         val courseStudyMinutes = courseSessions.sumOf { it.durationMinutes }
-        val learnScore = ((learnEvents * 10 + readingSessions * 15 + courseSessions.size * 15) * (30.0 / days)).roundToInt().coerceIn(0, 100)
+        val learnScore = ((learnEvents * 10 + readingSessions * 15 + courseSessions.size * 15) * (30.0 / safeDays)).roundToInt().coerceIn(0, 100)
 
         val buildEvents = state.ev.count { it.d >= startDate && (nodeById[it.n]?.p == "build" || nodeById[it.n]?.id == "build") }
         val completedTasks = state.connectedTasks.orEmpty().count { it.status == "done" }
-        val buildScore = ((buildEvents * 8 + completedTasks * 6) * (30.0 / days)).roundToInt().coerceIn(0, 100)
+        val buildScore = ((buildEvents * 8 + completedTasks * 6) * (30.0 / safeDays)).roundToInt().coerceIn(0, 100)
 
         val bodyEvents = state.ev.count { it.d >= startDate && (nodeById[it.n]?.p == "body" || nodeById[it.n]?.id == "body") }
         val workouts = state.workoutSessions.count { it.date >= startDate }
-        val bodyScore = ((bodyEvents * 10 + workouts * 20) * (30.0 / days)).roundToInt().coerceIn(0, 100)
+        val bodyScore = ((bodyEvents * 10 + workouts * 20) * (30.0 / safeDays)).roundToInt().coerceIn(0, 100)
 
         val urgesSurfed = state.urges.count { it.d >= startDate && it.outcomeStatus == "SURFED" }
         val reflections = state.jr.count { it.d >= startDate }
-        val mindScore = ((urgesSurfed * 15 + reflections * 10) * (30.0 / days)).roundToInt().coerceIn(0, 100)
+        val mindScore = ((urgesSurfed * 15 + reflections * 10) * (30.0 / safeDays)).roundToInt().coerceIn(0, 100)
 
         val deeds = state.impactDeeds.count { it.date >= startDate }
         val goodDeeds = state.goodDeeds.count { it.d >= startDate }
         val virtues = state.virtueRecords.orEmpty().count { it.date >= startDate }
-        val careScore = ((deeds * 15 + goodDeeds * 10 + virtues * 10) * (30.0 / days)).roundToInt().coerceIn(0, 100)
+        val careScore = ((deeds * 15 + goodDeeds * 10 + virtues * 10) * (30.0 / safeDays)).roundToInt().coerceIn(0, 100)
 
         val learnSummaryLabel = if (courseSessions.isNotEmpty()) {
             "$learnEvents items · ${courseSessions.size} lessons (${courseStudyMinutes}m)"
@@ -555,7 +556,7 @@ object AnalyticsAndReviewEngine {
         val activeCount = dims.count { it.score > 0 }
         val dominantAxis = if (activeCount == 0) "Unstarted" else dims.maxByOrNull { it.score }?.label ?: "Balanced"
         val avg = dims.map { it.score }.average()
-        val variance = dims.map { (it.score - avg).pow(2.0) }.average()
+        val variance = dims.map { (it.score - avg).pow(2.0) }.average().let { if (it.isFinite()) it.coerceAtLeast(0.0) else 0.0 }
         val symmetry = if (activeCount == 0) {
             0
         } else {

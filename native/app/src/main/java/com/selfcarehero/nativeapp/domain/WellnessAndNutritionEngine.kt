@@ -189,10 +189,16 @@ object WellnessAndNutritionEngine {
         val homeCookedItem = findTracker(BP_HOME_COOKED, "home-cooked")
         val homeCookedWeek = if (homeCookedItem != null) {
             logs.filter { it.itemId == homeCookedItem.id && it.dateStr in weekStart..todayStr }
-                .sumOf { (it.delta ?: 1.0).roundToInt() }
+                .sumOf { d ->
+                    val raw = d.delta ?: 1.0
+                    if (raw.isFinite()) raw.coerceIn(-1000.0, 1000.0).roundToInt() else 0
+                }
                 .coerceAtLeast(0)
         } else 0
-        val homeCookedTarget = homeCookedItem?.targetValue?.roundToInt()?.coerceAtLeast(1) ?: 10
+        val homeCookedTarget = homeCookedItem?.targetValue
+            ?.takeIf { it.isFinite() }
+            ?.roundToInt()
+            ?.coerceAtLeast(1) ?: 10
 
         val workoutsThisWeek = state.workoutSessions.count { it.date in weekStart..todayStr }
         val cfg = state.circadianConfig ?: CircadianConfig()
@@ -210,25 +216,33 @@ object WellnessAndNutritionEngine {
             null
         } else {
             val metCount = trackedCore.sumOf { m ->
+                val cur = if (m.todayValue.isFinite()) m.todayValue.coerceAtLeast(0.0) else 0.0
+                val tgt = if (m.targetValue.isFinite()) m.targetValue else 0.0
                 when {
-                    m.isCap -> if (m.todayValue <= m.targetValue) 1.0 else 0.35
-                    m.targetValue <= 0.0 -> 0.5
-                    else -> (m.todayValue / m.targetValue).coerceIn(0.0, 1.0)
+                    m.isCap -> if (cur <= tgt) 1.0 else 0.35
+                    tgt <= 0.0 -> 0.5
+                    else -> (cur / tgt).let { if (it.isFinite()) it.coerceIn(0.0, 1.0) else 0.0 }
                 }
             }
-            ((metCount / trackedCore.size) * 100.0).roundToInt().coerceIn(0, 100)
+            val rawPct = (metCount / trackedCore.size) * 100.0
+            if (rawPct.isFinite()) rawPct.roundToInt().coerceIn(0, 100) else 0
         }
+
+        val safeHydrationToday = if (hydration.todayValue.isFinite()) hydration.todayValue.roundToInt() else 0
+        val safeHydrationTarget = if (hydration.targetValue.isFinite()) hydration.targetValue.roundToInt() else 0
+        val safeCaffeineTarget = if (caffeine.targetValue.isFinite()) caffeine.targetValue.roundToInt() else 0
 
         val nudge = when {
             trackedCore.isEmpty() ->
                 "Tap any quick log tile below (+1 Glass, +20g Protein, +1 Produce) or log a meal idea to track daily fuel."
-            hydration.isInstalled && hydration.todayValue < 4.0 ->
-                "Hydration is light today (${hydration.todayValue.roundToInt()}/${hydration.targetValue.roundToInt()} ${hydration.unit}) — a glass of water lifts focus smoothly."
-            workoutsThisWeek > 0 && protein.isInstalled && protein.todayValue < protein.targetValue * 0.6 ->
+            hydration.isInstalled && hydration.todayValue.isFinite() && hydration.todayValue < 4.0 ->
+                "Hydration is light today ($safeHydrationToday/$safeHydrationTarget ${hydration.unit}) — a glass of water lifts focus smoothly."
+            workoutsThisWeek > 0 && protein.isInstalled && protein.todayValue.isFinite() && protein.targetValue.isFinite() && protein.todayValue < protein.targetValue * 0.6 ->
                 "You trained $workoutsThisWeek time(s) this week — add a protein-rich meal to support recovery."
-            caffeine.isInstalled && caffeine.todayValue > caffeine.targetValue ->
-                "Caffeine crossed your ${caffeine.targetValue.roundToInt()}mg cap today. Switch to water or herbal tea before $caffeineCutoffStr."
-            produce.isInstalled && produce.todayValue >= produce.targetValue && hydration.todayValue >= hydration.targetValue ->
+            caffeine.isInstalled && caffeine.todayValue.isFinite() && caffeine.targetValue.isFinite() && caffeine.todayValue > caffeine.targetValue ->
+                "Caffeine crossed your ${safeCaffeineTarget}mg cap today. Switch to water or herbal tea before $caffeineCutoffStr."
+            produce.isInstalled && produce.todayValue.isFinite() && produce.targetValue.isFinite() && hydration.todayValue.isFinite() && hydration.targetValue.isFinite() &&
+                produce.todayValue >= produce.targetValue && hydration.todayValue >= hydration.targetValue ->
                 "Strong nourishment rhythm today — hydration and produce targets are both glowing."
             else ->
                 "Keep caffeine before $caffeineCutoffStr and protect your $sleepWindDownStr wind-down window."

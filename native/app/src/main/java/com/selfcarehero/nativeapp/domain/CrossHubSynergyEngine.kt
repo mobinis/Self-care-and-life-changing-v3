@@ -609,7 +609,9 @@ object CrossHubSynergyEngine {
         val nextTargets = state.measurableTargets.map { t ->
             if (t.id == targetId) advanceTargetWithDelta(t, deltaValue, nowMs) else t
         }
-        val evalAfter = computeTargetStatus(nextTargets.first { it.id == targetId })
+        val updatedTarget = nextTargets.firstOrNull { it.id == targetId }
+            ?: return CascadeMutationResult(state, "Target not found")
+        val evalAfter = computeTargetStatus(updatedTarget)
         val triggered = mutableListOf<String>()
 
         val nextCompounding = advanceMatchingCompoundingMetrics(

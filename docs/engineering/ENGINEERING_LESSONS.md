@@ -265,4 +265,26 @@ When a new meaningful defect is discovered and fixed, append an entry containing
   - Treat `B-001`..`B-017` and any JDK-blocked fix as `PARTIALLY VERIFIED` until GitHub Actions `:app:compileDebugKotlin` and test jobs actually pass.
 - **Related Incidents:** `B-001`, `B-008`, `EL-001`, `EL-003`.
 
+---
 
+### EL-011 — Inner Logic Hardening: `NaN`/`Infinity` `.roundToInt()` Crashes, Div-by-Zero, SM-2 Overflow & Fake-Green `assertTrue(true)` Tests
+- **Bug Identifiers & Date:** `N-BUG-13` .. `N-BUG-18`, `QA-NATIVE-02`, `W-BUG-14`, `W-BUG-15` (2026-12-21)
+- **Root Cause & Technical Explanation:**
+  1. **`N-BUG-13` / `W-BUG-14` (SM-2 `NaN`/Negative/Overflow Corruption):** `Sm2SpacedRepetitionEngine.kt` (`SM2Algorithm.calculate` & `SpacedRepetitionEngine.calculateSM2`) and both duplicated Web `applySm2Review` functions (`src/engines/feynmanAndSm2Engine.ts` & `src/engines/scienceAndSky.ts`) failed to reject `NaN`/`Infinity`, negative `repetitions`, or zero/negative `intervalDays`, and had no upper interval cap. On Kotlin, `Double.NaN <= 0.0` is `false`, so `NaN.roundToInt()` crashed with `IllegalArgumentException`; unbounded intervals eventually overflowed `Int`/`LocalDate`. On Web, `NaN` permanently corrupted `localStorage` (`nextReviewDate: "NaN-NaN-NaN"`).
+  2. **`N-BUG-14` (`AnalyticsAndReviewEngine.kt:523-540`):** `computeMultiAxisPillarRadar` divided by raw `days` (`30.0 / days`) while `computeRadialGauges` right above it guarded `days.coerceAtLeast(1)`. Passing `days <= 0` produced `0 * Infinity = NaN` and crashed `.roundToInt()`.
+  3. **`N-BUG-15` (`WellnessAndNutritionEngine.kt`):** Unchecked `NaN`/`Infinity` tracker `delta`/`targetValue`/`todayValue` propagated through `.coerceIn(0.0, 1.0)` (`NaN` stays `NaN`) and crashed `.roundToInt()` across lines 192, 195, 219, 226, and 230.
+  4. **`N-BUG-16` / `W-BUG-15` (`GrowthScienceEngine.kt`, `src/engines/scienceAndSky.ts`):** Poisoned `NaN`/`Infinity` metric values or a single corrupted `easeFactor` crashed `.roundToInt()` and poisoned cohort averages on both platforms.
+  5. **`N-BUG-17` (`CourseAndLearningProgressionEngine.kt:979`, `CrossHubSynergyEngine.kt:612`):** Unsafe `.first { ... }` calls risked `NoSuchElementException` under missing/mutated IDs.
+  6. **`N-BUG-18` (`DateTimeUtils.kt:187`):** `formatTimeSlotLabel` did not clamp parsed hour/minute bounds, allowing malformed clock strings like `"1:125 PM"`.
+  7. **`QA-NATIVE-02` (`CairnWholeAppChaosReceiversAndAccessibilityInstrumentationTest.kt:107-131`):** Two receiver instrumentation tests wrapped `onReceive(...)` in `runCatching {}` and asserted literal `assertTrue(true)`, masking real crashes as green passes.
+  8. **Bug Radar Logcat Fix (`scripts/quality/generate-bug-report.py`):** Self-test caught consecutive `FATAL EXCEPTION` crashes from different PIDs (`AndroidRuntime` tag) merging together and misattributing an unrelated GMS crash to Cairn.
+- **Why Previous Safeguards Failed to Catch It:** Happy-path unit tests never fed `NaN`, `Infinity`, `Int.MAX_VALUE`, `days = 0`, or poisoned tracker cohorts into calculation engines; static checks did not detect `assertTrue(true)` paired with `runCatching`.
+- **Actual Correction & Regression Tests Added:**
+  - Fixed all root causes across `Sm2SpacedRepetitionEngine.kt`, `AnalyticsAndReviewEngine.kt`, `WellnessAndNutritionEngine.kt`, `GrowthScienceEngine.kt`, `CourseAndLearningProgressionEngine.kt`, `CrossHubSynergyEngine.kt`, `DateTimeUtils.kt`, `feynmanAndSm2Engine.ts`, `scienceAndSky.ts`, and `generate-bug-report.py`.
+  - Replaced both vacuous `assertTrue(true)` tests in `CairnWholeAppChaosReceiversAndAccessibilityInstrumentationTest.kt` with strict exception-capturing assertions.
+  - Added deep property/invariant/corruption hunter suites: `native/app/src/test/java/com/selfcarehero/nativeapp/qa/CairnDeepInvariantAndCorruptionHunterTest.kt` and `src/engines/__tests__/deepInvariantHunter.test.ts` (including 500-step deterministic SM-2 walks and hostile `NaN`/`Infinity`/prototype-pollution/JSON-bomb corpora).
+- **Verification Status:**
+  - **`W-BUG-14`, `W-BUG-15`, Bug Radar Logcat Fix: VERIFIED** (Web `npm test` `64/64` + `tsc` + `compile_applet` + `generate-bug-report.py --self-test` PASS).
+  - **`N-BUG-13` .. `N-BUG-18`, `QA-NATIVE-02`: PARTIALLY VERIFIED** (Kotlin static syntax, static quality, and test inventory PASS; awaiting GitHub Actions JDK 17 / Android Emulator execution).
+- **Reusable Prevention Rule:** Never trust `coerceIn` to neutralize `NaN` (`Double.NaN.coerceIn(0.0, 1.0)` returns `NaN`!) — always gate numeric domain inputs with `isFinite()` / `Number.isFinite()` before `.roundToInt()` or division, cap exponential intervals (e.g., SM-2 max `3650` days), and ban `runCatching` + `assertTrue(true)` in tests.
+- **Related Incidents:** `B-005`, `B-010`, `B-015`, `EL-002`, `EL-004`, `EL-009`.

@@ -186,8 +186,9 @@ object DateTimeUtils {
 
     fun formatTimeSlotLabel(slot: String): String {
         val parts = slot.split(":")
-        val h = parts.getOrNull(0)?.trim()?.toIntOrNull() ?: 0
-        val m = parts.getOrNull(1)?.padStart(2, '0') ?: "00"
+        val h = (parts.getOrNull(0)?.trim()?.toIntOrNull() ?: 0).coerceIn(0, 23)
+        val mNum = (parts.getOrNull(1)?.trim()?.toIntOrNull() ?: 0).coerceIn(0, 59)
+        val m = "%02d".format(Locale.US, mNum)
         val ampm = if (h >= 12) "PM" else "AM"
         val displayH = if (h % 12 == 0) 12 else h % 12
         return "$displayH:$m $ampm"

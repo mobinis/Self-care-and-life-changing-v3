@@ -221,25 +221,37 @@ export function applySm2Review(
   quality0to5: number,
   today = todayStr()
 ): LearnedItem {
-  const q = Math.max(0, Math.min(5, quality0to5));
-  const nextEf = Math.max(1.3, item.easeFactor + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02)));
-  let reps = item.repetitions;
-  let interval = item.intervalDays;
+  const safeQuality = Number.isFinite(quality0to5) ? Math.round(quality0to5) : 0;
+  const q = Math.max(0, Math.min(5, safeQuality));
+  const baseEf =
+    Number.isFinite(item.easeFactor) && item.easeFactor > 0
+      ? Math.max(1.3, Math.min(5.0, item.easeFactor))
+      : 2.5;
+  const rawEf = baseEf + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02));
+  const nextEf = Number.isFinite(rawEf) ? Math.max(1.3, Math.min(5.0, rawEf)) : 2.5;
+  let reps = Number.isFinite(item.repetitions) ? Math.max(0, Math.floor(item.repetitions)) : 0;
+  let interval = Number.isFinite(item.intervalDays)
+    ? Math.max(1, Math.min(3650, Math.floor(item.intervalDays)))
+    : 1;
   if (q < 3) {
     reps = 0;
     interval = 1;
   } else {
     if (reps === 0) interval = 1;
     else if (reps === 1) interval = 6;
-    else interval = Math.round(interval * nextEf);
+    else {
+      const scaled = interval * nextEf;
+      interval = Number.isFinite(scaled) ? Math.max(1, Math.min(3650, Math.round(scaled))) : 3650;
+    }
     reps += 1;
   }
+  const safeToday = /^\d{4}-\d{2}-\d{2}$/.test(today) ? today : todayStr();
   return {
     ...item,
     easeFactor: Math.round(nextEf * 100) / 100,
     repetitions: reps,
     intervalDays: interval,
-    nextReviewDate: addDays(today, interval),
+    nextReviewDate: addDays(safeToday, interval),
   };
 }
 

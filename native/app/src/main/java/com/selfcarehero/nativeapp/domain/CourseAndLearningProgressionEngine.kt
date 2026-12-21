@@ -976,7 +976,9 @@ object CourseAndLearningProgressionEngine {
                         })
                     }
                 } else c.modules
-                val addMins = if (targetLesson != null && markLessonComplete && !course.modules.flatMap { it.lessons }.first { it.id == targetLesson.id }.completed) {
+                val targetWasIncomplete = targetLesson != null &&
+                    course.modules.flatMap { it.lessons }.firstOrNull { it.id == targetLesson.id }?.completed == false
+                val addMins = if (markLessonComplete && targetWasIncomplete) {
                     0 // already added by applyCourseLessonToggleCascade
                 } else durationMinutes
                 c.copy(

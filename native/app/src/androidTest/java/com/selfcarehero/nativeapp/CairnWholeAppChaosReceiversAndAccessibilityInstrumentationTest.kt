@@ -107,27 +107,48 @@ class CairnWholeAppChaosReceiversAndAccessibilityInstrumentationTest {
     @Test
     fun alarmReceiverIgnoresSpoofedActionsAndMissingExtrasSafely() {
         val receiver = AlarmReceiver()
-        listOf(
+        val badIntents = listOf(
             Intent(),
             Intent("com.evil.SPOOFED_ALARM"),
             Intent(AlarmReceiver.ACTION_MARK_DONE),
             Intent(AlarmReceiver.ACTION_SNOOZE),
             Intent(AlarmReceiver.ACTION_DISMISS)
-        ).forEach { badIntent ->
-            runCatching { receiver.onReceive(context, badIntent) }
+        )
+        val failures = mutableListOf<String>()
+        badIntents.forEach { badIntent ->
+            try {
+                receiver.onReceive(context, badIntent)
+            } catch (t: Throwable) {
+                failures += "${badIntent.action ?: "<null>"} -> ${t::class.java.simpleName}: ${t.message}"
+            }
         }
-        // Surviving without crashing validates fail-safe guardrails on malformed broadcasts
-        assertTrue(true)
+        assertTrue(
+            "AlarmReceiver threw on malformed/spoofed broadcasts: ${failures.joinToString("; ")}",
+            failures.isEmpty()
+        )
     }
 
     @Test
     fun widgetProviderIgnoresSpoofedActionsAndHandlesUpdateSafely() {
         val provider = SelfCareHeroWidgetProvider()
-        provider.onReceive(context, Intent())
-        provider.onReceive(context, Intent("com.evil.SPOOFED_WIDGET"))
-        provider.onReceive(context, Intent(AppWidgetManager.ACTION_APPWIDGET_ENABLED))
-        provider.onReceive(context, Intent(SelfCareHeroWidgetProvider.ACTION_WIDGET_UPDATE))
-        assertTrue(true)
+        val badIntents = listOf(
+            Intent(),
+            Intent("com.evil.SPOOFED_WIDGET"),
+            Intent(AppWidgetManager.ACTION_APPWIDGET_ENABLED),
+            Intent(SelfCareHeroWidgetProvider.ACTION_WIDGET_UPDATE)
+        )
+        val failures = mutableListOf<String>()
+        badIntents.forEach { badIntent ->
+            try {
+                provider.onReceive(context, badIntent)
+            } catch (t: Throwable) {
+                failures += "${badIntent.action ?: "<null>"} -> ${t::class.java.simpleName}: ${t.message}"
+            }
+        }
+        assertTrue(
+            "SelfCareHeroWidgetProvider threw on malformed/spoofed broadcasts: ${failures.joinToString("; ")}",
+            failures.isEmpty()
+        )
     }
 
     @Test

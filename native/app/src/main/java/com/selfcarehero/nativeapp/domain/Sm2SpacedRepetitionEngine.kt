@@ -42,6 +42,25 @@ data class MasteryMetadata(
     val icon: String
 )
 
+private const val DEFAULT_EASE_FACTOR = 2.5
+private const val MIN_EASE_FACTOR = 1.3
+private const val MAX_EASE_FACTOR = 5.0
+private const val MAX_INTERVAL_DAYS = 3650
+
+private fun sanitizeEaseFactor(raw: Double): Double =
+    if (!raw.isFinite() || raw <= 0.0) DEFAULT_EASE_FACTOR else raw.coerceIn(MIN_EASE_FACTOR, MAX_EASE_FACTOR)
+
+private fun sanitizeRepetitions(raw: Int): Int = raw.coerceAtLeast(0)
+
+private fun sanitizeIntervalDays(raw: Int): Int = raw.coerceIn(1, MAX_INTERVAL_DAYS)
+
+private fun computeNextInterval(currentInterval: Int, easeFactor: Double): Int {
+    val safeInterval = sanitizeIntervalDays(currentInterval)
+    val safeEf = sanitizeEaseFactor(easeFactor)
+    val scaled = safeInterval.toDouble() * safeEf
+    return if (!scaled.isFinite()) MAX_INTERVAL_DAYS else scaled.coerceIn(1.0, MAX_INTERVAL_DAYS.toDouble()).roundToInt()
+}
+
 object SM2Algorithm {
     fun calculate(
         previous: SM2State = SM2State(),
@@ -49,20 +68,20 @@ object SM2Algorithm {
         clock: Clock = Clock.systemDefaultZone()
     ): SM2CalculationResult {
         val clampedGrade = grade.coerceIn(0, 5)
-        var repetitions = previous.repetitions
-        var intervalDays = if (previous.intervalDays <= 0) 1 else previous.intervalDays
-        var easeFactor = if (previous.easeFactor <= 0.0) 2.5 else previous.easeFactor
+        var repetitions = sanitizeRepetitions(previous.repetitions)
+        var intervalDays = sanitizeIntervalDays(previous.intervalDays)
+        var easeFactor = sanitizeEaseFactor(previous.easeFactor)
 
         val qDiff = 5 - clampedGrade
         val rawEf = easeFactor + (0.1 - qDiff * (0.08 + qDiff * 0.02))
-        val roundedEf = (rawEf * 100.0).roundToInt() / 100.0
-        easeFactor = max(1.3, roundedEf)
+        val roundedEf = if (!rawEf.isFinite()) DEFAULT_EASE_FACTOR else (rawEf * 100.0).roundToInt() / 100.0
+        easeFactor = max(MIN_EASE_FACTOR, roundedEf).coerceAtMost(MAX_EASE_FACTOR)
 
         if (clampedGrade >= 3) {
             intervalDays = when (repetitions) {
                 0 -> 1
                 1 -> 6
-                else -> (intervalDays * easeFactor).roundToInt()
+                else -> computeNextInterval(intervalDays, easeFactor)
             }
             repetitions += 1
         } else {
@@ -93,19 +112,20 @@ object SpacedRepetitionEngine {
         clock: Clock = Clock.systemDefaultZone()
     ): SM2ReviewOutput {
         val baseDate = fromDateStr ?: DateTimeUtils.todayStr(clock)
-        var nextRepetitions = input.repetitions
-        var nextInterval = input.intervalDays
+        var nextRepetitions = sanitizeRepetitions(input.repetitions)
+        var nextInterval = sanitizeIntervalDays(input.intervalDays)
 
         val q = input.grade.coerceIn(0, 5)
-        var newEase = input.easeFactor + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02))
-        if (newEase < 1.3) newEase = 1.3
+        val safeBaseEase = sanitizeEaseFactor(input.easeFactor)
+        val rawEase = safeBaseEase + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02))
+        var newEase = if (!rawEase.isFinite()) DEFAULT_EASE_FACTOR else rawEase.coerceIn(MIN_EASE_FACTOR, MAX_EASE_FACTOR)
         newEase = (newEase * 100.0).roundToInt() / 100.0
 
         if (q >= 3) {
             nextInterval = when (nextRepetitions) {
                 0 -> 1
                 1 -> 6
-                else -> (input.intervalDays * newEase).roundToInt()
+                else -> computeNextInterval(nextInterval, newEase)
             }
             nextRepetitions += 1
         } else {
@@ -113,7 +133,7 @@ object SpacedRepetitionEngine {
             nextInterval = 1
         }
 
-        if (nextInterval < 1) nextInterval = 1
+        nextInterval = sanitizeIntervalDays(nextInterval)
         val nextDate = DateTimeUtils.addDays(baseDate, nextInterval)
 
         val masteryLevel = when {

@@ -358,9 +358,10 @@ export function computeProgression(events: AppState['ev']) {
 }
 
 export function computeCompoundingAnalytics(metric: CompoundingMetric, today = todayStr()) {
-  const target = Math.max(1, metric.targetValue);
-  const current = Math.max(0, metric.currentValue);
-  const progressPct = Math.min(100, Math.round((current / target) * 100));
+  const target = Number.isFinite(metric.targetValue) ? Math.max(1, metric.targetValue) : 1;
+  const current = Number.isFinite(metric.currentValue) ? Math.max(0, metric.currentValue) : 0;
+  const rawProgress = (current / target) * 100;
+  const progressPct = Number.isFinite(rawProgress) ? Math.min(100, Math.max(0, Math.round(rawProgress))) : 0;
   const uniqueDays = new Set(metric.cumulativeHistory.map((p) => p.date).filter(Boolean)).size;
   // Lally et al. (2010) asymptotic habit automaticity curve (median ~66d, scale 22)
   const automaticityPct =
@@ -374,10 +375,11 @@ export function computeCompoundingAnalytics(metric: CompoundingMetric, today = t
       ? 'Forming Groove'
       : 'Initiating';
 
-  const start7d = addDays(today, -6);
+  const safeToday = /^\d{4}-\d{2}-\d{2}$/.test(today) ? today : todayStr();
+  const start7d = addDays(safeToday, -6);
   const delta7d = metric.cumulativeHistory
-    .filter((p) => p.date >= start7d && p.date <= today)
-    .reduce((sum, p) => sum + p.delta, 0);
+    .filter((p) => p.date >= start7d && p.date <= safeToday)
+    .reduce((sum, p) => sum + (Number.isFinite(p.delta) ? p.delta : 0), 0);
   const velocity7d = Math.round((delta7d / 7) * 100) / 100;
   const remaining = Math.max(0, target - current);
   const estDays = remaining === 0 ? 0 : velocity7d > 0 ? Math.ceil(remaining / velocity7d) : null;
@@ -400,16 +402,17 @@ export function computeTransformationScience(
   cycles: TransformationCycle[],
   targets: MeasurableTarget[]
 ) {
+  const safeScore = (v: number) => (Number.isFinite(v) ? Math.max(0, Math.min(10, v)) : 0);
   const measured = domains.filter((d) => d.baseline.status === 'measured');
   const avgWheelScore =
     domains.length > 0
-      ? Math.round((domains.reduce((s, d) => s + d.baseline.currentScore, 0) / domains.length) * 10) / 10
+      ? Math.round((domains.reduce((s, d) => s + safeScore(d.baseline.currentScore), 0) / domains.length) * 10) / 10
       : 0;
 
   const avgForCat = (cat: TransformationDomain['category']) => {
     const group = domains.filter((d) => d.category === cat);
     if (group.length === 0) return 0;
-    const sum = group.reduce((acc, d) => acc + d.baseline.currentScore * 10, 0);
+    const sum = group.reduce((acc, d) => acc + safeScore(d.baseline.currentScore) * 10, 0);
     return Math.round(sum / group.length);
   };
 
@@ -556,25 +559,37 @@ export function computeExplorationAmbidexterity(items: ExplorationItem[]) {
 }
 
 export function applySm2Review(item: LearnedItem, quality0to5: number, today = todayStr()): LearnedItem {
-  const q = Math.max(0, Math.min(5, quality0to5));
-  const nextEf = Math.max(1.3, item.easeFactor + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02)));
-  let reps = item.repetitions;
-  let interval = item.intervalDays;
+  const safeQuality = Number.isFinite(quality0to5) ? Math.round(quality0to5) : 0;
+  const q = Math.max(0, Math.min(5, safeQuality));
+  const baseEf =
+    Number.isFinite(item.easeFactor) && item.easeFactor > 0
+      ? Math.max(1.3, Math.min(5.0, item.easeFactor))
+      : 2.5;
+  const rawEf = baseEf + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02));
+  const nextEf = Number.isFinite(rawEf) ? Math.max(1.3, Math.min(5.0, rawEf)) : 2.5;
+  let reps = Number.isFinite(item.repetitions) ? Math.max(0, Math.floor(item.repetitions)) : 0;
+  let interval = Number.isFinite(item.intervalDays)
+    ? Math.max(1, Math.min(3650, Math.floor(item.intervalDays)))
+    : 1;
   if (q < 3) {
     reps = 0;
     interval = 1;
   } else {
     if (reps === 0) interval = 1;
     else if (reps === 1) interval = 6;
-    else interval = Math.round(interval * nextEf);
+    else {
+      const scaled = interval * nextEf;
+      interval = Number.isFinite(scaled) ? Math.max(1, Math.min(3650, Math.round(scaled))) : 3650;
+    }
     reps += 1;
   }
+  const safeToday = /^\d{4}-\d{2}-\d{2}$/.test(today) ? today : todayStr();
   return {
     ...item,
     easeFactor: Math.round(nextEf * 100) / 100,
     repetitions: reps,
     intervalDays: interval,
-    nextReviewDate: addDays(today, interval),
+    nextReviewDate: addDays(safeToday, interval),
   };
 }
 
