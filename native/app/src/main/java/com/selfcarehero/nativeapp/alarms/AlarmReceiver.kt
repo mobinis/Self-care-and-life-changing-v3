@@ -28,7 +28,7 @@ class AlarmReceiver : BroadcastReceiver() {
         val action = intent.action ?: return
         if (action !in SUPPORTED_ACTIONS) return
         val pendingResult = goAsync()
-        val appContext = context.applicationContext
+        val appContext = context.applicationContext ?: context
 
         try {
             receiverScope.launch {
@@ -255,7 +255,7 @@ class AlarmReceiver : BroadcastReceiver() {
                 }
             }
         } catch (_: Throwable) {
-            runCatching { pendingResult.finish() }
+            runCatching { pendingResult?.finish() }
         }
     }
 

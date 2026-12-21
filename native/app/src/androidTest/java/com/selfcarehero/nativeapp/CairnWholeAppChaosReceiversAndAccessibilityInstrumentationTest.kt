@@ -14,6 +14,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.selfcarehero.nativeapp.alarms.AlarmReceiver
+import com.selfcarehero.nativeapp.alarms.BootReceiver
 import com.selfcarehero.nativeapp.data.SanctuaryRepository
 import com.selfcarehero.nativeapp.domain.AlertItem
 import com.selfcarehero.nativeapp.domain.DirectAiProviderKind
@@ -124,6 +125,28 @@ class CairnWholeAppChaosReceiversAndAccessibilityInstrumentationTest {
         }
         assertTrue(
             "AlarmReceiver threw on malformed/spoofed broadcasts: ${failures.joinToString("; ")}",
+            failures.isEmpty()
+        )
+    }
+
+    @Test
+    fun bootReceiverIgnoresSpoofedActionsAndMissingExtrasSafely() {
+        val receiver = BootReceiver()
+        val badIntents = listOf(
+            Intent(),
+            Intent("com.evil.SPOOFED_BOOT"),
+            Intent(Intent.ACTION_VIEW)
+        )
+        val failures = mutableListOf<String>()
+        badIntents.forEach { badIntent ->
+            try {
+                receiver.onReceive(context, badIntent)
+            } catch (t: Throwable) {
+                failures += "${badIntent.action ?: "<null>"} -> ${t::class.java.simpleName}: ${t.message}"
+            }
+        }
+        assertTrue(
+            "BootReceiver threw on malformed/spoofed broadcasts: ${failures.joinToString("; ")}",
             failures.isEmpty()
         )
     }

@@ -201,4 +201,37 @@ class Phase2NavigationAndHomeTest {
         assertNull(CairnDeepLinkSanitizer.sanitizeNavExtra("javascript:alert(1)"))
         assertNull(CairnDeepLinkSanitizer.sanitizeNavExtra("plugin://" + "a".repeat(130)))
     }
+
+    @Test
+    fun mainActivityGatesNavigationOnNavGraphReadinessAndDisambiguatesQuickAdd() {
+        val mainActivity = readMainSource("MainActivity.kt")
+        val today = readMainSource("ui/screens/TodayScreen.kt")
+        val chrome = readMainSource("ui/components/AppShellChrome.kt")
+
+        assertTrue(
+            "MainActivity must track NavHost readiness before handling navigation effects",
+            mainActivity.contains("val isNavGraphReady = backStackEntry != null")
+        )
+        assertTrue(
+            "MainActivity must read live navController.currentDestination when deciding whether to navigate",
+            mainActivity.contains("navController.currentDestination != null") &&
+                mainActivity.contains("val liveRouteStr = navController.currentDestination?.route")
+        )
+        assertTrue(
+            "MainActivity must pop back cleanly to SanctuaryRoute.TODAY on process-death relaunch",
+            mainActivity.contains("navController.popBackStack(SanctuaryRoute.TODAY.route, inclusive = false)")
+        )
+        assertTrue(
+            "TodayScreen inline quick-add button must use a distinct contentDescription",
+            today.contains("""contentDescription = "Quick Add Item"""")
+        )
+        assertFalse(
+            "TodayScreen inline button must not collide with the bottom-bar Speed Dial FAB description",
+            today.contains("""contentDescription = "Quick Add"""")
+        )
+        assertTrue(
+            "AppShellChrome bottom-bar Speed Dial FAB must retain contentDescription = Quick Add",
+            chrome.contains("""contentDescription = "Quick Add"""")
+        )
+    }
 }

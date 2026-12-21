@@ -333,12 +333,13 @@ private fun SanctuaryAppRoot(
 
         val navController = rememberNavController()
         val backStackEntry by navController.currentBackStackEntryAsState()
+        val isNavGraphReady = backStackEntry != null
         val currentRouteStr = backStackEntry?.destination?.route ?: SanctuaryRoute.TODAY.route
         val currentRoute = SanctuaryRoute.entries.firstOrNull { it.route == currentRouteStr } ?: SanctuaryRoute.TODAY
         var lastWorkspaceRouteId by rememberSaveable { mutableStateOf(SanctuaryRoute.TODAY.route) }
         var lastWorkspaceGrowthHubId by rememberSaveable { mutableStateOf<String?>(null) }
-        LaunchedEffect(currentRoute, selectedGrowthHub) {
-            if (currentRoute != SanctuaryRoute.AI_HUB) {
+        LaunchedEffect(isNavGraphReady, currentRoute, selectedGrowthHub) {
+            if (isNavGraphReady && currentRoute != SanctuaryRoute.AI_HUB) {
                 lastWorkspaceRouteId = currentRoute.route
                 lastWorkspaceGrowthHubId = if (currentRoute == SanctuaryRoute.GROWTH) selectedGrowthHub.id else null
             }
@@ -356,7 +357,7 @@ private fun SanctuaryAppRoot(
             route: SanctuaryRoute,
             growthHub: GrowthHub? = null,
             recordHistory: Boolean = true
-        ) {
+        ): Boolean {
             if (fieldbookOpen) {
                 viewModel.closeFieldbook()
             }
@@ -364,27 +365,49 @@ private fun SanctuaryAppRoot(
             if (growthHub != null) {
                 viewModel.selectGrowthHub(growthHub)
             }
+            val graphReady = runCatching { navController.graph }.isSuccess &&
+                navController.currentDestination != null
+            if (!graphReady) return false
+            val liveRouteStr = navController.currentDestination?.route ?: SanctuaryRoute.TODAY.route
+            val liveRoute = SanctuaryRoute.entries.firstOrNull { it.route == liveRouteStr } ?: SanctuaryRoute.TODAY
+            val liveDestination = TodayNavigationEngine.normalizeDestination(
+                routeId = liveRoute.route,
+                growthHubId = if (liveRoute == SanctuaryRoute.GROWTH) selectedGrowthHub.id else null
+            )
             val nextDest = TodayNavigationEngine.normalizeDestination(
                 routeId = route.route,
                 growthHubId = effectiveHub?.id
             )
-            if (currentDestination == nextDest) return
+            if (liveDestination == nextDest) return true
             if (recordHistory) {
                 val updatedHistory = TodayNavigationEngine.pushNavHistory(
                     history = navHistory,
-                    from = currentDestination,
+                    from = liveDestination,
                     to = nextDest
                 )
                 navHistoryRaw = TodayNavigationEngine.serializeNavHistory(updatedHistory)
             }
-            if (currentRoute == route) return
-            navController.navigate(route.route) {
-                popUpTo(SanctuaryRoute.TODAY.route) {
-                    saveState = true
+            if (liveRoute == route) return true
+            if (route == SanctuaryRoute.TODAY) {
+                val popped = navController.popBackStack(SanctuaryRoute.TODAY.route, inclusive = false)
+                if (!popped) {
+                    navController.navigate(SanctuaryRoute.TODAY.route) {
+                        popUpTo(navController.graph.id) {
+                            inclusive = true
+                        }
+                        launchSingleTop = true
+                    }
                 }
-                launchSingleTop = true
-                restoreState = true
+            } else {
+                navController.navigate(route.route) {
+                    popUpTo(SanctuaryRoute.TODAY.route) {
+                        saveState = true
+                    }
+                    launchSingleTop = true
+                    restoreState = true
+                }
             }
+            return true
         }
 
         fun handleBack() {
@@ -415,12 +438,12 @@ private fun SanctuaryAppRoot(
             handleBack()
         }
 
-        LaunchedEffect(pendingRoute, pendingHub, requiresAppLaunchPin, isStateLoading) {
-            if (!requiresAppLaunchPin && !pendingRoute.isNullOrBlank()) {
+        LaunchedEffect(pendingRoute, pendingHub, requiresAppLaunchPin, isStateLoading, isNavGraphReady) {
+            if (!requiresAppLaunchPin && isNavGraphReady && !pendingRoute.isNullOrBlank()) {
                 if (pendingRoute.startsWith("plugin://")) {
                     if (isStateLoading) return@LaunchedEffect
                     if (viewModel.handlePluginV2DeepLink(pendingRoute)) {
-                        navigateTo(SanctuaryRoute.PLUGIN_DETAIL)
+                        if (!navigateTo(SanctuaryRoute.PLUGIN_DETAIL)) return@LaunchedEffect
                     }
                     onConsumePendingRoute()
                     return@LaunchedEffect
@@ -434,34 +457,36 @@ private fun SanctuaryAppRoot(
                     val targetHub = pendingHub?.let { hubId ->
                         GrowthHub.entries.firstOrNull { it.id == hubId }
                     }
-                    navigateTo(targetRoute, targetHub)
+                    if (!navigateTo(targetRoute, targetHub)) return@LaunchedEffect
                 }
                 onConsumePendingRoute()
             }
         }
 
-        LaunchedEffect(manualAiPendingPluginHandoff) {
-            if (manualAiPendingPluginHandoff != null) {
+        LaunchedEffect(manualAiPendingPluginHandoff, isNavGraphReady) {
+            if (manualAiPendingPluginHandoff != null && isNavGraphReady) {
                 viewModel.setCopilotOpen(false)
                 viewModel.consumeManualAiPluginHandoff()
                 navigateTo(SanctuaryRoute.PLUGIN_EDITOR)
             }
         }
 
-        LaunchedEffect(screenTourTargetRoute, requiresAppLaunchPin) {
+        LaunchedEffect(screenTourTargetRoute, requiresAppLaunchPin, isNavGraphReady) {
             val targetRoute = screenTourTargetRoute
-            if (!requiresAppLaunchPin && !targetRoute.isNullOrBlank()) {
+            if (!requiresAppLaunchPin && isNavGraphReady && !targetRoute.isNullOrBlank()) {
                 val routeEnum = SanctuaryRoute.entries.firstOrNull { it.route == targetRoute }
                 if (routeEnum != null) {
-                    navigateTo(routeEnum)
-                    withFrameNanos { }
-                    withFrameNanos { }
-                    viewModel.confirmScreenTourRouteRendered(targetRoute)
+                    if (navigateTo(routeEnum)) {
+                        withFrameNanos { }
+                        withFrameNanos { }
+                        viewModel.confirmScreenTourRouteRendered(targetRoute)
+                    }
                 }
             }
         }
 
-        LaunchedEffect(Unit) {
+        LaunchedEffect(isNavGraphReady) {
+            if (!isNavGraphReady) return@LaunchedEffect
             viewModel.agentHostEffects.collect { effect ->
                 when (effect) {
                     is AgentHostEffect.Navigate -> {

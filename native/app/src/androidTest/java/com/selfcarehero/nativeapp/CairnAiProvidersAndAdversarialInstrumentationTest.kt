@@ -218,7 +218,8 @@ class CairnAiProvidersAndAdversarialInstrumentationTest {
         assertEquals("qa_auth_code_99", OpenRouterOAuthHelper.parseCallbackCode("cairn://auth/callback?code=qa_auth_code_99"))
         assertNull(OpenRouterOAuthHelper.parseCallbackCode("https://evil.example/callback?code=bad"))
         assertNull(OpenRouterOAuthHelper.parseCallbackCode("cairn://other/callback?code=bad"))
-        assertNotNull(OpenRouterOAuthHelper.parseCallbackCode("cairn://auth/callback/?code=ok_1"))
+        assertNull(OpenRouterOAuthHelper.parseCallbackCode("cairn://auth/callback/?code=ok_1"))
+        assertEquals("ok_code_1", OpenRouterOAuthHelper.parseCallbackCode("cairn://auth/callback/?code=ok_code_1"))
     }
 
     @Test

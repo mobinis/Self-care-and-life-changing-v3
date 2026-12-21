@@ -800,6 +800,12 @@ def main(argv: list[str]) -> int:
         f"failed={counts['failed']} errors={counts['error']} skipped={counts['skipped']}",
         flush=True,
     )
+    if summary.runner_error:
+        print(
+            f"[fast-adb] RUNNER_ABORTED_OR_ERROR: {summary.runner_error} (suite may be incomplete)",
+            file=sys.stderr,
+            flush=True,
+        )
     if counts["total"] == 0 or counts["failed"] > 0 or counts["error"] > 0 or summary.runner_error:
         return 1
     return 0

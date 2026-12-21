@@ -395,7 +395,7 @@ fun TodayScreen(
                                 .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                                 .clip(RoundedCornerShape(style.controlCorner))
                                 .clickable(role = Role.Button) { showQuickAddModal = true }
-                                .semantics { contentDescription = "Quick Add" }
+                                .semantics { contentDescription = "Quick Add Item" }
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(

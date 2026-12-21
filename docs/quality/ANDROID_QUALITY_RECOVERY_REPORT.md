@@ -59,3 +59,22 @@ This execution pass verified prior quality recovery fixes on disk and completed 
   2. **Navigation & Deep Links (`N-BUG-22`, `P-02`):** Fixed `MainActivity.sanitizeNavExtra` for safe `plugin://<id>[/<screen>]` links with `!isStateLoading` hydration deferral; routed `"Reflect"` tab to `SanctuaryRoute.REFLECT` while keeping `InsightsScreen` reachable in `SanctuaryMoreMenuSheet`; aligned `androidTest` assertions (`"Reflect & Journal"`); added regression assertions in `Phase2NavigationAndHomeTest.kt` (`1,036` unit `@Test`).
   3. **Emulator Scripts & Zero-Work Gate (`QA-CI-02`):** Replaced inline multi-line `android-emulator-runner@v2` `script: |` blocks with single-process scripts under `scripts/quality/` (`wait-for-android-emulator.sh`, `run-cairn-emulator-exploration.sh`, `run-cairn-emulator-instrumentation.sh`), added `REQUIRE_DEVICE=1` fail-closed behavior to `run-aggressive-emulator-chaos.sh`, and added `--chaos-events` / `--chaos-rc` / `--require-exploration-steps` refusal checks in `generate-bug-report.py` (`--min-tests 80 --require-all-discovered` preserved untouched).
 - **Local Verdict:** **`ANDROID BASELINE NOT VERIFIED`** (JDK 17, Android SDK 36, `adb`, and KVM absent locally; owner push + green Run #22+ CI required).
+
+---
+
+## 6. Run #22 Failure Recovery Update (`2026-12-21`)
+
+- **Targeted CI Run:** `Cairn Android Emulator QA Lab` Run `#22` (`50807224963`, commit `a27df15`, duration `12m 45s`).
+- **Run #22 CI Baseline:**
+  - **Passed:** `build-app-apk`, `build-test-apk`, `RoomMigrationContractTest`, `SanctuaryViewModelCoreAndPersistenceTest`, `VaultImportSafeguardTest` (`8/10` Run `#21` JVM failures cleared), `46/47` API 35 exploration steps, strict Monkey (`2500` events, exit `0`).
+  - **Failed:** `static-and-unit` (`2` Robolectric failures out of `1,036`), `emulator-app-exploration` (`process_death_relaunch` `WRONG_DESTINATION`), `instrumentation-smoke` API 35 (`45/84` executed: `33 passed, 11 failed, 1 error`, aborted by PID `3071` crash in `AlarmReceiver.kt:37`), `instrumentation-matrix` (API 34 & API 26 — **artifact logs not present in local sandbox**), and `qa-quality-gate`.
+- **Root-Cause Repairs Applied Locally (`PARTIALLY VERIFIED` — `N-BUG-26`..`N-BUG-30`, `QA-RUN22-TESTS`):**
+  1. **Receivers (`N-BUG-26`):** Guarded nullable `PendingResult?`, `context.applicationContext ?: context`, and `AppWidgetManager.getInstance(context) ?: return` in `BootReceiver.kt`, `AlarmReceiver.kt`, and `SelfCareHeroWidgetProvider.kt`.
+  2. **Navigation & Process-Death Relaunch (`N-BUG-27`):** Added `isNavGraphReady = backStackEntry != null`, live `navController.currentDestination?.route` checks in `navigateTo(): Boolean`, clean `popBackStack(TODAY, inclusive = false)` with graph-reset fallback, and gated all 4 navigation `LaunchedEffect`s in `MainActivity.kt`.
+  3. **Quick Add Semantics (`N-BUG-28`):** Disambiguated inline `TodayScreen.kt:398` button `contentDescription` to `"Quick Add Item"`, preserving `"Quick Add"` on the Speed Dial FAB in `AppShellChrome.kt:928`.
+  4. **Gemini & MCP Safety (`N-BUG-29`, `N-BUG-30`):** Enforced failure on empty/safety-blocked Gemini turns in `DirectAiTransportClient.dispatchTurn` (keeping `parseGeminiResponse` lenient) and loopback-only `McpProtocolKernel.isLocalBridgeUrl` in `exportMcpJsonConfig`.
+  5. **Test & Reporting Fixes (`QA-RUN22-TESTS`):** Fixed 2 Robolectric scroll/selector assertions, Direct Boot `.bak` copy ordering (`AtomicFile.finishWrite()`), OAuth `{8,512}` fixture + negative check, `isSafeEnvVarName("")` optional-sentinel contract, added `unexecuted_count` to `summarize_android_tests.py`, and added `RUNNER_ABORTED_OR_ERROR` stderr diagnostic to `run-android-instrumentation-fast.py`.
+  6. **Added 4 Regression Tests (Zero Weakening/Skips):** `Phase2AuditRegressionTest.alarmReceiverAndBootReceiverHandleNullPendingResultSafely`, `Phase2NavigationAndHomeTest.mainActivityGatesNavigationOnNavGraphReadinessAndDisambiguatesQuickAdd`, `StudioV3McpAndHarnessTest.localBridgeUrlValidationAndGeminiEmptyCandidateFailure`, and `CairnWholeAppChaosReceiversAndAccessibilityInstrumentationTest.bootReceiverIgnoresSpoofedActionsAndMissingExtrasSafely`.
+- **Unexecuted / Unavailable Locally:** JDK 17 Gradle compilation, `1,039` JVM unit tests, Robolectric, Android Lint, `85` API 35/34/26 instrumentation tests, API 35 exploration, and Run `#22` API 34/26 downloadable artifact logs.
+- **Final Verdict:** **`ANDROID BASELINE NOT VERIFIED`** until Run `#23+` CI passes all required lanes.
+

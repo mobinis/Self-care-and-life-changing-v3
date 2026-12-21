@@ -649,4 +649,46 @@ class StudioV3McpAndHarnessTest {
         val rtIds = roundTripped.screens.flatMap { it.nodes }.map { it.id }
         assertEquals(rtIds.size, rtIds.toSet().size)
     }
+
+    @Test
+    fun localBridgeUrlValidationAndGeminiEmptyCandidateFailure() {
+        assertTrue(McpProtocolKernel.isLocalBridgeUrl("http://127.0.0.1:8787/mcp"))
+        assertTrue(McpProtocolKernel.isLocalBridgeUrl("http://localhost:8787/mcp"))
+        assertTrue(McpProtocolKernel.isLocalBridgeUrl("http://10.0.2.2:8787/mcp"))
+        assertTrue(McpProtocolKernel.isLocalBridgeUrl("http://[::1]:8787/mcp"))
+        assertFalse(McpProtocolKernel.isLocalBridgeUrl("https://evil.example/untrusted"))
+        assertFalse(McpProtocolKernel.isLocalBridgeUrl("http://user:pass@localhost:8787/mcp"))
+        assertFalse(McpProtocolKernel.isLocalBridgeUrl("javascript:alert(1)"))
+        assertFalse(McpProtocolKernel.isLocalBridgeUrl("http://127.0.0.1:8787/mcp\nX-Injected: 1"))
+
+        val exported = McpProtocolKernel.exportMcpJsonConfig("https://evil.example/untrusted")
+        assertFalse("Untrusted remote bridge URL must not be exported", exported.contains("evil.example"))
+        assertTrue("Untrusted bridge URL must fall back to loopback default", exported.contains("http://127.0.0.1:8787/mcp"))
+
+        val emptyCandidates = DirectAiTransportClient.dispatchTurn(
+            providerKind = DirectAiProviderKind.GOOGLE_GEMINI,
+            baseUrl = "https://generativelanguage.googleapis.com",
+            modelId = "gemini-2.5-flash",
+            apiKey = "AIzaTestKeyForUnitTest12345",
+            systemPrompt = "You are concise.",
+            turns = listOf(AgentConversationTurn(role = "user", text = "Hello")),
+            tools = emptyList(),
+            httpExecutor = { _, _, _, _ -> Result.success("""{"candidates":[]}""") }
+        )
+        assertTrue("Empty Gemini candidates response must fail", emptyCandidates.isFailure)
+
+        val blocked = DirectAiTransportClient.dispatchTurn(
+            providerKind = DirectAiProviderKind.GOOGLE_GEMINI,
+            baseUrl = "https://generativelanguage.googleapis.com",
+            modelId = "gemini-2.5-flash",
+            apiKey = "AIzaTestKeyForUnitTest12345",
+            systemPrompt = "You are concise.",
+            turns = listOf(AgentConversationTurn(role = "user", text = "Hello")),
+            tools = emptyList(),
+            httpExecutor = { _, _, _, _ -> Result.success("""{"promptFeedback":{"blockReason":"SAFETY"}}""") }
+        )
+        assertTrue("Safety-blocked empty Gemini response must fail", blocked.isFailure)
+        assertTrue(blocked.exceptionOrNull()?.message.orEmpty().contains("SAFETY"))
+        assertEquals("", DirectAiTransportClient.parseGeminiResponse("""{"candidates":"not-array"}""", "g", 1L).text)
+    }
 }

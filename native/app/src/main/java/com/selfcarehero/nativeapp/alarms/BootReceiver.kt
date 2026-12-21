@@ -30,7 +30,7 @@ class BootReceiver : BroadcastReceiver() {
             return
         }
         val pendingResult = goAsync()
-        val appContext = context.applicationContext
+        val appContext = context.applicationContext ?: context
         val actionShort = action.substringAfterLast('.')
         try {
             bootScope.launch {
@@ -103,7 +103,7 @@ class BootReceiver : BroadcastReceiver() {
                 }
             }
         } catch (_: Throwable) {
-            runCatching { pendingResult.finish() }
+            runCatching { pendingResult?.finish() }
         }
     }
 
@@ -129,7 +129,7 @@ class BootReceiver : BroadcastReceiver() {
 
         internal suspend fun runWithWakeLockAndFinish(
             appContext: Context,
-            pendingResult: PendingResult,
+            pendingResult: PendingResult?,
             wakeLockTag: String,
             acquireTimeoutMs: Long,
             powerManagerProvider: (Context) -> PowerManager? = { ctx ->
@@ -138,7 +138,7 @@ class BootReceiver : BroadcastReceiver() {
             block: suspend () -> Unit
         ) = runWithWakeLockAndFinish(
             appContext = appContext,
-            onFinish = { pendingResult.finish() },
+            onFinish = { pendingResult?.finish() },
             wakeLockTag = wakeLockTag,
             acquireTimeoutMs = acquireTimeoutMs,
             powerManagerProvider = powerManagerProvider,

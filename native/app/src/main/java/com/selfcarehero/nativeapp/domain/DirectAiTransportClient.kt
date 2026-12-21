@@ -216,7 +216,20 @@ object DirectAiTransportClient {
                 val headers = buildGeminiHeaders(apiKey)
                 val body = CloudAiHubEngine.hubJson.encodeToString(buildGeminiGenerateContentPayload(systemPrompt, turns, tools))
                 executor(url, headers, body, cancelFlag).mapCatching { raw ->
-                    parseGeminiResponse(raw, safeModelId, System.currentTimeMillis() - startMs)
+                    val parsed = parseGeminiResponse(raw, safeModelId, System.currentTimeMillis() - startMs)
+                    if (parsed.text.isBlank() && parsed.toolCalls.isEmpty()) {
+                        val blockReason = runCatching {
+                            val root = safeRootObject(raw)
+                            ((root["promptFeedback"] as? JsonObject)?.get("blockReason") as? JsonPrimitive)?.contentOrNull
+                        }.getOrNull()?.trim().orEmpty()
+                        val detail = if (blockReason.isNotBlank()) {
+                            "Gemini returned no candidate response (blockReason=${CloudAiHubEngine.redactSensitiveText(blockReason).take(64)})."
+                        } else {
+                            "Gemini returned an empty response with no candidates."
+                        }
+                        throw IllegalStateException(detail)
+                    }
+                    parsed
                 }
             }
             DirectAiProviderKind.OPENROUTER,

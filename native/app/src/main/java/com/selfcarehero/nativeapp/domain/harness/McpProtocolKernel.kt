@@ -688,6 +688,18 @@ object McpProtocolKernel {
         }
     }
 
+    fun isLocalBridgeUrl(rawUrl: String): Boolean {
+        val trimmed = rawUrl.trim()
+        if (trimmed.isBlank() || trimmed.length > 2_048) return false
+        if (trimmed.any { it.isISOControl() || it.isWhitespace() }) return false
+        val uri = runCatching { java.net.URI(trimmed) }.getOrNull() ?: return false
+        val scheme = uri.scheme?.lowercase(Locale.ROOT) ?: return false
+        if (scheme != "http" && scheme != "https") return false
+        if (!uri.userInfo.isNullOrBlank()) return false
+        val host = uri.host?.lowercase(Locale.ROOT)?.removePrefix("[")?.removeSuffix("]") ?: return false
+        return host == "localhost" || host == "127.0.0.1" || host == "10.0.2.2" || host == "::1"
+    }
+
     /**
      * Generates a portable `.mcp.json` configuration usable by Cursor, Claude Desktop,
      * Cline, OpenCode, or FastMCP local bridges without embedding any API keys.
@@ -696,7 +708,7 @@ object McpProtocolKernel {
         localBridgeUrl: String = "http://127.0.0.1:8787/mcp",
         includePluginCount: Int = 0
     ): String {
-        val safeUrl = if (CloudAiHubEngine.isSafeServerBaseUrl(localBridgeUrl)) localBridgeUrl else "http://127.0.0.1:8787/mcp"
+        val safeUrl = if (isLocalBridgeUrl(localBridgeUrl)) localBridgeUrl.trim() else "http://127.0.0.1:8787/mcp"
         val doc = buildJsonObject {
             put("mcpServers", buildJsonObject {
                 put(SERVER_NAME, buildJsonObject {

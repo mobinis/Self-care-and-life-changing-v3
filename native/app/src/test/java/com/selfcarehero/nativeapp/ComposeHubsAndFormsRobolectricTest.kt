@@ -155,8 +155,8 @@ class ComposeHubsAndFormsRobolectricTest {
 
         composeTestRule.onNodeWithText("Sources").performScrollTo().performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithText("Evidence & scope transparency").assertIsDisplayed()
-        composeTestRule.onAllNodesWithText("Neuroplasticity", substring = true).onFirst().assertIsDisplayed()
+        composeTestRule.onNodeWithText("Evidence & scope transparency").performScrollTo().assertIsDisplayed()
+        composeTestRule.onAllNodesWithText("Neuroplasticity", substring = true).onFirst().performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -205,9 +205,9 @@ class ComposeHubsAndFormsRobolectricTest {
 
         composeTestRule.waitForIdle()
         composeTestRule.onAllNodes(hasScrollToNodeAction()).onFirst()
-            .performScrollToNode(hasText("Courses", substring = true))
+            .performScrollToNode(hasText("Search courses, lessons, books, or videos"))
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithText("Courses", substring = true).performClick()
+        composeTestRule.onNodeWithContentDescription("Courses").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("Search courses, lessons, books, or videos").assertIsDisplayed()
     }

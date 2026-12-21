@@ -199,10 +199,11 @@ class CairnPersistenceMigrationAndRecoveryInstrumentationTest {
             )
 
             store.savePlan(listOf(firstInstance), nowMs = nowMs)
-            // Keep explicit .bak representing prior valid commit, then corrupt primary storeFile
+            store.savePlan(listOf(secondInstance), nowMs = nowMs + 1_000L)
+            // AtomicFile.finishWrite() deletes .bak on successful commit; seed .bak from the last
+            // valid commit before simulating primary corruption (e.g. crash/bit-flip mid-write).
             val backupFile = File(deScratch, "${storeFile.name}.bak")
             storeFile.copyTo(backupFile, overwrite = true)
-            store.savePlan(listOf(secondInstance), nowMs = nowMs + 1_000L)
             storeFile.writeText("{corrupt_json_without_closing_brace", Charsets.UTF_8)
 
             val recovered = store.loadSnapshotResult()
@@ -210,7 +211,10 @@ class CairnPersistenceMigrationAndRecoveryInstrumentationTest {
             val loaded = recovered as DirectBootLoadResult.Loaded
             assertTrue(loaded.recoveredFromBackup)
             assertEquals(DirectBootRecoverySource.BACKUP_FILE, loaded.recoverySource)
-            assertTrue(File(deScratch, "${storeFile.name}.corrupt").exists())
+            assertEquals(listOf("qa_alarm_2"), loaded.value.instances.map { it.uniqueKey })
+            val quarantinedFile = File(deScratch, "${storeFile.name}.corrupt")
+            assertTrue(quarantinedFile.exists())
+            assertEquals("{corrupt_json_without_closing_brace", quarantinedFile.readText(Charsets.UTF_8))
 
             val sampleEvent = DirectBootEventEntry(
                 timestampMs = nowMs,

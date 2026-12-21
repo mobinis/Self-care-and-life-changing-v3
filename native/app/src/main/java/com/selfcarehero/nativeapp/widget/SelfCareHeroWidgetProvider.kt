@@ -23,7 +23,7 @@ class SelfCareHeroWidgetProvider : AppWidgetProvider() {
         if (action !in SUPPORTED_ACTIONS) return
         super.onReceive(context, intent)
         if (action == ACTION_WIDGET_UPDATE) {
-            val mgr = AppWidgetManager.getInstance(context)
+            val mgr = AppWidgetManager.getInstance(context) ?: return
             val ids = mgr.getAppWidgetIds(ComponentName(context, SelfCareHeroWidgetProvider::class.java))
             if (ids.isNotEmpty()) {
                 onUpdate(context, mgr, ids)
@@ -33,7 +33,7 @@ class SelfCareHeroWidgetProvider : AppWidgetProvider() {
 
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         val pendingResult = goAsync()
-        val appContext = context.applicationContext
+        val appContext = context.applicationContext ?: context
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val repo = SanctuaryRepository(appContext)
@@ -82,7 +82,7 @@ class SelfCareHeroWidgetProvider : AppWidgetProvider() {
             } catch (_: Exception) {
                 // Keep previous widget snapshot on transient storage/database errors.
             } finally {
-                pendingResult.finish()
+                runCatching { pendingResult?.finish() }
             }
         }
     }

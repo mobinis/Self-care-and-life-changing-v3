@@ -43,14 +43,15 @@ Never confuse **Phase 2.5 Target Architecture (`PROPOSED` / `APPROVED` Direction
 
 ## 3. Verified Repository State & Build Snapshot
 
-- **Workspace Counts (`VERIFIED` 2026-12-21):** `182` native main `.kt` (`176,629` LOC), `100` unit test `.kt` (`1,035 @Test`), `13` `androidTest` `.kt` (`84 @Test`), `51` Web `.ts`/`.tsx` (`30,565` LOC), `42` `docs/product` `.md` (`28` Phase 1/2 + `14` Phase 2.5), `27` `docs/quality` files (`26` `.md` incl. `4` `STAGE_0_*.md` + `4` `ANDROID_*.md` + `1` `.json`), `6` `docs/governance` `.md`.
+- **Workspace Counts (`VERIFIED` 2026-12-21):** `182` native main `.kt` (`176,629` LOC), `100` unit test `.kt` (`1,039 @Test`), `13` `androidTest` `.kt` (`85 @Test`), `51` Web `.ts`/`.tsx` (`30,565` LOC), `42` `docs/product` `.md` (`28` Phase 1/2 + `14` Phase 2.5), `27` `docs/quality` files (`26` `.md` incl. `4` `STAGE_0_*.md` + `4` `ANDROID_*.md` + `1` `.json`), `6` `docs/governance` `.md`.
 - **VCS State:** **`GIT_ABSENT`** (`.git` missing from sandbox; exact commit SHA / push status cannot be checked locally).
 - **Last Known Real Android CI Builds & Recovery Standing:**
   - `Cairn Android Emulator QA Lab` Run `#10` (`c087a38`): **`FAILED`** at `:app:compileDebugKotlin` (`N-BUG-11`, `N-BUG-12`).
   - `Cairn Android Emulator QA Lab` Run `#13` (`cca1ef6`, run `50749832649`): **`FAILED`** at `:app:compileDebugAndroidTestKotlin` (3 API-drift errors: `N-BUG-19`..`N-BUG-21`); `Emulator Smoke & Chaos` and `Compatibility Matrix` **`SKIPPED`**.
   - CI Run `#18` (`50783748711`): **`FAILED`** at `:app:compileDebugUnitTestKotlin` (`N-BUG-23` invalid import `selectGrowthHub`, `N-BUG-24` nonexistent `LifeRealm.FINANCE_ADMIN`).
   - CI Run `#21` (`50799784536`, commit `e1e1ce22`): APKs/static/web `PASS`; `10/1,035` JVM unit tests failed; API 35 exploration & instrumentation (`ZERO_TESTS_EXECUTED`), API 34/26 matrix, and Final Honest Quality Gate `FAILED`.
-  - Local disk contains uncompiled Run `#21` repairs (`AppDatabase.resetInstanceForTesting()`, `CairnTestFixtures` `ViewModelStore` cleanup across 7 VM suites, `5.json` v5 hash update, `N-BUG-22`, `P-02`, single-process emulator scripts, `generate-bug-report.py` exploration guards, `1,036` unit `@Test`) plus prior `N-BUG-11`, `N-BUG-12`, `N-BUG-19`..`N-BUG-21`, `N-BUG-23`..`N-BUG-25` (`TD-02` release signing gate) and synthetic 13-table `v2 -> v5` migration test — verdict **`ANDROID BASELINE NOT VERIFIED`** locally because JDK 17 / Android SDK 36 / `adb` / KVM are absent in this environment.
+  - CI Run `#22` (`50807224963`, commit `a27df15`): APKs, `RoomMigrationContractTest`, `VaultImportSafeguardTest`, `46/47` exploration, and strict Monkey `2500` `PASS`; JVM `2/1,036` failed; API 35 exploration `process_death_relaunch` failed; API 35 instrumentation aborted at `45/84` (`AlarmReceiver.kt:37` NPE); API 34/26 matrix `FAILED` (artifact logs absent locally); Final Honest Quality Gate `FAILED`.
+  - Local disk contains uncompiled Run `#22` repairs (`N-BUG-26`..`N-BUG-30`, `QA-RUN22-TESTS`, 4 new regression tests, runner/summary hardening) plus prior Run `#21` and `TD-02` fixes — verdict **`ANDROID BASELINE NOT VERIFIED`** locally because JDK 17 / Android SDK 36 / `adb` / KVM are absent in this environment.
 - **Open Known Defects & Hazards:**
   - `N-BUG-22` & `P-02` fixed locally (`PARTIALLY VERIFIED` — awaiting CI emulator/Gradle confirmation).
   - `11` empty `catch` blocks (`9` bare empty in `alarms/` + `BootReceiver.kt`), `111` `.first()`/`.last()` calls awaiting guard audit.

@@ -217,4 +217,18 @@ class Phase2AuditRegressionTest {
         assertTrue("CancellationException must not be swallowed", caughtCancellation)
         assertEquals("onFinish/PendingResult.finish must run exactly once", 1, finishCount.get())
     }
+
+    @Test
+    fun alarmReceiverAndBootReceiverHandleNullPendingResultSafely() = runBlocking {
+        val executed = AtomicBoolean(false)
+        BootReceiver.runWithWakeLockAndFinish(
+            appContext = app,
+            pendingResult = null,
+            wakeLockTag = "Cairn::NullPendingResultTest",
+            acquireTimeoutMs = 5_000L,
+            powerManagerProvider = { null },
+            block = { executed.set(true) }
+        )
+        assertTrue("Block must execute cleanly when goAsync() returns null", executed.get())
+    }
 }

@@ -326,9 +326,12 @@ class CairnWholeAppAiSecurityAndPluginsMatrixInstrumentationTest {
         }
 
         assertTrue(CloudAiHubEngine.isSafeEnvVarName("GEMINI_API_KEY"))
+        assertTrue(CloudAiHubEngine.isSafeEnvVarName("NONE"))
+        assertTrue("Blank env var represents optional 'no key env var'", CloudAiHubEngine.isSafeEnvVarName(""))
         assertFalse(CloudAiHubEngine.isSafeEnvVarName("BAD;rm -rf /"))
-        assertFalse(CloudAiHubEngine.isSafeEnvVarName(""))
         assertFalse(CloudAiHubEngine.isSafeEnvVarName("123_INVALID"))
+        assertFalse(CloudAiHubEngine.isSafeEnvVarName("lower_case_var"))
+        assertFalse(CloudAiHubEngine.isSafeEnvVarName("sk-proj-secret1234567890"))
     }
 
     @Test
