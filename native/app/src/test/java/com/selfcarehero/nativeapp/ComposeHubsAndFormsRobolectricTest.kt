@@ -150,11 +150,21 @@ class ComposeHubsAndFormsRobolectricTest {
         AsyncTestAwait.awaitCondition(description = "Becoming prompts paused") {
             vm.appState.value.becomingPreferences?.allPromptsPaused == true
         }
-        composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithText("All Prompts Paused (Resume)").assertIsDisplayed()
+        composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+            composeTestRule.onAllNodesWithText("All Prompts Paused (Resume)").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeTestRule.onNodeWithText("All Prompts Paused (Resume)").performScrollTo().assertIsDisplayed()
 
-        composeTestRule.onNodeWithText("Sources").performScrollTo().performClick()
+        val lazyContainers = composeTestRule.onAllNodes(hasScrollToNodeAction())
+        val lazyCount = runCatching { lazyContainers.fetchSemanticsNodes().size }.getOrDefault(0)
+        for (idx in 0 until lazyCount) {
+            runCatching { lazyContainers[idx].performScrollToNode(hasText("Sources")) }
+        }
         composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Sources").performScrollTo().performClick()
+        composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+            composeTestRule.onAllNodesWithText("Evidence & scope transparency").fetchSemanticsNodes().isNotEmpty()
+        }
         composeTestRule.onNodeWithText("Evidence & scope transparency").performScrollTo().assertIsDisplayed()
         composeTestRule.onAllNodesWithText("Neuroplasticity", substring = true).onFirst().performScrollTo().assertIsDisplayed()
     }

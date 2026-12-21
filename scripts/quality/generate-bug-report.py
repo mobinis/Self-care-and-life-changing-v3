@@ -370,10 +370,19 @@ def parse_logcat_crashes(path: Path | None) -> list[dict[str, Any]]:
 
         exc_m = CAIRN_EXCEPTION_RE.search(msg)
         if exc_m:
+            tag = tm.group(3).strip() if tm else ""
+            is_benign_binder_finalized = (
+                tag == "System"
+                and "Binder has been finalized!" in msg
+                and CAIRN_CODE_PREFIX not in msg
+            )
             belongs_to_cairn = (
-                (pid is not None and pid in cairn_pids)
-                or (CAIRN_PKG in msg)
-                or (CAIRN_CODE_PREFIX in msg)
+                not is_benign_binder_finalized
+                and (
+                    (pid is not None and pid in cairn_pids)
+                    or (CAIRN_PKG in msg)
+                    or (CAIRN_CODE_PREFIX in msg)
+                )
             )
             if belongs_to_cairn:
                 normalized = re.sub(r"\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}\.\d+\s+\d+\s+\d+\s+", "", raw).strip()
@@ -558,6 +567,7 @@ def _run_self_test() -> int:
             "12-20 10:00:02.000  9999  9999 E AndroidRuntime: FATAL EXCEPTION: main\n"
             "12-20 10:00:02.001  9999  9999 E AndroidRuntime: Process: com.google.android.gms, PID: 9999\n"
             "12-20 10:00:02.002  9999  9999 E AndroidRuntime: java.lang.RuntimeException: gms flake\n"
+            "12-20 10:00:02.500  5555  5560 E System  : java.lang.IllegalStateException: Binder has been finalized!\n"
             "12-20 10:00:03.000  5555  5555 E AndroidRuntime: FATAL EXCEPTION: main\n"
             "12-20 10:00:03.001  5555  5555 E AndroidRuntime: Process: io.github.mobinis.cairn, PID: 5555\n"
             "12-20 10:00:03.002  5555  5555 E AndroidRuntime: java.lang.IllegalStateException: broken state\n"
@@ -605,10 +615,12 @@ def _run_self_test() -> int:
         assert len(report["slow_tests"]) == 1
         categories = {b["category"] for b in report["bugs"]}
         assert {"COMPILE", "INFRA", "LINT", "TEST_FAILURE", "CRASH", "CHAOS"}.issubset(categories), categories
-        # Verify GMS noise ignored & Lint warning ignored
+        # Verify GMS noise, non-fatal Binder finalizer noise, & Lint warning ignored
         all_msgs = " ".join(b["message"] + " " + b["signature"] for b in report["bugs"])
         assert "gms flake" not in all_msgs
+        assert "Binder has been finalized!" not in all_msgs
         assert "UnusedResources" not in all_msgs
+        assert "broken state" in all_msgs
         # Verify deterministic fingerprints
         for b in report["bugs"]:
             assert re.fullmatch(r"[a-f0-9]{12}", b["fingerprint"]), b

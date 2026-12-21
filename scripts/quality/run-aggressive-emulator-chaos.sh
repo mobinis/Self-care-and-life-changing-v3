@@ -277,16 +277,49 @@ verify_screen_state() {
     return 1
   fi
 
-  # Dump real UI hierarchy and pull locally (retry once if uiautomator busy)
-  local dumped=0 attempt
-  for attempt in 1 2; do
-    if adb shell uiautomator dump "$REMOTE_DUMP" >/dev/null 2>&1 && adb pull "$REMOTE_DUMP" "$dump_path" >/dev/null 2>&1; then
-      if [ -s "$dump_path" ]; then
-        dumped=1
-        break
+  # Dump and verify UI hierarchy, polling briefly only while an in-flight
+  # singleTop onNewIntent -> Compose NavHost transition settles (WRONG_DESTINATION).
+  local dumped=0 verify_json="" verify_rc=1 verify_status="" max_polls=6 poll
+  for poll in $(seq 1 "$max_polls"); do
+    dumped=0
+    local attempt
+    for attempt in 1 2; do
+      if adb shell uiautomator dump "$REMOTE_DUMP" >/dev/null 2>&1 && adb pull "$REMOTE_DUMP" "$dump_path" >/dev/null 2>&1; then
+        if [ -s "$dump_path" ]; then
+          dumped=1
+          break
+        fi
       fi
+      sleep 0.35
+    done
+
+    if [ "$dumped" -ne 1 ]; then
+      break
     fi
-    sleep 0.35
+
+    local py_args=("$UI_VERIFIER" --xml "$dump_path" --require-package "$PKG" --min-text-nodes 1)
+    if [ -n "$hub_arg" ]; then
+      py_args+=(--hub "$hub_arg")
+    elif [ -n "$route_arg" ]; then
+      py_args+=(--route "$route_arg")
+    fi
+
+    verify_json="$(python3 "${py_args[@]}" 2>&1)"
+    verify_rc=$?
+    if [ "$verify_rc" -eq 0 ]; then
+      break
+    fi
+
+    verify_status="$(python3 -c 'import json,sys
+try:
+    print(json.loads(sys.argv[1]).get("status",""))
+except Exception:
+    print("")
+' "$verify_json")"
+    if [ "$verify_status" != "WRONG_DESTINATION" ] || [ "$poll" -eq "$max_polls" ]; then
+      break
+    fi
+    sleep 0.6
   done
 
   if [ "$dumped" -ne 1 ]; then
@@ -298,17 +331,6 @@ verify_screen_state() {
     record_failure "$step" "DUMP_FAILED" "uiautomator dump failed or returned empty XML after $step" "$dur" "$pid" "$repro_cmd" "$shot_rel" ""
     return 1
   fi
-
-  local py_args=("$UI_VERIFIER" --xml "$dump_path" --require-package "$PKG" --min-text-nodes 1)
-  if [ -n "$hub_arg" ]; then
-    py_args+=(--hub "$hub_arg")
-  elif [ -n "$route_arg" ]; then
-    py_args+=(--route "$route_arg")
-  fi
-
-  local verify_json verify_rc
-  verify_json="$(python3 "${py_args[@]}" 2>&1)"
-  verify_rc=$?
 
   local t1 dur
   t1="$(now_ms)"

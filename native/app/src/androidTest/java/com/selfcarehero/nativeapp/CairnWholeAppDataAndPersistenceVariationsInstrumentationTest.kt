@@ -216,9 +216,26 @@ class CairnWholeAppDataAndPersistenceVariationsInstrumentationTest {
         assertFalse(BackupEngine.validateAndPrepareImport("null").valid)
 
         val valid = BackupEngine.createExportPayload(SeedDataFactory.createInitialState().copy(coins = 50))
-        val encoded = SanctuaryJson.encodeToString(valid).replace(""""coins":50""", """"coins":999999""")
+        val validEncoded = SanctuaryJson.encodeToString(valid)
+        val encoded = validEncoded.replace(""""coins":50""", """"coins":999999""")
+        assertNotEquals("Tampered JSON fixture must differ from original export", validEncoded, encoded)
         val tampered = BackupEngine.validateAndPrepareImport(encoded)
-        assertFalse("Tampered checksum must fail validation", tampered.valid)
+        assertEquals("Tampered checksum must be flagged unverified", false, tampered.checksumVerified)
+        assertEquals("Tampered checksum must set integritySource=failed", "failed", tampered.integritySource)
+        val (dbName, db) = SyntheticQaHarness.openIsolatedDatabase(context, "qa_tampered_backup")
+        try {
+            val cipher = AndroidKeystoreJournalCipher("cairn_qa_tamper_${SyntheticQaHarness.uniqueSuffix()}")
+            val repo = SanctuaryRepository(context, atRestCipher = cipher, customDb = db)
+            runBlocking {
+                repo.persistFullState(SeedDataFactory.createInitialState().copy(coins = 50))
+                val commitResult = repo.commitValidatedImport(tampered)
+                assertTrue("Tampered checksum import must be rejected by commit boundary", commitResult.isFailure)
+                assertEquals(50, repo.getCurrentAppStateSync().coins)
+            }
+        } finally {
+            db.close()
+            context.deleteDatabase(dbName)
+        }
 
         val deeplyNested = "{".repeat(80) + "}".repeat(80)
         assertFalse("Deeply nested malformed payload must be rejected", BackupEngine.validateAndPrepareImport(deeplyNested).valid)
@@ -343,12 +360,38 @@ class CairnWholeAppDataAndPersistenceVariationsInstrumentationTest {
         }
 
         val tasks = listOf(
-            TimeBlockTask(id = "r1", title = "Deep", date = "2026-12-20", scheduledTime = "09:00", estimatedDurationMinutes = 60, completed = true, category = "deep-work"),
-            TimeBlockTask(id = "r2", title = "Rest", date = "2026-12-20", scheduledTime = "11:00", estimatedDurationMinutes = 30, category = "rest")
+            TimeBlockTask(
+                id = "r1",
+                title = "Deep",
+                date = "2026-12-20",
+                scheduledTime = "09:00",
+                estimatedDurationMinutes = 60,
+                actualDurationMinutes = 60,
+                completed = true,
+                category = "deep-work"
+            ),
+            TimeBlockTask(
+                id = "r2",
+                title = "Rest",
+                date = "2026-12-20",
+                scheduledTime = "11:00",
+                estimatedDurationMinutes = 30,
+                category = "rest"
+            ),
+            TimeBlockTask(
+                id = "r3",
+                title = "Fallback",
+                date = "2026-12-20",
+                scheduledTime = "13:00",
+                estimatedDurationMinutes = 15,
+                actualDurationMinutes = 0,
+                completed = true,
+                category = "learning"
+            )
         )
         val rhythm = TimeBlockingAlmanacEngine.computeDayRhythm(tasks, "2026-12-20", TimeBlockingSettings(), CircadianConfig())
-        assertTrue(rhythm.plannedMinutes >= 90)
-        assertTrue(rhythm.focusedMinutes >= 60)
+        assertTrue(rhythm.plannedMinutes >= 105)
+        assertTrue(rhythm.focusedMinutes >= 75)
         assertTrue(rhythm.recoveryMinutes >= 30)
     }
 

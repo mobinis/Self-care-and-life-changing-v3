@@ -171,7 +171,7 @@ object PinSecurity {
     }
 
     fun verifyPin(inputPin: String, storedHash: String): Boolean {
-        if (storedHash.isBlank()) return false
+        if (inputPin.isEmpty() || storedHash.isBlank()) return false
         if (storedHash.startsWith("$FORMAT_V2_PREFIX$")) {
             val parts = storedHash.split('$')
             if (parts.size != 4) return false

@@ -20,9 +20,12 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.selfcarehero.nativeapp.MainActivity
@@ -144,6 +147,16 @@ object CairnUiTestDriver {
         return tryClickNow(rule, matcher)
     }
 
+    fun clickContentDescOrScroll(
+        rule: ComposeTestRule,
+        description: String,
+        substring: Boolean = false,
+        maxScrollAttempts: Int = 6
+    ): Boolean {
+        val matcher = hasContentDescription(description, substring = substring)
+        return clickByMatcher(rule, matcher, maxScrollAttempts)
+    }
+
     fun assertTextVisibleOrScroll(
         rule: ComposeTestRule,
         text: String,
@@ -237,34 +250,93 @@ object CairnUiTestDriver {
     ): Boolean {
         if (tryClickNow(rule, matcher)) return true
 
-        // First jump any LazyRow / LazyColumn directly to the target semantics node
-        val lazyContainers = rule.onAllNodes(hasScrollToIndexAction())
-        val lazyCount = runCatching { lazyContainers.fetchSemanticsNodes().size }.getOrDefault(0)
-        for (idx in 0 until lazyCount) {
-            val scrolled = runCatching {
-                lazyContainers[idx].performScrollToNode(matcher)
-            }.isSuccess
-            if (scrolled) {
+        val horizontalLazy = hasScrollToIndexAction() and SemanticsMatcher("Horizontal ScrollAxisRange") { node ->
+            node.config.getOrNull(SemanticsProperties.HorizontalScrollAxisRange) != null
+        }
+        val verticalLazy = hasScrollToIndexAction() and SemanticsMatcher("Vertical ScrollAxisRange") { node ->
+            node.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null
+        }
+
+        // 1) Try scrolling visible horizontal LazyRows directly (never disturbing outer vertical LazyColumn).
+        if (tryScrollLazyContainers(rule, horizontalLazy, matcher)) return true
+
+        // 2) Try jumping vertical LazyColumns directly to the target (for nested sub-tabs or below-the-fold rows).
+        if (tryScrollLazyContainers(rule, verticalLazy, matcher)) return true
+
+        // 3) If previous interactions scrolled a screen header/tab strip off the top, return vertical LazyColumns to index 0 and retry horizontal LazyRows.
+        val vContainers = rule.onAllNodes(verticalLazy)
+        val vCount = runCatching { vContainers.fetchSemanticsNodes().size }.getOrDefault(0)
+        for (idx in 0 until vCount) {
+            if (runCatching { vContainers[idx].performScrollToIndex(0) }.isSuccess) {
+                rule.waitForIdle()
+                if (tryClickNow(rule, matcher)) return true
+                if (tryScrollLazyContainers(rule, horizontalLazy, matcher)) return true
+            }
+        }
+
+        // 4) Fallback: swipe axis-aware scrollables without mixing vertical swipes onto horizontal tab strips.
+        val horizontalScrollable = SemanticsMatcher("Horizontal Scrollable") { node ->
+            node.config.getOrNull(SemanticsProperties.HorizontalScrollAxisRange) != null
+        }
+        val verticalScrollable = SemanticsMatcher("Vertical Scrollable") { node ->
+            node.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null
+        }
+
+        repeat(maxScrollAttempts) {
+            val hNodes = rule.onAllNodes(horizontalScrollable)
+            val hCount = runCatching { hNodes.fetchSemanticsNodes().size }.getOrDefault(0)
+            for (idx in 0 until minOf(hCount, 4)) {
+                runCatching { hNodes[idx].performTouchInput { swipeLeft() } }
                 rule.waitForIdle()
                 if (tryClickNow(rule, matcher)) return true
             }
         }
-
-        // Fallback: gently swipe non-lazy horizontal/vertical Scrollable containers
+        repeat(minOf(maxScrollAttempts, 3)) {
+            val hNodes = rule.onAllNodes(horizontalScrollable)
+            val hCount = runCatching { hNodes.fetchSemanticsNodes().size }.getOrDefault(0)
+            for (idx in 0 until minOf(hCount, 4)) {
+                runCatching { hNodes[idx].performTouchInput { swipeRight() } }
+                rule.waitForIdle()
+                if (tryClickNow(rule, matcher)) return true
+            }
+        }
         repeat(maxScrollAttempts) {
-            val scrollables = rule.onAllNodes(hasScrollAction())
-            val count = runCatching { scrollables.fetchSemanticsNodes().size }.getOrDefault(0)
-            for (idx in 0 until minOf(count, 4)) {
-                runCatching {
-                    scrollables[idx].performTouchInput { swipeLeft() }
-                }
+            val vNodes = rule.onAllNodes(verticalScrollable)
+            val vCount = runCatching { vNodes.fetchSemanticsNodes().size }.getOrDefault(0)
+            for (idx in 0 until minOf(vCount, 3)) {
+                runCatching { vNodes[idx].performTouchInput { swipeUp() } }
                 rule.waitForIdle()
                 if (tryClickNow(rule, matcher)) return true
-                runCatching {
-                    scrollables[idx].performTouchInput { swipeUp() }
-                }
+                if (tryScrollLazyContainers(rule, horizontalLazy, matcher)) return true
+            }
+        }
+        repeat(minOf(maxScrollAttempts, 3)) {
+            val vNodes = rule.onAllNodes(verticalScrollable)
+            val vCount = runCatching { vNodes.fetchSemanticsNodes().size }.getOrDefault(0)
+            for (idx in 0 until minOf(vCount, 3)) {
+                runCatching { vNodes[idx].performTouchInput { swipeDown() } }
                 rule.waitForIdle()
                 if (tryClickNow(rule, matcher)) return true
+                if (tryScrollLazyContainers(rule, horizontalLazy, matcher)) return true
+            }
+        }
+        return false
+    }
+
+    private fun tryScrollLazyContainers(
+        rule: ComposeTestRule,
+        containerMatcher: SemanticsMatcher,
+        targetMatcher: SemanticsMatcher
+    ): Boolean {
+        val containers = rule.onAllNodes(containerMatcher)
+        val count = runCatching { containers.fetchSemanticsNodes().size }.getOrDefault(0)
+        for (idx in 0 until count) {
+            val scrolled = runCatching {
+                containers[idx].performScrollToNode(targetMatcher)
+            }.isSuccess
+            if (scrolled) {
+                rule.waitForIdle()
+                if (tryClickNow(rule, targetMatcher)) return true
             }
         }
         return false
@@ -276,6 +348,7 @@ object CairnUiTestDriver {
         if (count == 0) return false
         val node = nodes.onFirst()
         runCatching { node.performScrollTo() }
+        rule.waitForIdle()
         val clicked = runCatching {
             node.performClick()
             true

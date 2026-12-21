@@ -113,8 +113,8 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
 
             // Return to Today & exercise date navigation forward/back
             CairnUiTestDriver.requireClickTab(composeRule, "Today")
-            repeat(2) { CairnUiTestDriver.requireClickContentDesc(composeRule, "Next day") }
-            repeat(2) { CairnUiTestDriver.requireClickContentDesc(composeRule, "Previous day") }
+            repeat(2) { CairnUiTestDriver.requireClickContentDesc(composeRule, "Next date") }
+            repeat(2) { CairnUiTestDriver.requireClickContentDesc(composeRule, "Previous date") }
 
             scenario.recreate()
             composeRule.waitForIdle()
@@ -129,6 +129,7 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
         ).use {
             CairnUiTestDriver.waitForHomeChrome(composeRule)
             CairnUiTestDriver.requireClickTab(composeRule, "Today")
+            CairnUiTestDriver.requireClickTab(composeRule, "24h Grid")
             assertTrue(
                 "Square24HourDayGrid summary bar ('planned') must render",
                 CairnUiTestDriver.assertTextVisibleOrScroll(composeRule, "planned", substring = true)
@@ -136,13 +137,13 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
             // Tap an open hour slot to open block creator modal, verify & close it cleanly
             assertTrue(
                 "Expected at least one open hour tile inside Square24HourDayGrid",
-                CairnUiTestDriver.clickContentDescIfPresent(composeRule, "open hour", substring = true)
+                CairnUiTestDriver.clickContentDescOrScroll(composeRule, "open hour", substring = true)
             )
             composeRule.waitForIdle()
             CairnUiTestDriver.dismissOpenOverlayIfAny(composeRule)
 
             // If seed data includes occupied hour blocks, open HourDetailBottomSheet and verify Close button
-            if (CairnUiTestDriver.clickContentDescIfPresent(composeRule, "minutes", substring = true)) {
+            if (CairnUiTestDriver.clickContentDescOrScroll(composeRule, "minutes", substring = true)) {
                 composeRule.waitForIdle()
                 CairnUiTestDriver.dismissOpenOverlayIfAny(composeRule)
             }
@@ -263,7 +264,7 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
             listOf("All", "Recurring", "Quick Alerts").forEach { filter ->
                 CairnUiTestDriver.requireClickTab(composeRule, filter, substring = true)
             }
-            CairnUiTestDriver.requireClickTab(composeRule, "Adaptive", substring = true)
+            CairnUiTestDriver.requireClickTab(composeRule, "Health Check", substring = true)
             CairnUiTestDriver.requireClickText(composeRule, "Default: Hard Lockscreen")
             CairnUiTestDriver.requireClickText(composeRule, "Default: Normal Alert")
             scenario.recreate()
@@ -360,7 +361,7 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
             CairnUiTestDriver.waitForHomeChrome(composeRule)
             composeRule.onNodeWithContentDescription("More Options").performClick()
             composeRule.waitUntilAtLeastOneExists(hasText("Lock App Now"), timeoutMillis = 6_000L)
-            composeRule.onNodeWithText("Lock App Now").performClick()
+            CairnUiTestDriver.requireClickText(composeRule, "Lock App Now")
             composeRule.waitUntilAtLeastOneExists(hasText("2"), timeoutMillis = 8_000L)
         }
     }

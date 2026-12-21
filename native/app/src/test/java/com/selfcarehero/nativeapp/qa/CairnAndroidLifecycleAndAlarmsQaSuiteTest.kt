@@ -421,7 +421,10 @@ class CairnAndroidLifecycleAndAlarmsQaSuiteTest {
         val text = br.readText()
         assertTrue(text.contains("SUPPORTED_ACTIONS"))
         assertTrue(text.contains("wakeLock.release()"))
-        assertTrue(text.contains("pendingResult.finish()"))
+        assertTrue(
+            "BootReceiver must finish its async PendingResult safely (null-safe pendingResult?.finish() required)",
+            text.contains("pendingResult?.finish()") || text.contains("pendingResult.finish()")
+        )
     }
 
     // ==================== MANIFEST & LIFECYCLE COMPONENT CONTRACTS (AND-035 .. AND-042) ====================

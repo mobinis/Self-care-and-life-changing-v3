@@ -26,6 +26,7 @@ import com.selfcarehero.nativeapp.domain.SeedDataFactory
 import com.selfcarehero.nativeapp.domain.TimeBlockTask
 import com.selfcarehero.nativeapp.domain.harness.OpenRouterOAuthHelper
 import com.selfcarehero.nativeapp.domain.harness.ProviderModelCatalog
+import com.selfcarehero.nativeapp.testutil.CairnUiTestDriver
 import com.selfcarehero.nativeapp.testutil.SyntheticQaHarness
 import com.selfcarehero.nativeapp.ui.components.CairnIcons
 import kotlinx.coroutines.runBlocking
@@ -93,13 +94,13 @@ class CairnAggressiveEmulatorChaosInstrumentationTest {
         }
         ActivityScenario.launch<MainActivity>(intent).use {
             composeRule.waitUntilAtLeastOneExists(hasText("Connect"), timeoutMillis = 12_000L)
-            composeRule.onNodeWithText("Connect").performClick()
+            CairnUiTestDriver.requireClickTab(composeRule, "Connect")
             composeRule.waitUntilAtLeastOneExists(hasText("BYOK Provider Vault (Encrypted)"), timeoutMillis = 8_000L)
-            composeRule.onNodeWithText("BYOK Provider Vault (Encrypted)").performScrollTo().performClick()
+            CairnUiTestDriver.requireClickText(composeRule, "BYOK Provider Vault (Encrypted)")
             composeRule.waitUntilAtLeastOneExists(hasText("1-Tap OpenAI-Compatible Presets"), timeoutMillis = 6_000L)
 
             // Select Google Gemini and assert strictly Gemini models appear (not Llama 3.3 70B OpenRouter)
-            composeRule.onNodeWithText("Google Gemini").performScrollTo().performClick()
+            CairnUiTestDriver.requireClickText(composeRule, "Google Gemini")
             composeRule.waitUntilAtLeastOneExists(hasText("Google Gemini models"), timeoutMillis = 6_000L)
             assertTrue(composeRule.onAllNodesWithText("Gemini 4 Hydrogen").fetchSemanticsNodes().isNotEmpty())
             assertTrue(
@@ -108,18 +109,18 @@ class CairnAggressiveEmulatorChaosInstrumentationTest {
             )
 
             // Switch to Anthropic Claude and assert strictly Claude models appear
-            composeRule.onNodeWithText("Anthropic Claude").performScrollTo().performClick()
+            CairnUiTestDriver.requireClickText(composeRule, "Anthropic Claude")
             composeRule.waitUntilAtLeastOneExists(hasText("Anthropic Claude models"), timeoutMillis = 6_000L)
             assertTrue(composeRule.onAllNodesWithText("Claude Sonnet 4").fetchSemanticsNodes().isNotEmpty())
             assertTrue(composeRule.onAllNodesWithText("Gemini 4 Hydrogen").fetchSemanticsNodes().isEmpty())
 
             // Switch to Groq preset and assert strictly Groq models appear
-            composeRule.onNodeWithText("Groq (Free Tier)").performScrollTo().performClick()
+            CairnUiTestDriver.requireClickText(composeRule, "Groq (Free Tier)")
             composeRule.waitUntilAtLeastOneExists(hasText("Groq models"), timeoutMillis = 6_000L)
             assertTrue(composeRule.onAllNodesWithText("Llama 3.3 70B").fetchSemanticsNodes().isNotEmpty())
 
             // Switch to Local Endpoint (Ollama) and verify OpenRouter labels stay absent
-            composeRule.onNodeWithText("Local Endpoint").performScrollTo().performClick()
+            CairnUiTestDriver.requireClickText(composeRule, "Local Endpoint")
             composeRule.waitUntilAtLeastOneExists(hasText("Local Endpoint models"), timeoutMillis = 6_000L)
             assertTrue(composeRule.onAllNodesWithText("Qwen 3 8B").fetchSemanticsNodes().isNotEmpty())
         }

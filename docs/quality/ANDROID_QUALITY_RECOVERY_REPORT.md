@@ -78,3 +78,16 @@ This execution pass verified prior quality recovery fixes on disk and completed 
 - **Unexecuted / Unavailable Locally:** JDK 17 Gradle compilation, `1,039` JVM unit tests, Robolectric, Android Lint, `85` API 35/34/26 instrumentation tests, API 35 exploration, and Run `#22` API 34/26 downloadable artifact logs.
 - **Final Verdict:** **`ANDROID BASELINE NOT VERIFIED`** until Run `#23+` CI passes all required lanes.
 
+---
+
+## 7. Run #23 Root-Cause Repair Update (`2026-12-21`)
+
+- **Targeted CI Runs:** `Cairn Android Emulator QA Lab` Run `#23` (`50816074584`, commit `9c3c949b92ca9876e3dd5eb98da6b2a04b2de16d`) and `Repository Checks` Run `#63` (`50816074393`, `PASS`).
+- **Canonical Machine-Readable Ledger:** [`docs/quality/run23-repair-ledger.json`](run23-repair-ledger.json) (`17` findings: `JVM-01`..`02`, `EXP-01`, `INST-01`..`13`, `LOGCAT-01`).
+- **Run #23 Baseline:** `Build App Debug APK`, `Build Instrumentation Test APK`, and `Repository Checks` `PASS`; JVM `1,037/1,039 PASS` (`2` fail); API 35 exploration `46/47` (`CHAOS:route:timeblocking` fail); API 35 `73/85`, API 34 `73/85`, API 26 `72/85`; `Final Honest Quality Gate` `FAILED`.
+- **Root-Cause Repairs Applied Locally (`CI_PENDING`):**
+  1. **Production Fixes (`N-BUG-31`, `N-BUG-32`, `MainActivity`):** Rejected empty `inputPin` before `PBKDF2WithHmacSHA256` `PBEKeySpec` (`PinSecurityAndBackupEngine.kt:174`); added `MAX_AUDIO_DURATION_MS = 10L * 60L * 1000L` bound (`MediaAndSoundPolicy.kt:189,246`); tightened `MainActivity.navigateTo` graph readiness (`findNode(route.route) != null`) + `withFrameNanos { }` before pending-route navigation.
+  2. **Test Driver & Test Fixes (`QA-RUN23-TESTS`):** Axis-aware `CairnUiTestDriver` scrolling (`HorizontalScrollAxisRange` / `VerticalScrollAxisRange` + vertical `scrollToIndex(0)` recovery + `clickContentDescOrScroll`); aligned `Reminders` (`"Health Check"`), `AlmanacHeaderCard` (`"Next/Previous date"`), `Square24HourDayGrid` (`"24h Grid"` toggle + scroll), `Lock App Now` sheet scroll, `aiHubByokVault` `LazyColumn`-safe driver calls, tampered-backup commit-boundary check (aligned with 5 JVM tests), `TimeBlockTask.actualDurationMinutes` (`60` + `0` fallback), Becoming Studio recomposition/LazyRow scroll, and `BootReceiver` null-safe `pendingResult?.finish()` contract check.
+  3. **Harness & Bug Radar (`EXP-01`, `QA-LOGCAT-02`):** Added bounded `WRONG_DESTINATION` polling (6 × `0.6s`) in `run-aggressive-emulator-chaos.sh`, and narrowly exempted non-fatal `System`-tag `"Binder has been finalized!"` GC chatter in `generate-bug-report.py` (with `--self-test` coverage).
+  4. **Added Regression Assertions:** `ProtectedSubsystemsBugFixTest.kt` (empty PIN vs valid PBKDF2 v2 hash), `MediaAndSoundPolicyTest.kt` (`MAX_AUDIO_DURATION_MS` boundary & `99_999_999L`), and `generate-bug-report.py --self-test` (Binder noise vs real Cairn `IllegalStateException`).
+- **Final Verdict:** **`ANDROID BASELINE NOT VERIFIED` / `CI_PENDING`** — Phase 3 remains **`NOT AUTHORIZED`** until owner sync + green Run `#24+` CI across all required lanes.

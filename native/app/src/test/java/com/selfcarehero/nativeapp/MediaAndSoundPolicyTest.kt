@@ -94,6 +94,9 @@ class MediaAndSoundPolicyTest {
     @Test
     fun validateAudioDurationAndIconBounds_enforcesConstraints() {
         assertNull(MediaValidationPolicy.validateAudioDurationMs(1250L))
+        assertNull(MediaValidationPolicy.validateAudioDurationMs(MediaValidationPolicy.MAX_AUDIO_DURATION_MS))
+        assertNotNull(MediaValidationPolicy.validateAudioDurationMs(MediaValidationPolicy.MAX_AUDIO_DURATION_MS + 1L))
+        assertNotNull(MediaValidationPolicy.validateAudioDurationMs(99_999_999L))
         assertNotNull(MediaValidationPolicy.validateAudioDurationMs(0L))
         assertNotNull(MediaValidationPolicy.validateAudioDurationMs(-5L))
         assertNotNull(MediaValidationPolicy.validateAudioDurationMs(null))

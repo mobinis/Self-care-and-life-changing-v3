@@ -41,6 +41,7 @@ class ProtectedSubsystemsBugFixTest {
         assertFalse(PinSecurity.verifyPin("1234", ""))
         assertFalse(PinSecurity.verifyPin("", ""))
         assertFalse(PinSecurity.verifyPin("0000", "   "))
+        assertFalse(PinSecurity.verifyPin("", PinSecurity.hashPin("1234")))
     }
 
     @Test

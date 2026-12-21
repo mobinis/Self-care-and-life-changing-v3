@@ -391,3 +391,26 @@ When a new meaningful defect is discovered and fixed, append an entry containing
 - **Reusable Prevention Rule:** Treat `BroadcastReceiver.goAsync()` as nullable (`PendingResult?`) everywhere; never default Compose `currentRoute` to a destination before `backStackEntry != null` when deciding whether to consume a deep-link/relaunch route; keep TalkBack `contentDescription`s unique for primary chrome controls; never call `AtomicFile.finishWrite()` after staging a synthetic `.bak` fixture; and always surface `unexecuted_count` when an instrumentation runner aborts mid-suite.
 - **Related Incidents:** `QA-NATIVE-02`, `EL-011`, `EL-015`.
 
+---
+
+### EL-017 — Empty Password `PBKDF2` Android Crash, Unbounded Media Duration, Nested `LazyRow`/`LazyColumn` Test Scrolling & False-Positive `System` Finalizer Logs (`Run #23`)
+- **Bug Identifiers & Date:** Run `#23` (`50816074584`, commit `9c3c949`), `N-BUG-31`, `N-BUG-32`, `QA-RUN23-TESTS`, `QA-LOGCAT-02` (2026-12-21)
+- **Root Cause & Technical Explanation:**
+  1. **`N-BUG-31` (`PinSecurity.verifyPin` Empty Input on Android Conscrypt/BouncyCastle):** `verifyPin("", hash)` skipped empty-input validation and passed `CharArray(0)` into `PBEKeySpec` + `PBKDF2WithHmacSHA256`, which throws `InvalidKeySpecException: Could not generate secret key` on real Android runtimes (while passing or differing on desktop JVM stubs).
+  2. **`N-BUG-32` (`MediaValidationPolicy.validateAudioDurationMs` Missing Max Bound):** Duration validation rejected `null`/`<= 0L` but allowed arbitrary multi-hour values (`99_999_999L` ms).
+  3. **`QA-RUN23-TESTS` (Nested Scroll Axis Bug + Default/Selector/Contract Drift):**
+     - `CairnUiTestDriver.clickByMatcher` ran `swipeUp()` blindly right after `swipeLeft()` on `scrollables[0]` (the outer vertical `LazyColumn`), scrolling horizontal `CairnDomainTabStrip` `LazyRow`s off the top of the screen before reaching tab index 4–5 (`"Themes & UI"`, `"Self-Test"`, `"Data & Privacy"`, `"Compounding"` on API 26).
+     - `TimeBlockingAlmanacViews` defaults `viewMode` to `"timeline"` (requiring `"24h Grid"` tap before `Square24HourDayGrid` mounts) and uses `"Previous date"` / `"Next date"` in `AlmanacHeaderCard`.
+     - `RemindersScreen` renders `"Default: Hard Lockscreen"` under `"Health Check"`, not `"Adaptive"`.
+     - `TimeBlockTask.actualDurationMinutes` defaults to `30`, not `0` — omitting it on a completed 60m test fixture caused `computeDayRhythm` to count `30m`.
+     - `BackupEngine.validateAndPrepareImport` intentionally returns `valid = true, checksumVerified = false, integritySource = "failed"` (for UI warning preview) while `SanctuaryRepository.commitValidatedImport` rejects the commit; one instrumentation test contradicted 5 JVM tests by asserting `tampered.valid == false`.
+     - `BootReceiver` source-text check (`pendingResult.finish()`) broke when Run #22 correctly changed it to null-safe `pendingResult?.finish()`.
+     - `run-aggressive-emulator-chaos.sh` waited only `0.35s` after `am start -W` before dumping `uiautomator`, catching `TodayScreen` mid-transition on `route:timeblocking`.
+  4. **`QA-LOGCAT-02` (API 26 ART `FinalizerDaemon` Warning):** `E System  : java.lang.IllegalStateException: Binder has been finalized!` carries no Cairn frame and is non-fatal OS GC noise on API 26, yet PID matching flagged it as `CRASH`.
+- **Why Previous Safeguards Failed to Catch It:** Local container lacks JDK 17, Android SDK 36, and emulators; Android Conscrypt differs from JVM JCE on empty `PBEKeySpec`; and `CairnUiTestDriver` did not distinguish horizontal vs vertical scroll axes.
+- **Actual Correction & Regression Tests Added:** See [`docs/quality/run23-repair-ledger.json`](../quality/run23-repair-ledger.json) for full item-by-item tracking across all 17 findings (`JVM-01`..`02`, `EXP-01`, `INST-01`..`13`, `LOGCAT-01`).
+- **Verification Status:** **`PARTIALLY VERIFIED`** (`CI_PENDING` — Run `#24+` required on JDK 17 + API 35/34/26 emulators).
+- **Reusable Prevention Rule:** Reject empty secrets before `PBEKeySpec`; enforce both lower and upper bounds on user media metadata; never apply vertical swipes when searching a horizontal `LazyRow` inside a `LazyColumn`; explicitly verify repository commit-boundary rejection alongside validation flags; and keep logcat noise exemptions narrowly scoped to exact tag + message with zero app frames.
+- **Related Incidents:** `N-BUG-26`, `N-BUG-27`, `QA-LOGCAT-01`, `EL-004`, `EL-016`.
+
+

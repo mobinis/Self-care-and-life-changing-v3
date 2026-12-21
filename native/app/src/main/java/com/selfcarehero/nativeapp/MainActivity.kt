@@ -365,8 +365,8 @@ private fun SanctuaryAppRoot(
             if (growthHub != null) {
                 viewModel.selectGrowthHub(growthHub)
             }
-            val graphReady = runCatching { navController.graph }.isSuccess &&
-                navController.currentDestination != null
+            val graphReady = runCatching { navController.graph.findNode(route.route) != null }
+                .getOrDefault(false) && navController.currentDestination != null
             if (!graphReady) return false
             val liveRouteStr = navController.currentDestination?.route ?: SanctuaryRoute.TODAY.route
             val liveRoute = SanctuaryRoute.entries.firstOrNull { it.route == liveRouteStr } ?: SanctuaryRoute.TODAY
@@ -457,6 +457,7 @@ private fun SanctuaryAppRoot(
                     val targetHub = pendingHub?.let { hubId ->
                         GrowthHub.entries.firstOrNull { it.id == hubId }
                     }
+                    withFrameNanos { }
                     if (!navigateTo(targetRoute, targetHub)) return@LaunchedEffect
                 }
                 onConsumePendingRoute()

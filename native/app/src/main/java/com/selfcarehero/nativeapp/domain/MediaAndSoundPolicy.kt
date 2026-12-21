@@ -186,6 +186,7 @@ sealed interface MediaValidationResult {
 
 object MediaValidationPolicy {
     const val MAX_AUDIO_BYTES = 15L * 1024L * 1024L
+    const val MAX_AUDIO_DURATION_MS = 10L * 60L * 1000L
     const val MAX_ICON_BYTES = 5L * 1024L * 1024L
     const val MIN_ICON_DIMENSION_PX = 16
     const val MAX_ICON_DIMENSION_PX = 4096
@@ -243,6 +244,9 @@ object MediaValidationPolicy {
     fun validateAudioDurationMs(durationMs: Long?): String? {
         if (durationMs == null || durationMs <= 0L) {
             return "Audio file could not be decoded or has zero duration."
+        }
+        if (durationMs > MAX_AUDIO_DURATION_MS) {
+            return "Audio duration exceeds the 10-minute alarm sound limit."
         }
         return null
     }

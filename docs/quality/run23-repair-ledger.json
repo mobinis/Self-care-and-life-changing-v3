@@ -1,0 +1,330 @@
+{
+  "schema_version": 1,
+  "repair_round": "Run #23 Root-Cause Repair and Android Baseline Recovery",
+  "generated_at_utc": "2026-12-21T15:03:00Z",
+  "repository": "mobinis/Self-care-and-life-changing-v3",
+  "branch": "main",
+  "verified_remote_head": "9c3c949b92ca9876e3dd5eb98da6b2a04b2de16d",
+  "target_runs": {
+    "android_qa_lab_run_number": 23,
+    "android_qa_lab_run_id": 50816074584,
+    "android_qa_lab_url": "https://github.com/mobinis/Self-care-and-life-changing-v3/actions/runs/50816074584",
+    "android_qa_lab_conclusion": "failure",
+    "repository_checks_run_number": 63,
+    "repository_checks_run_id": 50816074393,
+    "repository_checks_url": "https://github.com/mobinis/Self-care-and-life-changing-v3/actions/runs/50816074393",
+    "repository_checks_conclusion": "success"
+  },
+  "baseline_job_results": {
+    "passed": [
+      "Build App Debug APK (156826281281)",
+      "Build Instrumentation Test APK (156826281419)",
+      "Repository Checks (50816074393)"
+    ],
+    "failed": [
+      "Static QA, Web & JVM Verification (156826280745): 1,039 executed, 2 failed",
+      "Emulator App Exploration & Chaos API 35 (156828562273): 47 attempted, 46 passed, 1 failed (CHAOS:route:timeblocking); strict Monkey exit 0",
+      "Emulator Instrumentation Tests API 35 (156828922349): 85 executed, 73 passed, 12 failed",
+      "Android Compatibility Matrix API 34 (156828922440): 85 executed, 73 passed, 12 failed",
+      "Android Compatibility Matrix API 26 (156828922444): 85 executed, 72 passed, 13 failed",
+      "Final Honest Quality Gate (156835034717): failure"
+    ]
+  },
+  "evidence_sources": {
+    "github_api_issues": "Public issues #18, #33, #36, #64-#67, #71-#80 synced by sync-bugs-to-github-issues.js",
+    "note_on_logs_and_artifacts": "Run #23 raw job logs returned HTTP 403 and artifact ZIPs returned HTTP 401 (authentication required). Public issue comments confirmed Run #23 reproduction fingerprints, while original issue body details on reused fingerprints (#18, #36) may carry older run text."
+  },
+  "local_environment_blockers": [
+    "JAVA_HOME / java / javac / kotlinc / gradle absent locally",
+    "ANDROID_HOME / adb / emulator / KVM absent locally",
+    "GIT_ABSENT (.git missing from container workspace)"
+  ],
+  "phase_3_authorization": "NOT AUTHORIZED",
+  "overall_verdict": "ANDROID BASELINE NOT VERIFIED — CI_PENDING",
+  "findings": [
+    {
+      "id": "JVM-01",
+      "issue_url": "https://github.com/mobinis/Self-care-and-life-changing-v3/issues/18",
+      "test_or_step": "ComposeHubsAndFormsRobolectricTest#becomingStudioTogglesPromptsAndSwitchesSubTabs",
+      "affected_apis": ["JVM_ROBOLECTRIC"],
+      "classification": "TEST_RECOMPOSITION_AND_SCROLL_RACE",
+      "evidence_note": "Issue #18 body holds stale Run #20/#21 text ('Expected at most 1 node but found 2 nodes ... Neuroplasticity'), while remote 9c3c949 already uses onAllNodesWithText(...).onFirst(). Re-reproduced in Run #23 JVM lane; likely line 154 recomposition timing or line 156 'Sources' inside horizontal CairnDomainTabStrip LazyRow.",
+      "root_cause": "After async toggleAllBecomingPromptsPaused(!allPaused), the test asserted 'All Prompts Paused (Resume)' immediately without waiting for Compose recomposition/scroll, and clicked 'Sources' (tab index 4 in LazyRow) without scrolling the LazyRow first.",
+      "affected_files": [
+        "native/app/src/test/java/com/selfcarehero/nativeapp/ComposeHubsAndFormsRobolectricTest.kt"
+      ],
+      "implemented_fix": "Await 'All Prompts Paused (Resume)' node existence + performScrollTo().assertIsDisplayed(); scroll horizontal LazyRow via hasScrollToNodeAction().performScrollToNode(hasText('Sources')) before clicking; await 'Evidence & scope transparency'; retain 'Neuroplasticity' assertion via onAllNodesWithText(...).onFirst().performScrollTo().assertIsDisplayed().",
+      "regression_tests": ["ComposeHubsAndFormsRobolectricTest#becomingStudioTogglesPromptsAndSwitchesSubTabs"],
+      "ci_checks_required": [":app:testDebugUnitTest"],
+      "status": "CI_PENDING",
+      "remaining_blockers": ["Requires JDK 17 Gradle Robolectric execution in Run #24+ CI; stale issue #18 body means exact Run #23 line number should be confirmed if it recurs."]
+    },
+    {
+      "id": "JVM-02",
+      "issue_url": "https://github.com/mobinis/Self-care-and-life-changing-v3/issues/80",
+      "test_or_step": "CairnAndroidLifecycleAndAlarmsQaSuiteTest#cairnAnd034_bootReceiverEnforcesExplicitActionAllowlistAndWakeLockRelease",
+      "affected_apis": ["JVM_UNIT"],
+      "classification": "OUTDATED_SOURCE_TEXT_ASSERTION",
+      "evidence_note": "Issue #80 (orig_run=50816074584): java.lang.AssertionError.",
+      "root_cause": "Line 424 asserted literal 'pendingResult.finish()', which failed after Run #22 hardened BootReceiver.kt:106,141 to nullable safe-call 'pendingResult?.finish()'.",
+      "affected_files": [
+        "native/app/src/test/java/com/selfcarehero/nativeapp/qa/CairnAndroidLifecycleAndAlarmsQaSuiteTest.kt"
+      ],
+      "implemented_fix": "Accept null-safe 'pendingResult?.finish()' (or 'pendingResult.finish()') while keeping SUPPORTED_ACTIONS and wakeLock.release() assertions intact.",
+      "regression_tests": ["CairnAndroidLifecycleAndAlarmsQaSuiteTest#cairnAnd034_bootReceiverEnforcesExplicitActionAllowlistAndWakeLockRelease"],
+      "ci_checks_required": [":app:testDebugUnitTest"],
+      "status": "CI_PENDING",
+      "remaining_blockers": ["Requires JDK 17 Gradle execution in Run #24+ CI."]
+    },
+    {
+      "id": "EXP-01",
+      "issue_url": "https://github.com/mobinis/Self-care-and-life-changing-v3/issues/71",
+      "test_or_step": "CHAOS:route:timeblocking",
+      "affected_apis": ["API_35_EXPLORATION"],
+      "classification": "HARNESS_SETTLE_TIMING_AND_NAV_FRAME_RACE",
+      "evidence_note": "Issue #71 (orig_run=50816074584): WRONG_DESTINATION; expected ['Time Blocking', 'Planned vs actual timeline'] but dump captured TodayScreen.",
+      "root_cause": "verify_screen_state() slept only 0.35s after am start -W before taking a single uiautomator dump; on singleTop onNewIntent route launches, Compose NavHost can take >350ms to commit TimeBlockingScreen.",
+      "affected_files": [
+        "scripts/quality/run-aggressive-emulator-chaos.sh",
+        "native/app/src/main/java/com/selfcarehero/nativeapp/MainActivity.kt"
+      ],
+      "implemented_fix": "Added bounded polling (up to 6 attempts x 0.6s) in verify_screen_state() triggered strictly on WRONG_DESTINATION (failing immediately on DEAD, CRASH_OR_ANR_DIALOG, EMPTY_DUMP, MALFORMED_XML); added withFrameNanos {} and findNode(route.route) != null guard in MainActivity pending-route navigation.",
+      "regression_tests": ["bash -n scripts/quality/run-aggressive-emulator-chaos.sh", "verify_uiautomator_screen.py --self-test"],
+      "ci_checks_required": ["Emulator App Exploration & Chaos (API 35)"],
+      "status": "CI_PENDING",
+      "remaining_blockers": ["Requires API 35 emulator run in Run #24+ CI."]
+    },
+    {
+      "id": "INST-01",
+      "issue_url": "https://github.com/mobinis/Self-care-and-life-changing-v3/issues/36",
+      "test_or_step": "CairnAggressiveEmulatorChaosInstrumentationTest#aiHubByokVaultNeverLeaksOpenRouterModelsWhenSwitchingProviders",
+      "affected_apis": ["API_35", "API_34", "API_26"],
+      "classification": "NAVGRAPH_READINESS_AND_LAZYCOLUMN_SCROLL",
+      "evidence_note": "Issue #36 reproduced across API 26, 34, and 35 in Run #23. Issue body retains Run #21/#22 IllegalArgumentException ('Cannot navigate to ai_hub. Navigation graph has not been set'), while remote 9c3c949 already checks runCatching { navController.graph }.isSuccess && navController.currentDestination != null. Test also called performScrollTo() directly inside a LazyColumn.",
+      "root_cause": "Defense-in-depth NavHost readiness gap (missing findNode(route.route) != null and frame settle before navigateTo) plus test calling non-lazy performScrollTo() on items inside AiHubV3Screen's LazyColumn.",
+      "affected_files": [
+        "native/app/src/main/java/com/selfcarehero/nativeapp/MainActivity.kt",
+        "native/app/src/androidTest/java/com/selfcarehero/nativeapp/CairnAggressiveEmulatorChaosInstrumentationTest.kt"
+      ],
+      "implemented_fix": "Tightened graphReady in MainActivity.navigateTo to verify navController.graph.findNode(route.route) != null && navController.currentDestination != null, awaited withFrameNanos {} before pending-route navigation, and updated the test to use LazyColumn-safe CairnUiTestDriver.requireClickTab / requireClickText.",
+      "regression_tests": ["CairnAggressiveEmulatorChaosInstrumentationTest#aiHubByokVaultNeverLeaksOpenRouterModelsWhenSwitchingProviders"],
+      "ci_checks_required": ["API 35/34/26 Instrumentation Suites"],
+      "status": "CI_PENDING",
+      "remaining_blockers": ["Requires API 35/34/26 CI verification; if #36 recurs, inspect raw Run #24 stack trace to rule out stale issue-body text."]
+    },
+    {
+      "id": "INST-02",
+      "issue_url": "https://github.com/mobinis/Self-care-and-life-changing-v3/issues/64",
+      "test_or_step": "CairnWholeAppChaosReceiversAndAccessibilityInstrumentationTest#mediaValidationPolicyFuzzCoversAudioIconsAndExtremeDimensions",
+      "affected_apis": ["API_35", "API_34", "API_26"],
+      "classification": "PRODUCTION_VALIDATION_DEFECT",
+      "evidence_note": "Issue #64 reproduced across API 26, 34, and 35 in Run #23: java.lang.AssertionError.",
+      "root_cause": "MediaValidationPolicy.validateAudioDurationMs() only checked null/<=0L and had no upper duration bound, so 99_999_999L ms (~27.7 hours) returned null (valid).",
+      "affected_files": [
+        "native/app/src/main/java/com/selfcarehero/nativeapp/domain/MediaAndSoundPolicy.kt",
+        "native/app/src/test/java/com/selfcarehero/nativeapp/MediaAndSoundPolicyTest.kt"
+      ],
+      "implemented_fix": "Added MAX_AUDIO_DURATION_MS = 10L * 60L * 1000L (10 minutes) and returned a descriptive validation error when durationMs > MAX_AUDIO_DURATION_MS. Added boundary unit assertions in MediaAndSoundPolicyTest.",
+      "regression_tests": [
+        "MediaAndSoundPolicyTest#validateAudioDurationAndIconBounds_enforcesConstraints",
+        "CairnWholeAppChaosReceiversAndAccessibilityInstrumentationTest#mediaValidationPolicyFuzzCoversAudioIconsAndExtremeDimensions"
+      ],
+      "ci_checks_required": [":app:testDebugUnitTest", "API 35/34/26 Instrumentation Suites"],
+      "status": "CI_PENDING",
+      "remaining_blockers": ["Requires JDK 17 Gradle & emulator CI confirmation."]
+    },
+    {
+      "id": "INST-03",
+      "issue_url": "https://github.com/mobinis/Self-care-and-life-changing-v3/issues/65",
+      "test_or_step": "CairnWholeAppDataAndPersistenceVariationsInstrumentationTest#backupEngineRejectsEmptyMalformedOversizedAndTamperedPayloads",
+      "affected_apis": ["API_35", "API_34", "API_26"],
+      "classification": "TEST_CONTRACT_MISMATCH",
+      "evidence_note": "Issue #65 reproduced across API 26, 34, and 35 in Run #23: AssertionError: Tampered checksum must fail validation.",
+      "root_cause": "Instrumentation test asserted tampered.valid == false, contradicting Cairn's intentional design contract verified by 5 JVM unit tests (Phase05IntegrityAndStreamingTest, CairnPersistenceAndMigrationQaSuiteTest, ProtectedSubsystemsBugFixTest) and MainActivity.kt:1219: validateAndPrepareImport returns valid=true with checksumVerified=false and integritySource='failed' so the UI renders the mismatch warning, while SanctuaryRepository.commitValidatedImport rejects the commit.",
+      "affected_files": [
+        "native/app/src/androidTest/java/com/selfcarehero/nativeapp/CairnWholeAppDataAndPersistenceVariationsInstrumentationTest.kt"
+      ],
+      "implemented_fix": "Asserted encoded != validEncoded, tampered.checksumVerified == false, tampered.integritySource == 'failed', AND verified end-to-end rejection by SanctuaryRepository.commitValidatedImport(tampered) against an isolated DB without mutating coins.",
+      "regression_tests": ["CairnWholeAppDataAndPersistenceVariationsInstrumentationTest#backupEngineRejectsEmptyMalformedOversizedAndTamperedPayloads"],
+      "ci_checks_required": ["API 35/34/26 Instrumentation Suites"],
+      "status": "CI_PENDING",
+      "remaining_blockers": ["Requires API 35/34/26 CI verification."]
+    },
+    {
+      "id": "INST-04",
+      "issue_url": "https://github.com/mobinis/Self-care-and-life-changing-v3/issues/66",
+      "test_or_step": "CairnWholeAppDataAndPersistenceVariationsInstrumentationTest#pinSecurityHashVerifyAndRateLimiterCooldownVariations",
+      "affected_apis": ["API_35", "API_34", "API_26"],
+      "classification": "PRODUCTION_CRYPTO_INPUT_BUG",
+      "evidence_note": "Issue #66 reproduced across API 26, 34, and 35 in Run #23: java.security.spec.InvalidKeySpecException: Could not generate secret key.",
+      "root_cause": "PinSecurity.verifyPin() checked only storedHash.isBlank() and passed empty inputPin ('') into PBEKeySpec + PBKDF2WithHmacSHA256, which throws InvalidKeySpecException on Android Conscrypt/BouncyCastle.",
+      "affected_files": [
+        "native/app/src/main/java/com/selfcarehero/nativeapp/domain/PinSecurityAndBackupEngine.kt",
+        "native/app/src/test/java/com/selfcarehero/nativeapp/ProtectedSubsystemsBugFixTest.kt"
+      ],
+      "implemented_fix": "Rejected inputPin.isEmpty() immediately before PBEKeySpec/SecretKeyFactory invocation in PinSecurity.verifyPin(). Added JVM regression assertion verifying verifyPin('', hashPin('1234')) returns false.",
+      "regression_tests": [
+        "ProtectedSubsystemsBugFixTest#pinVerifyFailsClosedOnBlankStoredHash",
+        "CairnWholeAppDataAndPersistenceVariationsInstrumentationTest#pinSecurityHashVerifyAndRateLimiterCooldownVariations"
+      ],
+      "ci_checks_required": [":app:testDebugUnitTest", "API 35/34/26 Instrumentation Suites"],
+      "status": "CI_PENDING",
+      "remaining_blockers": ["Requires Android runtime Conscrypt/BouncyCastle verification across API 35/34/26 CI."]
+    },
+    {
+      "id": "INST-05",
+      "issue_url": "https://github.com/mobinis/Self-care-and-life-changing-v3/issues/67",
+      "test_or_step": "CairnWholeAppDataAndPersistenceVariationsInstrumentationTest#timeBlockingAlmanacEngineDayRhythmAndTabNormalizationVariations",
+      "affected_apis": ["API_35", "API_34", "API_26"],
+      "classification": "TEST_FIXTURE_DEFAULT_BUG",
+      "evidence_note": "Issue #67 reproduced across API 26, 34, and 35 in Run #23: java.lang.AssertionError.",
+      "root_cause": "TimeBlockTask.actualDurationMinutes defaults to 30 (Models.kt:972). Completed task r1 omitted actualDurationMinutes while estimating 60 minutes, so computeDayRhythm() summed focusedMinutes = 30, failing assertTrue(rhythm.focusedMinutes >= 60).",
+      "affected_files": [
+        "native/app/src/androidTest/java/com/selfcarehero/nativeapp/CairnWholeAppDataAndPersistenceVariationsInstrumentationTest.kt"
+      ],
+      "implemented_fix": "Specified actualDurationMinutes = 60 on r1 and added completed task r3 with actualDurationMinutes = 0 / estimatedDurationMinutes = 15 to explicitly verify the 0-minute fallback to estimatedDurationMinutes (planned >= 105, focused >= 75, recovery >= 30).",
+      "regression_tests": ["CairnWholeAppDataAndPersistenceVariationsInstrumentationTest#timeBlockingAlmanacEngineDayRhythmAndTabNormalizationVariations"],
+      "ci_checks_required": ["API 35/34/26 Instrumentation Suites"],
+      "status": "CI_PENDING",
+      "remaining_blockers": ["Requires API 35/34/26 CI verification."]
+    },
+    {
+      "id": "INST-06",
+      "issue_url": "https://github.com/mobinis/Self-care-and-life-changing-v3/issues/73",
+      "test_or_step": "CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest#insightsAllSixTabsAndDeepAnalyticsSubTabsCycleCleanly",
+      "affected_apis": ["API_35", "API_34", "API_26"],
+      "classification": "TEST_DRIVER_NESTED_SCROLL_BUG",
+      "evidence_note": "Issue #73 (orig_run=50816074584): Expected Role.Tab 'Themes & UI' (substring=false) to exist and be clickable.",
+      "root_cause": "CairnUiTestDriver.clickByMatcher mixed horizontal swipeLeft() and vertical swipeUp() on scrollables[0] (the outer LazyColumn), throwing the horizontal CairnDomainTabStrip LazyRow off the top of the screen before reaching tab index 4 ('Themes & UI').",
+      "affected_files": ["native/app/src/androidTest/java/com/selfcarehero/nativeapp/testutil/CairnUiTestDriver.kt"],
+      "implemented_fix": "Separated HorizontalScrollAxisRange and VerticalScrollAxisRange using hasScrollToIndexAction(); scroll horizontal LazyRows first, return vertical LazyColumns to index 0 when a top tab strip scrolled away, waitForIdle() after performScrollTo(), and keep fallback swipes strictly axis-aware.",
+      "regression_tests": ["CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest#insightsAllSixTabsAndDeepAnalyticsSubTabsCycleCleanly"],
+      "ci_checks_required": ["API 35/34/26 Instrumentation Suites"],
+      "status": "CI_PENDING",
+      "remaining_blockers": ["Requires API 35/34/26 CI verification."]
+    },
+    {
+      "id": "INST-07",
+      "issue_url": "https://github.com/mobinis/Self-care-and-life-changing-v3/issues/74",
+      "test_or_step": "CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest#moreOptionsShowsLockAppNowWhenPinEnabledAndLocksScreen",
+      "affected_apis": ["API_35", "API_34", "API_26"],
+      "classification": "TEST_SCROLL_MISSING_BOTTOM_SHEET",
+      "evidence_note": "Issue #74 (orig_run=50816074584): AssertionError: Failed to inject touch input.",
+      "root_cause": "'Lock App Now' is the final row inside SanctuaryMoreMenuSheet's verticalScroll Column; the test called raw onNodeWithText('Lock App Now').performClick() without scrolling it clear of the bottom sheet/navigation edge.",
+      "affected_files": ["native/app/src/androidTest/java/com/selfcarehero/nativeapp/CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest.kt"],
+      "implemented_fix": "Replaced raw onNodeWithText('Lock App Now').performClick() with CairnUiTestDriver.requireClickText(composeRule, 'Lock App Now').",
+      "regression_tests": ["CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest#moreOptionsShowsLockAppNowWhenPinEnabledAndLocksScreen"],
+      "ci_checks_required": ["API 35/34/26 Instrumentation Suites"],
+      "status": "CI_PENDING",
+      "remaining_blockers": ["Requires API 35/34/26 CI verification."]
+    },
+    {
+      "id": "INST-08",
+      "issue_url": "https://github.com/mobinis/Self-care-and-life-changing-v3/issues/75",
+      "test_or_step": "CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest#remindersAllFourTabsAndSubFiltersCycleCleanly",
+      "affected_apis": ["API_35", "API_34", "API_26"],
+      "classification": "TEST_WRONG_TAB_SELECTOR",
+      "evidence_note": "Issue #75 (orig_run=50816074584): Expected clickable UI node matching text 'Default: Hard Lockscreen' (substring=false).",
+      "root_cause": "RemindersScreen.kt renders 'Default: Hard Lockscreen' and 'Default: Normal Alert' under subTab == 'health' ('Health Check' tab, lines 258-320), but the test clicked 'Adaptive' instead of 'Health Check'.",
+      "affected_files": ["native/app/src/androidTest/java/com/selfcarehero/nativeapp/CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest.kt"],
+      "implemented_fix": "Switched test click on line 266 from 'Adaptive' to 'Health Check'.",
+      "regression_tests": ["CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest#remindersAllFourTabsAndSubFiltersCycleCleanly"],
+      "ci_checks_required": ["API 35/34/26 Instrumentation Suites"],
+      "status": "CI_PENDING",
+      "remaining_blockers": ["Requires API 35/34/26 CI verification."]
+    },
+    {
+      "id": "INST-09",
+      "issue_url": "https://github.com/mobinis/Self-care-and-life-changing-v3/issues/76",
+      "test_or_step": "CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest#settingsAllSevenTabsCycleCleanlyAndSurviveRecreation",
+      "affected_apis": ["API_35", "API_34", "API_26"],
+      "classification": "TEST_DRIVER_NESTED_SCROLL_BUG",
+      "evidence_note": "Issue #76 (orig_run=50816074584): Expected Role.Tab 'Self-Test' (substring=false) to exist and be clickable.",
+      "root_cause": "Same nested LazyRow/LazyColumn scroll bug in CairnUiTestDriver.clickByMatcher when scrolling to tab index 5 ('Self-Test') on SettingsScreen.",
+      "affected_files": ["native/app/src/androidTest/java/com/selfcarehero/nativeapp/testutil/CairnUiTestDriver.kt"],
+      "implemented_fix": "Fixed via axis-aware lazy/scrollable traversal in CairnUiTestDriver.kt (shared with INST-06, INST-10, INST-13).",
+      "regression_tests": ["CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest#settingsAllSevenTabsCycleCleanlyAndSurviveRecreation"],
+      "ci_checks_required": ["API 35/34/26 Instrumentation Suites"],
+      "status": "CI_PENDING",
+      "remaining_blockers": ["Requires API 35/34/26 CI verification."]
+    },
+    {
+      "id": "INST-10",
+      "issue_url": "https://github.com/mobinis/Self-care-and-life-changing-v3/issues/77",
+      "test_or_step": "CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest#settingsAppearanceAndDataPrivacyNestedSubTabsCycleCleanly",
+      "affected_apis": ["API_35", "API_34", "API_26"],
+      "classification": "TEST_DRIVER_NESTED_SCROLL_BUG",
+      "evidence_note": "Issue #77 (orig_run=50816074584): Expected Role.Tab 'Data & Privacy' (substring=false) to exist and be clickable.",
+      "root_cause": "Same nested LazyRow/LazyColumn scroll bug in CairnUiTestDriver.clickByMatcher after Appearance nested sub-tab interactions scrolled settings_tabs LazyRow off-screen.",
+      "affected_files": ["native/app/src/androidTest/java/com/selfcarehero/nativeapp/testutil/CairnUiTestDriver.kt"],
+      "implemented_fix": "Fixed via vertical scrollToIndex(0) recovery + axis-aware horizontal LazyRow scroll in CairnUiTestDriver.kt.",
+      "regression_tests": ["CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest#settingsAppearanceAndDataPrivacyNestedSubTabsCycleCleanly"],
+      "ci_checks_required": ["API 35/34/26 Instrumentation Suites"],
+      "status": "CI_PENDING",
+      "remaining_blockers": ["Requires API 35/34/26 CI verification."]
+    },
+    {
+      "id": "INST-11",
+      "issue_url": "https://github.com/mobinis/Self-care-and-life-changing-v3/issues/78",
+      "test_or_step": "CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest#square24HourDayGridOccupiedAndOpenHourInteractionOpensSheetsSafely",
+      "affected_apis": ["API_35", "API_34", "API_26"],
+      "classification": "TEST_MISSING_MODE_TOGGLE_AND_SCROLL",
+      "evidence_note": "Issue #78 (orig_run=50816074584): Expected at least one open hour tile inside Square24HourDayGrid.",
+      "root_cause": "TimeBlockingAlmanacViews.kt:680 defaults viewMode to 'timeline', so Square24HourDayGrid ('cozy' mode) is unmounted until the '24h Grid' tab is tapped. The test also used non-scrolling clickContentDescIfPresent('open hour').",
+      "affected_files": [
+        "native/app/src/androidTest/java/com/selfcarehero/nativeapp/CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest.kt",
+        "native/app/src/androidTest/java/com/selfcarehero/nativeapp/testutil/CairnUiTestDriver.kt"
+      ],
+      "implemented_fix": "Tapped CairnUiTestDriver.requireClickTab(composeRule, '24h Grid') before checking Square24HourDayGrid, and added scrolling CairnUiTestDriver.clickContentDescOrScroll() for 'open hour' and 'minutes'.",
+      "regression_tests": ["CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest#square24HourDayGridOccupiedAndOpenHourInteractionOpensSheetsSafely"],
+      "ci_checks_required": ["API 35/34/26 Instrumentation Suites"],
+      "status": "CI_PENDING",
+      "remaining_blockers": ["Requires API 35/34/26 CI verification."]
+    },
+    {
+      "id": "INST-12",
+      "issue_url": "https://github.com/mobinis/Self-care-and-life-changing-v3/issues/79",
+      "test_or_step": "CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest#timeBlockingAllFiveAlmanacTabsAndDateNavigationVariations",
+      "affected_apis": ["API_35", "API_34", "API_26"],
+      "classification": "TEST_WRONG_CONTENT_DESCRIPTION",
+      "evidence_note": "Issue #79 (orig_run=50816074584): Expected clickable UI node with contentDescription 'Next day' (substring=false).",
+      "root_cause": "AlmanacHeaderCard (TimeBlockingAlmanacViews.kt:300,327) sets contentDescription = 'Previous date' / 'Next date', whereas the test looked for 'Previous day' / 'Next day' (which belong only to secondary TimeBlockingUnifiedAndHorizon.kt).",
+      "affected_files": ["native/app/src/androidTest/java/com/selfcarehero/nativeapp/CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest.kt"],
+      "implemented_fix": "Updated test selectors on lines 116-117 to 'Next date' and 'Previous date'.",
+      "regression_tests": ["CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest#timeBlockingAllFiveAlmanacTabsAndDateNavigationVariations"],
+      "ci_checks_required": ["API 35/34/26 Instrumentation Suites"],
+      "status": "CI_PENDING",
+      "remaining_blockers": ["Requires API 35/34/26 CI verification."]
+    },
+    {
+      "id": "INST-13",
+      "issue_url": "https://github.com/mobinis/Self-care-and-life-changing-v3/issues/72",
+      "test_or_step": "CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest#growthAllFourPillarsAndNestedSubTabsCycleCleanly",
+      "affected_apis": ["API_26"],
+      "classification": "TEST_DRIVER_NESTED_SCROLL_BUG",
+      "evidence_note": "Issue #72 (API 26 only, orig_run=50816074584): Expected Role.Tab 'Compounding' (substring=true) to exist and be clickable.",
+      "root_cause": "Same nested LazyRow/LazyColumn scroll bug in CairnUiTestDriver.clickByMatcher triggered on API 26 viewport dimensions for nested Growth tab index 4 ('Compounding').",
+      "affected_files": ["native/app/src/androidTest/java/com/selfcarehero/nativeapp/testutil/CairnUiTestDriver.kt"],
+      "implemented_fix": "Fixed via axis-aware lazy/scrollable traversal in CairnUiTestDriver.kt (shared with INST-06, INST-09, INST-10).",
+      "regression_tests": ["CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest#growthAllFourPillarsAndNestedSubTabsCycleCleanly"],
+      "ci_checks_required": ["Android Compatibility Matrix (API 26)", "API 34/35 Instrumentation Suites"],
+      "status": "CI_PENDING",
+      "remaining_blockers": ["Requires API 26/34/35 CI verification."]
+    },
+    {
+      "id": "LOGCAT-01",
+      "issue_url": "https://github.com/mobinis/Self-care-and-life-changing-v3/issues/33",
+      "test_or_step": "logcat.txt:3247 (Android Matrix API 26)",
+      "affected_apis": ["API_26"],
+      "classification": "NOISE_FILTERED_OS_FINALIZER_WARNING",
+      "evidence_note": "Issue #33 (updated 2026-12-21T14:05:34Z): 'E System  : java.lang.IllegalStateException: Binder has been finalized!'",
+      "root_cause": "ART FinalizerDaemon emits a non-fatal System-tag BinderProxy GC warning on API 26 with zero Cairn stack frames; generate-bug-report.py matched IllegalStateException solely because the PID matched cairn_pids.",
+      "affected_files": ["scripts/quality/generate-bug-report.py"],
+      "implemented_fix": "Explicitly exempted only System-tag 'Binder has been finalized!' lines containing no com.selfcarehero.nativeapp frame, while keeping all real Cairn exceptions/FATAL/ANR checks strict. Added regression assertions inside generate-bug-report.py --self-test.",
+      "regression_tests": ["python3 scripts/quality/generate-bug-report.py --self-test"],
+      "ci_checks_required": ["Android Compatibility Matrix (API 26)", "Final Honest Quality Gate"],
+      "status": "LOCAL_CHECKS_PASSED_CI_PENDING",
+      "remaining_blockers": ["Confirm #33 disappears cleanly on API 26 in Run #24+ CI."]
+    }
+  ]
+}
