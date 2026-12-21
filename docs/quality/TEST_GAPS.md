@@ -1,0 +1,35 @@
+# Cairn Test Gaps & Environment Blockers
+
+Honest record of execution checks **blocked in this container** and remaining test-coverage gaps across Native Android and Web Companion.
+
+---
+
+## 1. Environment Blockers in This Sandbox (gVisor Container)
+
+- **No JDK 17 / Android SDK 36 / Gradle Execution:** `java`, `javac`, `kotlinc`, `gradle`, `adb`, and `emulator` are not installed (`ANDROID_HOME` and `JAVA_HOME` unset). `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, and `:app:compileDebugAndroidTestKotlin` **did not run locally** and require GitHub Actions CI (`.github/workflows/native.yml` & `.github/workflows/cairn-qa-emulator.yml`).
+- **No `/dev/kvm`:** Hardware-accelerated Android emulators (`x86_64`) cannot boot inside the sandbox.
+- **No `.git` / Remote Push Access:** Workspace has no git remote credentials; deliverables are inspected as local file diffs and archived in `public/downloads/CAIRN_MAIN_AGGRESSIVE_QA_SYSTEM.zip`.
+
+---
+
+## 2. Unverified or Partially Covered Test Surfaces
+
+### Native Android
+1. **Compose Interactive UI Coverage on Hubs (`QA-NATIVE-01` — ADDRESSED):**
+   - Added `native/app/src/test/java/com/selfcarehero/nativeapp/ComposeHubsAndFormsRobolectricTest.kt` exercising Compose interactive UI, button clicks, and empty form validation rules across Life Atlas, Becoming Studio, Fieldbook, and Library/Courses.
+   - Total native test suite now includes 99 unit test files (`1027` `@Test` methods) and 13 instrumentation test files (`84` `@Test` methods).
+2. **Real Live LLM HTTP Endpoints:** Automated tests intentionally run against `LoopbackHttpTestServer` to stay offline, zero-cost, and deterministic; live Gemini / OpenRouter / Groq / Anthropic / Ollama network verification remains a manual opt-in check.
+3. **Physical-Device Power Cycle & OEM Doze Immunity:** True reboot `LOCKED_BOOT_COMPLETED` Direct Boot delivery and One UI / Xiaomi / MIUI background battery killer behavior cannot be fully proven on a cloud emulator.
+4. **Hardware `BiometricPrompt` UI:** Emulator cannot validate real fingerprint/face sensor failures and OS credential fallbacks.
+5. **Real `DocumentsUI` SAF Picker Round-Trip:** Crash safety on missing picker (`ActivityNotFoundException`), bitmap `OutOfMemoryError`, and corrupt stream decoding are unit/instrumentation tested, while external Gallery/Files provider return intents depend on a real OS picker package.
+6. **Compose Accessibility Test Framework (ATF API 34+):** Meaningful ATF checks require real API 34+ emulator/device runs (Robolectric ATF results are inconclusive per `enabling-accessibility-checks` skill).
+7. **`Square24HourDayGrid` Pixel-Diff Goldens:** Interactive open/occupied slot clicks and date switches are verified in UI instrumentation (`CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest`), while visual pixel-diff baselines remain a future add-on.
+8. **Release APK R8 Runtime Verification:** `:app:assembleRelease` (`isMinifyEnabled = true`, `isShrinkResources = true`) runs only in `.github/workflows/native.yml` with keystore/JVM CI.
+
+### Web Companion
+1. **Interactive Form Validation & Action Logic (`actionValidationEngine.ts` — COVERED):**
+   - Added `src/engines/actionValidationEngine.ts` covering CBT thought isolation, reminder time normalization, past-midnight split block clamping, and completed workout set counts (`14` new unit tests in `src/engines/__tests__/actionValidationEngine.test.ts`).
+   - Total web suite includes 12 test files (`57` unit test assertions) passing under `node scripts/quality/run-web-tests.mjs`.
+   - Live browser interactions, modal escape resets, and accessibility labels verified via headless Chromium (`playwright-cli`).
+2. **Web Audio Oscillator & Browser Notifications:** Headless Chromium cannot inspect speaker audio frequency fidelity or OS notification tray UI directly; verified only up to browser API call boundaries without exceptions.
+3. **Browser Quota Exhaustion (`QuotaExceededError`):** Simulated via storage guard tests, while physical browser disk-full behavior varies by engine.

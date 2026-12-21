@@ -1,13 +1,48 @@
 #!/usr/bin/env bash
 set -uo pipefail
 
-# Honest multi-layer QA runner for Cairn.
-# Reports explicit statuses: PASS, FAIL, SKIP_ENVIRONMENT, NOT_CONFIGURED.
+# Honest tiered QA runner for Cairn.
+# Tiers:
+#   --tier 1   Fast Feedback (static QA gates + TypeScript lint + Web unit tests)
+#   --tier 2   PR Gate (Tier 1 + Web production build + Android JVM unit tests / Lint / Debug APK)
+#   --tier 3   Full / Release Gate (Tier 2 + connected Android emulator instrumentation; default)
+#
+# Reports explicit statuses: PASS, FAIL, SKIP_ENVIRONMENT.
 # Never treats missing JDK/Android SDK/emulator/KVM as a passing test run.
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 cd "$REPO_ROOT" || exit 2
+
+TIER=3
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --tier)
+      TIER="${2:-}"
+      shift 2
+      ;;
+    --tier=*)
+      TIER="${1#*=}"
+      shift
+      ;;
+    -h|--help)
+      echo "Usage: bash scripts/quality/run-qa.sh [--tier 1|2|3]"
+      exit 0
+      ;;
+    *)
+      echo "Unknown option: $1" >&2
+      exit 2
+      ;;
+  esac
+done
+
+case "$TIER" in
+  1|2|3) ;;
+  *)
+    echo "Invalid tier '$TIER'. Expected 1, 2, or 3." >&2
+    exit 2
+    ;;
+esac
 
 FAILURES=0
 
@@ -32,55 +67,63 @@ run_check() {
   fi
 }
 
-echo "=== Cairn Unified QA Runner ==="
+echo "=== Cairn Unified QA Runner (Tier $TIER) ==="
 echo "Repo root: $REPO_ROOT"
 echo ""
 
-# 1. Repository & Static Checks
+# Tier 1: Static & Fast Unit Checks
 run_check "Agent skills & workflow links" python3 .github/scripts/verify_agent_skills.py
 run_check "Kotlin syntax trap checker" python3 native/scripts/check_kotlin_syntax.py native/app/src
 run_check "Cairn static quality policy" python3 native/scripts/check_static_quality.py
 run_check "Test inventory integrity" python3 scripts/quality/validate-test-inventory.py
 run_check "Quality shell syntax (bash -n)" bash -n scripts/quality/*.sh
 
-# 2. Web Companion Checks
 if command -v npm >/dev/null 2>&1 && [ -f package.json ]; then
   run_check "Web TypeScript typecheck" npm run lint
-  run_check "Web engine unit tests" npm test
-  run_check "Web production build" npm run build
+  run_check "Web engine & UI unit tests" npm test
 else
-  record "Web companion checks" "SKIP_ENVIRONMENT" "npm or package.json missing"
+  record "Web lint & unit tests" "SKIP_ENVIRONMENT" "npm or package.json missing"
 fi
 
-# 3. Native Android JVM / Lint / Build Checks
-HAS_JAVA=0
-HAS_SDK=0
-if command -v java >/dev/null 2>&1 || [ -n "${JAVA_HOME:-}" ]; then
-  HAS_JAVA=1
-fi
-if [ -n "${ANDROID_HOME:-}" ] || [ -n "${ANDROID_SDK_ROOT:-}" ]; then
-  HAS_SDK=1
-fi
-
-if [ "$HAS_JAVA" -eq 1 ] && [ "$HAS_SDK" -eq 1 ] && [ -x native/gradlew ]; then
-  run_check "Android JVM unit tests" bash -c "cd native && ./gradlew :app:testDebugUnitTest --no-daemon --console=plain"
-  run_check "Android Lint (debug)" bash -c "cd native && ./gradlew :app:lintDebug --no-daemon --console=plain"
-  run_check "Android debug APK build" bash -c "cd native && ./gradlew :app:assembleDebug --no-daemon --console=plain"
-else
-  record "Android JVM unit tests" "SKIP_ENVIRONMENT" "JDK 17 and/or ANDROID_HOME not installed"
-  record "Android Lint (debug)" "SKIP_ENVIRONMENT" "JDK 17 and/or ANDROID_HOME not installed"
-  record "Android debug APK build" "SKIP_ENVIRONMENT" "JDK 17 and/or ANDROID_HOME not installed"
-fi
-
-# 4. Android Instrumentation / Emulator Checks
-if command -v adb >/dev/null 2>&1 && adb devices 2>/dev/null | awk 'NR>1 && $2=="device" {found=1} END {exit !found}'; then
-  if [ "$HAS_JAVA" -eq 1 ] && [ "$HAS_SDK" -eq 1 ]; then
-    run_check "Android instrumentation suite" bash -c "cd native && ./gradlew :app:connectedDebugAndroidTest --no-daemon --console=plain"
+# Tier 2: Web Build + Native JVM / Lint / Debug APK
+if [ "$TIER" -ge 2 ]; then
+  if command -v npm >/dev/null 2>&1 && [ -f package.json ]; then
+    run_check "Web production build" npm run build
   else
-    record "Android instrumentation suite" "SKIP_ENVIRONMENT" "Device present but JDK/ANDROID_HOME missing"
+    record "Web production build" "SKIP_ENVIRONMENT" "npm or package.json missing"
   fi
-else
-  record "Android instrumentation suite" "SKIP_ENVIRONMENT" "No online adb device/emulator (use GitHub Actions workflow cairn-qa-emulator.yml)"
+
+  HAS_JAVA=0
+  HAS_SDK=0
+  if command -v java >/dev/null 2>&1 || [ -n "${JAVA_HOME:-}" ]; then
+    HAS_JAVA=1
+  fi
+  if [ -n "${ANDROID_HOME:-}" ] || [ -n "${ANDROID_SDK_ROOT:-}" ]; then
+    HAS_SDK=1
+  fi
+
+  if [ "$HAS_JAVA" -eq 1 ] && [ "$HAS_SDK" -eq 1 ] && [ -x native/gradlew ]; then
+    run_check "Android JVM unit tests" bash -c "cd native && ./gradlew :app:testDebugUnitTest --no-daemon --console=plain"
+    run_check "Android Lint (debug)" bash -c "cd native && ./gradlew :app:lintDebug --no-daemon --console=plain"
+    run_check "Android debug APK build" bash -c "cd native && ./gradlew :app:assembleDebug --no-daemon --console=plain"
+  else
+    record "Android JVM unit tests" "SKIP_ENVIRONMENT" "JDK 17 and/or ANDROID_HOME not installed"
+    record "Android Lint (debug)" "SKIP_ENVIRONMENT" "JDK 17 and/or ANDROID_HOME not installed"
+    record "Android debug APK build" "SKIP_ENVIRONMENT" "JDK 17 and/or ANDROID_HOME not installed"
+  fi
+fi
+
+# Tier 3: Connected Android Instrumentation / Emulator Checks
+if [ "$TIER" -ge 3 ]; then
+  if command -v adb >/dev/null 2>&1 && adb devices 2>/dev/null | awk 'NR>1 && $2=="device" {found=1} END {exit !found}'; then
+    if [ "${HAS_JAVA:-0}" -eq 1 ] && [ "${HAS_SDK:-0}" -eq 1 ]; then
+      run_check "Android instrumentation suite" bash -c "cd native && ./gradlew :app:connectedDebugAndroidTest --no-daemon --console=plain"
+    else
+      record "Android instrumentation suite" "SKIP_ENVIRONMENT" "Device present but JDK/ANDROID_HOME missing"
+    fi
+  else
+    record "Android instrumentation suite" "SKIP_ENVIRONMENT" "No online adb device/emulator (use GitHub Actions workflow cairn-qa-emulator.yml)"
+  fi
 fi
 
 rm -f /tmp/cairn_qa_step.log
@@ -89,5 +132,5 @@ if [ "$FAILURES" -gt 0 ]; then
   echo "OVERALL: FAIL ($FAILURES failing check(s))"
   exit 1
 fi
-echo "OVERALL: OK (all runnable checks passed; review any SKIP_ENVIRONMENT lines above)"
+echo "OVERALL: OK (Tier $TIER runnable checks passed; review any SKIP_ENVIRONMENT lines above)"
 exit 0

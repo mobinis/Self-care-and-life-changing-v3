@@ -161,8 +161,12 @@ export const GrowthView: React.FC<{
 
   // Roadmap state
   const [rmTitle, setRmTitle] = useState('');
+  const [rmDomainId, setRmDomainId] = useState<string>(
+    selectedDomain?.id ?? connectedDomains[0]?.id ?? 'domain_career_earning'
+  );
   const [rmHorizon, setRmHorizon] = useState<'30d' | '90d' | '1y'>('30d');
   const [rmWhy, setRmWhy] = useState('');
+  const [growthFormError, setGrowthFormError] = useState<Record<string, string>>({});
 
   // Compounding state
   const [cmpTitle, setCmpTitle] = useState('');
@@ -1360,19 +1364,35 @@ export const GrowthView: React.FC<{
             <input
               type="text"
               value={rmTitle}
-              onChange={(e) => setRmTitle(e.target.value)}
+              onChange={(e) => {
+                setRmTitle(e.target.value);
+                if (growthFormError.roadmap) setGrowthFormError((p) => ({ ...p, roadmap: '' }));
+              }}
               placeholder="Goal title..."
               className="min-h-[38px] w-full rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2.5 text-xs"
             />
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               <select
                 value={rmHorizon}
                 onChange={(e) => setRmHorizon(e.target.value as '30d' | '90d' | '1y')}
+                aria-label="Roadmap horizon"
                 className="min-h-[38px] rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2 text-xs"
               >
                 <option value="30d">30 Days</option>
                 <option value="90d">90 Days</option>
                 <option value="1y">1 Year</option>
+              </select>
+              <select
+                value={connectedDomains.some((d) => d.id === rmDomainId) ? rmDomainId : (selectedDomain?.id ?? '')}
+                onChange={(e) => setRmDomainId(e.target.value)}
+                aria-label="Roadmap domain"
+                className="min-h-[38px] rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2 text-xs"
+              >
+                {connectedDomains.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
               </select>
               <input
                 type="text"
@@ -1382,10 +1402,24 @@ export const GrowthView: React.FC<{
                 className="col-span-2 min-h-[38px] rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2.5 text-xs"
               />
             </div>
+            {growthFormError.roadmap && (
+              <p role="alert" className="text-xs font-medium text-[var(--danger)]">
+                {growthFormError.roadmap}
+              </p>
+            )}
             <button
               type="button"
               onClick={() => {
-                addRoadmapGoal(rmTitle, selectedDomainId, rmHorizon, rmWhy);
+                if (!rmTitle.trim()) {
+                  setGrowthFormError((p) => ({ ...p, roadmap: 'Enter a goal title before creating a roadmap milestone.' }));
+                  return;
+                }
+                const validDomainId =
+                  connectedDomains.find((d) => d.id === rmDomainId)?.id ??
+                  selectedDomain?.id ??
+                  selectedDomainId;
+                setGrowthFormError((p) => ({ ...p, roadmap: '' }));
+                addRoadmapGoal(rmTitle, validDomainId, rmHorizon, rmWhy);
                 setRmTitle('');
                 setRmWhy('');
               }}
@@ -1939,10 +1973,19 @@ export const GrowthView: React.FC<{
                 className="min-h-[38px] rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2 font-mono-num text-xs"
               />
             </div>
+            {growthFormError.exploration && (
+              <p role="alert" className="text-xs font-medium text-[var(--danger)]">
+                {growthFormError.exploration}
+              </p>
+            )}
             <button
               type="button"
               onClick={() => {
-                if (!expTitle.trim()) return;
+                if (!expTitle.trim()) {
+                  setGrowthFormError((p) => ({ ...p, exploration: 'Enter an experiment title before saving.' }));
+                  return;
+                }
+                setGrowthFormError((p) => ({ ...p, exploration: '' }));
                 addExploration(expTitle, expDesc, 'creativity', expMins);
                 setExpTitle('');
                 setExpDesc('');
@@ -2144,6 +2187,11 @@ export const GrowthView: React.FC<{
               <button
                 type="button"
                 onClick={() => {
+                  if (!stackAnchor.trim() || !stackBehavior.trim()) {
+                    setGrowthFormError((p) => ({ ...p, stack: 'Enter both the anchor cue and the stacked behavior.' }));
+                    return;
+                  }
+                  setGrowthFormError((p) => ({ ...p, stack: '' }));
                   addHabitStack(stackAnchor, stackBehavior);
                   setStackAnchor('');
                   setStackBehavior('');
@@ -2153,6 +2201,11 @@ export const GrowthView: React.FC<{
                 + Add stack link
               </button>
             </div>
+            {growthFormError.stack && (
+              <p role="alert" className="text-xs font-medium text-[var(--danger)]">
+                {growthFormError.stack}
+              </p>
+            )}
           </section>
         </div>
       )}
@@ -2209,21 +2262,42 @@ export const GrowthView: React.FC<{
                       <div className="grid grid-cols-3 gap-1.5">
                         <button
                           type="button"
-                          onClick={() => reviewLearnedItem(item.id, 1)}
+                          onClick={() => {
+                            reviewLearnedItem(item.id, 1);
+                            setRevealedIds((r) => {
+                              const next = { ...r };
+                              delete next[item.id];
+                              return next;
+                            });
+                          }}
                           className="min-h-[36px] rounded-[var(--radius-ctrl)] border border-[var(--danger)]/40 bg-[var(--danger-soft)] text-xs font-semibold text-[var(--danger)]"
                         >
                           Again (1d)
                         </button>
                         <button
                           type="button"
-                          onClick={() => reviewLearnedItem(item.id, 4)}
+                          onClick={() => {
+                            reviewLearnedItem(item.id, 4);
+                            setRevealedIds((r) => {
+                              const next = { ...r };
+                              delete next[item.id];
+                              return next;
+                            });
+                          }}
                           className="min-h-[36px] rounded-[var(--radius-ctrl)] bg-[var(--primary)] text-xs font-semibold text-[var(--on-primary)]"
                         >
                           Good
                         </button>
                         <button
                           type="button"
-                          onClick={() => reviewLearnedItem(item.id, 5)}
+                          onClick={() => {
+                            reviewLearnedItem(item.id, 5);
+                            setRevealedIds((r) => {
+                              const next = { ...r };
+                              delete next[item.id];
+                              return next;
+                            });
+                          }}
                           className="min-h-[36px] rounded-[var(--radius-ctrl)] bg-[var(--ember)] text-xs font-semibold text-[var(--on-ember)]"
                         >
                           Easy
@@ -2261,9 +2335,19 @@ export const GrowthView: React.FC<{
               placeholder="Simple 1-sentence explanation..."
               className="min-h-[38px] w-full rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2.5 text-xs"
             />
+            {growthFormError.recall && (
+              <p role="alert" className="text-xs font-medium text-[var(--danger)]">
+                {growthFormError.recall}
+              </p>
+            )}
             <button
               type="button"
               onClick={() => {
+                if (!cardTitle.trim()) {
+                  setGrowthFormError((p) => ({ ...p, recall: 'Enter a concept title before adding a recall card.' }));
+                  return;
+                }
+                setGrowthFormError((p) => ({ ...p, recall: '' }));
                 addLearnedItem(cardTitle, cardAnswer, cardPrompt, cardAnswer, 'learn');
                 setCardTitle('');
                 setCardPrompt('');

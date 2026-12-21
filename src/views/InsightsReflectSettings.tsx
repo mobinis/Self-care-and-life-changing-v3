@@ -21,6 +21,10 @@ import {
   UrgeWaveCanvas,
 } from '../components/SvgVisuals';
 import {
+  buildJournalSubmission,
+  normalizeReminderTime,
+} from '../engines/actionValidationEngine';
+import {
   LIEBERMAN_AFFECT_EMOTIONS,
   detectCognitiveDistortions,
 } from '../engines/feynmanAndSm2Engine';
@@ -348,6 +352,7 @@ export const ReflectView: React.FC<{
   const [text, setText] = useState('');
   const [thoughtAuto, setThoughtAuto] = useState('');
   const [thoughtBalanced, setThoughtBalanced] = useState('');
+  const [reflectError, setReflectError] = useState<string | null>(null);
   const [folderFilter, setFolderFilter] = useState<'active' | 'archived' | 'trash'>('active');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -385,17 +390,18 @@ export const ReflectView: React.FC<{
   );
 
   const submit = () => {
-    const content =
-      entryType === 'cbt_reframe' && thoughtAuto.trim()
-        ? `Automatic thought: ${thoughtAuto.trim()} | Balanced view: ${thoughtBalanced.trim()}`
-        : text.trim();
-    if (!content) return;
+    const res = buildJournalSubmission({ entryType, text, thoughtAuto, thoughtBalanced });
+    if (!res.ok) {
+      setReflectError(res.error);
+      return;
+    }
+    setReflectError(null);
     saveJournalEntry({
       d: todayStr(),
       m: mood,
       emotionLabels: [emotion],
       type: entryType,
-      t: content,
+      t: res.content,
       tags: [entryType, ...distortions.map((d) => d.id)],
       linkedEntityLabels: [],
       folder: 'active',
@@ -495,7 +501,10 @@ export const ReflectView: React.FC<{
             <button
               key={t.id}
               type="button"
-              onClick={() => setEntryType(t.id)}
+              onClick={() => {
+                setEntryType(t.id);
+                setReflectError(null);
+              }}
               className={`min-h-[36px] rounded-[var(--radius-ctrl)] border px-2 text-xs font-semibold transition-colors ${
                 entryType === t.id
                   ? 'border-[var(--ember)] bg-[var(--ember-soft)] text-[var(--ember-text)]'
@@ -578,14 +587,20 @@ export const ReflectView: React.FC<{
             <input
               type="text"
               value={thoughtAuto}
-              onChange={(e) => setThoughtAuto(e.target.value)}
+              onChange={(e) => {
+                setThoughtAuto(e.target.value);
+                if (reflectError) setReflectError(null);
+              }}
               placeholder="Unhelpful thought (e.g., I always fail whenever...)..."
               className="min-h-[42px] w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface-sunken)]/55 px-3 text-xs"
             />
             <input
               type="text"
               value={thoughtBalanced}
-              onChange={(e) => setThoughtBalanced(e.target.value)}
+              onChange={(e) => {
+                setThoughtBalanced(e.target.value);
+                if (reflectError) setReflectError(null);
+              }}
               placeholder="Evidence-based balanced perspective..."
               className="min-h-[42px] w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface-sunken)]/55 px-3 text-xs"
             />
@@ -594,7 +609,10 @@ export const ReflectView: React.FC<{
           <div className="space-y-1">
             <textarea
               value={text}
-              onChange={(e) => setText(e.target.value)}
+              onChange={(e) => {
+                setText(e.target.value);
+                if (reflectError) setReflectError(null);
+              }}
               rows={5}
               placeholder="Write softly and honestly..."
               className="w-full rounded-xl border border-[var(--line-strong)] bg-[var(--surface-sunken)]/55 p-3.5 text-sm leading-relaxed text-[var(--text)] placeholder:text-[var(--text-3)]"
@@ -622,6 +640,15 @@ export const ReflectView: React.FC<{
               </div>
             ))}
           </div>
+        )}
+
+        {reflectError && (
+          <p
+            role="alert"
+            className="rounded-lg border border-[var(--danger)]/40 bg-[var(--danger-soft)] px-3 py-2 text-xs font-medium text-[var(--danger)]"
+          >
+            {reflectError}
+          </p>
         )}
 
         <button
@@ -950,6 +977,7 @@ export const RemindersView: React.FC = () => {
   const [title, setTitle] = useState('');
   const [time, setTime] = useState('09:00');
   const [hardAlarm, setHardAlarm] = useState(false);
+  const [reminderError, setReminderError] = useState<string | null>(null);
 
   return (
     <div className="space-y-3">
@@ -1034,11 +1062,30 @@ export const RemindersView: React.FC = () => {
               />
               Full-screen exact alarm priority
             </label>
+            {reminderError && (
+              <p
+                role="alert"
+                className="rounded-[var(--radius-ctrl)] border border-[var(--danger)]/40 bg-[var(--danger-soft)] px-2.5 py-1.5 text-xs font-medium text-[var(--danger)]"
+              >
+                {reminderError}
+              </p>
+            )}
             <button
               type="button"
               onClick={() => {
-                addReminder(title, time, 'general', hardAlarm);
-                setTitle('');
+                if (!title.trim()) {
+                  setReminderError('Enter a reminder label before scheduling.');
+                  return;
+                }
+                const checked = normalizeReminderTime(time);
+                if (!checked.ok) {
+                  setReminderError(checked.error);
+                  return;
+                }
+                setReminderError(null);
+                if (addReminder(title, checked.time, 'general', hardAlarm)) {
+                  setTitle('');
+                }
               }}
               className="min-h-[40px] w-full rounded-[var(--radius-ctrl)] bg-[var(--ember)] text-xs font-semibold text-[var(--on-ember)]"
             >

@@ -1,0 +1,204 @@
+# Engineering Lessons & Root-Cause Knowledge Base
+
+> **Mandatory Pre-Task Reading:** Per [AGENTS.md](../../AGENTS.md), every agent and engineer MUST inspect this document alongside [docs/quality/BUG_REGISTER.md](../quality/BUG_REGISTER.md) and [docs/quality/TEST_GAPS.md](../quality/TEST_GAPS.md) **before** modifying code for any substantial change or bug fix.
+
+This knowledge base captures real defects, test traps, and CI failures across **Cairn** (`io.github.mobinis.cairn`) and its web companion. Rather than merely logging symptoms, each entry records the underlying mechanism, why prior safeguards missed it, and the permanent engineering rule that prevents the same class of mistake elsewhere.
+
+---
+
+## Lesson Template (Mandatory for New Meaningful Defects)
+
+When a new meaningful defect is discovered and fixed, append an entry containing:
+1. **Bug Identifier & Date**
+2. **Root Cause & Technical Explanation** (including the underlying mechanism)
+3. **Why Previous Safeguards Failed to Catch It**
+4. **Incorrect Assumption or Implementation Pattern**
+5. **Impact, Consequences & Scope**
+6. **Actual Correction & Regression Test Added** (plus alternatives considered)
+7. **Verification Status** (`VERIFIED` vs `PARTIALLY VERIFIED` with exact runnable vs blocked checks)
+8. **Affected Components & Related Risks**
+9. **Reusable Prevention Rule** (and links to related incidents)
+
+---
+
+## Recorded Engineering Lessons
+
+### EL-001 — Shared Mutable Catalog Fallbacks & Stale Selected Model IDs Across Providers
+- **Bug Identifiers & Date:** `B-001`, `B-006`, `CI #123+ / Hardening Cycle` (2026-12)
+- **Root Cause & Technical Explanation:** `AiHubV3Screen.kt` rendered `OpenRouterOAuthHelper.OPENROUTER_RECOMMENDED_MODELS` as curated chips across multiple AI Hub sections, while `selectDirectAiProvider` changed the active provider without re-validating or replacing `customServerModel` when switching away from OpenRouter. Consequently, OpenRouter model slugs (e.g., `:free` identifiers) stayed selected in non-OpenRouter providers (Google Gemini, Anthropic, Groq, Ollama), and OpenRouter-only model names dominated UI chip rows.
+- **Why Previous Safeguards Failed to Catch It:** No automated UI or unit test switched providers sequentially in the BYOK Vault card and asserted that each provider displayed only its own scoped catalog while rejecting foreign provider model IDs at both UI selection and agent dispatch (`SanctuaryViewModelAgentHarness.kt`).
+- **Incorrect Assumption or Implementation Pattern:** Assuming a single static convenience list from one OAuth provider helper (`OpenRouterOAuthHelper`) is safe to reuse as a shared UI catalog, and assuming a `customServerModel` string remains valid when `DirectAiProviderKind` changes.
+- **Impact, Consequences & Scope:** Users selecting Google Gemini, Anthropic, Groq, or custom OpenAI-compatible servers saw OpenRouter model names and risked failed requests or unintended routing when dispatching AI workflows.
+- **Actual Correction & Regression Test Added:**
+  - Introduced `ProviderModelCatalog.kt` strictly scoping model specs by `DirectAiProviderKind` and `BYOK_PRESETS` host.
+  - Updated `selectDirectAiProvider` and `SanctuaryViewModelAgentHarness.kt` to sanitize `customServerModel` on switch and immediately before `CairnAgentHarnessEngine.runAgentLoop(...)`.
+  - Added `ProviderModelCatalogAndSafetyTest.kt` (unit), `CairnAiProvidersAndAdversarialInstrumentationTest.kt`, and scoped Card 4 assertions in `CairnWholeAppChaosReceiversAndAccessibilityInstrumentationTest.kt`.
+- **Verification Status:** **PARTIALLY VERIFIED** (static Kotlin syntax + quality policy + test inventory checks PASS locally; Gradle unit tests & Android emulator instrumentation tests awaiting JDK 17 / Android SDK / KVM CI).
+- **Affected Components & Related Risks:** `AiHubV3Screen.kt`, `ProviderModelCatalog.kt`, `SanctuaryViewModelAgentHarness.kt`, `ReflectScreen.kt`, `CloudAiHubDialogContent.kt`.
+- **Reusable Prevention Rule:** Whenever a domain enum or provider selector switches context, store/catalog lookup MUST be keyed cleanly by that selector and **always sanitize dependent child fields both on state transition and at execution boundary**. Never share one provider's helper constants as global defaults.
+- **Related Incidents:** `B-005`, `B-010`, `B-014`, `B-017`, `QA-UI-01`.
+
+---
+
+### EL-002 — Unguarded `.first()` Calls & Property Drift on Dynamic Catalogs
+- **Bug Identifiers & Date:** `B-005`, `B-010`, `B-014`, `B-017` (2026-12)
+- **Root Cause & Technical Explanation:**
+  1. `ReflectScreen.kt` (`B-005`, `B-017`) and `CloudAiHubDialogContent.kt` (`B-010`) called Kotlin's throwing `.first()` directly on `catalog.providers` and `activeProvider.models`, risking `NoSuchElementException` when search filtering, offline presets, or provider selection yielded an empty list.
+  2. `ProviderModelCatalog.kt:107` (`B-014`) referenced `spec.notes` instead of `CloudModelSpec.costHint`, breaking `:app:compileDebugKotlin` across all CI jobs because no local Kotlin compiler ran before pushing.
+- **Why Previous Safeguards Failed to Catch It:** First-pass fixes audited only one `ReflectScreen.kt` call site rather than all `catalog.providers.first` / `.models.first` sites in the same file (`B-017` at line `1831` remained until a full grep sweep). Separately, static regex checks did not resolve cross-file Kotlin data-class property names (`spec.notes` vs `costHint`).
+- **Incorrect Assumption or Implementation Pattern:** Assuming catalog providers/models lists are always non-empty, fixing only the first reported line instead of auditing the whole family of call sites, and assuming edits to Kotlin data-model consumers compile without a cross-file typecheck.
+- **Impact, Consequences & Scope:** Any empty filtered provider list or offline configuration crashes Reflect or Cloud AI dialogs with `NoSuchElementException`; a single unresolved property blocks 100% of unit and emulator tests (`0` tests executed).
+- **Actual Correction & Regression Test Added:**
+  - Replaced `.first()` with `.firstOrNull()` and explicit empty-state handling in `ReflectScreen.kt` (both catalog selection and provider-sync `onSuccess` at line `1831`) and `CloudAiHubDialogContent.kt`.
+  - Fixed `spec.costHint` in `ProviderModelCatalog.kt:107`.
+- **Verification Status:** **PARTIALLY VERIFIED** (`check_kotlin_syntax.py` & `check_static_quality.py` PASS locally; `:app:compileDebugKotlin` & Gradle unit tests awaiting JDK 17 CI).
+- **Affected Components & Related Risks:** All UI dialogs consuming dynamic `providers` / `models` lists (`ReflectScreen.kt`, `CloudAiHubDialogContent.kt`, `AiHubV3Screen.kt`).
+- **Reusable Prevention Rule:** Treat `.first()`, `.last()`, `!!`, and unindexed `[0]` on dynamic/filtered collections as crash defects unless structurally guaranteed non-empty at compile time. Whenever fixing one instance, grep the entire repository for the same pattern (`Scope` step in 11-point investigation) before declaring the class of bug fixed.
+- **Related Incidents:** `B-001`, `B-007`, `B-013`.
+
+---
+
+### EL-003 — Unguarded Android Activity Launchers, Bitmap Decoding & Collection Bounds Under Stress
+- **Bug Identifiers & Date:** `B-002`, `B-007`, `B-008`, `B-011`, `B-012`, `B-013` (2026-12)
+- **Root Cause & Technical Explanation:**
+  1. Custom icon picking (`imagePicker.launch(arrayOf("image/*"))`) and 19 other SAF/permission/ZIP `ActivityResultLauncher.launch(...)` calls across `SettingsScreen.kt`, `ThemeAndSafeguardsPanels.kt`, `SelfTestSection.kt`, `RemindersScreen.kt`, `PluginsScreens.kt`, `PluginEditorDialogs.kt`, `PluginVisualEditorScreen.kt`, `MainActivity.kt`, and `AlarmHealthCheckSection.kt` lacked `runCatching` handling for `ActivityNotFoundException` (common on minimal emulators, managed profiles, or devices without a matching handler) and `SecurityException`.
+  2. `BackupSafManager.validateAndCopyCustomIcon` caught `Exception` instead of `Throwable`/`OutOfMemoryError` when decoding huge user images, and avatar decoding did not validate `outWidth > 0 && outHeight > 0` before computing `inSampleSize`.
+  3. Rapid double-taps or stale Compose recompositions invoked `removeAt(idx)` without checking `idx in list.indices` (`TimeBlockingModals.kt`, `PluginWorkspaceV2Screens.kt`, `FieldbookModals.kt`).
+- **Why Previous Safeguards Failed to Catch It:** JVM unit tests stubbed Android `ActivityResultLauncher` and did not exercise Android `DocumentsUI`/custom image-picker edge cases, stripped emulator profiles, OOM `Error` subclasses, or rapid multi-tap Compose frames.
+- **Incorrect Assumption or Implementation Pattern:** Assuming Android always has an external Activity matching an implicit chooser (`image/*`, `OPEN_DOCUMENT`, `CREATE_DOCUMENT`), assuming catching `Exception` protects against bitmap `OutOfMemoryError`, and assuming a button lambda index captured during composition is still valid when tapped twice quickly.
+- **Impact, Consequences & Scope:** Instant uncaught runtime crashes when picking custom icons (explicitly reported by user), exporting/importing encrypted backups, requesting permissions, or deleting items rapidly.
+- **Actual Correction & Regression Test Added:**
+  - Wrapped all 20 SAF/image/permission `launch(...)` sites in `runCatching` with user-visible fallback UI (`Toast` / `launchSafeSettings`).
+  - Added `OutOfMemoryError` handling in `BackupSafManager.validateAndCopyCustomIcon` and positive dimension guards in `SettingsScreen.kt`.
+  - Guarded all mutable `removeAt(idx)` callbacks with bounds + minimum-size checks (`idx in segments.indices && segments.size > 1`, `idx in 1 until list.size`, `idx in 1 until steps.size`).
+  - Added coverage in `ProviderModelCatalogAndSafetyTest.kt` and `CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest.kt`.
+- **Verification Status:** **PARTIALLY VERIFIED** (static Kotlin checks PASS locally; emulator & Robolectric/Gradle execution pending CI).
+- **Affected Components & Related Risks:** Every `ManagedActivityResultLauncher.launch`, `BitmapFactory` decode, and indexed list mutation across Jetpack Compose screens.
+- **Reusable Prevention Rule:** On Android: (a) every `launcher.launch(...)` targeting external packages or OS dialogs MUST be wrapped in `runCatching` with non-fatal user feedback; (b) large bitmap decodes MUST check `outWidth > 0 && outHeight > 0` with `inJustDecodeBounds = true` first and handle `OutOfMemoryError`; (c) Compose tap callbacks mutating lists by index MUST re-validate bounds inside the click handler at execution time.
+- **Related Incidents:** `B-014`, `EL-002`.
+
+---
+
+### EL-004 — Tests & CI Reports Masking Failures (False `CLEAN`, Silent Skip Helpers, Unscoped Logcat, Shell Portability)
+- **Bug Identifiers & Date:** `B-003`, `B-004`, `B-009`, `B-015`, `B-016`, `QA-UI-01`, `QA-LOGCAT-01` (2026-12)
+- **Root Cause & Technical Explanation:**
+  1. **`B-015` (False `CLEAN`):** When Gradle failed before emitting any `TEST-*.xml` (e.g., `B-014`), `generate-bug-report.py` counted 0 JUnit failures and reported `Status: CLEAN`, filing `0` bugs while `instrumentation-smoke` continued running Monkey without a fresh test pass.
+  2. **`B-016` (POSIX Shell Trap):** `reactivecircus/android-emulator-runner@v2` executes `script:` under `/usr/bin/sh` (`dash`), not `bash`. Using `GRADLE_RC=${PIPESTATUS[0]}` or bash arrays crashes with `Bad substitution` under `dash`.
+  3. **`QA-UI-01` (Weak / Ambiguous Test Selectors & Silent Helpers):** Helpers like `clickTextIfPresent` silently returned without clicking when tabs/buttons didn't match; `dismissOpenOverlayIfAny` missed real close button labels/back actions; `aiHubRapidProviderSwitchingLoopNeverLeaksOpenRouterOrCrashes` asserted `"OpenRouter models"` wasn't visible without distinguishing Card 1's permanent `OpenRouter OAuth (PKCE)` section from Card 4's scoped catalog.
+  4. **`QA-LOGCAT-01` (Noisy Unfiltered Logcat):** `CRASH_LINE_RE` flagged unrelated Android OS / GMS background `SecurityException` or `AndroidRuntime` lines in emulator logcat as app bugs rather than tracking `io.github.mobinis.cairn` PIDs and grouping `FATAL EXCEPTION` stack blocks.
+  5. **`B-003` / `B-009` (Uncompiled Instrumentation Code):** Test edits introduced Kotlin syntax/constructor errors (`"{"v":25}"`, wrong `AlertItem` named args) without `kotlinc`/static validation.
+- **Why Previous Safeguards Failed to Catch It:** Pipeline checks validated workflow YAML syntax or presence of scripts, not POSIX `/bin/sh -n` execution semantics, JUnit artifact presence (`--require-tests`), PID-scoped crash parsing, or strict non-optional UI assertions.
+- **Incorrect Assumption or Implementation Pattern:** Treating "0 failure XML records found" as "0 bugs", assuming GitHub Action inline scripts run `bash`, allowing optional/if-present helpers in core navigation assertions, and regex-matching raw system logcat without package/PID attribution.
+- **Impact, Consequences & Scope:** Broken builds reported `CLEAN`, real UI regressions could silently pass via `clickTextIfPresent`, and noisy OS logcat entries risked burying real `io.github.mobinis.cairn` crashes and flooding GitHub Issues.
+- **Actual Correction & Regression Test Added:**
+  - `generate-bug-report.py`: Added `--require-tests`, Gradle compiler/build error extraction, PID-tracked `parse_logcat_crashes()` grouping `FATAL EXCEPTION` stack blocks + Cairn ANRs while ignoring unrelated OS chatter.
+  - `cairn-qa-emulator.yml`: Converted emulator scripts to POSIX-safe `.rc` exit-code capture (verified via `/bin/sh -n`), gated Monkey on `GRADLE_RC == 0`, and enabled matrix GitHub Issue sync.
+  - `CairnUiTestDriver.kt` & instrumentation tests: Added strict `requireClickTab`, `requireClickText`, `requireClickContentDesc`, comprehensive modal dismissal with `KEYCODE_BACK` fallback, scoped BYOK Card 4 assertions, and `Square24HourDayGrid` open/occupied slot coverage.
+  - `scripts/quality/validate-test-inventory.py`: Added unescaped-JSON syntax trap detection, `@Ignore`/`@Disabled`/`Thread.sleep(` bans, `--min-android-tests 80`, and exact `@Test` parity with `summarize_android_tests.py` (`84 == 84`).
+- **Verification Status:** **`B-015`, `B-016`, `QA-LOGCAT-01`: VERIFIED** (`bash scripts/quality/run-qa.sh` 8/8 runnable checks PASS, `/bin/sh -n` on both emulator blocks PASS, synthetic logcat OS-noise vs Cairn-crash tests PASS). **`QA-UI-01` instrumentation selectors: PARTIALLY VERIFIED** (static quality & test discovery PASS; awaiting live Android API 35 emulator run).
+- **Affected Components & Related Risks:** `.github/workflows/cairn-qa-emulator.yml`, `scripts/quality/*`, `native/app/src/androidTest/**`.
+- **Reusable Prevention Rule:** CI reporters MUST fail loudly when expected test outputs are missing (`--require-tests`), shell blocks run in third-party runners MUST be verified against `/bin/sh -n`, UI tests MUST assert navigation transitions with strict `require*` helpers (never silent `ifPresent` skips on primary paths), and log parsers MUST attribute crashes by package/PID and group stack traces rather than matching raw system strings.
+- **Related Incidents:** `CI-001`, `RM-001`.
+
+---
+
+### EL-005 — CI Runner Toolchain Drift, Memory Exhaustion & Missing Room Migration Paths
+- **Bug Identifiers & Date:** `CI-001` (`setup-android@v3`), `CI-002` (Daemon OOM), `CI-003` (`npm ci` vs `bun.lock`), `RM-001` (`MIGRATION_4_5`), `CI #64` (`SanctuaryViewModel` import) — Historical CI Post-Mortems (consolidated in [`TEST_ARCHITECTURE.md`](../quality/TEST_ARCHITECTURE.md))
+- **Root Cause & Technical Explanation:**
+  - Third-party `android-actions/setup-android@v3` broke on upstream Google `sdkmanager` package aliases (`tools` deprecation).
+  - Tight container JVM heap limits (`-Xmx768m` / `-Xmx512m`) caused Kotlin 2.0.21 FIR compiler `GC overhead limit exceeded` on 6,000+ line Kotlin files (`SanctuaryViewModel.kt`) and Robolectric OOM on the 512 MB default test worker.
+  - Workflows had `continue-on-error: true` on unit tests/lint, silently masking failures, while `RoomMigrationContractTest` omitted `MIGRATION_4_5` after bumping `AppDatabase` to `version = 5`.
+- **Why Previous Safeguards Failed to Catch It:** External action wrappers hid SDK layout assumptions; `continue-on-error: true` suppressed failures instead of surfacing root causes; lockfile drift (`package-lock` vs `bun.lock`) wasn't blocked in CI.
+- **Incorrect Assumption or Implementation Pattern:** Relying on unpinned third-party SDK setup actions, keeping `continue-on-error: true` in CI to stay green, tuning CI Gradle heaps too low for Kotlin 2.x + Robolectric, and adding schema migrations without updating all sequential migration contract test lists.
+- **Impact, Consequences & Scope:** Broken CI builds, silent unit/lint failure masking, and untested Room schema `v4 -> v5` migrations risking user data loss on upgrades.
+- **Actual Correction & Regression Test Added:**
+  - Replaced `setup-android@v3` with deterministic Google `commandlinetools-linux-11076708_latest.zip`.
+  - Tuned 7 GB runner memory (`-Xmx2560m` Gradle, `-Xmx2048m` Kotlin daemon, `--max-workers=1`, Robolectric `maxHeapSize = "1536m"`).
+  - Removed all `continue-on-error: true` flags in `.github/workflows/native.yml`.
+  - Registered `MIGRATION_4_5` in `RoomMigrationContractTest.kt` and verified `companion_stores` and `ecosystem_feed`.
+- **Verification Status:** **VERIFIED** in GitHub Actions `Native Android APK` Run `#122` and `Repository Checks` Run `#40` (baseline `8c49dd04b6c5`, prior to Phase 3 + QA harness expansions).
+- **Affected Components & Related Risks:** `.github/workflows/native.yml`, `.github/workflows/cairn-qa-emulator.yml`, `native/gradle.properties`, `native/app/build.gradle.kts`, `RoomMigrationContractTest.kt`.
+- **Reusable Prevention Rule:** Never silence CI failures with `continue-on-error` or bypass flags; keep Room schema contract tests synchronized with every migration version without altering protected schema `5.json`; provision Android SDK deterministically from official Google archives.
+
+---
+
+### EL-006 — Security Validation Parity Gaps, Unchecked URIs & Cross-Date State Corruption
+- **Bug Identifiers & Date:** `N-004`, `N-005`, `N-006`, `N-007` (Phase 3 Audit — [FULL_REPOSITORY_AUDIT_REPORT.md](FULL_REPOSITORY_AUDIT_REPORT.md))
+- **Root Cause & Technical Explanation:**
+  - `OpenRouterOAuthHelper.parseCallbackCode()` accepted duplicate `code`/`state` parameters, explicit ports, `userInfo`, malformed percent-encoding, and case/encoded parameter variants (`%63ode`, `CODE`).
+  - `CloudAiHubEngine.kt` SSRF host validation lagged behind web `agentHarnessEngine.ts` on trailing-dot hosts, zoned IPv6 (`%`), bare single-label remote hosts, internal domains (`.home.arpa`, `metadata`), and special-use IPv4/IPv6 transition prefixes (NAT64, Teredo, 6to4, TEST-NET).
+  - `DeviceSelfTestRunner.kt` used lossy `directBootStore.loadSnapshot()` calls that could misclassify corrupt snapshots as empty/cleaned up.
+  - `TimeBlockLifecycleEngine.combineAdjacentBlocks()` did not enforce `first.date == second.date`, risking cross-day block deletion.
+- **Why Previous Safeguards Failed to Catch It:** Original tests tested happy-path URIs and same-day blocks without adversarial parameter-pollution inputs, IPv6 transition ranges, corrupt Direct Boot payloads, or cross-date boundary inputs.
+- **Incorrect Assumption or Implementation Pattern:** Implementing security/validation checks once in web TypeScript and loosely re-typing them in Kotlin without cross-platform test parity, and calling convenience loaders that collapse `Corrupt` and `Empty` into `null`.
+- **Impact, Consequences & Scope:** OAuth callback confusion, SSRF bypass vectors on self-hosted AI URLs, silent Direct Boot self-test false positives, and unexpected loss of adjacent day time blocks.
+- **Actual Correction & Regression Test Added:**
+  - Hardened `OpenRouterOAuthHelper.parseCallbackCode` (`11` adversarial tests in `OpenSourceHarnessAndOAuthTest.kt`).
+  - Closed native SSRF parity gaps in `CloudAiHubEngine.kt` (`17` regression assertions in `CloudAiHubEngineTest.kt`).
+  - Migrated `DeviceSelfTestRunner.kt` probes to typed `DirectBootLoadResult` + added date equality guard in `TimeBlockLifecycleEngine.combineAdjacentBlocks()` (`Phase3AuditRegressionTest.kt`).
+- **Verification Status:** **PARTIALLY VERIFIED** (static Kotlin syntax & quality policy PASS locally; `OpenSourceHarnessAndOAuthTest`, `CloudAiHubEngineTest`, and `Phase3AuditRegressionTest` awaiting JDK 17 Gradle execution in CI).
+- **Affected Components & Related Risks:** `OpenRouterOAuthHelper.kt`, `CloudAiHubEngine.kt`, `DeviceSelfTestRunner.kt`, `TimeBlockLifecycleEngine.kt`.
+- **Reusable Prevention Rule:** Security parsers (OAuth callbacks, SSRF URL filters, storage loaders) MUST use explicit typed error states rather than lossy nulls, reject ambiguous/duplicate query keys and special-use IP ranges consistently across Android & Web engines, and enforce date/tenant invariants at the domain engine boundary.
+
+---
+
+### EL-007 — Web Overlay Focus Trapping (`Escape` Dismissal) & Async Route Flash
+- **Bug Identifiers & Date:** `W-001`, `W-002`, `W-003` (2026-12)
+- **Root Cause & Technical Explanation:** Verified via live Playwright browser inspection: pressing `Escape` did not dismiss the Tools & Settings menu (`moreOpen` in `src/App.tsx`) or Almanac Block Editor / Planner Preferences dialogs (`src/components/almanac/AlmanacPrimitives.tsx`), leaving overlays intercepting subsequent clicks; `<Suspense fallback={null}>` in `src/App.tsx` briefly cleared `<main>` when navigating to lazy-loaded routes.
+- **Why Previous Safeguards Failed to Catch It:** Engine unit tests (`npm test`) only tested pure TypeScript domain logic and did not drive rendered DOM overlay interactions in a browser.
+- **Incorrect Assumption or Implementation Pattern:** Building custom modal/popover overlays with only click buttons and assuming `Suspense fallback={null}` is imperceptible.
+- **Impact, Consequences & Scope:** Keyboard users could become trapped behind open menus/dialogs, and screen readers/visual users saw blank flashes during route chunk loading.
+- **Actual Correction & Regression Test Added:** Added `Escape` dismissal for `moreOpen`, `useDialogEscape(true, onClose)` + backdrop dismissal in `AlmanacPrimitives.tsx`, and an accessible `Loading workspace...` fallback in `src/App.tsx`.
+- **Verification Status:** **VERIFIED** (`npm run lint`, `npm test` `52/52`, `npm run build`, and live Playwright verification executed; needs re-check only if web UI is subsequently modified).
+- **Affected Components & Related Risks:** `src/App.tsx`, `src/components/almanac/AlmanacPrimitives.tsx`.
+- **Reusable Prevention Rule:** Every custom menu, drawer, or dialog overlay MUST support `Escape` key dismissal and predictable backdrop closure, and `<Suspense>` boundaries wrapping primary views MUST render an accessible non-empty fallback.
+
+---
+
+### EL-008 — Form Submission Isolation, Cascade Zero-Guard, Monotonic IDs, Model Fallback & Robolectric UI Coverage
+- **Bug Identifiers & Date:** `W-BUG-04` .. `W-BUG-11`, `N-BUG-08` .. `N-BUG-09`, `QA-NATIVE-01` (2026-12)
+- **Root Cause & Technical Explanation:**
+  1. **`W-BUG-04` (CBT Reframe Empty Input Isolation):** `ReflectView.submit()` in `InsightsReflectSettings.tsx` fell back to `text.trim()` (hidden Daily Note draft) when `thoughtAuto` was empty, or silently no-oped when only `thoughtBalanced` was filled, lacking inline validation error feedback.
+  2. **`W-BUG-05` (Multi-Modal Escape Leakage):** Global `keydown` handler in `App.tsx` dismissed only `moreOpen` and `paletteOpen`. If a user pressed `Escape` while an async route or modal (`breathOpen`, `rewardOpen`, `toolkitOpen`, `assistantOpen`, etc.) was still resolving, the modal popped open immediately upon resolution.
+  3. **`W-BUG-06` (Reward Store Screen-Reader Label):** Coin badge button in `TodayView.tsx` rendered only its numeric text (`"65"`) without an informative `aria-label` or `title`, violating WCAG 4.1.2 name-role-value accessibility.
+  4. **`W-BUG-07` (SM-2 Flashcard Revealed State Leak):** `GrowthView.tsx` did not purge `item.id` from `revealedIds` upon grading (`Again`/`Good`/`Easy`), causing re-queued cards to render in an already-revealed state during the same session.
+  5. **`W-BUG-08` (Feynman Studio XP UI Copy Drift):** `FeynmanStudio.tsx` displayed `(+25 XP)` on its primary CTA button while `AppStore.tsx` awarded `20 XP`, producing visual dissonance.
+  6. **`W-BUG-09` (Roadmap Goal Domain Selector Absence):** `GrowthView.tsx` roadmap creation form lacked a domain selector, passing unvalidated or orphaned domain IDs into `addRoadmapGoal`.
+  7. **`W-BUG-10` (Silent Form Submission Failures & Non-Validated Time Boundaries):** Habit stacks, roadmap goals, exploration ideas, and reminders failed silently on empty submits without inline error alerts; `splitBlockPure` wrapped past midnight into the next day without clamping; `addReminder` accepted malformed non-`HH:mm` strings.
+  8. **`W-BUG-11` (Zero-Set / Zero-Rep Workout XP Exploit):** `WorkoutPlayerModal.tsx` allowed clicking `Complete Workout (0 sets)` and `applyWorkoutCompletedCascade` credited full 25 XP, 5 coins, and weekly quest progress without logging any completed workout sets.
+  9. **`N-BUG-08` (Non-Monotonic Entity ID Generation & TOCTOU State Reads):** `SanctuaryViewModelGrowth.kt`, `SanctuaryViewModelFieldbook.kt`, and `SanctuaryViewModelLifeAtlas.kt` used raw `System.currentTimeMillis()` / `nowMs` string interpolation for entity IDs (`"atlas_custom_$nowMs"`, Fieldbook notes, growth entities), risking primary key collision on batch actions; Fieldbook also read `appState.value` outside `updateState { ... }`.
+  10. **`N-BUG-09` (Blank Model ID Fallback Leakage in Direct AI Client):** `DirectAiTransportClient.kt` computed `safeModelId = modelId.trim().ifBlank { providerKind.defaultModelId }` but forwarded raw, un-trimmed `modelId` across Gemini, OpenRouter, OpenAI, Anthropic, and Gateway dispatch builders, risking empty strings or provider mismatch.
+  11. **`QA-NATIVE-01` (Compose Interactive Robolectric Test Gaps on Hubs):** `LifeAtlasSection`, `BecomingStudioSection`, `FieldbookSection`, and `Courses` lacked automated interactive Robolectric tests exercising user button taps, form validations, and Compose semantic state updates.
+- **Why Previous Safeguards Failed to Catch It:**
+  - Web unit tests tested pure calculation engines but did not test form submission validation logic or rendered DOM interactions (`actionValidationEngine.ts` was not yet created).
+  - Native tests tested happy-path CRUD and provider loops but did not test rapid single-millisecond ID generation loops or blank/whitespace model dispatch branches.
+  - Previous QA passes focused on static Kotlin file regexes rather than interactive Robolectric UI test rules (`composeTestRule`).
+- **Incorrect Assumption or Implementation Pattern:**
+  - Assuming UI forms will never be submitted blank by users without explicit validation guards.
+  - Assuming `System.currentTimeMillis()` is unique across rapid consecutive calls on modern multi-core devices.
+  - Computing a sanitized variable (`safeModelId`) but inadvertently passing the raw parameter name into downstream function calls.
+  - Assuming workout completion cascades don't need to assert `completedSets > 0`.
+- **Impact, Consequences & Scope:**
+  - Web users encountered confusing silent failures, inaccurate accessibility tree names, ghost XP farming from empty workouts, and mislabeled journal reframes.
+  - Native users risked database primary key collisions and AI request failures due to blank model IDs.
+- **Actual Correction & Regression Test Added:**
+  - Created `src/engines/actionValidationEngine.ts` implementing `buildJournalSubmission`, `normalizeReminderTime`, `splitTimeBlockPure`, and `countCompletedWorkoutSets`.
+  - Wired explicit `role="alert"` visual error feedback across `InsightsReflectSettings.tsx` and `GrowthView.tsx`.
+  - Added `aria-label` to TodayView coin badge, reset `revealedIds` on SM-2 grading, aligned Feynman Studio CTA copy to `(+20 XP)`.
+  - Guarded `WorkoutPlayerModal.tsx` and `applyWorkoutCompletedCascade` to reject workouts with 0 completed sets.
+  - Replaced raw `$nowMs` with monotonic `DateTimeUtils.nextUniqueId(...)` across `SanctuaryViewModelLifeAtlas.kt`, `SanctuaryViewModelFieldbook.kt`, and `SanctuaryViewModelGrowth.kt`.
+  - Fixed `DirectAiTransportClient.kt` to forward `safeModelId` uniformly across all provider dispatch builders.
+  - Added unit regression tests: `src/engines/__tests__/actionValidationEngine.test.ts` (14 cases), `ecosystemCascade.test.ts` (workout 0-set regression test).
+  - Added native tests: `DirectAiAndViewModelHardeningTest.kt` (model fallback & monotonic ID uniqueness) and `ComposeHubsAndFormsRobolectricTest.kt` (interactive Robolectric Compose UI test).
+- **Verification Status:**
+  - **`W-BUG-04` .. `W-BUG-11`: VERIFIED** (`npm test` 57/57 PASS, `npm run lint` 0 errors, `npm run build` PASS, and live Playwright verification confirming modal escape, aria-labels, CBT validation, habit stack alerts, and theme toggling).
+  - **`N-BUG-08`, `N-BUG-09`, `QA-NATIVE-01`: PARTIALLY VERIFIED** (all 294 Kotlin files pass static syntax checker, 0 static quality violations, test inventory verified with 1027 unit + 84 androidTest tests; awaiting JDK 17 / Android SDK CI for full Gradle execution).
+- **Affected Components & Related Risks:**
+  - Web: `src/types.ts`, `src/engines/actionValidationEngine.ts`, `src/views/InsightsReflectSettings.tsx`, `src/App.tsx`, `src/views/TodayView.tsx`, `src/views/GrowthView.tsx`, `src/components/FeynmanStudio.tsx`, `src/components/WorkoutPlayerModal.tsx`, `src/engines/ecosystemCascadeEngine.ts`, `src/store/AppStore.tsx`.
+  - Native: `native/.../DirectAiTransportClient.kt`, `SanctuaryViewModelLifeAtlas.kt`, `SanctuaryViewModelFieldbook.kt`, `SanctuaryViewModelGrowth.kt`, `ComposeHubsAndFormsRobolectricTest.kt`, `DirectAiAndViewModelHardeningTest.kt`.
+- **Reusable Prevention Rule:**
+  - All form submissions MUST validate inputs through pure action-validation helpers and provide visible, accessible inline error feedback (`role="alert"`).
+  - Rewards and progression cascades MUST enforce non-zero completion preconditions before awarding XP, coins, or quest advancement.
+  - Entity IDs MUST be generated using monotonic generators (`DateTimeUtils.nextUniqueId`), never raw timestamp strings.
+  - Sanitized/normalized parameters MUST be checked at function boundaries to ensure raw unsanitized identifiers cannot leak into downstream API calls.
+- **Related Incidents:** `B-001`, `B-002`, `B-007`, `EL-001`, `EL-003`, `EL-007`.

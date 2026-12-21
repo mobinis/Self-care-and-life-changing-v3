@@ -2,6 +2,16 @@
 
 <!-- Briefly describe what changed and why. -->
 
+## Pre-Change Learning Review & Root-Cause Discipline
+
+<!-- Required by AGENTS.md Section 0 before editing code on substantial tasks or bug fixes. -->
+
+- [ ] Inspected [`AGENTS.md`](../AGENTS.md), [`docs/engineering/ENGINEERING_LESSONS.md`](../docs/engineering/ENGINEERING_LESSONS.md), [`docs/quality/BUG_REGISTER.md`](../docs/quality/BUG_REGISTER.md), and [`docs/quality/TEST_GAPS.md`](../docs/quality/TEST_GAPS.md) prior to editing
+- [ ] Completed the **11-point root-cause investigation** for every defect fixed (Observed, Expected, Reproduction, Root cause, Underlying mechanism, Impact, Consequences, Scope, Correct fix & alternatives, Verification evidence, Regression prevention)
+- [ ] Audited related files/call sites for the **same underlying cause** (`Scope` check) instead of patching a symptom in isolation
+- [ ] Appended/updated permanent reusable lesson(s) in [`docs/engineering/ENGINEERING_LESSONS.md`](../docs/engineering/ENGINEERING_LESSONS.md) (or checked N/A for trivial docs-only edits)
+- [ ] Confirmed **zero forbidden shortcuts** (no `@Ignore`/`@Disabled`, `Thread.sleep`, weakened assertions, swallowed exceptions, concealment mocks, `continue-on-error`, or disabled lint/compiler/security checks)
+
 ## Affected User Journeys & Verification
 
 <!-- List every user journey affected by this change (including applicable empty, loading, error, offline, low-energy, dark-theme, font-scale, or back-navigation states) and how each was verified. -->
@@ -9,8 +19,8 @@
 - **Journeys affected:**
   - [ ] _(list journey 1)_
 - **Verification method:**
-  - [ ] Verified on Android device/emulator via `android` CLI (`.agents/skills/android/skills/devtools/android-cli/SKILL.md`)
-  - [ ] Verified via automated unit/Robolectric/Compose tests only (state why device verification could not run below)
+  - [ ] Verified on Android device/emulator via `android` CLI (`.agents/skills/android/skills/devtools/android-cli/SKILL.md`) or `cairn-qa-emulator.yml`
+  - [ ] Verified via automated unit/Robolectric/Compose/static tests only (state why device verification could not run below)
   - [ ] Non-UI / docs / CI-only change (no runtime user journey affected)
 
 ## Skills Applied
@@ -35,11 +45,10 @@
 
 ## Commands & Tests Run
 
-<!-- Record exact commands executed and their pass/fail status. -->
-
 ```text
 # Example:
-# cd native && ./gradlew :app:testDebugUnitTest --tests "com.selfcarehero.nativeapp.UnifiedAgendaAndHorizonEngineTest" --no-daemon -> PASS
+# bash scripts/quality/run-qa.sh -> PASS (8 runnable checks) / SKIP_ENVIRONMENT (JDK 17 & Android SDK absent)
+# cd native && ./gradlew :app:testDebugUnitTest --no-daemon -> PASS
 # cd native && ./gradlew :app:lintDebug -Pandroid.lint.checkTestSources=false --no-daemon -> PASS
 # cd native && ./gradlew :app:assembleDebug --no-daemon -> PASS
 ```
@@ -50,8 +59,15 @@
 - **Sensitive surfaces touched:** None / _(storage, crypto, biometrics/PIN, backups, network, permissions, manifest/exported components, release config)_
 - **Findings & mitigations:** _(none, or summary of findings resolved)_
 
-## Blocked or Unrun Checks
+## Honest Verification & Quality Gate Report
 
-<!-- Never silently skip a relevant check. List any check that could not run (e.g., no emulator/device for Android CLI or API 34+ accessibility checks, container RAM limit for Gradle, release signing secrets absent) and the exact reason. -->
+<!-- Never report VERIFIED or FIXED when builds/tests failed, were skipped, or could not run in the target runtime. -->
 
-- _None (or explain exact blocker)_
+- **Overall Quality Gate Status:** `VERIFIED` / `PARTIALLY VERIFIED` _(choose honestly)_
+- **Tests / checks genuinely passed:** _(list exact commands & counts)_
+- **Tests / checks genuinely failed:** _None (or list failures)_
+- **Tests / checks not executed (with blocker):** _None (or state exact environment/CI blocker)_
+- **Tests skipped or quarantined (with reason):** _None (forbidden without explicit external justification)_
+- **Known unresolved defects:** _None (or link IDs)_
+- **Temporary workarounds (limitations, risks, permanent plan):** _None_
+- **Remaining risks:** _(list any unexercised surface, e.g., hardware biometrics or live emulator UI until CI runs)_

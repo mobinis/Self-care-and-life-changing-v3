@@ -96,7 +96,7 @@ fun SanctuaryViewModel.addRoadmapStep(
     val now = System.currentTimeMillis()
     updateState(toast = if (parentId != null) "Added sub-step" else "Added roadmap step") { s ->
         val step = RoadmapStep(
-            id = "rstep_$now",
+            id = DateTimeUtils.nextUniqueId("rstep", now),
             parentId = parentId,
             goalId = goalId,
             title = title.trim(),
@@ -212,7 +212,7 @@ fun SanctuaryViewModel.sendRoadmapStepToTodayAgenda(stepId: String) {
             } else {
                 alreadyOnAgenda = false
                 val task = ConnectedTask(
-                    id = "ct_rm_$now",
+                    id = DateTimeUtils.nextUniqueId("ct_rm", now),
                     title = step.title,
                     description = step.description,
                     goalId = step.goalId,
@@ -272,7 +272,7 @@ fun SanctuaryViewModel.scheduleEntityTimeBlockAndReminder(
         val synced = TimeBlockingEngine.syncTimeBlockingToAppState(tbState.copy(tasks = createdRes.tasks), s, nowMs)
         val nextRm = if (createReminder) {
             val alert = AlertItem(
-                id = "rm_sched_$nowMs",
+                id = DateTimeUtils.nextUniqueId("rm_sched", nowMs),
                 n = title.trim(),
                 icon = "📅",
                 type = "routine",
@@ -364,7 +364,7 @@ fun SanctuaryViewModel.addCustomExercise(
 ) {
     updateState(toast = "Added exercise '$name'") { s ->
         val item = ExerciseItem(
-            id = "ex_${System.currentTimeMillis()}",
+            id = DateTimeUtils.nextUniqueId("ex", System.currentTimeMillis()),
             name = name.trim(),
             pattern = pattern,
             primaryMuscle = primaryMuscle,
@@ -398,7 +398,7 @@ fun SanctuaryViewModel.addWorkoutTemplate(
     val now = System.currentTimeMillis()
     updateState(toast = "Saved routine '$name'") { s ->
         val tpl = WorkoutRoutineTemplate(
-            id = "wt_$now",
+            id = DateTimeUtils.nextUniqueId("wt", now),
             name = name.trim(),
             description = description.trim(),
             estimatedMinutes = estimatedMinutes.coerceIn(5, 180),
@@ -442,7 +442,7 @@ fun SanctuaryViewModel.startTransformationCycle(domainIds: List<String>, days: I
     val now = System.currentTimeMillis()
     updateState(toast = "Started ${days}-day Transformation Cycle!") { s ->
         val cycle = TransformationCycle(
-            id = "cyc_$now",
+            id = DateTimeUtils.nextUniqueId("cyc", now),
             domainIds = domainIds,
             cycleDuration = JsonPrimitive(days),
             customDays = days,
@@ -495,7 +495,7 @@ fun SanctuaryViewModel.generateTransformationCycleBundle(cycleId: String) {
         val targetDays = (cycle.customDays ?: 30).coerceIn(7, 90)
 
         val newTarget = MeasurableTarget(
-            id = "tgt_cyc_$now",
+            id = DateTimeUtils.nextUniqueId("tgt_cyc", now),
             title = "$domName: Cycle Anchor",
             description = focusDom?.desiredOutcome?.ifBlank { "Build daily momentum for $domName." }
                 ?: "Consistent sessions across this ${targetDays}-day cycle.",
@@ -519,7 +519,7 @@ fun SanctuaryViewModel.generateTransformationCycleBundle(cycleId: String) {
             config = s.circadianConfig ?: com.selfcarehero.nativeapp.domain.CircadianConfig()
         )
         val newBlock = com.selfcarehero.nativeapp.domain.TimeBlockTask(
-            id = "tb_cyc_$now",
+            id = DateTimeUtils.nextUniqueId("tb_cyc", now),
             title = "Cycle Focus: $domName",
             category = "deep-work",
             estimatedDurationMinutes = 30,
@@ -545,7 +545,7 @@ fun SanctuaryViewModel.addMeasurableTarget(title: String, category: String, unit
     val today = DateTimeUtils.todayStr()
     val now = System.currentTimeMillis()
     val target = MeasurableTarget(
-        id = "tgt_$now",
+        id = DateTimeUtils.nextUniqueId("tgt", now),
         title = title.trim(),
         category = category,
         unit = unit.trim(),
@@ -761,7 +761,7 @@ fun SanctuaryViewModel.addCustomBook(
     val pct = LibraryResourceEngine.calcReadingPercent(initialPagesRead, totalPages, cleanChapters)
     updateState(toast = "Added '${title.trim()}' to Library") { s ->
         val book = BookResourceItem(
-            id = "bk_${System.currentTimeMillis()}",
+            id = DateTimeUtils.nextUniqueId("bk", System.currentTimeMillis()),
             title = title.trim(),
             author = author.trim().ifBlank { "Self-Study" },
             totalPages = totalPages,
@@ -833,7 +833,7 @@ fun SanctuaryViewModel.addMasterclassVideo(title: String, instructor: String, ur
     }
     updateState(toast = "Added masterclass '${title.trim()}'") { s ->
         val vid = VideoResourceItem(
-            id = "vid_${System.currentTimeMillis()}",
+            id = DateTimeUtils.nextUniqueId("vid", System.currentTimeMillis()),
             title = title.trim(),
             instructor = instructor.trim(),
             url = validation.normalizedUrl,
@@ -951,7 +951,7 @@ fun SanctuaryViewModel.addExploration(
     val now = System.currentTimeMillis()
     updateState(toast = "Added exploration '$title'") { s ->
         val item = ExplorationItem(
-            id = "exp_$now",
+            id = DateTimeUtils.nextUniqueId("exp", now),
             title = title.trim(),
             description = description.trim(),
             motivation = motivation.trim(),
@@ -1017,7 +1017,7 @@ fun SanctuaryViewModel.launchExplorationMicroPilot(explorationId: String) {
             config = s.circadianConfig ?: com.selfcarehero.nativeapp.domain.CircadianConfig()
         )
         val pilotBlock = com.selfcarehero.nativeapp.domain.TimeBlockTask(
-            id = "tb_pilot_$now",
+            id = DateTimeUtils.nextUniqueId("tb_pilot", now),
             title = "7d Pilot: ${item.title}",
             category = "creative",
             estimatedDurationMinutes = dur,
@@ -1049,7 +1049,7 @@ fun SanctuaryViewModel.addCompoundingMetric(goalTitle: String, unit: String, tar
     val now = System.currentTimeMillis()
     updateState(toast = "Added compounding metric '$cleanTitle'") { s ->
         val metric = CompoundingMetric(
-            id = "cmp_$now",
+            id = DateTimeUtils.nextUniqueId("cmp", now),
             goalId = cleanTitle,
             unit = unit.trim(),
             targetValue = safeTarget
@@ -1169,7 +1169,7 @@ fun SanctuaryViewModel.addScreenTimeApp(name: String, ceilingMinutes: Int, isRis
             }
         } else {
             val app = ScreenTimeAppUsage(
-                id = "sta_${System.currentTimeMillis()}",
+                id = DateTimeUtils.nextUniqueId("sta", System.currentTimeMillis()),
                 name = clean,
                 dailyCeilingMinutes = ceilingMinutes.coerceAtLeast(5),
                 isDoomscrollRisk = isRisk
@@ -1195,7 +1195,7 @@ fun SanctuaryViewModel.deleteScreenTimeSession(sessionId: String) {
 fun SanctuaryViewModel.addRelationshipContact(name: String, relType: String, cadenceDays: Int, channel: String) {
     updateState(toast = "Added '$name' to Relationship Circle") { s ->
         val c = RelationshipContact(
-            id = "rel_${System.currentTimeMillis()}",
+            id = DateTimeUtils.nextUniqueId("rel", System.currentTimeMillis()),
             name = name.trim(),
             relationshipType = relType,
             targetCadenceDays = cadenceDays.coerceAtLeast(1),

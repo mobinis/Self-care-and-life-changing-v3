@@ -1,6 +1,10 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { createSeedState } from '../data/seedState';
 import {
+  normalizeReminderTime,
+  splitTimeBlockPure,
+} from '../engines/actionValidationEngine';
+import {
   applyHabitLoggedCascade,
   applyLifeSystemLoggedCascade,
   applyTimeBlockCompletedCascade,
@@ -217,7 +221,7 @@ interface AppContextValue {
     overallRpe: number;
     exercises: WorkoutExerciseLog[];
     notes?: string;
-  }) => { prs: string[]; summary: string };
+  }) => { prs: string[]; summary: string; saved: boolean };
   addExerciseItem: (input: {
     name: string;
     pattern: CalisthenicsExercise['pattern'];
@@ -261,7 +265,7 @@ interface AppContextValue {
   logAntiGoalCleanDay: (id: string) => void;
   logAntiGoalSlip: (id: string) => void;
   toggleReminder: (id: string) => void;
-  addReminder: (title: string, time: string, category: string, hardAlarm: boolean) => void;
+  addReminder: (title: string, time: string, category: string, hardAlarm: boolean) => boolean;
   updateQuietHours: (patch: Partial<QuietHoursConfig>) => void;
 
   // Gamification, Reward Store, Quests, Contracts, Routines
@@ -993,35 +997,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const splitBlock = useCallback(
     (blockId: string) => {
       const curr = stateRef.current;
-      const blk = curr.timeBlocks.find((b) => b.id === blockId);
-      if (!blk || blk.estimatedDurationMinutes < 30) return;
-      const now = Date.now();
-      const firstHalf = Math.floor(blk.estimatedDurationMinutes / 2);
-      const secondHalf = blk.estimatedDurationMinutes - firstHalf;
-      const secondStart = blk.scheduledTime ? calculateEndTime(blk.scheduledTime, firstHalf) : '';
-      const updatedFirst: TimeBlockTask = {
-        ...blk,
-        title: `${blk.title} (Part 1)`,
-        estimatedDurationMinutes: firstHalf,
-        actualDurationMinutes: firstHalf,
-        plannedEndTime: blk.scheduledTime ? calculateEndTime(blk.scheduledTime, firstHalf) : undefined,
-        updatedAt: now,
-      };
-      const partTwo: TimeBlockTask = {
-        ...blk,
-        id: nextId(`${blk.id}_p2`),
-        title: `${blk.title} (Part 2)`,
-        estimatedDurationMinutes: secondHalf,
-        actualDurationMinutes: secondHalf,
-        scheduledTime: secondStart,
-        plannedEndTime: secondStart ? calculateEndTime(secondStart, secondHalf) : undefined,
-        completed: false,
-        status: 'planned',
-        updatedAt: now,
-      };
+      const res = splitTimeBlockPure(curr.timeBlocks, blockId, nextId(`${blockId}_p2`), Date.now());
+      if (!res.changed) {
+        if (res.error) showToast(res.error);
+        return;
+      }
       commitState({
         ...curr,
-        timeBlocks: curr.timeBlocks.flatMap((b) => (b.id === blockId ? [updatedFirst, partTwo] : [b])),
+        timeBlocks: res.blocks,
       });
       showToast('Split block into two manageable segments');
     },
@@ -1995,11 +1978,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const today = todayStr();
       const now = Date.now();
       const curr = stateRef.current;
-      pushEcoSnapshot(curr);
       const res = evaluateAndSaveWorkoutSession(curr, { ...input, today, nowMs: now });
+      if (!res.saved) {
+        showToast(res.summary);
+        return { prs: [], summary: res.summary, saved: false };
+      }
+      pushEcoSnapshot(curr);
       commitState(res.nextState);
       showToast(res.summary);
-      return { prs: res.prs, summary: res.summary };
+      return { prs: res.prs, summary: res.summary, saved: true };
     },
     [commitState, pushEcoSnapshot, showToast]
   );
@@ -2488,8 +2475,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [commitState]);
 
   const addReminder = useCallback(
-    (title: string, time: string, category: string, hardAlarm: boolean) => {
-      if (!title.trim()) return;
+    (title: string, time: string, category: string, hardAlarm: boolean): boolean => {
+      if (!title.trim()) {
+        showToast('Enter a reminder label first');
+        return false;
+      }
+      const checkedTime = normalizeReminderTime(time || '09:00');
+      if (!checkedTime.ok) {
+        showToast(checkedTime.error);
+        return false;
+      }
       const curr = stateRef.current;
       commitState({
         ...curr,
@@ -2498,7 +2493,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           {
             id: nextId('rem'),
             title: title.trim(),
-            time: time || '09:00',
+            time: checkedTime.time,
             days: [0, 1, 2, 3, 4, 5, 6],
             enabled: true,
             hardAlarm,
@@ -2508,7 +2503,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           },
         ],
       });
-      showToast(`Added reminder '${title.trim()}' at ${time}`);
+      showToast(`Added reminder '${title.trim()}' at ${checkedTime.time}`);
+      return true;
     },
     [commitState, nextId, showToast]
   );

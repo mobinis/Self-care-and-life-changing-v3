@@ -212,11 +212,11 @@ object DirectAiTransportClient {
 
         return when (providerKind) {
             DirectAiProviderKind.GOOGLE_GEMINI -> {
-                val url = buildGeminiUrl(effectiveUrl, modelId)
+                val url = buildGeminiUrl(effectiveUrl, safeModelId)
                 val headers = buildGeminiHeaders(apiKey)
                 val body = CloudAiHubEngine.hubJson.encodeToString(buildGeminiGenerateContentPayload(systemPrompt, turns, tools))
                 executor(url, headers, body, cancelFlag).mapCatching { raw ->
-                    parseGeminiResponse(raw, modelId, System.currentTimeMillis() - startMs)
+                    parseGeminiResponse(raw, safeModelId, System.currentTimeMillis() - startMs)
                 }
             }
             DirectAiProviderKind.OPENROUTER,
@@ -239,15 +239,15 @@ object DirectAiTransportClient {
                         put("X-Title", "Cairn")
                     }
                 }
-                val payload = buildOpenAiChatPayload(modelId, systemPrompt, turns, tools)
+                val payload = buildOpenAiChatPayload(safeModelId, systemPrompt, turns, tools)
                 executor(endpoint, headers, CloudAiHubEngine.hubJson.encodeToString(payload), cancelFlag).mapCatching { raw ->
-                    parseOpenAiResponse(raw, modelId, providerKind.id, System.currentTimeMillis() - startMs)
+                    parseOpenAiResponse(raw, safeModelId, providerKind.id, System.currentTimeMillis() - startMs)
                 }
             }
             DirectAiProviderKind.OPENCODE_SERVER -> {
                 OpenSourceHarnessClient.dispatchOpenCodeTurn(
                     baseUrl = effectiveUrl,
-                    modelId = modelId,
+                    modelId = safeModelId,
                     systemPrompt = systemPrompt,
                     turns = turns,
                     tools = tools,
@@ -267,9 +267,9 @@ object DirectAiTransportClient {
                     "x-api-key" to apiKey.trim(),
                     "anthropic-version" to "2023-06-01"
                 )
-                val payload = buildAnthropicPayload(modelId, systemPrompt, turns, tools)
+                val payload = buildAnthropicPayload(safeModelId, systemPrompt, turns, tools)
                 executor(endpoint, headers, CloudAiHubEngine.hubJson.encodeToString(payload), cancelFlag).mapCatching { raw ->
-                    parseAnthropicResponse(raw, modelId, System.currentTimeMillis() - startMs)
+                    parseAnthropicResponse(raw, safeModelId, System.currentTimeMillis() - startMs)
                 }
             }
             DirectAiProviderKind.CAIRN_GATEWAY -> {
@@ -278,7 +278,7 @@ object DirectAiTransportClient {
                 val latestUser = turns.lastOrNull { it.role == "user" }?.text.orEmpty()
                 val body = buildJsonObject {
                     put("providerId", "gateway")
-                    put("modelId", modelId)
+                    put("modelId", safeModelId)
                     put("message", latestUser)
                     put("context", systemPrompt)
                 }
@@ -295,7 +295,7 @@ object DirectAiTransportClient {
                         text = stripJsonCodeBlockIfNeeded(replyText, calls.isNotEmpty()),
                         toolCalls = calls,
                         protocolUsed = "cairn_gateway",
-                        modelUsed = modelId,
+                        modelUsed = safeModelId,
                         latencyMs = System.currentTimeMillis() - startMs
                     )
                 }

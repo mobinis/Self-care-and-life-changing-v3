@@ -2,6 +2,17 @@
 
 This file defines persistent coding-agent workflow rules for **Cairn** (`io.github.mobinis.cairn`). Follow these instructions on every code change, review, and check-in.
 
+## 0. Root-Cause-First Engineering & Recursive Learning (Non-Negotiable Core Rule)
+
+1. **Primary Rule:** A green workflow is not proof that a bug is fixed; a passing test is not proof that software is correct. Never optimize for green CI at the expense of correctness, reliability, maintainability, security, or user experience. Understand, explain, fix actual root causes, verify fixes honestly, and prevent the same class of defect from recurring.
+2. **Mandatory 11-Point Bug Investigation:** For EVERY discovered bug, investigate and record (in the PR/bug log or engineering report):
+   - (1) **Observed behaviour**, (2) **Expected behaviour**, (3) **Reproduction** steps/inputs/conditions, (4) **Root cause** (defective logic/state/config/assumption), (5) **Underlying mechanism**, (6) **Impact**, (7) **Consequences** if unfixed, (8) **Scope** (related defects sharing the cause), (9) **Correct fix** & alternatives considered, (10) **Verification** evidence, and (11) **Regression prevention** (permanent test/safeguard). Never mark a bug resolved merely because a symptom disappears.
+3. **Forbidden Shortcuts & Strict Workaround Policy:** NEVER delete, disable, skip, quarantine, or weaken failing tests (`@Ignore`, `@Disabled`, vacuous assertions); change expected values to match buggy output without proof; catch and silently ignore exceptions; insert arbitrary delays (`Thread.sleep`), retries, or fallbacks to mask race/timing bugs; suppress CI errors/warnings or disable lint/compiler/security gates (`continue-on-error: true`); add mocks that hide real broken integrations; introduce undocumented duplicate patches; claim a fix succeeded without testing affected behaviour; or make unrelated risky edits. A workaround is permitted **only** for a verified external limitation and MUST be labelled with limitations, risks, owner/action required, and a permanent-fix plan.
+4. **Fix-and-Verify Loop:** Follow `DISCOVER -> REPRODUCE -> INVESTIGATE -> IDENTIFY ROOT CAUSE -> ASSESS IMPACT -> PLAN FIX -> IMPLEMENT -> ADD REGRESSION TEST -> VERIFY TARGETED FIX -> RUN RELATED TESTS -> REVIEW DIFF -> DOCUMENT LESSON`. Always inspect whether multiple bugs share a single architectural root cause before patching symptoms separately.
+5. **Recursive Engineering Learning:** Maintain [`docs/engineering/ENGINEERING_LESSONS.md`](docs/engineering/ENGINEERING_LESSONS.md) as a permanent knowledge base. Every meaningful defect fix MUST add an entry covering: Bug ID & date, Root cause & technical explanation, Why previous safeguards failed, Incorrect assumption/pattern, Actual correction, Regression test added, Verification status, Affected components/risks, Reusable prevention rule, and Related incidents.
+6. **Mandatory Pre-Task Learning Review:** Before modifying code on any substantial task, inspect `AGENTS.md`, [`docs/engineering/ENGINEERING_LESSONS.md`](docs/engineering/ENGINEERING_LESSONS.md), [`docs/quality/BUG_REGISTER.md`](docs/quality/BUG_REGISTER.md), [`docs/quality/TEST_GAPS.md`](docs/quality/TEST_GAPS.md), related regression tests, previous fixes in the touched modules, and known architectural limitations. Answer: *(1) Has this happened before? (2) Did a prior fix introduce something similar? (3) Which lesson applies? (4) What could break elsewhere? (5) How will verification run?* Update `ENGINEERING_LESSONS.md` when new reusable learning emerges.
+7. **Honest CI Reporting & Strict Quality Gate:** Every report MUST separately state: **Tests genuinely passed**, **Tests genuinely failed**, **Tests not executed** (with blocker), **Tests skipped/quarantined** (with reason), **Known unresolved defects**, **Temporary workarounds**, and **Remaining risks**. **NEVER** report `COMPLETE`, `VERIFIED`, or `FIXED` when a build fails, lint/tests fail or are skipped, or target runtime tests (e.g., JDK 17 Gradle / Android Emulator CI) could not execute—record `PARTIALLY VERIFIED` with exact blockers instead.
+
 ## 1. Repository & Stack Overview
 
 - **Native Android App (`native/`)** — Primary production target:
@@ -35,9 +46,10 @@ cd native && ./gradlew :app:assembleDebug --no-daemon
 cd native && ./gradlew :app:assembleRelease --no-daemon
 ```
 
-For web-side changes at repository root:
+For web-side and repository-wide static/inventory QA checks at repository root:
 
 ```bash
+bash scripts/quality/run-qa.sh
 npm run lint
 npm run build
 npm test
@@ -47,25 +59,28 @@ npm test
 
 Apply this proportionate common gate on **every** code change before considering work complete or opening/updating a PR:
 
+0. **Pre-Task Learning Review (Before Editing Code)**
+   - Inspect [`docs/engineering/ENGINEERING_LESSONS.md`](docs/engineering/ENGINEERING_LESSONS.md), [`docs/quality/BUG_REGISTER.md`](docs/quality/BUG_REGISTER.md), [`docs/quality/TEST_GAPS.md`](docs/quality/TEST_GAPS.md), and existing regression tests for the affected area before implementing fixes or features.
+   - If fixing a bug, complete the 11-point root-cause investigation and check whether related files share the same defective pattern (`Scope`).
 1. **Simplify Changed Code**
    - Read and apply [`.agents/skills/chrisbanes/skills/skills/simplify-changes/SKILL.md`](.agents/skills/chrisbanes/skills/skills/simplify-changes/SKILL.md) to the changed diff.
    - Check the four concerns (helper reuse, simpler logic, wasted work, and clarity of abstractions). Follow the skill's report-only default unless local cleanup edits are authorized; if edits are made, rerun focused tests immediately afterward and verify behavior is unchanged.
 2. **Formatter/Linter, Build & Focused Tests**
-   - Run the existing linter (`:app:lintDebug` for Android changes; `npm run lint` for web changes), build (`:app:assembleDebug` / `npm run build`), and focused tests covering the changed behavior (`:app:testDebugUnitTest --tests "..."` or full `:app:testDebugUnitTest`).
-   - Do not add unrelated app changes, paid services, or unchecked Gradle dependencies.
+   - Always run `bash scripts/quality/run-qa.sh` at repository root plus `:app:lintDebug`, `:app:assembleDebug`, and `:app:testDebugUnitTest` when JDK 17 + Android SDK are available (`npm run lint`, `npm test`, `npm run build` for web changes).
+   - Do not add unrelated app changes, paid services, or unchecked Gradle dependencies, and never use forbidden shortcuts to make failing checks appear green.
 3. **Affected User Journeys & Device Verification**
    - Explicitly list every affected user journey (including applicable empty, loading, success, error, offline, low-energy, back-navigation, dark-theme, or font-scale states).
    - When an Android device or emulator and the `android` CLI are available, read and use [`.agents/skills/android/skills/devtools/android-cli/SKILL.md`](.agents/skills/android/skills/devtools/android-cli/SKILL.md) to install/launch `io.github.mobinis.cairn`, inspect layout/screenshots, and verify each affected journey.
-   - When no device/emulator or `android` CLI is available, state that clearly as a blocked check—never imply device verification occurred.
+   - When no device/emulator or `android` CLI is available, state that clearly as a blocked check—never imply device verification occurred or mark Android runtime changes `VERIFIED` / `FIXED`.
 4. **Security-Risk Review**
    - Perform a brief security-risk check on **every** change (secrets/keys, sensitive logs, intent/URI validation, storage exposure, permissions, WebView absence).
    - Escalate to the full OWASP MASVS v2.0 checklist in [`.agents/skills/liuyi0808/android-review/skills/security-audit/SKILL.md`](.agents/skills/liuyi0808/android-review/skills/security-audit/SKILL.md) whenever a change touches **accounts, personal/health/journal data, storage (Room/DataStore/files/backups), cryptography/Keystore/PIN/biometrics, networking, permissions, WebViews, exported Android components, or release security**.
-5. **Explicit Check-In Record**
+5. **Explicit Check-In Record & Knowledge Base Update**
+   - Append a reusable lesson to [`docs/engineering/ENGINEERING_LESSONS.md`](docs/engineering/ENGINEERING_LESSONS.md) for every meaningful defect fixed and update [`docs/quality/BUG_REGISTER.md`](docs/quality/BUG_REGISTER.md) / [`docs/quality/TEST_GAPS.md`](docs/quality/TEST_GAPS.md) honestly (`VERIFIED` vs `PARTIALLY VERIFIED`).
    - Every PR description (using [`.github/pull_request_template.md`](.github/pull_request_template.md)) and agent handoff summary **must** record:
+     - Prior engineering lessons reviewed and new lesson ID(s) added.
      - Which skills were read and applied (and why specialized skills were or were not applicable).
-     - Exact commands and tests run, with pass/fail outcomes.
-     - Affected user journeys and how they were verified.
-     - Any relevant check that could not run and the specific blocker. **Never silently skip a relevant check.**
+     - Honest breakdown of: tests/checks **passed**, **failed**, **not executed** (with blocker), **skipped/quarantined**, **unresolved defects**, **temporary workarounds**, and **remaining risks**.
 
 ## 4. Proportionate Specialized Skills
 
@@ -100,14 +115,16 @@ Unless the task explicitly asks for it (and triggers the full `security-audit` s
 
 **Important:** Coding-agent skills in `.agents/skills/` do **not** run automatically in GitHub Actions CI—there is no automated AI review runner wired into CI. Agents and human reviewers apply the skills locally and record the results in the PR checklist.
 
-Deterministic verification runs automatically in GitHub Actions across two workflows:
+Deterministic verification runs automatically in GitHub Actions across three primary workflows:
 
 - **Workflow `Repository Checks`** ([`.github/workflows/repo-checks.yml`](.github/workflows/repo-checks.yml)) → job **`verify-agent-skills`**
   - Runs on every `pull_request` and `push` to `main`/`master` (no path filter).
-  - Executes `python3 .github/scripts/verify_agent_skills.py` to deterministically validate the 12 installed `SKILL.md` files, 4 upstream license files, absence of pack wrapper markers, and local Markdown links across `AGENTS.md`, `.agents/skills/README.md`, and `.github/pull_request_template.md`.
+  - Executes `python3 .github/scripts/verify_agent_skills.py` to deterministically validate the installed `SKILL.md` files, 4 upstream license files, absence of pack wrapper markers, and local Markdown links across `AGENTS.md`, `.agents/skills/README.md`, and `.github/pull_request_template.md`.
 - **Workflow `Native Android APK`** ([`.github/workflows/native.yml`](.github/workflows/native.yml)) → job **`build-native-apk`**
   - Runs on `pull_request` and `push` (`main`, `master`, `v*`) when `native/**`, `.github/workflows/native.yml`, or `.github/scripts/**` change (and on manual `workflow_dispatch`).
   - Runs Android identity validation, `:app:assembleDebug`, APK badging/zipalign/apksigner/Room-v5-schema/no-WebView verification, blocking `:app:testDebugUnitTest` unit tests, and blocking `:app:lintDebug` Android Lint (bypassable only via manual `workflow_dispatch` with `skip_tests: true`).
+- **Workflow `Cairn QA & Cloud Android Emulator Lab`** ([`.github/workflows/cairn-qa-emulator.yml`](.github/workflows/cairn-qa-emulator.yml))
+  - Runs static QA/web/Kotlin syntax/inventory/JVM tests, API 35 cloud Android emulator instrumentation (`--min-tests 80` across 84 `@Test` methods), aggressive chaos/deep-link/rotation/font-scale/Monkey stress testing, logcat + screenshot diagnostics, `BUG_LOG.md` crash triage, and automated GitHub Issue syncing (plus API 34/26 matrix).
 
 To make these deterministic checks mandatory before merging into `main`, configure a **GitHub Repository Ruleset** (or classic Branch Protection rule) on `main`:
 

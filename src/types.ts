@@ -524,6 +524,8 @@ export interface JournalEntry {
   timestamp: number;
 }
 
+export type JournalEntryTypeId = JournalEntry['type'];
+
 export interface UrgeRecord {
   id: string;
   d: string;

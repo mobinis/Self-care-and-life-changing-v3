@@ -447,6 +447,8 @@ export const TodayView: React.FC<{
                   <button
                     type="button"
                     onClick={onOpenRewardStore}
+                    aria-label={`Open Reward Store (${state.coins} coins)`}
+                    title="Open Reward Store"
                     className="inline-flex min-h-[38px] items-center gap-1 rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2.5 font-mono-num text-xs font-semibold text-[var(--text)]"
                   >
                     <Coins className="h-3.5 w-3.5 text-[var(--warn)]" />

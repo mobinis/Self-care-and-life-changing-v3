@@ -198,7 +198,7 @@ fun SanctuaryViewModel.upsertFieldbookGuide(
 ): String {
     val nowMs = System.currentTimeMillis()
     val today = DateTimeUtils.todayStr()
-    val cleanId = guide.id.ifBlank { "fb_${nowMs}_${(guide.title.hashCode() and 0xFFFF)}" }
+    val cleanId = guide.id.ifBlank { DateTimeUtils.nextUniqueId("fb", nowMs) }
     val normalizedDue = if (guide.reminder.mode == "none") {
         null
     } else {
@@ -408,25 +408,48 @@ fun SanctuaryViewModel.toggleFieldbookArchived(guideId: String) {
 }
 
 fun SanctuaryViewModel.duplicateFieldbookGuide(guideId: String): String? {
-    val src = appState.value.fieldbookGuides.orEmpty().firstOrNull { it.id == guideId } ?: return null
+    val srcExists = appState.value.fieldbookGuides.orEmpty().any { it.id == guideId }
+    if (!srcExists) return null
     val nowMs = System.currentTimeMillis()
-    val copyId = "fb_${nowMs}_copy"
-    val dup = src.copy(
-        id = copyId,
-        title = "${src.title} (Copy)",
-        pinned = false,
-        archived = false,
-        useCount = 0,
-        lastUsedAtMs = null,
-        lastUsedDate = null,
-        lastStepIndex = 0,
-        inProgressStepMode = false,
-        isSampleStarter = false,
-        revisions = emptyList(),
-        createdAtMs = nowMs,
-        updatedAtMs = nowMs
-    )
-    upsertFieldbookGuide(dup, "Duplicated from ${src.title}")
+    val today = DateTimeUtils.todayStr()
+    val copyId = DateTimeUtils.nextUniqueId("fb_copy", nowMs)
+    var toastTitle = "Guide"
+    updateState(
+        rescheduleAlarms = false,
+        onCommitted = { _, _ -> showToast("Saved '$toastTitle'") }
+    ) { s ->
+        val existingList = s.fieldbookGuides.orEmpty()
+        val src = existingList.firstOrNull { it.id == guideId } ?: return@updateState s
+        val dupTitle = "${src.title} (Copy)"
+        toastTitle = dupTitle.ifBlank { "Guide" }
+        val normalizedDue = if (src.reminder.mode == "none") {
+            null
+        } else {
+            src.reminder.nextDueDate ?: FieldbookEngine.computeNextDueDate(src.reminder, today)
+        }
+        val dup = src.copy(
+            id = copyId,
+            title = dupTitle.trim().ifBlank { "Untitled Guide" },
+            pinned = false,
+            archived = false,
+            useCount = 0,
+            lastUsedAtMs = null,
+            lastUsedDate = null,
+            lastStepIndex = 0,
+            inProgressStepMode = false,
+            isSampleStarter = false,
+            reminder = src.reminder.copy(nextDueDate = normalizedDue),
+            revisions = emptyList(),
+            createdAtMs = nowMs,
+            updatedAtMs = nowMs
+        )
+        val prefs = s.fieldbookPreferences ?: FieldbookPreferences()
+        val nextRecent = (listOf(copyId) + prefs.recentGuideIds.filterNot { it == copyId }).take(8)
+        s.copy(
+            fieldbookGuides = listOf(dup) + existingList,
+            fieldbookPreferences = prefs.copy(recentGuideIds = nextRecent, creationDraft = null)
+        )
+    }
     return copyId
 }
 
@@ -566,7 +589,7 @@ fun SanctuaryViewModel.upsertFieldbookCollection(name: String, description: Stri
             }
         } else {
             currentCols + FieldbookCollection(
-                id = "fb_col_${nowMs}",
+                id = DateTimeUtils.nextUniqueId("fb_col", nowMs),
                 name = cleanName,
                 description = description.trim(),
                 sortOrder = currentCols.size,
@@ -602,7 +625,7 @@ fun SanctuaryViewModel.recordFieldbookUse(
     updateState(rescheduleAlarms = false, toast = "Practice & use logged") { s ->
         val guide = s.fieldbookGuides.orEmpty().firstOrNull { it.id == guideId } ?: return@updateState s
         val log = FieldbookUseLog(
-            id = "fblog_${nowMs}_${guide.id.take(6)}",
+            id = DateTimeUtils.nextUniqueId("fblog", nowMs),
             guideId = guide.id,
             guideTitleSnapshot = guide.title,
             dateStr = today,
@@ -649,10 +672,15 @@ fun SanctuaryViewModel.scheduleFieldbookTimeBlock(
     startTime: String = DateTimeUtils.nowTimeStr(),
     durationMinutes: Int? = null
 ) {
-    val guide = appState.value.fieldbookGuides.orEmpty().firstOrNull { it.id == guideId } ?: return
-    val dur = (durationMinutes ?: guide.estimatedMinutes).coerceIn(5, 180)
     val nowMs = System.currentTimeMillis()
-    updateState(rescheduleAlarms = true, toast = "Scheduled '${guide.title}' (${dur}m)") { s ->
+    var toastText: String? = null
+    updateState(
+        rescheduleAlarms = true,
+        onCommitted = { _, _ -> toastText?.let { showToast(it) } }
+    ) { s ->
+        val guide = s.fieldbookGuides.orEmpty().firstOrNull { it.id == guideId } ?: return@updateState s
+        val dur = (durationMinutes ?: guide.estimatedMinutes).coerceIn(5, 180)
+        toastText = "Scheduled '${guide.title}' (${dur}m)"
         val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
         val createResult = TimeBlockLifecycleEngine.createTimeBlockTask(
             existingTasks = tbState.tasks,
@@ -707,29 +735,34 @@ fun SanctuaryViewModel.openReflectForFieldbookGuide(
 }
 
 fun SanctuaryViewModel.createLearnedCardFromFieldbookGuide(guideId: String) {
-    val guide = appState.value.fieldbookGuides.orEmpty().firstOrNull { it.id == guideId } ?: return
     val nowMs = System.currentTimeMillis()
     val today = DateTimeUtils.todayStr()
-    val cardId = "learn_fb_${nowMs}"
-    val takeaway = guide.rememberCard?.whatToRemember?.ifBlank { guide.summary }
-        ?: guide.summary.ifBlank { guide.referenceNotes }.ifBlank { guide.whenToUse }.ifBlank { guide.title }
-    val item = LearnedItem(
-        id = cardId,
-        title = guide.title,
-        pillarId = "learn",
-        category = "Fieldbook",
-        takeaway = takeaway,
-        sourceTitle = guide.sourceAttribution.ifBlank { "Cairn Fieldbook" },
-        sourceType = "fieldbook",
-        tags = guide.tags.take(4),
-        recallPrompt = guide.rememberCard?.recallCue?.ifBlank { guide.whenToUse }
-            ?: guide.whenToUse.ifBlank { "When and how do you use '${guide.title}'?" },
-        recallAnswer = takeaway,
-        nextReviewDate = today,
-        createdAt = nowMs,
-        updatedAt = nowMs
-    )
-    updateState(rescheduleAlarms = false, toast = "Linked new Things I Learned card") { s ->
+    val cardId = DateTimeUtils.nextUniqueId("learn_fb", nowMs)
+    var created = false
+    updateState(
+        rescheduleAlarms = false,
+        onCommitted = { _, _ -> if (created) showToast("Linked new Things I Learned card") }
+    ) { s ->
+        val guide = s.fieldbookGuides.orEmpty().firstOrNull { it.id == guideId } ?: return@updateState s
+        val takeaway = guide.rememberCard?.whatToRemember?.ifBlank { guide.summary }
+            ?: guide.summary.ifBlank { guide.referenceNotes }.ifBlank { guide.whenToUse }.ifBlank { guide.title }
+        val item = LearnedItem(
+            id = cardId,
+            title = guide.title,
+            pillarId = "learn",
+            category = "Fieldbook",
+            takeaway = takeaway,
+            sourceTitle = guide.sourceAttribution.ifBlank { "Cairn Fieldbook" },
+            sourceType = "fieldbook",
+            tags = guide.tags.take(4),
+            recallPrompt = guide.rememberCard?.recallCue?.ifBlank { guide.whenToUse }
+                ?: guide.whenToUse.ifBlank { "When and how do you use '${guide.title}'?" },
+            recallAnswer = takeaway,
+            nextReviewDate = today,
+            createdAt = nowMs,
+            updatedAt = nowMs
+        )
+        created = true
         val nextGuides = s.fieldbookGuides.orEmpty().map { g ->
             if (g.id == guideId) g.copy(linkedLearnedItemIds = (g.linkedLearnedItemIds + cardId).distinct()) else g
         }
@@ -741,17 +774,22 @@ fun SanctuaryViewModel.createLearnedCardFromFieldbookGuide(guideId: String) {
 }
 
 fun SanctuaryViewModel.createFeynmanTopicFromFieldbookGuide(guideId: String) {
-    val guide = appState.value.fieldbookGuides.orEmpty().firstOrNull { it.id == guideId } ?: return
     val nowMs = System.currentTimeMillis()
-    val topicId = "st_fb_${nowMs}"
-    val topic = StudyTopic(
-        id = topicId,
-        n = guide.title,
-        ph = 0,
-        s = 0,
-        due = nowMs
-    )
-    updateState(rescheduleAlarms = false, toast = "Added to Feynman Recall deck") { s ->
+    val topicId = DateTimeUtils.nextUniqueId("st_fb", nowMs)
+    var created = false
+    updateState(
+        rescheduleAlarms = false,
+        onCommitted = { _, _ -> if (created) showToast("Added to Feynman Recall deck") }
+    ) { s ->
+        val guide = s.fieldbookGuides.orEmpty().firstOrNull { it.id == guideId } ?: return@updateState s
+        val topic = StudyTopic(
+            id = topicId,
+            n = guide.title,
+            ph = 0,
+            s = 0,
+            due = nowMs
+        )
+        created = true
         val nextGuides = s.fieldbookGuides.orEmpty().map { g ->
             if (g.id == guideId) g.copy(linkedFeynmanTopicIds = (g.linkedFeynmanTopicIds + topicId).distinct()) else g
         }

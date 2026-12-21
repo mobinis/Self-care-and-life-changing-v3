@@ -325,7 +325,7 @@ export const FeynmanStudio: React.FC = () => {
                     className="flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-[var(--radius-ctrl)] bg-[var(--ember)] text-xs font-semibold text-[var(--on-ember)]"
                   >
                     <Check className="h-4 w-4" />
-                    Log Retrieval & Schedule (+25 XP)
+                    Log Retrieval & Schedule (+20 XP)
                   </button>
                 </div>
               </div>

@@ -166,6 +166,14 @@ const SanctuaryShell: React.FC = () => {
         setMoreOpen(false);
       } else if (e.key === 'Escape') {
         setMoreOpen(false);
+        setSpeedDialOpen(false);
+        setBreathOpen(false);
+        setAssistantOpen(false);
+        setBackupOpen(false);
+        setRewardOpen(false);
+        setFeedOpen(false);
+        setToolkitOpen(false);
+        setPaletteOpen(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);

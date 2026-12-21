@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Check, Dumbbell, Pause, Play, Plus, RotateCcw, Timer, Trophy, X } from 'lucide-react';
+import { countCompletedWorkoutSets } from '../engines/actionValidationEngine';
 import { parseSafeNumberInput } from '../engines/stateSanitizer';
 import { useAppStore } from '../store/AppStore';
 import type { WorkoutExerciseLog, WorkoutRoutineTemplate } from '../types';
@@ -24,10 +25,12 @@ export const WorkoutPlayerModal: React.FC<{
     prs: string[];
     summary: string;
   } | null>(null);
+  const [workoutError, setWorkoutError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
     setCompletionResult(null);
+    setWorkoutError(null);
     setElapsedSec(0);
     setRestSec(0);
     setRestRunning(false);
@@ -99,6 +102,9 @@ export const WorkoutPlayerModal: React.FC<{
             }
       )
     );
+    if (willBeDone) {
+      setWorkoutError(null);
+    }
     if (willBeDone && targetEx) {
       const defRest =
         state.calisthenicsExercises.find((c) => c.id === targetEx.exerciseId)?.defaultRestSeconds ?? 90;
@@ -148,12 +154,14 @@ export const WorkoutPlayerModal: React.FC<{
     );
   };
 
-  const totalCompletedSets = exerciseLogs.reduce(
-    (s, ex) => s + ex.sets.filter((st) => st.isCompleted).length,
-    0
-  );
+  const totalCompletedSets = countCompletedWorkoutSets(exerciseLogs);
 
   const finishWorkout = () => {
+    if (totalCompletedSets === 0) {
+      setWorkoutError('Log at least 1 set with > 0 reps before saving this workout.');
+      return;
+    }
+    setWorkoutError(null);
     const res = completeWorkoutSession({
       routineName,
       routineId: initialRoutine?.id,
@@ -162,6 +170,10 @@ export const WorkoutPlayerModal: React.FC<{
       exercises: exerciseLogs,
       notes,
     });
+    if (!res.saved) {
+      setWorkoutError(res.summary);
+      return;
+    }
     setCompletionResult(res);
   };
 
@@ -363,10 +375,24 @@ export const WorkoutPlayerModal: React.FC<{
               />
             </div>
 
+            {workoutError && (
+              <p
+                role="alert"
+                className="rounded-[var(--radius-ctrl)] border border-[var(--danger)]/40 bg-[var(--danger-soft)] px-3 py-2 text-xs font-medium text-[var(--danger)]"
+              >
+                {workoutError}
+              </p>
+            )}
+
             <button
               type="button"
               onClick={finishWorkout}
-              className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[var(--radius-ctrl)] bg-[var(--ember)] text-sm font-semibold text-[var(--on-ember)]"
+              aria-disabled={totalCompletedSets === 0}
+              className={`flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[var(--radius-ctrl)] text-sm font-semibold ${
+                totalCompletedSets === 0
+                  ? 'border border-[var(--line-strong)] bg-[var(--surface-sunken)] text-[var(--text-2)]'
+                  : 'bg-[var(--ember)] text-[var(--on-ember)]'
+              }`}
             >
               <Check className="h-4 w-4" />
               Complete Workout ({totalCompletedSets} sets)

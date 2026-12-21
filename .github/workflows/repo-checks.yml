@@ -51,7 +51,9 @@ jobs:
       - name: Build web preview bundle
         run: bun run build
 
-      - name: Verify Kotlin syntax & static quality policy
+      - name: Verify Kotlin syntax, static quality policy, test inventory, and QA scripts
         run: |
           python3 native/scripts/check_kotlin_syntax.py native/app/src
           python3 native/scripts/check_static_quality.py
+          python3 scripts/quality/validate-test-inventory.py
+          bash -n scripts/quality/*.sh

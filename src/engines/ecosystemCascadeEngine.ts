@@ -404,7 +404,19 @@ export function evaluateAndSaveWorkoutSession(
     today?: string;
     nowMs?: number;
   }
-): { nextState: AppState; prs: string[]; summary: string } {
+): { nextState: AppState; prs: string[]; summary: string; saved: boolean } {
+  const completedValidSets = input.exercises.reduce(
+    (sum, ex) => sum + ex.sets.filter((s) => s.isCompleted && s.reps > 0).length,
+    0
+  );
+  if (completedValidSets === 0) {
+    return {
+      nextState: state,
+      prs: [],
+      summary: 'Log at least 1 set with reps before finishing a workout.',
+      saved: false,
+    };
+  }
   const today = input.today ?? todayStr();
   const nowMs = input.nowMs ?? Date.now();
   const prs: string[] = [];
@@ -502,6 +514,7 @@ export function evaluateAndSaveWorkoutSession(
     },
     prs,
     summary,
+    saved: true,
   };
 }
 

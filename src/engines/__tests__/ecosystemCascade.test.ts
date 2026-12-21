@@ -87,3 +87,40 @@ test('workout session completion detects PRs and updates movement readiness', ()
   );
   assert.ok(summary.sessionsThisWeek >= 1);
 });
+
+test('W-BUG-11: workout completion rejects 0-set or 0-rep submissions without saving or granting XP/coins', () => {
+  const seed = createSeedState();
+  const ex = seed.calisthenicsExercises[0];
+  assert.ok(ex);
+
+  const startCoins = seed.coins;
+  const startSessions = seed.workoutSessions.length;
+  const startFeed = seed.ecosystemFeed.length;
+  const startEv = seed.ev.length;
+
+  const emptyAttempt = evaluateAndSaveWorkoutSession(seed, {
+    routineName: 'Empty Push/Pull',
+    durationMinutes: 10,
+    overallRpe: 6,
+    today: '2026-12-20',
+    nowMs: 1700000003000,
+    exercises: [
+      {
+        exerciseId: ex.id,
+        exerciseName: ex.name,
+        pattern: ex.pattern,
+        sets: [
+          { setNumber: 1, reps: 10, weightKg: 0, isCompleted: false },
+          { setNumber: 2, reps: 0, weightKg: 0, isCompleted: true },
+        ],
+      },
+    ],
+  });
+
+  assert.equal(emptyAttempt.saved, false);
+  assert.equal(emptyAttempt.prs.length, 0);
+  assert.equal(emptyAttempt.nextState.coins, startCoins);
+  assert.equal(emptyAttempt.nextState.workoutSessions.length, startSessions);
+  assert.equal(emptyAttempt.nextState.ecosystemFeed.length, startFeed);
+  assert.equal(emptyAttempt.nextState.ev.length, startEv);
+});

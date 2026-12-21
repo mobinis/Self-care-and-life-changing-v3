@@ -85,7 +85,7 @@ fun SanctuaryViewModel.saveLifeAtlasItem(
             existingList.map { if (it.id == existing.id) updated else it }
         } else {
             val created = LifeAtlasEngine.createItem(
-                id = "atlas_custom_$nowMs",
+                id = DateTimeUtils.nextUniqueId("atlas_custom", nowMs),
                 title = cleanTitle,
                 realm = realm,
                 trackerType = trackerType,
