@@ -66,7 +66,7 @@ class CairnWholeAppDataAndPersistenceVariationsInstrumentationTest {
             val state = SeedDataFactory.createInitialState().copy(jr = hostileEntries)
             runBlocking {
                 repo.persistFullState(state)
-                val rawRow = db.sanctuaryDao().getStateVaultSync()
+                val rawRow = db.sanctuaryDao().getPrimaryVaultSync()
                 assertNotNull(rawRow)
                 assertTrue("Vault row must be Keystore-encrypted", rawRow!!.fullStateJson.startsWith("enc_v1:"))
                 assertFalse("Plaintext diary must NOT sit in SQLite", rawRow.fullStateJson.contains("polluted"))

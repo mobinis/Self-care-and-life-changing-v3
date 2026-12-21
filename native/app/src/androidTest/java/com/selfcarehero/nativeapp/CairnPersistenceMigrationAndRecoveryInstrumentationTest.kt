@@ -205,7 +205,7 @@ class CairnPersistenceMigrationAndRecoveryInstrumentationTest {
             store.savePlan(listOf(secondInstance), nowMs = nowMs + 1_000L)
             storeFile.writeText("{corrupt_json_without_closing_brace", Charsets.UTF_8)
 
-            val recovered = store.loadSnapshotResult(nowMs = nowMs + 2_000L)
+            val recovered = store.loadSnapshotResult()
             assertTrue("Expected backup recovery, got $recovered", recovered is DirectBootLoadResult.Loaded)
             val loaded = recovered as DirectBootLoadResult.Loaded
             assertTrue(loaded.recoveredFromBackup)

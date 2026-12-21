@@ -204,8 +204,10 @@ class CairnAiProvidersAndAdversarialInstrumentationTest {
         val state = SeedDataFactory.createInitialState().copy(jr = listOf(privateJournal))
         val preflight = CloudAiHubEngine.buildPreflightContextDiff(
             state = state,
-            policy = CloudContextSharePolicy(includeTodaySummary = true),
-            customRedactions = listOf(fakeSecret)
+            policy = CloudContextSharePolicy(
+                includeTodaySummary = true,
+                customRedactions = listOf(fakeSecret)
+            )
         )
         val combinedText = preflight.entries.joinToString("\n") { it.outgoingPreview }
         assertFalse("Private diary text must stay excluded from preflight context", combinedText.contains("PRIVATE_DIARY_MUST_NEVER_ESCAPE"))

@@ -8,25 +8,22 @@
 
 ## 1. Executive Summary
 
-All planned hardening, bug-fixing, test-expansion, and quality infrastructure tasks are complete.
-Zero defects remain open (`0 BROKEN` features). All 28 features across Native Android and Web Companion are documented with clear contracts in `docs/quality/FEATURE_TEST_MATRIX.md`.
+The Android Emulator QA pipeline has been rebuilt to fix CI Run `#13` (`cca1ef6` / `50749832649`) test compilation errors, decouple app APK builds from `androidTest` compilation, replace shallow `pidof`-only checks with real `uiautomator dump` verification, remove swallowed `|| true` / `--ignore-security-exceptions` masking, and add a truthful `qa-quality-gate` job.
+
+**Overall Native Verification Status: `PARTIALLY VERIFIED`** — JDK 17 Gradle compilation, Android Lint, and live emulator runs cannot execute in this sandbox and must pass in GitHub Actions (`cairn-qa-emulator.yml`). One non-blocking code defect remains open (`N-BUG-22`: unreachable `plugin://` branch in `MainActivity.kt:400`).
 
 ```
 ========================================================================================
                                 CAIRN QA VERIFICATION STATUS
 ========================================================================================
- Web Companion Tests (Node TSX)         : 60 / 60 PASS (12 test suites)
- Web TypeScript Compilation (tsc)       : 0 ERRORS
- Web Vite Production Build              : SUCCESS (dist/ generated)
- Web Playwright Headless Browser Crawl  : 0 ERRORS / 0 WARNINGS (AI Hub Undo + Tool Guard verified)
- Native Kotlin Syntax Checker           : 294 / 294 FILES VALID (0 syntax traps)
- Native Static Quality Policy Check     : 0 VIOLATIONS (rules 1..6, incl. RAW_TIMESTAMP_ID_RE)
- Native Unit Test Suite Inventory       : 99 FILES, 1,028 @Test METHODS (JDK execution blocked locally)
- Native Instrumentation Suite Inventory : 13 FILES, 84 @Test METHODS (KVM/emulator blocked locally)
- Verified Defect Resolutions            : 10 Web Bugs (W-BUG-04..13 VERIFIED)
-                                          3 Native Bugs (N-BUG-08..10 PARTIALLY VERIFIED)
-                                          1 Native QA Gap (QA-NATIVE-01 PARTIALLY VERIFIED)
- Recorded Engineering Lessons           : EL-001 through EL-009 in ENGINEERING_LESSONS.md
+ Web Companion Tests (Node TSX)         : 64 / 64 PASS (prior run; unchanged in this turn)
+ Native Static Quality & Syntax         : Re-run post-edit (see EMULATOR_QA_PIPELINE_REPORT.md)
+ UIAutomator Verifier Self-Test         : verify_uiautomator_screen.py --self-test
+ Native CI Run #13 Fixes (N-BUG-19..21) : PARTIALLY VERIFIED (Gradle compilation blocked locally)
+ Emulator Pipeline Rebuild (QA-CI-01)   : PARTIALLY VERIFIED (YAML/shell verified; CI run pending)
+ Chaos Harness Upgrade (QA-CHAOS-01)    : PARTIALLY VERIFIED (bash -n + self-test; KVM blocked)
+ Known Open Defect                      : N-BUG-22 (MainActivity.kt:171,400 dead plugin:// check)
+ Recorded Engineering Lessons           : EL-001 through EL-012 in ENGINEERING_LESSONS.md
 ========================================================================================
 ```
 
