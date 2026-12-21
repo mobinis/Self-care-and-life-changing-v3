@@ -1828,10 +1828,12 @@ private fun JournalSelectionRewriteDialog(
                 if (cat.providers.isNotEmpty()) {
                     baseCatalog = cat
                     val mergedNow = CloudAiHubEngine.mergeCatalogWithCustomRegistry(cat, customPlatforms, customModels)
-                    val chosen = mergedNow.providers.firstOrNull { it.id == selectedProviderId } ?: mergedNow.providers.first()
+                    val chosen = mergedNow.providers.firstOrNull { it.id == selectedProviderId }
+                        ?: mergedNow.providers.firstOrNull()
+                        ?: return@onSuccess
                     selectedProviderId = chosen.id
                     if (chosen.models.none { it.id == selectedModelId } && chosen.models.isNotEmpty()) {
-                        selectedModelId = chosen.models.first().id
+                        selectedModelId = chosen.models.firstOrNull()?.id.orEmpty()
                     }
                 }
             }

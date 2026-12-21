@@ -13,15 +13,15 @@ The script reports honest statuses (`PASS`, `FAIL`, `SKIP_ENVIRONMENT`) and neve
 - Triggers: `push` on `main`, `pull_request` to `main`, `workflow_dispatch` (API `35`/`34`/`26` + optional compatibility matrix), and daily `schedule` at `04:20 UTC`.
 - SDK Setup: Deterministic Google `commandlinetools-linux-11076708_latest.zip` + `actions/cache@v6` (mirrors `.github/workflows/native.yml`; avoids broken `android-actions/setup-android@v3`).
 - Evidence: `scripts/quality/collect-android-diagnostics.sh` captures Logcat, `dumpsys`, memory info, crash triage, and final screen PNG **inside** `android-emulator-runner@v2` before emulator teardown.
-- Aggressive Chaos Runner: `scripts/quality/run-aggressive-emulator-chaos.sh` runs deep-link fuzzing, portrait↔landscape rotation, `font_scale 1.5x`, and scoped `adb shell monkey` (`1500` events default, configurable via `monkey_events` workflow input) inside the live emulator (auto-reinstalling `app-debug.apk` after `connectedDebugAndroidTest` tears down the APK).
-- Automated Bug Triage: `scripts/quality/generate-bug-report.py` aggregates JVM JUnit XML, Android emulator JUnit XML, `monkey.txt`, and `logcat.txt` into deduplicated, severity-ranked `BUG_LOG.md` + `bug-log.json` appended directly to `$GITHUB_STEP_SUMMARY`.
-- Summary Gate: `native/scripts/summarize_android_tests.py` enforces `--min-tests 26 --require-all-discovered`.
+- Aggressive Chaos Runner: `scripts/quality/run-aggressive-emulator-chaos.sh` runs deep-link fuzzing (all 12 routes + 14 GrowthHubs + `plugin://` + adversarial extras), portrait↔landscape rotation, `font_scale` (`0.85`/`1.3`/`1.5`), and scoped `adb shell monkey` (`2500` events default, configurable via `monkey_events` workflow input) inside the live emulator (auto-reinstalling `app-debug.apk` after `connectedDebugAndroidTest` tears down the APK).
+- Automated Bug Triage: `scripts/quality/generate-bug-report.py` aggregates JVM JUnit XML, Android emulator JUnit XML, Gradle logs, `monkey.txt`, and Cairn-scoped `logcat.txt` crashes into deduplicated, severity-ranked `BUG_LOG.md` + `bug-log.json` appended directly to `$GITHUB_STEP_SUMMARY` and synced to GitHub Issues via `scripts/quality/sync-bugs-to-github-issues.js`.
+- Summary Gate: `native/scripts/summarize_android_tests.py` enforces `--min-tests 80 --require-all-discovered`.
 
 ## Current Verified Counts (Static Source Scan)
 | Layer | Files | Test Cases / `@Test` | Status in gVisor Sandbox |
 |---|---:|---:|---|
 | Kotlin JVM Unit Tests (`native/app/src/test/java`) | 97 | 1021 | `SKIP_ENVIRONMENT` (no JDK/SDK) |
-| Android Instrumentation (`native/app/src/androidTest/java`) | 8 (7 test classes + 1 helper) | 28 | `SKIP_ENVIRONMENT` (no JDK/SDK/KVM) |
+| Android Instrumentation (`native/app/src/androidTest/java`) | 12 (11 test classes + 2 helpers) | 84 | `SKIP_ENVIRONMENT` (no JDK/SDK/KVM) |
 | Web Engine & UI Tests (`src/**/*.test.ts*`) | 11 | 52 | `PASS` via `npm test` |
 
 ## Documentation Index

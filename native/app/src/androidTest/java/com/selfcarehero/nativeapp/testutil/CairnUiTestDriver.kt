@@ -2,8 +2,14 @@ package com.selfcarehero.nativeapp.testutil
 
 import android.content.Context
 import android.content.Intent
+import android.view.KeyEvent
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasScrollToIndexAction
@@ -18,12 +24,14 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeUp
+import androidx.test.platform.app.InstrumentationRegistry
 import com.selfcarehero.nativeapp.MainActivity
+import org.junit.Assert.assertTrue
 
 /**
  * Shared Compose UI automation helpers for relentless whole-app emulator QA.
- * Intentionally avoids swallowing uncaught app crashes while handling Compose lazy
- * container scrolling cleanly so offscreen tabs/rows are genuinely clicked and rendered.
+ * Intentionally avoids swallowing uncaught app crashes and fails loudly via requireClick*
+ * when expected controls, tabs, or overlays are missing or unclickable.
  */
 @OptIn(ExperimentalTestApi::class)
 object CairnUiTestDriver {
@@ -42,10 +50,78 @@ object CairnUiTestDriver {
         rule.waitForIdle()
     }
 
+    fun hasRole(role: Role): SemanticsMatcher {
+        return SemanticsMatcher("Role == $role") { node ->
+            node.config.getOrNull(SemanticsProperties.Role) == role
+        }
+    }
+
+    fun tabMatcher(label: String, substring: Boolean = false, ignoreCase: Boolean = false): SemanticsMatcher {
+        val textMatch = hasText(label, substring = substring, ignoreCase = ignoreCase)
+        val descMatch = hasContentDescription(label, substring = substring, ignoreCase = ignoreCase)
+        return hasRole(Role.Tab) and (descMatch or textMatch or hasAnyDescendant(textMatch))
+    }
+
     /**
-     * Finds and clicks a node matching [text], scrolling nested LazyLists or Scrollable
-     * rows/columns if needed. Returns true if the node existed and was clicked.
+     * Strictly clicks a tab (`Role.Tab`), scrolling horizontal/vertical Lazy containers if needed.
+     * Fails the test immediately if the tab is missing or unclickable so broken navigation is never masked.
      */
+    fun requireClickTab(
+        rule: ComposeTestRule,
+        label: String,
+        substring: Boolean = false,
+        ignoreCase: Boolean = false,
+        maxScrollAttempts: Int = 5
+    ) {
+        val strictMatcher = tabMatcher(label, substring = substring, ignoreCase = ignoreCase)
+        val clicked = clickByMatcher(rule, strictMatcher, maxScrollAttempts)
+        assertTrue(
+            "Expected Role.Tab '$label' (substring=$substring) to exist and be clickable",
+            clicked
+        )
+    }
+
+    /**
+     * Strictly clicks a node matching [text] (preferring clickable nodes first), scrolling if needed.
+     * Fails loudly if the expected UI element cannot be clicked.
+     */
+    fun requireClickText(
+        rule: ComposeTestRule,
+        text: String,
+        substring: Boolean = false,
+        ignoreCase: Boolean = false,
+        maxScrollAttempts: Int = 5
+    ) {
+        val clicked = clickTextIfPresent(
+            rule = rule,
+            text = text,
+            substring = substring,
+            ignoreCase = ignoreCase,
+            maxScrollAttempts = maxScrollAttempts
+        )
+        assertTrue(
+            "Expected clickable UI node matching text '$text' (substring=$substring)",
+            clicked
+        )
+    }
+
+    fun requireClickContentDesc(
+        rule: ComposeTestRule,
+        description: String,
+        substring: Boolean = false,
+        maxScrollAttempts: Int = 4
+    ) {
+        val clicked = clickByMatcher(
+            rule,
+            hasContentDescription(description, substring = substring),
+            maxScrollAttempts
+        )
+        assertTrue(
+            "Expected clickable UI node with contentDescription '$description' (substring=$substring)",
+            clicked
+        )
+    }
+
     fun clickTextIfPresent(
         rule: ComposeTestRule,
         text: String,
@@ -53,40 +129,10 @@ object CairnUiTestDriver {
         ignoreCase: Boolean = false,
         maxScrollAttempts: Int = 5
     ): Boolean {
-        val matcher = hasText(text, substring = substring, ignoreCase = ignoreCase)
-        if (tryClickNow(rule, matcher)) return true
-
-        // Try scrolling any Lazy container directly to the matching node first
-        val lazyContainers = rule.onAllNodes(hasScrollToIndexAction())
-        val lazyCount = runCatching { lazyContainers.fetchSemanticsNodes().size }.getOrDefault(0)
-        for (idx in 0 until lazyCount) {
-            val scrolled = runCatching {
-                lazyContainers[idx].performScrollToNode(matcher)
-            }.isSuccess
-            if (scrolled) {
-                rule.waitForIdle()
-                if (tryClickNow(rule, matcher)) return true
-            }
-        }
-
-        // Fallback: gently swipe scrollable containers horizontally/vertically
-        repeat(maxScrollAttempts) {
-            val scrollables = rule.onAllNodes(hasScrollAction())
-            val count = runCatching { scrollables.fetchSemanticsNodes().size }.getOrDefault(0)
-            for (idx in 0 until minOf(count, 3)) {
-                runCatching {
-                    scrollables[idx].performTouchInput { swipeLeft() }
-                }
-                rule.waitForIdle()
-                if (tryClickNow(rule, matcher)) return true
-                runCatching {
-                    scrollables[idx].performTouchInput { swipeUp() }
-                }
-                rule.waitForIdle()
-                if (tryClickNow(rule, matcher)) return true
-            }
-        }
-        return false
+        val textMatch = hasText(text, substring = substring, ignoreCase = ignoreCase)
+        val clickableMatch = textMatch and hasClickAction()
+        if (clickByMatcher(rule, clickableMatch, maxScrollAttempts = 1)) return true
+        return clickByMatcher(rule, textMatch, maxScrollAttempts = maxScrollAttempts)
     }
 
     fun clickContentDescIfPresent(
@@ -96,14 +142,6 @@ object CairnUiTestDriver {
     ): Boolean {
         val matcher = hasContentDescription(description, substring = substring)
         return tryClickNow(rule, matcher)
-    }
-
-    fun assertOrClickText(rule: ComposeTestRule, text: String, substring: Boolean = false) {
-        val clicked = clickTextIfPresent(rule, text, substring = substring)
-        if (!clicked) {
-            rule.onAllNodesWithText(text, substring = substring).onFirst().performClick()
-        }
-        rule.waitForIdle()
     }
 
     fun assertTextVisibleOrScroll(
@@ -133,18 +171,103 @@ object CairnUiTestDriver {
         return false
     }
 
+    /**
+     * Dismisses any modal, bottom sheet, overlay, or dialog using Cairn's real semantics labels
+     * plus visible modal action buttons ("Done", "Close", "Dismiss", "Back", "Keep Running", "Cancel").
+     */
     fun dismissOpenOverlayIfAny(rule: ComposeTestRule) {
-        listOf(
+        val closeDescriptions = listOf(
             "Close tools menu",
             "Close action sheet",
             "Close quick add",
+            "Close Life Toolkit",
+            "Close Reward Store",
+            "Close Pocket Wins Jar",
+            "Close Life Constellation",
+            "Close Thought Reframe",
+            "Close Evening Closure",
+            "Close connection composer",
+            "Close hour details",
+            "Close guided builder",
+            "Close editor",
+            "Close Life Atlas workspace",
+            "Close tracker editor",
+            "Close Guide",
+            "Close Version History",
             "Close"
-        ).forEach { desc ->
-            if (rule.onAllNodesWithContentDescription(desc).fetchSemanticsNodes().isNotEmpty()) {
-                runCatching { rule.onAllNodesWithContentDescription(desc).onFirst().performClick() }
-                rule.waitForIdle()
+        )
+        repeat(2) {
+            var dismissedAny = false
+            closeDescriptions.forEach { desc ->
+                if (runCatching { rule.onAllNodesWithContentDescription(desc).fetchSemanticsNodes().isNotEmpty() }.getOrDefault(false)) {
+                    if (runCatching { rule.onAllNodesWithContentDescription(desc).onFirst().performClick() }.isSuccess) {
+                        dismissedAny = true
+                        rule.waitForIdle()
+                    }
+                }
+            }
+            listOf("Done", "Dismiss", "Keep Running", "Back", "Close").forEach { btnText ->
+                val nodes = rule.onAllNodes(hasText(btnText) and hasClickAction())
+                if (runCatching { nodes.fetchSemanticsNodes().isNotEmpty() }.getOrDefault(false)) {
+                    if (runCatching { nodes.onFirst().performClick() }.isSuccess) {
+                        dismissedAny = true
+                        rule.waitForIdle()
+                    }
+                }
+            }
+            if (!dismissedAny) {
+                val templatesDialogOpen = runCatching {
+                    rule.onAllNodes(hasText("Studio V3 Templates")).fetchSemanticsNodes().isNotEmpty()
+                }.getOrDefault(false)
+                if (templatesDialogOpen) {
+                    runCatching {
+                        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+                    }
+                    rule.waitForIdle()
+                }
+                return
             }
         }
+    }
+
+    private fun clickByMatcher(
+        rule: ComposeTestRule,
+        matcher: SemanticsMatcher,
+        maxScrollAttempts: Int = 5
+    ): Boolean {
+        if (tryClickNow(rule, matcher)) return true
+
+        // First jump any LazyRow / LazyColumn directly to the target semantics node
+        val lazyContainers = rule.onAllNodes(hasScrollToIndexAction())
+        val lazyCount = runCatching { lazyContainers.fetchSemanticsNodes().size }.getOrDefault(0)
+        for (idx in 0 until lazyCount) {
+            val scrolled = runCatching {
+                lazyContainers[idx].performScrollToNode(matcher)
+            }.isSuccess
+            if (scrolled) {
+                rule.waitForIdle()
+                if (tryClickNow(rule, matcher)) return true
+            }
+        }
+
+        // Fallback: gently swipe non-lazy horizontal/vertical Scrollable containers
+        repeat(maxScrollAttempts) {
+            val scrollables = rule.onAllNodes(hasScrollAction())
+            val count = runCatching { scrollables.fetchSemanticsNodes().size }.getOrDefault(0)
+            for (idx in 0 until minOf(count, 4)) {
+                runCatching {
+                    scrollables[idx].performTouchInput { swipeLeft() }
+                }
+                rule.waitForIdle()
+                if (tryClickNow(rule, matcher)) return true
+                runCatching {
+                    scrollables[idx].performTouchInput { swipeUp() }
+                }
+                rule.waitForIdle()
+                if (tryClickNow(rule, matcher)) return true
+            }
+        }
+        return false
     }
 
     private fun tryClickNow(rule: ComposeTestRule, matcher: SemanticsMatcher): Boolean {

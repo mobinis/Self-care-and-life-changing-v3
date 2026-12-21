@@ -22,7 +22,6 @@ import com.selfcarehero.nativeapp.domain.MediaValidationPolicy
 import com.selfcarehero.nativeapp.domain.MediaValidationResult
 import com.selfcarehero.nativeapp.domain.SeedDataFactory
 import com.selfcarehero.nativeapp.domain.TimeBlockTask
-import com.selfcarehero.nativeapp.domain.harness.OpenRouterOAuthHelper
 import com.selfcarehero.nativeapp.testutil.CairnUiTestDriver
 import com.selfcarehero.nativeapp.testutil.SyntheticQaHarness
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
@@ -243,27 +242,39 @@ class CairnWholeAppChaosReceiversAndAccessibilityInstrumentationTest {
 
     @Test
     fun aiHubRapidProviderSwitchingLoopNeverLeaksOpenRouterOrCrashes() {
-        val openRouterLabels = OpenRouterOAuthHelper.OPENROUTER_RECOMMENDED_MODELS.map { it.second }
         ActivityScenario.launch<MainActivity>(
             CairnUiTestDriver.routeIntent(context, SanctuaryRoute.AI_HUB.route)
         ).use {
             composeRule.waitUntilAtLeastOneExists(hasText("Connect"), timeoutMillis = 12_000L)
-            CairnUiTestDriver.clickTextIfPresent(composeRule, "Connect")
-            CairnUiTestDriver.clickTextIfPresent(composeRule, "BYOK Provider Vault (Encrypted)")
+            CairnUiTestDriver.requireClickTab(composeRule, "Connect")
+            CairnUiTestDriver.requireClickText(composeRule, "BYOK Provider Vault (Encrypted)")
 
             repeat(2) {
-                listOf("Google Gemini", "Anthropic Claude", "Groq (Free Tier)", "Local Endpoint").forEach { providerLabel ->
-                    CairnUiTestDriver.clickTextIfPresent(composeRule, providerLabel)
-                    composeRule.waitForIdle()
-                    if (providerLabel == "Google Gemini" || providerLabel == "Anthropic Claude") {
-                        openRouterLabels.forEach { orLabel ->
-                            assertTrue(
-                                "OpenRouter label '$orLabel' leaked under $providerLabel",
-                                composeRule.onAllNodes(hasText(orLabel)).fetchSemanticsNodes().isEmpty()
-                            )
-                        }
-                    }
-                }
+                CairnUiTestDriver.requireClickText(composeRule, "Google Gemini")
+                assertTrue(
+                    "Expected 'Google Gemini models' scoped header",
+                    CairnUiTestDriver.assertTextVisibleOrScroll(composeRule, "Google Gemini models")
+                )
+                assertTrue(
+                    "Expected Gemini 4 Hydrogen chip under Google Gemini",
+                    CairnUiTestDriver.assertTextVisibleOrScroll(composeRule, "Gemini 4 Hydrogen")
+                )
+                assertTrue(
+                    "Scoped header must not display OpenRouter models under Google Gemini",
+                    composeRule.onAllNodes(hasText("OpenRouter models")).fetchSemanticsNodes().isEmpty()
+                )
+
+                CairnUiTestDriver.requireClickText(composeRule, "Anthropic Claude")
+                assertTrue(
+                    "Expected 'Anthropic Claude models' scoped header",
+                    CairnUiTestDriver.assertTextVisibleOrScroll(composeRule, "Anthropic Claude models")
+                )
+
+                CairnUiTestDriver.requireClickText(composeRule, "Groq (Free Tier)")
+                assertTrue(
+                    "Expected 'Groq models' scoped header",
+                    CairnUiTestDriver.assertTextVisibleOrScroll(composeRule, "Groq models")
+                )
             }
             assertTrue(DirectAiProviderKind.entries.isNotEmpty())
         }

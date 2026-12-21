@@ -33,11 +33,13 @@ adb shell dumpsys alarm > "$OUT_DIR/alarms.txt" 2>&1 || true
 adb shell dumpsys notification > "$OUT_DIR/notifications.txt" 2>&1 || true
 adb shell dumpsys meminfo io.github.mobinis.cairn > "$OUT_DIR/meminfo.txt" 2>&1 || true
 
+echo "cairn_pid=$(adb shell pidof -s io.github.mobinis.cairn 2>/dev/null || true)" >> "$OUT_DIR/run-meta.txt"
+
 # Capture final screen state (useful on UI assertion failures)
 adb exec-out screencap -p > "$OUT_DIR/final-screen.png" 2>/dev/null || rm -f "$OUT_DIR/final-screen.png"
 
-# Extract quick crash / ANR triage lines
-grep -nE "FATAL EXCEPTION|AndroidRuntime|ANR in io\.github\.mobinis\.cairn|Process: io\.github\.mobinis\.cairn|OutOfMemoryError|SecurityException" \
+# Extract quick Cairn-relevant crash / ANR triage lines
+grep -nE "FATAL EXCEPTION|ANR in io\.github\.mobinis\.cairn|Process: io\.github\.mobinis\.cairn|com\.selfcarehero\.nativeapp|OutOfMemoryError" \
   "$OUT_DIR/logcat.txt" > "$OUT_DIR/crash-triage.txt" 2>/dev/null || true
 
 echo "Collected Android diagnostics into $OUT_DIR (gradle_rc=$GRADLE_RC)"

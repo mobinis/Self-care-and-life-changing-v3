@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Aggregates JVM JUnit XML, Android instrumentation XML, Gradle compile/build logs,
-Monkey output, and Logcat crashes into a single deduplicated BUG_LOG.md + bug-log.json.
+Monkey output, and Cairn-scoped Logcat crashes into a deduplicated BUG_LOG.md + bug-log.json.
 
 Never reports CLEAN when Gradle failed or when --require-tests sees 0 executed tests.
+Filters out benign Android OS / GMS background chatter in logcat so reports point cleanly
+at real Cairn crashes, ANRs, and app-scoped exceptions.
 """
 
 from __future__ import annotations
@@ -15,11 +17,19 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
 
-CRASH_LINE_RE = re.compile(
-    r"(FATAL EXCEPTION|AndroidRuntime|ANR in io\.github\.mobinis\.cairn|"
+CAIRN_PKG = "io.github.mobinis.cairn"
+CAIRN_CODE_PREFIX = "com.selfcarehero.nativeapp"
+
+THREADTIME_RE = re.compile(
+    r"^\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}\.\d+\s+(\d+)\s+\d+\s+([VDIWEFA])\s+([^:]+):\s*(.*)$"
+)
+START_PROC_CAIRN_RE = re.compile(r"Start proc\s+(\d+):io\.github\.mobinis\.cairn\b")
+FATAL_EXCEPTION_RE = re.compile(r"FATAL EXCEPTION:\s*(\S*)")
+PROCESS_LINE_RE = re.compile(r"\bProcess:\s*([^\s,]+)")
+CAIRN_EXCEPTION_RE = re.compile(
+    r"(OutOfMemoryError|SecurityException|SQLite(?:DatabaseCorrupt|Full|CantOpen)?Exception|"
     r"NoSuchElementException|IndexOutOfBoundsException|ActivityNotFoundException|"
-    r"NullPointerException|IllegalStateException|OutOfMemoryError|SecurityException|"
-    r"DateTimeParseException|StackOverflowError)"
+    r"NullPointerException|IllegalStateException|DateTimeParseException|StackOverflowError)"
 )
 MONKEY_CRASH_RE = re.compile(r"(CRASH:.*|ANR in .*|shortMsg=.*|// NOT RESPONDING.*)")
 GRADLE_ERROR_RE = re.compile(
@@ -92,6 +102,123 @@ def parse_log_file(path: Path | None, source_label: str, pattern: re.Pattern[str
     return bugs
 
 
+def parse_logcat_crashes(path: Path | None) -> list[dict[str, Any]]:
+    """Parses Android logcat cleanly, grouping FATAL EXCEPTION blocks and filtering out
+    benign system_server / GMS background logcat noise unrelated to Cairn.
+    """
+    if not path or not path.is_file():
+        return []
+
+    lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    cairn_pids: set[str] = set()
+    for raw in lines:
+        m = START_PROC_CAIRN_RE.search(raw)
+        if m:
+            cairn_pids.add(m.group(1))
+        tm = THREADTIME_RE.match(raw)
+        if tm and (CAIRN_PKG in tm.group(4) or CAIRN_CODE_PREFIX in tm.group(4)):
+            # Only attribute PID directly if logged by our app tag or Process: line
+            if f"Process: {CAIRN_PKG}" in tm.group(4) or CAIRN_CODE_PREFIX in tm.group(3):
+                cairn_pids.add(tm.group(1))
+
+    bugs: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    n = len(lines)
+    i = 0
+
+    while i < n:
+        raw = lines[i]
+        tm = THREADTIME_RE.match(raw)
+        pid = tm.group(1) if tm else None
+        msg = tm.group(4) if tm else raw
+
+        if f"ANR in {CAIRN_PKG}" in raw:
+            sig = f"ANR:{CAIRN_PKG}"
+            if sig not in seen:
+                seen.add(sig)
+                bugs.append({
+                    "severity": "CRITICAL",
+                    "source": "logcat",
+                    "signature": sig,
+                    "location": f"{path.name}:{i + 1}",
+                    "message": msg.strip()[:500],
+                })
+            i += 1
+            continue
+
+        if "FATAL EXCEPTION" in raw:
+            start_line = i + 1
+            block_lines = [msg.strip()]
+            j = i + 1
+            while j < n and j < i + 30:
+                nxt = lines[j]
+                nxt_tm = THREADTIME_RE.match(nxt)
+                nxt_tag = nxt_tm.group(3).strip() if nxt_tm else ""
+                nxt_msg = nxt_tm.group(4).strip() if nxt_tm else nxt.strip()
+                nxt_pid = nxt_tm.group(1) if nxt_tm else None
+                if nxt_tm and pid and nxt_pid != pid and "AndroidRuntime" not in nxt_tag:
+                    break
+                if not nxt_msg:
+                    break
+                block_lines.append(nxt_msg)
+                j += 1
+
+            block_text = "\n".join(block_lines)
+            proc_match = PROCESS_LINE_RE.search(block_text)
+            other_process = proc_match and proc_match.group(1) != CAIRN_PKG and not proc_match.group(1).startswith(CAIRN_PKG + ":")
+            has_cairn = (
+                (proc_match and proc_match.group(1).startswith(CAIRN_PKG))
+                or (CAIRN_PKG in block_text)
+                or (CAIRN_CODE_PREFIX in block_text)
+                or (pid is not None and pid in cairn_pids)
+            )
+            if not other_process or has_cairn:
+                cairn_frame = next(
+                    (ln.strip() for ln in block_lines if CAIRN_CODE_PREFIX in ln),
+                    "",
+                )
+                exc_line = next(
+                    (ln.strip() for ln in block_lines if "Exception" in ln or "Error" in ln or "Caused by" in ln),
+                    block_lines[0],
+                )
+                sig_core = f"FATAL:{exc_line[:80]}" + (f"@{cairn_frame[:60]}" if cairn_frame else "")
+                sig = sig_core[:120]
+                if sig not in seen:
+                    seen.add(sig)
+                    bugs.append({
+                        "severity": "CRITICAL",
+                        "source": "logcat",
+                        "signature": sig,
+                        "location": f"{path.name}:{start_line}",
+                        "message": " | ".join(block_lines[:6])[:500],
+                    })
+            i = j
+            continue
+
+        exc_m = CAIRN_EXCEPTION_RE.search(msg)
+        if exc_m:
+            belongs_to_cairn = (
+                (pid is not None and pid in cairn_pids)
+                or (CAIRN_PKG in msg)
+                or (CAIRN_CODE_PREFIX in msg)
+            )
+            if belongs_to_cairn:
+                normalized = re.sub(r"\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}\.\d+\s+\d+\s+\d+\s+", "", raw).strip()
+                sig = normalized[:120]
+                if sig not in seen:
+                    seen.add(sig)
+                    bugs.append({
+                        "severity": "HIGH",
+                        "source": "logcat",
+                        "signature": sig,
+                        "location": f"{path.name}:{i + 1}",
+                        "message": normalized[:500],
+                    })
+        i += 1
+
+    return bugs
+
+
 def parse_gradle_log(path: Path | None, gradle_rc: int | None) -> list[dict[str, Any]]:
     bugs: list[dict[str, Any]] = []
     seen: set[str] = set()
@@ -100,7 +227,6 @@ def parse_gradle_log(path: Path | None, gradle_rc: int | None) -> list[dict[str,
         for line_no, raw in enumerate(lines, start=1):
             stripped = raw.strip()
             if GRADLE_ERROR_RE.search(stripped):
-                # Shorten absolute runner path to repo-relative path for stable signatures
                 rel_clean = re.sub(r"file:///.*?/native/", "native/", stripped)
                 sig = rel_clean[:120]
                 if sig in seen:
@@ -137,7 +263,7 @@ def render_markdown(report: dict[str, Any]) -> str:
         "",
     ]
     if not bugs:
-        lines.append("No build failures, test failures, Monkey crashes, ANRs, or fatal exceptions were found.")
+        lines.append("No build failures, test failures, Monkey crashes, ANRs, or fatal Cairn exceptions were found.")
         return "\n".join(lines) + "\n"
 
     lines.append("| # | Severity | Source | Signature | Location | Details |")
@@ -183,7 +309,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.monkey_log:
         bugs.extend(parse_log_file(Path(args.monkey_log), "monkey_chaos", MONKEY_CRASH_RE))
     if args.logcat_log:
-        bugs.extend(parse_log_file(Path(args.logcat_log), "logcat", CRASH_LINE_RE))
+        bugs.extend(parse_logcat_crashes(Path(args.logcat_log)))
 
     build_failed = (args.gradle_rc is not None and args.gradle_rc != 0) or any(
         b["source"] in ("gradle_compile", "gradle_build") for b in bugs
