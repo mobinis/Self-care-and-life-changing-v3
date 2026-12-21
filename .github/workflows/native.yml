@@ -377,7 +377,21 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [ -z "${RELEASE_KEYSTORE_BASE64:-}" ] || [ -z "${RELEASE_KEYSTORE_PASSWORD:-}" ]; then
+          HAS_B64=false
+          HAS_PW=false
+          [ -n "${RELEASE_KEYSTORE_BASE64:-}" ] && HAS_B64=true
+          [ -n "${RELEASE_KEYSTORE_PASSWORD:-}" ] && HAS_PW=true
+
+          if [ "$HAS_B64" != "$HAS_PW" ]; then
+            echo "::error::Incomplete release signing secrets: RELEASE_KEYSTORE_BASE64 and RELEASE_KEYSTORE_PASSWORD must both be configured."
+            exit 1
+          fi
+
+          if [ "$HAS_B64" = "false" ]; then
+            if [[ "${GITHUB_REF:-}" == refs/tags/v* ]]; then
+              echo "::error::Tagged release builds (${GITHUB_REF}) require RELEASE_KEYSTORE_BASE64 and RELEASE_KEYSTORE_PASSWORD."
+              exit 1
+            fi
             echo "Release signing secrets not configured; skipping signed Release APK."
             echo "has_release=false" >> "$GITHUB_OUTPUT"
             exit 0
@@ -385,7 +399,11 @@ jobs:
 
           KEYSTORE_TMP="${RUNNER_TEMP}/cairn-release.keystore"
           trap 'rm -f "$KEYSTORE_TMP"' EXIT
-          echo "$RELEASE_KEYSTORE_BASE64" | base64 -d > "$KEYSTORE_TMP"
+          printf '%s' "$RELEASE_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$KEYSTORE_TMP"
+          if [ ! -s "$KEYSTORE_TMP" ]; then
+            echo "::error::Decoded release keystore file is empty."
+            exit 1
+          fi
           export RELEASE_KEYSTORE_PATH="$KEYSTORE_TMP"
           export RELEASE_KEY_ALIAS="${RELEASE_KEY_ALIAS:-selfcarehero_release}"
           export RELEASE_KEY_PASSWORD="${RELEASE_KEY_PASSWORD:-$RELEASE_KEYSTORE_PASSWORD}"
@@ -418,9 +436,24 @@ jobs:
           REL_SHA256=$(awk '{print $1}' "${REL_OUT}.sha256")
 
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner 2>/dev/null | sort -V | tail -n 1 || true)
-          if [ -n "$APKSIGNER" ]; then
-            "$APKSIGNER" verify --print-certs --verbose "$REL_OUT"
+          if [ -z "$APKSIGNER" ]; then
+            echo "::error::apksigner not found in $ANDROID_HOME/build-tools; refusing unverified release APK."
+            exit 1
           fi
+          CERT_INFO=$("$APKSIGNER" verify --print-certs --verbose "$REL_OUT")
+          echo "$CERT_INFO"
+          if printf '%s\n' "$CERT_INFO" | grep -q "CN=Android Debug"; then
+            echo "::error::Release APK appears signed with Android Debug certificate!"
+            exit 1
+          fi
+          REL_CERT_SHA256=$(printf '%s\n' "$CERT_INFO" | awk -F': ' '/Signer #1 certificate SHA-256 digest:/ {print $2; exit}')
+          {
+            echo "- **Signed Release APK:** \`${REL_NAME}\`"
+            echo "- **Release SHA-256:** \`${REL_SHA256}\`"
+            if [ -n "$REL_CERT_SHA256" ]; then
+              echo "- **Release Signing Cert SHA-256:** \`${REL_CERT_SHA256}\`"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
 
           echo "has_release=true" >> "$GITHUB_OUTPUT"
           echo "release_name=${REL_NAME}" >> "$GITHUB_OUTPUT"
@@ -518,6 +551,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          if [[ "${{ github.ref }}" == refs/tags/v* ]] && [ "${HAS_RELEASE}" != "true" ]; then
+            echo "::error::Refusing to publish tagged release without a verified signed Release APK."
+            exit 1
+          fi
           FILES=("${APK_PATH}" "${APK_PATH}.sha256")
           NOTES="Verified Cairn v${APP_VERSION} (versionCode ${APP_VERSION_CODE}) build #${{ github.run_number }} (${{ github.sha }}). Debug SHA-256: ${APK_SHA256}"
           if [ "${HAS_RELEASE}" = "true" ] && [ -f "${RELEASE_PATH}" ]; then

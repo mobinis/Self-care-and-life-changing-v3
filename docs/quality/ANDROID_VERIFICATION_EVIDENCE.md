@@ -28,7 +28,7 @@
 
 ## 2. Android Gradle Commands (Every Task Explicitly Attempted Post-Repair)
 
-All 8 Gradle verification tasks were invoked via `sh native/gradlew -p native <task> --no-daemon`:
+All 10 Gradle verification tasks (8 baseline + 2 `TD-02` release-signing targets) were invoked via `sh native/gradlew -p native <task> --no-daemon`:
 
 | Gradle Task | Exact Command | Exit Code | Status | Verbatim Output |
 |---|---|---|---|---|
@@ -40,8 +40,10 @@ All 8 Gradle verification tasks were invoked via `sh native/gradlew -p native <t
 | **`:app:testDebugUnitTest`** | `sh native/gradlew -p native :app:testDebugUnitTest --no-daemon` | `1` | **`BLOCKED`** | `ERROR: JAVA_HOME is not set and no 'java' command could be found in your PATH.` |
 | **`:app:lintDebug`** | `sh native/gradlew -p native :app:lintDebug --no-daemon` | `1` | **`BLOCKED`** | `ERROR: JAVA_HOME is not set and no 'java' command could be found in your PATH.` |
 | **`:app:check`** | `sh native/gradlew -p native :app:check --no-daemon` | `1` | **`BLOCKED`** | `ERROR: JAVA_HOME is not set and no 'java' command could be found in your PATH.` |
+| **`:app:verifyReleaseSigning`** | `sh native/gradlew -p native :app:verifyReleaseSigning --no-daemon` | `1` | **`BLOCKED`** | `ERROR: JAVA_HOME is not set and no 'java' command could be found in your PATH.` |
+| **`:app:assembleRelease`** | `sh native/gradlew -p native :app:assembleRelease --no-daemon` | `1` | **`BLOCKED`** | `ERROR: JAVA_HOME is not set and no 'java' command could be found in your PATH.` |
 
-**Result:** `0` Android Kotlin files compiled locally; `0 / 1,034` JVM unit tests executed locally; `0 / 84` instrumentation tests executed locally; `0` Android Lint checks executed locally; `0` APK builds or emulator runs executed locally.
+**Result:** `0` Android Kotlin files compiled locally; `0 / 1,035` JVM unit tests executed locally; `0 / 84` instrumentation tests executed locally; `0` Android Lint checks executed locally; `0` APK builds or emulator runs executed locally.
 
 ---
 
@@ -51,25 +53,25 @@ All 8 Gradle verification tasks were invoked via `sh native/gradlew -p native <t
 |---|---|---|---|---|
 | **Agent Skills & Links** | `python3 .github/scripts/verify_agent_skills.py` | `/app/applet` | `0` (`PASS`) | `OK: verified 16 skill files, 4 license files, and 3 workflow docs.` |
 | **Kotlin Regex Syntax Check** | `python3 native/scripts/check_kotlin_syntax.py native/app/src` | `/app/applet` | `0` (`PASS`) | `OK: 0 syntax/duplicate traps across 295 Kotlin file(s).` *(NOT semantic `kotlinc`.)* |
-| **Static Quality Policy** | `python3 native/scripts/check_static_quality.py` | `/app/applet` | `0` (`PASS`) | `OK: 0 static quality violations across 182 main, 100 unit test, and 13 androidTest file(s).` |
-| **Test Inventory Integrity** | `python3 scripts/quality/validate-test-inventory.py` | `/app/applet` | `0` (`PASS`) | `100` unit files (`1,034 @Test`), `13` `androidTest` files (`84 @Test`, `84` discovered), `13` TS test files (`64` cases), `errors: []`. |
+| **Static Quality Policy** | `python3 native/scripts/check_static_quality.py` | `/app/applet` | `0` (`PASS`) | `OK: 0 static quality violations across 182 main, 100 unit test, and 13 androidTest file(s).` *(Includes rule #7 `TD-02` `verifyReleaseSigning` check.)* |
+| **Test Inventory Integrity** | `python3 scripts/quality/validate-test-inventory.py` | `/app/applet` | `0` (`PASS`) | `100` unit files (`1,035 @Test`), `13` `androidTest` files (`84 @Test`, `84` discovered), `13` TS test files (`64` cases), `errors: []`. |
+| **Entity/Schema v5 Parity** | Python AST vs `AppDatabase/5.json` | `/app/applet` | `0` (`PASS`) | `13/13` Room entities match `AppDatabase/5.json` column-for-column (`EXACT MATCH`). |
 | **Unified Tier-1 QA** | `bash scripts/quality/run-qa.sh --tier 1` | `/app/applet` | `0` (`PASS` static/Web) | `7/7` Tier-1 checks `[PASS]`. |
 | **Unified Tier-3 QA** | `bash scripts/quality/run-qa.sh --tier 3` | `/app/applet` | `0` (`PASS` static/Web; `SKIP_ENVIRONMENT` Android) | Tier-1 (`7/7`) + Web `npm run build` `[PASS]`; all `4` Android lanes (`unit tests`, `lint`, `debug APK`, `instrumentation`) explicitly logged `[SKIP_ENVIRONMENT]`. |
-| **Web Typecheck** | `npm run lint` (`tsc --noEmit`) | `/app/applet` | `0` (`PASS`) | Zero TypeScript errors across `src/`. |
-| **Web Unit Tests** | `npm test` (`node scripts/quality/run-web-tests.mjs`) | `/app/applet` | `0` (`PASS`) | `64 / 64` tests passed across `13` TS files (`2569.9 ms`). *(Pure TS engine/utility logic only; does not verify Android Compose.)* |
-| **Web Production Build** | `npm run build` (`vite build`) | `/app/applet` | `0` (`PASS`) | Built `dist/` cleanly in `1.39s` (`2263` modules transformed; `dist/` gitignored). |
-| **Shell Syntax** | `bash -n scripts/quality/*.sh` | `/app/applet` | `0` (`PASS`) | Clean syntax across all quality shell scripts. |
-| **QA Tooling Self-Tests** | `verify_uiautomator_screen.py --self-test`, `run-android-instrumentation-fast.py --self-test`, `generate-bug-report.py --self-test`, `node --check scripts/quality/sync-bugs-to-github-issues.js` | `/app/applet` | `0` (`PASS` synthetic) | Synthetic XML/log fixtures & JS syntax checks passed cleanly; not live emulator evidence. |
+| **Web Typecheck & Build & Tests** | `npm run lint && npm test && npm run build` | `/app/applet` | `0` (`PASS`) | `0` TypeScript errors, `64 / 64` TS unit tests pass, Vite build clean. |
+| **Shell Syntax & QA Tool Self-Tests** | `bash -n scripts/quality/*.sh` + Python `--self-test` + `node --check` | `/app/applet` | `0` (`PASS` synthetic) | Clean shell syntax, `5/5` instrumentation runner self-tests, UI/Bug Radar self-tests pass on synthetic fixtures. |
 
 ---
 
-## 4. Protected Baseline Files SHA-256 Verification (`6/6 MATCH`)
+## 4. Protected Invariants & Modified File SHA-256 Record
 
-| Protected File | SHA-256 Digest (`2026-12-21`) | Baseline Match |
+| Tracked File | SHA-256 Digest (`2026-12-21`) | Baseline Standing |
 |---|---|---|
-| `native/app/build.gradle.kts` | `ec68d86085151b1f92643d105248a144400dc9b11da49aaffbb52c81c920e901` | **MATCH (`UNCHANGED`)** |
 | `native/app/src/main/AndroidManifest.xml` | `5eea358fb4b1ad76aff4f965c01ebb130a67001d1388795e6bd65fb6352cb72e` | **MATCH (`UNCHANGED`)** |
 | `native/app/src/main/java/com/selfcarehero/nativeapp/data/AppDatabase.kt` | `2ae18716e61acd412a8fbf828a2ba8d43193eafb8365347e29f2e38882ee92ce` | **MATCH (`UNCHANGED`)** |
 | `native/app/src/main/java/com/selfcarehero/nativeapp/data/Entities.kt` | `2280cc76654dac808478c9a5f1cd0e004b71968014f23c3254206af7d5760bd7` | **MATCH (`UNCHANGED`)** |
 | `.github/workflows/cairn-qa-emulator.yml` | `4ecc1c6147cf333c946985482dc9344b4e34330aa24c873a7114d4286648e4ce` | **MATCH (`UNCHANGED`)** |
-| `.github/workflows/native.yml` | `bd0fe3e4a23a2ef4fa66d35f7795037dffc3b5c0ba9b8131652de78d5ef6d766` | **MATCH (`UNCHANGED`)** |
+| `native/app/build.gradle.kts` | `990616a168a00730974cec5e016c0649c6ecbd39590a18fe7bc620a51eb2dd5a` | **TARGETED UPDATE (`TD-02` `verifyReleaseSigning`)** |
+| `.github/workflows/native.yml` | `65ddacb77d97c1f0fcfa0f2242be12e7acc8d22a95586240d4becf53ee5ff714` | **TARGETED UPDATE (`TD-02` `apksigner` / tag gate)** |
+| `native/app/src/test/java/com/selfcarehero/nativeapp/RoomMigrationContractTest.kt` | `aa69eb5b74b6c65b10d2588188904a02dc21dbe450c7ed3bce4ec2c48d5a69d0` | **UPDATED (`13`-table v2->v5 contract test)** |
+| `native/scripts/check_static_quality.py` | `1dde5964156dfa1251ea4fe01dff2b4c25108a3ded321cf77bac7234dee4c12a` | **UPDATED (Rule #7 release-signing gate)** |

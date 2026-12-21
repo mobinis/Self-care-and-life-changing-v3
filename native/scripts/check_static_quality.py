@@ -12,6 +12,8 @@ Enforces deterministic repository invariants without requiring JDK or Android SD
      in production Kotlin code under app/src/main/java.
   6. Zero raw timestamp entity IDs (`id = "...$now..."` or `System.currentTimeMillis()`)
      in production Kotlin code under app/src/main/java (use DateTimeUtils.nextUniqueId).
+  7. Fail-closed release signing gate (`verifyReleaseSigning` guarding assembleRelease/bundleRelease)
+     is present in app/build.gradle.kts (TD-02 / P3-GATE-03).
 """
 
 from __future__ import annotations
@@ -187,6 +189,21 @@ def scan_kotlin_tree(native_dir: Path) -> tuple[list[str], dict[str, int]]:
             for match in THREAD_SLEEP_RE.finditer(code):
                 ln = code[: match.start()].count("\n") + 1
                 errors.append(f"{path}:{ln}: raw Thread.sleep in test (use AsyncTestAwait)")
+
+    app_gradle = native_dir / "app/build.gradle.kts"
+    if app_gradle.is_file():
+        gradle_text = app_gradle.read_text(encoding="utf-8", errors="replace")
+        required_tokens = (
+            "verifyReleaseSigning",
+            "missingReleaseSigningFields",
+            '"assembleRelease"',
+            '"bundleRelease"',
+        )
+        for token in required_tokens:
+            if token not in gradle_text:
+                errors.append(
+                    f"{app_gradle}: missing TD-02 release signing enforcement token '{token}'"
+                )
 
     counts = {
         "main_files": len(main_files),

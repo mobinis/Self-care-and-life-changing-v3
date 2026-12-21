@@ -43,18 +43,18 @@ Never confuse **Phase 2.5 Target Architecture (`PROPOSED` / `APPROVED` Direction
 
 ## 3. Verified Repository State & Build Snapshot
 
-- **Workspace Counts (`VERIFIED` 2026-12-21):** `182` native main `.kt` (`176,629` LOC), `100` unit test `.kt` (`1,034 @Test`), `13` `androidTest` `.kt` (`84 @Test`), `51` Web `.ts`/`.tsx` (`30,565` LOC), `42` `docs/product` `.md` (`28` Phase 1/2 + `14` Phase 2.5), `27` `docs/quality` files (`26` `.md` incl. `4` `STAGE_0_*.md` + `4` `ANDROID_*.md` + `1` `.json`), `6` `docs/governance` `.md`.
+- **Workspace Counts (`VERIFIED` 2026-12-21):** `182` native main `.kt` (`176,629` LOC), `100` unit test `.kt` (`1,035 @Test`), `13` `androidTest` `.kt` (`84 @Test`), `51` Web `.ts`/`.tsx` (`30,565` LOC), `42` `docs/product` `.md` (`28` Phase 1/2 + `14` Phase 2.5), `27` `docs/quality` files (`26` `.md` incl. `4` `STAGE_0_*.md` + `4` `ANDROID_*.md` + `1` `.json`), `6` `docs/governance` `.md`.
 - **VCS State:** **`GIT_ABSENT`** (`.git` missing from sandbox; exact commit SHA / push status cannot be checked locally).
 - **Last Known Real Android CI Builds & Recovery Standing:**
   - `Cairn Android Emulator QA Lab` Run `#10` (`c087a38`): **`FAILED`** at `:app:compileDebugKotlin` (`N-BUG-11`, `N-BUG-12`).
   - `Cairn Android Emulator QA Lab` Run `#13` (`cca1ef6`, run `50749832649`): **`FAILED`** at `:app:compileDebugAndroidTestKotlin` (3 API-drift errors: `N-BUG-19`..`N-BUG-21`); `Emulator Smoke & Chaos` and `Compatibility Matrix` **`SKIPPED`**.
   - CI Run `#18` (`50783748711`): **`FAILED`** at `:app:compileDebugUnitTestKotlin` (`N-BUG-23` invalid import `selectGrowthHub`, `N-BUG-24` nonexistent `LifeRealm.FINANCE_ADMIN`).
-  - Local disk contains uncompiled fixes for `N-BUG-11`, `N-BUG-12`, `N-BUG-19`..`N-BUG-21`, `N-BUG-23`, `N-BUG-24` (`docs/quality/ANDROID_QUALITY_RECOVERY_REPORT.md`) — verdict **`ANDROID BASELINE NOT VERIFIED` / `BLOCKED`** locally because JDK 17 / Android SDK / `adb` / KVM are absent in this environment.
+  - Local disk contains uncompiled fixes for `N-BUG-11`, `N-BUG-12`, `N-BUG-19`..`N-BUG-21`, `N-BUG-23`, `N-BUG-24`, `N-BUG-25` (`P3-GATE-03` / `TD-02` fail-closed release signing gate in `native/app/build.gradle.kts`, `.github/workflows/native.yml`, and `native/scripts/check_static_quality.py` rule #7), plus synthetic 13-table `v2 -> v5` migration coverage in `RoomMigrationContractTest.kt` (`P3-GATE-04` synthetic check — owner `.scb`/DB snapshot still pending) — verdict **`ANDROID BASELINE NOT VERIFIED`** (`10/10` Gradle tasks exited `1`) locally because JDK 17 / Android SDK 36 / `adb` / KVM are absent in this environment.
 - **Open Known Defects & Hazards:**
   - `N-BUG-22` (`MainActivity.kt:171,175,400` strips `plugin://` intent extra).
   - `P-02` (`AppShellChrome.kt:931-938` routes `"Reflect"` tab to `INSIGHTS`).
   - `11` empty `catch` blocks (`9` bare empty in `alarms/` + `BootReceiver.kt`), `111` `.first()`/`.last()` calls awaiting guard audit.
-  - `86/1,034` JVM tests read `.kt`/manifest source text rather than executing behavior; `androidTest` contains `hasText("")`, `*IfPresent`, and `0` UI-driven process-death (`am kill`) tests (`TEST_TRUST_AUDIT.md`).
+  - `86/1,035` JVM tests read `.kt`/manifest source text rather than executing behavior; `androidTest` contains `hasText("")`, `*IfPresent`, and `0` UI-driven process-death (`am kill`) tests (`TEST_TRUST_AUDIT.md`).
   - `SeedDataFactory` contains sample `BigBuckBunny.mp4` and hardcoded personal items (`PinSecurityAndBackupEngine.kt`).
 
 - **Workspace vs. Checkpoint vs. GitHub Persistence Reality (`VERIFIED` 2026-12-21):**
@@ -67,7 +67,7 @@ Never confuse **Phase 2.5 Target Architecture (`PROPOSED` / `APPROVED` Direction
 
 ## 4. Top Current Risks & Blocked Tasks
 
-1. **Blocked Tasks:** Any Gradle build, Kotlin/Compose compilation, `:app:testDebugUnitTest`, `:app:lintDebug`, or Android emulator instrumentation in this sandbox (`BLOCKED` by missing JDK 17 / Android SDK 36 / `adb` / KVM).
+1. **Blocked Tasks:** All `10` probed Gradle tasks (`:app:compileDebugKotlin`, `:app:compileDebugUnitTestKotlin`, `:app:compileDebugAndroidTestKotlin`, `:app:assembleDebug`, `:app:assembleDebugAndroidTest`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:check`, `:app:verifyReleaseSigning`, `:app:assembleRelease`) and Android emulator instrumentation are **`BLOCKED`** (`exit=1`) in this sandbox by missing JDK 17 / Android SDK 36 / `adb` / KVM.
 2. **Highest Technical Risks (`OPEN_TECHNICAL_DECISIONS_AND_RISKS.md`):**
    - `R-01`: Silent data loss during Room v5 -> v6 dual-truth (`state_vault` vs. mirrored tables) migration or legacy `plugins/` cleanup.
    - `R-02`: Sideloaded APK signature mismatch (`RELEASE_KEYSTORE_PATH` vs `debug-only.keystore`).
@@ -78,6 +78,6 @@ Never confuse **Phase 2.5 Target Architecture (`PROPOSED` / `APPROVED` Direction
 
 ## 5. Exact Next Recommended Action
 
-1. **Manual Git Synchronization (`B-S0-02`):** Owner manually reconciles `CAIRN_GITHUB_SYNC_MANIFEST.md` and these local `docs/quality/STAGE_0_*.md` + `docs/governance/*.md` updates into `mobinis/Self-care-and-life-changing-v3`.
-2. **Clear Stage 0 -> Stage 1 External Blockers (`B-S0-01`, `B-S0-03`, `B-S0-04`):** Trigger GitHub Actions CI (`native.yml` & `cairn-qa-emulator.yml`) on JDK 17 + Android SDK 36 + API 35 emulator (`P3-GATE-02`), confirm canonical release keystore & `TD-02` policy (`P3-GATE-03`), and supply an anonymized golden Room v5 `.scb`/DB fixture (`P3-GATE-04`).
+1. **Manual Git Synchronization (`B-S0-02`):** Owner manually reconciles `CAIRN_GITHUB_SYNC_MANIFEST.md` plus these local Android recovery, Gradle/CI (`TD-02`), and `docs/` updates into `mobinis/Self-care-and-life-changing-v3`.
+2. **Clear Stage 0 -> Stage 1 External Blockers (`B-S0-01`, `B-S0-03`, `B-S0-04`):** Configure canonical `RELEASE_KEYSTORE_*` GitHub Secrets (`P3-GATE-03`), trigger GitHub Actions CI (`native.yml` & `cairn-qa-emulator.yml`) on JDK 17 + Android SDK 36 + API 35 emulator (`P3-GATE-02`), and supply an anonymized golden Room v5 `.scb`/DB fixture (`P3-GATE-04`).
 3. **Separate Stage 1 Authorization (`P3-GATE-01`):** Only after those blockers clear, issue explicit owner authorization to begin Phase 3 Stage 1 (including `P3-GATE-05` Theme decoupling and `TD-01` v5->v6 migration spike).

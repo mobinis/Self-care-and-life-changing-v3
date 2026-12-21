@@ -42,6 +42,34 @@ val nativeBuildTimeUtc: String = System.getenv("CAIRN_BUILD_TIME_UTC")
     ?: "deterministic"
 val nativeSourceHash: String = computeNativeSourceHash(rootDir)
 
+val releaseStorePath = System.getenv("RELEASE_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }
+    ?: (findProperty("RELEASE_STORE_FILE") as String?)?.takeIf { it.isNotBlank() }
+val releaseStorePassword = System.getenv("RELEASE_KEYSTORE_PASSWORD")?.takeIf { it.isNotBlank() }
+    ?: (findProperty("RELEASE_STORE_PASSWORD") as String?)?.takeIf { it.isNotBlank() }
+val releaseKeyAlias = System.getenv("RELEASE_KEY_ALIAS")?.takeIf { it.isNotBlank() }
+    ?: (findProperty("RELEASE_KEY_ALIAS") as String?)?.takeIf { it.isNotBlank() }
+    ?: "selfcarehero_release"
+val releaseKeyPassword = System.getenv("RELEASE_KEY_PASSWORD")?.takeIf { it.isNotBlank() }
+    ?: (findProperty("RELEASE_KEY_PASSWORD") as String?)?.takeIf { it.isNotBlank() }
+val releaseStoreFile = releaseStorePath?.let { file(it) }
+val missingReleaseSigningFields = buildList {
+    if (releaseStorePath.isNullOrBlank()) {
+        add("RELEASE_KEYSTORE_PATH (or property RELEASE_STORE_FILE)")
+    } else if (releaseStoreFile == null || !releaseStoreFile.isFile || releaseStoreFile.length() <= 0L) {
+        add("existing non-empty keystore file at RELEASE_KEYSTORE_PATH")
+    }
+    if (releaseStorePassword.isNullOrBlank()) {
+        add("RELEASE_KEYSTORE_PASSWORD (or property RELEASE_STORE_PASSWORD)")
+    }
+    if (releaseKeyPassword.isNullOrBlank()) {
+        add("RELEASE_KEY_PASSWORD (or property RELEASE_KEY_PASSWORD)")
+    }
+    if (releaseKeyAlias.isBlank()) {
+        add("RELEASE_KEY_ALIAS (or property RELEASE_KEY_ALIAS)")
+    }
+}
+val hasReleaseSigning = missingReleaseSigningFields.isEmpty()
+
 android {
     namespace = "com.selfcarehero.nativeapp"
     compileSdk = 36
@@ -60,10 +88,6 @@ android {
         buildConfigField("String", "SOURCE_HASH", "\"$nativeSourceHash\"")
     }
 
-    val releaseStorePath = System.getenv("RELEASE_KEYSTORE_PATH")
-        ?: (findProperty("RELEASE_STORE_FILE") as String?)
-    val hasReleaseSigning = !releaseStorePath.isNullOrBlank() && file(releaseStorePath).exists()
-
     signingConfigs {
         val keystoreFile = file("${rootDir}/debug-only.keystore")
         create("debugOnly") {
@@ -77,13 +101,10 @@ android {
         }
         if (hasReleaseSigning) {
             create("release") {
-                storeFile = file(releaseStorePath!!)
-                storePassword = System.getenv("RELEASE_KEYSTORE_PASSWORD")
-                    ?: (findProperty("RELEASE_STORE_PASSWORD") as String? ?: "")
-                keyAlias = System.getenv("RELEASE_KEY_ALIAS")
-                    ?: (findProperty("RELEASE_KEY_ALIAS") as String? ?: "selfcarehero_release")
-                keyPassword = System.getenv("RELEASE_KEY_PASSWORD")
-                    ?: (findProperty("RELEASE_KEY_PASSWORD") as String? ?: "")
+                storeFile = releaseStoreFile!!
+                storePassword = releaseStorePassword!!
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword!!
                 enableV1Signing = true
                 enableV2Signing = true
                 enableV3Signing = true
@@ -304,5 +325,32 @@ tasks.register("cairnQaVerify") {
     group = "verification"
     description = "Runs Cairn's full debug unit test suite (including all QA suites), JaCoCo report, Android Lint, and generates verified QA summary reports."
     dependsOn("testDebugUnitTest", "jacocoTestDebugUnitTestReport", "lintDebug", "cairnQaReport")
+}
+
+tasks.register("verifyReleaseSigning") {
+    group = "verification"
+    description = "Enforces complete release keystore credentials before building release artifacts (TD-02 / P3-GATE-03)."
+    doLast {
+        if (missingReleaseSigningFields.isNotEmpty()) {
+            throw GradleException(
+                "Release signing configuration incomplete (TD-02 / P3-GATE-03). Refusing to produce an unsigned release artifact. Missing: ${missingReleaseSigningFields.joinToString(", ")}"
+            )
+        }
+        logger.lifecycle("Verified release signing configuration (alias=$releaseKeyAlias).")
+    }
+}
+
+val releaseSigningGatedTasks = setOf(
+    "assembleRelease",
+    "bundleRelease",
+    "packageRelease",
+    "packageReleaseBundle",
+    "signReleaseBundle",
+    "packageReleaseUniversalApk"
+)
+tasks.configureEach {
+    if (name in releaseSigningGatedTasks) {
+        dependsOn("verifyReleaseSigning")
+    }
 }
 

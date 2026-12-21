@@ -7,7 +7,10 @@ import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.platform.app.InstrumentationRegistry
 import com.selfcarehero.nativeapp.data.AppDatabase
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -198,6 +201,161 @@ class RoomMigrationContractTest {
             }
         } finally {
             migratedRoom.close()
+            context.deleteDatabase(dbName)
+        }
+    }
+
+    /**
+     * Deterministic synthetic schema-verified Room v2 -> v5 contract test covering all 13 v5 tables,
+     * PRAGMA integrity/foreign-key checks, and Room DAO hydration.
+     * Note: This tests schema migration mechanics using synthetic rows; it does NOT substitute for
+     * an owner-exported historical `.scb`/`.db` production snapshot (P3-GATE-04).
+     */
+    @Test
+    fun migrate2To5PreservesAllV2TablesAndOpensAllThirteenV5TablesThroughDao() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val dbName = "migration_v2_v5_all_tables_contract.db"
+        context.deleteDatabase(dbName)
+
+        helper.createDatabase(dbName, 2).apply {
+            execSQL(
+                """
+                INSERT INTO skill_nodes (
+                    id, parentId, emoji, name, kind, goal, nature, importance, routineTime, ifThenAnchor, jsonPayload
+                ) VALUES ('node_1', 'pillars_root', '🌿', 'Breath', 'habit', 1, 'positive', 'high', '07:00', 'After waking', '{}')
+                """.trimIndent()
+            )
+            execSQL(
+                """
+                INSERT INTO xp_events (timestamp, dateStr, nodeId, countDelta, xpDelta)
+                VALUES (1764055800000, '2026-12-01', 'node_1', 1, 15)
+                """.trimIndent()
+            )
+            execSQL(
+                """
+                INSERT INTO time_blocks (
+                    id, dateStr, scheduledTime, plannedEndTime, title, category, estimatedMinutes,
+                    actualMinutes, completed, inTimeline, reminderEnabled, hardAlarmEnabled,
+                    parentRangeId, orderInSeries, jsonPayload
+                ) VALUES ('tb_1', '2026-12-01', '09:00', '09:45', 'Deep Work', 'focus', 45, 0, 0, 1, 1, 0, NULL, 0, '{}')
+                """.trimIndent()
+            )
+            execSQL(
+                """
+                INSERT INTO alarm_reminders (
+                    id, sourceType, label, enabled, deliveryMode, timesCsv, intervalDays,
+                    startDate, targetDate, daysOfWeekCsv, perDayTimesJson, snoozeMinutes,
+                    vibrationPattern, customMessage, nextTriggerEpochMs, lastFiredEpochMs,
+                    lastTriggerStatus, jsonPayload
+                ) VALUES (
+                    'rem_all_1', 'multi_day_alarm', 'Morning Bell', 1, 'hard', '07:00', 1,
+                    '2026-12-01', NULL, '0,1,2,3,4,5,6', NULL, 10,
+                    'pulse', 'Begin gently', 1764572400000, NULL, 'scheduled', '{}'
+                )
+                """.trimIndent()
+            )
+            execSQL(
+                """
+                INSERT INTO future_plans (
+                    id, title, startDate, startTime, status, category, priorityIndex, jsonPayload
+                ) VALUES ('fp_1', 'Winter Reading', '2026-12-15', '18:00', 'planned', 'learning', 1, '{}')
+                """.trimIndent()
+            )
+            execSQL(
+                """
+                INSERT INTO learned_items (
+                    id, title, pillarId, repetitions, easeFactor, intervalDays,
+                    nextReviewDate, masteryLevel, isFavorite, jsonPayload
+                ) VALUES ('li_1', 'Retrieval Practice', 'node_1', 3, 2.5, 6, '2026-12-07', 'familiar', 1, '{}')
+                """.trimIndent()
+            )
+            execSQL(
+                """
+                INSERT INTO journal_entries (id, dateStr, mood, text, tagsCsv, sessionDate, jsonPayload)
+                VALUES ('jr_1', '2026-12-01', 4, 'Synthetic migration check note', 'calm', NULL, '{}')
+                """.trimIndent()
+            )
+            execSQL(
+                """
+                INSERT INTO friction_logs (id, taskId, taskTitle, reason, actionTaken, timestamp, note)
+                VALUES ('fr_1', 'tb_1', 'Deep Work', 'tired', 'snooze', 1764055900000, 'Need water')
+                """.trimIndent()
+            )
+            execSQL(
+                """
+                INSERT INTO state_vault (singletonKey, schemaVersion, updatedAtEpochMs, fullStateJson)
+                VALUES ('primary', 25, 1764055800000, '{"v":25,"coins":42}')
+                """.trimIndent()
+            )
+            close()
+        }
+
+        val migratedSqlite = helper.runMigrationsAndValidate(
+            dbName,
+            5,
+            true,
+            AppDatabase.MIGRATION_2_3,
+            AppDatabase.MIGRATION_3_4,
+            AppDatabase.MIGRATION_4_5
+        )
+        migratedSqlite.query("PRAGMA integrity_check").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals("ok", c.getString(0).lowercase())
+        }
+        migratedSqlite.query("PRAGMA foreign_key_check").use { c ->
+            assertFalse(c.moveToFirst())
+        }
+        migratedSqlite.close()
+
+        val roomDb = Room.databaseBuilder(context, AppDatabase::class.java, dbName)
+            .allowMainThreadQueries()
+            .addMigrations(
+                AppDatabase.MIGRATION_1_2,
+                AppDatabase.MIGRATION_2_3,
+                AppDatabase.MIGRATION_3_4,
+                AppDatabase.MIGRATION_4_5
+            )
+            .build()
+
+        try {
+            val dao = roomDb.sanctuaryDao()
+            assertEquals("{\"v\":25,\"coins\":42}", dao.getPrimaryVaultSync()?.fullStateJson)
+            assertEquals(listOf("Morning Bell"), dao.getAllAlarmsSync().map { it.label })
+            assertEquals(listOf("Deep Work"), dao.getTimeBlocksSync().map { it.title })
+            assertEquals(listOf("Winter Reading"), dao.getFuturePlansSync().map { it.title })
+            assertEquals(listOf("Retrieval Practice"), dao.getLearnedItemsSync().map { it.title })
+            assertEquals(listOf("fr_1"), dao.getFrictionLogsSync().map { it.id })
+
+            val sqliteDb = roomDb.openHelper.writableDatabase
+            sqliteDb.query("SELECT name FROM skill_nodes WHERE id = 'node_1'").use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals("Breath", cursor.getString(0))
+            }
+            sqliteDb.query("SELECT xpDelta FROM xp_events WHERE nodeId = 'node_1'").use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals(15, cursor.getInt(0))
+            }
+            sqliteDb.query("SELECT text FROM journal_entries WHERE id = 'jr_1'").use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals("Synthetic migration check note", cursor.getString(0))
+            }
+
+            val allTables = mutableSetOf<String>()
+            sqliteDb.query("SELECT name FROM sqlite_master WHERE type='table'").use { c ->
+                while (c.moveToNext()) allTables += c.getString(0)
+            }
+            val expectedV5Tables = setOf(
+                "skill_nodes", "xp_events", "time_blocks", "alarm_reminders",
+                "future_plans", "learned_items", "journal_entries", "friction_logs",
+                "state_vault", "alarm_instances", "alarm_events", "companion_stores", "ecosystem_feed"
+            )
+            assertTrue("Missing migrated v5 tables: ${expectedV5Tables - allTables}", allTables.containsAll(expectedV5Tables))
+            assertNotNull(dao.getAlarmInstancesSync())
+            assertNotNull(dao.getLatestAlarmEventsSync(10))
+            assertNotNull(dao.getAllCompanionStoresSync())
+            assertNotNull(dao.getAllEcosystemFeedSync())
+        } finally {
+            roomDb.close()
             context.deleteDatabase(dbName)
         }
     }
