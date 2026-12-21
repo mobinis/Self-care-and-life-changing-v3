@@ -239,14 +239,15 @@ class VaultImportSafeguardTest {
 
     @Test
     fun viewModelCommitPendingImportBlocksWhenPreservationFailsAndNeverClaimsSaved() {
-        val seedVm = SanctuaryViewModel(app, SavedStateHandle())
+        val seedVm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, SavedStateHandle()))
         awaitVmLoaded(seedVm)
         runBlocking {
             seedVm.repository.dao.upsertVault(StateVaultEntity("primary", 25, nowMs, corruptPayload))
         }
+        CairnTestFixtures.clearTrackedViewModels()
         blockRestorePointsDirectoryWithRegularFile()
 
-        val vm = SanctuaryViewModel(app, SavedStateHandle())
+        val vm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, SavedStateHandle()))
         awaitVmLoaded(vm)
         assertNotNull(vm.stateLoadError.value)
 
@@ -266,13 +267,14 @@ class VaultImportSafeguardTest {
 
     @Test
     fun viewModelCommitPendingImportPreservesUnreadableRawVaultAndReportsHonestStatus() {
-        val seedVm = SanctuaryViewModel(app, SavedStateHandle())
+        val seedVm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, SavedStateHandle()))
         awaitVmLoaded(seedVm)
         runBlocking {
             seedVm.repository.dao.upsertVault(StateVaultEntity("primary", 25, nowMs, corruptPayload))
         }
+        CairnTestFixtures.clearTrackedViewModels()
 
-        val vm = SanctuaryViewModel(app, SavedStateHandle())
+        val vm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, SavedStateHandle()))
         awaitVmLoaded(vm)
         assertNotNull(vm.stateLoadError.value)
 
@@ -296,15 +298,16 @@ class VaultImportSafeguardTest {
     fun viewModelSyncTokenRestoreProtectsUnreadableVaultOnFailureAndPreservesOnSuccess() {
         val token = buildSyncToken(coins = 741)
 
-        val seedVm = SanctuaryViewModel(app, SavedStateHandle())
+        val seedVm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, SavedStateHandle()))
         awaitVmLoaded(seedVm)
         runBlocking {
             seedVm.repository.dao.upsertVault(StateVaultEntity("primary", 25, nowMs, corruptPayload))
         }
+        CairnTestFixtures.clearTrackedViewModels()
 
         // Part 1: preservation failure blocks overwrite
         blockRestorePointsDirectoryWithRegularFile()
-        val blockedVm = SanctuaryViewModel(app, SavedStateHandle())
+        val blockedVm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, SavedStateHandle()))
         awaitVmLoaded(blockedVm)
 
         blockedVm.restoreFromEncryptedSyncToken(token, "StrongPass#2026")
@@ -328,13 +331,14 @@ class VaultImportSafeguardTest {
 
     @Test
     fun viewModelRestoreLocalSnapshotBlocksWhenVaultIsUnreadableWithoutUsingFallbackSeedState() {
-        val seedVm = SanctuaryViewModel(app, SavedStateHandle())
+        val seedVm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, SavedStateHandle()))
         awaitVmLoaded(seedVm)
         runBlocking {
             seedVm.repository.dao.upsertVault(StateVaultEntity("primary", 25, nowMs, corruptPayload))
         }
+        CairnTestFixtures.clearTrackedViewModels()
 
-        val vm = SanctuaryViewModel(app, SavedStateHandle())
+        val vm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, SavedStateHandle()))
         awaitVmLoaded(vm)
         assertNotNull(vm.stateLoadError.value)
 
@@ -350,7 +354,7 @@ class VaultImportSafeguardTest {
 
     @Test
     fun healthyVaultImportAndLocalSnapshotRestoreStillSucceedAndVerifyRestorePoint() {
-        val vm = SanctuaryViewModel(app, SavedStateHandle())
+        val vm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, SavedStateHandle()))
         awaitVmLoaded(vm)
 
         val snapState = CairnTestFixtures.freshState().copy(coins = 111)
@@ -644,7 +648,7 @@ class VaultImportSafeguardTest {
 
     @Test
     fun viewModelRestoreLocalSnapshotBlocksEvenWhenCachedLastValidAppStateContainsMatchingSnapshot() {
-        val vm = SanctuaryViewModel(app, SavedStateHandle())
+        val vm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, SavedStateHandle()))
         awaitVmLoaded(vm)
 
         val snapState = CairnTestFixtures.freshState().copy(coins = 111)
@@ -703,15 +707,16 @@ class VaultImportSafeguardTest {
 
     @Test
     fun viewModelRestoreLastPreImportSnapshotRecoversUnreadableVaultAndPreservesRawBytes() {
-        val seedVm = SanctuaryViewModel(app, SavedStateHandle())
+        val seedVm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, SavedStateHandle()))
         awaitVmLoaded(seedVm)
         val healthySnapshotJson = buildValidImportJson(coins = 404)
         assertTrue(seedVm.safManager.savePreImportRestorePoint(healthySnapshotJson, nowMs = nowMs).isSuccess)
         runBlocking {
             seedVm.repository.dao.upsertVault(StateVaultEntity("primary", 25, nowMs + 10L, corruptPayload))
         }
+        CairnTestFixtures.clearTrackedViewModels()
 
-        val vm = SanctuaryViewModel(app, SavedStateHandle())
+        val vm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, SavedStateHandle()))
         awaitVmLoaded(vm)
         assertNotNull(vm.stateLoadError.value)
 
@@ -730,13 +735,14 @@ class VaultImportSafeguardTest {
 
     @Test
     fun viewModelExportsAndSyncTokenFailClosedOnUnreadableVaultWithoutSeedDiff() {
-        val seedVm = SanctuaryViewModel(app, SavedStateHandle())
+        val seedVm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, SavedStateHandle()))
         awaitVmLoaded(seedVm)
         runBlocking {
             seedVm.repository.dao.upsertVault(StateVaultEntity("primary", 25, nowMs, corruptPayload))
         }
+        CairnTestFixtures.clearTrackedViewModels()
 
-        val vm = SanctuaryViewModel(app, SavedStateHandle())
+        val vm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, SavedStateHandle()))
         awaitVmLoaded(vm)
         assertNotNull(vm.stateLoadError.value)
 
@@ -769,13 +775,14 @@ class VaultImportSafeguardTest {
 
     @Test
     fun viewModelClearsStateLoadErrorAfterSuccessfulGuardedImport() {
-        val seedVm = SanctuaryViewModel(app, SavedStateHandle())
+        val seedVm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, SavedStateHandle()))
         awaitVmLoaded(seedVm)
         runBlocking {
             seedVm.repository.dao.upsertVault(StateVaultEntity("primary", 25, nowMs, corruptPayload))
         }
+        CairnTestFixtures.clearTrackedViewModels()
 
-        val vm = SanctuaryViewModel(app, SavedStateHandle())
+        val vm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, SavedStateHandle()))
         awaitVmLoaded(vm)
         assertNotNull(vm.stateLoadError.value)
 
@@ -791,7 +798,7 @@ class VaultImportSafeguardTest {
     fun companionStoreDecryptBlockPreventsOverwritingUnreadableAgentVaultAndJournalStore() {
         val rawUnreadableAgent = "enc_v1:NOT_VALID_BASE64_###_CORRUPT_AGENT_VAULT"
         val rawUnreadableJournal = "enc_v1:NOT_VALID_BASE64_###_CORRUPT_JOURNAL_STORE"
-        val seedVm = SanctuaryViewModel(app, SavedStateHandle())
+        val seedVm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, SavedStateHandle()))
         awaitVmLoaded(seedVm)
         runBlocking {
             seedVm.repository.dao.upsertCompanionStore(
@@ -809,8 +816,9 @@ class VaultImportSafeguardTest {
                 )
             )
         }
+        CairnTestFixtures.clearTrackedViewModels()
 
-        val vm = SanctuaryViewModel(app, SavedStateHandle())
+        val vm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, SavedStateHandle()))
         AsyncTestAwait.awaitCondition(description = "unreadable companion stores are blocked from overwrite") {
             "cairn_ai_agent_vault_json" in vm.companionStoreDecryptBlockedKeys &&
                 com.selfcarehero.nativeapp.domain.CompanionStorageContract.KEY_JOURNAL_HUB in vm.companionStoreDecryptBlockedKeys
@@ -840,7 +848,7 @@ class VaultImportSafeguardTest {
 
     @Test
     fun performFactoryResetClearsStateLoadErrorAndBlockedCompanionKeysOnSuccess() {
-        val seedVm = SanctuaryViewModel(app, SavedStateHandle())
+        val seedVm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, SavedStateHandle()))
         awaitVmLoaded(seedVm)
         runBlocking {
             seedVm.repository.dao.upsertVault(StateVaultEntity("primary", 25, nowMs, corruptPayload))
@@ -852,8 +860,9 @@ class VaultImportSafeguardTest {
                 )
             )
         }
+        CairnTestFixtures.clearTrackedViewModels()
 
-        val vm = SanctuaryViewModel(app, SavedStateHandle())
+        val vm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, SavedStateHandle()))
         awaitVmLoaded(vm)
         assertNotNull(vm.stateLoadError.value)
         vm.companionStoreDecryptBlockedKeys.add("cairn_ai_agent_vault_json")

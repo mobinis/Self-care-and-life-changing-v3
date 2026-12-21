@@ -162,7 +162,7 @@ class DirectAiAndViewModelHardeningTest {
         val rapidIds = (1..250).map { DateTimeUtils.nextUniqueId("probe", 1_700_000_000_000L) }.toSet()
         assertEquals(250, rapidIds.size)
 
-        val vm = SanctuaryViewModel(app, SavedStateHandle())
+        val vm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, SavedStateHandle()))
         AsyncTestAwait.awaitCondition(description = "ViewModel finishes hydration") {
             !vm.isStateLoading.value && vm.appState.value.nodes.isNotEmpty()
         }

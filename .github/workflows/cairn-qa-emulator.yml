@@ -492,30 +492,7 @@ jobs:
             -memory 3072
             -cores 4
             -no-metrics
-          script: |
-            set +e
-            DIAG_DIR="native/app/build/reports/cairn-exploration"
-            mkdir -p "$DIAG_DIR"
-
-            APP_APK="$(find prebuilt-app-apk -name 'app-debug.apk' | head -n1)"
-            echo "APP_APK=$APP_APK"
-            if [ -z "$APP_APK" ] || [ ! -f "$APP_APK" ]; then
-              echo "app_apk_missing|MISSING|app-debug.apk not found in prebuilt-app-apk" > "$DIAG_DIR/chaos-failures.txt"
-              exit 1
-            fi
-
-            adb shell input keyevent 82 >/dev/null 2>&1 || echo "WARN: wake keyevent failed"
-            adb shell svc power stayon true >/dev/null 2>&1 || echo "WARN: stayon failed"
-
-            MONKEY_EVENTS="${{ inputs.monkey_events || '2500' }}"
-            bash scripts/quality/run-aggressive-emulator-chaos.sh "$DIAG_DIR" "$MONKEY_EVENTS" "$APP_APK"
-            CHAOS_RC=$?
-            echo "$CHAOS_RC" > "$DIAG_DIR/chaos.rc"
-
-            bash scripts/quality/collect-android-diagnostics.sh "$DIAG_DIR" "$CHAOS_RC"
-            DIAG_RC=$?
-            echo "$DIAG_RC" > "$DIAG_DIR/diagnostics.rc"
-            exit "$CHAOS_RC"
+          script: bash scripts/quality/run-cairn-emulator-exploration.sh native/app/build/reports/cairn-exploration "${{ inputs.monkey_events || '2500' }}" prebuilt-app-apk
 
       - name: Publish App Exploration Bug Radar report
         if: always()
@@ -526,6 +503,9 @@ jobs:
           mkdir -p "$DIAG_DIR"
           python3 scripts/quality/generate-bug-report.py \
             --chaos-failures "$DIAG_DIR/chaos-failures.txt" \
+            --chaos-events "$DIAG_DIR/chaos-events.jsonl" \
+            --chaos-rc "$DIAG_DIR/chaos.rc" \
+            --require-exploration-steps \
             --monkey-log "$DIAG_DIR/monkey.txt" \
             --logcat-log "$DIAG_DIR/logcat.txt" \
             --output-dir "$DIAG_DIR"
@@ -621,35 +601,7 @@ jobs:
             -memory 3072
             -cores 4
             -no-metrics
-          script: |
-            set +e
-            DIAG_DIR="native/app/build/reports/cairn-emulator"
-            XML_DIR="native/app/build/outputs/androidTest-results/connected"
-            mkdir -p "$DIAG_DIR" "$XML_DIR"
-
-            APP_APK="$(find prebuilt-apks/app -name 'app-debug.apk' | head -n1)"
-            TEST_APK="$(find prebuilt-apks/test -name 'app-debug-androidTest.apk' | head -n1)"
-            echo "APP_APK=$APP_APK"
-            echo "TEST_APK=$TEST_APK"
-
-            adb shell input keyevent 82 >/dev/null 2>&1 || echo "WARN: wake keyevent failed"
-            adb shell svc power stayon true >/dev/null 2>&1 || echo "WARN: stayon failed"
-            adb logcat -c >/dev/null 2>&1 || echo "WARN: logcat clear failed"
-
-            python3 scripts/quality/run-android-instrumentation-fast.py \
-              --app-apk "$APP_APK" \
-              --test-apk "$TEST_APK" \
-              --xml-out-dir "$XML_DIR" \
-              --report-dir "$DIAG_DIR" \
-              --timeout-seconds 900
-            INSTR_RC=$?
-            echo "$INSTR_RC" > "$DIAG_DIR/instrumentation.rc"
-
-            # Always capture emulator evidence BEFORE runner tears down the emulator
-            bash scripts/quality/collect-android-diagnostics.sh "$DIAG_DIR" "$INSTR_RC"
-            DIAG_RC=$?
-            echo "$DIAG_RC" > "$DIAG_DIR/diagnostics.rc"
-            exit "$INSTR_RC"
+          script: bash scripts/quality/run-cairn-emulator-instrumentation.sh native/app/build/reports/cairn-emulator native/app/build/outputs/androidTest-results/connected prebuilt-apks/app prebuilt-apks/test 900
 
       - name: Summarize instrumentation tests, timings & BUG_LOG.md (Bug Radar v3)
         if: always()
@@ -764,32 +716,7 @@ jobs:
             -memory 3072
             -cores 4
             -no-metrics
-          script: |
-            set +e
-            DIAG_DIR="native/app/build/reports/cairn-emulator-api${{ matrix.api_level }}"
-            XML_DIR="native/app/build/outputs/androidTest-results/connected"
-            mkdir -p "$DIAG_DIR" "$XML_DIR"
-
-            APP_APK="$(find prebuilt-apks/app -name 'app-debug.apk' | head -n1)"
-            TEST_APK="$(find prebuilt-apks/test -name 'app-debug-androidTest.apk' | head -n1)"
-
-            adb shell input keyevent 82 >/dev/null 2>&1 || echo "WARN: wake keyevent failed"
-            adb shell svc power stayon true >/dev/null 2>&1 || echo "WARN: stayon failed"
-            adb logcat -c >/dev/null 2>&1 || echo "WARN: logcat clear failed"
-
-            python3 scripts/quality/run-android-instrumentation-fast.py \
-              --app-apk "$APP_APK" \
-              --test-apk "$TEST_APK" \
-              --xml-out-dir "$XML_DIR" \
-              --report-dir "$DIAG_DIR" \
-              --timeout-seconds 900
-            INSTR_RC=$?
-            echo "$INSTR_RC" > "$DIAG_DIR/instrumentation.rc"
-
-            bash scripts/quality/collect-android-diagnostics.sh "$DIAG_DIR" "$INSTR_RC"
-            DIAG_RC=$?
-            echo "$DIAG_RC" > "$DIAG_DIR/diagnostics.rc"
-            exit "$INSTR_RC"
+          script: bash scripts/quality/run-cairn-emulator-instrumentation.sh "native/app/build/reports/cairn-emulator-api${{ matrix.api_level }}" native/app/build/outputs/androidTest-results/connected prebuilt-apks/app prebuilt-apks/test 900
 
       - name: Summarize matrix instrumentation run & timings
         if: always()

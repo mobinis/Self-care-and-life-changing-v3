@@ -73,7 +73,7 @@ class PluginHostRobolectricTest {
 
         // Run first ViewModel instance and write a record via ViewModel
         val savedHandle1 = SavedStateHandle()
-        val vm1 = SanctuaryViewModel(app, savedHandle1)
+        val vm1 = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, savedHandle1))
         vm1.openPluginRunner(activated.pluginId)
         vm1.executePluginNodeAction(
             pluginId = activated.pluginId,
@@ -93,7 +93,8 @@ class PluginHostRobolectricTest {
 
         // Simulate OS process death: construct fresh SavedStateHandle preserving saved keys + new SanctuaryViewModel
         val restoredHandle = SavedStateHandle(mapOf("selectedPluginId" to savedHandle1.get<String>("selectedPluginId")))
-        val vm2 = SanctuaryViewModel(app, restoredHandle)
+        CairnTestFixtures.clearTrackedViewModels()
+        val vm2 = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, restoredHandle))
         AsyncTestAwait.awaitCondition(timeoutMs = 10_000L, description = "vm2 activePluginRender hydration") {
             vm2.activePluginRender.value != null &&
                 !vm2.activePluginRender.value?.recordCollections?.get("checkins").isNullOrEmpty()
@@ -113,7 +114,7 @@ class PluginHostRobolectricTest {
     @Test
     fun `25 host workspace and ViewModel remain responsive and intact after malformed or quarantined plugin failure`() {
         val app = appContext()
-        val vm = SanctuaryViewModel(app, SavedStateHandle())
+        val vm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, SavedStateHandle()))
 
         // Attempt importing a corrupted ZIP byte payload
         val corruptZip = "NOT_A_VALID_ZIP_ARCHIVE".toByteArray()
@@ -165,7 +166,7 @@ class PluginHostRobolectricTest {
     fun `64 process recreation recovers both valid and incomplete local studio drafts via SavedStateHandle and disk while blocking invalid export`() {
         val app = appContext()
         val handle1 = SavedStateHandle()
-        val vm1 = SanctuaryViewModel(app, handle1)
+        val vm1 = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, handle1))
 
         // Create an edited, temporarily invalid draft (touch target < 48dp + ACCESSIBLE_OUTLINE mode)
         vm1.startNewEditorDraft()
@@ -201,7 +202,8 @@ class PluginHostRobolectricTest {
                 "editorMode" to handle1.get<String>("editorMode")
             )
         )
-        val vm2 = SanctuaryViewModel(app, restoredHandle)
+        CairnTestFixtures.clearTrackedViewModels()
+        val vm2 = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, restoredHandle))
         assertEquals(initialPluginId, vm2.pluginEditorSession.value.draft.pluginId)
         assertEquals(EditorCanvasMode.ACCESSIBLE_OUTLINE, vm2.pluginEditorSession.value.mode)
         assertEquals(addedNodeId, vm2.pluginEditorSession.value.selectedNodeId)
@@ -217,7 +219,8 @@ class PluginHostRobolectricTest {
             snap?.draft?.document?.nodes?.firstOrNull { it.nodeId == addedNodeId }?.minTouchTargetDp == 48
         }
 
-        val vm3 = SanctuaryViewModel(app, SavedStateHandle())
+        CairnTestFixtures.clearTrackedViewModels()
+        val vm3 = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, SavedStateHandle()))
         AsyncTestAwait.awaitCondition(timeoutMs = 10_000L, description = "vm3 disk editor session restore") {
             vm3.pluginEditorSession.value.draft.pluginId == initialPluginId
         }
@@ -246,7 +249,7 @@ class PluginHostRobolectricTest {
         ).getOrThrow()
 
         val handle1 = SavedStateHandle()
-        val vm1 = SanctuaryViewModel(app, handle1)
+        val vm1 = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, handle1))
         vm1.openPluginRunner(activated.pluginId)
         vm1.navigatePluginRoute(activated.pluginId, "notes")
         vm1.executePluginNodeAction(
@@ -284,7 +287,8 @@ class PluginHostRobolectricTest {
 
         // Simulate process death by restoring only SavedStateHandle keys into fresh SanctuaryViewModel
         val restoredHandle = SavedStateHandle(mapOf("selectedPluginId" to handle1.get<String>("selectedPluginId")))
-        val vm2 = SanctuaryViewModel(app, restoredHandle)
+        CairnTestFixtures.clearTrackedViewModels()
+        val vm2 = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, restoredHandle))
         AsyncTestAwait.awaitCondition(timeoutMs = 15_000L, description = "vm2 Tier-2 render restoration") {
             val r = vm2.activePluginRender.value
             r != null && r.activeRouteId == "notes" && !r.recordCollections["notes"].isNullOrEmpty()

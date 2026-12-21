@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 5,
-    "identityHash": "6a58c4bb2d3210006b6c9fd3137afe51",
+    "identityHash": "09205b0892ad3aba1e7b7ea51d981e92",
     "entities": [
       {
         "tableName": "skill_nodes",
@@ -1161,7 +1161,7 @@
     "views": [],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '6a58c4bb2d3210006b6c9fd3137afe51')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '09205b0892ad3aba1e7b7ea51d981e92')"
     ]
   }
 }

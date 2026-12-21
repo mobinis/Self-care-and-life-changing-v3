@@ -87,7 +87,8 @@ fun SanctuaryHeaderBar(
     onOpenLifeConstellation: () -> Unit = {},
     onOpenPocketWinsJar: () -> Unit = {},
     onOpenThoughtReframe: () -> Unit = {},
-    onOpenEveningShutdown: () -> Unit = {}
+    onOpenEveningShutdown: () -> Unit = {},
+    onOpenInsights: () -> Unit = {}
 ) {
     val style = LocalSanctuaryStyle.current
     val haptic = LocalHapticFeedback.current
@@ -311,6 +312,10 @@ fun SanctuaryHeaderBar(
                 moreExpanded = false
                 onOpenLifeConstellation()
             },
+            onOpenInsights = {
+                moreExpanded = false
+                onOpenInsights()
+            },
             onOpenCopilot = {
                 moreExpanded = false
                 onOpenCopilot()
@@ -344,6 +349,7 @@ private fun SanctuaryMoreMenuSheet(
     onOpenLifeToolkit: () -> Unit,
     onOpenEveningShutdown: () -> Unit,
     onOpenLifeConstellation: () -> Unit,
+    onOpenInsights: () -> Unit,
     onOpenCopilot: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenBackupHub: () -> Unit,
@@ -537,6 +543,19 @@ private fun SanctuaryMoreMenuSheet(
                     onClick = {
                         haptic.performIfEnabled(style.hapticsEnabled)
                         onOpenLifeConstellation()
+                    }
+                )
+                HorizontalDivider(color = style.line, modifier = Modifier.padding(start = 60.dp))
+                MoreMenuRowItem(
+                    title = "Insights & Analytics",
+                    subtitle = "Trends, consistency & progress patterns",
+                    icon = CairnIcons.BarChart3,
+                    iconBg = learnPal.soft,
+                    iconBorder = learnPal.border,
+                    iconTint = learnPal.main,
+                    onClick = {
+                        haptic.performIfEnabled(style.hapticsEnabled)
+                        onOpenInsights()
                     }
                 )
             }
@@ -934,7 +953,7 @@ fun SanctuaryBottomBar(
                         selected = activeNavGroup == BottomNavGroupId.INSIGHTS,
                         onClick = {
                             haptic.performIfEnabled(style.hapticsEnabled)
-                            onSelectRoute(SanctuaryRoute.INSIGHTS)
+                            onSelectRoute(SanctuaryRoute.REFLECT)
                         },
                         modifier = Modifier.weight(1f)
                     )

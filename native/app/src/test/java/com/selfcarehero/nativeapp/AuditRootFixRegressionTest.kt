@@ -221,7 +221,7 @@ class AuditRootFixRegressionTest {
 
     @Test
     fun viewModelRoadmapAndTargetReminderToggleOffRemovesStaleRemindersCleanly() {
-        val vm = SanctuaryViewModel(app, SavedStateHandle())
+        val vm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, SavedStateHandle()))
         AsyncTestAwait.awaitCondition(description = "VM initial hydration") {
             !vm.isStateLoading.value && vm.appState.value.nodes.isNotEmpty()
         }

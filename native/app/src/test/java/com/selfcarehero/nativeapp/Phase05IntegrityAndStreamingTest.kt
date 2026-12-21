@@ -171,7 +171,7 @@ class Phase05IntegrityAndStreamingTest {
 
     @Test
     fun viewModelCommitPendingImportBlocksTamperedChecksum() {
-        val vm = SanctuaryViewModel(app, SavedStateHandle())
+        val vm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, SavedStateHandle()))
         awaitVmLoaded(vm)
         val initialCoins = 123
         runBlocking {
@@ -191,7 +191,7 @@ class Phase05IntegrityAndStreamingTest {
 
     @Test
     fun viewModelCreateAndRestoreLocalSnapshotPreventsRecursionAndPreservesSiblings() {
-        val vm = SanctuaryViewModel(app, SavedStateHandle())
+        val vm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, SavedStateHandle()))
         awaitVmLoaded(vm)
 
         runBlocking {

@@ -51,7 +51,7 @@ class SanctuaryViewModelCoreAndPersistenceTest {
     @Test
     fun startupHydrationLoadsSeedStateAndSavedStateHandleTracksGrowthHub() {
         val handle = SavedStateHandle()
-        val vm = SanctuaryViewModel(app, handle)
+        val vm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, handle))
         awaitLoaded(vm)
 
         assertFalse(vm.isStateLoading.value)
@@ -62,14 +62,15 @@ class SanctuaryViewModelCoreAndPersistenceTest {
         assertEquals(GrowthHub.VIRTUES, vm.selectedGrowthHub.value)
         assertEquals(GrowthHub.VIRTUES.id, handle.get<String>("growthHub"))
 
-        val recreated = SanctuaryViewModel(app, handle)
+        CairnTestFixtures.clearTrackedViewModels()
+        val recreated = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, handle))
         awaitLoaded(recreated)
         assertEquals(GrowthHub.VIRTUES, recreated.selectedGrowthHub.value)
     }
 
     @Test
     fun quickAddEntitiesAndHabitCompletionPersistAcrossViewModelRestart() {
-        val vm = SanctuaryViewModel(app, SavedStateHandle())
+        val vm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, SavedStateHandle()))
         awaitLoaded(vm)
 
         val initialXp = XpAndStreakEngine.computeProgression(vm.appState.value.ev).totalXp
@@ -148,7 +149,8 @@ class SanctuaryViewModelCoreAndPersistenceTest {
                 XpAndStreakEngine.computeProgression(persisted.ev).totalXp > initialXp
         }
 
-        val restartedVm = SanctuaryViewModel(app, SavedStateHandle())
+        CairnTestFixtures.clearTrackedViewModels()
+        val restartedVm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, SavedStateHandle()))
         awaitLoaded(restartedVm)
         val restored = restartedVm.appState.value
         assertTrue(restored.connectedTasks.orEmpty().any { it.title == "Write integration test suite" })
@@ -162,7 +164,7 @@ class SanctuaryViewModelCoreAndPersistenceTest {
 
     @Test
     fun pinConfigurationRateLimitingAndFactoryResetClearSensitiveState() {
-        val vm = SanctuaryViewModel(app, SavedStateHandle())
+        val vm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, SavedStateHandle()))
         awaitLoaded(vm)
 
         vm.savePinConfiguration(
@@ -201,7 +203,7 @@ class SanctuaryViewModelCoreAndPersistenceTest {
 
     @Test
     fun corruptBackupJsonIsRejectedAndEncryptedSyncTokenRoundTripsSafely() {
-        val vm = SanctuaryViewModel(app, SavedStateHandle())
+        val vm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, SavedStateHandle()))
         awaitLoaded(vm)
 
         vm.previewPastedBackupJson("{not valid json")

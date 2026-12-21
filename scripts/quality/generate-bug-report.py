@@ -215,6 +215,29 @@ def parse_chaos_failures(path: Path | None) -> list[dict[str, Any]]:
     return bugs
 
 
+def count_jsonl_events(path: Path | None) -> int:
+    if not path or not path.is_file():
+        return 0
+    return sum(
+        1 for line in path.read_text(encoding="utf-8", errors="replace").splitlines() if line.strip()
+    )
+
+
+def parse_rc_arg(raw: str) -> int | None:
+    text = raw.strip()
+    if not text:
+        return None
+    candidate = Path(text)
+    if candidate.is_file():
+        text = candidate.read_text(encoding="utf-8", errors="replace").strip()
+        if not text:
+            return None
+    try:
+        return int(text)
+    except ValueError:
+        return 1
+
+
 def parse_log_file(path: Path | None, source_label: str, pattern: re.Pattern[str]) -> list[dict[str, Any]]:
     if not path or not path.is_file():
         return []
@@ -448,6 +471,8 @@ def render_markdown(report: dict[str, Any]) -> str:
             f"- **Instrumentation Wall Time:** `{float(timing_summary['total_duration_ms']) / 1000.0:.2f}s` "
             f"(`{timing_summary['slow_count']}` tests >= `{float(timing_summary['slow_threshold_ms']):.0f}ms`)"
         )
+    if report.get("chaos_events_found") is not None:
+        lines.append(f"- **Exploration Steps Executed:** `{report['chaos_events_found']}`")
     lines.append("")
 
     if not bugs:
@@ -598,6 +623,24 @@ def _run_self_test() -> int:
         assert empty_report["status"] == "BUILD_OR_INFRA_FAILED"
         assert any(b["signature"] == "ZERO_TESTS_EXECUTED" for b in empty_report["bugs"])
 
+        # Verify ZERO_EXPLORATION_STEPS and EXPLORATION_EXIT_1 refusal
+        zero_exp_out = tmp_path / "zero_exp_out"
+        empty_events = tmp_path / "chaos-events.jsonl"
+        empty_events.write_text("", encoding="utf-8")
+        nonzero_rc = tmp_path / "chaos.rc"
+        nonzero_rc.write_text("1\n", encoding="utf-8")
+        main([
+            "--chaos-events", str(empty_events),
+            "--chaos-rc", str(nonzero_rc),
+            "--require-exploration-steps",
+            "--output-dir", str(zero_exp_out),
+        ])
+        zero_exp_report = json.loads((zero_exp_out / "bug-log.json").read_text(encoding="utf-8"))
+        assert zero_exp_report["status"] == "BUILD_OR_INFRA_FAILED"
+        assert zero_exp_report["chaos_events_found"] == 0
+        assert any(b["signature"] == "ZERO_EXPLORATION_STEPS" for b in zero_exp_report["bugs"])
+        assert any(b["signature"] == "EXPLORATION_EXIT_1" for b in zero_exp_report["bugs"])
+
     print("[self-test] PASS: generate-bug-report.py (Bug Radar v3 checks passed)")
     return 0
 
@@ -611,6 +654,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--gradle-rc", type=int, default=None, help="Exit code of Gradle invocation")
     parser.add_argument("--require-tests", action="store_true", help="Flag an error if 0 JUnit testcases were found")
     parser.add_argument("--chaos-failures", default="", help="Path to chaos-failures.txt")
+    parser.add_argument("--chaos-events", default="", help="Path to chaos-events.jsonl")
+    parser.add_argument("--chaos-rc", default="", help="Exit code or path to chaos.rc from exploration harness")
+    parser.add_argument("--require-exploration-steps", action="store_true", help="Flag an error if 0 exploration events ran")
     parser.add_argument("--monkey-log", default="", help="Path to monkey.txt")
     parser.add_argument("--logcat-log", default="", help="Path to logcat.txt or crash-triage.txt")
     parser.add_argument("--timings-json", default="", help="Path to test-timings.json")
@@ -648,6 +694,38 @@ def main(argv: list[str] | None = None) -> int:
     if args.logcat_log:
         bugs.extend(parse_logcat_crashes(Path(args.logcat_log)))
 
+    chaos_rc = parse_rc_arg(args.chaos_rc) if args.chaos_rc else None
+    chaos_events_found = (
+        count_jsonl_events(Path(args.chaos_events))
+        if (args.chaos_events or args.require_exploration_steps)
+        else None
+    )
+    exploration_failed = (chaos_rc is not None and chaos_rc != 0) or (
+        args.require_exploration_steps and (chaos_events_found or 0) == 0
+    )
+    if args.require_exploration_steps and (chaos_events_found or 0) == 0:
+        bugs.append(
+            make_bug(
+                severity="HIGH",
+                source="qa_pipeline",
+                signature="ZERO_EXPLORATION_STEPS",
+                location=args.chaos_events or "chaos-events.jsonl",
+                message="0 emulator exploration events were recorded — refusing to report CLEAN.",
+                category="INFRA",
+            )
+        )
+    if chaos_rc is not None and chaos_rc != 0 and not any(b["source"] == "chaos_harness" for b in bugs):
+        bugs.append(
+            make_bug(
+                severity="CRITICAL",
+                source="qa_pipeline",
+                signature=f"EXPLORATION_EXIT_{chaos_rc}",
+                location=args.chaos_rc or "chaos.rc",
+                message=f"Emulator exploration harness exited with code {chaos_rc} without emitting parsed chaos failures.",
+                category="INFRA",
+            )
+        )
+
     build_failed = (args.gradle_rc is not None and args.gradle_rc != 0) or any(
         b["source"] in ("gradle_compile", "gradle_build") for b in bugs
     )
@@ -675,7 +753,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if not bugs:
         status = "CLEAN"
-    elif build_failed or (args.require_tests and cases_total == 0):
+    elif build_failed or exploration_failed or (args.require_tests and cases_total == 0):
         status = "BUILD_OR_INFRA_FAILED"
     else:
         status = "BUGS_FOUND"
@@ -691,6 +769,7 @@ def main(argv: list[str] | None = None) -> int:
         "status": status,
         "junit_files_parsed": xml_total,
         "junit_cases_found": cases_total,
+        "chaos_events_found": chaos_events_found,
         "total_unique_bugs": len(bugs),
         "bugs": bugs,
         "slow_tests": slow_tests,

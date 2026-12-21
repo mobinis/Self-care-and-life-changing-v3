@@ -39,11 +39,21 @@ mkdir -p "$OUT_DIR" "$SHOT_DIR" "$DUMP_DIR"
 : > "$CLEANUP_ERRORS_FILE"
 
 if ! command -v adb >/dev/null 2>&1; then
+  if [ "${REQUIRE_DEVICE:-0}" = "1" ]; then
+    echo "adb_missing|INFRA|adb not installed while REQUIRE_DEVICE=1" >> "$FAILURES_FILE"
+    echo "ERROR: adb not installed while REQUIRE_DEVICE=1" | tee "$SUMMARY_FILE"
+    exit 1
+  fi
   echo "SKIP_ENVIRONMENT: adb not installed" > "$SUMMARY_FILE"
   exit 0
 fi
 
 if ! adb devices 2>/dev/null | awk 'NR>1 && $2=="device" {found=1} END {exit !found}'; then
+  if [ "${REQUIRE_DEVICE:-0}" = "1" ]; then
+    echo "device_offline|INFRA|no online adb device/emulator found while REQUIRE_DEVICE=1" >> "$FAILURES_FILE"
+    echo "ERROR: no online adb device/emulator found while REQUIRE_DEVICE=1" | tee "$SUMMARY_FILE"
+    exit 1
+  fi
   echo "SKIP_ENVIRONMENT: no online adb device/emulator found" > "$SUMMARY_FILE"
   exit 0
 fi

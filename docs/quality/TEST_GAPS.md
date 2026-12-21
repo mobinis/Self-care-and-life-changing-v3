@@ -26,7 +26,7 @@ Honest record of execution checks **blocked in this container** and remaining te
 7. **`Square24HourDayGrid` Pixel-Diff Goldens:** Interactive open/occupied slot clicks and date switches are verified in UI instrumentation (`CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest`), while visual pixel-diff baselines remain a future add-on.
 8. **Release APK R8 Runtime Verification:** `:app:assembleRelease` (`isMinifyEnabled = true`, `isShrinkResources = true`) runs only in `.github/workflows/native.yml` with keystore/JVM CI.
 9. **CI Run #13 Re-Run & Upgraded Chaos Harness Live Verification:** The 3 fixed `androidTest` callers (`N-BUG-19`..`N-BUG-21`), decoupled `.github/workflows/cairn-qa-emulator.yml`, `verify_uiautomator_screen.py` integration, and strict Monkey (without `--ignore-security-exceptions`) have **not** executed against real JDK 17 Gradle or an API 35/34/26 emulator yet. See `docs/quality/EMULATOR_QA_PIPELINE_REPORT.md`.
-10. **Unreachable `plugin://` `EXTRA_OPEN_ROUTE` Branch (`N-BUG-22`):** `MainActivity.kt:171` drops `:` and `/` before line `400` checks `pendingRoute.startsWith("plugin://")`; emulator chaos verifies hostile `plugin://` payloads fall back safely without crashing, not that `plugin://` deep linking opens a plugin.
+10. **`plugin://` Deep-Link Runtime Verification (`N-BUG-22` — FIXED LOCALLY, CI PENDING):** `MainActivity.sanitizeNavExtra` now accepts strictly validated `plugin://<id>[/<screen>]` URIs and defers consumption until `!isStateLoading`; unit regression checks were added in `Phase2NavigationAndHomeTest.kt`, while real emulator navigation into an installed plugin remains pending CI execution.
 
 ### Web Companion
 1. **Interactive Form Validation & Action Logic (`actionValidationEngine.ts` — COVERED):**

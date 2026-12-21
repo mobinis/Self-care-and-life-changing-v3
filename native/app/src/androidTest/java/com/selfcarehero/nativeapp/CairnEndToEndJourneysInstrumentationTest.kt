@@ -52,7 +52,7 @@ class CairnEndToEndJourneysInstrumentationTest {
             composeRule.waitUntilAtLeastOneExists(hasText("Domains & Skills"), timeoutMillis = 8_000L)
 
             composeRule.onNodeWithContentDescription("Reflect").performClick()
-            composeRule.waitUntilAtLeastOneExists(hasText("Insights"), timeoutMillis = 8_000L)
+            composeRule.waitUntilAtLeastOneExists(hasText("Reflect & Journal"), timeoutMillis = 8_000L)
 
             composeRule.onNodeWithContentDescription("Home").performClick()
             composeRule.waitUntilAtLeastOneExists(hasText("Cairn"), timeoutMillis = 8_000L)

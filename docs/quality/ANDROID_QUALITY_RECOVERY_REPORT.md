@@ -48,3 +48,14 @@ This execution pass verified prior quality recovery fixes on disk and completed 
 1. **Owner Manual Sync (`B-S0-02`):** Sync local code/test/build/workflow/doc updates (`build.gradle.kts`, `native.yml`, `RoomMigrationContractTest.kt`, `check_static_quality.py`, prior test repairs, and `docs/`) into `mobinis/Self-care-and-life-changing-v3`.
 2. **Execute Remote CI (`P3-GATE-02`):** Run `.github/workflows/native.yml` and `.github/workflows/cairn-qa-emulator.yml` on GitHub Actions (JDK 17 + Android SDK 36 + API 35 emulator) to compile all `182` main, `100` unit (`1,035 @Test`), and `13` `androidTest` (`84 @Test`) Kotlin sources and collect real JUnit XML + Lint + emulator evidence.
 3. **Owner External Gate Preconditions (`P3-GATE-03`, `P3-GATE-04`, `P3-GATE-01`):** Provision canonical `RELEASE_KEYSTORE_*` secrets + verify signed `:app:assembleRelease` CI artifact (`TD-02`), supply an anonymized Room v5 `.scb`/DB fixture, and review Stage 0 green CI results before separately authorizing Stage 1.
+
+---
+
+## 5. Run #21 Failure-Driven Recovery Update (`2026-12-21`)
+
+- **Targeted CI Run:** `Cairn Android Emulator QA Lab` Run `#21` (`50799784536`, commit `e1e1ce22b2442f38e2e11712db1e86803481630e`).
+- **Repairs Applied Locally (`PARTIALLY VERIFIED` — `ANDROID BASELINE NOT VERIFIED`):**
+  1. **JVM Isolation & Schema Hash (`10/1,035` Run `#21` failures):** Added `AppDatabase.resetInstanceForTesting()` and `CairnTestFixtures` `ViewModelStore` cleanup across 7 Robolectric VM test suites (`clearTrackedViewModels()` before DB deletion and VM restarts/`seedVm` handoffs), disambiguated duplicate `"Neuroplasticity"` node in `ComposeHubsAndFormsRobolectricTest.kt`, and updated `5.json` lines `5`/`1164` to `"09205b0892ad3aba1e7b7ea51d981e92"` (pending JDK 17 KSP confirmation).
+  2. **Navigation & Deep Links (`N-BUG-22`, `P-02`):** Fixed `MainActivity.sanitizeNavExtra` for safe `plugin://<id>[/<screen>]` links with `!isStateLoading` hydration deferral; routed `"Reflect"` tab to `SanctuaryRoute.REFLECT` while keeping `InsightsScreen` reachable in `SanctuaryMoreMenuSheet`; aligned `androidTest` assertions (`"Reflect & Journal"`); added regression assertions in `Phase2NavigationAndHomeTest.kt` (`1,036` unit `@Test`).
+  3. **Emulator Scripts & Zero-Work Gate (`QA-CI-02`):** Replaced inline multi-line `android-emulator-runner@v2` `script: |` blocks with single-process scripts under `scripts/quality/` (`wait-for-android-emulator.sh`, `run-cairn-emulator-exploration.sh`, `run-cairn-emulator-instrumentation.sh`), added `REQUIRE_DEVICE=1` fail-closed behavior to `run-aggressive-emulator-chaos.sh`, and added `--chaos-events` / `--chaos-rc` / `--require-exploration-steps` refusal checks in `generate-bug-report.py` (`--min-tests 80 --require-all-discovered` preserved untouched).
+- **Local Verdict:** **`ANDROID BASELINE NOT VERIFIED`** (JDK 17, Android SDK 36, `adb`, and KVM absent locally; owner push + green Run #22+ CI required).

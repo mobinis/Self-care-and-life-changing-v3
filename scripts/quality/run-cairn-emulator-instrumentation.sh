@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+set -uo pipefail
+
+# Single-process emulator instrumentation entrypoint for GitHub Actions.
+# Runs outside reactivecircus/android-emulator-runner's line-by-line sh -c splitter
+# so shell variables, exit codes, and diagnostics stay intact.
+#
+# Usage: bash scripts/quality/run-cairn-emulator-instrumentation.sh <diag_dir> <xml_dir> <app_apk_dir> <test_apk_dir> [timeout_seconds]
+
+DIAG_DIR="${1:-native/app/build/reports/cairn-emulator}"
+XML_DIR="${2:-native/app/build/outputs/androidTest-results/connected}"
+APP_APK_DIR="${3:-prebuilt-apks/app}"
+TEST_APK_DIR="${4:-prebuilt-apks/test}"
+TIMEOUT_SECONDS="${5:-900}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+mkdir -p "$DIAG_DIR" "$XML_DIR"
+
+APP_APK="$(find "$APP_APK_DIR" -name 'app-debug.apk' 2>/dev/null | head -n1)"
+TEST_APK="$(find "$TEST_APK_DIR" -name 'app-debug-androidTest.apk' 2>/dev/null | head -n1)"
+echo "APP_APK=$APP_APK"
+echo "TEST_APK=$TEST_APK"
+
+if [ -z "$APP_APK" ] || [ ! -s "$APP_APK" ]; then
+  echo "ERROR: app-debug.apk not found or empty in $APP_APK_DIR" >&2
+  echo "1" > "$DIAG_DIR/instrumentation.rc"
+  exit 1
+fi
+
+if [ -z "$TEST_APK" ] || [ ! -s "$TEST_APK" ]; then
+  echo "ERROR: app-debug-androidTest.apk not found or empty in $TEST_APK_DIR" >&2
+  echo "1" > "$DIAG_DIR/instrumentation.rc"
+  exit 1
+fi
+
+if ! bash "$SCRIPT_DIR/wait-for-android-emulator.sh" 180; then
+  echo "ERROR: Android emulator failed to reach booted package-manager ready state." >&2
+  echo "1" > "$DIAG_DIR/instrumentation.rc"
+  bash "$SCRIPT_DIR/collect-android-diagnostics.sh" "$DIAG_DIR" "1" || true
+  exit 1
+fi
+
+adb shell input keyevent 82 >/dev/null 2>&1 || echo "WARN: wake keyevent failed"
+adb shell svc power stayon true >/dev/null 2>&1 || echo "WARN: stayon failed"
+adb logcat -c >/dev/null 2>&1 || echo "WARN: logcat clear failed"
+
+python3 "$SCRIPT_DIR/run-android-instrumentation-fast.py" \
+  --app-apk "$APP_APK" \
+  --test-apk "$TEST_APK" \
+  --xml-out-dir "$XML_DIR" \
+  --report-dir "$DIAG_DIR" \
+  --timeout-seconds "$TIMEOUT_SECONDS"
+INSTR_RC=$?
+echo "$INSTR_RC" > "$DIAG_DIR/instrumentation.rc"
+
+bash "$SCRIPT_DIR/collect-android-diagnostics.sh" "$DIAG_DIR" "$INSTR_RC"
+DIAG_RC=$?
+echo "$DIAG_RC" > "$DIAG_DIR/diagnostics.rc"
+
+exit "$INSTR_RC"

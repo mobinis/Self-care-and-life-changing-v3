@@ -13,6 +13,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -128,7 +129,7 @@ class ComposeHubsAndFormsRobolectricTest {
 
     @Test
     fun becomingStudioTogglesPromptsAndSwitchesSubTabs() {
-        val vm = SanctuaryViewModel(app, SavedStateHandle())
+        val vm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, SavedStateHandle()))
         awaitLoaded(vm)
 
         composeTestRule.setContent {
@@ -154,12 +155,13 @@ class ComposeHubsAndFormsRobolectricTest {
 
         composeTestRule.onNodeWithText("Sources").performScrollTo().performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithText("Neuroplasticity", substring = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Evidence & scope transparency").assertIsDisplayed()
+        composeTestRule.onAllNodesWithText("Neuroplasticity", substring = true).onFirst().assertIsDisplayed()
     }
 
     @Test
     fun fieldbookOverlayInitializesFiltersAndOpensStarterGuide() {
-        val vm = SanctuaryViewModel(app, SavedStateHandle())
+        val vm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, SavedStateHandle()))
         awaitLoaded(vm)
 
         composeTestRule.setContent {
@@ -191,7 +193,7 @@ class ComposeHubsAndFormsRobolectricTest {
 
     @Test
     fun growthLibrarySwitchesToCoursesFilterWithoutCrash() {
-        val vm = SanctuaryViewModel(app, SavedStateHandle())
+        val vm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, SavedStateHandle()))
         awaitLoaded(vm)
         vm.selectGrowthHub(GrowthHub.LIBRARY)
 

@@ -171,4 +171,34 @@ class Phase2NavigationAndHomeTest {
         assertTrue("TodayScreen must refresh today across midnight", today.contains("val freshToday = DateTimeUtils.todayStr()"))
         assertTrue("TimeBlockingScreen must refresh today across midnight", timeBlock.contains("val freshToday = DateTimeUtils.todayStr()"))
     }
+
+    @Test
+    fun reflectTabRoutesToReflectWhileInsightsRemainsReachableAndPluginDeepLinksSanitizeSafely() {
+        val chrome = readMainSource("ui/components/AppShellChrome.kt")
+        val reflectTabBlock = chrome.substringAfter("""label = "Reflect"""")
+            .substringBefore("modifier = Modifier.weight(1f)")
+        assertTrue("Reflect bottom tab must navigate to SanctuaryRoute.REFLECT", reflectTabBlock.contains("onSelectRoute(SanctuaryRoute.REFLECT)"))
+        assertFalse("Reflect bottom tab must not misroute to SanctuaryRoute.INSIGHTS", reflectTabBlock.contains("onSelectRoute(SanctuaryRoute.INSIGHTS)"))
+        assertTrue("Insights must remain reachable from More menu", chrome.contains("""title = "Insights & Analytics"""") && chrome.contains("onOpenInsights()"))
+
+        val mainActivity = readMainSource("MainActivity.kt")
+        assertTrue("MainActivity must wire onOpenInsights to SanctuaryRoute.INSIGHTS", mainActivity.contains("onOpenInsights = { navigateTo(SanctuaryRoute.INSIGHTS) }"))
+        assertTrue("MainActivity must defer plugin:// consumption until initial hydration finishes", mainActivity.contains("if (isStateLoading) return@LaunchedEffect"))
+
+        assertEquals("today", CairnDeepLinkSanitizer.sanitizeNavExtra("today"))
+        assertEquals("ai_hub", CairnDeepLinkSanitizer.sanitizeNavExtra("ai_hub"))
+        assertEquals("plugin://study_hub", CairnDeepLinkSanitizer.sanitizeNavExtra("plugin://study_hub"))
+        assertEquals("plugin://my.study-workspace/home", CairnDeepLinkSanitizer.sanitizeNavExtra("plugin://my.study-workspace/home"))
+
+        assertNull(CairnDeepLinkSanitizer.sanitizeNavExtra(null))
+        assertNull(CairnDeepLinkSanitizer.sanitizeNavExtra(""))
+        assertNull(CairnDeepLinkSanitizer.sanitizeNavExtra("plugin://"))
+        assertNull(CairnDeepLinkSanitizer.sanitizeNavExtra("plugin://../etc"))
+        assertNull(CairnDeepLinkSanitizer.sanitizeNavExtra("plugin://study_hub/a/b"))
+        assertNull(CairnDeepLinkSanitizer.sanitizeNavExtra("plugin://study_hub?evil=1"))
+        assertNull(CairnDeepLinkSanitizer.sanitizeNavExtra("plugin://study_hub#frag"))
+        assertNull(CairnDeepLinkSanitizer.sanitizeNavExtra("plugin://study\nhub"))
+        assertNull(CairnDeepLinkSanitizer.sanitizeNavExtra("javascript:alert(1)"))
+        assertNull(CairnDeepLinkSanitizer.sanitizeNavExtra("plugin://" + "a".repeat(130)))
+    }
 }

@@ -8,6 +8,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.annotation.VisibleForTesting
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.fragment.app.FragmentActivity
 import androidx.compose.foundation.BorderStroke
@@ -109,6 +110,27 @@ object NativeCoreMetadata {
     const val PERMISSION_PROFILE = "Alarms + Notifications + Full-Screen Intent (zero SYSTEM_ALERT_WINDOW)"
 }
 
+internal object CairnDeepLinkSanitizer {
+    private const val MAX_PLUGIN_DEEP_LINK_LENGTH = 124
+    private val SAFE_NAV_EXTRA_REGEX = Regex("^[a-z0-9_]{1,48}$")
+    private val SAFE_PLUGIN_DEEP_LINK_REGEX = Regex(
+        "^plugin://[a-z0-9][a-z0-9._-]{1,63}(/[a-z0-9][a-z0-9._-]{0,47})?$"
+    )
+
+    fun sanitizeNavExtra(raw: String?): String? {
+        val trimmed = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        if (trimmed.any { it.isISOControl() || it.isWhitespace() }) return null
+        if (SAFE_NAV_EXTRA_REGEX.matches(trimmed)) return trimmed
+        if (trimmed.length <= MAX_PLUGIN_DEEP_LINK_LENGTH &&
+            !trimmed.contains("..") &&
+            SAFE_PLUGIN_DEEP_LINK_REGEX.matches(trimmed)
+        ) {
+            return trimmed
+        }
+        return null
+    }
+}
+
 class MainActivity : FragmentActivity() {
     private val pendingOpenRoute = mutableStateOf<String?>(null)
     private val pendingOpenHub = mutableStateOf<String?>(null)
@@ -168,12 +190,9 @@ class MainActivity : FragmentActivity() {
     companion object {
         const val EXTRA_OPEN_ROUTE = "extra_open_route"
         const val EXTRA_OPEN_HUB = "extra_open_hub"
-        private val SAFE_NAV_EXTRA_REGEX = Regex("^[a-z0-9_]{1,48}$")
 
-        private fun sanitizeNavExtra(raw: String?): String? {
-            val trimmed = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-            return trimmed.takeIf { SAFE_NAV_EXTRA_REGEX.matches(it) }
-        }
+        @VisibleForTesting
+        internal fun sanitizeNavExtra(raw: String?): String? = CairnDeepLinkSanitizer.sanitizeNavExtra(raw)
     }
 }
 
@@ -219,6 +238,7 @@ private fun SanctuaryAppRoot(
     val resolvedFontScale by viewModel.resolvedFontScale.collectAsState()
     val resolvedMotionRuntime by viewModel.resolvedMotionRuntime.collectAsState()
     val pluginV2Registry by viewModel.pluginV2Registry.collectAsState()
+    val isStateLoading by viewModel.isStateLoading.collectAsState()
     val manualAiPendingPluginHandoff by viewModel.manualAiPendingPluginHandoff.collectAsState()
     val tier4ReducedMotion = resolvedMotionRuntime.effectiveDurationMs == 0
 
@@ -395,9 +415,10 @@ private fun SanctuaryAppRoot(
             handleBack()
         }
 
-        LaunchedEffect(pendingRoute, pendingHub, requiresAppLaunchPin) {
+        LaunchedEffect(pendingRoute, pendingHub, requiresAppLaunchPin, isStateLoading) {
             if (!requiresAppLaunchPin && !pendingRoute.isNullOrBlank()) {
                 if (pendingRoute.startsWith("plugin://")) {
+                    if (isStateLoading) return@LaunchedEffect
                     if (viewModel.handlePluginV2DeepLink(pendingRoute)) {
                         navigateTo(SanctuaryRoute.PLUGIN_DETAIL)
                     }
@@ -480,7 +501,8 @@ private fun SanctuaryAppRoot(
                     onOpenLifeConstellation = { viewModel.openLifeConstellation() },
                     onOpenPocketWinsJar = { viewModel.openPocketWinsJar() },
                     onOpenThoughtReframe = { viewModel.openThoughtReframe() },
-                    onOpenEveningShutdown = { viewModel.openEveningShutdown() }
+                    onOpenEveningShutdown = { viewModel.openEveningShutdown() },
+                    onOpenInsights = { navigateTo(SanctuaryRoute.INSIGHTS) }
                 )
             },
             bottomBar = {
