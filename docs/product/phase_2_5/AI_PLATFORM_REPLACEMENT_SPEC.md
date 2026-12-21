@@ -8,19 +8,19 @@
 
 ## 1. Inspection Inventory of Existing AI Infrastructure (`VERIFIED FACT`)
 
-Current AI infrastructure totals **`11,382+` LOC** across domain, harness, OAuth, and 4 UI surfaces:
+Current AI infrastructure totals **`14,274` LOC** across `20` files (`3,024` in `domain/harness/` + `6,853` in `domain/` AI + `4,397` across UI/VM/dialog surfaces):
 
 | Component / File | LOC / Fact (`VERIFIED FACT`) | Core Flaws | Fate Under `OD-03` |
 |---|---|---|---|
 | `McpProtocolKernel.kt` | `789` LOC (`domain/harness/`) | Raw MCP tool-call kernel & developer terminology inappropriate for consumer/personal UX | **RETIRE** |
 | `MultiAgentSwarmEngine.kt` | `224` LOC (`domain/harness/`) | Unproven multi-agent "Swarm/Squad" framing with high latency & token cost | **RETIRE** |
-| `OpenSourceHarnessClient.kt`, `KeylessExternalBridge.kt`, `AgentHarnessOrchestrator.kt`, `UniversalToolCallParser.kt`, `ProviderModelCatalog.kt` | `1,630` LOC (`domain/harness/`) | Fragile local CLI bridge & multi-provider tool parser tightly bound to harness state | **RETIRE** |
-| `OpenRouterOAuthHelper.kt` | `381` LOC + `MainActivity.kt:126,160` + `AndroidManifest.xml:49` (`cairn://auth/callback`) | Couples `MainActivity` deep links directly to OpenRouter PKCE flow | **RETIRE** (cleanly replaced if optional OAuth kept behind isolated `feature:ai`) |
+| `OpenSourceHarnessClient.kt` (456), `KeylessExternalBridge.kt` (211), `AgentHarnessOrchestrator.kt` (291), `UniversalToolCallParser.kt` (462), `ProviderModelCatalog.kt` (210) | `1,630` LOC (`domain/harness/`) | Fragile local CLI bridge & multi-provider tool parser tightly bound to harness state | **RETIRE** |
+| `OpenRouterOAuthHelper.kt` | `381` LOC + `MainActivity.kt:126,160` + `AndroidManifest.xml:49` (`cairn://auth/callback`) | Couples `MainActivity` deep links directly to OpenRouter PKCE flow | **RETIRE** (`TD-06`: replace with scoped BYOK unless OAuth explicitly retained) |
 | `WholeAppControlRegistry.kt` | `1,479` LOC (`domain/`) | Hard-couples **34 internal app mutations** (`READ_ONLY`, `LOW_RISK`, `CONSEQUENTIAL`, `SENSITIVE`) directly to AI tool calls | **RETIRE** (replace with narrow, typed **Proposal Intents**) |
-| `CloudAiHubEngine.kt`, `ManualAiHandoffEngine.kt`, `CairnAgentHarnessEngine.kt` | `4,227` LOC (`domain/`) | Overlapping cloud hub, copy-paste handoff, and harness state persisted in `companion_stores` | **RETIRE** (keep only the *user concept* of zero-key offline prompt export as a clean utility) |
+| `CloudAiHubEngine.kt` (1,852), `ManualAiHandoffEngine.kt` (1,670), `CairnAgentHarnessEngine.kt` (705) | `4,227` LOC (`domain/`) | Overlapping cloud hub, copy-paste handoff, and harness state persisted in `companion_stores` | **RETIRE** (keep only the *user concept* of zero-key offline prompt export as a clean utility) |
 | `DirectAiTransportClient.kt` | `633` LOC (`domain/`) | Has good defensive patterns (`MAX_HTTP_RESPONSE_BYTES` 2MB, header validation), lacks structured schema validation & unified `WorkManager` retry/cancel lifecycle | **RECREATE CLEANLY** inside `core:ai` |
 | `AiContextGraphBuilder.kt` | `514` LOC (`domain/`) | Context builder needs strict privacy boundary separating `Journal` & `Voice` from general context | **RECREATE CLEANLY** as Scoped Context Assembler |
-| `AiHubV3Screen.kt` + AI dialogs | `1,505+` LOC (`ui/screens/`) | 4 fragmented UIs exposing Swarm/MCP/Squad jargon | **RETIRE** |
+| `AiHubV3Screen.kt` (1,505), `SanctuaryViewModelAgentHarness.kt` (870), `CloudAiHubDialogContent.kt` (770), `ManualAiHandoffContent.kt` (720), `SanctuaryViewModelCloudAi.kt` (505), `AiCommandCenterScreen.kt` (27) | `4,397` LOC (`ui/`) | Fragmented AI UIs, dialogs, and ViewModels exposing Swarm/MCP/Squad jargon | **RETIRE** |
 
 ---
 

@@ -11,9 +11,9 @@
 
 Before replacing it, Phase 2.5 records what the existing codebase got right and why it still must be replaced:
 - **What Existing Code Got Right:** `PluginWorkspaceV2Models.kt` & `PluginWorkspaceV2Engine.kt` explicitly forbid arbitrary Kotlin/JS/DEX/APK/WebView/shell execution, enforce `hardDeniedCapabilityPrefixes` (blocking private journal, credentials, alarms, raw Room, network, shell), sanitize HTML/CSV/URI schemes (`PluginTextSanitizer`), and compute permission diffs (`PluginWorkspacePermissionBroker`).
-- **Why Existing Stack Fails (`28,600` LOC):**
-  1. **Three conflicting eras stacked together:** `PluginSchemaAndProfile.kt` (4,267 LOC v1), `PluginWorkspaceV2Engine.kt` (2,063 LOC v2), and `StudioBlueprintEngine.kt` / `StudioCanvasV3Screen.kt` (2,285 LOC v3 drag-and-drop canvas) plus `PluginVisualEditorScreen.kt` (3,237 LOC).
-  2. **Broken dependency direction:** `Theme.kt` and `ThemePresets.kt` import `PluginThemePack` / `PluginFontPack` directly (`25` external files import `plugins.*`)—making it impossible to isolate or replace extensions cleanly without breaking core theming.
+- **Why Existing Stack Fails (`28,600` LOC core plugin/builder; `30,330` LOC including host bridges):**
+  1. **Three conflicting eras stacked together:** `17,260` LOC in `plugins/` (`PluginSchemaAndProfile.kt` 4,267 v1, `PluginWorkspaceV2Engine.kt` 2,063 v2, `StudioBlueprintEngine.kt` 952 v3, etc.) + `11,340` LOC in 7 dedicated plugin UI/VM files (`PluginVisualEditorScreen.kt` 3,237, `StudioCanvasV3Screen.kt` 1,333, `PluginsScreens.kt` 1,953, `PluginWorkspaceV2Screens.kt` 1,632, `SanctuaryViewModelPlugins.kt` 1,851, `PluginEditorDialogs.kt` 702, `PluginHubV3Screen.kt` 632) + `1,730` LOC in host bridges (`SanctuaryViewModelPlatformV2.kt` 743, `PluginHostAndAppearanceComponents.kt` 987).
+  2. **Broken dependency direction:** `25` files outside `plugins/` import `plugins.*` (`18` excluding the 7 dedicated plugin UI/VM files), notably `Theme.kt` and `ThemePresets.kt` importing `PluginThemePack` / `PluginFontPack`—making it impossible to isolate or replace extensions cleanly without breaking core theming.
   3. **Hostile Mobile Authoring UX:** Exposes dense JSON schemas, node trees, and fiddly mobile drag-and-drop canvases that require programmer mental models for simple custom trackers or drills.
 
 ---
