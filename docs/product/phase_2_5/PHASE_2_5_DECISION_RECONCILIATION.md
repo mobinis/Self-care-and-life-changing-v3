@@ -2,7 +2,8 @@
 
 **Phase:** 2.5 — Product Decision Reconciliation, Architecture Challenge, and Implementation Readiness  
 **Date:** 2026-12-21  
-**Mode:** Strategy, Architecture Research, and Documentation Only (Zero code, schema, test, manifest, or CI edits)
+**Mode:** Strategy, Architecture Research, and Documentation Only (Zero code, schema, test, manifest, or CI edits; **Phase 3 NOT Authorized**)  
+**Governance Authority:** [`CAIRN_MASTER_CONTEXT.md`](../../governance/CAIRN_MASTER_CONTEXT.md) · [`CURRENT_PROJECT_STATE.md`](../../governance/CURRENT_PROJECT_STATE.md) · [`DECISION_REGISTER.md`](../../governance/DECISION_REGISTER.md) · [`PRODUCT_ROADMAP.md`](../../governance/PRODUCT_ROADMAP.md) · [`ENGINEERING_LESSONS.md`](../../governance/ENGINEERING_LESSONS.md) · [`VERIFICATION_LEDGER.md`](../../governance/VERIFICATION_LEDGER.md)
 
 ---
 

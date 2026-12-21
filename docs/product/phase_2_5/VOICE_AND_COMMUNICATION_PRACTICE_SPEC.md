@@ -1,9 +1,10 @@
 # Cairn — Voice and Communication Practice Specification
 
-**Phase:** 2.5 | **Reconciles:** `OD-11` (Optional voice recording & speech analysis), `OD-06` (English speaking & communication), `OD-03`, `OD-07`  
+**Phase:** 2.5 | **Status:** `PROPOSED` *(Documentation-Only; Phase 3 NOT Authorized)* | **Reconciles:** `OD-11` (Optional voice recording & speech analysis), `OD-06` (English speaking & communication), `OD-03`, `OD-07`  
 **Date:** 2026-12-21  
 **Codebase Baseline (`VERIFIED FACT`):** `0` audio recording, playback, or speech recognition classes exist in the current repository (`NONE_FOUND`).  
-**Platform Research Grounding (`2026-12-21`):** Android `developer.android.com` foreground service (`foregroundServiceType="microphone"`), `RECORD_AUDIO`, and `SpeechRecognizer` main-thread/lifecycle requirements (API 34–36).
+**Platform Research Grounding (`2026-12-21`):** Android `developer.android.com` foreground service (`foregroundServiceType="microphone"`), `RECORD_AUDIO`, and `SpeechRecognizer` main-thread/lifecycle requirements (API 34–36).  
+**Governance Authority:** [`CAIRN_MASTER_CONTEXT.md`](../../governance/CAIRN_MASTER_CONTEXT.md) · [`CURRENT_PROJECT_STATE.md`](../../governance/CURRENT_PROJECT_STATE.md) · [`DECISION_REGISTER.md`](../../governance/DECISION_REGISTER.md) · [`PRODUCT_ROADMAP.md`](../../governance/PRODUCT_ROADMAP.md) · [`ENGINEERING_LESSONS.md`](../../governance/ENGINEERING_LESSONS.md) · [`VERIFICATION_LEDGER.md`](../../governance/VERIFICATION_LEDGER.md)
 
 ---
 

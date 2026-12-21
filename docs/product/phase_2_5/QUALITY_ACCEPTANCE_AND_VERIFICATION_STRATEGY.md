@@ -1,8 +1,9 @@
 # Cairn — Quality, Acceptance, and Verification Strategy
 
-**Phase:** 2.5 | **Reconciles:** Phase 0 `TEST_TRUST_AUDIT.md` + `OD-01`–`OD-11`  
+**Phase:** 2.5 | **Status:** `PROPOSED` *(Documentation-Only; Phase 3 NOT Authorized)* | **Reconciles:** Phase 0 `TEST_TRUST_AUDIT.md` + `OD-01`–`OD-11`  
 **Date:** 2026-12-21  
-**Baseline Facts (`PHASE_0_BASELINE.md`):** `86/1,034` JVM tests inspected source text rather than behavior; Run `#13` failed `:app:compileDebugAndroidTestKotlin`; `0` UI-driven process-death tests existed; local JDK/SDK/emulator unavailable.
+**Baseline Facts (`PHASE_0_BASELINE.md`):** `86/1,034` JVM tests inspected source text rather than behavior; Run `#13` failed `:app:compileDebugAndroidTestKotlin`; `0` UI-driven process-death tests existed; local JDK/SDK/emulator unavailable.  
+**Governance Authority:** [`CAIRN_MASTER_CONTEXT.md`](../../governance/CAIRN_MASTER_CONTEXT.md) · [`CURRENT_PROJECT_STATE.md`](../../governance/CURRENT_PROJECT_STATE.md) · [`DECISION_REGISTER.md`](../../governance/DECISION_REGISTER.md) · [`PRODUCT_ROADMAP.md`](../../governance/PRODUCT_ROADMAP.md) · [`ENGINEERING_LESSONS.md`](../../governance/ENGINEERING_LESSONS.md) · [`VERIFICATION_LEDGER.md`](../../governance/VERIFICATION_LEDGER.md)
 
 ---
 

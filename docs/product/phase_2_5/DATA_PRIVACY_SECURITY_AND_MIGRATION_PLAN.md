@@ -1,8 +1,9 @@
 # Cairn — Data, Privacy, Security, and Migration Plan
 
-**Phase:** 2.5 | **Reconciles:** `OD-01`, `OD-07` (Sideloaded APK), `OD-02`, `OD-03`, `OD-10`, `OD-11`  
+**Phase:** 2.5 | **Status:** `PROPOSED` *(Documentation-Only; Phase 3 NOT Authorized)* | **Reconciles:** `OD-01`, `OD-07` (Sideloaded APK), `OD-02`, `OD-03`, `OD-10`, `OD-11`  
 **Date:** 2026-12-21  
-**Baseline Evidence (`VERIFIED FACT`):** `AndroidManifest.xml` (`allowBackup="false"`, `usesCleartextTraffic="false"`), `network_security_config.xml` (loopback-only cleartext), `backup_rules.xml`, `data_extraction_rules.xml` (excludes DB, prefs, `datastore`, `restore_points`, `imported_media`, `direct_boot_alarm_*.json`, `cairn_plugins_v1/v2`, `icons`, `crash_log_last.txt`), `build.gradle.kts:63-110` (`debug-only.keystore` vs optional `RELEASE_KEYSTORE_*`), Room schema v5 (`13` entities + `state_vault` + `companion_stores`).
+**Baseline Evidence (`VERIFIED FACT`):** `AndroidManifest.xml` (`allowBackup="false"`, `usesCleartextTraffic="false"`), `network_security_config.xml` (loopback-only cleartext), `backup_rules.xml`, `data_extraction_rules.xml` (excludes DB, prefs, `datastore`, `restore_points`, `imported_media`, `direct_boot_alarm_*.json`, `cairn_plugins_v1/v2`, `icons`, `crash_log_last.txt`), `build.gradle.kts:63-110` (`debug-only.keystore` vs optional `RELEASE_KEYSTORE_*`), Room schema v5 (`13` entities + `state_vault` + `companion_stores`).  
+**Governance Authority:** [`CAIRN_MASTER_CONTEXT.md`](../../governance/CAIRN_MASTER_CONTEXT.md) · [`CURRENT_PROJECT_STATE.md`](../../governance/CURRENT_PROJECT_STATE.md) · [`DECISION_REGISTER.md`](../../governance/DECISION_REGISTER.md) · [`PRODUCT_ROADMAP.md`](../../governance/PRODUCT_ROADMAP.md) · [`ENGINEERING_LESSONS.md`](../../governance/ENGINEERING_LESSONS.md) · [`VERIFICATION_LEDGER.md`](../../governance/VERIFICATION_LEDGER.md)
 
 ---
 

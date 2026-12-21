@@ -1,8 +1,9 @@
 # Cairn — Extension Platform and Creation Studio Specification
 
-**Phase:** 2.5 | **Reconciles:** `OD-02` (Complete replacement of current `28,600` LOC plugin/builder stack; extensibility is must-have), `OD-01`, `OD-07`  
+**Phase:** 2.5 | **Status:** `PROPOSED` *(Documentation-Only; Phase 3 NOT Authorized)* | **Reconciles:** `OD-02` (Complete replacement of current `28,600` LOC plugin/builder stack; extensibility is must-have), `OD-01`, `OD-07`  
 **Date:** 2026-12-21  
-**Research Grounding:** Android dynamic code loading security guidance (`developer.android.com`, accessed `2026-12-21`) and direct audit of `native/app/.../plugins/*`.
+**Research Grounding:** Android dynamic code loading security guidance (`developer.android.com`, accessed `2026-12-21`) and direct audit of `native/app/.../plugins/*`.  
+**Governance Authority:** [`CAIRN_MASTER_CONTEXT.md`](../../governance/CAIRN_MASTER_CONTEXT.md) · [`CURRENT_PROJECT_STATE.md`](../../governance/CURRENT_PROJECT_STATE.md) · [`DECISION_REGISTER.md`](../../governance/DECISION_REGISTER.md) · [`PRODUCT_ROADMAP.md`](../../governance/PRODUCT_ROADMAP.md) · [`ENGINEERING_LESSONS.md`](../../governance/ENGINEERING_LESSONS.md) · [`VERIFICATION_LEDGER.md`](../../governance/VERIFICATION_LEDGER.md)
 
 ---
 

@@ -1,7 +1,8 @@
 # Cairn — AI Platform Replacement Specification
 
-**Phase:** 2.5 | **Reconciles:** `OD-03` (Complete replacement of existing AI infrastructure), `OD-01`, `OD-02`, `OD-06`, `OD-11`  
-**Date:** 2026-12-21
+**Phase:** 2.5 | **Status:** `PROPOSED` *(Documentation-Only; Phase 3 NOT Authorized)* | **Reconciles:** `OD-03` (Complete replacement of existing AI infrastructure), `OD-01`, `OD-02`, `OD-06`, `OD-11`  
+**Date:** 2026-12-21  
+**Governance Authority:** [`CAIRN_MASTER_CONTEXT.md`](../../governance/CAIRN_MASTER_CONTEXT.md) · [`CURRENT_PROJECT_STATE.md`](../../governance/CURRENT_PROJECT_STATE.md) · [`DECISION_REGISTER.md`](../../governance/DECISION_REGISTER.md) · [`PRODUCT_ROADMAP.md`](../../governance/PRODUCT_ROADMAP.md) · [`ENGINEERING_LESSONS.md`](../../governance/ENGINEERING_LESSONS.md) · [`VERIFICATION_LEDGER.md`](../../governance/VERIFICATION_LEDGER.md)
 
 ---
 

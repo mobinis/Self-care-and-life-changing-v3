@@ -1,7 +1,8 @@
 # Cairn — Open Technical Decisions and Ranked Risk Register
 
-**Phase:** 2.5 | **Date:** 2026-12-21  
-**Purpose:** Track only remaining engineering/implementation decisions (`TD-*`), prototypes needed, deferred work, and ranked technical/product risks—without reopening approved owner product decisions (`OD-01`–`OD-11`).
+**Phase:** 2.5 | **Status:** `UNDER REVIEW` *(Documentation-Only; Phase 3 NOT Authorized)* | **Date:** 2026-12-21  
+**Purpose:** Track only remaining engineering/implementation decisions (`TD-*`), prototypes needed, deferred work, and ranked technical/product risks—without reopening approved owner product decisions (`OD-01`–`OD-11`).  
+**Governance Authority:** [`CAIRN_MASTER_CONTEXT.md`](../../governance/CAIRN_MASTER_CONTEXT.md) · [`CURRENT_PROJECT_STATE.md`](../../governance/CURRENT_PROJECT_STATE.md) · [`DECISION_REGISTER.md`](../../governance/DECISION_REGISTER.md) · [`PRODUCT_ROADMAP.md`](../../governance/PRODUCT_ROADMAP.md) · [`ENGINEERING_LESSONS.md`](../../governance/ENGINEERING_LESSONS.md) · [`VERIFICATION_LEDGER.md`](../../governance/VERIFICATION_LEDGER.md)
 
 ---
 

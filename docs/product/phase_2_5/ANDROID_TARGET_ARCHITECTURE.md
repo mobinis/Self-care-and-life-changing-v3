@@ -1,8 +1,9 @@
 # Cairn — Android Target Architecture
 
-**Phase:** 2.5 | **Reconciles:** `OD-05` (Android First & Web Role), `OD-07` (Sideloaded APK), `OD-01`–`OD-11`  
+**Phase:** 2.5 | **Status:** `PROPOSED` *(Documentation-Only; Phase 3 NOT Authorized)* | **Reconciles:** `OD-05` (Android First & Web Role), `OD-07` (Sideloaded APK), `OD-01`–`OD-11`  
 **Date:** 2026-12-21  
-**Baseline Verified Facts (`native/app/build.gradle.kts`, `libs.versions.toml`):** `io.github.mobinis.cairn`, `minSdk = 26`, `compileSdk = 36`, `targetSdk = 36`, Kotlin `2.0.21`, AGP `8.7.3`, Compose BOM `2024.12.01`, Navigation Compose `2.8.4`, Room `2.6.1` (schema v5), DataStore `1.1.1`, WorkManager `2.10.0`, Biometric `1.1.0`, `kotlinx-serialization-json` `1.7.3`.
+**Baseline Verified Facts (`native/app/build.gradle.kts`, `libs.versions.toml`):** `io.github.mobinis.cairn`, `minSdk = 26`, `compileSdk = 36`, `targetSdk = 36`, Kotlin `2.0.21`, AGP `8.7.3`, Compose BOM `2024.12.01`, Navigation Compose `2.8.4`, Room `2.6.1` (schema v5), DataStore `1.1.1`, WorkManager `2.10.0`, Biometric `1.1.0`, `kotlinx-serialization-json` `1.7.3`.  
+**Governance Authority:** [`CAIRN_MASTER_CONTEXT.md`](../../governance/CAIRN_MASTER_CONTEXT.md) · [`CURRENT_PROJECT_STATE.md`](../../governance/CURRENT_PROJECT_STATE.md) · [`DECISION_REGISTER.md`](../../governance/DECISION_REGISTER.md) · [`PRODUCT_ROADMAP.md`](../../governance/PRODUCT_ROADMAP.md) · [`ENGINEERING_LESSONS.md`](../../governance/ENGINEERING_LESSONS.md) · [`VERIFICATION_LEDGER.md`](../../governance/VERIFICATION_LEDGER.md)
 
 ---
 

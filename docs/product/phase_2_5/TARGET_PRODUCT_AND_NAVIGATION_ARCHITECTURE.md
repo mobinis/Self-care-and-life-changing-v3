@@ -1,8 +1,9 @@
 # Cairn — Target Product and Navigation Architecture
 
-**Phase:** 2.5 | **Reconciles:** `OD-01`–`OD-11`  
+**Phase:** 2.5 | **Status:** `PROPOSED` *(Documentation-Only; Phase 3 NOT Authorized)* | **Reconciles:** `OD-01`–`OD-11`  
 **Date:** 2026-12-21  
-**Evidence Base:** Challenges Phase 2's provisional 4-tab layout (`PHASE_2_ARCHITECTURE.md`) against newly approved scope (`OD-02`, `OD-04`, `OD-06`, `OD-09`, `OD-10`, `OD-11`).
+**Evidence Base:** Challenges Phase 2's provisional 4-tab layout (`PHASE_2_ARCHITECTURE.md`) against newly approved scope (`OD-02`, `OD-04`, `OD-06`, `OD-09`, `OD-10`, `OD-11`).  
+**Governance Authority:** [`CAIRN_MASTER_CONTEXT.md`](../../governance/CAIRN_MASTER_CONTEXT.md) · [`CURRENT_PROJECT_STATE.md`](../../governance/CURRENT_PROJECT_STATE.md) · [`DECISION_REGISTER.md`](../../governance/DECISION_REGISTER.md) · [`PRODUCT_ROADMAP.md`](../../governance/PRODUCT_ROADMAP.md) · [`ENGINEERING_LESSONS.md`](../../governance/ENGINEERING_LESSONS.md) · [`VERIFICATION_LEDGER.md`](../../governance/VERIFICATION_LEDGER.md)
 
 ---
 

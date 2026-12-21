@@ -2,7 +2,8 @@
 
 **Phase:** 2.5 — Final Architecture Challenge & Phase 3 Readiness Gate  
 **Date:** 2026-12-21  
-**Mode:** Planning & Readiness Evaluation Only (`DO NOT begin Phase 3` in this turn)
+**Mode:** Planning & Readiness Evaluation Only (**Phase 3 Implementation NOT Authorized**)  
+**Governance Authority:** [`CAIRN_MASTER_CONTEXT.md`](../../governance/CAIRN_MASTER_CONTEXT.md) · [`CURRENT_PROJECT_STATE.md`](../../governance/CURRENT_PROJECT_STATE.md) · [`DECISION_REGISTER.md`](../../governance/DECISION_REGISTER.md) · [`PRODUCT_ROADMAP.md`](../../governance/PRODUCT_ROADMAP.md) · [`ENGINEERING_LESSONS.md`](../../governance/ENGINEERING_LESSONS.md) · [`VERIFICATION_LEDGER.md`](../../governance/VERIFICATION_LEDGER.md)
 
 ---
 

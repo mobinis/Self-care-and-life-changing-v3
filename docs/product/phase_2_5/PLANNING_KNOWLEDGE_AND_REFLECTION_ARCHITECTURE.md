@@ -1,8 +1,9 @@
 # Cairn — Planning, Knowledge, and Reflection Architecture
 
-**Phase:** 2.5 | **Reconciles:** `OD-09` (Time Blocking Redesign), `OD-10` (Merge `Fieldbook` + `Life Atlas`), `OD-06`, `OD-08`  
+**Phase:** 2.5 | **Status:** `PROPOSED` *(Documentation-Only; Phase 3 NOT Authorized)* | **Reconciles:** `OD-09` (Time Blocking Redesign), `OD-10` (Merge `Fieldbook` + `Life Atlas`), `OD-06`, `OD-08`  
 **Date:** 2026-12-21  
-**Codebase Evidence (`VERIFIED FACT`):** `TimeBlocking*` (`10,097` LOC UI + `4` domain files), `Fieldbook` (`8,807` LOC), `Life Atlas` (`3,598` LOC), `ReflectScreen.kt` (imports Fieldbook cues & guides).
+**Codebase Evidence (`VERIFIED FACT`):** `TimeBlocking*` (`10,097` LOC UI + `4` domain files), `Fieldbook` (`8,807` LOC), `Life Atlas` (`3,598` LOC), `ReflectScreen.kt` (imports Fieldbook cues & guides).  
+**Governance Authority:** [`CAIRN_MASTER_CONTEXT.md`](../../governance/CAIRN_MASTER_CONTEXT.md) · [`CURRENT_PROJECT_STATE.md`](../../governance/CURRENT_PROJECT_STATE.md) · [`DECISION_REGISTER.md`](../../governance/DECISION_REGISTER.md) · [`PRODUCT_ROADMAP.md`](../../governance/PRODUCT_ROADMAP.md) · [`ENGINEERING_LESSONS.md`](../../governance/ENGINEERING_LESSONS.md) · [`VERIFICATION_LEDGER.md`](../../governance/VERIFICATION_LEDGER.md)
 
 ---
 
