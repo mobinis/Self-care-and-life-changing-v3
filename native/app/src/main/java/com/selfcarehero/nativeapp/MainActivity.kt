@@ -57,6 +57,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.selfcarehero.nativeapp.data.VaultLoadState
 import com.selfcarehero.nativeapp.domain.AgentHostEffect
 import com.selfcarehero.nativeapp.domain.CopilotBriefingTarget
 import com.selfcarehero.nativeapp.domain.CopilotRoutingEngine
@@ -69,6 +70,7 @@ import com.selfcarehero.nativeapp.domain.harness.OpenRouterOAuthHelper
 import com.selfcarehero.nativeapp.plugins.PluginPlacementOption
 import com.selfcarehero.nativeapp.ui.*
 import com.selfcarehero.nativeapp.ui.components.BreathPacerModal
+import com.selfcarehero.nativeapp.ui.components.CairnLogoMark
 import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
 import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
 import com.selfcarehero.nativeapp.ui.components.EcosystemFeedModal
@@ -109,6 +111,20 @@ object NativeCoreMetadata {
     const val CHUNK_LABEL = "Chunk 2/3/4/5 — Native Core, Ink & Ember Cairn & Signed Release (v3.6.0)"
     const val PERMISSION_PROFILE = "Alarms + Notifications + Full-Screen Intent (zero SYSTEM_ALERT_WINDOW)"
 }
+
+internal fun shouldShowAppLaunchPinGate(
+    pinLockEnabled: Boolean,
+    lockAppLaunch: Boolean,
+    isUnlocked: Boolean
+): Boolean = pinLockEnabled && lockAppLaunch && !isUnlocked
+
+internal fun isVaultAwaitingInitialHydration(
+    vaultLoadState: VaultLoadState,
+    isStateLoading: Boolean,
+    stateLoadError: String?
+): Boolean = (vaultLoadState is VaultLoadState.Loading ||
+    (vaultLoadState is VaultLoadState.Missing && isStateLoading)) &&
+    stateLoadError.isNullOrBlank()
 
 internal object CairnDeepLinkSanitizer {
     private const val MAX_PLUGIN_DEEP_LINK_LENGTH = 124
@@ -238,6 +254,7 @@ private fun SanctuaryAppRoot(
     val resolvedFontScale by viewModel.resolvedFontScale.collectAsState()
     val resolvedMotionRuntime by viewModel.resolvedMotionRuntime.collectAsState()
     val pluginV2Registry by viewModel.pluginV2Registry.collectAsState()
+    val vaultLoadState by viewModel.vaultLoadState.collectAsState()
     val isStateLoading by viewModel.isStateLoading.collectAsState()
     val manualAiPendingPluginHandoff by viewModel.manualAiPendingPluginHandoff.collectAsState()
     val tier4ReducedMotion = resolvedMotionRuntime.effectiveDurationMs == 0
@@ -311,9 +328,24 @@ private fun SanctuaryAppRoot(
     ) {
         RecentsPrivacyEffect(hideInRecents = appState.pinLockEnabled)
 
-        val requiresAppLaunchPin = appState.pinLockEnabled &&
-            appState.lockAppLaunch &&
-            !isUnlocked
+        if (isVaultAwaitingInitialHydration(vaultLoadState, isStateLoading, stateLoadError)) {
+            val style = LocalSanctuaryStyle.current
+            Surface(
+                modifier = Modifier.fillMaxSize(),
+                color = style.bg
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    CairnLogoMark(size = 44.dp, description = "Loading Cairn")
+                }
+            }
+            return@SelfCareHeroNativeTheme
+        }
+
+        val requiresAppLaunchPin = shouldShowAppLaunchPinGate(
+            pinLockEnabled = appState.pinLockEnabled,
+            lockAppLaunch = appState.lockAppLaunch,
+            isUnlocked = isUnlocked
+        )
 
         if (requiresAppLaunchPin) {
             PinLockGateScreen(

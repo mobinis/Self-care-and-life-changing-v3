@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "run_number": 25,
+  "repository": "mobinis/Self-care-and-life-changing-v3",
+  "starting_commit": "1ff95dd9774335bfdb96e0f6c3da2afb3ba28ef8",
+  "android_qa_run_id": 50835856228,
+  "repository_checks_run_id": 50835856162,
+  "run25_ci_results": {
+    "build_app_debug_apk": { "job_id": 156894824101, "conclusion": "success" },
+    "build_instrumentation_test_apk": { "job_id": 156894824770, "conclusion": "success" },
+    "static_qa_web_jvm": { "job_id": 156894825012, "conclusion": "success" },
+    "emulator_exploration_chaos_api_35": { "job_id": 156898387801, "conclusion": "success" },
+    "emulator_instrumentation_api_35": { "job_id": 156898387831, "conclusion": "failure", "passed": 84, "failed": 1, "total": 85 },
+    "android_matrix_api_34": { "job_id": 156898387891, "conclusion": "failure", "passed": 84, "failed": 1, "total": 85 },
+    "android_matrix_api_26": { "job_id": 156898387981, "conclusion": "failure", "passed": 84, "failed": 1, "total": 85 },
+    "final_honest_quality_gate": { "job_id": 156906328215, "conclusion": "failure" }
+  },
+  "evidence_sources": [
+    "GitHub REST API commit check (HEAD = 1ff95dd9774335bfdb96e0f6c3da2afb3ba28ef8)",
+    "GitHub REST API Run #25 jobs (50835856228)",
+    "GitHub Issue #74 comments from CI run #50835856228 (API 34 at 15:48:55Z, API 26 at 15:50:58Z, API 35 at 15:52:49Z)"
+  ],
+  "local_environment_blockers": [
+    "java, javac, kotlinc, gradle, adb, emulator, JAVA_HOME, ANDROID_HOME, /dev/kvm, and .git are absent in this container",
+    "Raw CI job logs/artifacts/screenshots/XML ZIPs require auth and were not downloaded locally"
+  ],
+  "local_verification_status": "NOT VERIFIED",
+  "overall_verdict": "PARTIALLY VERIFIED",
+  "phase_3_authorization": "NOT AUTHORIZED",
+  "findings": [
+    {
+      "id": "RUN25-INST-01",
+      "bug_register_id": "QA-RUN25-LOCKTEST",
+      "status": "FIXED_PENDING_VERIFICATION",
+      "classification": "CLASS_A_APP_NOT_LOCKED_TEST_FIXTURE_SPLIT_BRAIN",
+      "test": "CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest#moreOptionsShowsLockAppNowWhenPinEnabledAndLocksScreen",
+      "symptom": "ComposeTimeoutException: Condition (at least one node matches (ContentDescription = 'Locked' (ignoreCase: false))) still not satisfied after 12000 ms on API 35, 34, and 26.",
+      "root_cause": "SyntheticQaHarness.resetSharedAppStorage() (InstrumentationTestHelpers.kt:55-67) calls repo.persistFullState(fresh), populating Room's primary vault with pinLockEnabled=false, pinHash=\"\", lockAppLaunch=false. The test then wrote the PIN only to SettingsDataStore via settings.setPin(...) without updating canonical Room AppState. On launch, SanctuaryRepository.ensureInitialized() saw vault != null and returned the populated PIN-less AppState (never entering Run #24's vault == null branch). MainActivity evaluated appState.pinLockEnabled && appState.lockAppLaunch && !isUnlocked as false and opened unlocked Home.",
+      "files_changed": [
+        "native/app/src/androidTest/java/com/selfcarehero/nativeapp/CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest.kt"
+      ],
+      "fix_summary": "Updated the test fixture to persist the PIN through the canonical SanctuaryRepository.persistFullState(...) (matching SanctuaryViewModel.savePinConfiguration(), updating both Room and SettingsDataStore). Extended the real user journey to also verify wrong PIN rejection (0000 keeps Locked visible and More Options absent), Activity recreation while locked, and fresh Activity launch requiring authentication again.",
+      "regression_coverage": [
+        "CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest#moreOptionsShowsLockAppNowWhenPinEnabledAndLocksScreen",
+        "AuditRootFixRegressionTest#populatedVaultRetainsPinAndCorruptHashFailsClosed"
+      ]
+    },
+    {
+      "id": "RUN25-SEC-01",
+      "bug_register_id": "N-BUG-34",
+      "status": "FIXED_PENDING_VERIFICATION",
+      "classification": "PRODUCTION_STARTUP_LOCK_FLASH_DEFECT",
+      "symptom": "During cold launch while VaultLoadState is Loading (or Missing && isStateLoading), appState defaulted to SeedDataFactory.createInitialState() (pinLockEnabled=false), briefly exposing unlocked Home Scaffold/NavHost/'More Options' before Room emitted the persisted PIN lock state.",
+      "root_cause": "MainActivity.kt:314-332 checked appState.pinLockEnabled && appState.lockAppLaunch && !isUnlocked without gating on initial vaultLoadState hydration.",
+      "files_changed": [
+        "native/app/src/main/java/com/selfcarehero/nativeapp/MainActivity.kt",
+        "native/app/src/test/java/com/selfcarehero/nativeapp/AuditRootFixRegressionTest.kt"
+      ],
+      "fix_summary": "Extracted internal pure helpers shouldShowAppLaunchPinGate(...) and isVaultAwaitingInitialHydration(...) in MainActivity.kt (keeping Room AppState as the single source of truth). While awaiting initial vault hydration (and no stateLoadError is active), MainActivity renders a minimal themed Surface with CairnLogoMark instead of flashing protected Home chrome.",
+      "regression_coverage": [
+        "AuditRootFixRegressionTest#appLaunchPinGateAndHydrationContractsHold",
+        "AuditRootFixRegressionTest#populatedVaultRetainsPinAndCorruptHashFailsClosed"
+      ]
+    },
+    {
+      "id": "RUN24-CARRYOVER-01",
+      "bug_register_id": "N-BUG-33",
+      "status": "FIXED_PENDING_VERIFICATION",
+      "classification": "PRODUCTION_EMPTY_VAULT_PIN_WIPE_DEFECT",
+      "root_cause": "Empty Room vault seeding previously called persistFullState(seed) -> syncFromAppState(seed), wiping pre-existing valid SettingsDataStore PIN settings. Fixed in commit 1ff95dd9 and verified in Run #25 JVM suite; full Android matrix verification still pending Run #26+.",
+      "files_changed": [
+        "native/app/src/main/java/com/selfcarehero/nativeapp/data/SanctuaryRepository.kt"
+      ],
+      "regression_coverage": [
+        "AuditRootFixRegressionTest#ensureInitializedPreservesValidPinFromSettingsDataStoreWhenVaultIsEmpty"
+      ]
+    }
+  ],
+  "next_action": "Manually sync the 3 modified Kotlin files and 5 governance/ledger docs into mobinis/Self-care-and-life-changing-v3 on top of 1ff95dd9774335bfdb96e0f6c3da2afb3ba28ef8, push, and run Cairn Android Emulator QA Lab (Run #26+) and Repository Checks; require 1,042/1,042 JVM, 85/85 on API 35/34/26, Android Lint, exploration, and Final Honest Quality Gate to pass."
+}

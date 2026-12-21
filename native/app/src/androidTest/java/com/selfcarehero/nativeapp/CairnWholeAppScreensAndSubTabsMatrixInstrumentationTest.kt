@@ -12,8 +12,9 @@ import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.selfcarehero.nativeapp.data.SettingsDataStore
+import com.selfcarehero.nativeapp.data.SanctuaryRepository
 import com.selfcarehero.nativeapp.domain.PinSecurity
+import com.selfcarehero.nativeapp.domain.SeedDataFactory
 import com.selfcarehero.nativeapp.testutil.CairnUiTestDriver
 import com.selfcarehero.nativeapp.testutil.SyntheticQaHarness
 import com.selfcarehero.nativeapp.ui.GrowthHub
@@ -349,11 +350,19 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
 
     @Test
     fun moreOptionsShowsLockAppNowWhenPinEnabledAndLocksScreen() {
-        val settings = SettingsDataStore(context)
+        val repo = SanctuaryRepository(context)
         val hash = PinSecurity.hashPin("2468")
-        runBlocking { settings.setPin(rawPin = "2468", lockApp = true, precomputedHash = hash) }
+        runBlocking {
+            repo.persistFullState(
+                SeedDataFactory.createInitialState().copy(
+                    pinLockEnabled = true,
+                    pinHash = hash,
+                    lockAppLaunch = true
+                )
+            )
+        }
 
-        ActivityScenario.launch(MainActivity::class.java).use {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             composeRule.waitUntilAtLeastOneExists(hasContentDescription("Locked"), timeoutMillis = 12_000L)
             composeRule.waitUntilAtLeastOneExists(hasText("Enter your 4-digit PIN to unlock"), timeoutMillis = 6_000L)
             composeRule.waitUntilAtLeastOneExists(hasText("2"), timeoutMillis = 6_000L)
@@ -361,10 +370,23 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
                 "Protected Home chrome must be inaccessible while locked at launch",
                 composeRule.onAllNodesWithContentDescription("More Options").fetchSemanticsNodes().isEmpty()
             )
+
+            // Wrong PIN must remain locked without exposing Home
+            repeat(4) { composeRule.onNodeWithText("0").performClick() }
+            composeRule.waitUntilAtLeastOneExists(hasText("Incorrect PIN. Try again."), timeoutMillis = 5_000L)
+            assertTrue(
+                "Protected Home chrome must remain inaccessible after wrong PIN",
+                composeRule.onAllNodesWithContentDescription("More Options").fetchSemanticsNodes().isEmpty()
+            )
+            composeRule.waitUntilAtLeastOneExists(hasText("Enter your 4-digit PIN to unlock"), timeoutMillis = 4_000L)
+
+            // Correct PIN unlocks Home
             listOf("2", "4", "6", "8").forEach { d ->
                 composeRule.onNodeWithText(d).performClick()
             }
             CairnUiTestDriver.waitForHomeChrome(composeRule)
+
+            // Explicit Lock App Now re-locks Home immediately
             composeRule.onNodeWithContentDescription("More Options").performClick()
             composeRule.waitUntilAtLeastOneExists(hasText("Lock App Now"), timeoutMillis = 6_000L)
             CairnUiTestDriver.requireClickText(composeRule, "Lock App Now")
@@ -375,10 +397,31 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
                 "Protected Home chrome must be inaccessible after tapping Lock App Now",
                 composeRule.onAllNodesWithContentDescription("More Options").fetchSemanticsNodes().isEmpty()
             )
+
+            // Activity recreation while locked must preserve locked state
+            scenario.recreate()
+            composeRule.waitUntilAtLeastOneExists(hasContentDescription("Locked"), timeoutMillis = 10_000L)
+            composeRule.waitUntilAtLeastOneExists(hasText("Enter your 4-digit PIN to unlock"), timeoutMillis = 6_000L)
+            assertTrue(
+                "Protected Home chrome must remain inaccessible after recreation while locked",
+                composeRule.onAllNodesWithContentDescription("More Options").fetchSemanticsNodes().isEmpty()
+            )
+
+            // Unlock again cleanly
             listOf("2", "4", "6", "8").forEach { d ->
                 composeRule.onNodeWithText(d).performClick()
             }
             CairnUiTestDriver.waitForHomeChrome(composeRule)
+        }
+
+        // Fresh Activity launch with app-launch lock enabled must require authentication again
+        ActivityScenario.launch(MainActivity::class.java).use {
+            composeRule.waitUntilAtLeastOneExists(hasContentDescription("Locked"), timeoutMillis = 12_000L)
+            composeRule.waitUntilAtLeastOneExists(hasText("Enter your 4-digit PIN to unlock"), timeoutMillis = 6_000L)
+            assertTrue(
+                "Protected Home chrome must be inaccessible on fresh launch with app-launch lock enabled",
+                composeRule.onAllNodesWithContentDescription("More Options").fetchSemanticsNodes().isEmpty()
+            )
         }
     }
 

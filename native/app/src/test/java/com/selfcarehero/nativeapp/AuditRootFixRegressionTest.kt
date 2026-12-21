@@ -6,6 +6,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.selfcarehero.nativeapp.data.AppDatabase
 import com.selfcarehero.nativeapp.data.SanctuaryRepository
+import com.selfcarehero.nativeapp.data.VaultLoadState
 import com.selfcarehero.nativeapp.domain.AlertItem
 import com.selfcarehero.nativeapp.domain.CloudAiHubSessionState
 import com.selfcarehero.nativeapp.domain.CompanionStateBackupBridge
@@ -252,6 +253,58 @@ class AuditRootFixRegressionTest {
         assertFalse(persistedPrefs.lockUrges)
         assertTrue(persistedPrefs.lockReviews)
         assertTrue(persistedPrefs.biometricUnlockEnabled)
+    }
+
+    @Test
+    fun appLaunchPinGateAndHydrationContractsHold() {
+        // Initial vault loading and fresh-install loading must block Home rendering
+        assertTrue(isVaultAwaitingInitialHydration(VaultLoadState.Loading, isStateLoading = true, stateLoadError = null))
+        assertTrue(isVaultAwaitingInitialHydration(VaultLoadState.Loading, isStateLoading = false, stateLoadError = null))
+        assertTrue(isVaultAwaitingInitialHydration(VaultLoadState.Missing, isStateLoading = true, stateLoadError = null))
+        assertFalse(isVaultAwaitingInitialHydration(VaultLoadState.Missing, isStateLoading = false, stateLoadError = null))
+        assertFalse(isVaultAwaitingInitialHydration(VaultLoadState.Ready(CairnTestFixtures.freshState()), isStateLoading = true, stateLoadError = null))
+        assertFalse(isVaultAwaitingInitialHydration(VaultLoadState.LockedOrCorrupt(IllegalStateException("boom")), isStateLoading = false, stateLoadError = "boom"))
+        assertFalse(isVaultAwaitingInitialHydration(VaultLoadState.Loading, isStateLoading = false, stateLoadError = "boom"))
+
+        // App-launch gate truth table
+        assertTrue(shouldShowAppLaunchPinGate(pinLockEnabled = true, lockAppLaunch = true, isUnlocked = false))
+        assertFalse(shouldShowAppLaunchPinGate(pinLockEnabled = true, lockAppLaunch = true, isUnlocked = true))
+        assertFalse(shouldShowAppLaunchPinGate(pinLockEnabled = true, lockAppLaunch = false, isUnlocked = false))
+        assertFalse(shouldShowAppLaunchPinGate(pinLockEnabled = false, lockAppLaunch = true, isUnlocked = false))
+        assertFalse(shouldShowAppLaunchPinGate(pinLockEnabled = false, lockAppLaunch = false, isUnlocked = false))
+    }
+
+    @Test
+    fun populatedVaultRetainsPinAndCorruptHashFailsClosed() = runBlocking {
+        val hash = PinSecurity.hashPin("2468")
+        repo.persistFullState(
+            CairnTestFixtures.freshState().copy(
+                pinLockEnabled = true,
+                pinHash = hash,
+                lockAppLaunch = true
+            ),
+            nowMs = nowMs
+        )
+        val loaded = repo.ensureInitialized()
+        assertTrue(loaded.pinLockEnabled)
+        assertTrue(loaded.lockAppLaunch)
+        assertEquals(hash, loaded.pinHash)
+        assertTrue(shouldShowAppLaunchPinGate(loaded.pinLockEnabled, loaded.lockAppLaunch, isUnlocked = false))
+        assertTrue(PinSecurity.verifyPin("2468", loaded.pinHash))
+        assertFalse(PinSecurity.verifyPin("0000", loaded.pinHash))
+
+        // Corrupt stored hash with PIN enabled must stay locked and refuse unlock (no fail-open)
+        repo.persistFullState(
+            CairnTestFixtures.freshState().copy(
+                pinLockEnabled = true,
+                pinHash = "corrupt_not_a_hash",
+                lockAppLaunch = true
+            ),
+            nowMs = nowMs + 1_000L
+        )
+        val corruptLoaded = repo.ensureInitialized()
+        assertTrue(shouldShowAppLaunchPinGate(corruptLoaded.pinLockEnabled, corruptLoaded.lockAppLaunch, isUnlocked = false))
+        assertFalse(PinSecurity.verifyPin("2468", corruptLoaded.pinHash))
     }
 
     @Test
