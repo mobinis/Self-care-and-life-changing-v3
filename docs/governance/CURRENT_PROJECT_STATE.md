@@ -43,7 +43,7 @@ Never confuse **Phase 2.5 Target Architecture (`PROPOSED` / `APPROVED` Direction
 
 ## 3. Verified Repository State & Build Snapshot
 
-- **Workspace Counts (`VERIFIED` 2026-12-21):** `182` native main `.kt` (`176,629` LOC), `100` unit test `.kt` (`1,042 @Test`), `13` `androidTest` `.kt` (`85 @Test`), `51` Web `.ts`/`.tsx` (`30,565` LOC), `42` `docs/product` `.md` (`28` Phase 1/2 + `14` Phase 2.5), `29` `docs/quality` files (`26` `.md` incl. `4` `STAGE_0_*.md` + `4` `ANDROID_*.md` + `3` `.json`), `6` `docs/governance` `.md`.
+- **Workspace Counts (`VERIFIED` 2026-12-21):** `182` native main `.kt`, `100` unit test `.kt` (`1,045 @Test`), `13` `androidTest` `.kt` (`85 @Test`), `51` Web `.ts`/`.tsx` (`13` TS test files, `64` cases), `42` `docs/product` `.md` (`28` Phase 1/2 + `14` Phase 2.5), `docs/quality/run26-repair-ledger.json` added, `6` `docs/governance` `.md`.
 - **VCS State:** **`GIT_ABSENT`** (`.git` missing from sandbox; exact commit SHA / push status cannot be checked locally).
 - **Last Known Real Android CI Builds & Recovery Standing:**
   - `Cairn Android Emulator QA Lab` Run `#10` (`c087a38`): **`FAILED`** at `:app:compileDebugKotlin` (`N-BUG-11`, `N-BUG-12`).
@@ -54,7 +54,8 @@ Never confuse **Phase 2.5 Target Architecture (`PROPOSED` / `APPROVED` Direction
   - CI Run `#23` (`50816074584`, commit `9c3c949b`, plus `Repository Checks` `#63` `50816074393` `PASS`): APKs, `46/47` exploration, and strict Monkey `PASS`; JVM `2/1,039` failed; API 35 exploration `CHAOS:route:timeblocking` failed; API 35 `73/85`, API 34 `73/85`, API 26 `72/85`; Final Honest Quality Gate `FAILED`.
   - CI Run `#24` (`50829846657`, commit `d4d2a58a`, plus `Repository Checks` `50829846509` `PASS`): Debug APK, Instrumentation APK, Static QA/Web/JVM (`1,039/1,039`), Emulator exploration & chaos, and Repository Checks **`PASS`**; API 35/34/26 instrumentation each **`83/85 PASS`**.
   - CI Run `#25` (`50835856228`, commit `1ff95dd9`, plus `Repository Checks` `50835856162` `PASS`): Debug APK, Instrumentation APK, Static QA/Web/JVM, Emulator exploration & chaos **`PASS`** (`QA-RUN24-BYOK` **`VERIFIED`**); API 35/34/26 instrumentation each **`84/85 PASS`** (sole failure `#74`: `moreOptionsShowsLockAppNowWhenPinEnabledAndLocksScreen`); Final Honest Quality Gate **`FAILED`**.
-  - Local disk now contains Run `#25` repairs (`QA-RUN25-LOCKTEST`, `N-BUG-34`, tracked in [`docs/quality/run25-repair-ledger.json`](../quality/run25-repair-ledger.json)) — verdict **`PARTIALLY VERIFIED` / `CI_PENDING`** locally because JDK 17 / Android SDK 36 / `adb` / KVM are absent.
+  - CI Run `#26` (`50846562274`, commit `e490c6c2`, plus `Repository Checks` `50846562304` `PASS`): Static QA/Web/JVM (`1,042/1,042`, `64` lint warnings / `0` fatal, `425/425` catalogue, `36.05%` JaCoCo), Debug APK, Instrumentation APK, API 35 (`85/85`), and API 26 (`85/85`) **`PASS`**; API 34 (`84/85`, `moreOptionsShowsLockAppNowWhenPinEnabledAndLocksScreen` post-unlock wait), Exploration API 35 (`2/47`, stuck `"Pixel Launcher isn't responding"` across 45 steps), and `Final Honest Quality Gate` **`FAILED`**.
+  - Local disk now contains Run `#27` repairs (`QA-RUN26-API34-LOCK-SYNC`, `QA-CHAOS-02`, `N-BUG-35`, tracked in [`docs/quality/run26-repair-ledger.json`](../quality/run26-repair-ledger.json)) — verdict **`PARTIALLY VERIFIED` / `CI_PENDING`** locally because JDK 17 / Android SDK 36 / `adb` / KVM are absent.
 - **Open Known Defects & Hazards:**
   - `N-BUG-22` & `P-02` fixed locally (`PARTIALLY VERIFIED` — awaiting CI emulator/Gradle confirmation).
   - `11` empty `catch` blocks (`9` bare empty in `alarms/` + `BootReceiver.kt`), `111` `.first()`/`.last()` calls awaiting guard audit.

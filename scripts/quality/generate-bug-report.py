@@ -197,19 +197,32 @@ def parse_chaos_failures(path: Path | None) -> list[dict[str, Any]]:
             continue
         parts = [p.strip() for p in line.split("|", 2)]
         step = parts[0] if parts else line[:60]
+        kind = parts[1].upper() if len(parts) >= 2 else ""
         detail = parts[2] if len(parts) >= 3 else (parts[1] if len(parts) >= 2 else line)
         sig = f"CHAOS:{step}"[:120]
         if sig in seen:
             continue
         seen.add(sig)
+        if kind.startswith("INFRA") or kind in ("CMD_FAILED", "DUMP_FAILED", "LOGCAT_FAILED"):
+            sev = "HIGH"
+            cat = "INFRA"
+        elif kind == "CAIRN_ANR" or "CAIRN_ANR" in detail.upper():
+            sev = "CRITICAL"
+            cat = "ANR"
+        elif kind in ("DEAD", "CAIRN_CRASH", "CRASH_OR_SEC_EXCEPTION") or "dead" in detail.lower() or "crash" in detail.lower():
+            sev = "CRITICAL"
+            cat = "CRASH" if kind != "DEAD" else "CHAOS"
+        else:
+            sev = "HIGH"
+            cat = "CHAOS"
         bugs.append(
             make_bug(
-                severity="CRITICAL" if "dead" in detail.lower() or "crash" in detail.lower() else "HIGH",
+                severity=sev,
                 source="chaos_harness",
                 signature=sig,
                 location=f"{path.name}:{line_no}",
-                message=detail,
-                category="CHAOS",
+                message=f"[{kind or 'CHAOS'}] {detail}" if kind else detail,
+                category=cat,
             )
         )
     return bugs
@@ -294,22 +307,41 @@ def parse_logcat_crashes(path: Path | None) -> list[dict[str, Any]]:
         pid = tm.group(1) if tm else None
         msg = tm.group(4) if tm else raw
 
-        if f"ANR in {CAIRN_PKG}" in raw:
-            sig = f"ANR:{CAIRN_PKG}"
-            if sig not in seen:
-                seen.add(sig)
-                bugs.append(
-                    make_bug(
-                        severity="CRITICAL",
-                        source="logcat",
-                        signature=sig,
-                        location=f"{path.name}:{i + 1}",
-                        message=msg.strip(),
-                        category="ANR",
+        if "ANR in " in raw:
+            anr_m = re.search(r"ANR in\s+([^\s(,:]+)", msg)
+            anr_proc = anr_m.group(1) if anr_m else ""
+            if anr_proc == CAIRN_PKG or CAIRN_PKG in raw:
+                sig = f"ANR:{CAIRN_PKG}"
+                if sig not in seen:
+                    seen.add(sig)
+                    bugs.append(
+                        make_bug(
+                            severity="CRITICAL",
+                            source="logcat",
+                            signature=sig,
+                            location=f"{path.name}:{i + 1}",
+                            message=msg.strip(),
+                            category="ANR",
+                        )
                     )
-                )
-            i += 1
-            continue
+                i += 1
+                continue
+            if anr_proc in ("com.google.android.apps.nexuslauncher", "com.android.systemui"):
+                sig = f"INFRA_ANR:{anr_proc}"
+                if sig not in seen:
+                    seen.add(sig)
+                    bugs.append(
+                        make_bug(
+                            severity="HIGH",
+                            source="logcat",
+                            signature=sig,
+                            location=f"{path.name}:{i + 1}",
+                            message=f"Platform/Launcher process ANR ({anr_proc}): {msg.strip()}",
+                            category="INFRA",
+                        )
+                    )
+                i += 1
+                continue
 
         if "FATAL EXCEPTION" in raw:
             start_line = i + 1
@@ -575,9 +607,14 @@ def _run_self_test() -> int:
             encoding="utf-8",
         )
 
-        # Chaos failures fixture
+        # Chaos failures fixture (real Cairn crash vs launcher ANR infra incident vs Cairn ANR)
         chaos_log = tmp_path / "chaos-failures.txt"
-        chaos_log.write_text("route:settings|DEAD|Process dead after launching settings\n", encoding="utf-8")
+        chaos_log.write_text(
+            "route:settings|DEAD|Process dead after launching settings\n"
+            "infra:LAUNCHER_ANR|INFRA_LAUNCHER_ANR|classification=LAUNCHER_ANR owner_process=com.google.android.apps.nexuslauncher dialog='Pixel Launcher isn\\'t responding'\n"
+            "cold_launch|CAIRN_ANR|{\"classification\":\"CAIRN_ANR\",\"owner_process\":\"io.github.mobinis.cairn\"}\n",
+            encoding="utf-8",
+        )
 
         # Monkey crash fixture
         monkey_log = tmp_path / "monkey.txt"
@@ -614,7 +651,12 @@ def _run_self_test() -> int:
         assert report["junit_cases_found"] == 3
         assert len(report["slow_tests"]) == 1
         categories = {b["category"] for b in report["bugs"]}
-        assert {"COMPILE", "INFRA", "LINT", "TEST_FAILURE", "CRASH", "CHAOS"}.issubset(categories), categories
+        assert {"COMPILE", "INFRA", "LINT", "TEST_FAILURE", "CRASH", "CHAOS", "ANR"}.issubset(categories), categories
+        by_sig = {b["signature"]: b for b in report["bugs"]}
+        assert by_sig["CHAOS:infra:LAUNCHER_ANR"]["category"] == "INFRA"
+        assert by_sig["CHAOS:infra:LAUNCHER_ANR"]["severity"] == "HIGH"
+        assert by_sig["CHAOS:cold_launch"]["category"] == "ANR"
+        assert by_sig["CHAOS:cold_launch"]["severity"] == "CRITICAL"
         # Verify GMS noise, non-fatal Binder finalizer noise, & Lint warning ignored
         all_msgs = " ".join(b["message"] + " " + b["signature"] for b in report["bugs"])
         assert "gms flake" not in all_msgs

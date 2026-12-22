@@ -735,25 +735,34 @@ object PluginAppearanceAndMediaEngine {
         return AudioPackValidationResult(valid = issues.isEmpty(), issues = issues)
     }
 
+    fun builtinAppearanceCatalog(): DiscoveredAppearanceCatalog = DiscoveredAppearanceCatalog(
+        themePacks = BUILTIN_THEME_PACKS.map {
+            DiscoveredThemePackEntry(it, "host.builtin", "Cairn Built-In", passedWcagAa = true)
+        },
+        fontPacks = BUILTIN_FONT_PACKS.map {
+            DiscoveredFontPackEntry(it, "host.builtin", "Cairn Built-In")
+        },
+        motionPacks = BUILTIN_MOTION_PACKS.map {
+            DiscoveredMotionPackEntry(it, "host.builtin", "Cairn Built-In")
+        },
+        audioPacks = listOf(
+            DiscoveredAudioPackEntry(BUILTIN_AUDIO_PACK, "host.builtin", "Cairn Built-In")
+        ),
+        watchDials = BUILTIN_WATCH_DIAL_CATALOG.map {
+            DiscoveredWatchDialEntry(it, "host.builtin", "Cairn Built-In")
+        }
+    )
+
     fun discoverInstalledAppearanceCatalog(
         store: IsolatedPluginStore,
         hostProfile: HostCompatibilityProfile = HostCompatibilityProfile()
     ): DiscoveredAppearanceCatalog {
-        val themePacks = BUILTIN_THEME_PACKS.map {
-            DiscoveredThemePackEntry(it, "host.builtin", "Cairn Built-In", passedWcagAa = true)
-        }.toMutableList()
-        val fontPacks = BUILTIN_FONT_PACKS.map {
-            DiscoveredFontPackEntry(it, "host.builtin", "Cairn Built-In")
-        }.toMutableList()
-        val motionPacks = BUILTIN_MOTION_PACKS.map {
-            DiscoveredMotionPackEntry(it, "host.builtin", "Cairn Built-In")
-        }.toMutableList()
-        val audioPacks = mutableListOf(
-            DiscoveredAudioPackEntry(BUILTIN_AUDIO_PACK, "host.builtin", "Cairn Built-In")
-        )
-        val watchDials = BUILTIN_WATCH_DIAL_CATALOG.map {
-            DiscoveredWatchDialEntry(it, "host.builtin", "Cairn Built-In")
-        }.toMutableList()
+        val base = builtinAppearanceCatalog()
+        val themePacks = base.themePacks.toMutableList()
+        val fontPacks = base.fontPacks.toMutableList()
+        val motionPacks = base.motionPacks.toMutableList()
+        val audioPacks = base.audioPacks.toMutableList()
+        val watchDials = base.watchDials.toMutableList()
 
         val registry = store.loadRegistrySafe()
         for (rec in registry.plugins) {

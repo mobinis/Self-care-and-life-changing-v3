@@ -59,9 +59,13 @@ done
 
 capture_to_file "logcat" "$OUT_DIR/logcat.txt" adb logcat -d -v threadtime
 capture_to_file "dumpsys_activities" "$OUT_DIR/activities.txt" adb shell dumpsys activity activities
+capture_to_file "dumpsys_activity_top" "$OUT_DIR/activity-top.txt" adb shell dumpsys activity top
+capture_to_file "dumpsys_windows" "$OUT_DIR/windows.txt" adb shell dumpsys window windows
+capture_to_file "process_list" "$OUT_DIR/processes.txt" adb shell ps -A
 capture_to_file "dumpsys_alarms" "$OUT_DIR/alarms.txt" adb shell dumpsys alarm
 capture_to_file "dumpsys_notifications" "$OUT_DIR/notifications.txt" adb shell dumpsys notification
 capture_to_file "dumpsys_meminfo" "$OUT_DIR/meminfo.txt" adb shell dumpsys meminfo "$PKG"
+capture_to_file "dumpsys_gfxinfo" "$OUT_DIR/gfxinfo.txt" adb shell dumpsys gfxinfo "$PKG"
 
 PID_OUT="$(adb shell pidof -s "$PKG" 2>/dev/null | tr -d '\r' || true)"
 echo "cairn_pid=${PID_OUT:-none}" >> "$OUT_DIR/run-meta.txt"
@@ -86,9 +90,9 @@ else
   log_diag_error "uiautomator_dump_final" "$?"
 fi
 
-# Extract quick Cairn-relevant crash / ANR triage lines (exit 1 from grep simply means 0 matches)
+# Extract quick Cairn-relevant crash / ANR / launcher / StrictMode triage lines
 if [ -s "$OUT_DIR/logcat.txt" ]; then
-  grep -nE "FATAL EXCEPTION|ANR in io\.github\.mobinis\.cairn|Process: io\.github\.mobinis\.cairn|com\.selfcarehero\.nativeapp|OutOfMemoryError|SecurityException" \
+  grep -nE "FATAL EXCEPTION|ANR in |Process: io\.github\.mobinis\.cairn|com\.selfcarehero\.nativeapp|com\.google\.android\.apps\.nexuslauncher|Pixel Launcher|StrictMode|OutOfMemoryError|SecurityException" \
     "$OUT_DIR/logcat.txt" > "$OUT_DIR/crash-triage.txt" 2>/dev/null
   GREP_RC=$?
   if [ "$GREP_RC" -gt 1 ]; then

@@ -1,0 +1,130 @@
+{
+  "schema_version": 1,
+  "run_number": 26,
+  "repository": "mobinis/Self-care-and-life-changing-v3",
+  "starting_commit": "e490c6c283b2d58190e9f9d6cf4fff6b92528676",
+  "android_qa_run_id": 50846562274,
+  "repository_checks_run_id": 50846562304,
+  "run26_ci_results": {
+    "static_qa_web_jvm": {
+      "job_id": 156932287377,
+      "conclusion": "success",
+      "jvm_passed": 1042,
+      "jvm_failed": 0,
+      "jvm_errors": 0,
+      "lint_warnings": 64,
+      "lint_errors": 0,
+      "catalogue_checks": "425/425",
+      "jacoco_line_coverage_pct": 36.05
+    },
+    "build_app_debug_apk": { "job_id": 156932287979, "conclusion": "success" },
+    "build_instrumentation_test_apk": { "job_id": 156932288053, "conclusion": "success" },
+    "emulator_exploration_chaos_api_35": {
+      "job_id": 156934823877,
+      "conclusion": "failure",
+      "artifact": "cairn-emulator-exploration-api35-50846562274",
+      "steps_executed": 47,
+      "passed": 2,
+      "failed": 45,
+      "junit_cases_parsed": 0,
+      "root_incident": "Persistent 'Pixel Launcher isn't responding' (com.google.android.apps.nexuslauncher / window package android) dialog remained onscreen across 45 steps"
+    },
+    "emulator_instrumentation_api_35": { "job_id": 156935165196, "conclusion": "success", "passed": 85, "failed": 0, "total": 85 },
+    "android_matrix_api_34": { "job_id": 156935165329, "conclusion": "failure", "passed": 84, "failed": 1, "total": 85 },
+    "android_matrix_api_26": { "job_id": 156935165364, "conclusion": "success", "passed": 85, "failed": 0, "total": 85 },
+    "final_honest_quality_gate": { "job_id": 156941567683, "conclusion": "failure" },
+    "repository_checks_jobs": [
+      { "job_id": 156932287068, "conclusion": "success" },
+      { "job_id": 156932287580, "conclusion": "success" }
+    ]
+  },
+  "evidence_sources": [
+    "Run #26 GitHub Actions baseline (50846562274 & 50846562304) at commit e490c6c283b2d58190e9f9d6cf4fff6b92528676",
+    "Static/JVM verified counts (1,042/1,042 JVM pass, 0 fatal lint, 425/425 catalogue, 36.05% JaCoCo) & instrumentation counts (API 35: 85/85, API 26: 85/85, API 34: 84/85)",
+    "API 35 exploration report/artifacts summary ('Pixel Launcher isn't responding' / com.google.android.apps.nexuslauncher across 45 steps) & StrictMode startup logs",
+    "Direct repository source inspection across MainActivity.kt, SanctuaryViewModel.kt, PluginSchemaAndProfile.kt, PluginWorkspaceV2Engine.kt, PluginAppearanceAndMediaEngine.kt, CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest.kt, and scripts/quality/*"
+  ],
+  "local_environment_blockers": [
+    "java, javac, kotlinc, gradle, adb, emulator, JAVA_HOME, ANDROID_HOME, /dev/kvm, and .git are absent in this container",
+    "JDK 17 Kotlin compilation, :app:testDebugUnitTest, :app:lintDebug, :app:assembleDebug, and API 26/34/35 emulator instrumentation cannot execute locally"
+  ],
+  "local_verification_status": "STATIC_AND_SCRIPTS_VERIFIED_ANDROID_BLOCKED",
+  "overall_verdict": "PARTIALLY VERIFIED",
+  "phase_3_authorization": "NOT AUTHORIZED",
+  "findings": [
+    {
+      "id": "RUN26-FINDING-A",
+      "bug_register_id": "QA-RUN26-API34-LOCK-SYNC",
+      "status": "FIXED_PENDING_VERIFICATION",
+      "classification": "INSTRUMENTATION_POST_RECREATE_INPUT_AND_HOME_SYNC",
+      "test": "CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest#moreOptionsShowsLockAppNowWhenPinEnabledAndLocksScreen",
+      "symptom": "Passed 85/85 on API 35 and API 26, but failed on API 34 at CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest.kt:414 inside CairnUiTestDriver.waitForHomeChrome(): ComposeTimeoutException: Condition (at least one node matches (ContentDescription = 'More Options')) still not satisfied after 12000 ms after correct PIN entry ('2468') following wrong PIN ('0000') and activity checks.",
+      "root_cause": "PIN verification itself (PinSecurity.verifyPin PBKDF2WithHmacSHA256) and MainActivity.shouldShowAppLaunchPinGate are identical across APIs and passed on API 35 & API 26. After scenario.recreate() / compose updates, enterPinDigits blindly clicked node text digits once without checking keypad button readiness/enabled state or awaiting Compose idleness between digits, leaving insufficient wait margin (12000ms) for PBKDF2 verification + Home Scaffold recomposition under API 34 emulator load; markUnlocked() also redundantly launched resetPinAttempts() when prefs attempts were already clear.",
+      "security_boundary_preserved": true,
+      "files_changed": [
+        "native/app/src/androidTest/java/com/selfcarehero/nativeapp/CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest.kt",
+        "native/app/src/main/java/com/selfcarehero/nativeapp/ui/SanctuaryViewModel.kt",
+        "native/app/src/test/java/com/selfcarehero/nativeapp/AuditRootFixRegressionTest.kt"
+      ],
+      "fix_summary": "Added waitForLockedPinScreen() and enterPinDigitsSafely() (verifying hasText(d) and isEnabled() + composeRule.waitForIdle() per digit without Thread.sleep) and expanded Home transition wait budget to 20000ms while retaining all wrong-PIN rejection ('0000'), correct-PIN unlock ('2468'), 'Lock App Now', scenario.recreate() locked persistence, and fresh-launch lock assertions. Guarded SanctuaryViewModel.markUnlocked() so resetPinAttempts() only launches if failed attempts or lockout timestamps are non-zero.",
+      "regression_coverage": [
+        "CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest#moreOptionsShowsLockAppNowWhenPinEnabledAndLocksScreen",
+        "AuditRootFixRegressionTest#markUnlockedSetsUnlockedAndClearsOutstandingLockoutCounters"
+      ]
+    },
+    {
+      "id": "RUN26-FINDING-B",
+      "bug_register_id": "QA-CHAOS-02",
+      "status": "FIXED_PENDING_VERIFICATION",
+      "classification": "PLATFORM_LAUNCHER_ANR_AND_HARNESS_ATTRIBUTION_GAP",
+      "symptom": "Emulator exploration API 35 (156934823877) recorded 45 FAIL / 2 PASS steps with 0 JUnit cases parsed and 45 CRITICAL findings from the same persistent 'Pixel Launcher isn't responding' (com.google.android.apps.nexuslauncher / packages: ['android']) dialog.",
+      "root_cause": "Pixel Launcher (com.google.android.apps.nexuslauncher) became unresponsive independently in the API 35 emulator while Android's system ANR modal ('Pixel Launcher isn't responding') blocked screen dumps. verify_uiautomator_screen.py collapsed all ANR/crash modals into CAIRN_CRASH/ANR_OR_CRASH_DIALOG without parsing owner process vs platform/launcher package, and run-aggressive-emulator-chaos.sh never dismissed/recovered the OS modal or separated infrastructure ANRs from real Cairn ANRs, logging the identical dialog across 45 subsequent steps.",
+      "files_changed": [
+        "scripts/quality/verify_uiautomator_screen.py",
+        "scripts/quality/collect-android-diagnostics.sh",
+        "scripts/quality/wait-for-android-emulator.sh",
+        "scripts/quality/run-aggressive-emulator-chaos.sh",
+        "scripts/quality/generate-bug-report.py"
+      ],
+      "fix_summary": "Upgraded verify_uiautomator_screen.py to emit structured classification, owner_process, dialog_text, is_cairn_defect, is_infra_defect, should_recover_infra, and --find-button bounds parsing across 8+ synthetic fixtures (Cairn ANR, Launcher ANR, ambiguous system dialog, permission dialog, legitimate Cairn screen, empty hierarchy, blank screen, wrong package). Upgraded run-aggressive-emulator-chaos.sh to capture diagnostics once per non-Cairn OS/Launcher modal, deduplicate INFRA_* failures, attempt controlled button/KEYCODE_BACK/launcher reset recovery + relaunch + health verification, and abort cleanly as an infra-blocked lane if unrecoverable while keeping Cairn ANRs CRITICAL. Updated generate-bug-report.py to parse INFRA_* separately from CRITICAL Cairn ANR/crash findings and hardened wait-for-android-emulator.sh and collect-android-diagnostics.sh.",
+      "regression_coverage": [
+        "python3 scripts/quality/verify_uiautomator_screen.py --self-test (8 synthetic modal/screen fixtures + route/hub/XML guards)",
+        "python3 scripts/quality/generate-bug-report.py --self-test (Bug Radar v3 + INFRA_LAUNCHER_ANR vs CAIRN_ANR distinction)"
+      ]
+    },
+    {
+      "id": "RUN26-FINDING-C",
+      "bug_register_id": "N-BUG-35",
+      "status": "FIXED_PENDING_VERIFICATION",
+      "classification": "STARTUP_MAIN_THREAD_STRICTMODE_DISK_IO",
+      "symptom": "API 35 exploration logs emitted repeated StrictMode thread disk read/write warnings during startup.",
+      "root_cause": "SanctuaryViewModel performed synchronous SharedPreferences lookups (cairn_companion_hub_v1 for journal_hub_json, video_progress_json, cloud_ai_hub_json) in main-thread property initializers alongside async hydrateAndMigrateEncryptedCompanionStores(Dispatchers.IO), and eagerly called IsolatedPluginStore.mkdirs(), PluginWorkspaceV2Store.mkdirs(), and PluginAppearanceAndMediaEngine.discoverInstalledAppearanceCatalog(...) in main-thread ViewModel construction.",
+      "files_changed": [
+        "native/app/src/main/java/com/selfcarehero/nativeapp/plugins/PluginSchemaAndProfile.kt",
+        "native/app/src/main/java/com/selfcarehero/nativeapp/plugins/PluginWorkspaceV2Engine.kt",
+        "native/app/src/main/java/com/selfcarehero/nativeapp/plugins/PluginAppearanceAndMediaEngine.kt",
+        "native/app/src/main/java/com/selfcarehero/nativeapp/ui/SanctuaryViewModel.kt",
+        "native/app/src/test/java/com/selfcarehero/nativeapp/AuditRootFixRegressionTest.kt"
+      ],
+      "fix_summary": "Deferred IsolatedPluginStore and PluginWorkspaceV2Store directory creation via thread-safe ensureDirectoriesInitialized() triggered on disk operations; added pure PluginAppearanceAndMediaEngine.builtinAppearanceCatalog() for zero-I/O startup state while refreshPluginsInternal() continues loading installed packs on pluginIoDispatcher; made SanctuaryViewModel.companionPrefs lazy and removed synchronous startup SharedPreferences reads from companion store initializers (hydrated asynchronously on Dispatchers.IO by hydrateAndMigrateEncryptedCompanionStores).",
+      "regression_coverage": [
+        "AuditRootFixRegressionTest#isolatedPluginAndWorkspaceStoresDeferDirectoryCreationUntilAccessed",
+        "AuditRootFixRegressionTest#viewModelHydratesLegacyCompanionPrefsAsynchronouslyAndMigratesPlaintextPrefs"
+      ]
+    }
+  ],
+  "local_checks_run": [
+    "python3 .github/scripts/verify_agent_skills.py -> PASS (16 skill files, 4 license files, 3 workflow docs)",
+    "python3 native/scripts/check_kotlin_syntax.py native/app/src -> PASS",
+    "python3 native/scripts/check_static_quality.py -> PASS",
+    "python3 scripts/quality/validate-test-inventory.py -> PASS (100 unit files / 1045 @Test, 13 androidTest / 85 @Test / 85 discovered, 13 TS files / 64 cases)",
+    "bash -n scripts/quality/*.sh -> PASS",
+    "python3 scripts/quality/verify_uiautomator_screen.py --self-test -> PASS",
+    "python3 scripts/quality/generate-bug-report.py --self-test -> PASS",
+    "python3 scripts/quality/run-android-instrumentation-fast.py --self-test -> PASS",
+    "node --check scripts/quality/sync-bugs-to-github-issues.js -> PASS",
+    "bash scripts/quality/run-qa.sh --tier 1 -> PASS (7/7)",
+    "npm run build -> PASS"
+  ],
+  "next_action": "Push Run #27 fixes on top of e490c6c283b2d58190e9f9d6cf4fff6b92528676 and run Cairn Android Emulator QA Lab (API 35, 34, 26 + exploration + static/JVM) and Repository Checks; verify 1,045/1,045 JVM tests, 85/85 on API 35/34/26, clean StrictMode startup, healthy/recovered API 35 exploration, and green Final Honest Quality Gate."
+}

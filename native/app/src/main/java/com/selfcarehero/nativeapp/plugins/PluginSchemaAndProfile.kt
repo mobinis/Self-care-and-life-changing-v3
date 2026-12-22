@@ -1937,17 +1937,35 @@ typealias PluginStorage = IsolatedPluginStore
  * Never touches Room (`AppDatabase`), host JSON vault (`STORAGE_VERSION=25`), AlarmManager, or DirectBoot.
  */
 class IsolatedPluginStore(private val hostFilesDir: File) {
-    private val rootDir: File = File(hostFilesDir, "cairn_plugins_v1").apply { mkdirs() }
-    private val packagesDir: File = File(rootDir, "packages").apply { mkdirs() }
-    private val stateDir: File = File(rootDir, "state").apply { mkdirs() }
-    private val snapshotsDir: File = File(rootDir, "snapshots").apply { mkdirs() }
-    private val retainedDir: File = File(rootDir, "retained").apply { mkdirs() }
-    private val draftsDir: File = File(rootDir, "drafts").apply { mkdirs() }
+    private val rootDir: File = File(hostFilesDir, "cairn_plugins_v1")
+    private val packagesDir: File = File(rootDir, "packages")
+    private val stateDir: File = File(rootDir, "state")
+    private val snapshotsDir: File = File(rootDir, "snapshots")
+    private val retainedDir: File = File(rootDir, "retained")
+    private val draftsDir: File = File(rootDir, "drafts")
     private val registryFile: File = File(rootDir, "registry.json")
     private val appearanceSelectionFile: File = File(rootDir, "appearance_selection.json")
     private val storeLock = Any()
 
+    @Volatile
+    private var dirsInitialized = false
+
+    internal fun ensureDirectoriesInitialized() {
+        if (dirsInitialized) return
+        synchronized(storeLock) {
+            if (dirsInitialized) return
+            rootDir.mkdirs()
+            packagesDir.mkdirs()
+            stateDir.mkdirs()
+            snapshotsDir.mkdirs()
+            retainedDir.mkdirs()
+            draftsDir.mkdirs()
+            dirsInitialized = true
+        }
+    }
+
     fun loadAppearanceSelection(): HostAppearanceSelection = synchronized(storeLock) {
+        ensureDirectoriesInitialized()
         if (!appearanceSelectionFile.exists()) return@synchronized HostAppearanceSelection()
         runCatching {
             PluginPlatformJson.tolerantJson.decodeFromString<HostAppearanceSelection>(
@@ -1978,6 +1996,7 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
     }
 
     fun saveAppearanceSelection(selection: HostAppearanceSelection) = synchronized(storeLock) {
+        ensureDirectoriesInitialized()
         writeTextAtomically(
             appearanceSelectionFile,
             PluginPlatformJson.json.encodeToString(HostAppearanceSelection.serializer(), selection)
@@ -2007,6 +2026,7 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
     }
 
     fun loadRegistrySafe(): PluginRegistryEnvelope = synchronized(storeLock) {
+        ensureDirectoriesInitialized()
         if (!registryFile.exists()) return@synchronized PluginRegistryEnvelope()
         runCatching {
             PluginPlatformJson.tolerantJson.decodeFromString<PluginRegistryEnvelope>(registryFile.readText(Charsets.UTF_8))
@@ -2014,6 +2034,7 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
     }
 
     private fun saveRegistry(envelope: PluginRegistryEnvelope) = synchronized(storeLock) {
+        ensureDirectoriesInitialized()
         writeTextAtomically(registryFile, PluginPlatformJson.json.encodeToString(envelope))
     }
 
@@ -2022,6 +2043,7 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
         hostProfile: HostCompatibilityProfile = HostCompatibilityProfile(),
         nowEpochMs: Long = System.currentTimeMillis()
     ): Pair<InstalledPluginRecord?, PluginValidationReport> = synchronized(storeLock) {
+        ensureDirectoriesInitialized()
         val report = PluginPackageValidator.validateEntries(entries, hostProfile)
         if (!report.valid || report.manifest == null || report.document == null) {
             return@synchronized null to report
@@ -2080,6 +2102,7 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
     }
 
     internal fun saveRollbackSnapshot(snapshot: PluginRollbackSnapshot) = synchronized(storeLock) {
+        ensureDirectoriesInitialized()
         val safeId = PluginCryptoAndPath.safeStorageSegment(snapshot.pluginId)
         val file = File(snapshotsDir, "${safeId}__rollback.json")
         file.parentFile?.mkdirs()
@@ -2093,6 +2116,7 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
     }
 
     fun loadRollbackSnapshot(pluginId: String): PluginRollbackSnapshot? = synchronized(storeLock) {
+        ensureDirectoriesInitialized()
         if (!PluginCryptoAndPath.isValidPluginId(pluginId)) return@synchronized null
         val safeId = PluginCryptoAndPath.safeStorageSegment(pluginId)
         val file = File(snapshotsDir, "${safeId}__rollback.json")
@@ -2108,6 +2132,7 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
         state: PluginInstanceState,
         nowEpochMs: Long = System.currentTimeMillis()
     ) = synchronized(storeLock) {
+        ensureDirectoriesInitialized()
         val safeId = PluginCryptoAndPath.safeStorageSegment(pluginId)
         val safeInst = PluginCryptoAndPath.safeStorageSegment(installationId)
         val file = File(retainedDir, "${safeId}__${safeInst}__v${state.dataSchemaVersion}.json")
@@ -2122,6 +2147,7 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
     }
 
     fun listRetainedNewerData(pluginId: String? = null): List<PluginInstanceState> = synchronized(storeLock) {
+        ensureDirectoriesInitialized()
         retainedDir.listFiles()
             ?.filter { it.isFile && it.extension == "json" }
             ?.mapNotNull { file ->
@@ -2403,6 +2429,7 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
     }
 
     fun loadInstanceState(pluginId: String, installationId: String): PluginInstanceState = synchronized(storeLock) {
+        ensureDirectoriesInitialized()
         val file = instanceStateFile(pluginId, installationId)
         if (!file.exists()) {
             return@synchronized PluginInstanceState(pluginId = pluginId, installationId = installationId)
@@ -2419,6 +2446,7 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
         hostProfile: HostCompatibilityProfile = HostCompatibilityProfile(),
         tierOverride: Int? = null
     ): Result<Unit> = synchronized(storeLock) {
+        ensureDirectoriesInitialized()
         val effectiveTier = tierOverride
             ?: loadRegistrySafe().plugins.firstOrNull { it.pluginId == state.pluginId }?.tier
             ?: 1
@@ -2534,6 +2562,7 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
     }
 
     fun saveEditorDraft(draft: EditorDraftDocument, nowEpochMs: Long = System.currentTimeMillis()) = synchronized(storeLock) {
+        ensureDirectoriesInitialized()
         val safeId = draft.draftId.replace(Regex("[^a-zA-Z0-9._-]"), "_")
         val file = File(draftsDir, "$safeId.json")
         file.parentFile?.mkdirs()
@@ -2548,6 +2577,7 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
     }
 
     fun listEditorDrafts(): List<EditorDraftDocument> = synchronized(storeLock) {
+        ensureDirectoriesInitialized()
         draftsDir.listFiles()
             ?.filter { it.isFile && it.extension == "json" && it.name != "__active_recovery_draft.json" }
             ?.mapNotNull { file ->
@@ -2563,6 +2593,7 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
         session: PluginEditorSession,
         nowEpochMs: Long = System.currentTimeMillis()
     ) = synchronized(storeLock) {
+        ensureDirectoriesInitialized()
         val file = File(draftsDir, "__active_recovery_draft.json")
         file.parentFile?.mkdirs()
         val snap = EditorRecoverySnapshot(
@@ -2585,6 +2616,7 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
     }
 
     fun loadRecoveryEditorSession(): EditorRecoverySnapshot? = synchronized(storeLock) {
+        ensureDirectoriesInitialized()
         val file = File(draftsDir, "__active_recovery_draft.json")
         if (!file.exists()) return@synchronized null
         runCatching {
@@ -2593,6 +2625,7 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
     }
 
     fun clearRecoveryEditorSession() = synchronized(storeLock) {
+        ensureDirectoriesInitialized()
         val file = File(draftsDir, "__active_recovery_draft.json")
         if (file.exists()) {
             file.delete()
@@ -2604,6 +2637,7 @@ class IsolatedPluginStore(private val hostFilesDir: File) {
     }
 
     private fun draftHistoryFile(draftId: String): File {
+        ensureDirectoriesInitialized()
         val safeId = draftId.replace(Regex("[^a-zA-Z0-9._-]"), "_")
         val historyDir = File(draftsDir, "history")
         historyDir.mkdirs()

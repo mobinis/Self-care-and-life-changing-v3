@@ -243,6 +243,67 @@ check_logcat_delta() {
   return 0
 }
 
+INFRA_INCIDENT_COUNT=0
+INFRA_ABORTED=0
+SEEN_INFRA_KEYS=""
+
+capture_infra_diagnostics() {
+  local incident_id="$1"
+  local dump_path="$2"
+  local shot_rel="$3"
+  local inc_dir="$OUT_DIR/infra-incidents/incident-${incident_id}"
+  mkdir -p "$inc_dir"
+  [ -f "$dump_path" ] && cp "$dump_path" "$inc_dir/ui-dump.xml" 2>/dev/null || true
+  if [ -n "$shot_rel" ] && [ -f "$OUT_DIR/$shot_rel" ]; then
+    cp "$OUT_DIR/$shot_rel" "$inc_dir/screen.png" 2>/dev/null || true
+  fi
+  adb shell dumpsys window windows > "$inc_dir/windows.txt" 2>&1 || true
+  adb shell dumpsys activity top > "$inc_dir/activity-top.txt" 2>&1 || true
+  adb shell ps -A > "$inc_dir/processes.txt" 2>&1 || true
+  adb shell dumpsys meminfo > "$inc_dir/meminfo.txt" 2>&1 || true
+  adb logcat -d -t 400 -v threadtime > "$inc_dir/logcat-tail.txt" 2>&1 || true
+  printf '%s' "infra-incidents/incident-${incident_id}"
+}
+
+attempt_infra_modal_recovery() {
+  local owner_proc="$1"
+  local dump_path="$2"
+  local route_arg="$3"
+  local hub_arg="$4"
+
+  local coords=""
+  coords="$(python3 "$UI_VERIFIER" --xml "$dump_path" \
+    --find-button "Close app" \
+    --find-button "Wait" \
+    --find-button "OK" \
+    --find-button "Don't allow" 2>/dev/null || true)"
+  if [ -n "$coords" ]; then
+    local tap_x="${coords%% *}"
+    local tap_y="${coords##* }"
+    adb shell input tap "$tap_x" "$tap_y" >/dev/null 2>&1 || true
+    sleep 0.8
+  else
+    adb shell input keyevent 4 >/dev/null 2>&1 || true
+    sleep 0.6
+  fi
+
+  case "$owner_proc" in
+    com.google.android.apps.nexuslauncher|com.android.launcher*|org.lineageos.trebuchet)
+      adb shell am force-stop "$owner_proc" >/dev/null 2>&1 || true
+      sleep 1.0
+      ;;
+  esac
+
+  if [ -n "$hub_arg" ]; then
+    adb shell am start -W -n "$ACTIVITY" --es extra_open_route "growth" --es extra_open_hub "$hub_arg" >/dev/null 2>&1 || true
+  elif [ -n "$route_arg" ]; then
+    adb shell am start -W -n "$ACTIVITY" --es extra_open_route "$route_arg" >/dev/null 2>&1 || true
+  else
+    adb shell am start -W -n "$ACTIVITY" >/dev/null 2>&1 || true
+  fi
+  sleep 0.8
+}
+
 verify_screen_state() {
   local step="$1"
   local t0="$2"
@@ -250,6 +311,10 @@ verify_screen_state() {
   local hub_arg="$4"
   local take_shot="$5"
   local repro_cmd="$6"
+
+  if [ "$INFRA_ABORTED" -ne 0 ]; then
+    return 1
+  fi
 
   sleep 0.35
   local pid=""
@@ -335,14 +400,87 @@ except Exception:
   local t1 dur
   t1="$(now_ms)"
   dur="$(( t1 - t0 ))"
-  STEP_COUNT=$(( STEP_COUNT + 1 ))
 
   if [ "$verify_rc" -ne 0 ]; then
-    shot_rel="$(capture_failure_screenshot "$step" || true)"
-    record_failure "$step" "UI_CHECK_FAILED" "$verify_json" "$dur" "$pid" "$repro_cmd" "$shot_rel" "$dump_rel"
-    return 1
+    local parsed_meta verify_class is_cairn_defect is_infra_defect should_recover owner_proc dialog_txt
+    parsed_meta="$(python3 -c 'import json,sys
+try:
+    d = json.loads(sys.argv[1])
+except Exception:
+    d = {}
+print("\t".join([
+    str(d.get("classification", "UI_CHECK_FAILED")),
+    "1" if d.get("is_cairn_defect") else "0",
+    "1" if d.get("is_infra_defect") else "0",
+    "1" if d.get("should_recover_infra") else "0",
+    str(d.get("owner_process", "unknown")).replace("\t", " "),
+    str(d.get("dialog_text") or "").replace("\t", " ")[:180],
+]))' "$verify_json")"
+    IFS=$'\t' read -r verify_class is_cairn_defect is_infra_defect should_recover owner_proc dialog_txt <<< "$parsed_meta"
+
+    # Real Cairn ANR/crash or genuine app UI failure remains a hard failure.
+    if [ "$is_cairn_defect" = "1" ] || [ "$should_recover" != "1" ]; then
+      STEP_COUNT=$(( STEP_COUNT + 1 ))
+      shot_rel="$(capture_failure_screenshot "$step" || true)"
+      record_failure "$step" "$verify_class" "$verify_json" "$dur" "$pid" "$repro_cmd" "$shot_rel" "$dump_rel"
+      return 1
+    fi
+
+    # Non-Cairn OS / Launcher modal dialog blocking screen:
+    # 1. Capture original evidence & system diagnostics ONCE.
+    # 2. Attempt controlled recovery & verify Cairn renders cleanly before resuming.
+    # 3. Abort remaining sweep cleanly if recovery fails so we do not file 45 duplicates.
+    shot_rel="$(capture_failure_screenshot "infra-${step}" || true)"
+    INFRA_INCIDENT_COUNT=$(( INFRA_INCIDENT_COUNT + 1 ))
+    local inc_rel cairn_alive recovery_ok=0 rec_attempt
+    inc_rel="$(capture_infra_diagnostics "$INFRA_INCIDENT_COUNT" "$dump_path" "$shot_rel")"
+    cairn_alive="$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r' | awk '{print $1}')"
+
+    for rec_attempt in 1 2; do
+      attempt_infra_modal_recovery "$owner_proc" "$dump_path" "$route_arg" "$hub_arg"
+      if adb shell uiautomator dump "$REMOTE_DUMP" >/dev/null 2>&1 && adb pull "$REMOTE_DUMP" "$dump_path" >/dev/null 2>&1 && [ -s "$dump_path" ]; then
+        local rec_args=("$UI_VERIFIER" --xml "$dump_path" --require-package "$PKG" --min-text-nodes 1)
+        if [ -n "$hub_arg" ]; then
+          rec_args+=(--hub "$hub_arg")
+        elif [ -n "$route_arg" ]; then
+          rec_args+=(--route "$route_arg")
+        fi
+        if verify_json="$(python3 "${rec_args[@]}" 2>&1)"; then
+          recovery_ok=1
+          break
+        fi
+      fi
+    done
+
+    local dedupe_key="${verify_class}:${owner_proc}"
+    local inc_detail="classification=${verify_class} owner_process=${owner_proc} cairn_pid=${cairn_alive:-none} dialog='${dialog_txt}' recovery=$([ "$recovery_ok" -eq 1 ] && echo RECOVERED || echo FAILED) diag=${inc_rel}"
+    if [[ "|${SEEN_INFRA_KEYS}|" != *"|${dedupe_key}|"* ]]; then
+      SEEN_INFRA_KEYS="${SEEN_INFRA_KEYS}|${dedupe_key}"
+      STEP_COUNT=$(( STEP_COUNT + 1 ))
+      record_failure "infra:${verify_class}" "INFRA_${verify_class}" "$inc_detail" "$dur" "${cairn_alive:-$pid}" "$repro_cmd" "$shot_rel" "$dump_rel"
+    else
+      echo "INFO: Suppressed duplicate ${dedupe_key} modal at step '${step}' (${inc_detail})" | tee -a "$SUMMARY_FILE"
+    fi
+
+    if [ "$recovery_ok" -ne 1 ]; then
+      INFRA_ABORTED=1
+      echo "INFRA_ABORT: Emulator blocked by unrecoverable ${verify_class} (${owner_proc}); aborting remaining exploration steps cleanly." | tee -a "$SUMMARY_FILE"
+      return 1
+    fi
+
+    # Recovery succeeded and Cairn now renders cleanly on the target step.
+    t1="$(now_ms)"
+    dur="$(( t1 - t0 ))"
+    STEP_COUNT=$(( STEP_COUNT + 1 ))
+    if [ "$take_shot" = "1" ]; then
+      shot_rel="$(capture_screenshot "$step" || true)"
+    fi
+    PASS_COUNT=$(( PASS_COUNT + 1 ))
+    record_event "$step" "PASS" "$dur" "$pid" "recovered_after_${verify_class}: $verify_json" "$repro_cmd" "$shot_rel" "$dump_rel"
+    return 0
   fi
 
+  STEP_COUNT=$(( STEP_COUNT + 1 ))
   if [ "$take_shot" = "1" ]; then
     shot_rel="$(capture_screenshot "$step" || true)"
   fi
@@ -391,6 +529,7 @@ echo "--- Verifying all 12 SanctuaryRoutes via uiautomator dump + screenshots --
 for ROUTE in \
   "today" "timeblocking" "growth" "insights" "reflect" "urge" \
   "settings" "reminders" "ai_hub" "plugins" "plugin_editor" "plugin_detail"; do
+  [ "$INFRA_ABORTED" -ne 0 ] && break
   T0="$(now_ms)"
   REPRO="adb shell am start -W -n $ACTIVITY --es extra_open_route $ROUTE"
   run_checked_adb "launch_route:${ROUTE}" shell am start -W -n "$ACTIVITY" --es extra_open_route "$ROUTE" || true
@@ -403,6 +542,7 @@ echo "--- Verifying all 14 GrowthHubs via uiautomator dump ---" | tee -a "$SUMMA
 for HUB in \
   "domains" "systems" "things_learned" "roadmap" "mindmap" "body" "studio" \
   "lab" "recall" "library" "exploration" "compounding" "virtues" "life_atlas"; do
+  [ "$INFRA_ABORTED" -ne 0 ] && break
   T0="$(now_ms)"
   REPRO="adb shell am start -W -n $ACTIVITY --es extra_open_route growth --es extra_open_hub $HUB"
   run_checked_adb "launch_hub:${HUB}" shell am start -W -n "$ACTIVITY" --es extra_open_route "growth" --es extra_open_hub "$HUB" || true
@@ -424,6 +564,7 @@ shell_quote() {
 for PAYLOAD in \
   "" "nonexistent_route_xyz" "../../etc/passwd" "javascript:alert(1)" "<script>" \
   "plugin://nonexistent" "plugin://nonexistent/screen" "plugin://"; do
+  [ "$INFRA_ABORTED" -ne 0 ] && break
   LABEL="adversarial:${PAYLOAD:-empty}"
   QUOTED_PAYLOAD="$(shell_quote "$PAYLOAD")"
   T0="$(now_ms)"
@@ -442,6 +583,7 @@ check_logcat_delta "adversarial_deeplinks"
 # 5. Font scale sweep (0.85, 1.3, 1.5, 2.0) — capture screenshot at 2.0
 echo "--- Font scale sweep (0.85, 1.3, 1.5, 2.0) ---" | tee -a "$SUMMARY_FILE"
 for SCALE in "0.85" "1.3" "1.5" "2.0"; do
+  [ "$INFRA_ABORTED" -ne 0 ] && break
   T0="$(now_ms)"
   run_checked_adb "set_font_scale:${SCALE}" shell settings put system font_scale "$SCALE" || true
   run_checked_adb "launch_font_scale:${SCALE}" shell am start -W -n "$ACTIVITY" --es extra_open_route "today" || true
@@ -456,6 +598,7 @@ check_logcat_delta "font_scale"
 echo "--- Orientation sweep ---" | tee -a "$SUMMARY_FILE"
 run_checked_adb "disable_auto_rotate" shell settings put system accelerometer_rotation 0 || true
 for ROT in "1" "3" "0"; do
+  [ "$INFRA_ABORTED" -ne 0 ] && break
   T0="$(now_ms)"
   run_checked_adb "set_rotation:${ROT}" shell settings put system user_rotation "$ROT" || true
   SHOT="0"
@@ -467,6 +610,7 @@ check_logcat_delta "rotation"
 # 7. Dark / Light UI mode toggles
 echo "--- Dark / Light theme switch stress ---" | tee -a "$SUMMARY_FILE"
 for MODE in "yes" "no"; do
+  [ "$INFRA_ABORTED" -ne 0 ] && break
   T0="$(now_ms)"
   run_checked_adb "set_uimode:${MODE}" shell cmd uimode night "$MODE" || true
   SHOT="0"
@@ -476,20 +620,24 @@ done
 check_logcat_delta "theme_mode"
 
 # 8. Low-memory trim pressure + Process-death survival (verified with UI hierarchy!)
-echo "--- Memory trim & process-death recovery ---" | tee -a "$SUMMARY_FILE"
-T0="$(now_ms)"
-run_checked_adb "trim_memory_cmd" shell am send-trim-memory "$PKG" RUNNING_CRITICAL || true
-run_checked_adb "trim_memory_launch" shell am start -W -n "$ACTIVITY" --es extra_open_route "insights" || true
-verify_screen_state "trim_memory_critical" "$T0" "insights" "" "0" "adb shell am send-trim-memory $PKG RUNNING_CRITICAL"
+if [ "$INFRA_ABORTED" -eq 0 ]; then
+  echo "--- Memory trim & process-death recovery ---" | tee -a "$SUMMARY_FILE"
+  T0="$(now_ms)"
+  run_checked_adb "trim_memory_cmd" shell am send-trim-memory "$PKG" RUNNING_CRITICAL || true
+  run_checked_adb "trim_memory_launch" shell am start -W -n "$ACTIVITY" --es extra_open_route "insights" || true
+  verify_screen_state "trim_memory_critical" "$T0" "insights" "" "0" "adb shell am send-trim-memory $PKG RUNNING_CRITICAL"
+fi
 
-T0="$(now_ms)"
-run_checked_adb "press_home" shell input keyevent 3 || true
-sleep 0.3
-run_checked_adb "kill_process" shell am kill "$PKG" || true
-sleep 0.3
-run_checked_adb "relaunch_after_kill" shell am start -W -n "$ACTIVITY" --es extra_open_route "today" || true
-verify_screen_state "process_death_relaunch" "$T0" "today" "" "1" "adb shell am kill $PKG && adb shell am start -W -n $ACTIVITY"
-check_logcat_delta "memory_and_process_death"
+if [ "$INFRA_ABORTED" -eq 0 ]; then
+  T0="$(now_ms)"
+  run_checked_adb "press_home" shell input keyevent 3 || true
+  sleep 0.3
+  run_checked_adb "kill_process" shell am kill "$PKG" || true
+  sleep 0.3
+  run_checked_adb "relaunch_after_kill" shell am start -W -n "$ACTIVITY" --es extra_open_route "today" || true
+  verify_screen_state "process_death_relaunch" "$T0" "today" "" "1" "adb shell am kill $PKG && adb shell am start -W -n $ACTIVITY"
+  check_logcat_delta "memory_and_process_death"
+fi
 
 # 9. Capture gfxinfo frame/jank metrics after sweep
 if ! adb shell dumpsys gfxinfo "$PKG" > "$OUT_DIR/gfxinfo.txt" 2>&1; then
@@ -497,36 +645,40 @@ if ! adb shell dumpsys gfxinfo "$PKG" > "$OUT_DIR/gfxinfo.txt" 2>&1; then
 fi
 
 # 10. Strict deterministic Android Monkey (NO --ignore-security-exceptions!)
-echo "--- Running STRICT Android Monkey ($MONKEY_EVENTS events, throttle 5ms, seed $MONKEY_SEED) ---" | tee -a "$SUMMARY_FILE"
-MONKEY_CMD="adb shell monkey -p $PKG --pct-touch 50 --pct-motion 20 --pct-nav 15 --pct-majornav 10 --pct-appswitch 5 --throttle 5 -s $MONKEY_SEED -v $MONKEY_EVENTS"
-T0="$(now_ms)"
-adb shell monkey \
-  -p "$PKG" \
-  --pct-touch 50 \
-  --pct-motion 20 \
-  --pct-nav 15 \
-  --pct-majornav 10 \
-  --pct-appswitch 5 \
-  --throttle 5 \
-  -s "$MONKEY_SEED" \
-  -v "$MONKEY_EVENTS" > "$OUT_DIR/monkey.txt" 2>&1
-MONKEY_RC=$?
-MONKEY_DUR="$(( $(now_ms) - T0 ))"
-echo "Monkey exit code: $MONKEY_RC (${MONKEY_DUR}ms)" | tee -a "$SUMMARY_FILE"
-STEP_COUNT=$(( STEP_COUNT + 1 ))
-if [ "$MONKEY_RC" -ne 0 ]; then
-  SHOT_REL="$(capture_failure_screenshot "monkey" || true)"
-  record_failure "monkey" "EXIT_${MONKEY_RC}" "Monkey exited with code ${MONKEY_RC} (seed=${MONKEY_SEED})" "$MONKEY_DUR" "" "$MONKEY_CMD" "$SHOT_REL" ""
-elif grep -qE "CRASH:|ANR in |shortMsg=|// NOT RESPONDING|SecurityException" "$OUT_DIR/monkey.txt" 2>/dev/null; then
-  HIT="$(grep -E "CRASH:|ANR in |shortMsg=|// NOT RESPONDING|SecurityException" "$OUT_DIR/monkey.txt" | head -n 2 | tr '\n\r|' '   ')"
-  SHOT_REL="$(capture_failure_screenshot "monkey" || true)"
-  record_failure "monkey" "CRASH_OR_SEC_EXCEPTION" "Monkey detected failure: ${HIT}" "$MONKEY_DUR" "" "$MONKEY_CMD" "$SHOT_REL" ""
+if [ "$INFRA_ABORTED" -eq 0 ]; then
+  echo "--- Running STRICT Android Monkey ($MONKEY_EVENTS events, throttle 5ms, seed $MONKEY_SEED) ---" | tee -a "$SUMMARY_FILE"
+  MONKEY_CMD="adb shell monkey -p $PKG --pct-touch 50 --pct-motion 20 --pct-nav 15 --pct-majornav 10 --pct-appswitch 5 --throttle 5 -s $MONKEY_SEED -v $MONKEY_EVENTS"
+  T0="$(now_ms)"
+  adb shell monkey \
+    -p "$PKG" \
+    --pct-touch 50 \
+    --pct-motion 20 \
+    --pct-nav 15 \
+    --pct-majornav 10 \
+    --pct-appswitch 5 \
+    --throttle 5 \
+    -s "$MONKEY_SEED" \
+    -v "$MONKEY_EVENTS" > "$OUT_DIR/monkey.txt" 2>&1
+  MONKEY_RC=$?
+  MONKEY_DUR="$(( $(now_ms) - T0 ))"
+  echo "Monkey exit code: $MONKEY_RC (${MONKEY_DUR}ms)" | tee -a "$SUMMARY_FILE"
+  STEP_COUNT=$(( STEP_COUNT + 1 ))
+  if [ "$MONKEY_RC" -ne 0 ]; then
+    SHOT_REL="$(capture_failure_screenshot "monkey" || true)"
+    record_failure "monkey" "EXIT_${MONKEY_RC}" "Monkey exited with code ${MONKEY_RC} (seed=${MONKEY_SEED})" "$MONKEY_DUR" "" "$MONKEY_CMD" "$SHOT_REL" ""
+  elif grep -qE "CRASH:|ANR in |shortMsg=|// NOT RESPONDING|SecurityException" "$OUT_DIR/monkey.txt" 2>/dev/null; then
+    HIT="$(grep -E "CRASH:|ANR in |shortMsg=|// NOT RESPONDING|SecurityException" "$OUT_DIR/monkey.txt" | head -n 2 | tr '\n\r|' '   ')"
+    SHOT_REL="$(capture_failure_screenshot "monkey" || true)"
+    record_failure "monkey" "CRASH_OR_SEC_EXCEPTION" "Monkey detected failure: ${HIT}" "$MONKEY_DUR" "" "$MONKEY_CMD" "$SHOT_REL" ""
+  else
+    PASS_COUNT=$(( PASS_COUNT + 1 ))
+    record_event "monkey" "PASS" "$MONKEY_DUR" "" "events=${MONKEY_EVENTS} seed=${MONKEY_SEED}" "$MONKEY_CMD" "" ""
+  fi
+  check_logcat_delta "monkey"
 else
-  PASS_COUNT=$(( PASS_COUNT + 1 ))
-  record_event "monkey" "PASS" "$MONKEY_DUR" "" "events=${MONKEY_EVENTS} seed=${MONKEY_SEED}" "$MONKEY_CMD" "" ""
+  echo "Skipping Monkey because emulator exploration was aborted by unrecoverable infra incident." | tee -a "$SUMMARY_FILE"
 fi
-check_logcat_delta "monkey"
 
-echo "Chaos summary: steps=$STEP_COUNT passed=$PASS_COUNT failures=$FAIL_COUNT rc=$CHAOS_RC" | tee -a "$SUMMARY_FILE"
+echo "Chaos summary: steps=$STEP_COUNT passed=$PASS_COUNT failures=$FAIL_COUNT infra_incidents=$INFRA_INCIDENT_COUNT aborted=$INFRA_ABORTED rc=$CHAOS_RC" | tee -a "$SUMMARY_FILE"
 echo "Repro command: MONKEY_SEED=$MONKEY_SEED bash scripts/quality/run-aggressive-emulator-chaos.sh $OUT_DIR $MONKEY_EVENTS $APP_APK" | tee -a "$SUMMARY_FILE"
 exit "$CHAOS_RC"

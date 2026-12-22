@@ -1699,17 +1699,35 @@ object PluginWorkspaceV2Templates {
  * and orphaned preserved data on uninstall.
  */
 class PluginWorkspaceV2Store(private val baseDir: File) {
-    private val rootDir = File(baseDir, "cairn_plugins_v2").apply { mkdirs() }
-    private val packagesDir = File(rootDir, "packages").apply { mkdirs() }
-    private val statesDir = File(rootDir, "states").apply { mkdirs() }
-    private val rollbacksDir = File(rootDir, "rollbacks").apply { mkdirs() }
-    private val draftsDir = File(rootDir, "drafts").apply { mkdirs() }
+    private val rootDir = File(baseDir, "cairn_plugins_v2")
+    private val packagesDir = File(rootDir, "packages")
+    private val statesDir = File(rootDir, "states")
+    private val rollbacksDir = File(rootDir, "rollbacks")
+    private val draftsDir = File(rootDir, "drafts")
     private val registryFile = File(rootDir, "registry_v2.json")
+    private val storeLock = Any()
+
+    @Volatile
+    private var dirsInitialized = false
+
+    internal fun ensureDirectoriesInitialized() {
+        if (dirsInitialized) return
+        synchronized(storeLock) {
+            if (dirsInitialized) return
+            rootDir.mkdirs()
+            packagesDir.mkdirs()
+            statesDir.mkdirs()
+            rollbacksDir.mkdirs()
+            draftsDir.mkdirs()
+            dirsInitialized = true
+        }
+    }
 
     private fun safeFileName(id: String): String =
         id.trim().replace(Regex("[^a-zA-Z0-9._-]"), "_").take(80).ifBlank { "plugin" }
 
     private fun writeAtomic(file: File, content: String) {
+        ensureDirectoriesInitialized()
         file.parentFile?.mkdirs()
         val tmp = File(file.parentFile, "${file.name}.tmp")
         tmp.writeText(content, Charsets.UTF_8)
@@ -1722,6 +1740,7 @@ class PluginWorkspaceV2Store(private val baseDir: File) {
     fun loadRegistrySafe(): PluginWorkspaceV2Registry = loadRegistry()
 
     fun loadRegistry(): PluginWorkspaceV2Registry {
+        ensureDirectoriesInitialized()
         if (!registryFile.exists()) return PluginWorkspaceV2Registry()
         return runCatching {
             PluginWorkspaceV2Json.tolerant.decodeFromString(
@@ -1741,6 +1760,7 @@ class PluginWorkspaceV2Store(private val baseDir: File) {
     fun loadInstalledPackage(pluginId: String): PluginWorkspaceV2Package? = loadPackage(pluginId)
 
     fun loadPackage(pluginId: String): PluginWorkspaceV2Package? {
+        ensureDirectoriesInitialized()
         val f = File(packagesDir, "${safeFileName(pluginId)}.json")
         if (!f.exists()) return null
         return runCatching {
@@ -1755,6 +1775,7 @@ class PluginWorkspaceV2Store(private val baseDir: File) {
         loadRuntimeState(pluginId, pkg)
 
     fun loadRuntimeState(pluginId: String, pkg: PluginWorkspaceV2Package? = null): PluginWorkspaceRuntimeState {
+        ensureDirectoriesInitialized()
         val f = File(statesDir, "${safeFileName(pluginId)}.json")
         if (f.exists()) {
             val loaded = runCatching {
@@ -1788,6 +1809,7 @@ class PluginWorkspaceV2Store(private val baseDir: File) {
     }
 
     fun listDrafts(): List<PluginWorkspaceV2Package> {
+        ensureDirectoriesInitialized()
         return draftsDir.listFiles()?.mapNotNull { f ->
             if (!f.name.endsWith(".json")) return@mapNotNull null
             runCatching {

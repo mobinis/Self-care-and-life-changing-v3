@@ -36,8 +36,9 @@ while true; do
     continue
   fi
 
-  if adb shell pm path android 2>/dev/null | grep -q "package:"; then
-    echo "Emulator is online, booted, and package manager is ready."
+  if adb shell pm path android 2>/dev/null | grep -q "package:" && adb shell dumpsys window displays >/dev/null 2>&1; then
+    sleep 3
+    echo "Emulator is online, booted, package manager and window manager are ready."
     exit 0
   fi
 

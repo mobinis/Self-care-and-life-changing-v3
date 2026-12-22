@@ -1,6 +1,7 @@
 package com.selfcarehero.nativeapp
 
 import android.app.Application
+import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -8,18 +9,29 @@ import com.selfcarehero.nativeapp.data.AppDatabase
 import com.selfcarehero.nativeapp.data.SanctuaryRepository
 import com.selfcarehero.nativeapp.data.VaultLoadState
 import com.selfcarehero.nativeapp.domain.AlertItem
+import com.selfcarehero.nativeapp.domain.CloudAiHubEngine
 import com.selfcarehero.nativeapp.domain.CloudAiHubSessionState
 import com.selfcarehero.nativeapp.domain.CompanionStateBackupBridge
+import com.selfcarehero.nativeapp.domain.CompanionStorageContract
 import com.selfcarehero.nativeapp.domain.EntityRelationEngine
 import com.selfcarehero.nativeapp.domain.JournalCompanionStoreSnapshot
+import com.selfcarehero.nativeapp.domain.JournalDraftSnapshot
+import com.selfcarehero.nativeapp.domain.JournalHubEngine
+import com.selfcarehero.nativeapp.domain.LibraryResourceEngine
 import com.selfcarehero.nativeapp.domain.ManualAiHandoffEngine
 import com.selfcarehero.nativeapp.domain.ManualAiHandoffSessionState
 import com.selfcarehero.nativeapp.domain.MeasurableTarget
 import com.selfcarehero.nativeapp.domain.PinSecurity
 import com.selfcarehero.nativeapp.domain.RoadmapGoal
 import com.selfcarehero.nativeapp.domain.VideoPlaybackProgress
+import com.selfcarehero.nativeapp.domain.VideoProgressStoreSnapshot
 import com.selfcarehero.nativeapp.domain.XpAndStreakEngine
 import com.selfcarehero.nativeapp.importexport.BackupSafManager
+import com.selfcarehero.nativeapp.plugins.EditorDraftDocument
+import com.selfcarehero.nativeapp.plugins.IsolatedPluginStore
+import com.selfcarehero.nativeapp.plugins.PluginAppearanceAndMediaEngine
+import com.selfcarehero.nativeapp.plugins.PluginWorkspaceV2Store
+import com.selfcarehero.nativeapp.plugins.PluginWorkspaceV2Templates
 import com.selfcarehero.nativeapp.testutil.AsyncTestAwait
 import com.selfcarehero.nativeapp.testutil.CairnTestFixtures
 import com.selfcarehero.nativeapp.testutil.MainDispatcherRule
@@ -74,6 +86,10 @@ class AuditRootFixRegressionTest {
     private fun clearStorage() {
         CairnTestFixtures.resetRobolectricAppStorage(app)
         File(app.filesDir, "restore_points").deleteRecursively()
+        app.getSharedPreferences(CompanionStorageContract.PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .clear()
+            .commit()
     }
 
     @Test
@@ -358,6 +374,109 @@ class AuditRootFixRegressionTest {
         AsyncTestAwait.awaitCondition(description = "deleteRoadmapGoal cleans rm_rg_") {
             vm.appState.value.roadmapGoals.none { it.id == "rg_tog" } &&
                 vm.appState.value.rm.none { it.id == "rm_rg_rg_tog" }
+        }
+    }
+
+    @Test
+    fun isolatedPluginAndWorkspaceStoresDeferDirectoryCreationUntilAccessed() {
+        val tempRoot = kotlin.io.path.createTempDirectory("cairn-lazy-stores-").toFile()
+        try {
+            val catalog = PluginAppearanceAndMediaEngine.builtinAppearanceCatalog()
+            assertTrue(catalog.themePacks.isNotEmpty())
+            assertTrue(catalog.fontPacks.isNotEmpty())
+            assertTrue(catalog.motionPacks.isNotEmpty())
+            assertTrue(catalog.audioPacks.isNotEmpty())
+            assertTrue(catalog.watchDials.isNotEmpty())
+
+            val pluginStore = IsolatedPluginStore(tempRoot)
+            val v2Store = PluginWorkspaceV2Store(tempRoot)
+            assertFalse(
+                "IsolatedPluginStore constructor must not create directories on main thread",
+                File(tempRoot, "cairn_plugins_v1").exists()
+            )
+            assertFalse(
+                "PluginWorkspaceV2Store constructor must not create directories on main thread",
+                File(tempRoot, "cairn_plugins_v2").exists()
+            )
+
+            assertEquals(0, pluginStore.loadRegistrySafe().plugins.size)
+            assertTrue(File(tempRoot, "cairn_plugins_v1/packages").isDirectory)
+            val draft = EditorDraftDocument(
+                draftId = "draft_lazy_1",
+                pluginId = "org.cairn.lazycheck",
+                displayName = "Lazy Check Plugin",
+                description = "Verifies lazy disk initialization"
+            )
+            pluginStore.saveEditorDraft(draft, nowEpochMs = nowMs)
+            assertEquals("draft_lazy_1", pluginStore.listEditorDrafts().firstOrNull()?.draftId)
+
+            assertEquals(0, v2Store.loadRegistrySafe().plugins.size)
+            assertTrue(File(tempRoot, "cairn_plugins_v2/packages").isDirectory)
+            val v2Draft = PluginWorkspaceV2Templates.blankWorkspace(
+                pluginId = "custom.lazy.v2",
+                name = "Lazy V2 Draft"
+            )
+            v2Store.saveDraft(v2Draft)
+            assertTrue(v2Store.listDrafts().any { it.pluginId == "custom.lazy.v2" })
+        } finally {
+            tempRoot.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun viewModelHydratesLegacyCompanionPrefsAsynchronouslyAndMigratesPlaintextPrefs() {
+        val journalSnap = JournalCompanionStoreSnapshot(
+            activeDraft = JournalDraftSnapshot(title = "Async Draft", text = "Recovered asynchronously", mood = 4, savedAtMs = nowMs)
+        )
+        val videoSnap = VideoProgressStoreSnapshot(
+            items = mapOf("vid_async" to VideoPlaybackProgress(videoId = "vid_async", watchedSeconds = 90, durationSeconds = 180))
+        )
+        val cloudSnap = CloudAiHubSessionState(draftPrompt = "Preserve cloud draft asynchronously")
+
+        val legacyPrefs = app.getSharedPreferences(CompanionStorageContract.PREFS_NAME, Context.MODE_PRIVATE)
+        legacyPrefs.edit()
+            .putString(CompanionStorageContract.KEY_JOURNAL_HUB, JournalHubEngine.serializeStoreSnapshot(journalSnap))
+            .putString(CompanionStorageContract.KEY_VIDEO_PROGRESS, LibraryResourceEngine.serializeVideoProgressStore(videoSnap))
+            .putString(
+                CompanionStorageContract.KEY_CLOUD_AI_HUB,
+                CloudAiHubEngine.hubJson.encodeToString(CloudAiHubSessionState.serializer(), cloudSnap)
+            )
+            .commit()
+
+        val vm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, SavedStateHandle()))
+        AsyncTestAwait.awaitCondition(description = "VM hydrates companion stores asynchronously") {
+            !vm.isStateLoading.value &&
+                vm.journalDraft.value?.title == "Async Draft" &&
+                vm.videoProgressMap.value["vid_async"]?.watchedSeconds == 90 &&
+                vm.cloudAiSession.value.draftPrompt == "Preserve cloud draft asynchronously"
+        }
+
+        assertFalse(legacyPrefs.contains(CompanionStorageContract.KEY_JOURNAL_HUB))
+        assertFalse(legacyPrefs.contains(CompanionStorageContract.KEY_VIDEO_PROGRESS))
+        assertFalse(legacyPrefs.contains(CompanionStorageContract.KEY_CLOUD_AI_HUB))
+    }
+
+    @Test
+    fun markUnlockedSetsUnlockedAndClearsOutstandingLockoutCounters() = runBlocking {
+        val vm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, SavedStateHandle()))
+        AsyncTestAwait.awaitCondition(description = "VM initial load before unlock") {
+            !vm.isStateLoading.value
+        }
+
+        vm.markUnlocked()
+        assertTrue(vm.isUnlocked.value)
+
+        vm.repository.settingsStore.recordFailedPinAttempt(nowEpochMs = nowMs)
+        AsyncTestAwait.awaitCondition(description = "failed PIN attempt reflected in prefs") {
+            vm.prefs.value.pinFailedAttempts > 0
+        }
+        vm.lockSession()
+        assertFalse(vm.isUnlocked.value)
+
+        vm.markUnlocked()
+        assertTrue(vm.isUnlocked.value)
+        AsyncTestAwait.awaitCondition(description = "markUnlocked clears outstanding failed attempts") {
+            vm.prefs.value.pinFailedAttempts == 0 && vm.prefs.value.pinLockedUntilEpochMs == 0L
         }
     }
 }

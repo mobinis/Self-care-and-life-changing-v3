@@ -240,7 +240,9 @@ class SanctuaryViewModel(
     val prefs: StateFlow<UserPreferencesSnapshot> = repository.settingsStore.preferencesFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, UserPreferencesSnapshot())
 
-    internal val companionPrefs = application.getSharedPreferences("cairn_companion_hub_v1", Context.MODE_PRIVATE)
+    internal val companionPrefs by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        getApplication<Application>().getSharedPreferences("cairn_companion_hub_v1", Context.MODE_PRIVATE)
+    }
     internal val companionStoreMutex = Mutex()
     private val journalWriteSeq = AtomicLong(0L)
     private val videoWriteSeq = AtomicLong(0L)
@@ -251,9 +253,7 @@ class SanctuaryViewModel(
     internal val companionStoreDecryptBlockedKeys: MutableSet<String> =
         java.util.Collections.synchronizedSet(mutableSetOf<String>())
 
-    internal val _journalCompanionStore = MutableStateFlow(
-        JournalHubEngine.deserializeStoreSnapshot(companionPrefs.getString("journal_hub_json", null))
-    )
+    internal val _journalCompanionStore = MutableStateFlow(JournalCompanionStoreSnapshot())
 
     val journalRecords: StateFlow<List<JournalHubRecord>> = combine(appState, _journalCompanionStore) { st, store ->
         JournalHubEngine.hydrateJournalHubRecords(st.jr, store.metadataById)
@@ -261,7 +261,7 @@ class SanctuaryViewModel(
 
     val journalDraft: StateFlow<JournalDraftSnapshot?> = combine(_journalCompanionStore) { arr ->
         arr[0].activeDraft
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, _journalCompanionStore.value.activeDraft)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     val journalHomeSummary: StateFlow<PrivacyRedactedHomeSummary> = combine(journalRecords) { arr ->
         JournalHubEngine.createPrivacyRedactedHomeSummary(arr[0], DateTimeUtils.todayStr())
@@ -270,18 +270,10 @@ class SanctuaryViewModel(
     private val _journalLinkPrefill = MutableStateFlow<Pair<JournalEntityLink, String>?>(null)
     val journalLinkPrefill: StateFlow<Pair<JournalEntityLink, String>?> = _journalLinkPrefill.asStateFlow()
 
-    internal val _videoProgressMap = MutableStateFlow(
-        LibraryResourceEngine.deserializeVideoProgressStore(companionPrefs.getString("video_progress_json", null)).items
-    )
+    internal val _videoProgressMap = MutableStateFlow<Map<String, VideoPlaybackProgress>>(emptyMap())
     val videoProgressMap: StateFlow<Map<String, VideoPlaybackProgress>> = _videoProgressMap.asStateFlow()
 
-    internal val _cloudAiSession = MutableStateFlow(
-        runCatching {
-            val raw = companionPrefs.getString("cloud_ai_hub_json", null)
-            if (raw.isNullOrBlank()) CloudAiHubSessionState()
-            else CloudAiHubEngine.hubJson.decodeFromString(CloudAiHubSessionState.serializer(), raw)
-        }.getOrDefault(CloudAiHubSessionState())
-    )
+    internal val _cloudAiSession = MutableStateFlow(CloudAiHubSessionState())
     val cloudAiSession: StateFlow<CloudAiHubSessionState> = _cloudAiSession.asStateFlow()
 
     internal val _cloudCatalog = MutableStateFlow(CloudAiHubEngine.defaultCatalog())
@@ -682,7 +674,7 @@ class SanctuaryViewModel(
     val latestTimeBlockProjection: StateFlow<TimeBlockSummaryProjection> = _latestTimeBlockProjection.asStateFlow()
 
     internal val _discoveredAppearanceCatalog = MutableStateFlow(
-        PluginAppearanceAndMediaEngine.discoverInstalledAppearanceCatalog(pluginStore, hostCompatibilityProfile)
+        PluginAppearanceAndMediaEngine.builtinAppearanceCatalog()
     )
     val discoveredAppearanceCatalog: StateFlow<DiscoveredAppearanceCatalog> = _discoveredAppearanceCatalog.asStateFlow()
 
@@ -906,8 +898,11 @@ class SanctuaryViewModel(
 
     fun markUnlocked() {
         _isUnlocked.value = true
-        viewModelScope.launch(Dispatchers.IO) {
-            repository.settingsStore.resetPinAttempts()
+        val snap = prefs.value
+        if (snap.pinFailedAttempts > 0 || snap.pinLockedUntilEpochMs > 0L) {
+            viewModelScope.launch(Dispatchers.IO) {
+                repository.settingsStore.resetPinAttempts()
+            }
         }
     }
 
