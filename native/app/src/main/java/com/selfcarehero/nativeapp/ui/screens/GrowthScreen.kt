@@ -292,7 +292,7 @@ fun GrowthScreen(
                     selectedValue = activePillar,
                     onSelect = { pillar ->
                         if (selectedHub !in pillar.hubs) {
-                            viewModel.selectGrowthHub(pillar.hubs.first())
+                            pillar.hubs.firstOrNull()?.let { viewModel.selectGrowthHub(it) }
                         }
                     }
                 )
@@ -2367,6 +2367,13 @@ private fun LibraryBooksAndVideosHubSection(
             onTrailingAction = { showAddCourse = true }
         )
 
+        EnglishFlagshipEntryCard(
+            appState = appState,
+            todayStr = today,
+            viewModel = viewModel,
+            compactMode = false
+        )
+
         val activeFbCount = appState.fieldbookGuides.orEmpty().count { !it.archived }
         val totalFbUses = appState.fieldbookGuides.orEmpty().sumOf { it.useCount }
         Surface(
@@ -2978,6 +2985,7 @@ private fun LibraryBooksAndVideosHubSection(
                                                 Column(
                                                     modifier = Modifier
                                                         .fillMaxWidth()
+                                                        .heightIn(min = 48.dp)
                                                         .clip(RoundedCornerShape(style.smallCorner))
                                                         .clickable { viewModel.toggleCourseLesson(course.id, les.id) }
                                                         .padding(vertical = 4.dp),
@@ -4007,7 +4015,7 @@ private fun LibraryBooksAndVideosHubSection(
                     )
                     if (selectedLessonId != null) {
                         Row(
-                            modifier = Modifier.fillMaxWidth().clickable { markDone = !markDone },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { markDone = !markDone },
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Checkbox(
@@ -4019,7 +4027,7 @@ private fun LibraryBooksAndVideosHubSection(
                         }
                     }
                     Row(
-                        modifier = Modifier.fillMaxWidth().clickable { saveCard = !saveCard },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { saveCard = !saveCard },
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Checkbox(

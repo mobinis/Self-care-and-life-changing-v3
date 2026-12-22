@@ -1694,7 +1694,9 @@ data class AppState(
     val fieldbookGuides: List<FieldbookGuide>? = null,
     val fieldbookCollections: List<FieldbookCollection>? = null,
     val fieldbookUseLogs: List<FieldbookUseLog>? = null,
-    val fieldbookPreferences: FieldbookPreferences? = null
+    val fieldbookPreferences: FieldbookPreferences? = null,
+    // Cairn Flagship Everyday English Speaking & Conversation Studio (backward-compatible optional field; Room stays v5)
+    val englishPracticeStudio: EnglishPracticeStudioState? = null
 )
 
 @Serializable
@@ -1932,3 +1934,111 @@ data class LifeSystem(
     val updatedAt: Long = 0L
 )
 
+@Serializable
+data class EnglishStudioLessonProgress(
+    val lessonId: String = "",
+    val completed: Boolean = false,
+    val completedAtMs: Long? = null,
+    val lastPracticedDate: String? = null,
+    val exerciseAnswers: Map<String, String> = emptyMap(),
+    val exerciseCorrect: Map<String, Boolean> = emptyMap(),
+    val exerciseBestScore: Map<String, Int> = emptyMap(),
+    val attemptsCount: Int = 0,
+    val passedExerciseCount: Int = 0,
+    val notes: String = "",
+    val realWorldAppliedNote: String = "",
+    val realWorldAppliedCount: Int = 0,
+    val confidenceRating: Int? = null,
+    val lowEnergyCompleted: Boolean = false,
+    val skippedViaPlacement: Boolean = false,
+    val masteryStatus: String = "unstarted" // "unstarted" | "explored" | "practised" | "applied" | "consistent"
+)
+
+@Serializable
+data class EnglishSpeakingPracticeRecord(
+    val id: String = "",
+    val clientSubmissionId: String = "",
+    val dateStr: String = "",
+    val timestampMs: Long = 0L,
+    val lessonId: String = "",
+    val promptTitle: String = "",
+    val durationSeconds: Int = 60,
+    val lowEnergyAdapted: Boolean = false,
+    val usedModelAudio: Boolean = false,
+    val micCapabilityStatus: String = "manifest_gated", // "manifest_gated" | "permission_denied" | "ready" | "unavailable"
+    val spokenDraftText: String = "",
+    val draftFeedbackSummary: String = "",
+    val selfCheckPacing: Int = 3,
+    val selfCheckClarity: Int = 3,
+    val selfCheckPauseControl: Int = 3,
+    val difficultyFlagged: Boolean = false,
+    val dimensionId: String = "clarity_pacing"
+)
+
+@Serializable
+data class EnglishConversationProgress(
+    val scenarioId: String = "",
+    val currentTurnIndex: Int = 0,
+    val selectedChoiceIds: List<String> = emptyList(),
+    val customDraftsByTurn: Map<Int, String> = emptyMap(),
+    val turnStrongFlags: Map<Int, Boolean> = emptyMap(),
+    val completedCount: Int = 0,
+    val lastOutcomeTag: String = "",
+    val lastCompletedDate: String? = null,
+    val updatedAtMs: Long = 0L
+)
+
+@Serializable
+data class EnglishReviewMistakeEntry(
+    val id: String = "",
+    val itemType: String = "exercise", // "exercise" | "speaking_phrase" | "playbook_script" | "scenario_turn"
+    val sourceId: String = "",
+    val dimensionId: String = "clarity_pacing",
+    val title: String = "",
+    val promptText: String = "",
+    val userAttempt: String = "",
+    val expectedGuidance: String = "",
+    val dueDateStr: String = "",
+    val repetitions: Int = 0,
+    val intervalDays: Int = 1,
+    val easeFactor: Double = 2.5,
+    val resolved: Boolean = false,
+    val attemptsCount: Int = 1,
+    val lastReviewedDate: String? = null
+)
+
+@Serializable
+data class EnglishRealWorldApplicationRecord(
+    val id: String = "",
+    val dateStr: String = "",
+    val timestampMs: Long = 0L,
+    val lessonId: String = "",
+    val dimensionId: String = "clarity_pacing",
+    val contextLabel: String = "",
+    val outcomeNote: String = "",
+    val confidenceRating: Int = 3
+)
+
+@Serializable
+data class EnglishPracticeStudioState(
+    val selectedLevelId: String = "level_1_foundations",
+    val activeLessonId: String? = null,
+    val activeScenarioId: String? = null,
+    val activeStudioMode: String = "path", // "path" | "lesson" | "speaking" | "scenarios" | "review"
+    val lessonProgressById: Map<String, EnglishStudioLessonProgress> = emptyMap(),
+    val speakingHistory: List<EnglishSpeakingPracticeRecord> = emptyList(),
+    val scenarioProgressById: Map<String, EnglishConversationProgress> = emptyMap(),
+    val reviewQueue: List<EnglishReviewMistakeEntry> = emptyList(),
+    val completedPlaybookIds: List<String> = emptyList(),
+    val realWorldApplications: List<EnglishRealWorldApplicationRecord> = emptyList(),
+    val processedSubmissionKeys: List<String> = emptyList(),
+    val placementCompleted: Boolean = false,
+    val placementBaselineLevelId: String? = null,
+    val selfBaselineConfidence: String = "",
+    val selfBaselineGoalContext: String = "",
+    val weeklyTargetMinutes: Int = 60,
+    val dailyGoalMinutes: Int = 10,
+    val lastPracticedDate: String? = null,
+    val streakDays: Int = 0,
+    val preferredSpeechRate: Float = 1.0f
+)

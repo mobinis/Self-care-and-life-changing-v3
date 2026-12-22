@@ -7,6 +7,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -131,8 +132,8 @@ fun LivingCairnStackCard(
     var selectedIdx by remember(stack.stones.size) { mutableIntStateOf((stack.stones.size - 1).coerceAtLeast(0)) }
     var wobbleKick by remember { mutableFloatStateOf(0f) }
     val wobbleAngle by animateFloatAsState(
-        targetValue = wobbleKick,
-        animationSpec = spring(dampingRatio = 0.35f, stiffness = Spring.StiffnessMediumLow),
+        targetValue = if (style.reducedMotion) 0f else wobbleKick,
+        animationSpec = if (style.reducedMotion) snap() else spring(dampingRatio = 0.35f, stiffness = Spring.StiffnessMediumLow),
         label = "cairn-wobble"
     )
     LaunchedEffect(wobbleKick) {
@@ -758,7 +759,7 @@ fun BreathingRiverStone(
 
     val scale by animateFloatAsState(
         targetValue = if (isRunning) phase.targetScale else 0.72f,
-        animationSpec = tween(durationMillis = 1600, easing = FastOutSlowInEasing),
+        animationSpec = if (style.reducedMotion) snap() else tween(durationMillis = 1600, easing = FastOutSlowInEasing),
         label = "breathing-stone-scale"
     )
 

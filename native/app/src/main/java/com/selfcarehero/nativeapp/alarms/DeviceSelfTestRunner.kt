@@ -80,11 +80,12 @@ import java.util.TimeZone
 import java.util.concurrent.TimeUnit
 
 class DeviceSelfTestRunner(
-    context: Context
+    context: Context,
+    private val customRepository: SanctuaryRepository? = null
 ) {
     private val appContext = context.applicationContext
     private val repository by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
-        SanctuaryRepository(appContext)
+        customRepository ?: SanctuaryRepository(appContext)
     }
     private val scheduler by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         NativeAlarmScheduler(appContext)
@@ -1149,7 +1150,7 @@ class DeviceSelfTestRunner(
         )
     }
 
-    private suspend fun checkRoomDatabase(): SelfTestAutoResult {
+    internal suspend fun checkRoomDatabase(): SelfTestAutoResult {
         val now = System.currentTimeMillis()
         val probeId = "__selftest_probe_row__"
         val testDbName = "__selftest_a2_room.db"
@@ -1198,13 +1199,16 @@ class DeviceSelfTestRunner(
         } finally {
             deleteTestDatabaseCleanly(testDb, testDbName)
         }
+        val driftReport = runCatching { inspectVaultDualTruthDrift() }.getOrNull()
         return SelfTestEngine.evaluateDatabaseProbe(
             schemaVersion = schemaVersion,
             writeOk = writeOk,
             readMatched = readMatched,
             deleteCleaned = deleteCleaned,
             errorMessage = errMsg,
-            nowMs = now
+            nowMs = now,
+            vaultDriftStatusName = driftReport?.status?.name,
+            vaultDriftSummary = driftReport?.toSafeSummaryLine()
         )
     }
 
@@ -1677,6 +1681,12 @@ class DeviceSelfTestRunner(
             }
         }.getOrDefault(emptyList())
 
+        val vaultDriftSummary = runCatching {
+            inspectVaultDualTruthDrift().toSafeSummaryLine()
+        }.getOrElse { err ->
+            "status=DIAGNOSTIC_ERROR error=${err::class.java.simpleName}"
+        }
+
         SelfTestInspectorSnapshot(
             capturedAtMs = nowMs,
             nextSystemAlarmClockMs = nextClockMs,
@@ -1685,7 +1695,8 @@ class DeviceSelfTestRunner(
             directBootInstanceCount = directBootKeys.size,
             directBootKeys = directBootKeys,
             pendingSnoozeCount = pendingSnoozeCount,
-            recentDriftSummary = SelfTestEngine.summarizeRecentTriggerDrift(recentEvents)
+            recentDriftSummary = SelfTestEngine.summarizeRecentTriggerDrift(recentEvents),
+            vaultDriftSummary = vaultDriftSummary
         )
     }
 

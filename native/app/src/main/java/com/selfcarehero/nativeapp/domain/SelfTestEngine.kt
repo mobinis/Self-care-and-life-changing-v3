@@ -179,7 +179,8 @@ data class SelfTestInspectorSnapshot(
     val directBootInstanceCount: Int = 0,
     val directBootKeys: List<String> = emptyList(),
     val pendingSnoozeCount: Int = 0,
-    val recentDriftSummary: String = "No timed trigger drift samples logged yet."
+    val recentDriftSummary: String = "No timed trigger drift samples logged yet.",
+    val vaultDriftSummary: String = "Not checked yet."
 )
 
 @Serializable
@@ -739,7 +740,9 @@ object SelfTestEngine {
         readMatched: Boolean,
         deleteCleaned: Boolean,
         errorMessage: String?,
-        nowMs: Long
+        nowMs: Long,
+        vaultDriftStatusName: String? = null,
+        vaultDriftSummary: String? = null
     ): SelfTestAutoResult {
         val status: SelfTestStatus
         val reason: String
@@ -749,8 +752,15 @@ object SelfTestEngine {
                 reason = "Room v$schemaVersion error: $errorMessage"
             }
             writeOk && readMatched && deleteCleaned -> {
-                status = SelfTestStatus.PASS
-                reason = "Room schema v$schemaVersion write, read & cleanup verified (zero real rows touched)."
+                val isDriftAlert = vaultDriftStatusName == "DRIFT_DETECTED" || vaultDriftStatusName == "DIAGNOSTIC_ERROR"
+                if (isDriftAlert && !vaultDriftSummary.isNullOrBlank()) {
+                    status = SelfTestStatus.NEEDS_ATTENTION
+                    reason = "Room schema v$schemaVersion probe passed, but dual-truth diagnostic reported $vaultDriftStatusName ($vaultDriftSummary). Zero rows were modified."
+                } else {
+                    status = SelfTestStatus.PASS
+                    val driftSuffix = vaultDriftSummary?.takeIf { it.isNotBlank() }?.let { " Dual-truth: $it." } ?: ""
+                    reason = "Room schema v$schemaVersion write, read & cleanup verified (zero real rows touched).$driftSuffix"
+                }
             }
             else -> {
                 status = SelfTestStatus.FAIL
@@ -1707,6 +1717,7 @@ object SelfTestEngine {
             sb.appendLine("- **Direct Boot Snapshot:** ${inspector.directBootInstanceCount} instance(s)")
             sb.appendLine("- **Pending Snoozes:** ${inspector.pendingSnoozeCount}")
             sb.appendLine("- **Trigger Drift:** ${inspector.recentDriftSummary}")
+            sb.appendLine("- **Vault Dual-Truth:** ${inspector.vaultDriftSummary}")
             sb.appendLine()
         }
         sb.appendLine("## 1) Deep Alarm Tests AD1-AD20 (${summary.deepPassed}/${summary.deepTotal})")

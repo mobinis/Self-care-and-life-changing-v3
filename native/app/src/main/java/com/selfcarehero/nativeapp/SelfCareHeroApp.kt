@@ -39,6 +39,7 @@ class SelfCareHeroApp : Application() {
         if (BuildConfig.DEBUG) {
             StrictMode.setThreadPolicy(
                 StrictMode.ThreadPolicy.Builder()
+                    .detectDiskReads()
                     .detectDiskWrites()
                     .detectNetwork()
                     .detectCustomSlowCalls()

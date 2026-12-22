@@ -1,6 +1,12 @@
 package com.selfcarehero.nativeapp.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
@@ -381,7 +387,11 @@ fun RewardStoreBodyContent(
                 color = style.text2
             )
 
-            AnimatedVisibility(visible = showPaceSettings) {
+            AnimatedVisibility(
+                visible = showPaceSettings,
+                enter = if (style.reducedMotion) EnterTransition.None else fadeIn() + expandVertically(),
+                exit = if (style.reducedMotion) ExitTransition.None else fadeOut() + shrinkVertically()
+            ) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     HorizontalDivider(color = style.line)
                     Text("Daily soft / hard cap presets", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = style.text2)
@@ -666,7 +676,11 @@ fun RewardStoreBodyContent(
                     modifier = Modifier.size(16.dp)
                 )
             }
-            AnimatedVisibility(visible = showHistory) {
+            AnimatedVisibility(
+                visible = showHistory,
+                enter = if (style.reducedMotion) EnterTransition.None else fadeIn() + expandVertically(),
+                exit = if (style.reducedMotion) ExitTransition.None else fadeOut() + shrinkVertically()
+            ) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     HorizontalDivider(color = style.line)
                     if (history.isEmpty()) {

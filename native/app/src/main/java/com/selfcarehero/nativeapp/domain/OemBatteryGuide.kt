@@ -137,7 +137,7 @@ object OemBatteryGuideCatalog {
     )
 
     fun findById(id: OemBrandId): OemBatteryGuideEntry {
-        return brands.first { it.id == id }
+        return brands.firstOrNull { it.id == id } ?: brands.first()
     }
 
     fun detectSuggestedBrand(manufacturer: String?, brand: String?): OemBrandId {

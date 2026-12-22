@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -41,7 +42,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -191,14 +195,18 @@ fun PinLockGateScreen(
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = style.text,
-                textAlign = TextAlign.Center
+                textAlign = TextAlign.Center,
+                modifier = Modifier.semantics { heading() }
             )
             Spacer(modifier = Modifier.height(6.dp))
             val statusMessage = when {
-                remainingCooldownSec > 0 -> "Too many incorrect attempts. Try again in ${remainingCooldownSec}s."
+                remainingCooldownSec > 0 -> "Too many incorrect attempts. Wait ${remainingCooldownSec}s, then re-enter your 4-digit PIN."
                 isVerifying -> "Verifying PIN..."
-                isError -> "Incorrect PIN. Try again."
-                !biometricError.isNullOrBlank() -> biometricError.orEmpty()
+                isError -> "Incorrect PIN. Re-enter your 4-digit PIN."
+                !biometricError.isNullOrBlank() -> {
+                    val errText = biometricError.orEmpty()
+                    if (errText.contains("PIN", ignoreCase = true)) errText else "$errText — enter your 4-digit PIN below instead."
+                }
                 else -> subtitle
             }
             Text(
@@ -209,7 +217,10 @@ fun PinLockGateScreen(
                 } else {
                     style.text2
                 },
-                textAlign = TextAlign.Center
+                textAlign = TextAlign.Center,
+                modifier = Modifier.semantics {
+                    liveRegion = LiveRegionMode.Assertive
+                }
             )
 
             Spacer(modifier = Modifier.height(24.dp))
@@ -262,7 +273,7 @@ fun PinLockGateScreen(
                     ) {
                         row.forEach { key ->
                             if (key.isEmpty()) {
-                                Spacer(modifier = Modifier.weight(1f).height(56.dp))
+                                Spacer(modifier = Modifier.weight(1f).heightIn(min = 56.dp))
                             } else if (key == "DEL") {
                                 CairnSecondaryButton(
                                     onClick = {
@@ -274,10 +285,10 @@ fun PinLockGateScreen(
                                     enabled = padEnabled,
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(56.dp)
+                                        .heightIn(min = 56.dp)
                                         .semantics { contentDescription = "Delete PIN digit" }
                                 ) {
-                                    Icon(CairnIcons.Delete, contentDescription = "Delete", tint = style.text2, modifier = Modifier.size(20.dp))
+                                    Icon(CairnIcons.Delete, contentDescription = null, tint = style.text2, modifier = Modifier.size(20.dp))
                                 }
                             } else {
                                 Button(
@@ -285,7 +296,7 @@ fun PinLockGateScreen(
                                     enabled = padEnabled,
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(56.dp),
+                                        .heightIn(min = 56.dp),
                                     shape = RoundedCornerShape(style.controlCorner),
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = style.surface,
@@ -313,9 +324,9 @@ fun PinLockGateScreen(
                 Spacer(modifier = Modifier.height(16.dp))
                 CairnSecondaryButton(
                     onClick = { triggerBiometricPrompt() },
-                    modifier = Modifier.height(48.dp)
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Icon(CairnIcons.Fingerprint, contentDescription = "Unlock with biometrics", tint = style.emberText, modifier = Modifier.size(18.dp))
+                    Icon(CairnIcons.Fingerprint, contentDescription = null, tint = style.emberText, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text("Unlock with Biometrics")
                 }
@@ -325,7 +336,7 @@ fun PinLockGateScreen(
                 Spacer(modifier = Modifier.height(12.dp))
                 CairnSecondaryButton(
                     onClick = onDismiss,
-                    modifier = Modifier.height(48.dp)
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
                     Text("Go Back")
                 }

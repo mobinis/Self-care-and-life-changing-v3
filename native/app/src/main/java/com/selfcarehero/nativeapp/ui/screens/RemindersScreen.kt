@@ -385,10 +385,11 @@ fun RemindersScreen(
                                     Column(
                                         modifier = Modifier
                                             .weight(1f)
+                                            .heightIn(min = 48.dp)
                                             .clip(RoundedCornerShape(style.smallCorner))
                                             .clickable { editingAlarm = al; showCreateAlarm = true }
-                                            .padding(end = 8.dp),
-                                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                                            .padding(end = 8.dp, top = 6.dp, bottom = 6.dp),
+                                        verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)
                                     ) {
                                         val presetLabel = BuiltInSoundPreset.fromKey(al.soundPreset).label
                                         val customAudioPresent = !al.customAudioUrl.isNullOrBlank()

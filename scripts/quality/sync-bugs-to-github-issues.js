@@ -6,6 +6,12 @@
  * "Not reproduced" comment on open auto-QA issues when a job returns CLEAN,
  * preserving full history instead of silently closing/deleting records.
  *
+ * Opt-in clean-streak reconciliation (P3-QA-01):
+ * `autoCloseResolved` defaults to `false`. Even after multiple consecutive CLEAN
+ * runs, issues remain open unless a caller explicitly passes `autoCloseResolved: true`
+ * and every owning/required lane has >= `minConsecutiveCleanRuns` consecutive CLEAN runs
+ * after its latest reproduction.
+ *
  * Designed to run inside actions/github-script@v7 in .github/workflows/cairn-qa-emulator.yml.
  */
 const crypto = require('node:crypto');
@@ -23,16 +29,118 @@ function slugifyJobLabel(label) {
   return String(label || 'job').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
 }
 
-async function syncBugsToGitHubIssues({ github, context, core, bugJsonPath, jobLabel }) {
+function extractReproLanes(issueBody, comments, fallbackLaneSlug) {
+  const lanes = new Set();
+  const bodyRe = /<!--\s*cairn-job-repro:([a-z0-9-]+)\s*-->/g;
+  const bodyStr = String(issueBody || '');
+  let match;
+  while ((match = bodyRe.exec(bodyStr)) !== null) {
+    lanes.add(match[1]);
+  }
+  for (const comment of Array.isArray(comments) ? comments : []) {
+    const cb = String(comment && comment.body ? comment.body : '');
+    const cRe = /<!--\s*cairn-job-repro:([a-z0-9-]+)\s*-->/g;
+    let cMatch;
+    while ((cMatch = cRe.exec(cb)) !== null) {
+      lanes.add(cMatch[1]);
+    }
+  }
+  if (lanes.size === 0 && fallbackLaneSlug) {
+    lanes.add(fallbackLaneSlug);
+  }
+  return Array.from(lanes);
+}
+
+function computeLaneCleanStreaks(comments, currentJobSlug, addingCleanNow) {
+  const streaks = {};
+  const lastStates = {};
+  for (const comment of Array.isArray(comments) ? comments : []) {
+    const cb = String(comment && comment.body ? comment.body : '');
+    const reproMatches = cb.matchAll(/<!--\s*cairn-job-repro:([a-z0-9-]+)\s*-->/g);
+    for (const rm of reproMatches) {
+      const slug = rm[1];
+      streaks[slug] = 0;
+      lastStates[slug] = 'repro';
+    }
+    const stillRepro = cb.match(/Still reproduced in \*\*([^*]+)\*\*/);
+    if (stillRepro) {
+      const slug = slugifyJobLabel(stillRepro[1]);
+      streaks[slug] = 0;
+      lastStates[slug] = 'repro';
+    }
+    const countMatch = cb.match(/<!--\s*cairn-clean-count:([a-z0-9-]+):(\d+)\s*-->/);
+    if (countMatch) {
+      const slug = countMatch[1];
+      const count = Number.parseInt(countMatch[2], 10);
+      streaks[slug] = Number.isFinite(count) ? count : 1;
+      lastStates[slug] = 'clean';
+      continue;
+    }
+    const cleanMatches = cb.matchAll(/<!--\s*cairn-job-clean:([a-z0-9-]+)\s*-->/g);
+    for (const cm of cleanMatches) {
+      const slug = cm[1];
+      streaks[slug] = (streaks[slug] || 0) + 1;
+      lastStates[slug] = 'clean';
+    }
+  }
+  if (addingCleanNow && currentJobSlug) {
+    streaks[currentJobSlug] = (streaks[currentJobSlug] || 0) + 1;
+    lastStates[currentJobSlug] = 'clean';
+  }
+  return { streaks, lastStates };
+}
+
+function evaluateIssueCleanReconciliation({
+  issue,
+  comments = [],
+  jobSlug,
+  addingCleanNow = false,
+  requiredCleanLanes = null,
+  minConsecutiveCleanRuns = 2,
+}) {
+  const safeMinRuns = Math.max(1, Number.isFinite(minConsecutiveCleanRuns) ? minConsecutiveCleanRuns : 2);
+  const owningLanes = extractReproLanes(issue && issue.body, comments, jobSlug);
+  const effectiveRequiredLanes = Array.isArray(requiredCleanLanes) && requiredCleanLanes.length > 0
+    ? Array.from(new Set([...owningLanes, ...requiredCleanLanes.map(slugifyJobLabel).filter(Boolean)]))
+    : owningLanes;
+
+  const { streaks, lastStates } = computeLaneCleanStreaks(comments, jobSlug, addingCleanNow);
+  const missingOrInsufficientLanes = effectiveRequiredLanes.filter(
+    (lane) => (streaks[lane] || 0) < safeMinRuns || lastStates[lane] !== 'clean'
+  );
+
+  return {
+    issueNumber: issue && issue.number ? issue.number : null,
+    owningLanes,
+    requiredLanes: effectiveRequiredLanes,
+    streaks,
+    lastStates,
+    minConsecutiveCleanRuns: safeMinRuns,
+    eligibleForClose: effectiveRequiredLanes.length > 0 && missingOrInsufficientLanes.length === 0,
+    missingOrInsufficientLanes,
+  };
+}
+
+async function syncBugsToGitHubIssues({
+  github,
+  context,
+  core,
+  bugJsonPath,
+  jobLabel,
+  autoCloseResolved = false,
+  requiredCleanLanes = null,
+  minConsecutiveCleanRuns = 2,
+}) {
   if (!fs.existsSync(bugJsonPath)) {
     core.info(`No bug-log.json found at ${bugJsonPath}; skipping GitHub Issue sync.`);
-    return { created: 0, commented: 0, cleanNoted: 0, skipped: 0 };
+    return { created: 0, commented: 0, cleanNoted: 0, closed: 0, candidateClosures: [], skipped: 0 };
   }
 
   const report = JSON.parse(fs.readFileSync(bugJsonPath, 'utf8'));
   const bugs = Array.isArray(report.bugs) ? report.bugs : [];
   const { owner, repo } = context.repo;
   const runUrl = `${process.env.GITHUB_SERVER_URL || 'https://github.com'}/${owner}/${repo}/actions/runs/${context.runId}`;
+  const commitSha = context.sha ? String(context.sha).slice(0, 12) : 'unknown';
   const jobSlug = slugifyJobLabel(jobLabel);
 
   // Fetch existing open auto-QA issues for deduplication and clean-run notes
@@ -46,14 +154,16 @@ async function syncBugsToGitHubIssues({ github, context, core, bugJsonPath, jobL
 
   if (bugs.length === 0 && report.status === 'CLEAN') {
     let cleanNoted = 0;
+    let closed = 0;
+    const candidateClosures = [];
     const cleanMarker = `<!-- cairn-job-clean:${jobSlug} -->`;
     const reproMarker = `<!-- cairn-job-repro:${jobSlug} -->`;
     const maxNotes = 15;
+    const safeMinRuns = Math.max(1, Number.isFinite(minConsecutiveCleanRuns) ? minConsecutiveCleanRuns : 2);
+
     for (const issue of existingIssues) {
-      if (cleanNoted >= maxNotes) break;
       const bodyText = issue.body || '';
-      const belongsToJob = bodyText.includes(`**${jobLabel}**`);
-      let lastState = null;
+      const belongsToJob = bodyText.includes(`**${jobLabel}**`) || bodyText.includes(reproMarker);
       if (typeof github.rest.issues.listComments === 'function') {
         const comments = await github.paginate(github.rest.issues.listComments, {
           owner,
@@ -61,33 +171,87 @@ async function syncBugsToGitHubIssues({ github, context, core, bugJsonPath, jobL
           issue_number: issue.number,
           per_page: 100,
         });
-        for (const c of comments) {
-          const cb = c.body || '';
-          if (cb.includes(cleanMarker)) lastState = 'clean';
-          else if (cb.includes(reproMarker) || cb.includes(`Still reproduced in **${jobLabel}**`)) lastState = 'repro';
-        }
-        if ((belongsToJob || lastState === 'repro') && lastState !== 'clean') {
+        const preEval = evaluateIssueCleanReconciliation({
+          issue,
+          comments,
+          jobSlug,
+          addingCleanNow: false,
+          requiredCleanLanes,
+          minConsecutiveCleanRuns: safeMinRuns,
+        });
+        const currentCount = preEval.streaks[jobSlug] || 0;
+        const lastState = preEval.lastStates[jobSlug] || null;
+        const shouldRecordClean =
+          cleanNoted < maxNotes &&
+          (belongsToJob || lastState === 'repro' || (autoCloseResolved && preEval.owningLanes.includes(jobSlug))) &&
+          (lastState !== 'clean' || (autoCloseResolved && currentCount < safeMinRuns));
+
+        let postedComments = comments;
+        if (shouldRecordClean) {
+          const nextCount = currentCount + 1;
+          const cleanBody = [
+            cleanMarker,
+            `<!-- cairn-clean-count:${jobSlug}:${nextCount} -->`,
+            `Not reproduced in latest **${jobLabel}** run (${nextCount}/${safeMinRuns} consecutive \`CLEAN\`, commit \`${commitSha}\`, CI run [#${context.runId}](${runUrl})).`,
+            autoCloseResolved
+              ? 'Tracking consecutive CLEAN streak across owning lanes.'
+              : 'Keeping this issue open until a human confirms the root cause is resolved.',
+          ].join('\n');
           await github.rest.issues.createComment({
             owner,
             repo,
             issue_number: issue.number,
-            body: [
-              cleanMarker,
-              `Not reproduced in latest **${jobLabel}** run (status \`CLEAN\`, CI run [#${context.runId}](${runUrl})).`,
-              'Keeping this issue open until a human confirms the root cause is resolved.',
-            ].join('\n'),
+            body: cleanBody,
           });
+          postedComments = [...comments, { body: cleanBody }];
           cleanNoted += 1;
+        }
+
+        const postEval = evaluateIssueCleanReconciliation({
+          issue,
+          comments: postedComments,
+          jobSlug,
+          addingCleanNow: !shouldRecordClean && belongsToJob && lastState === 'clean',
+          requiredCleanLanes,
+          minConsecutiveCleanRuns: safeMinRuns,
+        });
+
+        if (postEval.eligibleForClose) {
+          candidateClosures.push({
+            issueNumber: issue.number,
+            requiredLanes: postEval.requiredLanes,
+            streaks: postEval.streaks,
+          });
+          if (autoCloseResolved === true && typeof github.rest.issues.update === 'function') {
+            await github.rest.issues.createComment({
+              owner,
+              repo,
+              issue_number: issue.number,
+              body: [
+                `<!-- cairn-auto-closed:${commitSha} -->`,
+                `Auto-closing verified resolved QA issue after >= ${safeMinRuns} consecutive \`CLEAN\` runs across all required lanes (\`${postEval.requiredLanes.join('`, `')}\`).`,
+                `- **Commit:** \`${commitSha}\``,
+                `- **CI Run:** [#${context.runId}](${runUrl})`,
+              ].join('\n'),
+            });
+            await github.rest.issues.update({
+              owner,
+              repo,
+              issue_number: issue.number,
+              state: 'closed',
+            });
+            closed += 1;
+          }
         }
       }
     }
-    core.info(`bug-log.json (${jobLabel}) is CLEAN; cleanNoted=${cleanNoted}.`);
-    return { created: 0, commented: 0, cleanNoted, skipped: 0 };
+    core.info(`bug-log.json (${jobLabel}) is CLEAN; cleanNoted=${cleanNoted}, candidateClosures=${candidateClosures.length}, closed=${closed}.`);
+    return { created: 0, commented: 0, cleanNoted, closed, candidateClosures, skipped: 0 };
   }
 
   if (bugs.length === 0) {
     core.info(`bug-log.json (${jobLabel}) has 0 bugs (status=${report.status}); no GitHub Issues to file.`);
-    return { created: 0, commented: 0, cleanNoted: 0, skipped: 0 };
+    return { created: 0, commented: 0, cleanNoted: 0, closed: 0, candidateClosures: [], skipped: 0 };
   }
 
   // Ensure labels exist (ignore 422 if already created)
@@ -129,7 +293,7 @@ async function syncBugsToGitHubIssues({ github, context, core, bugJsonPath, jobL
         issue_number: existing.number,
         body: [
           reproMarker,
-          `Still reproduced in **${jobLabel}** (CI run [#${context.runId}](${runUrl})).`,
+          `Still reproduced in **${jobLabel}** (commit \`${commitSha}\`, CI run [#${context.runId}](${runUrl})).`,
           `- **Category:** \`${category}\``,
           `- **Location:** \`${bug.location || 'unknown'}\``,
           `- **Details:** ${String(bug.message || '').slice(0, 1500)}`,
@@ -143,7 +307,7 @@ async function syncBugsToGitHubIssues({ github, context, core, bugJsonPath, jobL
     const body = [
       marker,
       reproMarker,
-      `Automatically discovered by **${jobLabel}** in CI run [#${context.runId}](${runUrl}).`,
+      `Automatically discovered by **${jobLabel}** (commit \`${commitSha}\`) in CI run [#${context.runId}](${runUrl}).`,
       '',
       '| Field | Value |',
       '|---|---|',
@@ -178,7 +342,14 @@ async function syncBugsToGitHubIssues({ github, context, core, bugJsonPath, jobL
 
   const skipped = Math.max(0, bugs.length - toProcess.length);
   core.info(`GitHub Issue sync (${jobLabel}): created=${created}, commented=${commented}, capped_skipped=${skipped}`);
-  return { created, commented, cleanNoted: 0, skipped };
+  return { created, commented, cleanNoted: 0, closed: 0, candidateClosures: [], skipped };
 }
 
-module.exports = { syncBugsToGitHubIssues, getBugFingerprint, slugifyJobLabel };
+module.exports = {
+  syncBugsToGitHubIssues,
+  getBugFingerprint,
+  slugifyJobLabel,
+  extractReproLanes,
+  computeLaneCleanStreaks,
+  evaluateIssueCleanReconciliation,
+};

@@ -1,6 +1,12 @@
 package com.selfcarehero.nativeapp.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -916,6 +922,16 @@ fun TodayScreen(
                 onOpenSystemsHub = { onNavigateGrowth(GrowthHub.SYSTEMS) },
                 onLogFriction = { id, name -> frictionTarget = Triple(id, name, null) },
                 onOpenTimeBlocking = { onNavigate(SanctuaryRoute.TIME_BLOCK) }
+            )
+        }
+
+        // 3a. Flagship Guided Practice Studio — Everyday English Speaking & Conversation Recommendation
+        item(key = "today-english-flagship-studio") {
+            EnglishFlagshipEntryCard(
+                appState = appState,
+                todayStr = today,
+                viewModel = viewModel,
+                compactMode = true
             )
         }
 
@@ -1936,7 +1952,11 @@ fun TodayScreen(
                                                 }
                                             }
 
-                                            AnimatedVisibility(visible = isExpanded) {
+                                            AnimatedVisibility(
+                                                visible = isExpanded,
+                                                enter = if (style.reducedMotion) EnterTransition.None else fadeIn() + expandVertically(),
+                                                exit = if (style.reducedMotion) ExitTransition.None else fadeOut() + shrinkVertically()
+                                            ) {
                                                 FlowRow(
                                                     modifier = Modifier.fillMaxWidth(),
                                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -2191,7 +2211,11 @@ fun TodayScreen(
                             }
                         }
                     }
-                    AnimatedVisibility(visible = showCompletedBlocks) {
+                    AnimatedVisibility(
+                        visible = showCompletedBlocks,
+                        enter = if (style.reducedMotion) EnterTransition.None else fadeIn() + expandVertically(),
+                        exit = if (style.reducedMotion) ExitTransition.None else fadeOut() + shrinkVertically()
+                    ) {
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             cmd.completedBlocks.forEach { item ->
                                 CompletedAgendaRow(
@@ -2950,7 +2974,11 @@ fun TodayScreen(
                     color = style.text2
                 )
 
-                AnimatedVisibility(visible = showMoreForToday) {
+                AnimatedVisibility(
+                    visible = showMoreForToday,
+                    enter = if (style.reducedMotion) EnterTransition.None else fadeIn() + expandVertically(),
+                    exit = if (style.reducedMotion) ExitTransition.None else fadeOut() + shrinkVertically()
+                ) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         HorizontalDivider(thickness = 1.dp, color = style.line)
 

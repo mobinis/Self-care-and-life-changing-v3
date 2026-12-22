@@ -257,7 +257,10 @@ fun SettingsScreen(
                                             while (maxDim / sample > 256) {
                                                 sample *= 2
                                             }
-                                            val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sample }
+                                            val decodeOpts = BitmapFactory.Options().apply {
+                                                inSampleSize = sample
+                                                inPreferredConfig = Bitmap.Config.RGB_565
+                                            }
                                             BitmapFactory.decodeFile(customAvatarPath, decodeOpts)?.asImageBitmap()
                                         }
                                     }.getOrNull()

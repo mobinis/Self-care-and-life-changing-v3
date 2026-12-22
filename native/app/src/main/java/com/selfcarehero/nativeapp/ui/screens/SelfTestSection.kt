@@ -704,6 +704,11 @@ private fun SelfTestDiagnosticsLabCard(
                     style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
                     color = style.emberText
                 )
+                Text(
+                    text = "Vault dual-truth: ${inspector.vaultDriftSummary}",
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                    color = style.text2
+                )
             }
         }
 

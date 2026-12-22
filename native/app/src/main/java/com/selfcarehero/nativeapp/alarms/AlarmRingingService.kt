@@ -301,7 +301,7 @@ class AlarmRingingService : Service() {
         // due to WakeLock acquisition or Room/Keystore cold-start latency.
         ServiceCompat.startForeground(this, notifId, notification, fgsType)
 
-        acquireRingingWakeLock()
+        acquireRingingWakeLock(requestedTimeoutMs)
 
         if (wasRinging && previousNotifId != notifId) {
             postMissedAlarmNotification(
@@ -453,15 +453,27 @@ class AlarmRingingService : Service() {
         runCatching { nm.notify(missedNotifId, missedNotif) }
     }
 
-    private fun acquireRingingWakeLock() {
-        if (wakeLock?.isHeld == true) return
-        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
-        wakeLock = pm.newWakeLock(
-            PowerManager.PARTIAL_WAKE_LOCK,
-            "SelfCareHero::AlarmRingingWakeLock"
-        ).apply {
-            setReferenceCounted(false)
-            acquire(MAX_RING_DURATION_MS + 30_000L)
+    private fun acquireRingingWakeLock(timeoutMs: Long = MAX_RING_DURATION_MS) {
+        val safeTimeoutMs = timeoutMs.coerceIn(5_000L, MAX_RING_DURATION_MS + 30_000L)
+        releaseRingingWakeLock()
+        runCatching {
+            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+            wakeLock = pm.newWakeLock(
+                PowerManager.PARTIAL_WAKE_LOCK,
+                "SelfCareHero::AlarmRingingWakeLock"
+            ).apply {
+                setReferenceCounted(false)
+                acquire(safeTimeoutMs)
+            }
+        }.onFailure { error ->
+            Log.w(TAG, "Failed to acquire ringing WakeLock: ${error::class.java.simpleName}")
+            runCatching {
+                DeviceProtectedAlarmStore(applicationContext).appendEvent(
+                    alarmId = "ringing_service",
+                    eventType = AlarmEventDiagnosticPolicy.EVENT_ERROR,
+                    detail = "wakelock_acquire_failed=${error::class.java.simpleName}"
+                )
+            }
         }
     }
 

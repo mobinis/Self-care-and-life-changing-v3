@@ -1,6 +1,12 @@
 package com.selfcarehero.nativeapp.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -393,13 +399,13 @@ fun EnergyWaveHorizonTimeline(
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                         color = if (isSelected) style.emberText else style.text,
-                                        maxLines = 1
+                                        maxLines = 2
                                     )
                                     Text(
                                         text = sub,
                                         style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily, fontSize = 10.sp),
                                         color = if (isSelected) style.emberText else style.text2,
-                                        maxLines = 1
+                                        maxLines = 2
                                     )
                                 }
                             }
@@ -424,7 +430,7 @@ fun EnergyWaveHorizonTimeline(
                     Text(
                         text = if (showOpenTimeFinder) "Hide Open Time" else "Find Open Time (${openGaps.count { !it.isPast }})",
                         style = MaterialTheme.typography.labelSmall,
-                        maxLines = 1
+                        maxLines = 2
                     )
                 }
                 CairnSecondaryButton(
@@ -432,12 +438,16 @@ fun EnergyWaveHorizonTimeline(
                     modifier = Modifier.weight(0.75f).heightIn(min = 48.dp),
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
                 ) {
-                    Text("Split Range", style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                    Text("Split Range", style = MaterialTheme.typography.labelSmall, maxLines = 2)
                 }
             }
 
             // Interactive Find Open Time Drawer tied to real timeline gaps & circadian fit
-            AnimatedVisibility(visible = showOpenTimeFinder) {
+            AnimatedVisibility(
+                visible = showOpenTimeFinder,
+                enter = if (style.reducedMotion) EnterTransition.None else fadeIn() + expandVertically(),
+                exit = if (style.reducedMotion) ExitTransition.None else fadeOut() + shrinkVertically()
+            ) {
                 CairnSunkenBox(borderColor = style.ember.copy(alpha = 0.45f)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -1002,7 +1012,11 @@ private fun WaveBlockCard(
             }
 
             // Progressive disclosure for rich duration/split/combine/scope-variant edits
-            AnimatedVisibility(visible = isExpanded) {
+            AnimatedVisibility(
+                visible = isExpanded,
+                enter = if (style.reducedMotion) EnterTransition.None else fadeIn() + expandVertically(),
+                exit = if (style.reducedMotion) ExitTransition.None else fadeOut() + shrinkVertically()
+            ) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (!block.minimumTitle.isNullOrBlank() || block.minimumDurationMinutes != null || !block.stretchTitle.isNullOrBlank() || block.stretchDurationMinutes != null) {
                         val activeVar = block.activeScopeVariant ?: "standard"

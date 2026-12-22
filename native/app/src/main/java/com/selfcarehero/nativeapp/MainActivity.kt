@@ -45,6 +45,8 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -91,6 +93,7 @@ import com.selfcarehero.nativeapp.ui.components.ThoughtReframeDialog
 import com.selfcarehero.nativeapp.ui.components.UniversalQuickAddDialog
 import com.selfcarehero.nativeapp.ui.components.WarmConnectionSheetDialog
 import com.selfcarehero.nativeapp.ui.screens.AiCommandCenterScreen
+import com.selfcarehero.nativeapp.ui.screens.EnglishPracticeStudioWorkspaceOverlay
 import com.selfcarehero.nativeapp.ui.screens.FieldbookWorkspaceOverlay
 import com.selfcarehero.nativeapp.ui.screens.GrowthScreen
 import com.selfcarehero.nativeapp.ui.screens.InsightsScreen
@@ -238,6 +241,7 @@ internal fun SanctuaryAppRoot(
     val showBackupHub by viewModel.showBackupHub.collectAsState()
     val showRewardStore by viewModel.showRewardStore.collectAsState()
     val fieldbookOpen by viewModel.fieldbookOpen.collectAsState()
+    val englishStudioOpen by viewModel.englishStudioOpen.collectAsState()
     val activeFieldbookGuideId by viewModel.activeFieldbookGuideId.collectAsState()
     val fieldbookStepSessionGuideId by viewModel.fieldbookStepSessionGuideId.collectAsState()
     val showLifeToolkit by viewModel.showLifeToolkit.collectAsState()
@@ -391,6 +395,9 @@ internal fun SanctuaryAppRoot(
             growthHub: GrowthHub? = null,
             recordHistory: Boolean = true
         ): Boolean {
+            if (englishStudioOpen) {
+                viewModel.closeEnglishStudio()
+            }
             if (fieldbookOpen) {
                 viewModel.closeFieldbook()
             }
@@ -452,6 +459,10 @@ internal fun SanctuaryAppRoot(
                 viewModel.selectFieldbookGuide(null)
                 return
             }
+            if (englishStudioOpen) {
+                viewModel.closeEnglishStudio()
+                return
+            }
             if (fieldbookOpen) {
                 viewModel.closeFieldbook()
                 return
@@ -467,7 +478,7 @@ internal fun SanctuaryAppRoot(
             navigateTo(route = targetRoute, growthHub = targetHub, recordHistory = false)
         }
 
-        BackHandler(enabled = fieldbookOpen || !backPreview.shouldExitApp) {
+        BackHandler(enabled = englishStudioOpen || fieldbookOpen || !backPreview.shouldExitApp) {
             handleBack()
         }
 
@@ -790,6 +801,27 @@ internal fun SanctuaryAppRoot(
                                 viewModel.closeFieldbook()
                                 navigateTo(route)
                             },
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .widthIn(max = 900.dp)
+                        )
+                    }
+                }
+
+                if (englishStudioOpen) {
+                    ResolveScreenSanctuaryStyle(
+                        screenKey = "growth",
+                        themeSettings = appState.themePersonalization,
+                        presetOverride = prefs.stylePreset,
+                        isDarkMode = isDarkMode,
+                        tier4ThemePack = activeThemePack,
+                        tier4FontPack = activeFontPack,
+                        tier4FontScale = resolvedFontScale.toFloat(),
+                        tier4ReducedMotion = tier4ReducedMotion
+                    ) {
+                        EnglishPracticeStudioWorkspaceOverlay(
+                            viewModel = viewModel,
+                            onClose = { viewModel.closeEnglishStudio() },
                             modifier = Modifier
                                 .fillMaxSize()
                                 .widthIn(max = 900.dp)
@@ -1248,12 +1280,16 @@ internal fun SanctuaryAppRoot(
                                 ) {
                                     Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                         if (!p.valid) {
-                                            Text("Invalid backup: ${p.error}", color = style.danger, style = MaterialTheme.typography.bodySmall)
+                                            Text(
+                                                "Import blocked — your existing workspace is unchanged (${p.error}). Choose another backup file or export a clean copy.",
+                                                color = style.danger,
+                                                style = MaterialTheme.typography.bodySmall
+                                            )
                                         } else {
                                             val checksumFailed = p.checksumVerified == false
                                             val checksumOk = p.checksumVerified == true
                                             val statusLabel = when {
-                                                checksumFailed -> "Checksum mismatch: ${p.sourceFormat} — restore blocked"
+                                                checksumFailed -> "Import blocked — your existing data is unchanged (checksum mismatch on ${p.sourceFormat}). Re-export a clean backup or check the file."
                                                 checksumOk -> "Verified: ${p.sourceFormat}"
                                                 else -> "Unverified (no checksum): ${p.sourceFormat}"
                                             }
@@ -1323,7 +1359,8 @@ internal fun SanctuaryAppRoot(
                             text = "Crash Recovery Report",
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.SemiBold,
-                            color = style.danger
+                            color = style.danger,
+                            modifier = Modifier.semantics { heading() }
                         )
                         Text(
                             text = "Last run stopped unexpectedly${activeCrash.activeScreenTourRoute?.let { " on screen '$it'" } ?: ""}. Copy this log to share.",
@@ -1393,7 +1430,8 @@ internal fun SanctuaryAppRoot(
                             text = "Encrypted Vault Attention Needed",
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.SemiBold,
-                            color = style.danger
+                            color = style.danger,
+                            modifier = Modifier.semantics { heading() }
                         )
                         Text(
                             text = activeLoadError,
@@ -1401,7 +1439,7 @@ internal fun SanctuaryAppRoot(
                             color = style.text2
                         )
                         Text(
-                            text = "Cairn paused initialization cleanly instead of overwriting your stored vault. Retry unlock or restore from an encrypted backup.",
+                            text = "Your stored encrypted vault was kept untouched. Tap Open Backups to restore from a .scb or .json backup, or tap Retry Restore if device credentials were locked.",
                             style = MaterialTheme.typography.bodySmall,
                             color = style.text
                         )

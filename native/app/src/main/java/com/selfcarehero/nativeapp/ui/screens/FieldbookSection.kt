@@ -2718,15 +2718,20 @@ private fun FieldbookUsableGuideView(
                 }
 
                 if (linkedBlocks.isNotEmpty()) {
-                    Text(
-                        text = "${linkedBlocks.size} linked Time Block(s) · tap to open schedule",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = style.emberText,
+                    Box(
                         modifier = Modifier
+                            .heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(style.smallCorner))
                             .clickable(role = Role.Button, onClick = onOpenTimeBlocking)
-                            .padding(vertical = 6.dp)
-                    )
+                            .padding(horizontal = 6.dp),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        Text(
+                            text = "${linkedBlocks.size} linked Time Block(s) · tap to open schedule",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = style.emberText
+                        )
+                    }
                 }
 
                 if (linkedSkills.isNotEmpty() || linkedPathways.isNotEmpty()) {

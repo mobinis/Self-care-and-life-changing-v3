@@ -3100,12 +3100,21 @@ private fun LiveCompatibilityCard(
 
         if (report.warnings.isNotEmpty()) {
             report.warnings.forEach { warn ->
-                Text(
-                    text = "[WARN ${warn.code}] ${warn.message}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = style.warn,
-                    modifier = Modifier.clickable { onClickIssue(warn) }
-                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(style.smallCorner))
+                        .clickable { onClickIssue(warn) }
+                        .padding(horizontal = 6.dp, vertical = 6.dp),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    Text(
+                        text = "[WARN ${warn.code}] ${warn.message}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = style.warn
+                    )
+                }
             }
         }
     }

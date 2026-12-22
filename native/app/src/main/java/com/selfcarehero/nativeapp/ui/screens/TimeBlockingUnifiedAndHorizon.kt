@@ -146,16 +146,21 @@ fun UnifiedAgendaNowContent(
                         color = style.text2
                     )
                     if (!state.isToday) {
-                        Text(
-                            text = "Back to Today",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = style.emberText,
-                            fontWeight = FontWeight.SemiBold,
+                        Box(
                             modifier = Modifier
+                                .heightIn(min = 48.dp)
                                 .clip(RoundedCornerShape(style.smallCorner))
-                                .clickable { onJumpToToday() }
-                                .padding(horizontal = 6.dp, vertical = 2.dp)
-                        )
+                                .clickable(role = Role.Button) { onJumpToToday() }
+                                .padding(horizontal = 8.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "Back to Today",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = style.emberText,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
                     }
                 }
             }
@@ -1005,6 +1010,7 @@ fun HorizonPlanContent(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .heightIn(min = 56.dp)
                         .clickable { showFindTimeSheet = true }
                         .padding(horizontal = 14.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1120,15 +1126,20 @@ fun HorizonPlanContent(
                 style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
                 color = style.text3
             )
-            Text(
-                text = if (showMoreTools) "Hide planning tools" else "Planning tools",
-                style = MaterialTheme.typography.labelMedium,
-                color = style.text2,
+            Box(
                 modifier = Modifier
+                    .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(style.smallCorner))
-                    .clickable { showMoreTools = !showMoreTools }
-                    .padding(horizontal = 8.dp, vertical = 10.dp)
-            )
+                    .clickable(role = Role.Button) { showMoreTools = !showMoreTools }
+                    .padding(horizontal = 8.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = if (showMoreTools) "Hide planning tools" else "Planning tools",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = style.text2
+                )
+            }
         }
 
         if (showMoreTools) {
@@ -1494,11 +1505,12 @@ private fun HorizonTimelineSpineRow(
                         color = style.ember,
                         tonalElevation = 0.dp,
                         modifier = Modifier
+                            .heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(18.dp))
-                            .clickable { onTapNowAction() }
+                            .clickable(role = Role.Button) { onTapNowAction() }
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {

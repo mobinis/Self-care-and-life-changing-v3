@@ -583,26 +583,38 @@ internal fun ProgressionLabOverhaulSection(
                                             color = style.text2
                                         )
                                         if (linkedSkill != null) {
-                                            Text(
-                                                text = "Skill: ${linkedSkill.n}",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.Medium,
-                                                color = style.ok,
+                                            Box(
                                                 modifier = Modifier
+                                                    .heightIn(min = 48.dp)
                                                     .clip(RoundedCornerShape(style.smallCorner))
                                                     .clickable { viewModel.selectGrowthHub(GrowthHub.DOMAINS) }
-                                            )
+                                                    .padding(horizontal = 6.dp),
+                                                contentAlignment = Alignment.CenterStart
+                                            ) {
+                                                Text(
+                                                    text = "Skill: ${linkedSkill.n}",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.Medium,
+                                                    color = style.ok
+                                                )
+                                            }
                                         }
                                         if (linkedRoadmap != null) {
-                                            Text(
-                                                text = "Roadmap Link",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.Medium,
-                                                color = style.emberText,
+                                            Box(
                                                 modifier = Modifier
+                                                    .heightIn(min = 48.dp)
                                                     .clip(RoundedCornerShape(style.smallCorner))
                                                     .clickable { viewModel.selectGrowthHub(GrowthHub.ROADMAP) }
-                                            )
+                                                    .padding(horizontal = 6.dp),
+                                                contentAlignment = Alignment.CenterStart
+                                            ) {
+                                                Text(
+                                                    text = "Roadmap Link",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.Medium,
+                                                    color = style.emberText
+                                                )
+                                            }
                                         }
                                     }
                                 }

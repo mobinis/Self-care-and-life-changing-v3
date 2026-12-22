@@ -1388,6 +1388,8 @@ fun AlmanacWeekTabContent(
                         border = BorderStroke(1.dp, if (isToday) style.ember else style.line),
                         modifier = Modifier
                             .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(style.controlCorner))
                             .clickable { onSelectDayAndOpenToday(iso) }
                     ) {
                         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

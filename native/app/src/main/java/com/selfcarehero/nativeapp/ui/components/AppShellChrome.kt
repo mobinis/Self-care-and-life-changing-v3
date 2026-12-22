@@ -1,6 +1,12 @@
 package com.selfcarehero.nativeapp.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -55,6 +61,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -672,14 +679,14 @@ private fun MoreMenuQuickTile(
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
                     color = style.text,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = style.text2,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }
@@ -761,14 +768,14 @@ private fun MoreMenuRowItem(
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium,
                 color = titleColor ?: style.text,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
                 color = style.text2,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
         }
@@ -1016,7 +1023,8 @@ private fun BottomNavTabItem(
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 color = labelTint,
-                maxLines = 1,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
         }
@@ -1032,7 +1040,12 @@ fun FloatingToastBanner(
     onDismiss: (() -> Unit)? = null
 ) {
     val style = LocalSanctuaryStyle.current
-    AnimatedVisibility(visible = !message.isNullOrBlank(), modifier = modifier) {
+    AnimatedVisibility(
+        visible = !message.isNullOrBlank(),
+        modifier = modifier,
+        enter = if (style.reducedMotion) EnterTransition.None else fadeIn() + expandVertically(),
+        exit = if (style.reducedMotion) ExitTransition.None else fadeOut() + shrinkVertically()
+    ) {
         Surface(
             modifier = Modifier.semantics {
                 liveRegion = LiveRegionMode.Polite

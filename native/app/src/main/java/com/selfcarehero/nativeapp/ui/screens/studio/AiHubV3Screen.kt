@@ -1366,9 +1366,22 @@ fun AiHubV3Screen(
                         item {
                             CairnSunkenBox(borderColor = style.ok) {
                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
                                         Text("MCP JSON-RPC Result", style = MaterialTheme.typography.labelSmall, color = style.ok, fontWeight = FontWeight.SemiBold)
-                                        Text("Clear", style = MaterialTheme.typography.labelSmall, color = style.text3, modifier = Modifier.clickable { dryRunOutput = null })
+                                        Box(
+                                            modifier = Modifier
+                                                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                                .clip(RoundedCornerShape(style.smallCorner))
+                                                .clickable(role = Role.Button) { dryRunOutput = null }
+                                                .padding(horizontal = 8.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text("Clear", style = MaterialTheme.typography.labelSmall, color = style.text2)
+                                        }
                                     }
                                     Text(output, style = MaterialTheme.typography.bodySmall.copy(fontFamily = CairnMonoFamily), color = style.text)
                                 }

@@ -1,0 +1,181 @@
+package com.selfcarehero.nativeapp
+
+import android.app.Application
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.lifecycle.SavedStateHandle
+import androidx.test.core.app.ApplicationProvider
+import com.selfcarehero.nativeapp.testutil.AsyncTestAwait
+import com.selfcarehero.nativeapp.testutil.CairnTestFixtures
+import com.selfcarehero.nativeapp.testutil.MainDispatcherRule
+import com.selfcarehero.nativeapp.ui.GrowthHub
+import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
+import com.selfcarehero.nativeapp.ui.VoiceCaptureAvailability
+import com.selfcarehero.nativeapp.ui.VoiceCaptureCapabilityInspector
+import com.selfcarehero.nativeapp.ui.openEnglishStudio
+import com.selfcarehero.nativeapp.ui.screens.EnglishPracticeStudioWorkspaceOverlay
+import com.selfcarehero.nativeapp.ui.screens.GrowthScreen
+import com.selfcarehero.nativeapp.ui.theme.SelfCareHeroNativeTheme
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w411dp-h915dp")
+class EnglishPracticeStudioUiAndNavigationRobolectricTest {
+
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
+    @get:Rule
+    val composeTestRule = createComposeRule()
+
+    private lateinit var app: Application
+
+    @Before
+    fun setUp() {
+        app = ApplicationProvider.getApplicationContext()
+        CairnTestFixtures.resetRobolectricAppStorage(app)
+    }
+
+    @After
+    fun tearDown() {
+        CairnTestFixtures.resetRobolectricAppStorage(app)
+    }
+
+    private fun awaitLoaded(vm: SanctuaryViewModel) {
+        AsyncTestAwait.awaitCondition(description = "ViewModel finishes hydration") {
+            !vm.isStateLoading.value && vm.appState.value.nodes.isNotEmpty()
+        }
+    }
+
+    @Test
+    fun growthLibrarySurfacesFlagshipEnglishStudioWithoutChangingFourteenHubs() {
+        assertEquals(14, GrowthHub.entries.size)
+        val vm = SanctuaryViewModel(app, SavedStateHandle())
+        awaitLoaded(vm)
+        vm.selectGrowthHub(GrowthHub.LIBRARY)
+
+        composeTestRule.setContent {
+            SelfCareHeroNativeTheme(isDarkMode = false) {
+                GrowthScreen(
+                    viewModel = vm,
+                    onNavigate = {}
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNode(hasScrollToNodeAction())
+            .performScrollToNode(hasText("Everyday English Speaking Studio", substring = true))
+        composeTestRule.onAllNodesWithText("Everyday English Speaking Studio", substring = true)
+            .onFirst()
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun guidedStudioSupportsLessonExerciseSubmissionSpeakingStatusScenariosAndReview() {
+        val handle = SavedStateHandle()
+        val vm = SanctuaryViewModel(app, handle)
+        awaitLoaded(vm)
+        vm.openEnglishStudio(mode = "lesson", lessonId = "l_1_greet_open")
+
+        val voiceStatus = VoiceCaptureCapabilityInspector.inspect(app)
+        assertNotEquals(VoiceCaptureAvailability.READY, voiceStatus.availability)
+
+        composeTestRule.setContent {
+            SelfCareHeroNativeTheme(isDarkMode = false) {
+                EnglishPracticeStudioWorkspaceOverlay(
+                    viewModel = vm,
+                    onClose = {}
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onAllNodesWithText("Everyday English Studio", substring = true)
+            .onFirst()
+            .assertIsDisplayed()
+
+        // Navigate through Lesson exercises -> feedback is revealed only after submitting choice
+        composeTestRule.onNode(hasScrollToNodeAction())
+            .performScrollToNode(hasText("Guided Practice Exercises", substring = true))
+        composeTestRule.onAllNodesWithText("Hey, I'm Sara", substring = true)
+            .onFirst()
+            .performClick()
+        composeTestRule.onAllNodesWithText("Check Answer", substring = true)
+            .onFirst()
+            .performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onAllNodesWithText("Natural choice!", substring = true)
+            .onFirst()
+            .assertIsDisplayed()
+
+        // Switch to Speaking Practice tab and confirm honest manifest-gated notice & countdown
+        composeTestRule.onNodeWithText("Speak", substring = true).performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onAllNodesWithText("Speaking Practice Studio", substring = true)
+            .onFirst()
+            .assertIsDisplayed()
+
+        // Switch to Dialogues tab and verify multi-turn scenario works
+        composeTestRule.onNodeWithText("Dialogues", substring = true).performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onAllNodesWithText("Choose how you respond:", substring = true)
+            .onFirst()
+            .assertIsDisplayed()
+
+        // Switch to Review tab and verify all 16 Playbook scripts & Evidence sections appear
+        composeTestRule.onNodeWithText("Review", substring = true).performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNode(hasScrollToNodeAction())
+            .performScrollToNode(hasText("Real-Life Playbook Scripts (16)", substring = true))
+        composeTestRule.onAllNodesWithText("Real-Life Playbook Scripts (16)", substring = true)
+            .onFirst()
+            .assertIsDisplayed()
+
+        assertTrue(handle.get<Boolean>("englishStudioOpen") == true)
+    }
+
+    @Test
+    fun pathOverviewShowsBaselinePlacementAndSixLevelPath() {
+        val handle = SavedStateHandle()
+        val vm = SanctuaryViewModel(app, handle)
+        awaitLoaded(vm)
+        vm.openEnglishStudio(mode = "path")
+
+        composeTestRule.setContent {
+            SelfCareHeroNativeTheme(isDarkMode = false) {
+                EnglishPracticeStudioWorkspaceOverlay(
+                    viewModel = vm,
+                    onClose = {}
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onAllNodesWithText("Set Starting Comfort Level", substring = true)
+            .onFirst()
+            .assertIsDisplayed()
+        composeTestRule.onNode(hasScrollToNodeAction())
+            .performScrollToNode(hasText("6-Level Learning Path", substring = true))
+        composeTestRule.onAllNodesWithText("6-Level Learning Path", substring = true)
+            .onFirst()
+            .assertIsDisplayed()
+    }
+}

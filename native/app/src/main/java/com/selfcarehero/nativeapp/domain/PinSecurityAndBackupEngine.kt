@@ -373,6 +373,12 @@ object BackupEngine {
         } catch (err: Exception) {
             return BackupValidationResult(valid = false, error = "Failed to decode AppState: ${err.message}")
         }
+        if (decodedState.v !in 1..STORAGE_VERSION) {
+            return BackupValidationResult(
+                valid = false,
+                error = "Unsupported backup state schema version: v${decodedState.v} (supported: 1..$STORAGE_VERSION)."
+            )
+        }
 
         val wrappedPayload = if (stateEl != null) {
             try {
@@ -381,6 +387,12 @@ object BackupEngine {
                 null
             }
         } else null
+        if (wrappedPayload != null && wrappedPayload.schemaVersion !in 1..STORAGE_VERSION) {
+            return BackupValidationResult(
+                valid = false,
+                error = "Unsupported backup envelope schema version: v${wrappedPayload.schemaVersion} (supported: 1..$STORAGE_VERSION)."
+            )
+        }
 
         val (checksumVerified, integritySource) = when {
             rootObj["checksum"] != null -> {

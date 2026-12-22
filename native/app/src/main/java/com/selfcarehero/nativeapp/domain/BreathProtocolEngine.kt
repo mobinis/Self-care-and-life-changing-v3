@@ -113,7 +113,7 @@ object BreathProtocolEngine {
 
     fun createInitialBreathState(id: BreathTechniqueId): BreathStepState {
         val protocol = getBreathProtocol(id)
-        val first = protocol.steps.first()
+        val first = protocol.steps.firstOrNull() ?: BreathStep(BreathPhase.INHALE, 4)
         return BreathStepState(
             stepIndex = 0,
             phase = first.phase,

@@ -110,7 +110,7 @@ fun normalizeFontPresetId(raw: String?): String {
 
 fun resolveFontPresetMeta(raw: String?): FontPresetMeta {
     val id = normalizeFontPresetId(raw)
-    return CairnFontPresets.first { it.id == id }
+    return CairnFontPresets.firstOrNull { it.id == id } ?: CairnFontPresets.first()
 }
 
 fun buildTypographyForPreset(fontPresetId: String?, fontScaleFactor: Float = 1.0f): Typography {

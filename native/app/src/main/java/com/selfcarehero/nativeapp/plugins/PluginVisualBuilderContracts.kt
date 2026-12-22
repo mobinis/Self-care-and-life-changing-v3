@@ -879,10 +879,15 @@ object PluginVisualBuilderEngine {
             return EditorMutationResult(false, session, avail.disabledReason)
         }
         val nodes = session.draft.document.nodes.sortedBy { it.orderIndex }
-        val node = nodes.first { it.nodeId == nodeId }
+        val node = nodes.firstOrNull { it.nodeId == nodeId }
+            ?: return EditorMutationResult(false, session, "Block '$nodeId' not found.")
         val siblings = nodes.filter { it.parentId == node.parentId }
         val sibIdx = siblings.indexOfFirst { it.nodeId == nodeId }
-        val targetContainer = siblings.take(sibIdx).last { it.type == PluginNodeType.CONTAINER.id }
+        if (sibIdx <= 0) {
+            return EditorMutationResult(false, session, "No preceding container block found to indent into.")
+        }
+        val targetContainer = siblings.take(sibIdx).lastOrNull { it.type == PluginNodeType.CONTAINER.id }
+            ?: return EditorMutationResult(false, session, "No preceding container block found to indent into.")
         return moveNodeRelative(session, nodeId, targetContainer.nodeId, BuilderDropPlacement.INSIDE, hostProfile)
     }
 
@@ -896,7 +901,8 @@ object PluginVisualBuilderEngine {
             return EditorMutationResult(false, session, avail.disabledReason)
         }
         val nodes = session.draft.document.nodes.sortedBy { it.orderIndex }
-        val node = nodes.first { it.nodeId == nodeId }
+        val node = nodes.firstOrNull { it.nodeId == nodeId }
+            ?: return EditorMutationResult(false, session, "Block '$nodeId' not found.")
         val parentId = node.parentId ?: return EditorMutationResult(false, session, "Already at root level.")
         return moveNodeRelative(session, nodeId, parentId, BuilderDropPlacement.AFTER, hostProfile)
     }

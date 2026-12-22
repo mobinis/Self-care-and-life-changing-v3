@@ -254,16 +254,21 @@ fun CairnKickerHeader(
             modifier = Modifier.semantics { heading() }
         )
         if (trailingActionLabel != null && onTrailingAction != null) {
-            Text(
-                text = trailingActionLabel,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Medium,
-                color = style.emberText,
+            Box(
                 modifier = Modifier
+                    .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(style.smallCorner))
                     .clickable(role = Role.Button, onClick = onTrailingAction)
-                    .padding(horizontal = 8.dp, vertical = 6.dp)
-            )
+                    .padding(horizontal = 10.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = trailingActionLabel,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = style.emberText
+                )
+            }
         }
     }
 }
@@ -326,7 +331,7 @@ fun CairnSectionTitle(
                         style = MaterialTheme.typography.titleSmall.copy(fontFamily = style.displayFontFamily),
                         fontWeight = FontWeight.SemiBold,
                         color = style.text,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.semantics { heading() }
                     )
@@ -418,7 +423,7 @@ fun <T> CairnSegmentBar(
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                             color = if (active) style.onPrimary else style.text2,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
@@ -512,7 +517,7 @@ fun <T> CairnDomainTabStrip(
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                         color = fg,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                     if (tab.badgeCount != null && tab.badgeCount > 0) {
@@ -606,7 +611,7 @@ fun <T> CairnSubTabBar(
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                                 color = if (active) pal.ink else style.text2,
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
@@ -659,14 +664,14 @@ fun CairnStatPill(
                     style = MaterialTheme.typography.labelLarge.copy(fontFamily = CairnMonoFamily),
                     fontWeight = FontWeight.SemiBold,
                     color = pal.ink,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelSmall,
                     color = pal.ink.copy(alpha = 0.78f),
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }
@@ -857,7 +862,7 @@ fun CairnSelectChip(
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                 color = fg,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
         }
@@ -1121,7 +1126,7 @@ fun CairnStatusDot(
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Medium,
             color = textColor,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
     }

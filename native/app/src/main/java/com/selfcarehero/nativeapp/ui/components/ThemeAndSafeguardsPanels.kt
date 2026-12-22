@@ -1208,10 +1208,14 @@ fun DataSafeguardsPanel(
                         }
                         CairnSunkenBox(borderColor = borderTint) {
                             if (!currentPreview.valid) {
-                                Text("Validation Error: ${currentPreview.error}", color = style.danger, style = MaterialTheme.typography.bodySmall)
+                                Text(
+                                    "Import blocked — your existing workspace is unchanged (${currentPreview.error}). Select a valid backup file or re-export a clean copy.",
+                                    color = style.danger,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
                             } else {
                                 val statusText = when {
-                                    checksumFailed -> "Checksum mismatch: ${currentPreview.sourceFormat} — restore blocked"
+                                    checksumFailed -> "Import blocked — your existing data is unchanged (checksum mismatch on ${currentPreview.sourceFormat}). Re-export a clean backup or check the file."
                                     checksumVerified -> "Verified: ${currentPreview.sourceFormat}"
                                     else -> "Unverified (no checksum): ${currentPreview.sourceFormat}"
                                 }

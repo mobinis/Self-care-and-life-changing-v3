@@ -251,25 +251,30 @@ object AnalyticsAndReviewEngine {
         val habits = state.nodes.filter { it.p != "0" }
         val moodByDate = linkedMapOf<String, Int>()
         state.jr.forEach { moodByDate[it.d] = it.m }
+        val totalMoodCount = moodByDate.size
+        val totalMoodSum = moodByDate.values.sum()
+        val doneDatesByHabit = HashMap<String, HashSet<String>>(habits.size * 2)
+        state.ev.forEach { ev ->
+            doneDatesByHabit.getOrPut(ev.n) { HashSet() }.add(ev.d)
+        }
 
         habits.forEach { habit ->
-            val doneDates = state.ev.filter { it.n == habit.id }.mapTo(mutableSetOf()) { it.d }
+            val doneDates = doneDatesByHabit[habit.id]
+            if (doneDates.isNullOrEmpty()) return@forEach
+
             var sumDone = 0
             var countDone = 0
-            var sumNotDone = 0
-            var countNotDone = 0
-
-            moodByDate.forEach { (date, mood) ->
-                if (date in doneDates) {
+            doneDates.forEach { date ->
+                val mood = moodByDate[date]
+                if (mood != null) {
                     sumDone += mood
                     countDone++
-                } else {
-                    sumNotDone += mood
-                    countNotDone++
                 }
             }
 
             if (countDone > 0) {
+                val sumNotDone = totalMoodSum - sumDone
+                val countNotDone = totalMoodCount - countDone
                 val avgDone = sumDone.toDouble() / countDone
                 val avgNotDone = if (countNotDone > 0) sumNotDone.toDouble() / countNotDone else 2.0
                 val deltaPercent = (((avgDone - avgNotDone) / 4.0) * 100.0).roundToInt()
@@ -427,6 +432,7 @@ object AnalyticsAndReviewEngine {
         val dailySeries = mutableListOf<DailyExecutionPoint>()
         var totalPlanned = 0
         var totalActual = 0
+        val blocksByDate = timeBlocks.groupBy { it.date }
 
         for (i in (days - 1) downTo 0) {
             val dStr = DateTimeUtils.daysAgoStr(i, clock)
@@ -434,7 +440,7 @@ object AnalyticsAndReviewEngine {
             var dayPlanned = 0
             var dayActual = 0
 
-            timeBlocks.filter { it.date == dStr }.forEach { b ->
+            blocksByDate[dStr].orEmpty().forEach { b ->
                 val planned = b.estimatedDurationMinutes.takeIf { it > 0 } ?: (b.durationMinutes ?: 30)
                 dayPlanned += planned
                 if (b.outcome == "completed" || b.isCompleted == true) {
@@ -692,11 +698,24 @@ object AnalyticsAndReviewEngine {
         clock: Clock = Clock.systemDefaultZone()
     ): List<HabitMoodTrendPoint> {
         val points = mutableListOf<HabitMoodTrendPoint>()
+        val earliestDate = DateTimeUtils.daysAgoStr((days - 1).coerceAtLeast(0), clock)
+        val evCountByDate = HashMap<String, Int>(days * 2)
+        state.ev.forEach { ev ->
+            if (ev.d >= earliestDate) {
+                evCountByDate[ev.d] = (evCountByDate[ev.d] ?: 0) + 1
+            }
+        }
+        val firstMoodByDate = HashMap<String, Int>(days * 2)
+        state.jr.forEach { j ->
+            if (j.d >= earliestDate) {
+                firstMoodByDate.putIfAbsent(j.d, j.m)
+            }
+        }
         for (i in (days - 1) downTo 0) {
             val dStr = DateTimeUtils.daysAgoStr(i, clock)
             val label = DateTimeUtils.getDayLabel(dStr)
-            val habitsDone = state.ev.count { it.d == dStr }
-            val moodRating = state.jr.firstOrNull { it.d == dStr }?.m
+            val habitsDone = evCountByDate[dStr] ?: 0
+            val moodRating = firstMoodByDate[dStr]
             points.add(
                 HabitMoodTrendPoint(
                     date = dStr,
@@ -770,13 +789,20 @@ object AnalyticsAndReviewEngine {
         val sevenDaysAgo = DateTimeUtils.daysAgoStr(7, clock)
         val thirtyDaysAgo = DateTimeUtils.daysAgoStr(30, clock)
 
+        val recordsByTargetId = state.activityRecords.groupBy { it.targetId }
+
         return state.measurableTargets.map { target ->
-            val progress7 = state.activityRecords
-                .filter { it.targetId == target.id && it.date >= sevenDaysAgo }
-                .sumOf { it.value }
-            val progress30 = state.activityRecords
-                .filter { it.targetId == target.id && it.date >= thirtyDaysAgo }
-                .sumOf { it.value }
+            val targetRecords = recordsByTargetId[target.id].orEmpty()
+            var progress7 = 0.0
+            var progress30 = 0.0
+            targetRecords.forEach { r ->
+                if (r.date >= thirtyDaysAgo) {
+                    progress30 += r.value
+                    if (r.date >= sevenDaysAgo) {
+                        progress7 += r.value
+                    }
+                }
+            }
 
             val dailyVel7 = progress7 / 7.0
             val dailyVel30 = progress30 / 30.0
@@ -812,27 +838,52 @@ object AnalyticsAndReviewEngine {
         clock: Clock = Clock.systemDefaultZone()
     ): List<UnifiedHeatmapDay> {
         val totalDays = 98
+        val earliestDate = DateTimeUtils.daysAgoStr(totalDays - 1, clock)
+        val workoutsByDate = HashMap<String, Int>(totalDays)
+        state.workoutSessions.forEach { if (it.date >= earliestDate) workoutsByDate[it.date] = (workoutsByDate[it.date] ?: 0) + 1 }
+        val readingStatsByDate = HashMap<String, Pair<Int, Int>>(totalDays) // count to pages
+        state.readingSessions.forEach { r ->
+            if (r.date >= earliestDate) {
+                val prev = readingStatsByDate[r.date] ?: (0 to 0)
+                readingStatsByDate[r.date] = (prev.first + 1) to (prev.second + max(0, r.pagesRead))
+            }
+        }
+        val coursesByDate = HashMap<String, Int>(totalDays)
+        state.courseSessions.orEmpty().forEach { if (it.date >= earliestDate) coursesByDate[it.date] = (coursesByDate[it.date] ?: 0) + 1 }
+        val digitalStatsByDate = HashMap<String, Pair<Int, Int>>(totalDays) // count to mins
+        state.screenTimeSessions.forEach { s ->
+            if (s.date >= earliestDate) {
+                val prev = digitalStatsByDate[s.date] ?: (0 to 0)
+                digitalStatsByDate[s.date] = (prev.first + 1) to (prev.second + max(0, s.durationMinutes))
+            }
+        }
+        val impactByDate = HashMap<String, Int>(totalDays)
+        state.impactDeeds.forEach { if (it.date >= earliestDate) impactByDate[it.date] = (impactByDate[it.date] ?: 0) + 1 }
+        val habitsByDate = HashMap<String, Int>(totalDays)
+        state.ev.forEach { if (it.d >= earliestDate) habitsByDate[it.d] = (habitsByDate[it.d] ?: 0) + 1 }
+        val moodByDate = HashMap<String, Int>(totalDays)
+        state.jr.forEach { j ->
+            if (j.d >= earliestDate) moodByDate.putIfAbsent(j.d, j.m)
+        }
+
         val days = mutableListOf<UnifiedHeatmapDay>()
         for (i in (totalDays - 1) downTo 0) {
             val dStr = DateTimeUtils.daysAgoStr(i, clock)
-            val dayWorkouts = state.workoutSessions.filter { it.date == dStr }
-            val dayReading = state.readingSessions.filter { it.date == dStr }
-            val dayCourses = state.courseSessions.orEmpty().filter { it.date == dStr }
-            val dayDigital = state.screenTimeSessions.filter { it.date == dStr }
-            val dayImpact = state.impactDeeds.filter { it.date == dStr }
-            val dayHabits = state.ev.filter { it.d == dStr }
-            val dayMood = state.jr.firstOrNull { it.d == dStr }?.m
-
-            val readingPages = dayReading.sumOf { max(0, it.pagesRead) }
-            val digitalMins = dayDigital.sumOf { max(0, it.durationMinutes) }
+            val workoutCount = workoutsByDate[dStr] ?: 0
+            val (readingCount, readingPages) = readingStatsByDate[dStr] ?: (0 to 0)
+            val courseCount = coursesByDate[dStr] ?: 0
+            val (digitalCount, digitalMins) = digitalStatsByDate[dStr] ?: (0 to 0)
+            val impactCount = impactByDate[dStr] ?: 0
+            val habitCount = habitsByDate[dStr] ?: 0
+            val dayMood = moodByDate[dStr]
 
             val count = when (domain) {
-                "workout" -> dayWorkouts.size
-                "reading" -> if (readingPages > 0) dayReading.size else 0
-                "digital" -> dayDigital.size
-                "impact" -> dayImpact.size
-                "habit" -> dayHabits.size
-                else -> dayWorkouts.size + dayReading.size + dayCourses.size + dayImpact.size + if (dayHabits.isNotEmpty()) 1 else 0
+                "workout" -> workoutCount
+                "reading" -> if (readingPages > 0) readingCount else 0
+                "digital" -> digitalCount
+                "impact" -> impactCount
+                "habit" -> habitCount
+                else -> workoutCount + readingCount + courseCount + impactCount + if (habitCount > 0) 1 else 0
             }
 
             val intensity = when {
@@ -849,11 +900,11 @@ object AnalyticsAndReviewEngine {
                     count = count,
                     intensity = intensity,
                     details = UnifiedHeatmapDetails(
-                        workouts = dayWorkouts.size,
+                        workouts = workoutCount,
                         readingPages = readingPages,
                         digitalMins = digitalMins,
-                        impactDeeds = dayImpact.size,
-                        habits = dayHabits.size,
+                        impactDeeds = impactCount,
+                        habits = habitCount,
                         mood = dayMood
                     )
                 )
@@ -1184,26 +1235,67 @@ object AnalyticsAndReviewEngine {
         clock: Clock = Clock.systemDefaultZone(),
         zoneId: ZoneId = ZoneId.systemDefault()
     ): RollingStreakRecap {
-        val resultDays = mutableListOf<DayStreakActivity>()
-        for (i in (daysCount - 1) downTo 0) {
-            val dStr = DateTimeUtils.daysAgoStr(i, clock)
+        val safeDays = daysCount.coerceAtLeast(1)
+        val dateList = (safeDays - 1 downTo 0).map { DateTimeUtils.daysAgoStr(it, clock) }
+        val dateSet = dateList.toHashSet()
+
+        val focusDates = HashSet<String>()
+        state.connectedTimeBlocks.orEmpty().forEach {
+            if (it.date in dateSet && (it.outcome == "completed" || (it.actualDurationMinutes ?: 0) > 0)) {
+                focusDates.add(it.date)
+            }
+        }
+        val readingDates = HashSet<String>()
+        state.readingSessions.forEach {
+            val d = it.date.ifBlank { DateTimeUtils.formatEpochToLocalDate(it.timestamp, zoneId) }
+            if (d in dateSet) readingDates.add(d)
+        }
+        val courseDates = HashSet<String>()
+        state.courseSessions.orEmpty().forEach {
+            val d = it.date.ifBlank { DateTimeUtils.formatEpochToLocalDate(it.timestamp, zoneId) }
+            if (d in dateSet) courseDates.add(d)
+        }
+        val taskDates = HashSet<String>()
+        state.connectedTasks.orEmpty().forEach {
+            if (it.status == "done") {
+                val ts = it.completedAt ?: it.updatedAt
+                if (ts > 0) {
+                    val d = DateTimeUtils.formatEpochToLocalDate(ts, zoneId)
+                    if (d in dateSet) taskDates.add(d)
+                }
+            }
+        }
+        val workoutDates = HashSet<String>()
+        state.workoutSessions.forEach {
+            val d = it.date.ifBlank { DateTimeUtils.formatEpochToLocalDate(it.timestamp, zoneId) }
+            if (d in dateSet) workoutDates.add(d)
+        }
+        val habitCountByDate = HashMap<String, Int>()
+        state.ev.forEach {
+            val d = if (it.t > 0) DateTimeUtils.formatEpochToLocalDate(it.t, zoneId) else it.d
+            if (d in dateSet) habitCountByDate[d] = (habitCountByDate[d] ?: 0) + 1
+        }
+        val journalDates = HashSet<String>()
+        state.jr.forEach { if (it.d in dateSet) journalDates.add(it.d) }
+        val reviewDates = HashSet<String>()
+        state.weeklyReviews.forEach {
+            val d = it.weekEndDate.ifBlank {
+                if (it.completedAt > 0) DateTimeUtils.formatEpochToLocalDate(it.completedAt, zoneId) else ""
+            }
+            if (d in dateSet) reviewDates.add(d)
+        }
+        val activityDates = HashSet<String>()
+        state.activityRecords.forEach { if (it.date in dateSet) activityDates.add(it.date) }
+
+        val resultDays = ArrayList<DayStreakActivity>(dateList.size)
+        for (dStr in dateList) {
             val pillars = mutableListOf<String>()
             var count = 0
 
-            val hasFocus = state.connectedTimeBlocks.orEmpty().any {
-                it.date == dStr && (it.outcome == "completed" || (it.actualDurationMinutes ?: 0) > 0)
-            }
-            val hasReading = state.readingSessions.any {
-                it.date.ifBlank { DateTimeUtils.formatEpochToLocalDate(it.timestamp, zoneId) } == dStr
-            }
-            val hasCourseStudy = state.courseSessions.orEmpty().any {
-                it.date.ifBlank { DateTimeUtils.formatEpochToLocalDate(it.timestamp, zoneId) } == dStr
-            }
-            val hasTasks = state.connectedTasks.orEmpty().any {
-                it.status == "done" && (it.completedAt ?: it.updatedAt).let { ts ->
-                    ts > 0 && DateTimeUtils.formatEpochToLocalDate(ts, zoneId) == dStr
-                }
-            }
+            val hasFocus = dStr in focusDates
+            val hasReading = dStr in readingDates
+            val hasCourseStudy = dStr in courseDates
+            val hasTasks = dStr in taskDates
             if (hasFocus || hasReading || hasCourseStudy || hasTasks) {
                 pillars.add("Learn")
                 if (hasFocus) count++
@@ -1212,31 +1304,23 @@ object AnalyticsAndReviewEngine {
                 if (hasTasks) count++
             }
 
-            if (state.workoutSessions.any { it.date.ifBlank { DateTimeUtils.formatEpochToLocalDate(it.timestamp, zoneId) } == dStr }) {
+            if (dStr in workoutDates) {
                 pillars.add("Body")
                 count++
             }
 
-            val habitEvs = state.ev.filter {
-                (if (it.t > 0) DateTimeUtils.formatEpochToLocalDate(it.t, zoneId) else it.d) == dStr
-            }
-            if (habitEvs.isNotEmpty()) {
+            val habitCount = habitCountByDate[dStr] ?: 0
+            if (habitCount > 0) {
                 pillars.add("Habit")
-                count += habitEvs.size
+                count += habitCount
             }
 
-            val hasJournal = state.jr.any { it.d == dStr }
-            val hasReview = state.weeklyReviews.any {
-                it.weekEndDate.ifBlank {
-                    if (it.completedAt > 0) DateTimeUtils.formatEpochToLocalDate(it.completedAt, zoneId) else ""
-                } == dStr
-            }
-            if (hasJournal || hasReview) {
+            if (dStr in journalDates || dStr in reviewDates) {
                 pillars.add("Mind")
                 count++
             }
 
-            if (pillars.isEmpty() && state.activityRecords.any { it.date == dStr }) {
+            if (pillars.isEmpty() && dStr in activityDates) {
                 pillars.add("Activity")
                 count++
             }

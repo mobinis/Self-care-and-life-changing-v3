@@ -2,11 +2,13 @@ package com.selfcarehero.nativeapp.alarms
 
 import android.content.Context
 import androidx.core.os.UserManagerCompat
+import androidx.work.BackoffPolicy
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -39,6 +41,15 @@ class AlarmWatchdogWorker(
                     NativeAlarmScheduler(applicationContext).scheduleFromDeviceProtectedStore()
                 }
                 Result.failure()
+            } else if (runAttemptCount >= MAX_RETRY_ATTEMPTS) {
+                runCatching {
+                    DeviceProtectedAlarmStore(applicationContext).appendEvent(
+                        alarmId = "watchdog_15m",
+                        eventType = AlarmEventDiagnosticPolicy.EVENT_ERROR,
+                        detail = "watchdog_retry_exhausted=${error::class.java.simpleName}"
+                    )
+                }
+                Result.failure()
             } else {
                 Result.retry()
             }
@@ -47,10 +58,12 @@ class AlarmWatchdogWorker(
 
     companion object {
         const val UNIQUE_WORK_NAME = "selfcare_alarm_watchdog_15m"
+        const val MAX_RETRY_ATTEMPTS = 5
 
         fun ensureScheduled(context: Context) {
             if (!UserManagerCompat.isUserUnlocked(context)) return
             val request = PeriodicWorkRequestBuilder<AlarmWatchdogWorker>(15, TimeUnit.MINUTES)
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 1, TimeUnit.MINUTES)
                 .build()
             runCatching {
                 WorkManager.getInstance(context.applicationContext).enqueueUniquePeriodicWork(

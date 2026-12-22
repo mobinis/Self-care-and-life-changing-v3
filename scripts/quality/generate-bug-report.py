@@ -305,6 +305,7 @@ def parse_logcat_crashes(path: Path | None) -> list[dict[str, Any]]:
         raw = lines[i]
         tm = THREADTIME_RE.match(raw)
         pid = tm.group(1) if tm else None
+        tag = tm.group(3).strip() if tm else ""
         msg = tm.group(4) if tm else raw
 
         if "ANR in " in raw:
@@ -349,12 +350,19 @@ def parse_logcat_crashes(path: Path | None) -> list[dict[str, Any]]:
             j = i + 1
             while j < n and j < i + 30:
                 nxt = lines[j]
-                if "FATAL EXCEPTION" in nxt:
+                if (
+                    "FATAL EXCEPTION" in nxt
+                    or "StrictMode policy violation" in nxt
+                    or "ANR in " in nxt
+                ):
                     break
                 nxt_tm = THREADTIME_RE.match(nxt)
                 nxt_msg = nxt_tm.group(4).strip() if nxt_tm else nxt.strip()
                 nxt_pid = nxt_tm.group(1) if nxt_tm else None
+                nxt_tag = nxt_tm.group(3).strip() if nxt_tm else ""
                 if nxt_tm and pid and nxt_pid != pid:
+                    break
+                if nxt_tm and tag and nxt_tag and nxt_tag != tag:
                     break
                 if not nxt_msg:
                     break
@@ -400,9 +408,64 @@ def parse_logcat_crashes(path: Path | None) -> list[dict[str, Any]]:
             i = j
             continue
 
+        if "StrictMode policy violation" in msg or (
+            tag == "StrictMode" and "violation" in msg.lower()
+        ):
+            start_line = i + 1
+            block_lines = [msg.strip()]
+            j = i + 1
+            while j < n and j < i + 25:
+                nxt = lines[j]
+                nxt_tm = THREADTIME_RE.match(nxt)
+                nxt_pid = nxt_tm.group(1) if nxt_tm else None
+                nxt_tag = nxt_tm.group(3).strip() if nxt_tm else ""
+                nxt_msg = nxt_tm.group(4).strip() if nxt_tm else nxt.strip()
+                if nxt_tm and pid and nxt_pid != pid:
+                    break
+                if nxt_tag and nxt_tag != "StrictMode":
+                    break
+                if not nxt_msg or (nxt_msg and "StrictMode policy violation" in nxt_msg):
+                    break
+                block_lines.append(nxt_msg)
+                j += 1
+
+            block_text = "\n".join(block_lines)
+            other_pkg_in_stack = bool(
+                re.search(r"\b(?:com\.google\.android\.gms|com\.android\.systemui|system_server)\b", block_text)
+                and CAIRN_PKG not in block_text
+                and CAIRN_CODE_PREFIX not in block_text
+            )
+            belongs_to_cairn = not other_pkg_in_stack and (
+                (pid is not None and pid in cairn_pids)
+                or (CAIRN_PKG in block_text)
+                or (CAIRN_CODE_PREFIX in block_text)
+            )
+            if belongs_to_cairn:
+                kind_match = re.search(r"(DiskReadViolation|DiskWriteViolation|NetworkViolation|CustomSlowCallViolation|[A-Za-z0-9]+Violation)", block_text)
+                kind_label = kind_match.group(1) if kind_match else "StrictModeViolation"
+                cairn_frame = next(
+                    (ln.strip() for ln in block_lines if CAIRN_CODE_PREFIX in ln),
+                    "",
+                )
+                sig_core = f"STRICT_MODE:{kind_label}" + (f"@{cairn_frame[:72]}" if cairn_frame else "")
+                sig = sig_core[:120]
+                if sig not in seen:
+                    seen.add(sig)
+                    bugs.append(
+                        make_bug(
+                            severity="HIGH",
+                            source="logcat",
+                            signature=sig,
+                            location=f"{path.name}:{start_line}",
+                            message=" | ".join(block_lines[:6]),
+                            category="STRICT_MODE",
+                        )
+                    )
+            i = j
+            continue
+
         exc_m = CAIRN_EXCEPTION_RE.search(msg)
         if exc_m:
-            tag = tm.group(3).strip() if tm else ""
             is_benign_binder_finalized = (
                 tag == "System"
                 and "Binder has been finalized!" in msg
@@ -592,18 +655,22 @@ def _run_self_test() -> int:
             encoding="utf-8",
         )
 
-        # Logcat fixture (1 real Cairn crash + 1 unrelated GMS crash that MUST be ignored)
+        # Logcat fixture (1 real Cairn crash + 1 Cairn StrictMode disk-read + unrelated GMS/system noise that MUST be ignored)
         logcat_log = tmp_path / "logcat.txt"
         logcat_log.write_text(
             "12-20 10:00:01.000   100   100 I ActivityManager: Start proc 5555:io.github.mobinis.cairn/u0a123\n"
             "12-20 10:00:02.000  9999  9999 E AndroidRuntime: FATAL EXCEPTION: main\n"
             "12-20 10:00:02.001  9999  9999 E AndroidRuntime: Process: com.google.android.gms, PID: 9999\n"
             "12-20 10:00:02.002  9999  9999 E AndroidRuntime: java.lang.RuntimeException: gms flake\n"
+            "12-20 10:00:02.200  8888  8888 D StrictMode: StrictMode policy violation; ~duration=18 ms: android.os.strictmode.DiskReadViolation\n"
+            "12-20 10:00:02.201  8888  8888 D StrictMode: \tat com.google.android.gms.common.Util.read(Util.java:10)\n"
             "12-20 10:00:02.500  5555  5560 E System  : java.lang.IllegalStateException: Binder has been finalized!\n"
             "12-20 10:00:03.000  5555  5555 E AndroidRuntime: FATAL EXCEPTION: main\n"
             "12-20 10:00:03.001  5555  5555 E AndroidRuntime: Process: io.github.mobinis.cairn, PID: 5555\n"
             "12-20 10:00:03.002  5555  5555 E AndroidRuntime: java.lang.IllegalStateException: broken state\n"
-            "12-20 10:00:03.003  5555  5555 E AndroidRuntime: \tat com.selfcarehero.nativeapp.MainActivity.onCreate(MainActivity.kt:40)\n",
+            "12-20 10:00:03.003  5555  5555 E AndroidRuntime: \tat com.selfcarehero.nativeapp.MainActivity.onCreate(MainActivity.kt:40)\n"
+            "12-20 10:00:04.000  5555  5555 D StrictMode: StrictMode policy violation; ~duration=14 ms: android.os.strictmode.DiskReadViolation\n"
+            "12-20 10:00:04.001  5555  5555 D StrictMode: \tat com.selfcarehero.nativeapp.MainActivity.onCreate(MainActivity.kt:45)\n",
             encoding="utf-8",
         )
 
@@ -651,15 +718,19 @@ def _run_self_test() -> int:
         assert report["junit_cases_found"] == 3
         assert len(report["slow_tests"]) == 1
         categories = {b["category"] for b in report["bugs"]}
-        assert {"COMPILE", "INFRA", "LINT", "TEST_FAILURE", "CRASH", "CHAOS", "ANR"}.issubset(categories), categories
+        assert {"COMPILE", "INFRA", "LINT", "TEST_FAILURE", "CRASH", "CHAOS", "ANR", "STRICT_MODE"}.issubset(categories), categories
         by_sig = {b["signature"]: b for b in report["bugs"]}
         assert by_sig["CHAOS:infra:LAUNCHER_ANR"]["category"] == "INFRA"
         assert by_sig["CHAOS:infra:LAUNCHER_ANR"]["severity"] == "HIGH"
         assert by_sig["CHAOS:cold_launch"]["category"] == "ANR"
         assert by_sig["CHAOS:cold_launch"]["severity"] == "CRITICAL"
+        strict_bugs = [b for b in report["bugs"] if b["category"] == "STRICT_MODE"]
+        assert len(strict_bugs) == 1, strict_bugs
+        assert "DiskReadViolation" in strict_bugs[0]["signature"]
         # Verify GMS noise, non-fatal Binder finalizer noise, & Lint warning ignored
         all_msgs = " ".join(b["message"] + " " + b["signature"] for b in report["bugs"])
         assert "gms flake" not in all_msgs
+        assert "common.Util.read" not in all_msgs
         assert "Binder has been finalized!" not in all_msgs
         assert "UnusedResources" not in all_msgs
         assert "broken state" in all_msgs

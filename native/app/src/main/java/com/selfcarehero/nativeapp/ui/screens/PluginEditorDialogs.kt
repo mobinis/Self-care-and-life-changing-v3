@@ -252,13 +252,21 @@ internal fun PreExportGatesDialog(
                             }
                             Text(gate.detail, style = MaterialTheme.typography.labelSmall, color = style.text2)
                             gate.blockingIssues.firstOrNull()?.let { firstErr ->
-                                Text(
-                                    text = "Inspect [${firstErr.code}] ->",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = style.danger,
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.clickable { onClickIssue(firstErr) }
-                                )
+                                Box(
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .clip(RoundedCornerShape(style.smallCorner))
+                                        .clickable(role = Role.Button) { onClickIssue(firstErr) }
+                                        .padding(horizontal = 6.dp),
+                                    contentAlignment = Alignment.CenterStart
+                                ) {
+                                    Text(
+                                        text = "Inspect [${firstErr.code}] ->",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = style.danger,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
                             }
                         }
                     }

@@ -216,92 +216,8 @@ fun InsightsScreen(
         ).keptAliveToday
     }
 
-    val radar5 = remember(appState, horizonDays) {
-        AnalyticsAndReviewEngine.computeMultiAxisPillarRadar(appState, days = horizonDays)
-    }
-    val weeklyInsights = remember(appState) { AnalyticsAndReviewEngine.computeWeeklyInsights(appState) }
-    val analytics = remember(appState) { AnalyticsAndReviewEngine.computeAnalytics(appState) }
-    val execution = remember(appState.connectedTimeBlocks, horizonDays) {
-        AnalyticsAndReviewEngine.computePlannedVsActualExecution(
-            timeBlocks = appState.connectedTimeBlocks.orEmpty(),
-            days = if (horizonDays <= 7) 7 else 14
-        )
-    }
-    val categorySlices = remember(appState.connectedTimeBlocks, horizonDays) {
-        AnalyticsAndReviewEngine.computeCategoryAllocation(
-            timeBlocks = appState.connectedTimeBlocks.orEmpty(),
-            days = horizonDays
-        )
-    }
-    val energyBreakdown = remember(appState.connectedTasks, appState.connectedTimeBlocks) {
-        AnalyticsAndReviewEngine.computeEnergyAllocation(
-            tasks = appState.connectedTasks.orEmpty(),
-            timeBlocks = appState.connectedTimeBlocks.orEmpty()
-        )
-    }
-    val habitMoodSeries = remember(appState.ev, appState.jr, horizonDays) {
-        AnalyticsAndReviewEngine.computeHabitMoodTrendSeries(
-            state = appState,
-            days = if (horizonDays <= 7) 7 else 14
-        )
-    }
-    val comparative = remember(appState) {
-        AnalyticsAndReviewEngine.computeComparativeMetrics(appState)
-    }
-    val targetProjections = remember(appState.measurableTargets, appState.activityRecords) {
-        AnalyticsAndReviewEngine.computeTargetProjections(appState)
-    }
-    val unifiedHeatmap = remember(appState, selectedHeatmapDomain) {
-        AnalyticsAndReviewEngine.computeUnifiedHeatmap98Days(appState, domain = selectedHeatmapDomain)
-    }
-    val gauges = remember(appState, horizonDays) {
-        AnalyticsAndReviewEngine.computeRadialGaugeMetrics(appState, days = horizonDays)
-    }
-    val friction = remember(appState.frictionLogs) {
-        AnalyticsAndReviewEngine.analyzeFrictionPatterns(appState.frictionLogs.orEmpty())
-    }
-
-    // 7-day Polar Balance (Learn / Build / Body / Mind) matching Web Preview PillarBalanceRadarChart
-    val polar7Report = remember(appState) {
-        val start7 = DateTimeUtils.daysAgoStr(7)
-        val nodeById = appState.nodes.associateBy { it.id }
-        val learnCount = appState.ev.count { it.d >= start7 && (nodeById[it.n]?.p == "learn" || nodeById[it.n]?.id == "learn") } +
-            appState.recallAttempts.orEmpty().count { it.createdAt.take(10) >= start7 }
-        val courseSessions7 = appState.courseSessions.orEmpty().filter { it.date >= start7 }
-        val courseMins7 = courseSessions7.sumOf { it.durationMinutes }
-        val learnScore = (learnCount * 14 + appState.readingSessions.count { it.date >= start7 } * 16 + courseSessions7.size * 16).coerceIn(0, 100)
-
-        val buildCount = appState.ev.count { it.d >= start7 && (nodeById[it.n]?.p == "build" || nodeById[it.n]?.id == "build") }
-        val completedBlocks7 = appState.timeBlocks.orEmpty().count { it.date >= start7 && (it.completed || it.outcome == "completed") }
-        val buildScore = (buildCount * 14 + completedBlocks7 * 15).coerceIn(0, 100)
-
-        val bodyEvents7 = appState.ev.count { it.d >= start7 && (nodeById[it.n]?.p == "body" || nodeById[it.n]?.id == "body") }
-        val workouts7 = appState.workoutSessions.count { it.date >= start7 }
-        val bodyScore = (bodyEvents7 * 14 + workouts7 * 22).coerceIn(0, 100)
-
-        val mindEvents7 = appState.ev.count { it.d >= start7 && (nodeById[it.n]?.p == "mind" || nodeById[it.n]?.id == "mind") }
-        val urges7 = appState.urges.count { it.d >= start7 && it.outcomeStatus == "SURFED" }
-        val jr7 = appState.jr.count { it.d >= start7 }
-        val mindScore = (mindEvents7 * 12 + urges7 * 16 + jr7 * 12).coerceIn(0, 100)
-
-        val scores = listOf(learnScore, buildScore, bodyScore, mindScore)
-        val mean = scores.average()
-        val stdDev = sqrt(scores.map { (it - mean).pow(2.0) }.average())
-        val cv = if (mean > 0.0) stdDev / mean else 1.0
-        val eq = if (mean == 0.0) 0 else (100.0 * (1.0 - min(1.0, cv * 0.8))).roundToInt().coerceIn(0, 100)
-
-        val learnMeta = if (courseMins7 > 0) {
-            "${learnCount + courseSessions7.size} study acts · ${courseMins7}m courses"
-        } else {
-            "$learnCount study acts"
-        }
-        listOf(
-            PolarAxisDisplay("learn", "Learn", learnScore, learnMeta, style.catLearn),
-            PolarAxisDisplay("build", "Build", buildScore, "$completedBlocks7 blocks shipped", style.ember),
-            PolarAxisDisplay("body", "Body", bodyScore, "$workouts7 sessions · $bodyEvents7 habits", style.ok),
-            PolarAxisDisplay("mind", "Mind", mindScore, "$jr7 reflections · $urges7 surfed", style.primary)
-        ) to eq
-    }
+    // Heavy aggregations are scoped lazily inside active subTab branches below
+    // so opening Insights does not compute hidden Matrix/Analytics datasets eagerly.
 
     val tabs = remember {
         listOf(
@@ -499,6 +415,46 @@ fun InsightsScreen(
         when (subTab) {
             // TAB 1: RADAR BALANCE (4-Axis Polar w/ 70% dashed benchmark + outer vertex labels)
             "radar" -> {
+                val polar7Report = remember(appState) {
+                    val start7 = DateTimeUtils.daysAgoStr(7)
+                    val nodeById = appState.nodes.associateBy { it.id }
+                    val learnCount = appState.ev.count { it.d >= start7 && (nodeById[it.n]?.p == "learn" || nodeById[it.n]?.id == "learn") } +
+                        appState.recallAttempts.orEmpty().count { it.createdAt.take(10) >= start7 }
+                    val courseSessions7 = appState.courseSessions.orEmpty().filter { it.date >= start7 }
+                    val courseMins7 = courseSessions7.sumOf { it.durationMinutes }
+                    val learnScore = (learnCount * 14 + appState.readingSessions.count { it.date >= start7 } * 16 + courseSessions7.size * 16).coerceIn(0, 100)
+
+                    val buildCount = appState.ev.count { it.d >= start7 && (nodeById[it.n]?.p == "build" || nodeById[it.n]?.id == "build") }
+                    val completedBlocks7 = appState.timeBlocks.orEmpty().count { it.date >= start7 && (it.completed || it.outcome == "completed") }
+                    val buildScore = (buildCount * 14 + completedBlocks7 * 15).coerceIn(0, 100)
+
+                    val bodyEvents7 = appState.ev.count { it.d >= start7 && (nodeById[it.n]?.p == "body" || nodeById[it.n]?.id == "body") }
+                    val workouts7 = appState.workoutSessions.count { it.date >= start7 }
+                    val bodyScore = (bodyEvents7 * 14 + workouts7 * 22).coerceIn(0, 100)
+
+                    val mindEvents7 = appState.ev.count { it.d >= start7 && (nodeById[it.n]?.p == "mind" || nodeById[it.n]?.id == "mind") }
+                    val urges7 = appState.urges.count { it.d >= start7 && it.outcomeStatus == "SURFED" }
+                    val jr7 = appState.jr.count { it.d >= start7 }
+                    val mindScore = (mindEvents7 * 12 + urges7 * 16 + jr7 * 12).coerceIn(0, 100)
+
+                    val scores = listOf(learnScore, buildScore, bodyScore, mindScore)
+                    val mean = scores.average()
+                    val stdDev = sqrt(scores.map { (it - mean).pow(2.0) }.average())
+                    val cv = if (mean > 0.0) stdDev / mean else 1.0
+                    val eq = if (mean == 0.0) 0 else (100.0 * (1.0 - min(1.0, cv * 0.8))).roundToInt().coerceIn(0, 100)
+
+                    val learnMeta = if (courseMins7 > 0) {
+                        "${learnCount + courseSessions7.size} study acts · ${courseMins7}m courses"
+                    } else {
+                        "$learnCount study acts"
+                    }
+                    listOf(
+                        PolarAxisDisplay("learn", "Learn", learnScore, learnMeta, style.catLearn),
+                        PolarAxisDisplay("build", "Build", buildScore, "$completedBlocks7 blocks shipped", style.ember),
+                        PolarAxisDisplay("body", "Body", bodyScore, "$workouts7 sessions · $bodyEvents7 habits", style.ok),
+                        PolarAxisDisplay("mind", "Mind", mindScore, "$jr7 reflections · $urges7 surfed", style.primary)
+                    ) to eq
+                }
                 item(key = "insights_ecosystem_timeline") {
                     val feed = appState.ecosystemFeed.orEmpty()
                     CairnCard {
@@ -929,6 +885,50 @@ fun InsightsScreen(
 
             // TAB 3: DEEP ANALYTICS (Full parity with Web VisualAnalyticsView + AnalyticsCharts)
             "analytics" -> {
+                val radar5 = remember(appState, horizonDays) {
+                    AnalyticsAndReviewEngine.computeMultiAxisPillarRadar(appState, days = horizonDays)
+                }
+                val weeklyInsights = remember(appState) { AnalyticsAndReviewEngine.computeWeeklyInsights(appState) }
+                val analytics = remember(appState) { AnalyticsAndReviewEngine.computeAnalytics(appState) }
+                val execution = remember(appState.connectedTimeBlocks, horizonDays) {
+                    AnalyticsAndReviewEngine.computePlannedVsActualExecution(
+                        timeBlocks = appState.connectedTimeBlocks.orEmpty(),
+                        days = if (horizonDays <= 7) 7 else 14
+                    )
+                }
+                val categorySlices = remember(appState.connectedTimeBlocks, horizonDays) {
+                    AnalyticsAndReviewEngine.computeCategoryAllocation(
+                        timeBlocks = appState.connectedTimeBlocks.orEmpty(),
+                        days = horizonDays
+                    )
+                }
+                val energyBreakdown = remember(appState.connectedTasks, appState.connectedTimeBlocks) {
+                    AnalyticsAndReviewEngine.computeEnergyAllocation(
+                        tasks = appState.connectedTasks.orEmpty(),
+                        timeBlocks = appState.connectedTimeBlocks.orEmpty()
+                    )
+                }
+                val habitMoodSeries = remember(appState.ev, appState.jr, horizonDays) {
+                    AnalyticsAndReviewEngine.computeHabitMoodTrendSeries(
+                        state = appState,
+                        days = if (horizonDays <= 7) 7 else 14
+                    )
+                }
+                val comparative = remember(appState) {
+                    AnalyticsAndReviewEngine.computeComparativeMetrics(appState)
+                }
+                val targetProjections = remember(appState.measurableTargets, appState.activityRecords) {
+                    AnalyticsAndReviewEngine.computeTargetProjections(appState)
+                }
+                val unifiedHeatmap = remember(appState, selectedHeatmapDomain) {
+                    AnalyticsAndReviewEngine.computeUnifiedHeatmap98Days(appState, domain = selectedHeatmapDomain)
+                }
+                val gauges = remember(appState, horizonDays) {
+                    AnalyticsAndReviewEngine.computeRadialGaugeMetrics(appState, days = horizonDays)
+                }
+                val friction = remember(appState.frictionLogs) {
+                    AnalyticsAndReviewEngine.analyzeFrictionPatterns(appState.frictionLogs.orEmpty())
+                }
                 item(key = "insights_deep_header") {
                     val windowWorkouts = remember(appState.workoutSessions, windowStart, today) {
                         appState.workoutSessions.filter { it.date in windowStart..today }

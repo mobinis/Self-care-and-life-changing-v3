@@ -414,6 +414,9 @@ object OfflineCopilotEngine {
         val freeSlot = TimeBlockingEngine.findNextFreeSlot(todayBlocks, durationMinutes = 45)
         val recentHighUrges = state.urges.orEmpty().count { it.d == todayStr && it.preIntensity >= 7 }
 
+        val nextHabit = pendingMvd.firstOrNull()
+        val firstDue = dueItems.firstOrNull()
+
         return when {
             recentHighUrges > 0 -> CopilotRecommendation(
                 headline = "Protect Your Momentum",
@@ -421,15 +424,15 @@ object OfflineCopilotEngine {
                 suggestedActionLabel = "Open Breath Pacer",
                 suggestedActionType = "urge_surf"
             )
-            pendingMvd.isNotEmpty() -> CopilotRecommendation(
+            nextHabit != null -> CopilotRecommendation(
                 headline = "Daily Three Focus (${pendingMvd.size} left)",
-                summary = "Next essential habit: ${pendingMvd.first().e} ${pendingMvd.first().n}. Completing 3 habits locks in your streak.",
-                suggestedActionLabel = "Log ${pendingMvd.first().n}",
+                summary = "Next essential habit: ${nextHabit.e} ${nextHabit.n}. Completing 3 habits locks in your streak.",
+                suggestedActionLabel = "Log ${nextHabit.n}",
                 suggestedActionType = "log_habit"
             )
-            dueItems.isNotEmpty() -> CopilotRecommendation(
+            firstDue != null -> CopilotRecommendation(
                 headline = "${dueItems.size} Feynman Cards Due",
-                summary = "Quick active recall keeps memory retention high. First card due: ${dueItems.first().title}.",
+                summary = "Quick active recall keeps memory retention high. First card due: ${firstDue.title}.",
                 suggestedActionLabel = "Review Now",
                 suggestedActionType = "review_sm2"
             )

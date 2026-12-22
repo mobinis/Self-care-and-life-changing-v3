@@ -79,6 +79,60 @@ class SanctuaryRepository(
     @Volatile
     private var lastValidAppState: AppState? = null
 
+    private data class CachedEncryptedJournal(
+        val contentDigestHex: String,
+        val encryptedText: String,
+        val encryptedJson: String
+    )
+
+    private val journalCacheLock = Any()
+    private val encryptedJournalCache = object : LinkedHashMap<String, CachedEncryptedJournal>(
+        128,
+        0.75f,
+        true
+    ) {
+        override fun removeEldestEntry(
+            eldest: MutableMap.MutableEntry<String, CachedEncryptedJournal>?
+        ): Boolean = size > MAX_ENCRYPTED_JOURNAL_CACHE
+    }
+
+    internal fun journalEncryptionCacheSize(): Int = synchronized(journalCacheLock) {
+        encryptedJournalCache.size
+    }
+
+    private fun encryptJournalEntityWithCache(entry: com.selfcarehero.nativeapp.domain.JournalEntry): JournalEntryEntity {
+        val rawJson = SanctuaryJson.encodeToString(entry)
+        val digestHex = sha256Hex("${entry.t}\u0000$rawJson".toByteArray(StandardCharsets.UTF_8))
+        val cached = synchronized(journalCacheLock) {
+            encryptedJournalCache[entry.id]?.takeIf { it.contentDigestHex == digestHex }
+        }
+        val encryptedText: String
+        val encryptedJson: String
+        if (cached != null) {
+            encryptedText = cached.encryptedText
+            encryptedJson = cached.encryptedJson
+        } else {
+            encryptedText = atRestCipher.encrypt(entry.t)
+            encryptedJson = atRestCipher.encrypt(rawJson)
+            synchronized(journalCacheLock) {
+                encryptedJournalCache[entry.id] = CachedEncryptedJournal(
+                    contentDigestHex = digestHex,
+                    encryptedText = encryptedText,
+                    encryptedJson = encryptedJson
+                )
+            }
+        }
+        return JournalEntryEntity(
+            id = entry.id,
+            dateStr = entry.d,
+            mood = entry.m,
+            text = encryptedText,
+            tagsCsv = entry.g.joinToString(","),
+            sessionDate = entry.timeBlockingSessionDate,
+            jsonPayload = encryptedJson
+        )
+    }
+
     /**
      * Explicit typed observation contract distinguishing Loading, Missing (fresh install),
      * Ready (decrypted user vault), and LockedOrCorrupt (decrypt/decode failure).
@@ -298,15 +352,7 @@ class SanctuaryRepository(
         }
 
         val journals = migrated.jr.map { j ->
-            JournalEntryEntity(
-                id = j.id,
-                dateStr = j.d,
-                mood = j.m,
-                text = atRestCipher.encrypt(j.t),
-                tagsCsv = j.g.joinToString(","),
-                sessionDate = j.timeBlockingSessionDate,
-                jsonPayload = atRestCipher.encrypt(SanctuaryJson.encodeToString(j))
-            )
+            encryptJournalEntityWithCache(j)
         }
 
         val frictions = migrated.frictionLogs.orEmpty().map { f ->
@@ -751,6 +797,7 @@ class SanctuaryRepository(
         // Shared across all SanctuaryRepository instances so concurrent alarm/UI mutations never overwrite each other
         private val writeMutex = Mutex()
         private const val RESTORE_POINTS_DIR = "restore_points"
+        internal const val MAX_ENCRYPTED_JOURNAL_CACHE = 1024
 
         internal fun verifyPreservedFileMatchesBytes(
             file: File,

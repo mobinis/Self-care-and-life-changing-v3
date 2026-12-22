@@ -201,16 +201,16 @@ fun AlarmHealthCheckSection(
         )
         val preflightWarnings = buildList {
             if (!health.permissions.exactAlarmGranted) {
-                add("Exact Alarms denied -> 10s test falls back to delayed inexact timing.")
+                add("Exact Alarms denied — tap Allow Exact Alarms below, enable Alarms & reminders, then re-test.")
             }
             if (!health.permissions.notificationsGranted || !health.notificationsEnabledInSystem) {
-                add("Notifications disabled -> test alerts cannot be displayed.")
+                add("Notifications disabled — tap Fix Notifications or Enable in Settings below so alerts can appear.")
             }
             if (!health.permissions.fullScreenIntentGranted) {
-                add("Full-Screen Alerts denied -> lockscreen test posts banner only.")
+                add("Full-Screen Alerts denied — tap Allow Full-Screen below so lockscreen alarms wake full-screen.")
             }
             if (health.isAlarmVolumeZero) {
-                add("Alarm Volume is 0 -> hard alarm will vibrate/flash silently.")
+                add("Alarm Volume is 0 — tap Sound Settings below and raise the Alarm slider so hard alarms ring aloud.")
             }
         }
         if (preflightWarnings.isNotEmpty()) {
@@ -279,7 +279,7 @@ fun AlarmHealthCheckSection(
                 },
                 modifier = Modifier.weight(1f)
             ) {
-                Icon(CairnIcons.Copy, contentDescription = "Copy Log", modifier = Modifier.size(16.dp))
+                Icon(CairnIcons.Copy, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
                 Text("Copy Log", fontSize = 12.sp)
             }
@@ -297,7 +297,8 @@ fun AlarmHealthCheckSection(
                     text = "Alarm diagnostic events (zero personal text)",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = style.text2
+                    color = style.text2,
+                    modifier = Modifier.semantics { heading() }
                 )
                 if (alarmEvents.isEmpty()) {
                     Text(
@@ -329,7 +330,7 @@ fun AlarmHealthCheckSection(
             detail = if (health.permissions.notificationsGranted) {
                 "Runtime POST_NOTIFICATIONS permission is granted."
             } else {
-                "Blocked: without this, reminders and foreground alarm controls cannot appear."
+                "Blocked: without this, reminders and foreground alarm controls cannot appear. Tap Fix Notifications to grant it."
             },
             healthy = health.permissions.notificationsGranted,
             fixLabel = "Fix Notifications",
@@ -351,7 +352,7 @@ fun AlarmHealthCheckSection(
             detail = if (health.notificationsEnabledInSystem) {
                 "App-wide OS notification toggle is ON."
             } else {
-                "Notifications are turned off at OS level for this app."
+                "Notifications are turned off at OS level. Tap Enable in Settings and turn Allow notifications ON."
             },
             healthy = health.notificationsEnabledInSystem,
             fixLabel = "Enable in Settings",
@@ -364,9 +365,9 @@ fun AlarmHealthCheckSection(
                 health.hardChannelUsable && health.normalChannelUsable ->
                     "Hard alarm & normal reminder channels are active at High importance."
                 !health.hardChannelUsable ->
-                    "Hard Lockscreen Alarm channel is blocked or muted in Android settings."
+                    "Hard Lockscreen Alarm channel is blocked or muted. Tap Fix Channel and set importance to High with sound on."
                 else ->
-                    "Normal Reminders channel is disabled or lowered to silent."
+                    "Normal Reminders channel is disabled or silenced. Tap Fix Channel and restore High importance."
             },
             healthy = health.hardChannelUsable && health.normalChannelUsable,
             fixLabel = "Fix Channel",
@@ -385,7 +386,7 @@ fun AlarmHealthCheckSection(
             detail = if (health.permissions.exactAlarmGranted) {
                 "Allowed: uses AlarmManager.setAlarmClock() so Doze cannot delay alarms."
             } else {
-                "Denied: Android 12+ forces alarms into delayed inexact windows until enabled."
+                "Denied: alarms fall back to delayed inexact timing. Tap Allow Exact Alarms and enable Alarms & reminders."
             },
             healthy = health.permissions.exactAlarmGranted,
             fixLabel = "Allow Exact Alarms",
@@ -397,7 +398,7 @@ fun AlarmHealthCheckSection(
             detail = if (health.permissions.fullScreenIntentGranted) {
                 "Allowed: hard alarms wake the lockscreen via Full-Screen Intent (no overlay permission)."
             } else {
-                "Denied: lockscreen wake will only post a notification banner instead of full-screen."
+                "Denied: lockscreen wake posts a banner only. Tap Allow Full-Screen and enable Full screen intents."
             },
             healthy = health.permissions.fullScreenIntentGranted,
             fixLabel = "Allow Full-Screen",
@@ -410,7 +411,7 @@ fun AlarmHealthCheckSection(
             detail = if (batteryExempt) {
                 "Unrestricted: system Doze exemption granted for reliable background wake."
             } else {
-                "Restricted/Optimized: phone may throttle background alarm start after sleep."
+                "Restricted/Optimized: OS may delay background alarms after sleep. Tap Unrestrict Battery and choose Unrestricted."
             },
             healthy = batteryExempt,
             fixLabel = "Unrestrict Battery",
@@ -422,7 +423,7 @@ fun AlarmHealthCheckSection(
             detail = if (!health.backgroundRestricted) {
                 "Allowed to run Foreground Service in background when alarm fires."
             } else {
-                "Background Restricted is ON in App Info — Foreground Alarm Service may be blocked."
+                "Background Restricted is ON in App Info. Tap Open App Info > App battery usage > Unrestricted."
             },
             healthy = !health.backgroundRestricted,
             fixLabel = "Open App Info",
@@ -435,7 +436,7 @@ fun AlarmHealthCheckSection(
             detail = when {
                 !health.powerSaveModeActive -> "Battery Saver is OFF."
                 batteryExempt -> "Battery Saver is ON, but app is battery-exempt (verify setAlarmClock in 10s test)."
-                else -> "Battery Saver is ON without exemption — alarms can be deferred."
+                else -> "Battery Saver is ON without exemption — tap Battery Saver to disable it or unrestrict Cairn."
             },
             healthy = powerHealthy,
             fixLabel = "Battery Saver",
@@ -448,7 +449,7 @@ fun AlarmHealthCheckSection(
             detail = when {
                 !health.dndActive -> "Do Not Disturb is OFF (Channel bypass DND: ${if (health.hardChannelBypassDnd) "ON" else "OFF"})."
                 health.hardChannelBypassDnd -> "DND is ON, and Hard Alarms channel is allowed to bypass DND."
-                else -> "DND is ON! Enable 'Override Do Not Disturb' on Hard Lockscreen Alarms channel."
+                else -> "DND is ON — tap Configure DND Bypass and enable Override Do Not Disturb for Hard Alarms."
             },
             healthy = dndHealthy,
             fixLabel = "Configure DND Bypass",
@@ -466,7 +467,7 @@ fun AlarmHealthCheckSection(
             detail = if (!health.isAlarmVolumeZero) {
                 "Alarm stream volume is ${health.alarmVolumeLevel}/${health.alarmVolumeMax}."
             } else {
-                "MUTED (0/${health.alarmVolumeMax})! Raise Android's Alarm volume slider or hard alarms will be silent."
+                "MUTED (0/${health.alarmVolumeMax})! Tap Sound Settings and raise the Alarm volume slider so alarms are audible."
             },
             healthy = !health.isAlarmVolumeZero,
             fixLabel = "Sound Settings",
@@ -478,7 +479,7 @@ fun AlarmHealthCheckSection(
             detail = if (health.unusedAppHibernationExempt) {
                 "Exempt: Android will not auto-pause alarms or strip permissions when unused."
             } else {
-                "Pause app activity if unused is ON — disable in App Info so Android never hibernates scheduled alarms."
+                "Pause app activity if unused is ON — tap Open App Info and turn it OFF so alarms stay active."
             },
             healthy = health.unusedAppHibernationExempt,
             fixLabel = "Open App Info",
@@ -510,7 +511,8 @@ fun AlarmHealthCheckSection(
                         text = "Phone Settings That Stop Alarms (7 Brands)",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
-                        color = style.text
+                        color = style.text,
+                        modifier = Modifier.semantics { heading() }
                     )
                     Text(
                         text = "Reference summary adapted from dontkillmyapp.com & Android OS alarm rules. Pick your phone brand below and set App Battery to Unrestricted.",
