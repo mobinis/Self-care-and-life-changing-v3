@@ -129,14 +129,17 @@ fun PinLockGateScreen(
         if (next.length == 4) {
             isVerifying = true
             scope.launch {
-                val verified = if (onAttemptPin != null) {
-                    onAttemptPin(next)
-                } else {
-                    withContext(Dispatchers.Default) {
-                        PinSecurity.verifyPin(next, storedHash)
+                val verified = try {
+                    if (onAttemptPin != null) {
+                        onAttemptPin(next)
+                    } else {
+                        withContext(Dispatchers.Default) {
+                            PinSecurity.verifyPin(next, storedHash)
+                        }
                     }
+                } finally {
+                    isVerifying = false
                 }
-                isVerifying = false
                 if (verified) {
                     pinInput = ""
                     haptic.performIfEnabled(style.hapticsEnabled, HapticFeedbackType.LongPress)

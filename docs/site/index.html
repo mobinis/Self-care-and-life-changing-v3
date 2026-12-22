@@ -1,0 +1,584 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Cairn — Small stones, steady days</title>
+  <meta name="description" content="Cairn is an offline-first Android sanctuary built with Kotlin, Jetpack Compose, Room v5, AES-256-GCM encryption, and Direct-Boot alarms — paired with a local web companion." />
+  <meta property="og:title" content="Cairn — Offline-First Daily Planning &amp; Reflection" />
+  <meta property="og:description" content="Kotlin + Jetpack Compose Android app for intentional time-blocking, habits, spaced recall, Direct-Boot alarms, and encrypted local journals." />
+  <meta property="og:type" content="website" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="#top" aria-label="Cairn home">
+        <svg class="brand-mark" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <ellipse cx="12" cy="18.5" rx="8.5" ry="3" fill="currentColor" opacity="0.95" />
+          <ellipse cx="12" cy="12.8" rx="6.2" ry="2.6" fill="currentColor" opacity="0.78" />
+          <ellipse cx="12" cy="7.9" rx="4.1" ry="2.1" fill="currentColor" opacity="0.6" />
+          <circle cx="12" cy="4.2" r="1.5" fill="currentColor" opacity="0.45" />
+        </svg>
+        <span>Cairn</span>
+      </a>
+
+      <nav id="primary-nav" class="site-nav" aria-label="Primary">
+        <a href="#features">Features</a>
+        <a href="#workflow">Workflow</a>
+        <a href="#architecture">Architecture</a>
+        <a href="#verification">Verification</a>
+        <a href="#docs">Docs</a>
+      </nav>
+
+      <div class="header-actions">
+        <button id="theme-toggle" class="icon-btn" type="button" aria-label="Toggle color theme" aria-pressed="false">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+          </svg>
+        </button>
+        <a class="btn btn-primary btn-sm header-cta" href="https://github.com/mobinis/Self-care-and-life-changing-v3/releases/tag/latest-apk">
+          Download Debug APK
+        </a>
+        <button id="nav-toggle" class="icon-btn nav-toggle" type="button" aria-label="Toggle menu" aria-expanded="false" aria-controls="primary-nav">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+            <path d="M4 7h16M4 12h16M4 17h16" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section id="top" class="hero">
+      <div class="wrap hero-grid">
+        <div>
+          <p class="hero-meta">v3.6.0 &middot; Android minSdk 26 / targetSdk 36 &middot; Offline-First</p>
+          <h1>Small stones, steady days.</h1>
+          <p class="hero-lead">
+            Cairn is a calm, local-first Android sanctuary for intentional time-blocking, habits,
+            spaced recall, Direct-Boot alarms, and private reflection — built natively with Kotlin,
+            Jetpack Compose, and Room v5, paired with an interactive React companion.
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="https://github.com/mobinis/Self-care-and-life-changing-v3/releases/tag/latest-apk">
+              Get Latest Debug APK (v3.6.0)
+            </a>
+            <a class="btn btn-secondary" href="https://github.com/mobinis/Self-care-and-life-changing-v3">
+              Browse Source on GitHub
+            </a>
+          </div>
+          <p class="hero-footnote">
+            Latest prerelease APK is a debug build (<code>Cairn-v3.6.0-debug.apk</code>) with a published
+            SHA-256 checksum. Package ID: <code>io.github.mobinis.cairn</code>.
+          </p>
+        </div>
+
+        <div class="hero-media">
+          <img
+            src="./assets/hero-sanctuary.jpg"
+            alt="Four balanced smooth river stones beside an open blank notebook, wooden pencil, and clay teacup in morning sunlight"
+            width="1280"
+            height="720"
+            fetchpriority="high"
+          />
+        </div>
+      </div>
+    </section>
+
+    <section class="spec-strip" aria-label="Repository overview metrics">
+      <div class="wrap spec-row">
+        <div class="spec-item">
+          <span class="spec-val">182</span>
+          <span class="spec-label">Native Kotlin main source files</span>
+        </div>
+        <div class="spec-item">
+          <span class="spec-val">1,047</span>
+          <span class="spec-label">JVM unit &amp; Robolectric tests</span>
+        </div>
+        <div class="spec-item">
+          <span class="spec-val">85</span>
+          <span class="spec-label">Android instrumentation tests</span>
+        </div>
+        <div class="spec-item">
+          <span class="spec-val">64</span>
+          <span class="spec-label">Web companion engine tests</span>
+        </div>
+      </div>
+    </section>
+
+    <section id="features" class="section">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Core Capabilities</p>
+          <h2>Built for steady daily rhythm, without cloud lock-in</h2>
+          <p class="section-lead">
+            Every workflow stores state locally on device first. Optional AI provider integrations stay
+            strictly user-configured via your own keys — never required for planning, focus, journaling, or alarms.
+          </p>
+        </div>
+
+        <div class="feature-grid">
+          <article class="feature-card">
+            <div class="feature-card-media">
+              <img
+                src="./assets/feature-timeblock.jpg"
+                alt="Minimal overhead view of a paper planner notebook with blank time block columns, fountain pen, and two river stones"
+                width="960"
+                height="720"
+                loading="lazy"
+              />
+            </div>
+            <div class="feature-card-body">
+              <h3>Intentional Time-Blocking</h3>
+              <p>
+                Plan days with timeline and 24-hour grid views, low-energy minimum viable days (MVD),
+                focus timers, adjacent-block merging, and gentle evening shutdown reviews.
+              </p>
+            </div>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-card-media">
+              <img
+                src="./assets/feature-growth.jpg"
+                alt="Ascending stack of river pebbles beside a slender olive branch against pale sunlit plaster"
+                width="960"
+                height="720"
+                loading="lazy"
+              />
+            </div>
+            <div class="feature-card-body">
+              <h3>Growth Hubs &amp; Recall</h3>
+              <p>
+                Fourteen structured hubs spanning Domains, Systems, Mindmap, Body, Becoming Studio,
+                Virtues, Life Atlas, and SM-2 spaced repetition recall — all backed by local domain engines.
+              </p>
+            </div>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-card-media">
+              <img
+                src="./assets/feature-privacy.jpg"
+                alt="Closed terracotta-linen hardcover journal tied with cord beside a matte dark-bronze compass on sandstone"
+                width="960"
+                height="720"
+                loading="lazy"
+              />
+            </div>
+            <div class="feature-card-body">
+              <h3>Private Local Vault</h3>
+              <p>
+                Room v5 database with Android Keystore AES-256-GCM encryption, PBKDF2 rate-limited PIN lock,
+                optional biometric unlock, FLAG_SECURE privacy on locked screens, and checksum-verified backups.
+              </p>
+            </div>
+          </article>
+        </div>
+
+        <div class="capability-list">
+          <div class="cap-item">
+            <h4>Direct-Boot Alarms</h4>
+            <p>Device-protected alarm storage reschedules hard lockscreen and gentle cues after reboots without waiting for first unlock.</p>
+          </div>
+          <div class="cap-item">
+            <h4>Calm Recovery Tools</h4>
+            <p>Breath pacer, urge surfing workspace, thought reframe prompts, and pocket wins jar available offline from the quick-action sheet.</p>
+          </div>
+          <div class="cap-item">
+            <h4>Plugins &amp; Visual Studio</h4>
+            <p>Local plugin registry with validated deep links, visual studio panes, permissions view, and loopback-guarded MCP bridge config.</p>
+          </div>
+          <div class="cap-item">
+            <h4>Personalization &amp; Accessibility</h4>
+            <p>Dark and light modes, font-scale adaptation up to 2.0&times;, reduced-motion runtime controls, and TalkBack semantics across chrome.</p>
+          </div>
+          <div class="cap-item">
+            <h4>Optional BYOK AI Hub</h4>
+            <p>Direct client integrations for Gemini, OpenRouter (PKCE), Anthropic, Groq, and local Ollama servers — disabled until you add a key.</p>
+          </div>
+          <div class="cap-item">
+            <h4>Encrypted Backup Portability</h4>
+            <p>Export or import JSON and passphrase-encrypted archives via Android Storage Access Framework with preview validation before commit.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="workflow" class="section section-alt">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Daily Walkthrough</p>
+          <h2>How Cairn fits together across a day</h2>
+          <p class="section-lead">
+            Explore the four primary loops implemented in the native Android app and mirrored in the React web companion.
+          </p>
+        </div>
+
+        <div class="tablist" role="tablist" aria-label="Cairn workflow stages">
+          <button id="tab-plan" class="tab-btn" type="button" role="tab" aria-selected="true" aria-controls="panel-plan">
+            Morning Plan
+          </button>
+          <button id="tab-focus" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-focus" tabindex="-1">
+            Focus &amp; Cues
+          </button>
+          <button id="tab-reflect" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-reflect" tabindex="-1">
+            Evening Reflect
+          </button>
+          <button id="tab-protect" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panel-protect" tabindex="-1">
+            Lock &amp; Backup
+          </button>
+        </div>
+
+        <div id="panel-plan" class="tab-panel" role="tabpanel" aria-labelledby="tab-plan">
+          <div>
+            <h3>Shape the day around real energy</h3>
+            <p>
+              Start on the Today workspace across four sub-tabs: Now, Agenda, Pulse, and Hubs.
+              Switch to Low-Energy Mode when capacity drops so core anchors stay reachable without guilt.
+            </p>
+            <ul class="plain-list">
+              <li>Schedule blocks in Timeline or 24-hour Grid views with overlap awareness.</li>
+              <li>Jump directly into any of 14 Growth Hubs via deep links or the bottom bar.</li>
+              <li>Use Universal Quick Add for tasks, notes, workouts, or timed cues.</li>
+            </ul>
+          </div>
+          <div class="spec-box">
+            <p class="spec-box-title">Implemented routes &amp; modules</p>
+            <dl class="spec-kv">
+              <dt>Routes</dt>
+              <dd>today, timeblocking, growth</dd>
+              <dt>Sub-tabs</dt>
+              <dd>Now, Agenda, Pulse, Hubs</dd>
+              <dt>Engines</dt>
+              <dd>TimeBlockLifecycleEngine, TodayNavigationEngine</dd>
+              <dt>State store</dt>
+              <dd>Room primary vault (schema v5)</dd>
+            </dl>
+          </div>
+        </div>
+
+        <div id="panel-focus" class="tab-panel" role="tabpanel" aria-labelledby="tab-focus" hidden>
+          <div>
+            <h3>Stay grounded with reliable local alarms</h3>
+            <p>
+              Open a linked Focus Timer from any time block, calm your nervous system with the Breath Pacer
+              or Urge Surfing screen, and inspect exact-alarm readiness from the Reminders Health Check panel.
+            </p>
+            <ul class="plain-list">
+              <li>Hard lockscreen and gentle cues reschedule automatically after reboot via Direct Boot.</li>
+              <li>Self-test diagnostics check notification channels, battery rules, and DND bypass status.</li>
+              <li>Zero <code>SYSTEM_ALERT_WINDOW</code> overlay permission required.</li>
+            </ul>
+          </div>
+          <div class="spec-box">
+            <p class="spec-box-title">Alarm &amp; receiver profile</p>
+            <dl class="spec-kv">
+              <dt>Storage</dt>
+              <dd>DeviceProtectedAlarmStore (lazy DE files)</dd>
+              <dt>Receivers</dt>
+              <dd>AlarmReceiver, BootReceiver</dd>
+              <dt>Permissions</dt>
+              <dd>Alarms + Notifications + Full-Screen Intent</dd>
+              <dt>Fallback</dt>
+              <dd>Nullable goAsync() + WakeLock guards</dd>
+            </dl>
+          </div>
+        </div>
+
+        <div id="panel-reflect" class="tab-panel" role="tabpanel" aria-labelledby="tab-reflect" hidden>
+          <div>
+            <h3>Close the day honestly and retain what matters</h3>
+            <p>
+              Review rhythms inside Insights &amp; Analytics, journal inside Reflect, capture small wins
+              in the Pocket Wins Jar, and practice long-term retention via SM-2 spaced repetition cards.
+            </p>
+            <ul class="plain-list">
+              <li>Evening Shutdown connects completed time blocks to next-day calm handover.</li>
+              <li>Markdown export strips legacy naming and keeps notes portable.</li>
+              <li>Reflect and Insights respect independent PIN lock gates when enabled.</li>
+            </ul>
+          </div>
+          <div class="spec-box">
+            <p class="spec-box-title">Reflection &amp; recall modules</p>
+            <dl class="spec-kv">
+              <dt>Routes</dt>
+              <dd>reflect, insights, urge</dd>
+              <dt>Recall</dt>
+              <dd>SM-2 interval scheduling engine</dd>
+              <dt>Tools</dt>
+              <dd>Thought Reframe, Evening Closure, Fieldbook</dd>
+              <dt>Privacy</dt>
+              <dd>Zero network telemetry</dd>
+            </dl>
+          </div>
+        </div>
+
+        <div id="panel-protect" class="tab-panel" role="tabpanel" aria-labelledby="tab-protect" hidden>
+          <div>
+            <h3>Protect private records on device and in transit</h3>
+            <p>
+              App-launch, journal, urge, and review locks guard sensitive screens behind a PBKDF2-hashed
+              PIN with lockout cooldowns. Before vault hydration completes, Home chrome never flashes onscreen.
+            </p>
+            <ul class="plain-list">
+              <li><code>FLAG_SECURE</code> and Android 13+ Recents screenshot suppression while locked.</li>
+              <li>Checksum verification previews untrusted JSON archives and rejects tampered commits.</li>
+              <li>Passphrase-encrypted archives keep off-device backups readable only by you.</li>
+            </ul>
+          </div>
+          <div class="spec-box">
+            <p class="spec-box-title">Security implementation notes</p>
+            <dl class="spec-kv">
+              <dt>Vault cipher</dt>
+              <dd>Android Keystore AES-256-GCM</dd>
+              <dt>PIN hashing</dt>
+              <dd>PBKDF2WithHmacSHA256 + rate limiter</dd>
+              <dt>Lock UX</dt>
+              <dd>Lock App Now + biometric prompt</dd>
+              <dt>Backups</dt>
+              <dd>SAF JSON + encrypted archive preview</dd>
+            </dl>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="architecture" class="section">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Architecture</p>
+          <h2>Native Android core, mirrored web companion</h2>
+          <p class="section-lead">
+            Production runs natively on Android under <code>native/</code>. The repository root hosts a lightweight
+            React + TypeScript companion that mirrors domain engines and UI flows for fast desktop review.
+          </p>
+        </div>
+
+        <div class="arch-grid">
+          <article class="panel-card">
+            <h3>Native Android App</h3>
+            <p class="panel-sub">native/ &middot; io.github.mobinis.cairn</p>
+            <p>
+              100% Jetpack Compose Material 3 interface backed by Room, DataStore Preferences,
+              WorkManager, Direct Boot storage, and R8 release shrinking.
+            </p>
+            <ul class="stack-rows">
+              <li><span>Language / UI</span><span>Kotlin 2.0.21 &middot; Compose BOM 2024.12.01</span></li>
+              <li><span>SDK targets</span><span>minSdk 26 &middot; compile/targetSdk 36</span></li>
+              <li><span>Persistence</span><span>Room 2.6.1 (schema v5) &middot; DataStore</span></li>
+              <li><span>Navigation</span><span>Navigation Compose 2.8.4 (12 routes, 14 hubs)</span></li>
+              <li><span>Build toolchain</span><span>AGP 8.7.3 &middot; KSP 2.0.21-1.0.28 &middot; JDK 17</span></li>
+              <li><span>Release config</span><span>R8 minify + shrinkResources enabled</span></li>
+            </ul>
+          </article>
+
+          <article class="panel-card">
+            <h3>Web Companion &amp; QA Pipeline</h3>
+            <p class="panel-sub">src/ &middot; scripts/quality/ &middot; .github/workflows/</p>
+            <p>
+              Browser-local companion running on Vite and React 19 with zero backend requirement,
+              alongside automated Python, Node, and multi-API Android emulator verification scripts.
+            </p>
+            <ul class="stack-rows">
+              <li><span>Frontend</span><span>React 19.3 &middot; TypeScript &middot; Tailwind v4</span></li>
+              <li><span>Bundler / lockfile</span><span>Vite 8.4 &middot; Bun 1.4.5 (bun.lock)</span></li>
+              <li><span>Storage</span><span>Browser localStorage (companion only)</span></li>
+              <li><span>Static checks</span><span>Kotlin syntax, static policy, test inventory</span></li>
+              <li><span>Android QA Lab</span><span>API 26, API 34, API 35 cloud emulators</span></li>
+              <li><span>Bug Radar</span><span>Deduplicated JSON/Markdown + GitHub Issues</span></li>
+            </ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="verification" class="section section-alt">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Transparent Verification Status</p>
+          <h2>Honest CI ledger, not a marketing badge</h2>
+          <p class="section-lead">
+            Results below reflect the latest completed GitHub Actions baseline on commit
+            <code>77a49dbf7b</code> (Run #29: <code>50962003041</code> / Repository Checks <code>50962002887</code>),
+            plus follow-up hardening applied in this branch awaiting the next Android CI run.
+          </p>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Verification Lane</th>
+                <th>Latest CI Status</th>
+                <th>Evidence / Current Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Repository Checks (skills, links, TS, static)</td>
+                <td><span class="status-pass">PASS</span></td>
+                <td><code>verify-agent-skills</code> and <code>verify-static-and-ts</code> green on <code>77a49dbf7b</code>.</td>
+              </tr>
+              <tr>
+                <td>Android Static QA &amp; JVM Tests (JDK 17)</td>
+                <td><span class="status-pass">PASS</span></td>
+                <td><code>1,047</code> JVM &amp; Robolectric tests compiling and passing after Run #28 StrictMode fixes.</td>
+              </tr>
+              <tr>
+                <td>Web Companion (Bun frozen lockfile + build)</td>
+                <td><span class="status-pass">PASS</span></td>
+                <td>Single <code>bun.lock</code> lockfile; <code>64/64</code> engine tests and clean Vite build (legacy bloat pruned).</td>
+              </tr>
+              <tr>
+                <td>Debug APK &amp; Instrumentation Test APK</td>
+                <td><span class="status-pass">PASS</span></td>
+                <td>Both APK builds succeeded in Run #29; prerelease <code>v3.6.0</code> debug APK published.</td>
+              </tr>
+              <tr>
+                <td>Emulator Matrix &mdash; API 35 &amp; API 26</td>
+                <td><span class="status-pass">PASS</span></td>
+                <td>All 85 instrumentation tests passed cleanly on both API 35 and API 26.</td>
+              </tr>
+              <tr>
+                <td>Emulator Exploration &amp; Chaos (API 35)</td>
+                <td><span class="status-note">HARDENED / CI_PENDING</span></td>
+                <td>Issue #101 was a recovered OS Pixel Launcher ANR (<code>recovery=RECOVERED</code>). Runner now logs recovered non-Cairn OS modals as auditable <code>INFRA_RECOVERED</code> warnings without falsely failing Cairn.</td>
+              </tr>
+              <tr>
+                <td>Emulator Matrix &mdash; API 34</td>
+                <td><span class="status-note">INVESTIGATING / CI_PENDING</span></td>
+                <td>Issue #74 timed out during <code>post_recreate_unlock</code> with diagnostics clipped at 240 chars. Truncation fixed across all 3 scripts (240/400/500 &rarr; 1500 chars) + <code>PinLockScreen</code> <code>try/finally</code> hardening.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p class="honest-note">
+          <strong>Scope honesty:</strong> Release signing, Play Store distribution, and physical-device
+          TalkBack/Accessibility Test Framework verification are not automated in cloud CI and remain
+          tracked separately in <code>docs/governance/VERIFICATION_LEDGER.md</code>.
+        </p>
+      </div>
+    </section>
+
+    <section id="docs" class="section">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">Build &amp; Documentation</p>
+          <h2>Run locally or inspect the engineering record</h2>
+          <p class="section-lead">
+            Clone the repository to run the web companion instantly or build the native Android APK with JDK 17 and Android SDK 36.
+          </p>
+        </div>
+
+        <div class="install-grid">
+          <div class="code-stack">
+            <div class="code-block">
+              <div class="code-head">
+                <span>Native Android (JDK 17 + SDK 36)</span>
+                <button class="copy-btn" type="button" data-copy-target="cmd-android">Copy</button>
+              </div>
+              <pre><code id="cmd-android">git clone https://github.com/mobinis/Self-care-and-life-changing-v3.git
+cd Self-care-and-life-changing-v3/native
+./gradlew :app:testDebugUnitTest --no-daemon
+./gradlew :app:lintDebug --no-daemon
+./gradlew :app:assembleDebug --no-daemon</code></pre>
+            </div>
+
+            <div class="code-block">
+              <div class="code-head">
+                <span>Web Companion &amp; Static QA (Bun 1.4.5)</span>
+                <button class="copy-btn" type="button" data-copy-target="cmd-web">Copy</button>
+              </div>
+              <pre><code id="cmd-web">bun install --frozen-lockfile
+bun run lint && bun run test && bun run build
+bash scripts/quality/run-qa.sh --tier 1</code></pre>
+            </div>
+          </div>
+
+          <ul class="docs-list">
+            <li>
+              <a href="https://github.com/mobinis/Self-care-and-life-changing-v3/blob/main/README.md">
+                <span>
+                  <span class="doc-title">README</span>
+                  <span class="doc-desc">Concise overview, APK links, quickstart, and status summary</span>
+                </span>
+                <span class="doc-arrow" aria-hidden="true">&rarr;</span>
+              </a>
+            </li>
+            <li>
+              <a href="https://github.com/mobinis/Self-care-and-life-changing-v3/blob/main/AGENTS.md">
+                <span>
+                  <span class="doc-title">Engineering Rules (AGENTS.md)</span>
+                  <span class="doc-desc">Root-cause-first workflow, quality gates, and protected invariants</span>
+                </span>
+                <span class="doc-arrow" aria-hidden="true">&rarr;</span>
+              </a>
+            </li>
+            <li>
+              <a href="https://github.com/mobinis/Self-care-and-life-changing-v3/blob/main/docs/engineering/ENGINEERING_LESSONS.md">
+                <span>
+                  <span class="doc-title">Engineering Lessons</span>
+                  <span class="doc-desc">Permanent root-cause log (EL-001 through EL-022)</span>
+                </span>
+                <span class="doc-arrow" aria-hidden="true">&rarr;</span>
+              </a>
+            </li>
+            <li>
+              <a href="https://github.com/mobinis/Self-care-and-life-changing-v3/blob/main/docs/engineering/FULL_PROJECT_AUDIT.md">
+                <span>
+                  <span class="doc-title">Full Project Audit</span>
+                  <span class="doc-desc">Architecture, dependencies, assets, and consistency findings</span>
+                </span>
+                <span class="doc-arrow" aria-hidden="true">&rarr;</span>
+              </a>
+            </li>
+            <li>
+              <a href="https://github.com/mobinis/Self-care-and-life-changing-v3/blob/main/docs/governance/VERIFICATION_LEDGER.md">
+                <span>
+                  <span class="doc-title">Verification Ledger</span>
+                  <span class="doc-desc">Historical CI runs, pass/fail breakdown, and open blockers</span>
+                </span>
+                <span class="doc-arrow" aria-hidden="true">&rarr;</span>
+              </a>
+            </li>
+            <li>
+              <a href="https://github.com/mobinis/Self-care-and-life-changing-v3/blob/main/docs/quality/BUG_REGISTER.md">
+                <span>
+                  <span class="doc-title">Bug Register</span>
+                  <span class="doc-desc">Tracked defects, root causes, and regression test links</span>
+                </span>
+                <span class="doc-arrow" aria-hidden="true">&rarr;</span>
+              </a>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <div>
+        <strong>Cairn</strong> &middot; <code>io.github.mobinis.cairn</code> &middot; v3.6.0 &middot; No license file committed yet.
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/mobinis/Self-care-and-life-changing-v3">GitHub</a>
+        <a href="https://github.com/mobinis/Self-care-and-life-changing-v3/releases">Releases</a>
+        <a href="https://github.com/mobinis/Self-care-and-life-changing-v3/actions">Actions</a>
+        <a href="https://github.com/mobinis/Self-care-and-life-changing-v3/issues">Issues</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>

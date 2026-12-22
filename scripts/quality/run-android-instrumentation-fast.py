@@ -385,7 +385,7 @@ def _first_non_empty_line(text: str) -> str:
     for line in (text or "").splitlines():
         stripped = line.strip()
         if stripped:
-            return stripped[:240]
+            return stripped[:1500]
     return ""
 
 
@@ -775,7 +775,7 @@ def main(argv: list[str]) -> int:
                             name="installApk",
                             status="error",
                             duration_ms=0.0,
-                            message=msg[:240],
+                            message=msg[:1500],
                             stack=msg,
                         )
                     ],

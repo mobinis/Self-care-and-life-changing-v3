@@ -423,7 +423,7 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
             CairnUiTestDriver.waitForHomeChrome(composeRule, timeoutMs = timeoutMs)
         } catch (err: Throwable) {
             throw AssertionError(
-                "Home chrome missing during $phase after ${timeoutMs}ms: ${err.message}; uiSnapshot=[${collectVisibleUiDiagnostics()}]",
+                "Home chrome missing during $phase after ${timeoutMs}ms; uiSnapshot=[${collectVisibleUiDiagnostics()}]; cause=${err.message}",
                 err
             )
         }

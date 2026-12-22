@@ -1370,7 +1370,7 @@ export const SettingsView: React.FC<{
 
       {subTab === 'about' && (
         <section className="cairn-card space-y-2">
-          <h3 className="text-sm font-semibold">Cairn / BloomQuest Native Companion</h3>
+          <h3 className="text-sm font-semibold">Cairn Native Companion</h3>
           <p className="font-mono-num text-xs text-[var(--text-2)]">
             Build v3.6.0 · Offline-first Native Android Architecture Mirror
           </p>

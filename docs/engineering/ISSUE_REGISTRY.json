@@ -1,0 +1,124 @@
+{
+  "schema_version": "1.0",
+  "repository": "mobinis/Self-care-and-life-changing-v3",
+  "baseline_commit": "77a49dbf7be8e7734d59ac0186f768d41dc72c40",
+  "baseline_ci_runs": {
+    "repository_checks": "50962002887",
+    "android_qa_emulator": "50962003041"
+  },
+  "updated_at": "2026-12-22",
+  "issues": [
+    {
+      "id": "QA-DIAG-TRUNC-01",
+      "title": "CI failure reporters truncated uiSnapshot diagnostics at 240/400/500 characters",
+      "severity": "HIGH",
+      "status": "VERIFIED",
+      "area": "scripts/quality/*, androidTest",
+      "evidence": "GitHub Issue #74 comment from run 50962003041 cut off at 'uiSnapshot=[nodes=1' (exact 240-char cap in run-android-instrumentation-fast.py).",
+      "fix": "Raised caps to 1500 chars in run-android-instrumentation-fast.py (lines 388, 778), generate-bug-report.py (line 86), and sync-bugs-to-github-issues.js (line 135). Reordered waitForHomeChromeWithDiagnostics so uiSnapshot appears before cause=.",
+      "verification": "Passed Python --self-test suites, node --check, and validate-test-inventory.py locally."
+    },
+    {
+      "id": "QA-RUN26-API34-LOCK-SYNC",
+      "github_issue": 74,
+      "title": "API 34 post_recreate_unlock timeout waiting for More Options after recreation and PIN entry",
+      "severity": "HIGH",
+      "status": "INVESTIGATING",
+      "area": "native/app/src/androidTest, PinLockScreen.kt, MainActivity.kt",
+      "evidence": "Run 50962003041 (API 34 job 157328739639) failed at post_recreate_unlock after passing initial_unlock, Lock App Now, scenario.recreate(), and enterPinDigitsSafely. Full uiSnapshot was clipped by QA-DIAG-TRUNC-01.",
+      "fix": "Removed diagnostic truncation (QA-DIAG-TRUNC-01) and hardened PinLockScreen isVerifying reset via try/finally (N-BUG-38). Awaits API 34 CI run to reveal exact rendered tree before targeted fix.",
+      "verification": "CI_PENDING (no local JDK 17 / API 34 emulator)."
+    },
+    {
+      "id": "N-BUG-38",
+      "title": "PinLockScreen isVerifying flag not cleared in finally block",
+      "severity": "MEDIUM",
+      "status": "FIXED",
+      "area": "native/app/src/main/java/com/selfcarehero/nativeapp/ui/components/PinLockScreen.kt",
+      "evidence": "Lines 131-147 set isVerifying = false after onAttemptPin without finally; cancellation or exception could lock keypad indefinitely on 'Verifying PIN...'.",
+      "fix": "Wrapped verification call in try/finally inside handleDigit coroutine.",
+      "verification": "Static Kotlin syntax + quality policy pass; JDK 17 compile/unit test CI_PENDING."
+    },
+    {
+      "id": "QA-CHAOS-03",
+      "github_issue": 101,
+      "title": "Recovered OS Pixel Launcher ANR still caused chaos exploration lane exit code 1",
+      "severity": "MEDIUM",
+      "status": "FIXED",
+      "area": "scripts/quality/run-aggressive-emulator-chaos.sh",
+      "evidence": "Run 50962003041 job 157328739621 logged single INFRA issue with classification=LAUNCHER_ANR, owner_process=com.google.android.apps.nexuslauncher, recovery=RECOVERED, yet record_failure forced CHAOS_RC=1.",
+      "fix": "For recovered non-Cairn OS modals (recovery_ok == 1), record WARN_INFRA_RECOVERED event and append to chaos-infra-recovered.txt without failing Cairn exit code. Unrecovered infra modals and all Cairn ANR/crash defects still hard-fail.",
+      "verification": "bash -n passes; live API 35 exploration run CI_PENDING."
+    },
+    {
+      "id": "ASSET-BLOAT-01",
+      "title": "52.9 MB of unreferenced legacy ZIP, AI Studio dump, and unused web images bloated repo and Vite dist/",
+      "severity": "MEDIUM",
+      "status": "VERIFIED",
+      "area": "public/downloads/, public/assets/aistudio/, src/assets/images/",
+      "evidence": "Grep confirmed zero code/CI/test references for BloomQuest-App-Release.zip (23M), public/assets/aistudio/ (22M, 101 files), and 12 JPGs in src/assets/images/ (7.9M).",
+      "fix": "Removed all three unused directories. Vite dist/ shrank to 1.3M.",
+      "verification": "bun run build produced 1.3M dist/ with 0 missing assets; web app verified in Chromium."
+    },
+    {
+      "id": "BRAND-01",
+      "title": "Outdated 'BloomQuest' dual brand label in Web Companion About settings card",
+      "severity": "LOW",
+      "status": "VERIFIED",
+      "area": "src/views/InsightsReflectSettings.tsx:1373",
+      "evidence": "Rendered heading 'Cairn / BloomQuest Native Companion'.",
+      "fix": "Updated to 'Cairn Native Companion'.",
+      "verification": "bun run lint, bun run test (64/64), bun run build, and Chromium smoke test passed."
+    },
+    {
+      "id": "BRAND-02",
+      "title": "metadata.json retains legacy name 'BloomQuest'",
+      "severity": "LOW",
+      "status": "ACCEPTED_RISK",
+      "area": "metadata.json",
+      "evidence": "metadata.json line 2 uses 'name': 'BloomQuest'.",
+      "fix": "Intentionally preserved per AI Studio platform constraint forbidding renaming metadata.json after initial turn.",
+      "verification": "Documented platform constraint."
+    },
+    {
+      "id": "GH-PRESENCE-01",
+      "title": "Missing GitHub Pages site, outdated repo description, missing license file, and dense legacy README",
+      "severity": "MEDIUM",
+      "status": "FIXED",
+      "area": "docs/site/, .github/workflows/pages.yml, README.md, GitHub repo settings",
+      "evidence": "GitHub API returned has_pages=false, homepage=null, description='Google gemini ', license=null.",
+      "fix": "Built redesigned zero-dependency site under docs/site/ with 4 custom editorial photos, added .github/workflows/pages.yml, and overhauled README.md.",
+      "verification": "Local Chromium verification passed (1440x900 light/dark & 390x844, 0 errors, 0 overflow). Repo owner must push, enable GitHub Pages (Source: GitHub Actions), update repo description/homepage, and choose a license."
+    },
+    {
+      "id": "SITE-MOBILE-OVERFLOW-01",
+      "title": "Initial docs/site mobile layout overflowed to 635px and lost 24px side gutters on hero-grid/spec-row",
+      "severity": "MEDIUM",
+      "status": "VERIFIED",
+      "area": "docs/site/styles.css",
+      "evidence": "Round 1 Playwright 390x844 check reported scrollW=635, innerW=390 and shorthand padding overrode .wrap horizontal padding.",
+      "fix": "Added min-width: 0 on grid children/code/table wrappers, overflow-x: clip on root, and switched .hero-grid / .spec-row to padding-block.",
+      "verification": "Round 2 Playwright 390x844 reported scrollW=390, innerW=390, heroPadL=24px, specPadL=24px, 0 console errors."
+    },
+    {
+      "id": "BUILD-ESM-WARN-01",
+      "title": "Vite 8 warning: ESM syntax in vite.config.ts without package.json type=module",
+      "severity": "LOW",
+      "status": "ACCEPTED_RISK",
+      "area": "package.json, vite.config.ts",
+      "evidence": "vite build emits native configLoader warning; index chunk is 676.46 kB (200.08 kB gzip).",
+      "fix": "Deferred changing package.json type=module to avoid breaking CommonJS QA scripts like sync-bugs-to-github-issues.js.",
+      "verification": "Build succeeds cleanly in 1.01s."
+    },
+    {
+      "id": "ANDROID-RELEASE-ENV-01",
+      "title": "Local sandbox lacks JDK 17, Android SDK 36, adb, emulator, KVM, and release keystore",
+      "severity": "INFO",
+      "status": "BLOCKED",
+      "area": "Environment / Release pipeline",
+      "evidence": "JAVA_HOME and ANDROID_HOME unset; no javac/gradle/adb; no signing keystore in repo.",
+      "fix": "Run Android builds/tests in GitHub Actions (cairn-qa-emulator.yml & native.yml) and verify release signing/physical TalkBack manually.",
+      "verification": "Reported honestly as SKIP_ENVIRONMENT in run-qa.sh --tier 3."
+    }
+  ]
+}

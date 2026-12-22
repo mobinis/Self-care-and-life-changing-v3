@@ -30,6 +30,7 @@ FAILURES_FILE="$OUT_DIR/chaos-failures.txt"
 SUMMARY_FILE="$OUT_DIR/chaos-summary.txt"
 META_FILE="$OUT_DIR/chaos-meta.json"
 CLEANUP_ERRORS_FILE="$OUT_DIR/cleanup-errors.txt"
+INFRA_RECOVERED_FILE="$OUT_DIR/chaos-infra-recovered.txt"
 SHOT_DIR="$OUT_DIR/screenshots"
 DUMP_DIR="$OUT_DIR/ui-dumps"
 
@@ -37,6 +38,7 @@ mkdir -p "$OUT_DIR" "$SHOT_DIR" "$DUMP_DIR"
 : > "$EVENTS_FILE"
 : > "$FAILURES_FILE"
 : > "$CLEANUP_ERRORS_FILE"
+: > "$INFRA_RECOVERED_FILE"
 
 if ! command -v adb >/dev/null 2>&1; then
   if [ "${REQUIRE_DEVICE:-0}" = "1" ]; then
@@ -244,6 +246,7 @@ check_logcat_delta() {
 }
 
 INFRA_INCIDENT_COUNT=0
+INFRA_RECOVERED_COUNT=0
 INFRA_ABORTED=0
 SEEN_INFRA_KEYS=""
 
@@ -457,7 +460,14 @@ print("\t".join([
     if [[ "|${SEEN_INFRA_KEYS}|" != *"|${dedupe_key}|"* ]]; then
       SEEN_INFRA_KEYS="${SEEN_INFRA_KEYS}|${dedupe_key}"
       STEP_COUNT=$(( STEP_COUNT + 1 ))
-      record_failure "infra:${verify_class}" "INFRA_${verify_class}" "$inc_detail" "$dur" "${cairn_alive:-$pid}" "$repro_cmd" "$shot_rel" "$dump_rel"
+      if [ "$recovery_ok" -eq 1 ]; then
+        INFRA_RECOVERED_COUNT=$(( INFRA_RECOVERED_COUNT + 1 ))
+        echo "infra:${verify_class}|INFRA_RECOVERED|${inc_detail} [api=${API_LEVEL:-?},sha=${COMMIT_SHA:0:8},seq=$((SEQ_ID + 1))]" >> "$INFRA_RECOVERED_FILE"
+        echo "WARN [infra:${verify_class}] (INFRA_RECOVERED) ${inc_detail} (${dur}ms)" | tee -a "$SUMMARY_FILE"
+        record_event "infra:${verify_class}" "WARN_INFRA_RECOVERED" "$dur" "${cairn_alive:-$pid}" "$inc_detail" "$repro_cmd" "$shot_rel" "$dump_rel"
+      else
+        record_failure "infra:${verify_class}" "INFRA_${verify_class}" "$inc_detail" "$dur" "${cairn_alive:-$pid}" "$repro_cmd" "$shot_rel" "$dump_rel"
+      fi
     else
       echo "INFO: Suppressed duplicate ${dedupe_key} modal at step '${step}' (${inc_detail})" | tee -a "$SUMMARY_FILE"
     fi
@@ -679,6 +689,6 @@ else
   echo "Skipping Monkey because emulator exploration was aborted by unrecoverable infra incident." | tee -a "$SUMMARY_FILE"
 fi
 
-echo "Chaos summary: steps=$STEP_COUNT passed=$PASS_COUNT failures=$FAIL_COUNT infra_incidents=$INFRA_INCIDENT_COUNT aborted=$INFRA_ABORTED rc=$CHAOS_RC" | tee -a "$SUMMARY_FILE"
+echo "Chaos summary: steps=$STEP_COUNT passed=$PASS_COUNT failures=$FAIL_COUNT infra_incidents=$INFRA_INCIDENT_COUNT infra_recovered=$INFRA_RECOVERED_COUNT aborted=$INFRA_ABORTED rc=$CHAOS_RC" | tee -a "$SUMMARY_FILE"
 echo "Repro command: MONKEY_SEED=$MONKEY_SEED bash scripts/quality/run-aggressive-emulator-chaos.sh $OUT_DIR $MONKEY_EVENTS $APP_APK" | tee -a "$SUMMARY_FILE"
 exit "$CHAOS_RC"

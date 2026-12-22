@@ -83,7 +83,7 @@ def make_bug(
         "source": source,
         "signature": sig,
         "location": location,
-        "message": message[:500],
+        "message": message[:1500],
     }
 
 

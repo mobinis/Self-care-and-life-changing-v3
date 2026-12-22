@@ -132,7 +132,7 @@ async function syncBugsToGitHubIssues({ github, context, core, bugJsonPath, jobL
           `Still reproduced in **${jobLabel}** (CI run [#${context.runId}](${runUrl})).`,
           `- **Category:** \`${category}\``,
           `- **Location:** \`${bug.location || 'unknown'}\``,
-          `- **Details:** ${String(bug.message || '').slice(0, 400)}`,
+          `- **Details:** ${String(bug.message || '').slice(0, 1500)}`,
         ].join('\n'),
       });
       commented += 1;
