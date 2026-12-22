@@ -1119,8 +1119,11 @@ fun SettingsScreen(
                                 } else {
                                     scope.launch {
                                         verifyingPin = true
-                                        val pinOk = !needsPin || viewModel.verifyPinWithRateLimit(pinInput)
-                                        verifyingPin = false
+                                        val pinOk = try {
+                                            !needsPin || viewModel.verifyPinWithRateLimit(pinInput)
+                                        } finally {
+                                            verifyingPin = false
+                                        }
                                         if (pinOk) {
                                             viewModel.performFactoryReset()
                                             showFactoryResetConfirm = false

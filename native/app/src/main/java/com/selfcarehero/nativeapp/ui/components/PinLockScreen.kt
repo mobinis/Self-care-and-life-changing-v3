@@ -33,6 +33,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -75,6 +76,8 @@ fun PinLockGateScreen(
     val haptic = LocalHapticFeedback.current
     val style = LocalSanctuaryStyle.current
     val scope = rememberCoroutineScope()
+    val currentOnAttemptPin by rememberUpdatedState(onAttemptPin)
+    val currentOnUnlocked by rememberUpdatedState(onUnlocked)
 
     var pinInput by remember { mutableStateOf("") }
     var isError by remember { mutableStateOf(false) }
@@ -129,9 +132,10 @@ fun PinLockGateScreen(
         if (next.length == 4) {
             isVerifying = true
             scope.launch {
+                val attemptCallback = currentOnAttemptPin
                 val verified = try {
-                    if (onAttemptPin != null) {
-                        onAttemptPin(next)
+                    if (attemptCallback != null) {
+                        attemptCallback(next)
                     } else {
                         withContext(Dispatchers.Default) {
                             PinSecurity.verifyPin(next, storedHash)
@@ -143,7 +147,7 @@ fun PinLockGateScreen(
                 if (verified) {
                     pinInput = ""
                     haptic.performIfEnabled(style.hapticsEnabled, HapticFeedbackType.LongPress)
-                    onUnlocked()
+                    currentOnUnlocked()
                 } else {
                     isError = true
                 }

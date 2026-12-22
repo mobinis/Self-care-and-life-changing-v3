@@ -8,22 +8,23 @@
    - Typography: `Fraunces` (display), `Plus Jakarta Sans` (body), `JetBrains Mono` (versions, metrics, commands).
    - Four cohesive generated editorial photographs stored locally under `docs/site/assets/` (`hero-sanctuary.jpg`, `feature-timeblock.jpg`, `feature-growth.jpg`, `feature-privacy.jpg` — `3.0M` total, zero external stock links).
    - Accessible interactive walkthrough tabs (`Morning Plan`, `Focus & Cues`, `Evening Reflect`, `Lock & Backup`) with keyboard arrow/Home/End navigation, responsive mobile drawer with Escape close, copy-command buttons, `skip-link`, WCAG AA contrast, and `prefers-reduced-motion: reduce`.
-   - Honest Verification Ledger table quoting real Run #29 (`50962003041` / `50962002887`) results, clearly labeling API 34 (`#74`) as `INVESTIGATING / CI_PENDING` and API 35 exploration (`#101`) as `HARDENED / CI_PENDING`.
+   - Honest Verification Ledger table quoting real Run `50971666463` / `50971666452` / `50971666444` (`5f278f4f1f`) results: `#101` **`PASS`/`CLEAN`**, API 26 `PASS`, and API 34 & API 35 `#74` `INVESTIGATING / CI_PENDING` with `PIN entry 0 of 4 digits` snapshot evidence.
+   - **v2 Elevation:** Added a clearly labeled conceptual interactive switcher (`Full-Energy Day` ↔ `Low-Energy (MVD)`) using safe DOM APIs (`replaceChildren` + `createElement`), an animated SVG local-first data-flow diagram respecting `prefers-reduced-motion: reduce`, and progressive-enhancement scroll reveals (`IntersectionObserver`).
 2. **GitHub Pages Workflow (`.github/workflows/pages.yml`):**
    - Deploys `docs/site/` automatically on pushes to `main` touching `docs/site/**` or `.github/workflows/pages.yml` (plus manual `workflow_dispatch`).
+   - **Live URL Confirmed:** `https://mobinis.github.io/Self-care-and-life-changing-v3/` (`HTTP/2 200`, deployed by run `50971666444`).
 3. **Redesigned `/README.md`:**
-   - Clean public entry point with real CI badges, honest feature matrix, `latest-apk` debug download link, architecture overview, accurate Run #29 status, local build commands, and links to engineering docs.
+   - Clean public entry point with real CI badges, live GitHub Pages link, honest feature matrix, `latest-apk` debug download link, architecture overview, accurate Run `50971666463` status, local build commands, and links to engineering docs (`EL-001`–`EL-023`).
 
 ## Browser Verification Summary
 
-- Verified in headless Chromium via `playwright-cli` against local HTTP server (`127.0.0.1:4173`):
-  - **Round 1** caught a `390×844` horizontal overflow (`scrollW=635`) and shorthand `padding` override on `.hero-grid` / `.spec-row`.
-  - **Round 2** confirmed `overflow: false` (`scrollW=390`, `innerW=390`, `heroPadL=24px`, `specPadL=24px`), desktop `1440×900` light & dark modes, `4/4` images loaded (`complete: true`, `naturalWidth > 0`), tab switching, mobile nav open/close, and **`0` console errors / `0` warnings**.
+- **Live v1 (`https://mobinis.github.io/Self-care-and-life-changing-v3/`):** Verified in `playwright-cli` (`1440×900`): `scrollW: 1440 === innerW: 1440`, `4/4` images loaded, `0` console errors/warnings.
+- **Elevated Local v2 (`docs/site/`):** Verified in headless Chromium via `playwright-cli`:
+  - `1440×900` light mode with MVD switcher toggled (`Showing 3 core anchors — 3 optional blocks gently paused for a low-energy day.`) and dark mode animated SVG diagram: `scrollW: 1440 === innerW: 1440`, `0` broken images, `archVisible: "1"`, `mvdVisible: "1"`, `0` console errors/warnings.
+  - `390×844` mobile verification table: `scrollW: 390 === innerW: 390`, clean horizontal scroll inside `.table-wrap`, `0` console errors/warnings.
 
-## Owner Actions Required to Publish Live
+## Owner Actions Required
 
-1. Push commits to `main`.
-2. Open **Repository → Settings → Pages → Build and deployment → Source: GitHub Actions**.
-3. Run **Actions → Deploy GitHub Pages** (or push under `docs/site/**`).
-4. Update GitHub repository **About** section: replace `"Google gemini "` description and set Website to the published GitHub Pages URL.
-5. Optionally add a `LICENSE` file (currently none committed).
+1. Push local edits to `main` to redeploy elevated `docs/site/` v2 via `.github/workflows/pages.yml`.
+2. Update GitHub repository **About** section: replace `"Google gemini "` description and set Website to `https://mobinis.github.io/Self-care-and-life-changing-v3/`.
+3. Optionally add a `LICENSE` file (currently none committed).

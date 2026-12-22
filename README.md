@@ -12,7 +12,7 @@
 ## Download & Project Site
 
 - **Latest prerelease APK:** [Cairn v3.6.0 Debug APK (`latest-apk`)](https://github.com/mobinis/Self-care-and-life-changing-v3/releases/tag/latest-apk) — includes `.sha256` checksum. *(Debug build, not Play Store signed.)*
-- **Redesigned project website:** Located in [`docs/site/`](docs/site/index.html) and deployed via [`.github/workflows/pages.yml`](.github/workflows/pages.yml) once GitHub Pages (**Settings → Pages → Source: GitHub Actions**) is enabled for the repository.
+- **Live project website:** [Cairn on GitHub Pages](https://mobinis.github.io/Self-care-and-life-changing-v3/) — built from [`docs/site/`](docs/site/index.html) and deployed automatically via [`.github/workflows/pages.yml`](.github/workflows/pages.yml).
 
 ---
 
@@ -42,16 +42,17 @@
 
 ## Current Verification Status (Honest Summary)
 
-Latest completed GitHub Actions baseline on commit `77a49dbf7b`:
+Latest completed GitHub Actions baseline on commit `5f278f4f1f`:
 
-- **`Repository Checks` (`50962002887`):** **PASS** (`verify-agent-skills`, `verify-static-and-ts`).
-- **`Cairn Android Emulator QA Lab` (`50962003041`):**
-  - Android Static QA & JVM Tests (`1,047` tests, JDK 17): **PASS**
+- **`Repository Checks` (`50971666452`):** **PASS** (`verify-agent-skills`, `verify-static-and-ts`).
+- **`Deploy GitHub Pages` (`50971666444`):** **PASS** — live at [mobinis.github.io/Self-care-and-life-changing-v3](https://mobinis.github.io/Self-care-and-life-changing-v3/).
+- **`Cairn Android Emulator QA Lab` (`50971666463`):**
+  - Android Static QA & JVM Tests (JDK 17): **PASS** (`+1` new PIN lifecycle regression test added locally → `1,048` total, `CI_PENDING`).
   - Web Companion (`bun install --frozen-lockfile`, `64/64` tests, build): **PASS**
   - Debug APK & Instrumentation Test APK: **PASS**
-  - API 35 & API 26 Instrumentation (`85/85` each): **PASS**
-  - API 35 Exploration & Chaos: **Issue `#101` (`LAUNCHER_ANR`, `recovery=RECOVERED`)** — runner hardened in this update to record recovered non-Cairn OS modals as auditable `INFRA_RECOVERED` warnings without falsely failing Cairn.
-  - API 34 Instrumentation: **Issue `#74` (`post_recreate_unlock` timeout)** — diagnostic truncation across reporter scripts fixed (`240`/`400`/`500` → `1500` chars) and `PinLockScreen` hardened with `try/finally`; awaiting next API 34 CI run.
+  - API 35 Exploration & Chaos (`157360065748`): **PASS** — Issue `#101` (`LAUNCHER_ANR`, `recovery=RECOVERED`) reported **`CLEAN`**.
+  - API 26 Instrumentation: **PASS**
+  - API 34 & API 35 Instrumentation: **Issue `#74` (`post_recreate_unlock`)** — full `uiSnapshot` recovered on **both** API 34 and API 35 showing `PIN entry 0 of 4 digits` (`Enter your 4-digit PIN to unlock`). That disproves the stuck-`isVerifying` hypothesis; follow-up hardening adds `rememberUpdatedState` in `PinLockScreen.kt`, sibling `try/finally` in `SettingsScreen.kt`, a JVM lifecycle regression test, and zero-secret VM/entry-trace diagnostics to pinpoint the exact branch on the next CI run.
 
 See [`docs/engineering/FINAL_VERIFICATION_REPORT.md`](docs/engineering/FINAL_VERIFICATION_REPORT.md) and [`docs/governance/VERIFICATION_LEDGER.md`](docs/governance/VERIFICATION_LEDGER.md) for full details separating locally verified checks from CI-pending and blocked items.
 
@@ -89,6 +90,6 @@ bash scripts/quality/run-qa.sh --tier 1
 - [`docs/engineering/DEPENDENCY_AND_COMPATIBILITY_AUDIT.md`](docs/engineering/DEPENDENCY_AND_COMPATIBILITY_AUDIT.md) — Dependencies, lockfiles, assets, and CI actions
 - [`docs/engineering/TEST_COVERAGE_MATRIX.md`](docs/engineering/TEST_COVERAGE_MATRIX.md) — Test suites and verification gaps
 - [`docs/engineering/GITHUB_PRESENCE_REDESIGN.md`](docs/engineering/GITHUB_PRESENCE_REDESIGN.md) — GitHub Pages & README redesign summary
-- [`docs/engineering/ENGINEERING_LESSONS.md`](docs/engineering/ENGINEERING_LESSONS.md) — Root-cause knowledge base (`EL-001`–`EL-022`)
+- [`docs/engineering/ENGINEERING_LESSONS.md`](docs/engineering/ENGINEERING_LESSONS.md) — Root-cause knowledge base (`EL-001`–`EL-023`)
 - [`docs/governance/VERIFICATION_LEDGER.md`](docs/governance/VERIFICATION_LEDGER.md) — CI history & verification ledger
 - [`docs/quality/BUG_REGISTER.md`](docs/quality/BUG_REGISTER.md) — Historical and active defect register

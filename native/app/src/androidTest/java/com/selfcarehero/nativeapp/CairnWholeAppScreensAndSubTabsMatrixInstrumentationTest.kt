@@ -13,16 +13,20 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.selfcarehero.nativeapp.data.SanctuaryRepository
+import com.selfcarehero.nativeapp.domain.PinAttemptLimiter
+import com.selfcarehero.nativeapp.domain.PinLockoutState
 import com.selfcarehero.nativeapp.domain.PinSecurity
 import com.selfcarehero.nativeapp.domain.SeedDataFactory
 import com.selfcarehero.nativeapp.testutil.CairnUiTestDriver
 import com.selfcarehero.nativeapp.testutil.SyntheticQaHarness
 import com.selfcarehero.nativeapp.ui.GrowthHub
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
+import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -359,7 +363,12 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
         composeRule.waitForIdle()
     }
 
-    private fun enterPinDigitsSafely(digits: List<String>) {
+    private fun enterPinDigitsSafely(digits: List<String>): String {
+        var sawFour = false
+        var sawVerifying = false
+        var sawIncorrect = false
+        var sawLockout = false
+        var sawUnlocked = false
         digits.forEachIndexed { idx, d ->
             val expectedCount = idx + 1
             var accepted = false
@@ -375,13 +384,21 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
                         if (expectedCount < 4) {
                             hasNextCount
                         } else {
-                            hasNextCount ||
-                                composeRule.onAllNodesWithContentDescription("Locked").fetchSemanticsNodes().isEmpty() ||
-                                composeRule.onAllNodes(
-                                    hasText("Verifying PIN...") or
-                                        hasText("Incorrect PIN. Try again.") or
-                                        hasText("Too many incorrect attempts", substring = true)
-                                ).fetchSemanticsNodes().isNotEmpty()
+                            val unlockedNow = composeRule.onAllNodesWithContentDescription("Locked")
+                                .fetchSemanticsNodes().isEmpty()
+                            val verifyingNow = composeRule.onAllNodes(hasText("Verifying PIN..."))
+                                .fetchSemanticsNodes().isNotEmpty()
+                            val incorrectNow = composeRule.onAllNodes(hasText("Incorrect PIN. Try again."))
+                                .fetchSemanticsNodes().isNotEmpty()
+                            val lockoutNow = composeRule.onAllNodes(
+                                hasText("Too many incorrect attempts", substring = true)
+                            ).fetchSemanticsNodes().isNotEmpty()
+                            if (hasNextCount) sawFour = true
+                            if (verifyingNow) sawVerifying = true
+                            if (incorrectNow) sawIncorrect = true
+                            if (lockoutNow) sawLockout = true
+                            if (unlockedNow) sawUnlocked = true
+                            hasNextCount || unlockedNow || verifyingNow || incorrectNow || lockoutNow
                         }
                     }
                     true
@@ -396,6 +413,7 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
                 accepted
             )
         }
+        return "sawFour=$sawFour,sawVerifying=$sawVerifying,sawIncorrect=$sawIncorrect,sawLockout=$sawLockout,sawUnlocked=$sawUnlocked"
     }
 
     private fun collectVisibleUiDiagnostics(): String {
@@ -418,12 +436,53 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
         return "nodes=${nodes.size}: ${summary.joinToString(" | ")}"
     }
 
-    private fun waitForHomeChromeWithDiagnostics(phase: String, timeoutMs: Long = 20_000L) {
+    private fun collectSafeVmPinDiagnostics(
+        scenario: ActivityScenario<MainActivity>?,
+        expectedHash: String? = null
+    ): String {
+        if (scenario == null) return "vm=unavailable"
+        var summary = "vm=error"
+        runCatching {
+            scenario.onActivity { activity ->
+                val vm = ViewModelProvider(activity)[SanctuaryViewModel::class.java]
+                val st = vm.appState.value
+                val p = vm.prefs.value
+                val lockedOut = PinAttemptLimiter.isLockedOut(
+                    PinLockoutState(p.pinFailedAttempts, p.pinLockedUntilEpochMs)
+                )
+                val hashMatches = if (expectedHash != null) st.pinHash == expectedHash else null
+                summary = buildString {
+                    append("isUnlocked=").append(vm.isUnlocked.value)
+                    append(",pinEnabled=").append(st.pinLockEnabled)
+                    append(",lockLaunch=").append(st.lockAppLaunch)
+                    append(",hashPresent=").append(st.pinHash.isNotBlank())
+                    if (hashMatches != null) append(",hashMatchesSeed=").append(hashMatches)
+                    append(",prefsFailed=").append(p.pinFailedAttempts)
+                    append(",lockedOut=").append(lockedOut)
+                    append(",vault=").append(vm.vaultLoadState.value::class.simpleName)
+                    append(",loading=").append(vm.isStateLoading.value)
+                }
+            }
+        }.onFailure { err ->
+            summary = "vm=err(${err::class.simpleName})"
+        }
+        return summary
+    }
+
+    private fun waitForHomeChromeWithDiagnostics(
+        phase: String,
+        timeoutMs: Long = 20_000L,
+        scenario: ActivityScenario<MainActivity>? = null,
+        expectedHash: String? = null,
+        entryTrace: String? = null
+    ) {
         try {
             CairnUiTestDriver.waitForHomeChrome(composeRule, timeoutMs = timeoutMs)
         } catch (err: Throwable) {
+            val vmDiag = collectSafeVmPinDiagnostics(scenario, expectedHash)
+            val tracePart = if (entryTrace != null) "; entryTrace=[$entryTrace]" else ""
             throw AssertionError(
-                "Home chrome missing during $phase after ${timeoutMs}ms; uiSnapshot=[${collectVisibleUiDiagnostics()}]; cause=${err.message}",
+                "Home chrome missing during $phase after ${timeoutMs}ms; uiSnapshot=[${collectVisibleUiDiagnostics()}]; vm=[$vmDiag]$tracePart; cause=${err.message}",
                 err
             )
         }
@@ -461,8 +520,14 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
             composeRule.waitForIdle()
 
             // Correct PIN unlocks Home
-            enterPinDigitsSafely(listOf("2", "4", "6", "8"))
-            waitForHomeChromeWithDiagnostics("initial_unlock", timeoutMs = 20_000L)
+            val initialTrace = enterPinDigitsSafely(listOf("2", "4", "6", "8"))
+            waitForHomeChromeWithDiagnostics(
+                phase = "initial_unlock",
+                timeoutMs = 20_000L,
+                scenario = scenario,
+                expectedHash = hash,
+                entryTrace = initialTrace
+            )
 
             // Explicit Lock App Now re-locks Home immediately
             composeRule.onNodeWithContentDescription("More Options").performClick()
@@ -484,8 +549,14 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
             )
 
             // Unlock again cleanly after Activity recreation
-            enterPinDigitsSafely(listOf("2", "4", "6", "8"))
-            waitForHomeChromeWithDiagnostics("post_recreate_unlock", timeoutMs = 20_000L)
+            val postRecreateTrace = enterPinDigitsSafely(listOf("2", "4", "6", "8"))
+            waitForHomeChromeWithDiagnostics(
+                phase = "post_recreate_unlock",
+                timeoutMs = 20_000L,
+                scenario = scenario,
+                expectedHash = hash,
+                entryTrace = postRecreateTrace
+            )
         }
 
         // Fresh Activity launch with app-launch lock enabled must require authentication again

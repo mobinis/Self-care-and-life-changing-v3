@@ -98,4 +98,42 @@
       window.setTimeout(() => { btn.textContent = original; }, 1800);
     });
   });
+
+  // Conceptual Full-Energy vs Low-Energy (MVD) day switch
+  const modeButtons = Array.from(document.querySelectorAll('.mode-btn'));
+  const mvdPreview = document.getElementById('mvd-preview');
+  const mvdSummary = document.getElementById('mvd-summary');
+  if (modeButtons.length && mvdPreview && mvdSummary) {
+    modeButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mode = btn.getAttribute('data-day-mode') === 'mvd' ? 'mvd' : 'full';
+        mvdPreview.setAttribute('data-mode', mode);
+        modeButtons.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+        const strong = document.createElement('strong');
+        if (mode === 'mvd') {
+          strong.textContent = '3 core anchors';
+          mvdSummary.replaceChildren('Showing ', strong, ' — 3 optional blocks gently paused for a low-energy day.');
+        } else {
+          strong.textContent = '6 scheduled blocks';
+          mvdSummary.replaceChildren('Showing ', strong, ' (3 core anchors + 3 optional stretch blocks).');
+        }
+      });
+    });
+  }
+
+  // Progressive-enhancement scroll reveal (content stays visible without JS or under reduced motion)
+  const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const revealEls = Array.from(document.querySelectorAll('[data-reveal]'));
+  if (!prefersReduced && 'IntersectionObserver' in window && revealEls.length) {
+    root.classList.add('js-reveal');
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('is-visible');
+          observer.unobserve(entry.target);
+        }
+      });
+    }, { rootMargin: '0px 0px -40px 0px', threshold: 0.08 });
+    revealEls.forEach((el) => observer.observe(el));
+  }
 })();

@@ -99,7 +99,7 @@
           <span class="spec-label">Native Kotlin main source files</span>
         </div>
         <div class="spec-item">
-          <span class="spec-val">1,047</span>
+          <span class="spec-val">1,048</span>
           <span class="spec-label">JVM unit &amp; Robolectric tests</span>
         </div>
         <div class="spec-item">
@@ -348,6 +348,58 @@
             </dl>
           </div>
         </div>
+
+        <div class="mvd-demo" data-reveal>
+          <div class="mvd-demo-head">
+            <div>
+              <p class="eyebrow">Conceptual Illustration</p>
+              <h3>Try a calm day switch</h3>
+              <p class="mvd-demo-note">
+                Sample UI concept showing how Low-Energy Mode (MVD) trims a full schedule to essential anchors. Not live Android app data.
+              </p>
+            </div>
+            <div class="mode-switch" role="group" aria-label="Conceptual day mode">
+              <button type="button" class="mode-btn" data-day-mode="full" aria-pressed="true">Full-Energy Day</button>
+              <button type="button" class="mode-btn" data-day-mode="mvd" aria-pressed="false">Low-Energy (MVD)</button>
+            </div>
+          </div>
+
+          <div class="mvd-grid" id="mvd-preview" data-mode="full" aria-live="polite">
+            <div class="mvd-card is-core">
+              <span class="mvd-time">08:00</span>
+              <span class="mvd-title">Morning water &amp; sunlight</span>
+              <span class="mvd-tag">Core anchor</span>
+            </div>
+            <div class="mvd-card is-optional">
+              <span class="mvd-time">09:30</span>
+              <span class="mvd-title">90-minute deep work block</span>
+              <span class="mvd-tag">Optional</span>
+            </div>
+            <div class="mvd-card is-optional">
+              <span class="mvd-time">12:30</span>
+              <span class="mvd-title">Strength workout &amp; log</span>
+              <span class="mvd-tag">Optional</span>
+            </div>
+            <div class="mvd-card is-core">
+              <span class="mvd-time">14:00</span>
+              <span class="mvd-title">One meaningful task (20 min)</span>
+              <span class="mvd-tag">Core anchor</span>
+            </div>
+            <div class="mvd-card is-optional">
+              <span class="mvd-time">17:30</span>
+              <span class="mvd-title">SM-2 spaced recall deck</span>
+              <span class="mvd-tag">Optional</span>
+            </div>
+            <div class="mvd-card is-core">
+              <span class="mvd-time">21:15</span>
+              <span class="mvd-title">Evening check-in &amp; wind-down</span>
+              <span class="mvd-tag">Core anchor</span>
+            </div>
+          </div>
+          <p class="mvd-summary" id="mvd-summary">
+            Showing <strong>6 scheduled blocks</strong> (3 core anchors + 3 optional stretch blocks).
+          </p>
+        </div>
       </div>
     </section>
 
@@ -397,6 +449,55 @@
             </ul>
           </article>
         </div>
+
+        <figure class="arch-diagram" data-reveal>
+          <svg viewBox="0 0 920 210" role="img" aria-labelledby="arch-svg-title arch-svg-desc">
+            <title id="arch-svg-title">Cairn local-first data flow</title>
+            <desc id="arch-svg-desc">Four connected layers: on-device encrypted storage flows into offline Kotlin domain engines, then into 12 Jetpack Compose screens and 14 growth hubs, with optional user-initiated SAF backups and BYOK AI providers.</desc>
+            <defs>
+              <marker id="arrow-head" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor" opacity="0.65" />
+              </marker>
+            </defs>
+
+            <line class="flow-line" x1="205" y1="105" x2="255" y2="105" marker-end="url(#arrow-head)" />
+            <line class="flow-line" x1="440" y1="105" x2="490" y2="105" marker-end="url(#arrow-head)" />
+            <line class="flow-line flow-line-dashed" x1="675" y1="105" x2="725" y2="105" marker-end="url(#arrow-head)" />
+
+            <g class="flow-node">
+              <rect x="20" y="38" width="185" height="134" rx="12" />
+              <text class="node-kicker" x="40" y="68">ON-DEVICE VAULT</text>
+              <text class="node-title" x="40" y="96">Room v5 + DE Alarms</text>
+              <text class="node-sub" x="40" y="122">AES-256-GCM Keystore</text>
+              <text class="node-sub" x="40" y="142">PBKDF2 PIN + DataStore</text>
+            </g>
+
+            <g class="flow-node">
+              <rect x="255" y="38" width="185" height="134" rx="12" />
+              <text class="node-kicker" x="275" y="68">DOMAIN ENGINES</text>
+              <text class="node-title" x="275" y="96">Pure Kotlin Logic</text>
+              <text class="node-sub" x="275" y="122">Time-blocks &amp; MVD</text>
+              <text class="node-sub" x="275" y="142">SM-2 Recall &amp; Alarms</text>
+            </g>
+
+            <g class="flow-node flow-node-accent">
+              <rect x="490" y="38" width="185" height="134" rx="12" />
+              <text class="node-kicker" x="510" y="68">JETPACK COMPOSE</text>
+              <text class="node-title" x="510" y="96">12 Routes &amp; 14 Hubs</text>
+              <text class="node-sub" x="510" y="122">Material 3 + TalkBack</text>
+              <text class="node-sub" x="510" y="142">FLAG_SECURE lock gate</text>
+            </g>
+
+            <g class="flow-node flow-node-opt">
+              <rect x="725" y="38" width="175" height="134" rx="12" stroke-dasharray="5 5" />
+              <text class="node-kicker" x="745" y="68">OPTIONAL ONLY</text>
+              <text class="node-title" x="745" y="96">User-Owned Exit</text>
+              <text class="node-sub" x="745" y="122">SAF JSON / .scb Export</text>
+              <text class="node-sub" x="745" y="142">BYOK AI (Off by default)</text>
+            </g>
+          </svg>
+          <figcaption>All core workflows stay on device inside the encrypted Room v5 vault and Direct-Boot alarm store. External transfers happen only on explicit user action.</figcaption>
+        </figure>
       </div>
     </section>
 
@@ -407,12 +508,12 @@
           <h2>Honest CI ledger, not a marketing badge</h2>
           <p class="section-lead">
             Results below reflect the latest completed GitHub Actions baseline on commit
-            <code>77a49dbf7b</code> (Run #29: <code>50962003041</code> / Repository Checks <code>50962002887</code>),
-            plus follow-up hardening applied in this branch awaiting the next Android CI run.
+            <code>5f278f4f1f</code> (QA Lab Run <code>50971666463</code> / Repository Checks <code>50971666452</code> /
+            Pages Deploy <code>50971666444</code>), plus follow-up hardening applied on top awaiting the next Android CI run.
           </p>
         </div>
 
-        <div class="table-wrap">
+        <div class="table-wrap" data-reveal>
           <table>
             <thead>
               <tr>
@@ -425,12 +526,17 @@
               <tr>
                 <td>Repository Checks (skills, links, TS, static)</td>
                 <td><span class="status-pass">PASS</span></td>
-                <td><code>verify-agent-skills</code> and <code>verify-static-and-ts</code> green on <code>77a49dbf7b</code>.</td>
+                <td>Run <code>50971666452</code> green on <code>5f278f4f1f</code>.</td>
+              </tr>
+              <tr>
+                <td>GitHub Pages Deployment</td>
+                <td><span class="status-pass">PASS</span></td>
+                <td>Run <code>50971666444</code> live at <code>mobinis.github.io/Self-care-and-life-changing-v3</code>.</td>
               </tr>
               <tr>
                 <td>Android Static QA &amp; JVM Tests (JDK 17)</td>
                 <td><span class="status-pass">PASS</span></td>
-                <td><code>1,047</code> JVM &amp; Robolectric tests compiling and passing after Run #28 StrictMode fixes.</td>
+                <td>Passing on <code>5f278f4f1f</code>; <code>+1</code> PIN lifecycle regression test added (<code>1,048</code> total, <code>CI_PENDING</code>).</td>
               </tr>
               <tr>
                 <td>Web Companion (Bun frozen lockfile + build)</td>
@@ -440,22 +546,22 @@
               <tr>
                 <td>Debug APK &amp; Instrumentation Test APK</td>
                 <td><span class="status-pass">PASS</span></td>
-                <td>Both APK builds succeeded in Run #29; prerelease <code>v3.6.0</code> debug APK published.</td>
-              </tr>
-              <tr>
-                <td>Emulator Matrix &mdash; API 35 &amp; API 26</td>
-                <td><span class="status-pass">PASS</span></td>
-                <td>All 85 instrumentation tests passed cleanly on both API 35 and API 26.</td>
+                <td>Both APK builds succeeded in Run <code>50971666463</code>; prerelease <code>v3.6.0</code> debug APK published.</td>
               </tr>
               <tr>
                 <td>Emulator Exploration &amp; Chaos (API 35)</td>
-                <td><span class="status-note">HARDENED / CI_PENDING</span></td>
-                <td>Issue #101 was a recovered OS Pixel Launcher ANR (<code>recovery=RECOVERED</code>). Runner now logs recovered non-Cairn OS modals as auditable <code>INFRA_RECOVERED</code> warnings without falsely failing Cairn.</td>
+                <td><span class="status-pass">PASS</span></td>
+                <td>Job <code>157360065748</code> passed on <code>5f278f4f1f</code>; Issue #101 (recovered OS Pixel Launcher ANR) reported <code>CLEAN</code>.</td>
               </tr>
               <tr>
-                <td>Emulator Matrix &mdash; API 34</td>
+                <td>Emulator Matrix &mdash; API 26</td>
+                <td><span class="status-pass">PASS</span></td>
+                <td>All instrumentation tests passed cleanly on API 26 in Run <code>50971666463</code>.</td>
+              </tr>
+              <tr>
+                <td>Emulator Matrix &mdash; API 34 &amp; API 35</td>
                 <td><span class="status-note">INVESTIGATING / CI_PENDING</span></td>
-                <td>Issue #74 timed out during <code>post_recreate_unlock</code> with diagnostics clipped at 240 chars. Truncation fixed across all 3 scripts (240/400/500 &rarr; 1500 chars) + <code>PinLockScreen</code> <code>try/finally</code> hardening.</td>
+                <td>Full <code>uiSnapshot</code> recovered on both API 34 and API 35: Issue #74 sits at <code>PIN entry 0 of 4 digits</code> after <code>post_recreate_unlock</code> (disproving stuck-<code>isVerifying</code>). Added <code>rememberUpdatedState</code>, sibling <code>SettingsScreen</code> <code>try/finally</code>, and zero-secret VM/entry-trace diagnostics.</td>
               </tr>
             </tbody>
           </table>
@@ -527,7 +633,7 @@ bash scripts/quality/run-qa.sh --tier 1</code></pre>
               <a href="https://github.com/mobinis/Self-care-and-life-changing-v3/blob/main/docs/engineering/ENGINEERING_LESSONS.md">
                 <span>
                   <span class="doc-title">Engineering Lessons</span>
-                  <span class="doc-desc">Permanent root-cause log (EL-001 through EL-022)</span>
+                  <span class="doc-desc">Permanent root-cause log (EL-001 through EL-023)</span>
                 </span>
                 <span class="doc-arrow" aria-hidden="true">&rarr;</span>
               </a>

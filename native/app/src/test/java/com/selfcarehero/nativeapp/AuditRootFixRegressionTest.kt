@@ -490,6 +490,49 @@ class AuditRootFixRegressionTest {
     }
 
     @Test
+    fun pinUnlockRelockAndRetryLifecyclePreservesHashAndClearsAttempts() = runBlocking {
+        val hash = PinSecurity.hashPin("2468")
+        repo.persistFullState(
+            CairnTestFixtures.freshState().copy(
+                pinLockEnabled = true,
+                pinHash = hash,
+                lockAppLaunch = true
+            ),
+            nowMs = nowMs
+        )
+        val vm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, SavedStateHandle()))
+        AsyncTestAwait.awaitCondition(description = "VM hydrates populated PIN vault") {
+            !vm.isStateLoading.value && vm.appState.value.pinHash == hash
+        }
+        assertFalse(vm.isUnlocked.value)
+
+        // Wrong PIN fails and increments attempt counter
+        assertFalse(vm.verifyPinWithRateLimit("0000"))
+        AsyncTestAwait.awaitCondition(description = "wrong PIN records attempt") {
+            vm.prefs.value.pinFailedAttempts == 1
+        }
+
+        // Valid PIN succeeds, resets counter, and unlocks
+        assertTrue(vm.verifyPinWithRateLimit("2468"))
+        vm.markUnlocked()
+        assertTrue(vm.isUnlocked.value)
+        AsyncTestAwait.awaitCondition(description = "first unlock clears attempts") {
+            vm.prefs.value.pinFailedAttempts == 0 && vm.prefs.value.pinLockedUntilEpochMs == 0L
+        }
+
+        // Explicit lock keeps canonical hash and re-locks session
+        vm.lockSession()
+        assertFalse(vm.isUnlocked.value)
+        assertEquals(hash, vm.appState.value.pinHash)
+
+        // Post-relock unlock succeeds cleanly without stale lockout or hash corruption
+        assertTrue(vm.verifyPinWithRateLimit("2468"))
+        vm.markUnlocked()
+        assertTrue(vm.isUnlocked.value)
+        assertEquals(hash, vm.appState.value.pinHash)
+    }
+
+    @Test
     fun deviceProtectedAlarmStoreContextConstructorDefersDiskAccessUntilAccessed() {
         val deLookupCount = AtomicInteger(0)
         val countingContext = object : ContextWrapper(app) {
