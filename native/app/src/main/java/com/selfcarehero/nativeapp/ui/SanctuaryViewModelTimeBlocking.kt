@@ -498,7 +498,7 @@ fun SanctuaryViewModel.startTimeBlock(blockId: String) {
     val today = DateTimeUtils.todayStr()
     val nowTime = DateTimeUtils.nowTimeStr()
     val nowMs = System.currentTimeMillis()
-    updateState(rescheduleAlarms = false, toast = "Block started") { s ->
+    updateState(rescheduleAlarms = true, toast = "Block started") { s ->
         val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
         val nextTasks = TimeBlockLifecycleEngine.startTimeBlock(
             tasks = tbState.tasks,
@@ -523,7 +523,7 @@ fun SanctuaryViewModel.resumeTimeBlock(blockId: String) {
     val today = DateTimeUtils.todayStr()
     val nowTime = DateTimeUtils.nowTimeStr()
     val nowMs = System.currentTimeMillis()
-    updateState(rescheduleAlarms = false, toast = "Resumed block") { s ->
+    updateState(rescheduleAlarms = true, toast = "Resumed block") { s ->
         val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
         val nextTasks = TimeBlockLifecycleEngine.resumeTimeBlock(
             tasks = tbState.tasks,
@@ -937,7 +937,7 @@ fun SanctuaryViewModel.createRecoveryAdaptationBlock(sourceBlockId: String, useM
     val today = DateTimeUtils.todayStr()
     val nowTime = DateTimeUtils.nowTimeStr()
     updateState(
-        rescheduleAlarms = false,
+        rescheduleAlarms = true,
         toast = "Created recovery block — original kept in ledger",
         onCommitted = { before, after ->
             if (after.activeTimeBlockTimer != null && before.activeTimeBlockTimer == null) {
@@ -987,7 +987,7 @@ fun SanctuaryViewModel.pauseOrRetireTimeBlock(blockId: String, action: String, r
 fun SanctuaryViewModel.switchBlockScopeVariant(blockId: String, variant: String) {
     val nowMs = System.currentTimeMillis()
     val clean = variant.trim().lowercase().takeIf { it in setOf("minimum", "standard", "stretch") } ?: "standard"
-    updateState(rescheduleAlarms = false, toast = "Switched block to $clean scope") { s ->
+    updateState(rescheduleAlarms = true, toast = "Switched block to $clean scope") { s ->
         val tbState = TimeBlockingEngine.syncTimeBlockingFromAppState(s)
         val updated = tbState.tasks.map { tb ->
             if (tb.id != blockId) tb else {

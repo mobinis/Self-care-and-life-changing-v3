@@ -62,6 +62,15 @@ interface SanctuaryDao {
     @Query("SELECT * FROM friction_logs ORDER BY timestamp DESC")
     suspend fun getFrictionLogsSync(): List<FrictionLogEntity>
 
+    @Query("SELECT * FROM skill_nodes")
+    suspend fun getSkillNodesSync(): List<SkillNodeEntity>
+
+    @Query("SELECT * FROM xp_events")
+    suspend fun getXpEventsSync(): List<XpEventEntity>
+
+    @Query("SELECT * FROM journal_entries")
+    suspend fun getJournalEntriesSync(): List<JournalEntryEntity>
+
     // === Mutations ===
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertVault(vault: StateVaultEntity)

@@ -251,8 +251,14 @@ object TimeBlockingEngine {
 
             val aDur = if (a.estimatedDurationMinutes > 0) a.estimatedDurationMinutes else 30
             val bDur = if (b.estimatedDurationMinutes > 0) b.estimatedDurationMinutes else 30
-            val aEnd = if (!a.plannedEndTime.isNullOrBlank()) DateTimeUtils.parseTimeMinutes(a.plannedEndTime) else aStart + aDur
-            val bEnd = if (!b.plannedEndTime.isNullOrBlank()) DateTimeUtils.parseTimeMinutes(b.plannedEndTime) else bStart + bDur
+            val aEnd = if (!a.plannedEndTime.isNullOrBlank()) {
+                val raw = DateTimeUtils.parseTimeMinutes(a.plannedEndTime)
+                if (raw <= aStart) raw + 1440 else raw
+            } else aStart + aDur
+            val bEnd = if (!b.plannedEndTime.isNullOrBlank()) {
+                val raw = DateTimeUtils.parseTimeMinutes(b.plannedEndTime)
+                if (raw <= bStart) raw + 1440 else raw
+            } else bStart + bDur
             if (aEnd != bEnd) return@sortedWith aEnd.compareTo(bEnd)
 
             val aOrder = a.orderInSeries ?: 0
@@ -405,7 +411,7 @@ object TimeBlockingEngine {
         val total = segments.size
         return segments.mapIndexed { idx, seg ->
             val scheduledTime = DateTimeUtils.formatMinutesToTime(currentStartMins)
-            val dur = seg.durationMinutes
+            val dur = seg.durationMinutes.coerceIn(5, 480)
             val endMinutes = currentStartMins + dur
             val plannedEndTime = DateTimeUtils.formatMinutesToTime(endMinutes)
             currentStartMins = endMinutes
@@ -482,23 +488,35 @@ object TimeBlockingEngine {
             uStart + (durationMinutes ?: 60)
         }
 
-        val sameDayTasks = plannedTasks.filter { t ->
-            if (!date.isNullOrBlank() && t.date.isNotBlank() && t.date != date) return@filter false
-            t.scheduledTime.isNotBlank()
+        val prevDate = if (!date.isNullOrBlank()) DateTimeUtils.addDays(date, -1) else null
+        val activeTasks = plannedTasks.filter { t ->
+            t.status !in setOf("skipped", "cancelled", "retired") &&
+                t.outcome != "skipped" &&
+                t.scheduledTime.isNotBlank() &&
+                TimeBlockLifecycleEngine.isValidHHMM(t.scheduledTime)
         }
 
         val conflicting = mutableListOf<TimeBlockTask>()
-        for (t in sameDayTasks) {
+        for (t in activeTasks) {
             val tStart = DateTimeUtils.parseTimeMinutes(t.scheduledTime)
             val dur = if (t.estimatedDurationMinutes > 0) t.estimatedDurationMinutes else 30
-            val tEnd = if (!t.plannedEndTime.isNullOrBlank()) {
+            val tEnd = if (!t.plannedEndTime.isNullOrBlank() && TimeBlockLifecycleEngine.isValidHHMM(t.plannedEndTime)) {
                 val rawT = DateTimeUtils.parseTimeMinutes(t.plannedEndTime)
                 if (rawT <= tStart) rawT + 1440 else rawT
             } else {
                 tStart + dur
             }
-            if (max(uStart, tStart) < min(uEnd, tEnd)) {
-                conflicting.add(t)
+            val matchesDay = date.isNullOrBlank() || t.date.isBlank() || t.date == date
+            val spillsFromPrevDay = prevDate != null && t.date == prevDate && tEnd > 1440
+            if (matchesDay) {
+                if (max(uStart, tStart) < min(uEnd, tEnd)) {
+                    conflicting.add(t)
+                }
+            } else if (spillsFromPrevDay) {
+                val spillEnd = tEnd - 1440
+                if (max(uStart, 0) < min(uEnd, spillEnd)) {
+                    conflicting.add(t)
+                }
             }
         }
 
@@ -620,11 +638,19 @@ object TimeBlockingEngine {
     ): Pair<String, String> {
         val dur = durationMinutes.coerceIn(10, 240)
         val dayBlocks = tasks
-            .filter { it.inTimeline && it.date == dateStr && it.scheduledTime.isNotBlank() }
+            .filter {
+                it.inTimeline &&
+                    it.date == dateStr &&
+                    it.scheduledTime.isNotBlank() &&
+                    it.status !in setOf("skipped", "cancelled", "retired") &&
+                    it.outcome != "skipped"
+            }
             .map { tb ->
                 val startM = DateTimeUtils.parseTimeMinutes(tb.scheduledTime)
-                val endM = tb.plannedEndTime?.takeIf { it.isNotBlank() }?.let { DateTimeUtils.parseTimeMinutes(it) }
-                    ?: (startM + max(15, tb.estimatedDurationMinutes))
+                val endM = tb.plannedEndTime?.takeIf { TimeBlockLifecycleEngine.isValidHHMM(it) }?.let {
+                    val raw = DateTimeUtils.parseTimeMinutes(it)
+                    if (raw <= startM) raw + 1440 else raw
+                } ?: (startM + max(15, tb.estimatedDurationMinutes))
                 ConnectedTimeBlock(
                     id = tb.id,
                     date = tb.date,
@@ -1030,13 +1056,24 @@ object TimeBlockingEngine {
         rolloverToTomorrow: Boolean,
         tomorrowStr: String
     ): ShutdownRolloverResult {
-        val dayTimeline = tasks.filter { it.date == dateStr && it.inTimeline }
+        val inactiveStatuses = setOf("skipped", "cancelled", "retired")
+        val dayTimeline = tasks.filter {
+            it.date == dateStr &&
+                it.inTimeline &&
+                it.status !in inactiveStatuses &&
+                it.outcome !in setOf("skipped", "cancelled", "abandoned")
+        }
         val completedCount = dayTimeline.count { it.completed || it.outcome == "completed" }
         val focusScore = if (dayTimeline.isEmpty()) 100 else ((completedCount * 100.0) / dayTimeline.size).roundToInt()
 
         var rolled = 0
         val nextTasks = tasks.map { t ->
-            val isUnfinishedDayBlock = t.date == dateStr && t.inTimeline && !t.completed && t.outcome != "completed"
+            val isInactive = t.status in inactiveStatuses || t.outcome in setOf("skipped", "cancelled", "abandoned")
+            val isUnfinishedDayBlock = t.date == dateStr &&
+                t.inTimeline &&
+                !isInactive &&
+                !t.completed &&
+                t.outcome != "completed"
             if (rolloverToTomorrow && isUnfinishedDayBlock) {
                 rolled++
                 t.copy(
@@ -1080,12 +1117,12 @@ object TimeBlockingEngine {
         )
 
         val currentJr = appState.jr.toMutableList()
-        val existingIdx = currentJr.indexOfFirst { it.timeBlockingSessionDate == sessionDate }
+        val existingIdx = currentJr.indexOfFirst { it.timeBlockingSessionDate == sessionDate || it.id == entryId }
         if (trimmed.isEmpty()) {
             if (existingIdx >= 0) currentJr.removeAt(existingIdx)
         } else if (existingIdx >= 0) {
             val prev = currentJr[existingIdx]
-            currentJr[existingIdx] = prev.copy(t = trimmed, m = moodRating)
+            currentJr[existingIdx] = prev.copy(t = trimmed, m = moodRating.coerceIn(0, 4))
         } else {
             currentJr.add(
                 0,

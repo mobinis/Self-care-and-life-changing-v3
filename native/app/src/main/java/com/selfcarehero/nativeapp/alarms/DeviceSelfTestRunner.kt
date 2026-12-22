@@ -1689,6 +1689,11 @@ class DeviceSelfTestRunner(
         )
     }
 
+    suspend fun inspectVaultDualTruthDrift(): com.selfcarehero.nativeapp.data.VaultDriftReport =
+        withContext(Dispatchers.IO) {
+            repository.inspectVaultDriftReadOnly()
+        }
+
     fun probeSoundPresetAndMissingFallback(): Pair<Boolean, String> {
         return try {
             val testedPresets = BuiltInSoundPreset.entries.filter { it != BuiltInSoundPreset.SYSTEM_DEFAULT }

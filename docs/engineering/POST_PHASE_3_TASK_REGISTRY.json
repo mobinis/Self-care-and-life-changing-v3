@@ -77,24 +77,30 @@
       "id": "P3-TB-01",
       "category": "RELIABILITY_AND_PERF",
       "priority": "P1",
-      "status": "PLANNED",
+      "status": "FIXED_UNVERIFIED",
       "requires_owner_approval": false,
       "objective": "Harden Time Blocking planned-vs-actual tracking, DST/timezone transitions, consecutive sub-blocks, overnight clamping, Journal linkage, and alarm resync.",
       "reason": "Time Blocking is Cairn's core module; DST jumps and split/edit/delete races risk lost minutes or orphaned alarms.",
       "dependencies": ["P3-BATCH-01"],
       "affected_features": ["Time Blocking", "Alarms & Reminders", "Journal Linkage"],
       "affected_files": [
+        "native/app/src/main/java/com/selfcarehero/nativeapp/domain/DateTimeUtils.kt",
         "native/app/src/main/java/com/selfcarehero/nativeapp/domain/TimeBlockingEngine.kt",
         "native/app/src/main/java/com/selfcarehero/nativeapp/domain/TimeBlockLifecycleEngine.kt",
-        "native/app/src/main/java/com/selfcarehero/nativeapp/domain/CircadianSleepEngine.kt"
+        "native/app/src/main/java/com/selfcarehero/nativeapp/domain/CircadianSleepEngine.kt",
+        "native/app/src/main/java/com/selfcarehero/nativeapp/ui/SanctuaryViewModelTimeBlocking.kt",
+        "native/app/src/test/java/com/selfcarehero/nativeapp/TimeBlockingEdgeCasesAndSyncTest.kt"
       ],
-      "root_cause_or_investigation": "Blind spot identified in roadmap: no deterministic DST spring-forward/fall-back or timezone-shift regression suite.",
-      "proposed_implementation": "Audit edge cases across split/merge/complete/actual-minutes/overnight/DST; add pure JVM parameterized tests covering America/New_York DST transitions and rapid edits.",
-      "data_and_compatibility_risks": "Low; zero schema change. Preserve planned vs actual field separation.",
-      "acceptance_criteria": ["DST, midnight, sub-block, and actual-minute invariants pass 100% with zero alarm orphans"],
-      "verification_procedures": ["JVM unit tests in CI + existing Time-Blocking instrumentation matrix"],
-      "rollback_strategy": "Revert scoped engine commits.",
-      "required_completion_evidence": "New DST/sub-block JVM tests passing in GitHub Actions."
+      "root_cause_or_investigation": "Found 9 concrete defects: overwrite of actualDurationMinutes on completed blocks during resize/reschedule; overnight splitTimeBlock leaving Part 2 on yesterday's date; missing midnight unwrapping in sortTimeBlockTasksChronologically and autoSlotBestSkyWindow; prepareDailyShutdownRollover rolling skipped/cancelled/retired blocks onto tomorrow; inactive blocks polluting overlap/auto-slot/circadian fit & missing prev-day spillover; overnight active elapsed clamping to 0m; unclamped consecutive series durations; missing moodRating clamp on Journal update; and missing rescheduleAlarms = true on start/resume/recovery/variant-switch.",
+      "proposed_implementation": "Applied strictly additive/corrective fixes across 5 Kotlin files with zero schema/Room 5.json changes and added 7 JVM tests in TimeBlockingEdgeCasesAndSyncTest.kt (1,058 unit @Test total).",
+      "data_and_compatibility_risks": "Low; zero schema change. Preserves planned vs actual field separation and existing user data.",
+      "acceptance_criteria": ["DST, midnight, sub-block, shutdown, journal mood, actual-minute, and alarm-resync invariants pass 100%"],
+      "verification_procedures": [
+        "bash scripts/quality/run-qa.sh --tier 1 (local check pending)",
+        "GitHub Actions JDK 17 :app:testDebugUnitTest, :app:lintDebug, and API 26/34/35 QA Lab (CI_PENDING)"
+      ],
+      "rollback_strategy": "Revert the 6 scoped P3-TB-01 Kotlin files.",
+      "required_completion_evidence": "Local static/inventory/tier-1 PASS + remote GitHub Actions CI green on pushed commit (CI_PENDING)."
     },
     {
       "id": "P3-DATA-01",

@@ -269,7 +269,12 @@ object CircadianSleepEngine {
         tasks: List<TimeBlockTask>,
         config: CircadianConfig = CircadianConfig()
     ): Int {
-        val scheduled = tasks.filter { it.inTimeline && it.scheduledTime.isNotBlank() }
+        val scheduled = tasks.filter {
+            it.inTimeline &&
+                it.scheduledTime.isNotBlank() &&
+                it.status !in setOf("skipped", "cancelled", "retired") &&
+                it.outcome !in setOf("skipped", "cancelled", "abandoned")
+        }
         if (scheduled.isEmpty()) return 100
         val bands = buildSkyHorizonBands(config)
         var aligned = 0

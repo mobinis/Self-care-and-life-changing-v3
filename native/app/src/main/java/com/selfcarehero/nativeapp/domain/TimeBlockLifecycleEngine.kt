@@ -1241,19 +1241,22 @@ object TimeBlockLifecycleEngine {
                 val endTime = DateTimeUtils.calculateEndTime(target.startTime, finalDuration)
                 TimeBlockingEngine.sortTimeBlockTasksChronologically(
                     tasks.map { t ->
-                        if (t.id != blockId) t else t.copy(
-                            date = target.dateStr ?: t.date,
-                            inTimeline = true,
-                            scheduledTime = target.startTime,
-                            plannedEndTime = endTime,
-                            estimatedDurationMinutes = finalDuration,
-                            actualDurationMinutes = finalDuration,
-                            completed = false,
-                            completedAt = null,
-                            status = "planned",
-                            outcome = "rescheduled",
-                            checkInStatus = null
-                        )
+                        if (t.id != blockId) t else {
+                            val hasRecordedActual = t.completed || t.outcome in setOf("completed", "overran", "partly_done")
+                            t.copy(
+                                date = target.dateStr ?: t.date,
+                                inTimeline = true,
+                                scheduledTime = target.startTime,
+                                plannedEndTime = endTime,
+                                estimatedDurationMinutes = finalDuration,
+                                actualDurationMinutes = if (hasRecordedActual && t.actualDurationMinutes > 0) t.actualDurationMinutes else finalDuration,
+                                completed = false,
+                                completedAt = null,
+                                status = "planned",
+                                outcome = "rescheduled",
+                                checkInStatus = null
+                            )
+                        }
                     }
                 )
             }
@@ -1316,7 +1319,11 @@ object TimeBlockLifecycleEngine {
                     ?.takeIf { it.isNotBlank() }
                     ?.let { DateTimeUtils.parseTimeMinutes(it) }
                     ?: block.scheduledTime.takeIf { it.isNotBlank() }?.let { DateTimeUtils.parseTimeMinutes(it) }
-                if (isToday && startMin != null) (nowMinutes - startMin).coerceIn(0, planned * 2) else 0
+                if (isToday && startMin != null) {
+                    DateTimeUtils.computeOvernightElapsedMinutes(startMin, nowMinutes).coerceIn(0, planned * 2)
+                } else {
+                    0
+                }
             }
             isToday && block.inTimeline && block.scheduledTime.isNotBlank() -> {
                 val startMin = DateTimeUtils.parseTimeMinutes(block.scheduledTime)
@@ -2086,9 +2093,10 @@ object TimeBlockLifecycleEngine {
             if (t.id != blockId) t else {
                 val hasSlot = t.inTimeline && t.isFlexible != true && isValidHHMM(t.scheduledTime)
                 val nextEnd = if (hasSlot) DateTimeUtils.calculateEndTime(t.scheduledTime, safeDur) else t.plannedEndTime
+                val hasRecordedActual = t.completed || t.status == "done" || t.outcome in setOf("completed", "overran", "partly_done")
                 t.copy(
                     estimatedDurationMinutes = safeDur,
-                    actualDurationMinutes = safeDur,
+                    actualDurationMinutes = if (hasRecordedActual && t.actualDurationMinutes > 0) t.actualDurationMinutes else safeDur,
                     plannedEndTime = nextEnd
                 )
             }
@@ -2162,6 +2170,14 @@ object TimeBlockLifecycleEngine {
         val firstEnd = if (hasExactSlot) DateTimeUtils.calculateEndTime(source.scheduledTime, firstDur) else source.plannedEndTime
         val secondStart = if (hasExactSlot) firstEnd.orEmpty() else source.scheduledTime
         val secondEnd = if (hasExactSlot) DateTimeUtils.calculateEndTime(secondStart, secondDur) else source.plannedEndTime
+        val crossesMidnight = hasExactSlot &&
+            isValidHHMM(secondStart) &&
+            DateTimeUtils.parseTimeMinutes(secondStart) < DateTimeUtils.parseTimeMinutes(source.scheduledTime)
+        val part2Date = if (crossesMidnight && source.date.isNotBlank()) {
+            DateTimeUtils.addDays(source.date, 1)
+        } else {
+            source.date
+        }
 
         val usedIds = tasks.mapTo(mutableSetOf()) { it.id }
         val splitId = nextUniqueBlockId(usedIds, "tb_${nowMs}_split_${tasks.size + 1}")
@@ -2175,6 +2191,7 @@ object TimeBlockLifecycleEngine {
         )
         val part2 = source.copy(
             id = splitId,
+            date = part2Date,
             title = "$cleanBaseTitle (Part 2)",
             estimatedDurationMinutes = secondDur,
             actualDurationMinutes = secondDur,

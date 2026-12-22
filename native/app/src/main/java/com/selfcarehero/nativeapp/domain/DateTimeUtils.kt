@@ -282,6 +282,37 @@ object DateTimeUtils {
         return resultZdt.toInstant().toEpochMilli()
     }
 
+    /**
+     * Computes actual elapsed minutes between two local wall date/time pairs in [zoneId],
+     * accurately accounting for DST spring-forward and fall-back transitions.
+     */
+    fun wallDurationMinutesBetween(
+        startDateStr: String,
+        startTime: String,
+        endDateStr: String,
+        endTime: String,
+        zoneId: ZoneId = ZoneId.systemDefault()
+    ): Int {
+        val startMs = parseLocalDateTimeEpoch(startDateStr, startTime, zoneId)
+        val endMs = parseLocalDateTimeEpoch(endDateStr, endTime, zoneId)
+        return ((endMs - startMs) / 60_000L)
+            .coerceIn(Int.MIN_VALUE.toLong(), Int.MAX_VALUE.toLong())
+            .toInt()
+    }
+
+    /**
+     * Unwraps elapsed minutes for an active block that began in the evening and runs past midnight.
+     */
+    fun computeOvernightElapsedMinutes(startMinute: Int, nowMinute: Int): Int {
+        val safeStart = ((startMinute % 1440) + 1440) % 1440
+        val safeNow = ((nowMinute % 1440) + 1440) % 1440
+        return if (safeNow < safeStart && safeStart >= 18 * 60 && safeNow < 6 * 60) {
+            (safeNow + 1440) - safeStart
+        } else {
+            safeNow - safeStart
+        }
+    }
+
     fun formatOffsetLabel(offsetValue: Int, offsetUnit: String): String {
         val unitSingular = offsetUnit.removeSuffix("s")
         val unitText = if (offsetValue == 1) unitSingular else offsetUnit

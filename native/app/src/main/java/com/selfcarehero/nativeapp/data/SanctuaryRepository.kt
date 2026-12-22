@@ -543,14 +543,28 @@ class SanctuaryRepository(
         }
     }
 
+    private suspend fun getReadableStateForDiffOrNull(): AppState? {
+        return try {
+            getCurrentAppStateSync()
+        } catch (ce: kotlinx.coroutines.CancellationException) {
+            throw ce
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     suspend fun previewImportJson(rawJson: String): BackupValidationResult {
-        val current = getCurrentAppStateSync()
+        val current = getReadableStateForDiffOrNull()
         return BackupEngine.validateAndPrepareImport(rawJson, current)
     }
 
     suspend fun previewEncryptedArchive(archiveBytes: ByteArray, passphrase: String): BackupValidationResult {
-        val current = getCurrentAppStateSync()
+        val current = getReadableStateForDiffOrNull()
         return EncryptedBackupCodec.decryptBackupArchive(archiveBytes, passphrase, currentState = current)
+    }
+
+    suspend fun inspectVaultDriftReadOnly(): VaultDriftReport {
+        return VaultDriftDiagnostics.inspectReadOnly(db = db, atRestCipher = atRestCipher)
     }
 
     suspend fun buildEncryptedArchiveBytes(passphrase: String): ByteArray {

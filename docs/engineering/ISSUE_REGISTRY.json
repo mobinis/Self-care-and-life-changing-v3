@@ -8,6 +8,11 @@
     "pages_deploy": "50980784837"
   },
   "updated_at": "2026-12-22",
+  "latest_remote_commit": "10a61293c76a928e90664c6facbb53369010501b",
+  "latest_remote_ci_runs": {
+    "repository_checks": "50992431888",
+    "android_qa_emulator": "50992431866"
+  },
   "issues": [
     {
       "id": "QA-DIAG-TRUNC-01",
@@ -22,13 +27,29 @@
     {
       "id": "QA-RUN26-API34-LOCK-SYNC",
       "github_issue": 74,
-      "title": "API 34 and API 35 post_recreate_unlock timeout waiting for More Options after recreation and PIN entry",
+      "title": "API 34 and API 35 post_recreate_unlock timeout: vm=[isUnlocked=true] while UI still displays Locked / PIN entry 0 of 4 digits",
       "severity": "HIGH",
-      "status": "VERIFIED",
-      "area": "native/app/src/androidTest, PinLockScreen.kt, MainActivity.kt",
-      "evidence": "On commit 3f57e83b3e, CI Run 50980784781 passed all 9/9 jobs (API 26, API 34, API 35 instrumentation, API 35 exploration, Final Honest Quality Gate). Issue #74 received CLEAN comment at 2026-12-22T05:37:38Z.",
-      "fix": "Hardened PinLockScreen.kt with rememberUpdatedState alongside try/finally; added zero-secret entryTrace + collectSafeVmPinDiagnostics and JVM lifecycle test pinUnlockRelockAndRetryLifecyclePreservesHashAndClearsAttempts.",
-      "verification": "VERIFIED on commit 3f57e83b3e (CI 50980784781, 9/9 PASS). GitHub issue remains open only due to P3-QA-01."
+      "status": "OPEN_DEFERRED_TO_STABILIZATION",
+      "blocks_other_tasks": false,
+      "deferred_to_stabilization": true,
+      "affected_revisions": [
+        "e490c6c283b2d58190685df3c1aacdded609ab93 (Run 50846562274: API 34 fail)",
+        "5f278f4f1f (Run 50971666463: API 34 & API 35 fail)",
+        "3f57e83b3e7c6a4e90685df3c1aacdded609ab93 (Run 50980784781: passed 9/9 — intermittent!)",
+        "10a61293c76a928e90664c6facbb53369010501b (Run 50992431866: API 34 & API 35 FAIL)"
+      ],
+      "affected_features": ["App Launch PIN Lock Gate", "PIN Unlock After Activity Recreation"],
+      "area": "native/app/src/androidTest, PinLockScreen.kt, MainActivity.kt, SanctuaryViewModel.kt",
+      "classification": "CONFIRMED_DEFECT",
+      "reproduction_steps": "Run CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest#moreOptionsShowsLockAppNowWhenPinEnabledAndLocksScreen on API 34 or API 35 emulator: enable PIN, recreate Activity, enter valid 4-digit PIN, assert More Options chrome appears.",
+      "evidence": "Run 50992431866 (10a61293c7) failed on BOTH API 34 (2026-12-22T06:51:27Z) and API 35 (2026-12-22T06:52:37Z) with smoking-gun contradiction: vm=[isUnlocked=true,pinEnabled=true,lockLaunch=true,hashPresent=true,hashMatchesSeed=true,prefsFailed=0,lockedOut=false,vault=Ready,loading=false]; entryTrace=[sawFour=true,sawVerifying=true,sawIncorrect=false,sawLockout=false,sawUnlocked=false]; uiSnapshot=[nodes=19: desc=[Locked] | text=[Cairn] | desc=[PIN entry 0 of 4 digits] ...].",
+      "hypotheses": [
+        "Stale/desynced isUnlocked collection or duplicate SanctuaryViewModel instance between MainActivity and test harness across recreate().",
+        "Compose recomposition/lifecycle state race after Activity.recreate() leaving PinLockGateScreen mounted even after ViewModel._isUnlocked emits true.",
+        "PinLockScreen cleared pinInput (0 of 4 digits) on unlock without MainActivity transitioning away from PinLockGateScreen."
+      ],
+      "fix": "Preserved unweakened and DEFERRED to dedicated stabilization stage per owner directive ('finish remaining phases first, then resolve issues one by one'). Do NOT claim fixed.",
+      "verification": "UNRESOLVED / REPRODUCED on 10a61293c7 (Run 50992431866)."
     },
     {
       "id": "N-BUG-38",
@@ -58,7 +79,17 @@
       "area": "native/app/src/main/java/com/selfcarehero/nativeapp/alarms/*, widget/*, native/scripts/check_static_quality.py",
       "evidence": "Multi-line scan found 11 empty catches (7 AlarmKlaxonPlayer, 1 AlarmRingingService, 2 BootReceiver, 1 SelfCareHeroWidgetProvider; 0 in src/).",
       "fix": "Replaced all 11 empty catches with sanitized Log.w(TAG, ...simpleName) and persistent DeviceProtectedAlarmStore EVENT_ERROR on critical alarm/boot/WakeLock failures. Added static policy Rule #8 and JVM regression test p3Batch01_bootReceiverRecordsSanitizedErrorWithoutLeakingMessage.",
-      "verification": "Local static/Rule #8/syntax/inventory checks pending run; JDK 17 compile & JVM execution CI_PENDING."
+      "verification": "Included in 10a61293c7 (Run 50992431866): Static QA, JVM 1,049 @Test, Build APKs, API 26, and API 35 Exploration PASSED; API 34/35 failed only on #74."
+    },
+    {
+      "id": "P3-TB-01",
+      "title": "Time Blocking DST wall duration, overnight split/sorting, shutdown rollover, actuals preservation, journal mood clamp & alarm resync",
+      "severity": "HIGH",
+      "status": "FIXED_UNVERIFIED",
+      "area": "domain/{DateTimeUtils,TimeBlockingEngine,TimeBlockLifecycleEngine,CircadianSleepEngine}.kt, ui/SanctuaryViewModelTimeBlocking.kt",
+      "evidence": "Source audit found: (1) resizeTimeBlock & RescheduleTarget.Time overwrote recorded actualDurationMinutes on completed blocks; (2) splitTimeBlock kept Part 2 on yesterday's date past midnight; (3) sortTimeBlockTasksChronologically & autoSlotBestSkyWindow didn't unwrap midnight plannedEndTime; (4) prepareDailyShutdownRollover rolled skipped/cancelled/retired blocks onto tomorrow; (5) checkUnplannedTimeOverlap/autoSlotBestSkyWindow/computeCircadianFitPercent counted inactive blocks & missed prev-day spillover; (6) computePlannedVsElapsed clamped overnight active blocks to 0m; (7) createConsecutiveBlockSeries lacked 5..480 clamp; (8) syncDayNoteToJournal didn't clamp moodRating on update; (9) start/resume/recovery/variant-switch skipped rescheduleAlarms = true.",
+      "fix": "Patched all 9 root causes cleanly with zero schema/Room 5.json changes and added 7 regression tests in TimeBlockingEdgeCasesAndSyncTest.kt (1,058 unit @Test total).",
+      "verification": "Local static/syntax/policy/inventory/tier-1 checks pending run; JDK 17 Gradle & emulator verification CI_PENDING."
     },
     {
       "id": "CONTENT-SAMPLE-VIDEO-01",
