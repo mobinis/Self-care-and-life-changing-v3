@@ -268,11 +268,15 @@ object LibraryResourceEngine {
         return progressJson.encodeToString(VideoProgressStoreSnapshot.serializer(), snapshot)
     }
 
-    fun deserializeVideoProgressStore(rawJson: String?): VideoProgressStoreSnapshot {
-        if (rawJson.isNullOrBlank()) return VideoProgressStoreSnapshot()
+    fun decodeVideoProgressStoreResult(rawJson: String?): Result<VideoProgressStoreSnapshot> {
+        if (rawJson.isNullOrBlank()) return Result.success(VideoProgressStoreSnapshot())
         return runCatching {
             progressJson.decodeFromString(VideoProgressStoreSnapshot.serializer(), rawJson)
-        }.getOrDefault(VideoProgressStoreSnapshot())
+        }
+    }
+
+    fun deserializeVideoProgressStore(rawJson: String?): VideoProgressStoreSnapshot {
+        return decodeVideoProgressStoreResult(rawJson).getOrDefault(VideoProgressStoreSnapshot())
     }
 
     fun validateQuoteInput(quote: String): LibraryValidationResult {

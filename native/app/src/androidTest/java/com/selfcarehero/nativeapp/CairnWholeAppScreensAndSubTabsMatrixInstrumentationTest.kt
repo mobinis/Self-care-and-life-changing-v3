@@ -22,6 +22,7 @@ import com.selfcarehero.nativeapp.domain.PinAttemptLimiter
 import com.selfcarehero.nativeapp.domain.PinLockoutState
 import com.selfcarehero.nativeapp.domain.PinSecurity
 import com.selfcarehero.nativeapp.domain.SeedDataFactory
+import com.selfcarehero.nativeapp.domain.TodayNavigationEngine
 import com.selfcarehero.nativeapp.testutil.CairnUiTestDriver
 import com.selfcarehero.nativeapp.testutil.SyntheticQaHarness
 import com.selfcarehero.nativeapp.ui.GrowthHub
@@ -55,18 +56,25 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
     @Test
     fun allTwelveRoutesLaunchAndSurviveRecreationWithoutCrash() {
         SanctuaryRoute.entries.forEach { route ->
+            val expectedMeta = TodayNavigationEngine.resolveRouteMeta(
+                routeId = route.route,
+                growthHubId = if (route == SanctuaryRoute.GROWTH) GrowthHub.DOMAINS.id else null
+            )
             ActivityScenario.launch<MainActivity>(
                 CairnUiTestDriver.routeIntent(context, route.route)
             ).use { scenario ->
-                composeRule.waitForIdle()
-                composeRule.waitUntil(timeoutMillis = 12_000L) {
-                    composeRule.onAllNodes(hasText("", substring = true)).fetchSemanticsNodes().isNotEmpty()
+                CairnUiTestDriver.waitForHomeChrome(composeRule)
+                composeRule.waitUntilAtLeastOneExists(hasText(expectedMeta.title), timeoutMillis = 12_000L)
+                if (route != SanctuaryRoute.TODAY) {
+                    composeRule.waitUntilAtLeastOneExists(
+                        hasContentDescription("Back to ", substring = true),
+                        timeoutMillis = 6_000L
+                    )
                 }
                 scenario.recreate()
                 composeRule.waitForIdle()
-                composeRule.waitUntil(timeoutMillis = 10_000L) {
-                    composeRule.onAllNodes(hasText("", substring = true)).fetchSemanticsNodes().isNotEmpty()
-                }
+                CairnUiTestDriver.waitForHomeChrome(composeRule, timeoutMs = 10_000L)
+                composeRule.waitUntilAtLeastOneExists(hasText(expectedMeta.title), timeoutMillis = 10_000L)
             }
         }
     }
@@ -74,18 +82,20 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
     @Test
     fun allFourteenGrowthHubsLaunchRenderAndSurviveRecreation() {
         GrowthHub.entries.forEach { hub ->
+            val expectedMeta = TodayNavigationEngine.resolveRouteMeta(SanctuaryRoute.GROWTH.route, hub.id)
             ActivityScenario.launch<MainActivity>(
                 CairnUiTestDriver.routeIntent(context, SanctuaryRoute.GROWTH.route, hub.id)
             ).use { scenario ->
                 CairnUiTestDriver.waitForHomeChrome(composeRule)
-                composeRule.waitUntil(timeoutMillis = 10_000L) {
-                    composeRule.onAllNodes(hasText("", substring = true)).fetchSemanticsNodes().size >= 3
-                }
+                composeRule.waitUntilAtLeastOneExists(hasText(expectedMeta.title), timeoutMillis = 10_000L)
+                composeRule.waitUntilAtLeastOneExists(
+                    hasContentDescription("Back to ", substring = true),
+                    timeoutMillis = 6_000L
+                )
                 scenario.recreate()
                 composeRule.waitForIdle()
-                composeRule.waitUntil(timeoutMillis = 10_000L) {
-                    composeRule.onAllNodes(hasText("", substring = true)).fetchSemanticsNodes().size >= 3
-                }
+                CairnUiTestDriver.waitForHomeChrome(composeRule, timeoutMs = 10_000L)
+                composeRule.waitUntilAtLeastOneExists(hasText(expectedMeta.title), timeoutMillis = 10_000L)
             }
         }
     }
@@ -328,6 +338,7 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
             "Life Toolkit",
             "Evening Closure",
             "Living Life Web",
+            "Insights & Analytics",
             "AI Hub & Agents",
             "Settings & Controls",
             "Export & Backups"
@@ -341,12 +352,31 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
                     val clicked = CairnUiTestDriver.clickTextIfPresent(composeRule, "Low-Energy Mode") ||
                         CairnUiTestDriver.clickTextIfPresent(composeRule, "Low-Energy On")
                     assertTrue("Low-Energy toggle must exist inside Tools & Settings", clicked)
+                    composeRule.waitUntilAtLeastOneExists(
+                        hasContentDescription("Minimum Viable Day active", substring = true),
+                        timeoutMillis = 6_000L
+                    )
                 } else {
                     CairnUiTestDriver.requireClickText(composeRule, target)
+                    val destinationMatcher = when (target) {
+                        "Breath Pacer" -> hasText("Box Breathing", substring = true)
+                        "Pocket Wins" -> hasContentDescription("Close Pocket Wins Jar")
+                        "Thought Reframe" -> hasContentDescription("Close Thought Reframe")
+                        "Life Toolkit" -> hasContentDescription("Close Life Toolkit")
+                        "Evening Closure" -> hasContentDescription("Close Evening Closure")
+                        "Living Life Web" -> hasContentDescription("Close Life Constellation")
+                        "Insights & Analytics" -> hasText("Insights")
+                        "AI Hub & Agents" -> hasText("AI Co-Pilot")
+                        "Settings & Controls" -> hasText("Settings")
+                        "Export & Backups" -> hasText("SAF Backup & Restore")
+                        else -> hasContentDescription("More Options")
+                    }
+                    composeRule.waitUntilAtLeastOneExists(destinationMatcher, timeoutMillis = 6_000L)
                 }
                 composeRule.waitForIdle()
                 CairnUiTestDriver.dismissOpenOverlayIfAny(composeRule)
                 CairnUiTestDriver.requireClickContentDesc(composeRule, "Home")
+                composeRule.waitUntilAtLeastOneExists(hasText("Cairn"), timeoutMillis = 6_000L)
             }
             // Restore Low-Energy Mode off cleanly if still active
             composeRule.onNodeWithContentDescription("More Options").performClick()

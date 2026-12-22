@@ -867,6 +867,7 @@ class SanctuaryViewModel(
                     refreshPluginWorkspacesV2Internal()
                 }
             }.onFailure { err ->
+                logSanitizedWarning("loadInitialState", err)
                 _stateLoadError.value = err.message ?: "Unable to restore local workspace state."
             }
             _isStateLoading.value = false
@@ -1072,8 +1073,15 @@ class SanctuaryViewModel(
                 current to next
             }
         }.onFailure { err ->
+            logSanitizedWarning("updateStateLocked", err)
             showToast("Could not save change locally: ${err.message ?: "try again"}")
         }.getOrNull()
+    }
+
+    internal fun logSanitizedWarning(operation: String, err: Throwable) {
+        runCatching {
+            android.util.Log.w("SanctuaryViewModel", "$operation failed (${err::class.java.simpleName})")
+        }
     }
 
     internal fun updateState(
@@ -1135,6 +1143,8 @@ class SanctuaryViewModel(
                 )
             }
             app.sendBroadcast(intent)
+        }.onFailure { err ->
+            logSanitizedWarning("sendWidgetUpdateBroadcast", err)
         }
     }
 
@@ -1152,6 +1162,7 @@ class SanctuaryViewModel(
                     repository.settingsStore.setDarkMode(nextDark)
                 }
             }.onFailure { err ->
+                logSanitizedWarning("toggleDarkMode", err)
                 showToast("Could not update theme: ${err.message ?: "try again"}")
             }
         }
@@ -1932,7 +1943,8 @@ class SanctuaryViewModel(
                     if (companionPrefs.contains(CompanionStorageContract.KEY_JOURNAL_HUB)) {
                         companionPrefs.edit().remove(CompanionStorageContract.KEY_JOURNAL_HUB).apply()
                     }
-                }.onFailure {
+                }.onFailure { err ->
+                    logSanitizedWarning("persistJournalStore", err)
                     showToast("Failed to save journal companion data")
                 }
             }
@@ -1956,7 +1968,8 @@ class SanctuaryViewModel(
                     if (companionPrefs.contains(CompanionStorageContract.KEY_VIDEO_PROGRESS)) {
                         companionPrefs.edit().remove(CompanionStorageContract.KEY_VIDEO_PROGRESS).apply()
                     }
-                }.onFailure {
+                }.onFailure { err ->
+                    logSanitizedWarning("persistVideoProgressMap", err)
                     showToast("Failed to save video progress")
                 }
             }
@@ -1972,6 +1985,9 @@ class SanctuaryViewModel(
         val seq = cloudSessionWriteSeq.incrementAndGet()
         val serialized = runCatching {
             CloudAiHubEngine.hubJson.encodeToString(CloudAiHubSessionState.serializer(), nextSession)
+        }.onFailure { err ->
+            logSanitizedWarning("serializeCloudAiSession", err)
+            showToast("Could not encode AI session state")
         }.getOrNull() ?: return
         viewModelScope.launch(Dispatchers.IO) {
             companionStoreMutex.withLock {
@@ -1982,7 +1998,8 @@ class SanctuaryViewModel(
                     if (companionPrefs.contains(CompanionStorageContract.KEY_CLOUD_AI_HUB)) {
                         companionPrefs.edit().remove(CompanionStorageContract.KEY_CLOUD_AI_HUB).apply()
                     }
-                }.onFailure {
+                }.onFailure { err ->
+                    logSanitizedWarning("applyRestoredCloudSession", err)
                     showToast("Failed to save AI session data")
                 }
             }
@@ -1998,6 +2015,9 @@ class SanctuaryViewModel(
         val seq = manualSessionWriteSeq.incrementAndGet()
         val serialized = runCatching {
             ManualAiHandoffEngine.json.encodeToString(ManualAiHandoffSessionState.serializer(), nextSession)
+        }.onFailure { err ->
+            logSanitizedWarning("serializeManualAiSession", err)
+            showToast("Could not encode manual AI handoff state")
         }.getOrNull() ?: return
         viewModelScope.launch(Dispatchers.IO) {
             companionStoreMutex.withLock {
@@ -2005,7 +2025,8 @@ class SanctuaryViewModel(
                 if (manualSessionWriteSeq.get() != seq) return@withLock
                 runCatching {
                     repository.saveEncryptedCompanionStore(CompanionStorageContract.KEY_MANUAL_AI_HANDOFF, serialized)
-                }.onFailure {
+                }.onFailure { err ->
+                    logSanitizedWarning("persistManualAiSession", err)
                     showToast("Failed to save manual AI handoff session")
                 }
             }
@@ -2035,24 +2056,40 @@ class SanctuaryViewModel(
             // 1. Journal companion store (drafts, metadata, pre-rewrite originals)
             val journalLoad = runCatching {
                 repository.loadEncryptedCompanionStoreChecked(CompanionStorageContract.KEY_JOURNAL_HUB)
-            }.getOrElse { CompanionStoreLoadResult.DecryptFailed(it) }
+            }.getOrElse { err ->
+                logSanitizedWarning("loadCompanion_journal", err)
+                CompanionStoreLoadResult.DecryptFailed(err)
+            }
             if (journalLoad is CompanionStoreLoadResult.DecryptFailed) {
                 companionStoreDecryptBlockedKeys.add(CompanionStorageContract.KEY_JOURNAL_HUB)
             } else if (journalWriteSeq.get() == 0L) {
                 companionStoreDecryptBlockedKeys.remove(CompanionStorageContract.KEY_JOURNAL_HUB)
                 val encJournal = (journalLoad as? CompanionStoreLoadResult.Loaded)?.json
                 if (!encJournal.isNullOrBlank()) {
-                    _journalCompanionStore.value = JournalHubEngine.deserializeStoreSnapshot(encJournal)
-                    if (companionPrefs.contains(CompanionStorageContract.KEY_JOURNAL_HUB)) {
-                        companionPrefs.edit().remove(CompanionStorageContract.KEY_JOURNAL_HUB).apply()
+                    val decodedJournal = JournalHubEngine.decodeStoreSnapshotResult(encJournal)
+                    if (decodedJournal.isSuccess) {
+                        _journalCompanionStore.value = decodedJournal.getOrThrow()
+                        if (companionPrefs.contains(CompanionStorageContract.KEY_JOURNAL_HUB)) {
+                            companionPrefs.edit().remove(CompanionStorageContract.KEY_JOURNAL_HUB).apply()
+                        }
+                    } else {
+                        decodedJournal.exceptionOrNull()?.let { logSanitizedWarning("decodeCompanion_journal", it) }
+                        companionStoreDecryptBlockedKeys.add(CompanionStorageContract.KEY_JOURNAL_HUB)
                     }
                 } else {
                     val legacyJournal = companionPrefs.getString(CompanionStorageContract.KEY_JOURNAL_HUB, null)
                     if (!legacyJournal.isNullOrBlank()) {
-                        _journalCompanionStore.value = JournalHubEngine.deserializeStoreSnapshot(legacyJournal)
-                        runCatching {
-                            repository.saveEncryptedCompanionStore(CompanionStorageContract.KEY_JOURNAL_HUB, legacyJournal)
-                            companionPrefs.edit().remove(CompanionStorageContract.KEY_JOURNAL_HUB).apply()
+                        val decodedLegacy = JournalHubEngine.decodeStoreSnapshotResult(legacyJournal)
+                        if (decodedLegacy.isSuccess) {
+                            _journalCompanionStore.value = decodedLegacy.getOrThrow()
+                            runCatching {
+                                repository.saveEncryptedCompanionStore(CompanionStorageContract.KEY_JOURNAL_HUB, legacyJournal)
+                                companionPrefs.edit().remove(CompanionStorageContract.KEY_JOURNAL_HUB).apply()
+                            }.onFailure { err ->
+                                logSanitizedWarning("migrateLegacyCompanion_journal", err)
+                            }
+                        } else {
+                            decodedLegacy.exceptionOrNull()?.let { logSanitizedWarning("decodeLegacyCompanion_journal", it) }
                         }
                     } else if (extracted.journalStore != null) {
                         _journalCompanionStore.value = extracted.journalStore
@@ -2061,6 +2098,8 @@ class SanctuaryViewModel(
                                 CompanionStorageContract.KEY_JOURNAL_HUB,
                                 JournalHubEngine.serializeStoreSnapshot(extracted.journalStore)
                             )
+                        }.onFailure { err ->
+                            logSanitizedWarning("extractSaveCompanion_journal", err)
                         }
                     }
                 }
@@ -2069,24 +2108,40 @@ class SanctuaryViewModel(
             // 2. Video progress store
             val videoLoad = runCatching {
                 repository.loadEncryptedCompanionStoreChecked(CompanionStorageContract.KEY_VIDEO_PROGRESS)
-            }.getOrElse { CompanionStoreLoadResult.DecryptFailed(it) }
+            }.getOrElse { err ->
+                logSanitizedWarning("loadCompanion_video", err)
+                CompanionStoreLoadResult.DecryptFailed(err)
+            }
             if (videoLoad is CompanionStoreLoadResult.DecryptFailed) {
                 companionStoreDecryptBlockedKeys.add(CompanionStorageContract.KEY_VIDEO_PROGRESS)
             } else if (videoWriteSeq.get() == 0L) {
                 companionStoreDecryptBlockedKeys.remove(CompanionStorageContract.KEY_VIDEO_PROGRESS)
                 val encVideo = (videoLoad as? CompanionStoreLoadResult.Loaded)?.json
                 if (!encVideo.isNullOrBlank()) {
-                    _videoProgressMap.value = LibraryResourceEngine.deserializeVideoProgressStore(encVideo).items
-                    if (companionPrefs.contains(CompanionStorageContract.KEY_VIDEO_PROGRESS)) {
-                        companionPrefs.edit().remove(CompanionStorageContract.KEY_VIDEO_PROGRESS).apply()
+                    val decodedVideo = LibraryResourceEngine.decodeVideoProgressStoreResult(encVideo)
+                    if (decodedVideo.isSuccess) {
+                        _videoProgressMap.value = decodedVideo.getOrThrow().items
+                        if (companionPrefs.contains(CompanionStorageContract.KEY_VIDEO_PROGRESS)) {
+                            companionPrefs.edit().remove(CompanionStorageContract.KEY_VIDEO_PROGRESS).apply()
+                        }
+                    } else {
+                        decodedVideo.exceptionOrNull()?.let { logSanitizedWarning("decodeCompanion_video", it) }
+                        companionStoreDecryptBlockedKeys.add(CompanionStorageContract.KEY_VIDEO_PROGRESS)
                     }
                 } else {
                     val legacyVideo = companionPrefs.getString(CompanionStorageContract.KEY_VIDEO_PROGRESS, null)
                     if (!legacyVideo.isNullOrBlank()) {
-                        _videoProgressMap.value = LibraryResourceEngine.deserializeVideoProgressStore(legacyVideo).items
-                        runCatching {
-                            repository.saveEncryptedCompanionStore(CompanionStorageContract.KEY_VIDEO_PROGRESS, legacyVideo)
-                            companionPrefs.edit().remove(CompanionStorageContract.KEY_VIDEO_PROGRESS).apply()
+                        val decodedLegacyVideo = LibraryResourceEngine.decodeVideoProgressStoreResult(legacyVideo)
+                        if (decodedLegacyVideo.isSuccess) {
+                            _videoProgressMap.value = decodedLegacyVideo.getOrThrow().items
+                            runCatching {
+                                repository.saveEncryptedCompanionStore(CompanionStorageContract.KEY_VIDEO_PROGRESS, legacyVideo)
+                                companionPrefs.edit().remove(CompanionStorageContract.KEY_VIDEO_PROGRESS).apply()
+                            }.onFailure { err ->
+                                logSanitizedWarning("migrateLegacyCompanion_video", err)
+                            }
+                        } else {
+                            decodedLegacyVideo.exceptionOrNull()?.let { logSanitizedWarning("decodeLegacyCompanion_video", it) }
                         }
                     } else if (extracted.videoProgressMap != null) {
                         _videoProgressMap.value = extracted.videoProgressMap
@@ -2097,6 +2152,8 @@ class SanctuaryViewModel(
                                     VideoProgressStoreSnapshot(items = extracted.videoProgressMap)
                                 )
                             )
+                        }.onFailure { err ->
+                            logSanitizedWarning("extractSaveCompanion_video", err)
                         }
                     }
                 }
@@ -2105,28 +2162,44 @@ class SanctuaryViewModel(
             // 3. Cloud AI Hub session store (gateway config & transcripts)
             val cloudLoad = runCatching {
                 repository.loadEncryptedCompanionStoreChecked(CompanionStorageContract.KEY_CLOUD_AI_HUB)
-            }.getOrElse { CompanionStoreLoadResult.DecryptFailed(it) }
+            }.getOrElse { err ->
+                logSanitizedWarning("loadCompanion_cloudAi", err)
+                CompanionStoreLoadResult.DecryptFailed(err)
+            }
             if (cloudLoad is CompanionStoreLoadResult.DecryptFailed) {
                 companionStoreDecryptBlockedKeys.add(CompanionStorageContract.KEY_CLOUD_AI_HUB)
             } else if (cloudSessionWriteSeq.get() == 0L) {
                 companionStoreDecryptBlockedKeys.remove(CompanionStorageContract.KEY_CLOUD_AI_HUB)
                 val encCloud = (cloudLoad as? CompanionStoreLoadResult.Loaded)?.json
                 if (!encCloud.isNullOrBlank()) {
-                    runCatching {
+                    val decodedCloud = runCatching {
                         CloudAiHubEngine.hubJson.decodeFromString(CloudAiHubSessionState.serializer(), encCloud)
-                    }.onSuccess { _cloudAiSession.value = it }
-                    if (companionPrefs.contains(CompanionStorageContract.KEY_CLOUD_AI_HUB)) {
-                        companionPrefs.edit().remove(CompanionStorageContract.KEY_CLOUD_AI_HUB).apply()
+                    }
+                    if (decodedCloud.isSuccess) {
+                        _cloudAiSession.value = decodedCloud.getOrThrow()
+                        if (companionPrefs.contains(CompanionStorageContract.KEY_CLOUD_AI_HUB)) {
+                            companionPrefs.edit().remove(CompanionStorageContract.KEY_CLOUD_AI_HUB).apply()
+                        }
+                    } else {
+                        decodedCloud.exceptionOrNull()?.let { logSanitizedWarning("decodeCompanion_cloudAi", it) }
+                        companionStoreDecryptBlockedKeys.add(CompanionStorageContract.KEY_CLOUD_AI_HUB)
                     }
                 } else {
                     val legacyCloud = companionPrefs.getString(CompanionStorageContract.KEY_CLOUD_AI_HUB, null)
                     if (!legacyCloud.isNullOrBlank()) {
-                        runCatching {
+                        val decodedLegacyCloud = runCatching {
                             CloudAiHubEngine.hubJson.decodeFromString(CloudAiHubSessionState.serializer(), legacyCloud)
-                        }.onSuccess { _cloudAiSession.value = it }
-                        runCatching {
-                            repository.saveEncryptedCompanionStore(CompanionStorageContract.KEY_CLOUD_AI_HUB, legacyCloud)
-                            companionPrefs.edit().remove(CompanionStorageContract.KEY_CLOUD_AI_HUB).apply()
+                        }
+                        if (decodedLegacyCloud.isSuccess) {
+                            _cloudAiSession.value = decodedLegacyCloud.getOrThrow()
+                            runCatching {
+                                repository.saveEncryptedCompanionStore(CompanionStorageContract.KEY_CLOUD_AI_HUB, legacyCloud)
+                                companionPrefs.edit().remove(CompanionStorageContract.KEY_CLOUD_AI_HUB).apply()
+                            }.onFailure { err ->
+                                logSanitizedWarning("migrateLegacyCompanion_cloudAi", err)
+                            }
+                        } else {
+                            decodedLegacyCloud.exceptionOrNull()?.let { logSanitizedWarning("decodeLegacyCompanion_cloudAi", it) }
                         }
                     } else if (extracted.cloudAiSession != null) {
                         _cloudAiSession.value = extracted.cloudAiSession
@@ -2138,6 +2211,8 @@ class SanctuaryViewModel(
                                     extracted.cloudAiSession
                                 )
                             )
+                        }.onFailure { err ->
+                            logSanitizedWarning("extractSaveCompanion_cloudAi", err)
                         }
                     }
                 }
@@ -2147,16 +2222,28 @@ class SanctuaryViewModel(
             if (manualSessionWriteSeq.get() == 0L) {
                 val manualLoad = runCatching {
                     repository.loadEncryptedCompanionStoreChecked(CompanionStorageContract.KEY_MANUAL_AI_HANDOFF)
-                }.getOrElse { CompanionStoreLoadResult.DecryptFailed(it) }
+                }.getOrElse { err ->
+                    logSanitizedWarning("loadCompanion_manualAi", err)
+                    CompanionStoreLoadResult.DecryptFailed(err)
+                }
                 if (manualLoad is CompanionStoreLoadResult.DecryptFailed) {
                     companionStoreDecryptBlockedKeys.add(CompanionStorageContract.KEY_MANUAL_AI_HANDOFF)
                 } else {
                     companionStoreDecryptBlockedKeys.remove(CompanionStorageContract.KEY_MANUAL_AI_HANDOFF)
                     val encManualAi = (manualLoad as? CompanionStoreLoadResult.Loaded)?.json
+                    var manualDecodeFailed = false
                     val loadedManual = if (!encManualAi.isNullOrBlank()) {
-                        runCatching {
+                        val decodedManual = runCatching {
                             ManualAiHandoffEngine.json.decodeFromString(ManualAiHandoffSessionState.serializer(), encManualAi)
-                        }.getOrDefault(ManualAiHandoffSessionState())
+                        }
+                        if (decodedManual.isSuccess) {
+                            decodedManual.getOrThrow()
+                        } else {
+                            manualDecodeFailed = true
+                            decodedManual.exceptionOrNull()?.let { logSanitizedWarning("decodeCompanion_manualAi", it) }
+                            companionStoreDecryptBlockedKeys.add(CompanionStorageContract.KEY_MANUAL_AI_HANDOFF)
+                            null
+                        }
                     } else if (extracted.manualAiSession != null) {
                         runCatching {
                             repository.saveEncryptedCompanionStore(
@@ -2166,26 +2253,32 @@ class SanctuaryViewModel(
                                     extracted.manualAiSession
                                 )
                             )
+                        }.onFailure { err ->
+                            logSanitizedWarning("extractSaveCompanion_manualAi", err)
                         }
                         extracted.manualAiSession
                     } else {
                         ManualAiHandoffSessionState()
                     }
-                    val legacyCloudState = _cloudAiSession.value
-                    val migratedManual = if (!loadedManual.legacyMigrated && (legacyCloudState.messages.isNotEmpty() || legacyCloudState.contextPolicy.customRedactions.isNotEmpty())) {
-                        val migrated = ManualAiHandoffEngine.migrateFromLegacyCloudSession(legacyCloudState, loadedManual)
-                        runCatching {
-                            repository.saveEncryptedCompanionStore(
-                                CompanionStorageContract.KEY_MANUAL_AI_HANDOFF,
-                                ManualAiHandoffEngine.json.encodeToString(ManualAiHandoffSessionState.serializer(), migrated)
-                            )
+                    if (!manualDecodeFailed && loadedManual != null) {
+                        val legacyCloudState = _cloudAiSession.value
+                        val migratedManual = if (!loadedManual.legacyMigrated && (legacyCloudState.messages.isNotEmpty() || legacyCloudState.contextPolicy.customRedactions.isNotEmpty())) {
+                            val migrated = ManualAiHandoffEngine.migrateFromLegacyCloudSession(legacyCloudState, loadedManual)
+                            runCatching {
+                                repository.saveEncryptedCompanionStore(
+                                    CompanionStorageContract.KEY_MANUAL_AI_HANDOFF,
+                                    ManualAiHandoffEngine.json.encodeToString(ManualAiHandoffSessionState.serializer(), migrated)
+                                )
+                            }.onFailure { err ->
+                                logSanitizedWarning("saveMigratedManualAi", err)
+                            }
+                            migrated
+                        } else {
+                            loadedManual
                         }
-                        migrated
-                    } else {
-                        loadedManual
-                    }
-                    if (manualSessionWriteSeq.get() == 0L) {
-                        _manualAiSession.value = migratedManual
+                        if (manualSessionWriteSeq.get() == 0L) {
+                            _manualAiSession.value = migratedManual
+                        }
                     }
                 }
             }
@@ -2194,7 +2287,10 @@ class SanctuaryViewModel(
             if (agentVaultWriteSeq.get() == 0L) {
                 val agentLoad = runCatching {
                     repository.loadEncryptedCompanionStoreChecked("cairn_ai_agent_vault_json")
-                }.getOrElse { CompanionStoreLoadResult.DecryptFailed(it) }
+                }.getOrElse { err ->
+                    logSanitizedWarning("loadCompanion_agentVault", err)
+                    CompanionStoreLoadResult.DecryptFailed(err)
+                }
                 if (agentLoad is CompanionStoreLoadResult.DecryptFailed) {
                     companionStoreDecryptBlockedKeys.add("cairn_ai_agent_vault_json")
                     _agentErrorBanner.value = "Encrypted AI agent vault could not be decrypted and is protected from overwrite."
@@ -2202,12 +2298,17 @@ class SanctuaryViewModel(
                     companionStoreDecryptBlockedKeys.remove("cairn_ai_agent_vault_json")
                     val encAgentVault = (agentLoad as? CompanionStoreLoadResult.Loaded)?.json
                     if (!encAgentVault.isNullOrBlank()) {
-                        runCatching {
+                        val decodedAgentVault = runCatching {
                             CloudAiHubEngine.hubJson.decodeFromString(AiAgentVaultStore.serializer(), encAgentVault)
-                        }.onSuccess { loadedVault ->
+                        }
+                        if (decodedAgentVault.isSuccess) {
                             if (agentVaultWriteSeq.get() == 0L) {
-                                _agentVault.value = loadedVault
+                                _agentVault.value = decodedAgentVault.getOrThrow()
                             }
+                        } else {
+                            decodedAgentVault.exceptionOrNull()?.let { logSanitizedWarning("decodeCompanion_agentVault", it) }
+                            companionStoreDecryptBlockedKeys.add("cairn_ai_agent_vault_json")
+                            _agentErrorBanner.value = "Encrypted AI agent vault data is unreadable and protected from overwrite."
                         }
                     }
                 }
@@ -2232,9 +2333,13 @@ class SanctuaryViewModel(
                         CompanionStorageContract.KEY_JOURNAL_HUB,
                         JournalHubEngine.serializeStoreSnapshot(nextJournal)
                     )
-                }.onFailure { showToast("Failed to save restored journal companion data") }
+                }.onFailure { err ->
+                    logSanitizedWarning("restoreCompanion_journal", err)
+                    showToast("Failed to save restored journal companion data")
+                }
             } else {
                 runCatching { repository.deleteCompanionStore(CompanionStorageContract.KEY_JOURNAL_HUB) }
+                    .onFailure { logSanitizedWarning("deleteCompanion_journal", it) }
             }
 
             videoWriteSeq.incrementAndGet()
@@ -2246,9 +2351,13 @@ class SanctuaryViewModel(
                         CompanionStorageContract.KEY_VIDEO_PROGRESS,
                         LibraryResourceEngine.serializeVideoProgressStore(VideoProgressStoreSnapshot(items = nextVideo))
                     )
-                }.onFailure { showToast("Failed to save restored video progress") }
+                }.onFailure { err ->
+                    logSanitizedWarning("restoreCompanion_video", err)
+                    showToast("Failed to save restored video progress")
+                }
             } else {
                 runCatching { repository.deleteCompanionStore(CompanionStorageContract.KEY_VIDEO_PROGRESS) }
+                    .onFailure { logSanitizedWarning("deleteCompanion_video", it) }
             }
 
             cloudSessionWriteSeq.incrementAndGet()
@@ -2258,9 +2367,13 @@ class SanctuaryViewModel(
                 runCatching {
                     val encoded = CloudAiHubEngine.hubJson.encodeToString(CloudAiHubSessionState.serializer(), nextCloud)
                     repository.saveEncryptedCompanionStore(CompanionStorageContract.KEY_CLOUD_AI_HUB, encoded)
-                }.onFailure { showToast("Failed to save restored AI session data") }
+                }.onFailure { err ->
+                    logSanitizedWarning("restoreCompanion_cloudAi", err)
+                    showToast("Failed to save restored AI session data")
+                }
             } else {
                 runCatching { repository.deleteCompanionStore(CompanionStorageContract.KEY_CLOUD_AI_HUB) }
+                    .onFailure { logSanitizedWarning("deleteCompanion_cloudAi", it) }
             }
 
             manualSessionWriteSeq.incrementAndGet()
@@ -2272,15 +2385,21 @@ class SanctuaryViewModel(
                 runCatching {
                     val encoded = ManualAiHandoffEngine.json.encodeToString(ManualAiHandoffSessionState.serializer(), nextManual)
                     repository.saveEncryptedCompanionStore(CompanionStorageContract.KEY_MANUAL_AI_HANDOFF, encoded)
-                }.onFailure { showToast("Failed to save restored manual AI handoff session") }
+                }.onFailure { err ->
+                    logSanitizedWarning("restoreCompanion_manualAi", err)
+                    showToast("Failed to save restored manual AI handoff session")
+                }
             } else {
                 runCatching { repository.deleteCompanionStore(CompanionStorageContract.KEY_MANUAL_AI_HANDOFF) }
+                    .onFailure { logSanitizedWarning("deleteCompanion_manualAi", it) }
             }
 
             runCatching {
                 val editor = companionPrefs.edit()
                 CompanionStorageContract.ALL_COMPANION_KEYS.forEach { editor.remove(it) }
                 editor.apply()
+            }.onFailure { err ->
+                logSanitizedWarning("clearLegacyCompanionPrefs", err)
             }
         }
         _mindMapUndoStack.value = emptyList()
@@ -3638,7 +3757,7 @@ class SanctuaryViewModel(
                 }
                 _stateLoadError.value = null
                 scheduler.clearAllPendingSnoozes()
-                companionStoreMutex.withLock {
+                val companionResetFailures = companionStoreMutex.withLock {
                     companionStoreDecryptBlockedKeys.clear()
                     journalWriteSeq.incrementAndGet()
                     videoWriteSeq.incrementAndGet()
@@ -3659,15 +3778,28 @@ class SanctuaryViewModel(
                     _agentVault.value = AiAgentVaultStore()
                     _agentBusy.value = false
                     _agentErrorBanner.value = null
+                    var resetFailures = 0
                     CompanionStorageContract.ALL_COMPANION_KEYS.forEach { key ->
                         runCatching { repository.deleteCompanionStore(key) }
+                            .onFailure {
+                                resetFailures += 1
+                                logSanitizedWarning("factoryReset_deleteCompanion", it)
+                            }
                     }
                     runCatching { repository.deleteCompanionStore("cairn_ai_agent_vault_json") }
+                        .onFailure {
+                            resetFailures += 1
+                            logSanitizedWarning("factoryReset_deleteAgentVault", it)
+                        }
                     runCatching {
                         val editor = companionPrefs.edit()
                         CompanionStorageContract.ALL_COMPANION_KEYS.forEach { editor.remove(it) }
                         editor.apply()
+                    }.onFailure {
+                        resetFailures += 1
+                        logSanitizedWarning("factoryReset_clearLegacyPrefs", it)
                     }
+                    resetFailures
                 }
                 _mindMapUndoStack.value = emptyList()
                 synchronized(_ecosystemUndoSnapshots) { _ecosystemUndoSnapshots.clear() }
@@ -3681,20 +3813,33 @@ class SanctuaryViewModel(
                         if (avatarFile.path.startsWith(appFilesDir.path + java.io.File.separator) && avatarFile.exists()) {
                             avatarFile.delete()
                         }
+                    }.onFailure {
+                        logSanitizedWarning("factoryReset_deleteAvatar", it)
                     }
                 }
+                var criticalResetFailures = 0
                 runCatching {
                     repository.settingsStore.resetToDefaults(fresh)
+                }.onFailure {
+                    criticalResetFailures += 1
+                    logSanitizedWarning("factoryReset_settings", it)
                 }
                 _isUnlocked.value = false
                 runCatching { safManager.clearPreImportRestorePoint() }
+                    .onFailure { logSanitizedWarning("factoryReset_clearRestorePoint", it) }
                 _preImportRestorePointMs.value = null
                 runCatching { com.selfcarehero.nativeapp.domain.LocalCrashReporter.clearCrashLog(getApplication<Application>()) }
+                    .onFailure { logSanitizedWarning("factoryReset_clearCrashLog", it) }
                 _crashReport.value = null
                 scheduler.scheduleAllFromRoom()
                 refreshAlarmHealthInternal()
                 sendWidgetUpdateBroadcast()
-                showToast("Reset to clean Cairn starter state")
+                val totalResetIssues = companionResetFailures + criticalResetFailures
+                if (totalResetIssues > 0) {
+                    showToast("Factory reset partially completed ($totalResetIssues storage error(s)); retry before handoff")
+                } else {
+                    showToast("Reset to clean Cairn starter state")
+                }
             }
         }
     }
@@ -3838,7 +3983,8 @@ class SanctuaryViewModel(
                         repository.getCurrentAppStateSync()
                     } catch (ce: CancellationException) {
                         throw ce
-                    } catch (_: Exception) {
+                    } catch (err: Exception) {
+                        logSanitizedWarning("restoreLastPreImportSnapshot_readCurrent", err)
                         null
                     }
                     val validation = BackupEngine.validateAndPrepareImport(rawJson, readableCurrent)

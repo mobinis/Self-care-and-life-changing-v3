@@ -98,9 +98,12 @@ class CairnWholeAppChaosReceiversAndAccessibilityInstrumentationTest {
                 putExtra(MainActivity.EXTRA_OPEN_HUB, badRoute)
             }
             ActivityScenario.launch<MainActivity>(intent).use {
-                composeRule.waitUntil(timeoutMillis = 10_000L) {
-                    composeRule.onAllNodes(hasText("", substring = true)).fetchSemanticsNodes().isNotEmpty()
-                }
+                CairnUiTestDriver.waitForHomeChrome(composeRule, timeoutMs = 10_000L)
+                composeRule.waitUntilAtLeastOneExists(hasText("Cairn"), timeoutMillis = 6_000L)
+                assertTrue(
+                    "Invalid/hostile route '$badRoute' must not trigger vault error overlay",
+                    composeRule.onAllNodes(hasText("Encrypted Vault Attention Needed")).fetchSemanticsNodes().isEmpty()
+                )
             }
         }
     }
@@ -336,9 +339,12 @@ class CairnWholeAppChaosReceiversAndAccessibilityInstrumentationTest {
             ActivityScenario.launch<MainActivity>(
                 CairnUiTestDriver.routeIntent(context, uri)
             ).use {
-                composeRule.waitUntil(timeoutMillis = 10_000L) {
-                    composeRule.onAllNodes(hasText("", substring = true)).fetchSemanticsNodes().isNotEmpty()
-                }
+                CairnUiTestDriver.waitForHomeChrome(composeRule, timeoutMs = 10_000L)
+                composeRule.waitUntilAtLeastOneExists(hasText("Cairn"), timeoutMillis = 6_000L)
+                assertTrue(
+                    "Unknown/malformed plugin deep link '$uri' must fall back safely without vault error overlay",
+                    composeRule.onAllNodes(hasText("Encrypted Vault Attention Needed")).fetchSemanticsNodes().isEmpty()
+                )
             }
         }
     }

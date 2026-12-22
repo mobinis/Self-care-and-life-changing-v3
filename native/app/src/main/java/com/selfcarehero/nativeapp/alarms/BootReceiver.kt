@@ -68,7 +68,8 @@ class BootReceiver : BroadcastReceiver() {
                                     scheduler.scheduleAllFromRoom()
                                 } catch (ce: CancellationException) {
                                     throw ce
-                                } catch (_: Exception) {
+                                } catch (err: Exception) {
+                                    Log.w(TAG, "Room alarm reschedule failed on boot (${err::class.java.simpleName}); using Direct Boot fallback")
                                     null
                                 }
                             }

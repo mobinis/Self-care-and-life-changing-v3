@@ -305,10 +305,14 @@ object JournalHubEngine {
         return journalJson.encodeToString(JournalCompanionStoreSnapshot.serializer(), snapshot)
     }
 
-    fun deserializeStoreSnapshot(rawJson: String?): JournalCompanionStoreSnapshot {
-        if (rawJson.isNullOrBlank()) return JournalCompanionStoreSnapshot()
+    fun decodeStoreSnapshotResult(rawJson: String?): Result<JournalCompanionStoreSnapshot> {
+        if (rawJson.isNullOrBlank()) return Result.success(JournalCompanionStoreSnapshot())
         return runCatching {
             journalJson.decodeFromString(JournalCompanionStoreSnapshot.serializer(), rawJson)
-        }.getOrDefault(JournalCompanionStoreSnapshot())
+        }
+    }
+
+    fun deserializeStoreSnapshot(rawJson: String?): JournalCompanionStoreSnapshot {
+        return decodeStoreSnapshotResult(rawJson).getOrDefault(JournalCompanionStoreSnapshot())
     }
 }

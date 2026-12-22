@@ -233,4 +233,104 @@ class CairnPersistenceMigrationAndRecoveryInstrumentationTest {
             deScratch.deleteRecursively()
         }
     }
+
+    @Test
+    fun userMutationsAndPreferencesPersistAcrossDatabaseReopenAndRepositoryReload() {
+        val dbName = SyntheticQaHarness.uniqueDbName("instr_reopen_roundtrip")
+        context.deleteDatabase(dbName)
+        try {
+            val cipher = AndroidKeystoreJournalCipher("cairn_instr_reopen_${SyntheticQaHarness.uniqueSuffix()}")
+            val initialDb = androidx.room.Room.databaseBuilder(context, AppDatabase::class.java, dbName)
+                .addMigrations(
+                    AppDatabase.MIGRATION_1_2,
+                    AppDatabase.MIGRATION_2_3,
+                    AppDatabase.MIGRATION_3_4,
+                    AppDatabase.MIGRATION_4_5
+                )
+                .build()
+            val firstRepo = SanctuaryRepository(context, atRestCipher = cipher, customDb = initialDb)
+            runBlocking {
+                val base = firstRepo.ensureInitialized()
+                val mutated = base.copy(
+                    coins = base.coins + 45,
+                    isDarkMode = true,
+                    sharedTags = base.sharedTags + com.selfcarehero.nativeapp.domain.SharedTag(
+                        id = "instr_persisted_tag",
+                        name = "ReopenVerified",
+                        color = "#5F8D4E",
+                        scope = "universal",
+                        createdAt = 1_797_600_000_000L
+                    )
+                )
+                firstRepo.withStateLock {
+                    firstRepo.persistFullState(mutated, nowMs = 1_797_600_000_000L)
+                }
+            }
+            initialDb.close()
+
+            val reopenedDb = androidx.room.Room.databaseBuilder(context, AppDatabase::class.java, dbName)
+                .addMigrations(
+                    AppDatabase.MIGRATION_1_2,
+                    AppDatabase.MIGRATION_2_3,
+                    AppDatabase.MIGRATION_3_4,
+                    AppDatabase.MIGRATION_4_5
+                )
+                .build()
+            try {
+                val secondRepo = SanctuaryRepository(context, atRestCipher = cipher, customDb = reopenedDb)
+                val restored = runBlocking { secondRepo.ensureInitialized() }
+                assertTrue(restored.isDarkMode)
+                assertTrue(restored.sharedTags.any { it.id == "instr_persisted_tag" && it.name == "ReopenVerified" })
+            } finally {
+                reopenedDb.close()
+            }
+        } finally {
+            context.deleteDatabase(dbName)
+        }
+    }
+
+    @Test
+    fun rapidConcurrentWriteMutexMutationsPreserveEveryCommitWithoutLoss() {
+        val (dbName, isolatedDb) = SyntheticQaHarness.openIsolatedDatabase(context, "instr_concurrent_mutex")
+        try {
+            val cipher = AndroidKeystoreJournalCipher("cairn_instr_conc_${SyntheticQaHarness.uniqueSuffix()}")
+            val repo = SanctuaryRepository(context, atRestCipher = cipher, customDb = isolatedDb)
+            val baseCoins = runBlocking { repo.ensureInitialized().coins }
+            val commitCount = 8
+
+            runBlocking {
+                val jobs = (1..commitCount).map { idx ->
+                    kotlinx.coroutines.async(kotlinx.coroutines.Dispatchers.IO) {
+                        repo.withStateLock {
+                            val current = repo.getCurrentAppStateSync()
+                            repo.persistFullState(
+                                current.copy(
+                                    coins = current.coins + 1,
+                                    sharedTags = current.sharedTags + com.selfcarehero.nativeapp.domain.SharedTag(
+                                        id = "instr_conc_$idx",
+                                        name = "Conc$idx",
+                                        color = "#C87050",
+                                        scope = "universal",
+                                        createdAt = 1_797_600_000_000L + idx
+                                    )
+                                ),
+                                nowMs = 1_797_600_000_000L + idx
+                            )
+                        }
+                    }
+                }
+                jobs.forEach { it.await() }
+            }
+
+            val finalState = runBlocking { repo.getCurrentAppStateSync() }
+            assertEquals(baseCoins + commitCount, finalState.coins)
+            val tagIds = finalState.sharedTags.map { it.id }.toSet()
+            (1..commitCount).forEach { idx ->
+                assertTrue("Concurrent tag instr_conc_$idx missing", "instr_conc_$idx" in tagIds)
+            }
+        } finally {
+            isolatedDb.close()
+            context.deleteDatabase(dbName)
+        }
+    }
 }

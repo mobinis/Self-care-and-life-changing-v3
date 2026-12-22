@@ -118,6 +118,7 @@ jobs:
           set -uo pipefail
           export CAIRN_BUILD_TIME_UTC="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           mkdir -p native/app/build/reports/cairn-app-build
+          bash native/scripts/prune_legacy_files.sh
           cd native
           chmod +x ./gradlew
           (
@@ -272,6 +273,7 @@ jobs:
           set -uo pipefail
           export CAIRN_BUILD_TIME_UTC="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           mkdir -p native/app/build/reports/cairn-test-build
+          bash native/scripts/prune_legacy_files.sh
           cd native
           chmod +x ./gradlew
           (
@@ -452,6 +454,7 @@ jobs:
         run: |
           set -uo pipefail
           mkdir -p native/app/build/reports/cairn-qa
+          bash native/scripts/prune_legacy_files.sh
           cd native
           chmod +x ./gradlew
           (

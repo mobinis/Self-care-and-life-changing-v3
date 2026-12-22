@@ -1,0 +1,212 @@
+package com.selfcarehero.nativeapp
+
+import android.app.Application
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.lifecycle.SavedStateHandle
+import androidx.test.core.app.ApplicationProvider
+import com.selfcarehero.nativeapp.testutil.AsyncTestAwait
+import com.selfcarehero.nativeapp.testutil.CairnTestFixtures
+import com.selfcarehero.nativeapp.testutil.MainDispatcherRule
+import com.selfcarehero.nativeapp.ui.GrowthHub
+import com.selfcarehero.nativeapp.ui.SanctuaryRoute
+import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/**
+ * Real Compose navigation behavioral suite for Phase 3.1:
+ * - Bottom-bar route switching and distinct Reflect vs Insights destinations.
+ * - Multi-step navigation history & header Back button popping through TodayNavigationEngine.
+ * - Intent extra sanitization and safe fallback for unknown routes / plugin:// deep links.
+ * - StateRestorationTester verification across Compose state recreation.
+ */
+@OptIn(ExperimentalTestApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class ComposeNavigationAndDeepLinkRobolectricTest {
+
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
+    @get:Rule
+    val composeTestRule = createComposeRule()
+
+    private lateinit var app: Application
+
+    @Before
+    fun setUp() {
+        app = ApplicationProvider.getApplicationContext()
+        CairnTestFixtures.resetRobolectricAppStorage(app)
+    }
+
+    @After
+    fun tearDown() {
+        CairnTestFixtures.resetRobolectricAppStorage(app)
+    }
+
+    private fun createLoadedViewModel(handle: SavedStateHandle = SavedStateHandle()): SanctuaryViewModel {
+        val vm = CairnTestFixtures.trackForCleanup(SanctuaryViewModel(app, handle))
+        AsyncTestAwait.awaitCondition(description = "ViewModel ready for Compose navigation test") {
+            !vm.isStateLoading.value
+        }
+        return vm
+    }
+
+    @Test
+    fun bottomBarRoutesAndMoreMenuInsightsNavigateToDistinctDestinations() {
+        val vm = createLoadedViewModel()
+        composeTestRule.setContent {
+            SanctuaryAppRoot(viewModel = vm)
+        }
+
+        composeTestRule.waitUntilAtLeastOneExists(hasContentDescription("More Options"), timeoutMillis = 8_000L)
+        composeTestRule.onNodeWithText("Cairn").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Home").assertIsSelected()
+
+        composeTestRule.onNodeWithContentDescription("Plan").performClick()
+        composeTestRule.waitUntilAtLeastOneExists(hasText("Time Blocking"), timeoutMillis = 5_000L)
+        composeTestRule.onNodeWithContentDescription("Plan").assertIsSelected()
+        composeTestRule.onNodeWithContentDescription("Back to Home").assertIsDisplayed()
+
+        composeTestRule.onNodeWithContentDescription("Grow").performClick()
+        composeTestRule.waitUntilAtLeastOneExists(hasText("Domains & Skills"), timeoutMillis = 5_000L)
+        composeTestRule.onNodeWithContentDescription("Grow").assertIsSelected()
+
+        composeTestRule.onNodeWithContentDescription("Reflect").performClick()
+        composeTestRule.waitUntilAtLeastOneExists(hasText("Reflect & Journal"), timeoutMillis = 5_000L)
+        composeTestRule.onNodeWithContentDescription("Reflect").assertIsSelected()
+
+        // More Options -> Insights & Analytics must route to INSIGHTS, distinct from REFLECT
+        composeTestRule.onNodeWithContentDescription("More Options").performClick()
+        composeTestRule.waitUntilAtLeastOneExists(hasText("Insights & Analytics"), timeoutMillis = 5_000L)
+        composeTestRule.onNodeWithText("Insights & Analytics").performScrollTo().performClick()
+        composeTestRule.waitUntilAtLeastOneExists(hasText("Insights"), timeoutMillis = 5_000L)
+        composeTestRule.onNodeWithContentDescription("Reflect").assertIsSelected()
+
+        composeTestRule.onNodeWithContentDescription("Home").performClick()
+        composeTestRule.waitUntilAtLeastOneExists(hasText("Cairn"), timeoutMillis = 5_000L)
+        composeTestRule.onNodeWithContentDescription("Home").assertIsSelected()
+    }
+
+    @Test
+    fun headerBackNavigationPopsMultiStepHistoryInOrder() {
+        val vm = createLoadedViewModel()
+        var pendingRoute by mutableStateOf<String?>(SanctuaryRoute.TIME_BLOCK.route)
+        var pendingHub by mutableStateOf<String?>(null)
+
+        composeTestRule.setContent {
+            SanctuaryAppRoot(
+                viewModel = vm,
+                pendingRoute = pendingRoute,
+                pendingHub = pendingHub,
+                onConsumePendingRoute = {
+                    pendingRoute = null
+                    pendingHub = null
+                }
+            )
+        }
+
+        composeTestRule.waitUntilAtLeastOneExists(hasText("Time Blocking"), timeoutMillis = 8_000L)
+        composeTestRule.onNodeWithContentDescription("Back to Home").assertIsDisplayed()
+
+        composeTestRule.onNodeWithContentDescription("Grow").performClick()
+        composeTestRule.waitUntilAtLeastOneExists(hasText("Domains & Skills"), timeoutMillis = 5_000L)
+        composeTestRule.onNodeWithContentDescription("Back to Time Blocking").assertIsDisplayed()
+
+        // Back button must pop to Time Blocking, then back to Home ("Cairn")
+        composeTestRule.onNodeWithContentDescription("Back to Time Blocking").performClick()
+        composeTestRule.waitUntilAtLeastOneExists(hasText("Time Blocking"), timeoutMillis = 5_000L)
+        composeTestRule.onNodeWithContentDescription("Back to Home").assertIsDisplayed()
+
+        composeTestRule.onNodeWithContentDescription("Back to Home").performClick()
+        composeTestRule.waitUntilAtLeastOneExists(hasText("Cairn"), timeoutMillis = 5_000L)
+        assertTrue(composeTestRule.onAllNodesWithContentDescription("Back to Home").fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
+    fun pendingDeepLinkSanitizerAndUnavailableRoutesFallBackSafely() {
+        assertEquals("growth", MainActivity.sanitizeNavExtra("  growth  "))
+        assertEquals("plugin://study.companion/home", MainActivity.sanitizeNavExtra("plugin://study.companion/home"))
+        assertNull(MainActivity.sanitizeNavExtra("../../etc/passwd"))
+        assertNull(MainActivity.sanitizeNavExtra("javascript:alert(1)"))
+        assertNull(MainActivity.sanitizeNavExtra("plugin://../escape"))
+        assertNull(MainActivity.sanitizeNavExtra("bad\u0000route"))
+        assertNull(MainActivity.sanitizeNavExtra("   "))
+
+        val vm = createLoadedViewModel()
+        var pendingRoute by mutableStateOf<String?>("plugin://nonexistent.plugin/main")
+        var consumedCount = 0
+
+        composeTestRule.setContent {
+            SanctuaryAppRoot(
+                viewModel = vm,
+                pendingRoute = pendingRoute,
+                pendingHub = null,
+                onConsumePendingRoute = {
+                    consumedCount += 1
+                    pendingRoute = null
+                }
+            )
+        }
+
+        composeTestRule.waitUntilAtLeastOneExists(hasContentDescription("More Options"), timeoutMillis = 8_000L)
+        composeTestRule.waitUntil(timeoutMillis = 5_000L) { consumedCount >= 1 }
+        composeTestRule.onNodeWithText("Cairn").assertIsDisplayed()
+        assertTrue(
+            composeTestRule.onAllNodesWithText("Encrypted Vault Attention Needed").fetchSemanticsNodes().isEmpty()
+        )
+    }
+
+    @Test
+    fun stateRestorationPreservesSelectedRouteAndGrowthHubAcrossRecreation() {
+        val handle = SavedStateHandle()
+        val vm = createLoadedViewModel(handle)
+        val restorationTester = StateRestorationTester(composeTestRule)
+        var pendingRoute by mutableStateOf<String?>(SanctuaryRoute.GROWTH.route)
+        var pendingHub by mutableStateOf<String?>(GrowthHub.VIRTUES.id)
+
+        restorationTester.setContent {
+            SanctuaryAppRoot(
+                viewModel = vm,
+                pendingRoute = pendingRoute,
+                pendingHub = pendingHub,
+                onConsumePendingRoute = {
+                    pendingRoute = null
+                    pendingHub = null
+                }
+            )
+        }
+
+        composeTestRule.waitUntilAtLeastOneExists(hasText("Franklin Virtues"), timeoutMillis = 8_000L)
+        composeTestRule.onNodeWithContentDescription("Back to Home").assertIsDisplayed()
+
+        restorationTester.emulateSavedInstanceStateRestore()
+        composeTestRule.waitUntilAtLeastOneExists(hasText("Franklin Virtues"), timeoutMillis = 8_000L)
+        composeTestRule.onNodeWithContentDescription("More Options").assertIsDisplayed()
+        assertEquals(GrowthHub.VIRTUES.id, handle.get<String>("growthHub"))
+    }
+}

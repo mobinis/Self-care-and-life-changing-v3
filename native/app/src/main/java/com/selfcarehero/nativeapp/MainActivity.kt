@@ -212,8 +212,9 @@ class MainActivity : FragmentActivity() {
     }
 }
 
+@VisibleForTesting
 @Composable
-private fun SanctuaryAppRoot(
+internal fun SanctuaryAppRoot(
     viewModel: SanctuaryViewModel,
     pendingRoute: String? = null,
     pendingHub: String? = null,

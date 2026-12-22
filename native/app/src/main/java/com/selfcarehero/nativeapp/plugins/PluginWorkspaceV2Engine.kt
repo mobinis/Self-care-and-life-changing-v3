@@ -1904,7 +1904,7 @@ class PluginWorkspaceV2Store(private val baseDir: File) {
         saveRuntimeState(
             currentState.copy(
                 activeScreenId = currentState.activeScreenId.takeIf { id -> stamped.screens.any { it.id == id } }
-                    ?: stamped.screens.first().id,
+                    ?: stamped.screens.firstOrNull()?.id ?: "main",
                 variables = mergedVars,
                 recordsByCollection = mergedCols,
                 updatedAtEpochMs = nowMs
