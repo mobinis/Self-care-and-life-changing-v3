@@ -24,13 +24,20 @@ import {
   X,
 } from 'lucide-react';
 import { CairnLogoMark } from './components/BrandMark';
+import { PreviewInspectorBar } from './components/PreviewInspectorBar';
 import type { ToolkitTabId } from './components/RealLifeToolkit';
 import { AppProvider, useAppStore } from './store/AppStore';
 import type {
   GrowthHubId,
   SanctuaryRouteId,
+  ThemePresetId,
   TimeBlockingModeId,
 } from './types';
+import {
+  ANDROID_VIEWPORT_PRESETS,
+  isEmbeddedPreviewMode,
+  type ViewportPreset,
+} from './utils/previewFidelity';
 import { TodayView } from './views/TodayView';
 
 import { LazyBoundary, createRetryableLazy } from './utils/retryableLazy';
@@ -158,6 +165,86 @@ const SanctuaryShell: React.FC = () => {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [lazyRetryNonce, setLazyRetryNonce] = useState(0);
 
+  // Preview Inspector state (isolated from Cairn user data)
+  const isEmbedded = typeof window !== 'undefined' && isEmbeddedPreviewMode(window.location.search);
+  const previewFrameRef = React.useRef<HTMLIFrameElement | null>(null);
+  const [viewportId, setViewportId] = useState<ViewportPreset['id']>(() => {
+    if (isEmbedded || typeof window === 'undefined') return 'full';
+    try {
+      const saved = window.localStorage.getItem('cairn_preview_chrome_v1');
+      if (saved) {
+        const parsed = JSON.parse(saved) as { viewportId?: ViewportPreset['id'] };
+        if (parsed.viewportId && ANDROID_VIEWPORT_PRESETS.some((p) => p.id === parsed.viewportId)) {
+          return parsed.viewportId;
+        }
+      }
+    } catch {
+      // Ignore restricted storage
+    }
+    return 'full';
+  });
+  const [customWidth, setCustomWidth] = useState(390);
+  const [customHeight, setCustomHeight] = useState(844);
+  const [fontScale, setFontScale] = useState(1.0);
+  const [showSystemBars, setShowSystemBars] = useState(true);
+
+  useEffect(() => {
+    if (isEmbedded) return;
+    try {
+      window.localStorage.setItem('cairn_preview_chrome_v1', JSON.stringify({ viewportId }));
+    } catch {
+      // Ignore restricted storage
+    }
+  }, [isEmbedded, viewportId]);
+
+  // Apply preview font scale directly on root font-size (mirrors Android font_scale)
+  useEffect(() => {
+    const clamped = Math.min(1.6, Math.max(0.85, fontScale));
+    document.documentElement.style.fontSize = `${Math.round(clamped * 100)}%`;
+    return () => {
+      document.documentElement.style.fontSize = '';
+    };
+  }, [fontScale]);
+
+  // Same-origin postMessage sync between outer PreviewInspectorBar and ?embed=1 phone iframe
+  useEffect(() => {
+    if (!isEmbedded) return;
+    const onMessage = (e: MessageEvent) => {
+      if (e.origin !== window.location.origin) return;
+      const data = e.data as {
+        type?: string;
+        isDarkMode?: boolean;
+        themePreset?: ThemePresetId;
+        fontScale?: number;
+      } | null;
+      if (!data || data.type !== 'cairn-preview-sync') return;
+      if (typeof data.isDarkMode === 'boolean' || data.themePreset) {
+        setThemePersonalization({
+          ...(typeof data.isDarkMode === 'boolean' ? { isDarkMode: data.isDarkMode } : {}),
+          ...(data.themePreset ? { presetId: data.themePreset } : {}),
+        });
+      }
+      if (typeof data.fontScale === 'number') {
+        setFontScale(data.fontScale);
+      }
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, [isEmbedded, setThemePersonalization]);
+
+  useEffect(() => {
+    if (isEmbedded || viewportId === 'full') return;
+    previewFrameRef.current?.contentWindow?.postMessage(
+      {
+        type: 'cairn-preview-sync',
+        isDarkMode: state.themePersonalization.isDarkMode,
+        themePreset: state.themePersonalization.presetId,
+        fontScale,
+      },
+      window.location.origin
+    );
+  }, [isEmbedded, viewportId, state.themePersonalization.isDarkMode, state.themePersonalization.presetId, fontScale]);
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
@@ -218,8 +305,110 @@ const SanctuaryShell: React.FC = () => {
   const activeReminderCount = state.reminders.filter((r) => r.enabled).length;
   const lowEnergyOrMvdOn = state.mvdModeEnabled || state.lowEnergyMode;
 
+  const activePresetMeta = ANDROID_VIEWPORT_PRESETS.find((p) => p.id === viewportId) ?? ANDROID_VIEWPORT_PRESETS[0];
+  const frameWidth = viewportId === 'custom' ? customWidth : activePresetMeta.width;
+  const frameHeight = viewportId === 'custom' ? customHeight : activePresetMeta.height;
+
+  // When running outside embed mode and an Android phone viewport preset is selected,
+  // render the real app inside an exact-sized same-origin iframe so CSS media queries,
+  // mobile bottom navigation, and scrolling overflow behave identically to phone dimensions.
+  if (!isEmbedded && viewportId !== 'full') {
+    const embedSrc = `${window.location.pathname}?embed=1`;
+    return (
+      <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
+        <PreviewInspectorBar
+          route={route}
+          growthHub={growthHub}
+          viewportId={viewportId}
+          customWidth={customWidth}
+          customHeight={customHeight}
+          fontScale={fontScale}
+          showSystemBars={showSystemBars}
+          isDarkMode={state.themePersonalization.isDarkMode}
+          themePreset={state.themePersonalization.presetId}
+          onChangeViewport={setViewportId}
+          onChangeCustomSize={(w, h) => {
+            setCustomWidth(w);
+            setCustomHeight(h);
+          }}
+          onChangeFontScale={setFontScale}
+          onToggleSystemBars={() => setShowSystemBars((v) => !v)}
+          onToggleDarkMode={() =>
+            setThemePersonalization({ isDarkMode: !state.themePersonalization.isDarkMode })
+          }
+          onChangeThemePreset={(presetId) => setThemePersonalization({ presetId })}
+        />
+        <div className="flex min-h-[calc(100vh-44px)] flex-col items-center justify-start gap-2 px-4 py-5">
+          <div className="font-mono-num text-[11px] text-[var(--text-2)]">
+            Simulated Android Viewport · {frameWidth}×{frameHeight}px · Font {fontScale.toFixed(2)}× ·{' '}
+            {state.themePersonalization.isDarkMode ? 'Warm Charcoal Dark' : 'Warm Cream Light'}
+          </div>
+          <div
+            className="overflow-hidden rounded-[28px] border-[6px] border-[var(--line-strong)] bg-[var(--bg)] shadow-2xl"
+            style={{ width: frameWidth + 12 }}
+          >
+            {showSystemBars && (
+              <div className="flex h-7 items-center justify-between bg-[var(--surface)] px-5 font-mono-num text-[11px] font-medium text-[var(--text)] border-b border-[var(--line)]/60">
+                <span>9:41</span>
+                <span className="h-3 w-16 rounded-full bg-[var(--surface-sunken)] border border-[var(--line)]" aria-hidden="true" />
+                <span>5G · 92%</span>
+              </div>
+            )}
+            <iframe
+              ref={previewFrameRef}
+              src={embedSrc}
+              title={`Cairn Android Viewport Preview (${frameWidth}x${frameHeight})`}
+              className="block border-0 bg-[var(--bg)]"
+              style={{ width: frameWidth, height: frameHeight }}
+              onLoad={() => {
+                previewFrameRef.current?.contentWindow?.postMessage(
+                  {
+                    type: 'cairn-preview-sync',
+                    isDarkMode: state.themePersonalization.isDarkMode,
+                    themePreset: state.themePersonalization.presetId,
+                    fontScale,
+                  },
+                  window.location.origin
+                );
+              }}
+            />
+            {showSystemBars && (
+              <div className="flex h-5 items-center justify-center bg-[var(--surface)] border-t border-[var(--line)]/60">
+                <span className="h-1 w-28 rounded-full bg-[var(--text-3)]/55" aria-hidden="true" />
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="min-h-screen bg-[var(--bg)] text-[var(--text)] pb-20 md:pb-8">
+    <div className="min-h-screen bg-[var(--bg)] text-[var(--text)] pb-24 md:pb-8">
+      {!isEmbedded && (
+        <PreviewInspectorBar
+          route={route}
+          growthHub={growthHub}
+          viewportId={viewportId}
+          customWidth={customWidth}
+          customHeight={customHeight}
+          fontScale={fontScale}
+          showSystemBars={showSystemBars}
+          isDarkMode={state.themePersonalization.isDarkMode}
+          themePreset={state.themePersonalization.presetId}
+          onChangeViewport={setViewportId}
+          onChangeCustomSize={(w, h) => {
+            setCustomWidth(w);
+            setCustomHeight(h);
+          }}
+          onChangeFontScale={setFontScale}
+          onToggleSystemBars={() => setShowSystemBars((v) => !v)}
+          onToggleDarkMode={() =>
+            setThemePersonalization({ isDarkMode: !state.themePersonalization.isDarkMode })
+          }
+          onChangeThemePreset={(presetId) => setThemePersonalization({ presetId })}
+        />
+      )}
       {/* ==================== RESPONSIVE TOP NAVIGATION BAR (3-Zone Contract) ==================== */}
       <header className="sticky top-0 z-30 border-b border-[var(--line)] bg-[var(--surface)]/95 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-3 sm:px-6 md:gap-8">
@@ -559,27 +748,29 @@ const SanctuaryShell: React.FC = () => {
         </div>
       )}
 
-      {/* ==================== COMPACT MOBILE BOTTOM BAR (< 768px) ==================== */}
+      {/* ==================== COMPACT MOBILE BOTTOM BAR (< 768px) — Matched to Native AppShellChrome.kt ==================== */}
       <footer className="fixed bottom-0 left-0 right-0 z-30 border-t border-[var(--line)] bg-[var(--surface)]/95 px-2 pb-1.5 pt-1 backdrop-blur-md md:hidden">
         <div className="mx-auto grid max-w-md grid-cols-5 items-center">
           {[
             { id: 'today' as const, group: 'today' as const, label: 'Home', icon: CalendarCheck },
-            { id: 'timeblocking' as const, group: 'timeblocking' as const, label: 'Schedule', icon: Clock },
+            { id: 'timeblocking' as const, group: 'timeblocking' as const, label: 'Plan', icon: Clock },
             null,
             { id: 'growth' as const, group: 'growth' as const, label: 'Growth', icon: Sprout },
             { id: 'insights' as const, group: 'insights' as const, label: 'Insights', icon: BarChart3 },
           ].map((item) => {
             if (!item) {
               return (
-                <div key="fab" className="flex justify-center">
-                  <button
-                    type="button"
-                    onClick={() => setSpeedDialOpen(true)}
-                    aria-label="Quick Action Capture"
-                    className="flex h-11 w-11 items-center justify-center rounded-full bg-[var(--ember)] text-[var(--on-ember)] shadow-md active:scale-95"
-                  >
-                    <Plus className="h-5 w-5" />
-                  </button>
+                <div key="fab" className="relative -mt-3 flex justify-center">
+                  <div className="flex h-14 w-14 items-center justify-center rounded-full border-2 border-[var(--surface)] bg-[var(--surface)]">
+                    <button
+                      type="button"
+                      onClick={() => setSpeedDialOpen(true)}
+                      aria-label="Quick Add"
+                      className="flex h-12 w-12 items-center justify-center rounded-full bg-[var(--ember)] text-[var(--on-ember)] active:scale-95"
+                    >
+                      <Plus className="h-5 w-5" />
+                    </button>
+                  </div>
                 </div>
               );
             }

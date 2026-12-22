@@ -136,4 +136,24 @@
     }, { rootMargin: '0px 0px -40px 0px', threshold: 0.08 });
     revealEls.forEach((el) => observer.observe(el));
   }
+
+  // Load deployed static-site build identity stamped by .github/workflows/pages.yml
+  const identityEl = document.getElementById('site-build-identity');
+  if (identityEl && typeof window.fetch === 'function') {
+    window.fetch('./build-identity.json', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!data || !data.commit_sha) {
+          identityEl.textContent = 'Static documentation site (not the native Android app) · Revision: local / un-stamped';
+          return;
+        }
+        const shortSha = String(data.commit_sha).slice(0, 10);
+        const runId = data.run_id ? String(data.run_id) : 'local';
+        const deployed = data.deployed_at_utc ? String(data.deployed_at_utc) : 'unknown';
+        identityEl.textContent = `Static documentation site (NOT native Android app) · rev ${shortSha} · run ${runId} · deployed ${deployed}`;
+      })
+      .catch(() => {
+        identityEl.textContent = 'Static documentation site (not the native Android app) · Revision: unavailable';
+      });
+  }
 })();

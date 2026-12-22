@@ -502,19 +502,17 @@ print("\t".join([
 echo "=== Cairn Aggressive Emulator Exploration & Chaos Suite ===" | tee "$SUMMARY_FILE"
 echo "Package: $PKG | Device: ${DEVICE_MODEL:-unknown} (API ${API_LEVEL:-?}, Android ${ANDROID_RELEASE:-?}) | Monkey events: $MONKEY_EVENTS | Seed: $MONKEY_SEED" | tee -a "$SUMMARY_FILE"
 
-# 1. Install or verify debug APK
-if ! adb shell pm path "$PKG" 2>/dev/null | grep -q "package:"; then
-  echo "--- Installing debug APK for exploration suite ---" | tee -a "$SUMMARY_FILE"
-  if [ ! -f "$APP_APK" ]; then
-    echo "ERROR: APK missing at $APP_APK" | tee -a "$SUMMARY_FILE"
-    echo "apk_install|MISSING|Debug APK not found at $APP_APK" >> "$FAILURES_FILE"
-    write_meta
-    exit 1
-  fi
-  if ! run_checked_adb "apk_install" install -r -t -g "$APP_APK"; then
-    write_meta
-    exit 1
-  fi
+# 1. Always install the downloaded debug APK so reused emulator state can never mask a stale build
+echo "--- Installing debug APK for exploration suite (unconditional replace) ---" | tee -a "$SUMMARY_FILE"
+if [ ! -f "$APP_APK" ]; then
+  echo "ERROR: APK missing at $APP_APK" | tee -a "$SUMMARY_FILE"
+  echo "apk_install|MISSING|Debug APK not found at $APP_APK" >> "$FAILURES_FILE"
+  write_meta
+  exit 1
+fi
+if ! run_checked_adb "apk_install" install -r -t -g "$APP_APK"; then
+  write_meta
+  exit 1
 fi
 
 APP_VERSION="$(adb shell dumpsys package "$PKG" 2>/dev/null | awk -F= '/versionName=/ {print $2; exit}' | tr -d '\r' || echo "unknown")"

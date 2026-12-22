@@ -97,9 +97,61 @@ class NativeIdentityContractTest {
         assertTrue(gradleText.contains("\\\"Native build\\\""))
         assertTrue(gradleText.contains("\"BUILD_TIME_UTC\""))
         assertTrue(gradleText.contains("\"SOURCE_HASH\""))
+        assertTrue(gradleText.contains("\"GIT_COMMIT_SHA\""))
+        assertTrue(gradleText.contains("\"BUILD_RUN_ID\""))
+        assertTrue(gradleText.contains("\"DEBUG_BUILD_MARKER\""))
         assertFalse(BuildConfig.SOURCE_HASH.isBlank())
         assertFalse(BuildConfig.BUILD_TIME_UTC.isBlank())
+        assertFalse(BuildConfig.GIT_COMMIT_SHA.isBlank())
+        assertFalse(BuildConfig.BUILD_RUN_ID.isBlank())
         assertEquals("Native build", BuildConfig.BUILD_TYPE_LABEL)
+    }
+
+    @Test
+    fun formatLogcatIdentityLineSanitizesTokensAndIncludesMarker() {
+        val line = NativeBuildIdentity.formatLogcatIdentityLine(
+            packageName = "io.github.mobinis.cairn",
+            versionName = "3.6.0",
+            versionCode = 37L,
+            gitSha = "10a61293c76a928e90664c6facbb53369010501b",
+            buildRunId = "50992431866",
+            sourceHash = "abc123def456",
+            buildTimeUtc = "2026-12-22T06:40:00Z",
+            debugMarker = "ci-marker with spaces!|"
+        )
+        assertTrue(line.startsWith(NativeBuildIdentity.LOGCAT_PREFIX))
+        assertTrue(line.contains("pkg=io.github.mobinis.cairn"))
+        assertTrue(line.contains("git=10a61293c76a928e90664c6facbb53369010501b"))
+        assertTrue(line.contains("run=50992431866"))
+        assertTrue(line.contains("marker=ci-markerwithspaces"))
+        assertFalse(line.contains(" "))
+        assertFalse(line.contains("!"))
+    }
+
+    @Test
+    fun formatBuildInfoLineAppendsGitRunAndMarkerOnlyWhenPresent() {
+        val base = NativeBuildIdentity.formatBuildInfoLine(
+            versionName = "3.6.0",
+            versionCode = 37L,
+            buildTimeUtc = "2026-12-22T06:40:00Z",
+            sourceHash = "abc123def456"
+        )
+        assertFalse(base.contains("git="))
+        assertFalse(base.contains("run="))
+        assertFalse(base.contains("marker="))
+
+        val extended = NativeBuildIdentity.formatBuildInfoLine(
+            versionName = "3.6.0",
+            versionCode = 37L,
+            buildTimeUtc = "2026-12-22T06:40:00Z",
+            sourceHash = "abc123def456",
+            gitSha = "10a61293c76a928e90664c6facbb53369010501b",
+            buildRunId = "50992431866",
+            debugMarker = "probe-01"
+        )
+        assertTrue(extended.contains("git=10a61293c7"))
+        assertTrue(extended.contains("run=50992431866"))
+        assertTrue(extended.contains("marker=probe-01"))
     }
 
     @Test

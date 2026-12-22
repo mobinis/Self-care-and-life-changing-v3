@@ -323,12 +323,12 @@ export const TodayView: React.FC<{
     <div className="space-y-3">
       {/* ==================== STICKY COMPACT WORKSPACE HEADER (1:1 Native TodayScreen.kt) ==================== */}
       <section className="rounded-[var(--radius-card)] border border-[var(--line)] bg-[var(--surface)] px-3.5 py-3 sm:px-4 space-y-2.5">
-        <div className="flex items-center justify-between gap-2.5">
-          <div className="min-w-0">
-            <h1 className="truncate font-display text-[15px] font-semibold tracking-tight text-[var(--text)] sm:text-lg">
+        <div className="flex flex-wrap items-start justify-between gap-2.5">
+          <div className="min-w-[160px] flex-1">
+            <h1 className="font-display text-[15px] font-semibold leading-tight tracking-tight text-[var(--text)] sm:text-lg">
               {greeting} · {dateFmt}
             </h1>
-            <p className="truncate font-mono-num text-[11px] text-[var(--text-3)]">
+            <p className="mt-0.5 font-mono-num text-[11px] leading-snug text-[var(--text-3)]">
               {streakDays}d streak · Lv.{prog.level} · {openAgendaCount} open
               <span className="hidden sm:inline"> · {band.shortLabel} ({skyFit}% fit)</span>
             </p>
@@ -371,7 +371,7 @@ export const TodayView: React.FC<{
         <div
           role="tablist"
           aria-label="Home Workspace Tabs"
-          className="grid grid-cols-4 gap-1 rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] p-1"
+          className="flex flex-wrap gap-1 rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] p-1"
         >
           {tabItems.map((t) => {
             const active = activeTab === t.id;
@@ -382,13 +382,13 @@ export const TodayView: React.FC<{
                 type="button"
                 aria-selected={active}
                 onClick={() => setActiveTab(t.id)}
-                className={`min-h-[38px] rounded-[var(--radius-small)] px-2 text-xs font-semibold transition-colors ${
+                className={`min-h-[38px] min-w-fit flex-1 whitespace-nowrap rounded-[var(--radius-small)] px-2.5 text-xs font-semibold transition-colors ${
                   active
                     ? 'border border-[var(--line)] bg-[var(--surface)] text-[var(--text)]'
                     : 'border border-transparent text-[var(--text-2)] hover:text-[var(--text)]'
                 }`}
               >
-                <span className="truncate">{t.label}</span>
+                {t.label}
               </button>
             );
           })}
@@ -426,7 +426,7 @@ export const TodayView: React.FC<{
                   <p className="font-mono-num text-[11px] font-medium text-[var(--text-2)]">
                     {activeTimerBlock ? 'Live focus running' : focalBlock ? 'Next best step' : 'Calm day ready'}
                   </p>
-                  <h2 className="mt-0.5 truncate font-display text-xl font-semibold tracking-tight text-[var(--text)]">
+                  <h2 className="mt-0.5 font-display text-xl font-semibold leading-tight tracking-tight text-[var(--text)] break-words">
                     {activeTimerBlock
                       ? activeTimerBlock.title
                       : focalBlock
@@ -535,22 +535,22 @@ export const TodayView: React.FC<{
               </div>
 
               {/* Fast Jumps matching native TodayScreen.kt Now tab */}
-              <div className="grid grid-cols-2 gap-2">
+              <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
                   onClick={() => setActiveTab('agenda')}
-                  className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface-sunken)] text-xs font-semibold text-[var(--text)] hover:border-[var(--ember)]"
+                  className="flex min-h-[42px] min-w-[170px] flex-1 items-center justify-center gap-1.5 rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface-sunken)] px-3 py-2 text-center text-xs font-semibold text-[var(--text)] hover:border-[var(--ember)]"
                 >
-                  <Calendar className="h-3.5 w-3.5 text-[var(--ember-text)]" />
-                  {openAgendaCount > 0 ? `Open Agenda (${openAgendaCount})` : 'Open Agenda'}
+                  <Calendar className="h-3.5 w-3.5 shrink-0 text-[var(--ember-text)]" />
+                  <span>{openAgendaCount > 0 ? `Open Agenda (${openAgendaCount})` : 'Open Agenda'}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => onNavigate('ai_hub')}
-                  className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface-sunken)] text-xs font-semibold text-[var(--text)] hover:border-[var(--ember)]"
+                  className="flex min-h-[42px] min-w-[170px] flex-1 items-center justify-center gap-1.5 rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface-sunken)] px-3 py-2 text-center text-xs font-semibold text-[var(--text)] hover:border-[var(--ember)]"
                 >
-                  <Bot className="h-3.5 w-3.5 text-[var(--ember-text)]" />
-                  AI Harness V3
+                  <Bot className="h-3.5 w-3.5 shrink-0 text-[var(--ember-text)]" />
+                  <span>AI Harness V3</span>
                 </button>
               </div>
             </section>

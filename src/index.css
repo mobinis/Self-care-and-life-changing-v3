@@ -2,64 +2,66 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --bg: #f6f5f2;
-  --surface: #ffffff;
+  /* Exact Native Color.kt — Cairn Warm Organic Editorial (Light Paper) */
+  --bg: #f7f4ec;
+  --surface: #fcfbf7;
   --surface-raised: #ffffff;
-  --surface-sunken: #efede8;
-  --line: #e2e0da;
-  --line-strong: #c9c6be;
-  --text: #111111;
-  --text-2: #5c5a55;
-  --text-3: #62605a;
-  --primary: #151515;
-  --on-primary: #ffffff;
-  --ember: #e4572e;
-  --on-ember: #ffffff;
-  --ember-text: #b33f1c;
-  --ember-soft: #fbe9e3;
-  --ok: #2f7a4d;
-  --ok-soft: #eaf3ed;
-  --warn: #b56e18;
-  --warn-soft: #f9f0e2;
-  --danger: #b83232;
-  --danger-soft: #faeaea;
+  --surface-sunken: #eee9dd;
+  --line: #e0d9cb;
+  --line-strong: #c9c0ae;
+  --text: #302f29;
+  --text-2: #5f5c52;
+  --text-3: #6c695e;
+  --primary: #302f29;
+  --on-primary: #fcfbf7;
+  --ember: #a5583e;
+  --on-ember: #fcfbf7;
+  --ember-text: #944a32;
+  --ember-soft: #f4e6df;
+  --ok: #4a5b41;
+  --ok-soft: #dce6d6;
+  --warn: #735611;
+  --warn-soft: #f6ebc6;
+  --danger: #a6423e;
+  --danger-soft: #f6e6e4;
 
-  --sky-dawn: #fef3c7;
-  --sky-peak: #ffedd5;
-  --sky-flow: #e0f2fe;
-  --sky-dip: #ede9fe;
-  --sky-dusk: #fde68a;
-  --sky-night: #e2e8f0;
+  /* Exact Native Color.kt — Circadian Sky Horizon Bands (Light) */
+  --sky-dawn: #fce9d8;
+  --sky-peak: #f9d5be;
+  --sky-flow: #e8eff6;
+  --sky-dip: #f3efe6;
+  --sky-dusk: #ede4df;
+  --sky-night: #e3e6ec;
 
-  /* Cozy Block Studio Category Palette (Light) */
-  --cat-work: #d4622a;
-  --cat-work-soft: #fdf1e9;
-  --cat-work-border: #efc9b2;
-  --cat-work-ink: #6e2e0f;
-  --cat-body: #2f7a53;
-  --cat-body-soft: #ebf5ef;
-  --cat-body-border: #bddcc9;
-  --cat-body-ink: #1a4730;
-  --cat-learn: #5f4f9c;
-  --cat-learn-soft: #f1effa;
-  --cat-learn-border: #cfc8e9;
-  --cat-learn-ink: #342961;
-  --cat-mind: #39658a;
-  --cat-mind-soft: #edf4fa;
-  --cat-mind-border: #c1d6e8;
-  --cat-mind-ink: #1d3c56;
-  --cat-people: #b14a60;
-  --cat-people-soft: #fbf0f3;
-  --cat-people-border: #eac4ce;
-  --cat-people-ink: #642131;
-  --cat-rest: #68645b;
-  --cat-rest-soft: #f3f1ec;
-  --cat-rest-border: #dad5cb;
-  --cat-rest-ink: #3b3832;
-  --cat-joy: #b8841e;
-  --cat-joy-soft: #fef6dc;
-  --cat-joy-border: #efd996;
-  --cat-joy-ink: #5c4008;
+  /* Exact Native Color.kt — Muted Earthy Botanical Category Palette (Light) */
+  --cat-work: #a5583e;
+  --cat-work-soft: #f4e6df;
+  --cat-work-border: #e2c3b5;
+  --cat-work-ink: #5c2e1e;
+  --cat-body: #5e7353;
+  --cat-body-soft: #dce6d6;
+  --cat-body-border: #bac9b1;
+  --cat-body-ink: #2e3c27;
+  --cat-learn: #6b5b85;
+  --cat-learn-soft: #ece8f2;
+  --cat-learn-border: #d0c6de;
+  --cat-learn-ink: #3a2f4d;
+  --cat-mind: #546c7c;
+  --cat-mind-soft: #e3eaef;
+  --cat-mind-border: #c0cfd9;
+  --cat-mind-ink: #293b47;
+  --cat-people: #9c5e6b;
+  --cat-people-soft: #f5e9ec;
+  --cat-people-border: #dfc3c9;
+  --cat-people-ink: #562e37;
+  --cat-rest: #6e685c;
+  --cat-rest-soft: #eee9dd;
+  --cat-rest-border: #d5ccb9;
+  --cat-rest-ink: #3a362f;
+  --cat-joy: #735611;
+  --cat-joy-soft: #f6ebc6;
+  --cat-joy-border: #e9cf83;
+  --cat-joy-ink: #4f3b0b;
 
   --font-display: 'Fraunces', Georgia, serif;
   --font-body: 'Plus Jakarta Sans', system-ui, sans-serif;
@@ -73,99 +75,108 @@
   --gap-list: 12px;
 
   --shadow-soft: none;
-  --shadow-lift: 0 2px 10px rgba(17, 17, 17, 0.05);
+  --shadow-lift: 0 2px 10px rgba(48, 47, 41, 0.06);
 }
 
 .dark {
-  --bg: #0c0c0c;
-  --surface: #161616;
-  --surface-raised: #1f1f1f;
-  --surface-sunken: #111111;
-  --line: #262626;
-  --line-strong: #363530;
-  --text: #f1f0ec;
-  --text-2: #a09d97;
-  --text-3: #918e88;
-  --primary: #f1f0ec;
-  --on-primary: #111111;
-  --ember: #ff7a45;
-  --on-ember: #111111;
-  --ember-text: #ff9468;
-  --ember-soft: #2a1912;
-  --ok: #58b87d;
-  --ok-soft: #16271d;
-  --warn: #e5a93c;
-  --warn-soft: #2b2212;
-  --danger: #e66767;
-  --danger-soft: #2c1616;
+  /* Exact Native Color.kt — Cairn Warm Evening Charcoal (never pure black) */
+  --bg: #1d1b18;
+  --surface: #25221e;
+  --surface-raised: #2e2a25;
+  --surface-sunken: #191714;
+  --line: #38332d;
+  --line-strong: #4b453c;
+  --text: #efebe1;
+  --text-2: #b6b0a3;
+  --text-3: #968f82;
+  --primary: #efebe1;
+  --on-primary: #1d1b18;
+  --ember: #d9947a;
+  --on-ember: #1d1b18;
+  --ember-text: #e2a38b;
+  --ember-soft: #34241e;
+  --ok: #9fb492;
+  --ok-soft: #283024;
+  --warn: #e9cf83;
+  --warn-soft: #342d1c;
+  --danger: #e08c86;
+  --danger-soft: #362221;
 
-  --sky-dawn: #2a2115;
-  --sky-peak: #2f1b12;
-  --sky-flow: #13222e;
-  --sky-dip: #1e1b29;
-  --sky-dusk: #2b2016;
-  --sky-night: #12141a;
+  /* Exact Native Color.kt — Circadian Sky Horizon Bands (Dark) */
+  --sky-dawn: #2a2018;
+  --sky-peak: #332016;
+  --sky-flow: #17222d;
+  --sky-dip: #222019;
+  --sky-dusk: #261d20;
+  --sky-night: #151820;
 
-  /* Cozy Block Studio Category Palette (Dark) */
-  --cat-work: #f08a56;
-  --cat-work-soft: #2c1b13;
-  --cat-work-border: #5c3624;
-  --cat-work-ink: #ffd7c2;
-  --cat-body: #62bd8c;
-  --cat-body-soft: #162920;
-  --cat-body-border: #2c5540;
-  --cat-body-ink: #c6efd7;
-  --cat-learn: #a594e6;
-  --cat-learn-soft: #1f1b2e;
-  --cat-learn-border: #433a63;
-  --cat-learn-ink: #ded7f7;
-  --cat-mind: #76a8d1;
-  --cat-mind-soft: #15222d;
-  --cat-mind-border: #2d4b63;
-  --cat-mind-ink: #d0e6f7;
-  --cat-people: #e07d94;
-  --cat-people-soft: #2c181e;
-  --cat-people-border: #5e313e;
-  --cat-people-ink: #fad2db;
-  --cat-rest: #a9a499;
-  --cat-rest-soft: #201f1c;
-  --cat-rest-border: #403d37;
-  --cat-rest-ink: #e5e1d8;
-  --cat-joy: #e8b84a;
-  --cat-joy-soft: #2a2210;
-  --cat-joy-border: #5a461e;
-  --cat-joy-ink: #fbe6aa;
+  /* Exact Native Color.kt — Muted Earthy Botanical Category Palette (Dark) */
+  --cat-work: #d9947a;
+  --cat-work-soft: #34241e;
+  --cat-work-border: #5b3f34;
+  --cat-work-ink: #f5d8cc;
+  --cat-body: #99aa8e;
+  --cat-body-soft: #283024;
+  --cat-body-border: #42503b;
+  --cat-body-ink: #d5e2cc;
+  --cat-learn: #b3a3ce;
+  --cat-learn-soft: #282330;
+  --cat-learn-border: #463d55;
+  --cat-learn-ink: #e3dbf0;
+  --cat-mind: #8eaac0;
+  --cat-mind-soft: #212930;
+  --cat-mind-border: #394752;
+  --cat-mind-ink: #d2e1ec;
+  --cat-people: #d496a3;
+  --cat-people-soft: #332327;
+  --cat-people-border: #583d43;
+  --cat-people-ink: #f2d6dc;
+  --cat-rest: #b0a99b;
+  --cat-rest-soft: #2a2722;
+  --cat-rest-border: #47423a;
+  --cat-rest-ink: #e7e2d6;
+  --cat-joy: #e9cf83;
+  --cat-joy-soft: #342d1c;
+  --cat-joy-border: #5e5130;
+  --cat-joy-ink: #f6e7b9;
 
   --shadow-soft: none;
-  --shadow-lift: 0 4px 16px rgba(0, 0, 0, 0.35);
+  --shadow-lift: 0 4px 16px rgba(0, 0, 0, 0.28);
 }
 
-/* Editorial Paper Preset */
+/* Editorial Paper Preset — Exact Native Color.kt */
 :root[data-theme="editorial_paper"] {
-  --bg: #f9f8f5;
-  --surface: #ffffff;
-  --surface-sunken: #f1efe9;
-  --line: #e6e3dc;
-  --line-strong: #cec9bf;
-  --text: #141413;
-  --text-2: #5e5c57;
-  --ember: #c84621;
-  --ember-text: #a53717;
-  --ember-soft: #f9e8e2;
+  --bg: #f9f6ef;
+  --surface: #fcfbf8;
+  --surface-raised: #ffffff;
+  --surface-sunken: #f0ebe0;
+  --line: #e2dbcd;
+  --line-strong: #cbc2b0;
+  --text: #2c2b25;
+  --text-2: #5d5950;
+  --text-3: #6c685c;
+  --primary: #2c2b25;
+  --on-primary: #fcfbf8;
+  --ember: #a5583e;
+  --ember-text: #944a32;
+  --ember-soft: #f4e6df;
   --font-display: 'Fraunces', Georgia, serif;
 }
 .dark[data-theme="editorial_paper"] {
-  --bg: #0e0e0d;
-  --surface: #171715;
-  --surface-raised: #21201e;
-  --surface-sunken: #121210;
-  --line: #292825;
-  --line-strong: #3b3a35;
-  --text: #f2f1ed;
-  --text-2: #a29f99;
-  --ember: #ff7a45;
-  --ember-text: #ff9468;
-  --ember-soft: #291913;
+  --bg: #1f1d1a;
+  --surface: #272420;
+  --surface-raised: #302c27;
+  --surface-sunken: #1b1916;
+  --line: #3a352f;
+  --line-strong: #4d473f;
+  --text: #f1ece2;
+  --text-2: #b8b2a5;
+  --text-3: #968f82;
+  --primary: #f1ece2;
+  --on-primary: #1f1d1a;
+  --ember: #d9947a;
+  --ember-text: #e2a38b;
+  --ember-soft: #33241e;
   --font-display: 'Fraunces', Georgia, serif;
 }
 
@@ -242,24 +253,35 @@
   --font-display: 'Fraunces', Georgia, serif;
 }
 
-/* Compact Grid Preset */
+/* Compact Grid Preset — Exact Native Color.kt */
 :root[data-theme="compact_grid"] {
-  --bg: #f3f2ee;
-  --surface: #ffffff;
-  --surface-sunken: #eae8e2;
-  --line: #d8d6cf;
-  --line-strong: #bebbb2;
+  --bg: #f2efe7;
+  --surface: #faf8f3;
+  --surface-raised: #ffffff;
+  --surface-sunken: #e7e2d6;
+  --line: #d5cebf;
+  --line-strong: #beb6a5;
+  --text: #2b2a24;
+  --text-2: #59564c;
+  --text-3: #6c685c;
+  --primary: #2b2a24;
+  --on-primary: #faf8f3;
   --radius-card: 10px;
   --radius-ctrl: 7px;
   --font-display: 'Plus Jakarta Sans', system-ui, sans-serif;
 }
 .dark[data-theme="compact_grid"] {
-  --bg: #0a0a0a;
-  --surface: #151515;
-  --surface-raised: #1e1e1e;
-  --surface-sunken: #101010;
-  --line: #2c2c2a;
-  --line-strong: #3d3c38;
+  --bg: #191815;
+  --surface: #22201c;
+  --surface-raised: #2b2823;
+  --surface-sunken: #161512;
+  --line: #35312c;
+  --line-strong: #48433c;
+  --text: #eee9df;
+  --text-2: #b2aca0;
+  --text-3: #8e887b;
+  --primary: #eee9df;
+  --on-primary: #191815;
   --radius-card: 10px;
   --radius-ctrl: 7px;
 }

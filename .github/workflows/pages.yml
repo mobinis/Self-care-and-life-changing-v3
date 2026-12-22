@@ -29,6 +29,20 @@ jobs:
       - name: Configure Pages
         uses: actions/configure-pages@v5
 
+      - name: Stamp static site build identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          DEPLOY_UTC="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          cat > docs/site/build-identity.json <<EOF
+          {
+            "site_kind": "Static Documentation Site (NOT Native Android App)",
+            "commit_sha": "${GITHUB_SHA}",
+            "run_id": "${GITHUB_RUN_ID}",
+            "deployed_at_utc": "${DEPLOY_UTC}"
+          }
+          EOF
+
       - name: Upload static site artifact
         uses: actions/upload-pages-artifact@v3
         with:

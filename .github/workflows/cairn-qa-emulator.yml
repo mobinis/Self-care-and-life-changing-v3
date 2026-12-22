@@ -22,6 +22,11 @@ on:
         required: false
         default: "2500"
         type: string
+      debug_marker:
+        description: "Optional harmless visible debug-only build marker for provenance verification"
+        required: false
+        default: ""
+        type: string
   push:
     branches:
       - main
@@ -105,8 +110,13 @@ jobs:
 
       - name: Assemble debug app APK (independent of androidTest)
         shell: bash
+        env:
+          CAIRN_GIT_COMMIT_SHA: ${{ github.sha }}
+          CAIRN_BUILD_RUN_ID: ${{ github.run_id }}
+          CAIRN_DEBUG_MARKER: ${{ inputs.debug_marker || format('ci-{0}-{1}', github.run_id, github.sha) }}
         run: |
           set -uo pipefail
+          export CAIRN_BUILD_TIME_UTC="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           mkdir -p native/app/build/reports/cairn-app-build
           cd native
           chmod +x ./gradlew
@@ -118,13 +128,42 @@ jobs:
             echo $? > app/build/reports/cairn-app-build/gradle-app-build.rc
           ) | tee app/build/reports/cairn-app-build/gradle-app-build.log
           RC=$(cat app/build/reports/cairn-app-build/gradle-app-build.rc 2>/dev/null || echo "1")
+          if [ "$RC" -eq 0 ]; then
+            echo "CAIRN_BUILD_TIME_UTC=$CAIRN_BUILD_TIME_UTC" >> "$GITHUB_ENV"
+            echo "CAIRN_RESOLVED_MARKER=$CAIRN_DEBUG_MARKER" >> "$GITHUB_ENV"
+          fi
           exit "$RC"
 
-      - name: Upload app debug APK
+      - name: Stamp app debug APK identity manifest & SHA-256
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="native/app/build/outputs/apk/debug/app-debug.apk"
+          python3 scripts/quality/verify_apk_build_identity.py manifest \
+            --apk "$APK" \
+            --manifest-out "${APK}.identity.json" \
+            --sha-out "${APK}.sha256" \
+            --commit-sha "${GITHUB_SHA}" \
+            --run-id "${GITHUB_RUN_ID}" \
+            --build-time-utc "${CAIRN_BUILD_TIME_UTC:-unknown}" \
+            --debug-marker "${CAIRN_RESOLVED_MARKER:-}" \
+            --artifact-kind "app-debug"
+          {
+            echo "### Built App Debug APK Identity"
+            echo "- Commit: \`${GITHUB_SHA}\`"
+            echo "- Run ID: \`${GITHUB_RUN_ID}\`"
+            echo "- SHA-256: \`$(awk '{print $1}' "${APK}.sha256")\`"
+            echo "- Marker: \`${CAIRN_RESOLVED_MARKER:-}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload app debug APK & identity manifest
         uses: actions/upload-artifact@v6
         with:
           name: cairn-app-debug-apk-${{ github.run_id }}
-          path: native/app/build/outputs/apk/debug/app-debug.apk
+          path: |
+            native/app/build/outputs/apk/debug/app-debug.apk
+            native/app/build/outputs/apk/debug/app-debug.apk.sha256
+            native/app/build/outputs/apk/debug/app-debug.apk.identity.json
           if-no-files-found: error
           retention-days: 3
 
@@ -225,8 +264,13 @@ jobs:
 
       - name: Assemble debug androidTest APK (independent of app exploration)
         shell: bash
+        env:
+          CAIRN_GIT_COMMIT_SHA: ${{ github.sha }}
+          CAIRN_BUILD_RUN_ID: ${{ github.run_id }}
+          CAIRN_DEBUG_MARKER: ${{ inputs.debug_marker || format('ci-{0}-{1}', github.run_id, github.sha) }}
         run: |
           set -uo pipefail
+          export CAIRN_BUILD_TIME_UTC="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           mkdir -p native/app/build/reports/cairn-test-build
           cd native
           chmod +x ./gradlew
@@ -238,13 +282,35 @@ jobs:
             echo $? > app/build/reports/cairn-test-build/gradle-test-build.rc
           ) | tee app/build/reports/cairn-test-build/gradle-test-build.log
           RC=$(cat app/build/reports/cairn-test-build/gradle-test-build.rc 2>/dev/null || echo "1")
+          if [ "$RC" -eq 0 ]; then
+            echo "CAIRN_BUILD_TIME_UTC=$CAIRN_BUILD_TIME_UTC" >> "$GITHUB_ENV"
+            echo "CAIRN_RESOLVED_MARKER=$CAIRN_DEBUG_MARKER" >> "$GITHUB_ENV"
+          fi
           exit "$RC"
 
-      - name: Upload androidTest APK
+      - name: Stamp androidTest APK identity manifest & SHA-256
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="native/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
+          python3 scripts/quality/verify_apk_build_identity.py manifest \
+            --apk "$APK" \
+            --manifest-out "${APK}.identity.json" \
+            --sha-out "${APK}.sha256" \
+            --commit-sha "${GITHUB_SHA}" \
+            --run-id "${GITHUB_RUN_ID}" \
+            --build-time-utc "${CAIRN_BUILD_TIME_UTC:-unknown}" \
+            --debug-marker "${CAIRN_RESOLVED_MARKER:-}" \
+            --artifact-kind "androidTest-debug"
+
+      - name: Upload androidTest APK & identity manifest
         uses: actions/upload-artifact@v6
         with:
           name: cairn-androidtest-apk-${{ github.run_id }}
-          path: native/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          path: |
+            native/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            native/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk.sha256
+            native/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk.identity.json
           if-no-files-found: error
           retention-days: 3
 
@@ -457,6 +523,9 @@ jobs:
     timeout-minutes: 30
     env:
       EMU_API: ${{ inputs.api_level || '35' }}
+      EXPECTED_COMMIT_SHA: ${{ github.sha }}
+      EXPECTED_RUN_ID: ${{ github.run_id }}
+      EXPECTED_DEBUG_MARKER: ${{ inputs.debug_marker || format('ci-{0}-{1}', github.run_id, github.sha) }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -560,6 +629,9 @@ jobs:
     timeout-minutes: 35
     env:
       EMU_API: ${{ inputs.api_level || '35' }}
+      EXPECTED_COMMIT_SHA: ${{ github.sha }}
+      EXPECTED_RUN_ID: ${{ github.run_id }}
+      EXPECTED_DEBUG_MARKER: ${{ inputs.debug_marker || format('ci-{0}-{1}', github.run_id, github.sha) }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -676,6 +748,10 @@ jobs:
       fail-fast: false
       matrix:
         api_level: ["34", "26"]
+    env:
+      EXPECTED_COMMIT_SHA: ${{ github.sha }}
+      EXPECTED_RUN_ID: ${{ github.run_id }}
+      EXPECTED_DEBUG_MARKER: ${{ inputs.debug_marker || format('ci-{0}-{1}', github.run_id, github.sha) }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v7

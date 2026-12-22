@@ -33,6 +33,32 @@ if [ -z "$TEST_APK" ] || [ ! -s "$TEST_APK" ]; then
   exit 1
 fi
 
+APP_MANIFEST="${APP_APK}.identity.json"
+TEST_MANIFEST="${TEST_APK}.identity.json"
+if [ -n "${EXPECTED_COMMIT_SHA:-}" ] && [ -n "${EXPECTED_RUN_ID:-}" ]; then
+  if ! python3 "$SCRIPT_DIR/verify_apk_build_identity.py" verify-download \
+    --apk "$APP_APK" \
+    --manifest "$APP_MANIFEST" \
+    --expected-sha "$EXPECTED_COMMIT_SHA" \
+    --expected-run-id "$EXPECTED_RUN_ID" \
+    --expected-marker "${EXPECTED_DEBUG_MARKER:-}" \
+    --report-dir "$DIAG_DIR" \
+    --job-label "Instrumentation App APK Download"; then
+    echo "1" > "$DIAG_DIR/instrumentation.rc"
+    exit 1
+  fi
+  if ! python3 "$SCRIPT_DIR/verify_apk_build_identity.py" verify-download \
+    --apk "$TEST_APK" \
+    --manifest "$TEST_MANIFEST" \
+    --expected-sha "$EXPECTED_COMMIT_SHA" \
+    --expected-run-id "$EXPECTED_RUN_ID" \
+    --expected-marker "${EXPECTED_DEBUG_MARKER:-}" \
+    --job-label "Instrumentation Test APK Download"; then
+    echo "1" > "$DIAG_DIR/instrumentation.rc"
+    exit 1
+  fi
+fi
+
 if ! bash "$SCRIPT_DIR/wait-for-android-emulator.sh" 180; then
   echo "ERROR: Android emulator failed to reach booted package-manager ready state." >&2
   echo "1" > "$DIAG_DIR/instrumentation.rc"
@@ -56,5 +82,25 @@ echo "$INSTR_RC" > "$DIAG_DIR/instrumentation.rc"
 bash "$SCRIPT_DIR/collect-android-diagnostics.sh" "$DIAG_DIR" "$INSTR_RC"
 DIAG_RC=$?
 echo "$DIAG_RC" > "$DIAG_DIR/diagnostics.rc"
+
+if [ -n "${EXPECTED_COMMIT_SHA:-}" ] && [ -n "${EXPECTED_RUN_ID:-}" ]; then
+  adb shell am force-stop io.github.mobinis.cairn >/dev/null 2>&1 || true
+  adb logcat -c >/dev/null 2>&1 || true
+  adb shell am start -W -n io.github.mobinis.cairn/com.selfcarehero.nativeapp.MainActivity >/dev/null 2>&1 || true
+  adb logcat -d -v threadtime -s CairnBuildIdentity:I > "$DIAG_DIR/build-identity-logcat.txt" 2>/dev/null || true
+  adb shell dumpsys package io.github.mobinis.cairn > "$DIAG_DIR/build-identity-dumpsys.txt" 2>/dev/null || true
+  if ! python3 "$SCRIPT_DIR/verify_apk_build_identity.py" verify-installed \
+    --expected-sha "$EXPECTED_COMMIT_SHA" \
+    --expected-run-id "$EXPECTED_RUN_ID" \
+    --expected-marker "${EXPECTED_DEBUG_MARKER:-}" \
+    --manifest "$APP_MANIFEST" \
+    --logcat-file "$DIAG_DIR/build-identity-logcat.txt" \
+    --dumpsys-file "$DIAG_DIR/build-identity-dumpsys.txt" \
+    --report-dir "$DIAG_DIR" \
+    --job-label "Instrumentation Installed App"; then
+    INSTR_RC=1
+    echo "$INSTR_RC" > "$DIAG_DIR/instrumentation.rc"
+  fi
+fi
 
 exit "$INSTR_RC"

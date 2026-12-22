@@ -35,11 +35,23 @@ fun computeNativeSourceHash(projectRoot: File): String {
     return digest.digest().joinToString("") { "%02x".format(it) }.take(12)
 }
 
-// Keep BUILD_TIME_UTC deterministic by default so Gradle's build cache hits across CI runs.
-// Release / manual APK builds can pass CAIRN_BUILD_TIME_UTC to embed a wall-clock build stamp.
-val nativeBuildTimeUtc: String = System.getenv("CAIRN_BUILD_TIME_UTC")
-    ?.takeIf { it.isNotBlank() }
-    ?: "deterministic"
+// Keep BUILD_TIME_UTC deterministic by default so local Gradle cache hits across builds.
+// CI and release / manual APK builds pass CAIRN_BUILD_TIME_UTC, CAIRN_GIT_COMMIT_SHA,
+// CAIRN_BUILD_RUN_ID, and (debug builds only) CAIRN_DEBUG_MARKER.
+fun sanitizeBuildIdentityToken(raw: String?, fallback: String): String {
+    val cleaned = raw?.trim().orEmpty().replace(Regex("[^A-Za-z0-9._:/+-]"), "").take(64)
+    return cleaned.ifEmpty { fallback }
+}
+val nativeBuildTimeUtc: String = sanitizeBuildIdentityToken(System.getenv("CAIRN_BUILD_TIME_UTC"), "deterministic")
+val nativeGitCommitSha: String = sanitizeBuildIdentityToken(
+    System.getenv("CAIRN_GIT_COMMIT_SHA")?.takeIf { it.isNotBlank() } ?: System.getenv("GITHUB_SHA"),
+    "local"
+)
+val nativeBuildRunId: String = sanitizeBuildIdentityToken(
+    System.getenv("CAIRN_BUILD_RUN_ID")?.takeIf { it.isNotBlank() } ?: System.getenv("GITHUB_RUN_ID"),
+    "local"
+)
+val nativeDebugMarker: String = sanitizeBuildIdentityToken(System.getenv("CAIRN_DEBUG_MARKER"), "")
 val nativeSourceHash: String = computeNativeSourceHash(rootDir)
 
 val releaseStorePath = System.getenv("RELEASE_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }
@@ -59,7 +71,7 @@ val missingReleaseSigningFields = buildList {
         add("existing non-empty keystore file at RELEASE_KEYSTORE_PATH")
     }
     if (releaseStorePassword.isNullOrBlank()) {
-        add("RELEASE_KEYSTORE_PASSWORD (or property RELEASE_STORE_PASSWORD)")
+        add("RELEASE_KEYSTORE_PASSWORD (or property RELEASE_KEYSTORE_PASSWORD)")
     }
     if (releaseKeyPassword.isNullOrBlank()) {
         add("RELEASE_KEY_PASSWORD (or property RELEASE_KEY_PASSWORD)")
@@ -86,6 +98,9 @@ android {
         buildConfigField("String", "BUILD_TYPE_LABEL", "\"Native build\"")
         buildConfigField("String", "BUILD_TIME_UTC", "\"$nativeBuildTimeUtc\"")
         buildConfigField("String", "SOURCE_HASH", "\"$nativeSourceHash\"")
+        buildConfigField("String", "GIT_COMMIT_SHA", "\"$nativeGitCommitSha\"")
+        buildConfigField("String", "BUILD_RUN_ID", "\"$nativeBuildRunId\"")
+        buildConfigField("String", "DEBUG_BUILD_MARKER", "\"\"")
     }
 
     signingConfigs {
@@ -114,6 +129,7 @@ android {
 
     buildTypes {
         debug {
+            buildConfigField("String", "DEBUG_BUILD_MARKER", "\"$nativeDebugMarker\"")
             if (file("${rootDir}/debug-only.keystore").exists()) {
                 signingConfig = signingConfigs.getByName("debugOnly")
             }
