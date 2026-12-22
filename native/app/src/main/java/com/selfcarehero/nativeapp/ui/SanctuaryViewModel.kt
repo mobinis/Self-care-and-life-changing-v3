@@ -179,6 +179,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -234,7 +235,8 @@ class SanctuaryViewModel(
     val vaultLoadState: StateFlow<VaultLoadState> = repository.vaultLoadStateFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, VaultLoadState.Loading)
 
-    val appState: StateFlow<AppState> = repository.appStateFlow
+    val appState: StateFlow<AppState> = vaultLoadState
+        .map(repository::mapVaultLoadStateToAppState)
         .stateIn(viewModelScope, SharingStarted.Eagerly, SeedDataFactory.createInitialState())
 
     val prefs: StateFlow<UserPreferencesSnapshot> = repository.settingsStore.preferencesFlow
@@ -918,8 +920,10 @@ class SanctuaryViewModel(
         val stored = appState.value.pinHash
         val ok = com.selfcarehero.nativeapp.domain.PinSecurity.verifyPin(inputPin, stored)
         if (ok) {
-            withContext(Dispatchers.IO) {
-                repository.settingsStore.resetPinAttempts()
+            if (snap.pinFailedAttempts > 0 || snap.pinLockedUntilEpochMs > 0L) {
+                withContext(Dispatchers.IO) {
+                    repository.settingsStore.resetPinAttempts()
+                }
             }
             if (com.selfcarehero.nativeapp.domain.PinSecurity.isLegacyHash(stored)) {
                 val upgradedHash = com.selfcarehero.nativeapp.domain.PinSecurity.hashPin(inputPin)

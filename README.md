@@ -9,7 +9,9 @@ An offline-first mindful habit, deep focus, time-blocking, reflection, and perso
   - `native/app/schemas/` — Room database migration schemas (version `5`)
   - `native/app/src/main/` — Kotlin domain engines, Room/DataStore storage, Direct-Boot alarms, widgets, and Compose UI
   - `native/app/src/test/` — Unit, Room migration, alarm policy, and UI contract tests
-- `.github/workflows/native.yml` — Unified GitHub Actions CI & APK release workflow
+- `.github/workflows/native.yml` — Manual (`workflow_dispatch`-only) Native Android APK build & GitHub Release workflow
+- `.github/workflows/cairn-qa-emulator.yml` — Automated Android JVM, Lint, Static QA, Web Companion & Emulator QA Lab (`push`, `pull_request`, daily schedule, manual)
+- `.github/workflows/repo-checks.yml` — Automated agent skills, Kotlin syntax, static QA & Web Companion checks (`push`, `pull_request`)
 
 ## Local Build & Verification
 
@@ -29,8 +31,9 @@ chmod +x gradlew
 ## Pushing App Updates & GitHub Actions APKs
 
 1. Update `versionCode` and `versionName` in `native/app/build.gradle.kts` (no external `package.json` sync required).
-2. Push to `main`/`master` (or trigger **Native Android APK** manually from the GitHub Actions tab, or push a `v*` tag).
-3. CI automatically runs tests + lint, builds `Cairn-v<version>-debug.apk` (and `Cairn-v<version>-release.apk` when signing secrets are set), verifies APK metadata and Room v5 schema bundling, and publishes direct `.apk` downloads + `.sha256` checksums to the GitHub Release (`latest-apk`, plus version tag releases on `v*` tags).
+2. Pushing or opening a PR to `main`/`master` runs **Repository Checks** and **Cairn Android Emulator QA Lab** automatically.
+3. Trigger **Native Android APK** manually via **Actions -> Native Android APK -> Run workflow** (`workflow_dispatch`; `push`/`pull_request`/`schedule` triggers are disabled on `native.yml`) when packaging APKs or publishing a GitHub Release (`publish_release: true`).
+4. When triggered, **Native Android APK** runs tests + lint, builds `Cairn-v<version>-debug.apk` (and `Cairn-v<version>-release.apk` when signing secrets are set), verifies APK metadata and Room v5 schema bundling, and optionally publishes `.apk` downloads + `.sha256` checksums to the GitHub Release (`latest-apk`).
 
 ### Optional Release Signing Secrets (GitHub Repository Settings)
 

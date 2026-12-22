@@ -43,7 +43,7 @@ Never confuse **Phase 2.5 Target Architecture (`PROPOSED` / `APPROVED` Direction
 
 ## 3. Verified Repository State & Build Snapshot
 
-- **Workspace Counts (`VERIFIED` 2026-12-21):** `182` native main `.kt`, `100` unit test `.kt` (`1,045 @Test`), `13` `androidTest` `.kt` (`85 @Test`), `51` Web `.ts`/`.tsx` (`13` TS test files, `64` cases), `42` `docs/product` `.md` (`28` Phase 1/2 + `14` Phase 2.5), `docs/quality/run26-repair-ledger.json` added, `6` `docs/governance` `.md`.
+- **Workspace Counts (`VERIFIED` 2026-12-21):** `182` native main `.kt`, `100` unit test `.kt` (`1,047 @Test`), `13` `androidTest` `.kt` (`85 @Test`), `51` Web `.ts`/`.tsx` (`13` TS test files, `64` cases), `42` `docs/product` `.md` (`28` Phase 1/2 + `14` Phase 2.5), `docs/quality/run28-engineering-decision-ledger.json` + earlier repair ledgers, `6` `docs/governance` `.md`.
 - **VCS State:** **`GIT_ABSENT`** (`.git` missing from sandbox; exact commit SHA / push status cannot be checked locally).
 - **Last Known Real Android CI Builds & Recovery Standing:**
   - `Cairn Android Emulator QA Lab` Run `#10` (`c087a38`): **`FAILED`** at `:app:compileDebugKotlin` (`N-BUG-11`, `N-BUG-12`).
@@ -55,7 +55,7 @@ Never confuse **Phase 2.5 Target Architecture (`PROPOSED` / `APPROVED` Direction
   - CI Run `#24` (`50829846657`, commit `d4d2a58a`, plus `Repository Checks` `50829846509` `PASS`): Debug APK, Instrumentation APK, Static QA/Web/JVM (`1,039/1,039`), Emulator exploration & chaos, and Repository Checks **`PASS`**; API 35/34/26 instrumentation each **`83/85 PASS`**.
   - CI Run `#25` (`50835856228`, commit `1ff95dd9`, plus `Repository Checks` `50835856162` `PASS`): Debug APK, Instrumentation APK, Static QA/Web/JVM, Emulator exploration & chaos **`PASS`** (`QA-RUN24-BYOK` **`VERIFIED`**); API 35/34/26 instrumentation each **`84/85 PASS`** (sole failure `#74`: `moreOptionsShowsLockAppNowWhenPinEnabledAndLocksScreen`); Final Honest Quality Gate **`FAILED`**.
   - CI Run `#26` (`50846562274`, commit `e490c6c2`, plus `Repository Checks` `50846562304` `PASS`): Static QA/Web/JVM (`1,042/1,042`, `64` lint warnings / `0` fatal, `425/425` catalogue, `36.05%` JaCoCo), Debug APK, Instrumentation APK, API 35 (`85/85`), and API 26 (`85/85`) **`PASS`**; API 34 (`84/85`, `moreOptionsShowsLockAppNowWhenPinEnabledAndLocksScreen` post-unlock wait), Exploration API 35 (`2/47`, stuck `"Pixel Launcher isn't responding"` across 45 steps), and `Final Honest Quality Gate` **`FAILED`**.
-  - Local disk now contains Run `#27` repairs (`QA-RUN26-API34-LOCK-SYNC`, `QA-CHAOS-02`, `N-BUG-35`, tracked in [`docs/quality/run26-repair-ledger.json`](../quality/run26-repair-ledger.json)) — verdict **`PARTIALLY VERIFIED` / `CI_PENDING`** locally because JDK 17 / Android SDK 36 / `adb` / KVM are absent.
+  - Local disk now contains Run `#27` + Run `#28` repairs (`QA-RUN26-API34-LOCK-SYNC`, `QA-CHAOS-02`, `N-BUG-35`..`N-BUG-37`, `QA-BUILD-01`, `QA-RUNNER-01`, tracked in [`docs/quality/run26-repair-ledger.json`](../quality/run26-repair-ledger.json) and [`docs/quality/run28-engineering-decision-ledger.json`](../quality/run28-engineering-decision-ledger.json)). Web dependencies (`bun.lock`), build, `64/64` tests, Playwright browser checks, and static checks are `VERIFIED` locally; Android compilation, JVM, and emulator verification remain **`BLOCKED`** / **`CI_PENDING`** locally.
 - **Open Known Defects & Hazards:**
   - `N-BUG-22` & `P-02` fixed locally (`PARTIALLY VERIFIED` — awaiting CI emulator/Gradle confirmation).
   - `11` empty `catch` blocks (`9` bare empty in `alarms/` + `BootReceiver.kt`), `111` `.first()`/`.last()` calls awaiting guard audit.
@@ -64,7 +64,7 @@ Never confuse **Phase 2.5 Target Architecture (`PROPOSED` / `APPROVED` Direction
 
 - **Workspace vs. Checkpoint vs. GitHub Persistence Reality (`VERIFIED` 2026-12-21):**
   - **Active Workspace Disk:** All 14 `docs/product/phase_2_5/*.md` specs and 6 `docs/governance/*.md` files exist locally with reconciled audit metrics; `.git` is absent locally (`GIT_ABSENT`), preventing byte-for-byte `git diff` from inside this container.
-  - **Repository `checkpoints/` Folder:** Contains **only** the older marker `checkpoints/pre-4phase-2026-12-13/baseline.tar.gz.sha256`—it does **not** snapshot Phase 0–2.5 or `docs/governance/`.
+  - **Unused Clutter Cleanup (`2026-12-21`):** Removed confirmed unreferenced root artifacts (`bloomquest-release.zip`, `BloomQuest-Restored-Checkpoint-Android.zip`, `app/`, `checkpoints/`, and redundant `package-lock.json`); active `src/` and `AI_SESSION_LOGS/` preserved.
   - **AI Studio / Container Checkpoints:** Any platform checkpoint snapshots workspace disk locally inside AI Studio only—it is **not** a Git commit, and recoverability is not independently verified by remote Git presence.
   - **Remote GitHub Persistence (`mobinis/Self-care-and-life-changing-v3`):** Remote `main` exists at HEAD `ab3af74a7063bd92bfad97f9900f579621838fe5` (`2026-12-21 09:55:37 UTC`) containing `6/6` governance and `14/14` Phase 2.5 docs (`PR` sync pending via `CAIRN_GITHUB_SYNC_MANIFEST.md` for latest `TD-*`/LOC/gate corrections). Remote presence does **not** guarantee uncommitted local workspace changes match remote HEAD byte-for-byte.
 

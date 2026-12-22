@@ -83,9 +83,15 @@ class DeviceSelfTestRunner(
     context: Context
 ) {
     private val appContext = context.applicationContext
-    private val repository = SanctuaryRepository(appContext)
-    private val scheduler = NativeAlarmScheduler(appContext)
-    private val directBootStore = DeviceProtectedAlarmStore(appContext)
+    private val repository by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        SanctuaryRepository(appContext)
+    }
+    private val scheduler by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        NativeAlarmScheduler(appContext)
+    }
+    private val directBootStore by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        DeviceProtectedAlarmStore(appContext)
+    }
 
     fun captureDeviceInfo(): SelfTestDeviceInfoSnapshot {
         val pkgInfo = runCatching {

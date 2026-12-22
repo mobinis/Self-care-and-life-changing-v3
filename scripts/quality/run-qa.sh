@@ -45,6 +45,7 @@ case "$TIER" in
 esac
 
 FAILURES=0
+SKIPPED=0
 
 record() {
   local label="$1"
@@ -53,6 +54,8 @@ record() {
   printf "%-38s [%-16s] %s\n" "$label" "$status" "$detail"
   if [ "$status" = "FAIL" ]; then
     FAILURES=$((FAILURES + 1))
+  elif [ "$status" = "SKIP_ENVIRONMENT" ]; then
+    SKIPPED=$((SKIPPED + 1))
   fi
 }
 
@@ -129,8 +132,12 @@ fi
 rm -f /tmp/cairn_qa_step.log
 echo ""
 if [ "$FAILURES" -gt 0 ]; then
-  echo "OVERALL: FAIL ($FAILURES failing check(s))"
+  echo "OVERALL: FAIL ($FAILURES failing check(s), $SKIPPED skipped environment check(s))"
   exit 1
 fi
-echo "OVERALL: OK (Tier $TIER runnable checks passed; review any SKIP_ENVIRONMENT lines above)"
+if [ "$SKIPPED" -gt 0 ]; then
+  echo "OVERALL: PARTIAL (Tier $TIER runnable checks passed; $SKIPPED environment check(s) skipped and NOT verified)"
+  exit 0
+fi
+echo "OVERALL: OK (all Tier $TIER checks passed)"
 exit 0

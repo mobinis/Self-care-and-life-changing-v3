@@ -17,7 +17,10 @@ import com.selfcarehero.nativeapp.domain.SanctuaryJson
 import com.selfcarehero.nativeapp.domain.SeedDataFactory
 import com.selfcarehero.nativeapp.domain.SpacedRepetitionEngine
 import com.selfcarehero.nativeapp.domain.XpAndStreakEngine
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -65,7 +68,8 @@ sealed class VaultLoadState {
 class SanctuaryRepository(
     context: Context,
     private val atRestCipher: JournalTextCipher = AndroidKeystoreJournalCipher.default(),
-    customDb: AppDatabase? = null
+    customDb: AppDatabase? = null,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
 ) {
     private val appContext = context.applicationContext
     val db: AppDatabase = customDb ?: AppDatabase.getInstance(appContext)
@@ -79,29 +83,31 @@ class SanctuaryRepository(
      * Explicit typed observation contract distinguishing Loading, Missing (fresh install),
      * Ready (decrypted user vault), and LockedOrCorrupt (decrypt/decode failure).
      */
-    val vaultLoadStateFlow: Flow<VaultLoadState> = dao.observePrimaryVault().map { vault ->
-        if (vault == null) {
-            VaultLoadState.Missing
-        } else {
-            try {
-                val decodedJson = atRestCipher.decrypt(vault.fullStateJson)
-                val decoded = SanctuaryJson.decodeFromString(AppState.serializer(), decodedJson)
-                lastValidAppState = decoded
-                VaultLoadState.Ready(decoded)
-            } catch (err: Exception) {
-                VaultLoadState.LockedOrCorrupt(err)
+    val vaultLoadStateFlow: Flow<VaultLoadState> = dao.observePrimaryVault()
+        .map { vault ->
+            if (vault == null) {
+                VaultLoadState.Missing
+            } else {
+                try {
+                    val decodedJson = atRestCipher.decrypt(vault.fullStateJson)
+                    val decoded = SanctuaryJson.decodeFromString(AppState.serializer(), decodedJson)
+                    lastValidAppState = decoded
+                    VaultLoadState.Ready(decoded)
+                } catch (err: Exception) {
+                    VaultLoadState.LockedOrCorrupt(err)
+                }
             }
         }
+        .flowOn(ioDispatcher)
+
+    internal fun mapVaultLoadStateToAppState(loadState: VaultLoadState): AppState = when (loadState) {
+        is VaultLoadState.Ready -> loadState.state
+        is VaultLoadState.Missing -> SeedDataFactory.createInitialState().also { lastValidAppState = it }
+        is VaultLoadState.LockedOrCorrupt -> lastValidAppState ?: SeedDataFactory.createInitialState()
+        is VaultLoadState.Loading -> lastValidAppState ?: SeedDataFactory.createInitialState()
     }
 
-    val appStateFlow: Flow<AppState> = vaultLoadStateFlow.map { loadState ->
-        when (loadState) {
-            is VaultLoadState.Ready -> loadState.state
-            is VaultLoadState.Missing -> SeedDataFactory.createInitialState().also { lastValidAppState = it }
-            is VaultLoadState.LockedOrCorrupt -> lastValidAppState ?: SeedDataFactory.createInitialState()
-            is VaultLoadState.Loading -> lastValidAppState ?: SeedDataFactory.createInitialState()
-        }
-    }
+    val appStateFlow: Flow<AppState> = vaultLoadStateFlow.map(::mapVaultLoadStateToAppState)
 
     val alarmsFlow: Flow<List<AlarmReminderEntity>> = dao.observeAlarms()
     val frictionLogsFlow: Flow<List<FrictionLogEntity>> = dao.observeFrictionLogs()

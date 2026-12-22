@@ -172,15 +172,31 @@ object DirectBootAlarmCodec {
  * - Unrecoverable corrupt bytes are quarantined without logging secrets or full user content.
  * - Corrupt or unreadable files are never silently overwritten with empty collections.
  */
-class DeviceProtectedAlarmStore(
-    private val storeFile: File,
-    private val eventsFile: File = File(storeFile.parentFile ?: File("."), EVENTS_FILENAME),
+class DeviceProtectedAlarmStore private constructor(
+    storeFileProvider: () -> File,
+    eventsFileProvider: () -> File,
     private val atomicWriteOverride: ((File, ByteArray) -> Boolean)? = null,
     private val warnLogger: (String) -> Unit = { message -> Log.w("DeviceProtectedStore", message) }
 ) {
+    private val storeFile: File by lazy(LazyThreadSafetyMode.SYNCHRONIZED, storeFileProvider)
+    private val eventsFile: File by lazy(LazyThreadSafetyMode.SYNCHRONIZED, eventsFileProvider)
+
+    @JvmOverloads
+    constructor(
+        storeFile: File,
+        eventsFile: File = File(storeFile.parentFile ?: File("."), EVENTS_FILENAME),
+        atomicWriteOverride: ((File, ByteArray) -> Boolean)? = null,
+        warnLogger: (String) -> Unit = { message -> Log.w("DeviceProtectedStore", message) }
+    ) : this(
+        storeFileProvider = { storeFile },
+        eventsFileProvider = { eventsFile },
+        atomicWriteOverride = atomicWriteOverride,
+        warnLogger = warnLogger
+    )
+
     constructor(context: Context) : this(
-        storeFile = resolveDeviceProtectedFile(context),
-        eventsFile = resolveDeviceProtectedEventsFile(context)
+        storeFileProvider = { resolveDeviceProtectedFile(context.applicationContext ?: context) },
+        eventsFileProvider = { resolveDeviceProtectedEventsFile(context.applicationContext ?: context) }
     )
 
     fun savePlan(

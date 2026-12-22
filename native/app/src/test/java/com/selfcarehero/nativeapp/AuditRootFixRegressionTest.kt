@@ -2,9 +2,12 @@ package com.selfcarehero.nativeapp
 
 import android.app.Application
 import android.content.Context
+import android.content.ContextWrapper
 import androidx.lifecycle.SavedStateHandle
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.selfcarehero.nativeapp.alarms.DeviceProtectedAlarmStore
+import com.selfcarehero.nativeapp.alarms.DirectBootLoadResult
 import com.selfcarehero.nativeapp.data.AppDatabase
 import com.selfcarehero.nativeapp.data.SanctuaryRepository
 import com.selfcarehero.nativeapp.data.VaultLoadState
@@ -14,6 +17,7 @@ import com.selfcarehero.nativeapp.domain.CloudAiHubSessionState
 import com.selfcarehero.nativeapp.domain.CompanionStateBackupBridge
 import com.selfcarehero.nativeapp.domain.CompanionStorageContract
 import com.selfcarehero.nativeapp.domain.EntityRelationEngine
+import com.selfcarehero.nativeapp.domain.JournalTextCipher
 import com.selfcarehero.nativeapp.domain.JournalCompanionStoreSnapshot
 import com.selfcarehero.nativeapp.domain.JournalDraftSnapshot
 import com.selfcarehero.nativeapp.domain.JournalHubEngine
@@ -40,6 +44,8 @@ import com.selfcarehero.nativeapp.ui.deleteMeasurableTarget
 import com.selfcarehero.nativeapp.ui.deleteRoadmapGoal
 import com.selfcarehero.nativeapp.ui.saveMeasurableTarget
 import com.selfcarehero.nativeapp.ui.saveRoadmapGoal
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -54,6 +60,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -466,7 +475,7 @@ class AuditRootFixRegressionTest {
         vm.markUnlocked()
         assertTrue(vm.isUnlocked.value)
 
-        vm.repository.settingsStore.recordFailedPinAttempt(nowEpochMs = nowMs)
+        vm.repository.settingsStore.recordPinFailure(nowMs = nowMs)
         AsyncTestAwait.awaitCondition(description = "failed PIN attempt reflected in prefs") {
             vm.prefs.value.pinFailedAttempts > 0
         }
@@ -477,6 +486,68 @@ class AuditRootFixRegressionTest {
         assertTrue(vm.isUnlocked.value)
         AsyncTestAwait.awaitCondition(description = "markUnlocked clears outstanding failed attempts") {
             vm.prefs.value.pinFailedAttempts == 0 && vm.prefs.value.pinLockedUntilEpochMs == 0L
+        }
+    }
+
+    @Test
+    fun deviceProtectedAlarmStoreContextConstructorDefersDiskAccessUntilAccessed() {
+        val deLookupCount = AtomicInteger(0)
+        val countingContext = object : ContextWrapper(app) {
+            override fun getApplicationContext(): Context = this
+
+            override fun createDeviceProtectedStorageContext(): Context {
+                deLookupCount.incrementAndGet()
+                return app.createDeviceProtectedStorageContext()
+            }
+        }
+
+        val store = DeviceProtectedAlarmStore(countingContext)
+        assertEquals(0, deLookupCount.get())
+
+        val snapshotResult = store.loadSnapshotResult()
+        assertTrue(snapshotResult is DirectBootLoadResult.Missing)
+        assertEquals(1, deLookupCount.get())
+
+        store.loadSnapshotResult()
+        assertEquals(1, deLookupCount.get())
+    }
+
+    @Test
+    fun sanctuaryRepositoryVaultLoadFlowDispatchesOffCallerThreadAndRunsSingleDecode() = runBlocking {
+        val executor = Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "test-io-worker")
+        }
+        val workerDispatcher = executor.asCoroutineDispatcher()
+        try {
+            val decryptThreads = CopyOnWriteArrayList<String>()
+            val decryptCount = AtomicInteger(0)
+            val trackingCipher = object : JournalTextCipher {
+                override fun encrypt(plainText: String): String = plainText
+
+                override fun decrypt(storedText: String): String {
+                    decryptCount.incrementAndGet()
+                    decryptThreads.add(Thread.currentThread().name)
+                    return storedText
+                }
+            }
+            val customRepo = SanctuaryRepository(
+                context = app,
+                atRestCipher = trackingCipher,
+                customDb = db,
+                ioDispatcher = workerDispatcher
+            )
+            val seed = CairnTestFixtures.freshState()
+            customRepo.persistFullState(seed, nowMs = nowMs)
+
+            val loaded = customRepo.vaultLoadStateFlow.first { it is VaultLoadState.Ready }
+            assertTrue(loaded is VaultLoadState.Ready)
+            assertEquals(1, decryptCount.get())
+            assertTrue(
+                "Expected decrypt to run on ioDispatcher thread, observed: $decryptThreads",
+                decryptThreads.any { it.startsWith("test-io-worker") }
+            )
+        } finally {
+            workerDispatcher.close()
         }
     }
 }

@@ -138,6 +138,7 @@ fun PinLockGateScreen(
                 }
                 isVerifying = false
                 if (verified) {
+                    pinInput = ""
                     haptic.performIfEnabled(style.hapticsEnabled, HapticFeedbackType.LongPress)
                     onUnlocked()
                 } else {
@@ -206,7 +207,12 @@ fun PinLockGateScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier.semantics(mergeDescendants = true) {
+                    contentDescription = "PIN entry ${pinInput.length} of 4 digits"
+                }
+            ) {
                 repeat(4) { idx ->
                     val filled = pinInput.length > idx
                     val dotColor = when {
@@ -237,7 +243,7 @@ fun PinLockGateScreen(
                 listOf("7", "8", "9"),
                 listOf("", "0", "DEL")
             )
-            val padEnabled = remainingCooldownSec <= 0 && !isVerifying
+            val padEnabled = remainingCooldownSec <= 0 && !isVerifying && !isError
             Column(
                 modifier = Modifier.widthIn(max = 300.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)

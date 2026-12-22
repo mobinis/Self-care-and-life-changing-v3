@@ -1,6 +1,9 @@
 package com.selfcarehero.nativeapp
 
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
@@ -357,10 +360,72 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
     }
 
     private fun enterPinDigitsSafely(digits: List<String>) {
-        digits.forEach { d ->
-            composeRule.waitUntilAtLeastOneExists(hasText(d) and isEnabled(), timeoutMillis = 6_000L)
-            composeRule.onNodeWithText(d).performClick()
-            composeRule.waitForIdle()
+        digits.forEachIndexed { idx, d ->
+            val expectedCount = idx + 1
+            var accepted = false
+            for (attempt in 0 until 2) {
+                composeRule.waitUntilAtLeastOneExists(hasText(d) and isEnabled(), timeoutMillis = 6_000L)
+                composeRule.onNodeWithText(d).performClick()
+                composeRule.waitForIdle()
+                val progressed = runCatching {
+                    composeRule.waitUntil(timeoutMillis = 2_000L) {
+                        val hasNextCount = composeRule.onAllNodesWithContentDescription(
+                            "PIN entry $expectedCount of 4 digits"
+                        ).fetchSemanticsNodes().isNotEmpty()
+                        if (expectedCount < 4) {
+                            hasNextCount
+                        } else {
+                            hasNextCount ||
+                                composeRule.onAllNodesWithContentDescription("Locked").fetchSemanticsNodes().isEmpty() ||
+                                composeRule.onAllNodes(
+                                    hasText("Verifying PIN...") or
+                                        hasText("Incorrect PIN. Try again.") or
+                                        hasText("Too many incorrect attempts", substring = true)
+                                ).fetchSemanticsNodes().isNotEmpty()
+                        }
+                    }
+                    true
+                }.getOrDefault(false)
+                if (progressed) {
+                    accepted = true
+                    break
+                }
+            }
+            assertTrue(
+                "Expected PIN digit #${expectedCount} tap to advance entry progress (${collectVisibleUiDiagnostics()})",
+                accepted
+            )
+        }
+    }
+
+    private fun collectVisibleUiDiagnostics(): String {
+        val nodes = runCatching {
+            composeRule.onAllNodes(SemanticsMatcher("all nodes") { true }, useUnmergedTree = false)
+                .fetchSemanticsNodes()
+        }.getOrElse { emptyList() }
+        val summary = nodes.mapNotNull { node ->
+            val desc = node.config.getOrNull(SemanticsProperties.ContentDescription)
+                ?.joinToString(",").orEmpty()
+            val text = node.config.getOrNull(SemanticsProperties.Text)
+                ?.joinToString(",") { it.text }.orEmpty()
+            if (desc.isBlank() && text.isBlank()) {
+                null
+            } else {
+                val safeText = if (text.length == 4 && text.all { it.isDigit() }) "<redacted-4>" else text
+                "desc=[$desc] text=[$safeText]"
+            }
+        }.distinct().take(25)
+        return "nodes=${nodes.size}: ${summary.joinToString(" | ")}"
+    }
+
+    private fun waitForHomeChromeWithDiagnostics(phase: String, timeoutMs: Long = 20_000L) {
+        try {
+            CairnUiTestDriver.waitForHomeChrome(composeRule, timeoutMs = timeoutMs)
+        } catch (err: Throwable) {
+            throw AssertionError(
+                "Home chrome missing during $phase after ${timeoutMs}ms: ${err.message}; uiSnapshot=[${collectVisibleUiDiagnostics()}]",
+                err
+            )
         }
     }
 
@@ -397,7 +462,7 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
 
             // Correct PIN unlocks Home
             enterPinDigitsSafely(listOf("2", "4", "6", "8"))
-            CairnUiTestDriver.waitForHomeChrome(composeRule, timeoutMs = 20_000L)
+            waitForHomeChromeWithDiagnostics("initial_unlock", timeoutMs = 20_000L)
 
             // Explicit Lock App Now re-locks Home immediately
             composeRule.onNodeWithContentDescription("More Options").performClick()
@@ -420,7 +485,7 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
 
             // Unlock again cleanly after Activity recreation
             enterPinDigitsSafely(listOf("2", "4", "6", "8"))
-            CairnUiTestDriver.waitForHomeChrome(composeRule, timeoutMs = 20_000L)
+            waitForHomeChromeWithDiagnostics("post_recreate_unlock", timeoutMs = 20_000L)
         }
 
         // Fresh Activity launch with app-launch lock enabled must require authentication again
