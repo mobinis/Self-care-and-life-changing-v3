@@ -26,24 +26,27 @@ class Phase2NavigationAndHomeTest {
     }
 
     @Test
-    fun bottomBarUsesFourPrimaryEnvironmentsAndPreservesRouteMapping() {
+    fun bottomBarUsesFivePrimaryEnvironmentsAndPreservesRouteMapping() {
         val chrome = readMainSource("ui/components/AppShellChrome.kt")
 
-        assertTrue(chrome.contains("""label = "Home""""))
+        assertTrue(chrome.contains("""label = "Today""""))
         assertTrue(chrome.contains("""label = "Plan""""))
-        assertTrue(chrome.contains("""label = "Grow""""))
-        assertTrue(chrome.contains("""label = "Reflect""""))
+        assertTrue(chrome.contains("""label = "Learn""""))
+        assertTrue(chrome.contains("""label = "Vault""""))
+        assertTrue(chrome.contains("""label = "You""""))
         assertTrue(chrome.contains("""contentDescription = "Quick Add""""))
         assertTrue(chrome.contains("CairnEditorialDivider()"))
         assertFalse(chrome.contains("""label = "Time Block""""))
         assertFalse(chrome.contains("""label = "Systems""""))
 
         assertEquals(BottomNavGroupId.TODAY, TodayNavigationEngine.resolveBottomNavGroup("today"))
-        assertEquals(BottomNavGroupId.TIME_BLOCK, TodayNavigationEngine.resolveBottomNavGroup("timeblock"))
-        assertEquals(BottomNavGroupId.GROWTH, TodayNavigationEngine.resolveBottomNavGroup("growth"))
-        assertEquals(BottomNavGroupId.INSIGHTS, TodayNavigationEngine.resolveBottomNavGroup("insights"))
-        assertEquals(BottomNavGroupId.INSIGHTS, TodayNavigationEngine.resolveBottomNavGroup("reflect"))
-        assertEquals(BottomNavGroupId.INSIGHTS, TodayNavigationEngine.resolveBottomNavGroup("urge"))
+        assertEquals(BottomNavGroupId.PLAN, TodayNavigationEngine.resolveBottomNavGroup("timeblock"))
+        assertEquals(BottomNavGroupId.LEARN, TodayNavigationEngine.resolveBottomNavGroup("learn"))
+        assertEquals(BottomNavGroupId.VAULT, TodayNavigationEngine.resolveBottomNavGroup("vault"))
+        assertEquals(BottomNavGroupId.VAULT, TodayNavigationEngine.resolveBottomNavGroup("reflect"))
+        assertEquals(BottomNavGroupId.YOU, TodayNavigationEngine.resolveBottomNavGroup("you"))
+        assertEquals(BottomNavGroupId.YOU, TodayNavigationEngine.resolveBottomNavGroup("insights"))
+        assertEquals(BottomNavGroupId.TODAY, TodayNavigationEngine.resolveBottomNavGroup("urge"))
         assertNull(TodayNavigationEngine.resolveBottomNavGroup("settings"))
         assertNull(TodayNavigationEngine.resolveBottomNavGroup("reminders"))
     }
@@ -120,8 +123,8 @@ class Phase2NavigationAndHomeTest {
         val manifest = File(appDir, "src/main/AndroidManifest.xml").readText()
 
         listOf(
-            "TODAY(", "TIME_BLOCK(", "GROWTH(", "INSIGHTS(",
-            "REFLECT(", "URGE(", "REMINDERS(", "SETTINGS(",
+            "TODAY(", "TIME_BLOCK(", "LEARN(", "VAULT(", "YOU(",
+            "GROWTH(", "INSIGHTS(", "REFLECT(", "URGE(", "REMINDERS(", "SETTINGS(",
             "AI_HUB(", "PLUGINS(", "PLUGIN_DETAIL(", "PLUGIN_EDITOR("
         ).forEach { route ->
             assertTrue("SanctuaryRoute missing $route", vm.contains(route))
@@ -173,12 +176,14 @@ class Phase2NavigationAndHomeTest {
     }
 
     @Test
-    fun reflectTabRoutesToReflectWhileInsightsRemainsReachableAndPluginDeepLinksSanitizeSafely() {
+    fun reflectAndInsightsResolveToDistinctBottomGroupsAndPluginDeepLinksSanitizeSafely() {
         val chrome = readMainSource("ui/components/AppShellChrome.kt")
-        val reflectTabBlock = chrome.substringAfter("""label = "Reflect"""")
+        val vaultTabBlock = chrome.substringAfter("""label = "Vault"""")
             .substringBefore("modifier = Modifier.weight(1f)")
-        assertTrue("Reflect bottom tab must navigate to SanctuaryRoute.REFLECT", reflectTabBlock.contains("onSelectRoute(SanctuaryRoute.REFLECT)"))
-        assertFalse("Reflect bottom tab must not misroute to SanctuaryRoute.INSIGHTS", reflectTabBlock.contains("onSelectRoute(SanctuaryRoute.INSIGHTS)"))
+        assertTrue("Vault bottom tab must navigate to SanctuaryRoute.VAULT", vaultTabBlock.contains("onSelectRoute(SanctuaryRoute.VAULT)"))
+        val youTabBlock = chrome.substringAfter("""label = "You"""")
+            .substringBefore("modifier = Modifier.weight(1f)")
+        assertTrue("You bottom tab must navigate to SanctuaryRoute.YOU", youTabBlock.contains("onSelectRoute(SanctuaryRoute.YOU)"))
         assertTrue("Insights must remain reachable from More menu", chrome.contains("""title = "Insights & Analytics"""") && chrome.contains("onOpenInsights()"))
 
         val mainActivity = readMainSource("MainActivity.kt")

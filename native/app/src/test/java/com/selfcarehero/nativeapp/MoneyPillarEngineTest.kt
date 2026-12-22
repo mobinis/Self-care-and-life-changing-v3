@@ -220,8 +220,29 @@ class MoneyPillarEngineTest {
         )
         assertEquals("Unvalidated", unvalidated.tierLabel)
 
+        val selfRatedOnly = MoneyPillarEngine.scoreOpportunity(
+            MoneyOpportunityScorecard(
+                problemClarity = 4,
+                demandEvidence = 5,
+                skillFit = 4,
+                timeFeasibility = 4,
+                capitalRiskSafety = 5,
+                marginPotential = 4,
+                evidenceNote = ""
+            )
+        )
+        assertEquals("Unvalidated / Self-Rated", selfRatedOnly.tierLabel)
+
         val strong = MoneyPillarEngine.scoreOpportunity(
-            MoneyOpportunityScorecard(problemClarity = 4, demandEvidence = 5, skillFit = 4, timeFeasibility = 4, capitalRiskSafety = 5, marginPotential = 4)
+            MoneyOpportunityScorecard(
+                problemClarity = 4,
+                demandEvidence = 5,
+                skillFit = 4,
+                timeFeasibility = 4,
+                capitalRiskSafety = 5,
+                marginPotential = 4,
+                evidenceNote = "3 paid discovery calls and 2 repeat retainers confirmed."
+            )
         )
         assertEquals("Strong Candidate", strong.tierLabel)
         assertTrue(strong.totalScore >= 78)
@@ -436,5 +457,44 @@ class MoneyPillarEngineTest {
         assertEquals(delivery.id, tx!!.deliveryId)
         assertEquals(250_000L, tx.amountMinor)
         assertEquals(2, afterFee.transactions.size)
+    }
+
+    @Test
+    fun personalRunwayAndSavingsRateStrictlyExcludeBusinessCashAndTransactions() {
+        val appState = AppState(
+            moneyPillar = MoneyPillarState(
+                primaryCurrencyCode = "BDT",
+                selfAssessment = MoneySelfAssessment(monthlyEssentialExpenseMinor = 100_000L, emergencyRunwayTargetMonths = 6),
+                accounts = listOf(
+                    MoneyAccount(id = "p_bank", name = "Personal", scope = MoneyFinanceScope.PERSONAL, currencyCode = "BDT", openingBalanceMinor = 200_000L),
+                    MoneyAccount(id = "b_bank", name = "Business", scope = MoneyFinanceScope.BUSINESS, currencyCode = "BDT", openingBalanceMinor = 1_000_000L)
+                ),
+                transactions = listOf(
+                    MoneyTransaction(id = "p_inc", dateStr = "2026-12-01", scope = MoneyFinanceScope.PERSONAL, direction = MoneyTxDirection.INCOME, status = MoneyTxStatus.RECEIVED, amountMinor = 100_000L, currencyCode = "BDT", accountId = "p_bank"),
+                    MoneyTransaction(id = "p_exp", dateStr = "2026-12-02", scope = MoneyFinanceScope.PERSONAL, direction = MoneyTxDirection.EXPENSE, status = MoneyTxStatus.PAID, amountMinor = 80_000L, currencyCode = "BDT", accountId = "p_bank"),
+                    MoneyTransaction(id = "b_inc", dateStr = "2026-12-03", scope = MoneyFinanceScope.BUSINESS, direction = MoneyTxDirection.INCOME, status = MoneyTxStatus.RECEIVED, amountMinor = 900_000L, currencyCode = "BDT", accountId = "b_bank")
+                )
+            )
+        )
+        val summary = MoneyPillarEngine.buildOverviewSummary(appState, "2026-12-15")
+        assertEquals(220_000L, summary.personalPrimaryCashMinor)
+        assertEquals(1_900_000L, summary.businessPrimaryCashMinor)
+        // Runway = 220,000 / 100,000 = 2.2m (MUST NOT include 1.9M business cash!)
+        assertEquals(2.2, summary.runwayMonthsEstimate ?: 0.0, 0.01)
+        // Personal savings rate = (100k - 80k) / 100k = 20% (MUST NOT include 900k business income!)
+        assertEquals(20.0, summary.actualSavingsRatePercent ?: 0.0, 0.01)
+    }
+
+    @Test
+    fun defaultActivePathwayIsNeutralAndPreservesExistingSelection() {
+        val fresh = MoneyPillarEngine.sanitizeState(MoneyPillarState())
+        assertEquals("", fresh.activePathwayId)
+
+        val emptyOverview = MoneyPillarEngine.buildOverviewSummary(AppState(moneyPillar = fresh), "2026-12-15")
+        assertFalse(emptyOverview.hasSelectedProgramme)
+        assertEquals("No pathway selected", emptyOverview.activeProgrammeTitle)
+
+        val existing = MoneyPillarEngine.sanitizeState(MoneyPillarState(activePathwayId = "prog_editing_90d"))
+        assertEquals("prog_editing_90d", existing.activePathwayId)
     }
 }

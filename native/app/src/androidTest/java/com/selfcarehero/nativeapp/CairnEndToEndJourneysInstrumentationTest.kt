@@ -40,21 +40,25 @@ class CairnEndToEndJourneysInstrumentationTest {
     fun coldLaunchHomeNavigatesAcrossAllPrimaryTabsWithoutError() {
         ActivityScenario.launch(MainActivity::class.java).use {
             composeRule.waitUntilExactlyOneExists(hasContentDescription("More Options"), timeoutMillis = 12_000L)
-            composeRule.onNodeWithContentDescription("Home").assertExists()
+            composeRule.onNodeWithContentDescription("Today").assertExists()
             composeRule.onNodeWithContentDescription("Plan").assertExists()
-            composeRule.onNodeWithContentDescription("Grow").assertExists()
-            composeRule.onNodeWithContentDescription("Reflect").assertExists()
+            composeRule.onNodeWithContentDescription("Learn").assertExists()
+            composeRule.onNodeWithContentDescription("Vault").assertExists()
+            composeRule.onNodeWithContentDescription("You").assertExists()
 
             composeRule.onNodeWithContentDescription("Plan").performClick()
-            composeRule.waitUntilAtLeastOneExists(hasText("Time Blocking"), timeoutMillis = 8_000L)
+            composeRule.waitUntilAtLeastOneExists(hasText("Plan"), timeoutMillis = 8_000L)
 
-            composeRule.onNodeWithContentDescription("Grow").performClick()
-            composeRule.waitUntilAtLeastOneExists(hasText("Domains & Skills"), timeoutMillis = 8_000L)
+            composeRule.onNodeWithContentDescription("Learn").performClick()
+            composeRule.waitUntilAtLeastOneExists(hasText("Personal Development & Psychology"), timeoutMillis = 8_000L)
 
-            composeRule.onNodeWithContentDescription("Reflect").performClick()
-            composeRule.waitUntilAtLeastOneExists(hasText("Reflect & Journal"), timeoutMillis = 8_000L)
+            composeRule.onNodeWithContentDescription("Vault").performClick()
+            composeRule.waitUntilAtLeastOneExists(hasText("Journal & Reflections"), timeoutMillis = 8_000L)
 
-            composeRule.onNodeWithContentDescription("Home").performClick()
+            composeRule.onNodeWithContentDescription("You").performClick()
+            composeRule.waitUntilAtLeastOneExists(hasText("Money & Venture Pillar"), timeoutMillis = 8_000L)
+
+            composeRule.onNodeWithContentDescription("Today").performClick()
             composeRule.waitUntilAtLeastOneExists(hasText("Cairn"), timeoutMillis = 8_000L)
         }
     }

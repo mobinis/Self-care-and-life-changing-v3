@@ -346,7 +346,10 @@ export const WholeLifeDomainsAtlas: React.FC<{
                   energy: dom.pillarGroup === 'body' ? 'calm' : 'deep',
                   inTimeline: true,
                   linkedEntityType: dom.id === 'wl_money_ventures' ? 'money_pillar' : 'domain',
-                  linkedEntityId: dom.id === 'wl_money_ventures' ? 'prog_editing_90d' : linkedPrimaryScorecardId,
+                  linkedEntityId:
+                    dom.id === 'wl_money_ventures'
+                      ? state.moneyPillar?.activePathwayId || undefined
+                      : linkedPrimaryScorecardId,
                 });
                 onJumpToSkyCalendar();
               }}

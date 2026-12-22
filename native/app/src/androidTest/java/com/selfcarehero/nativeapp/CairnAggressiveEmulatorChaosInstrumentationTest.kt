@@ -64,7 +64,7 @@ class CairnAggressiveEmulatorChaosInstrumentationTest {
 
             // Rapidly thrash all primary tabs twice in a row
             repeat(2) {
-                listOf("Plan", "Grow", "Reflect", "Home").forEach { tab ->
+                listOf("Plan", "Learn", "Vault", "You", "Today").forEach { tab ->
                     composeRule.onNodeWithContentDescription(tab).performClick()
                     composeRule.waitForIdle()
                 }
@@ -81,7 +81,7 @@ class CairnAggressiveEmulatorChaosInstrumentationTest {
                 composeRule.waitUntilAtLeastOneExists(hasText("Tools & Settings"), timeoutMillis = 6_000L)
                 composeRule.onNodeWithText(title).performScrollTo().performClick()
                 composeRule.waitForIdle()
-                composeRule.onNodeWithContentDescription("Home").performClick()
+                composeRule.onNodeWithContentDescription("Today").performClick()
                 composeRule.waitForIdle()
             }
         }
@@ -237,10 +237,10 @@ class CairnAggressiveEmulatorChaosInstrumentationTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             composeRule.waitUntilExactlyOneExists(hasContentDescription("More Options"), timeoutMillis = 12_000L)
             composeRule.onNodeWithContentDescription("Plan").performClick()
-            composeRule.waitUntilAtLeastOneExists(hasText("Time Blocking"), timeoutMillis = 8_000L)
-            composeRule.onNodeWithContentDescription("Reflect").performClick()
-            composeRule.waitUntilAtLeastOneExists(hasText("Reflect & Journal"), timeoutMillis = 8_000L)
-            composeRule.onNodeWithContentDescription("Home").performClick()
+            composeRule.waitUntilAtLeastOneExists(hasText("Plan"), timeoutMillis = 8_000L)
+            composeRule.onNodeWithContentDescription("Vault").performClick()
+            composeRule.waitUntilAtLeastOneExists(hasText("Journal & Reflections"), timeoutMillis = 8_000L)
+            composeRule.onNodeWithContentDescription("Today").performClick()
             composeRule.waitForIdle()
         }
     }

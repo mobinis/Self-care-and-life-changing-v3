@@ -89,7 +89,11 @@ class CairnUiNavigationAndA11yQaSuiteTest {
     @Test
     fun cairnUi005_resolveBottomNavGroupMapsPrimaryDestinationsAccurately() {
         assertEquals(BottomNavGroupId.TODAY, TodayNavigationEngine.resolveBottomNavGroup("today"))
-        assertEquals(BottomNavGroupId.GROWTH, TodayNavigationEngine.resolveBottomNavGroup("growth"))
+        assertEquals(BottomNavGroupId.PLAN, TodayNavigationEngine.resolveBottomNavGroup("timeblocking"))
+        assertEquals(BottomNavGroupId.LEARN, TodayNavigationEngine.resolveBottomNavGroup("learn"))
+        assertEquals(BottomNavGroupId.LEARN, TodayNavigationEngine.resolveBottomNavGroup("growth"))
+        assertEquals(BottomNavGroupId.VAULT, TodayNavigationEngine.resolveBottomNavGroup("vault"))
+        assertEquals(BottomNavGroupId.YOU, TodayNavigationEngine.resolveBottomNavGroup("you"))
     }
 
     /** CAIRN-UI-006 */

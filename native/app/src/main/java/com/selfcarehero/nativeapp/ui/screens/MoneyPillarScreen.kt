@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -101,16 +102,19 @@ fun MoneyPillarWorkspaceOverlay(
     val money = remember(appState.moneyPillar) { MoneyPillarEngine.sanitizeState(appState.moneyPillar) }
     val overview = remember(appState, today) { MoneyPillarEngine.buildOverviewSummary(appState, today) }
 
-    val tabs = remember {
+    val primarySections = remember {
         listOf(
             "overview" to "Overview",
             "ledger" to "Ledger",
-            "learn" to "Learn",
-            "models" to "Models",
-            "programs" to "Programs",
             "ventures" to "Ventures",
-            "tools" to "Plan & Tools"
+            "learn" to "Learn & Tools"
         )
+    }
+    val activeSection = when (money.activeTab) {
+        "ledger" -> "ledger"
+        "ventures", "models" -> "ventures"
+        "learn", "programs", "tools" -> "learn"
+        else -> "overview"
     }
 
     Column(
@@ -168,17 +172,68 @@ fun MoneyPillarWorkspaceOverlay(
             )
         }
 
-        // Mode tabs
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        // 4 visible primary sections (no hidden horizontal overflow)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            items(tabs, key = { it.first }) { (tabId, label) ->
-                CairnSelectChip(
-                    label = label,
-                    selected = money.activeTab == tabId,
-                    onClick = { viewModel.selectMoneyTab(tabId) }
-                )
+            primarySections.forEach { (sectionId, label) ->
+                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    CairnSelectChip(
+                        label = label,
+                        selected = activeSection == sectionId,
+                        onClick = { viewModel.selectMoneyTab(sectionId) }
+                    )
+                }
+            }
+        }
+
+        // Clean in-section switchers for grouped tools
+        when (activeSection) {
+            "ventures" -> {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    CairnSelectChip(
+                        label = "Active & Pipeline",
+                        selected = money.activeTab != "models",
+                        onClick = { viewModel.selectMoneyTab("ventures") }
+                    )
+                    CairnSelectChip(
+                        label = "Business Models",
+                        selected = money.activeTab == "models",
+                        onClick = { viewModel.selectMoneyTab("models") }
+                    )
+                }
+            }
+            "learn" -> {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    CairnSelectChip(
+                        label = "Lessons",
+                        selected = money.activeTab == "learn",
+                        onClick = { viewModel.selectMoneyTab("learn") }
+                    )
+                    CairnSelectChip(
+                        label = "Pathways",
+                        selected = money.activeTab == "programs",
+                        onClick = { viewModel.selectMoneyTab("programs") }
+                    )
+                    CairnSelectChip(
+                        label = "Plan & Tools",
+                        selected = money.activeTab == "tools",
+                        onClick = { viewModel.selectMoneyTab("tools") }
+                    )
+                }
             }
         }
 
@@ -252,7 +307,11 @@ private fun MoneyOverviewTab(
                 )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     CairnSelectChip(label = "Open Ledger", selected = false, onClick = { viewModel.selectMoneyTab("ledger") })
-                    CairnSelectChip(label = "90-Day Path", selected = false, onClick = { viewModel.selectMoneyTab("programs") })
+                    CairnSelectChip(
+                        label = if (overview.hasSelectedProgramme) "Active Pathway" else "Choose Pathway",
+                        selected = false,
+                        onClick = { viewModel.selectMoneyTab("programs") }
+                    )
                     CairnSelectChip(label = "Learn Tracks", selected = false, onClick = { viewModel.selectMoneyTab("learn") })
                 }
             }
@@ -297,26 +356,30 @@ private fun MoneyOverviewTab(
         }
 
         item(key = "money-overview-resilience-kpis") {
-            val primarySummary = overview.currencySummaries.firstOrNull { it.currencyCode == money.primaryCurrencyCode }
-                ?: overview.currencySummaries.firstOrNull()
             val savingsStr = overview.actualSavingsRatePercent?.let {
                 String.format(Locale.US, "%.0f%%", it)
             } ?: "—"
             val targetPct = money.selfAssessment.targetSavingsRatePercent
             val emgTarget = overview.emergencyFundTargetMinor
-            val emgCash = primarySummary?.liquidCashMinor ?: 0L
-            val emgRatio = if (emgTarget > 0L) (emgCash.toDouble() / emgTarget.toDouble()).toFloat().coerceIn(0f, 1f) else 0f
+            val personalCash = overview.personalPrimaryCashMinor
+            val businessCash = overview.businessPrimaryCashMinor
+            val emgRatio = if (emgTarget > 0L) (personalCash.toDouble() / emgTarget.toDouble()).toFloat().coerceIn(0f, 1f) else 0f
 
             CairnCard {
                 Text(
-                    text = "Savings Rate & Emergency Buffer (${money.primaryCurrencyCode})",
+                    text = "Personal Resilience Buffer (${money.primaryCurrencyCode})",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = style.text
                 )
+                Text(
+                    text = "Personal cash only — excludes Business cash (${MoneyCurrencyHelper.formatMinor(businessCash, money.primaryCurrencyCode, money.privacyMasked)}).",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = style.text2
+                )
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(
-                        text = "Savings Rate: $savingsStr (Target: $targetPct%)",
+                        text = "Personal Savings Rate: $savingsStr (Target: $targetPct%)",
                         style = MaterialTheme.typography.bodySmall,
                         color = style.text
                     )
@@ -328,14 +391,14 @@ private fun MoneyOverviewTab(
                 }
                 if (emgTarget > 0L) {
                     Text(
-                        text = "Emergency Reserve: ${MoneyCurrencyHelper.formatMinor(emgCash, money.primaryCurrencyCode, money.privacyMasked)} / ${MoneyCurrencyHelper.formatMinor(emgTarget, money.primaryCurrencyCode, money.privacyMasked)} (${money.selfAssessment.emergencyRunwayTargetMonths}m goal)",
+                        text = "Emergency Reserve: ${MoneyCurrencyHelper.formatMinor(personalCash, money.primaryCurrencyCode, money.privacyMasked)} / ${MoneyCurrencyHelper.formatMinor(emgTarget, money.primaryCurrencyCode, money.privacyMasked)} (${money.selfAssessment.emergencyRunwayTargetMonths}m goal)",
                         style = MaterialTheme.typography.labelSmall,
                         color = style.text2
                     )
                     CairnProgressTrack(progress = emgRatio, categoryKey = "systems", indicatorColor = pal.ink)
                 } else {
                     Text(
-                        text = "Set monthly essential expenses in Plan & Tools to compute your ${money.selfAssessment.emergencyRunwayTargetMonths}-month emergency buffer target.",
+                        text = "Set monthly essential expenses in Learn & Tools → Plan & Tools to compute your ${money.selfAssessment.emergencyRunwayTargetMonths}-month emergency buffer target.",
                         style = MaterialTheme.typography.labelSmall,
                         color = style.text2
                     )

@@ -109,7 +109,11 @@ fun SanctuaryViewModel.scheduleWholeLifeDomainBlock(domainId: String) {
             category = dom.defaultBlockCategory,
             energy = if (dom.pillarGroup == "body") "calm" else "deep",
             linkedEntityType = if (dom.id == "wl_money_ventures") "money_pillar" else "domain",
-            linkedEntityId = if (dom.id == "wl_money_ventures") "prog_editing_90d" else scorecardId
+            linkedEntityId = if (dom.id == "wl_money_ventures") {
+                appState.value.moneyPillar?.activePathwayId?.takeIf { it.isNotBlank() }
+            } else {
+                scorecardId
+            }
         )
     )
 }

@@ -61,20 +61,31 @@ class TodayAndNavigationParityTest {
         assertEquals(14, hubs.size)
         hubs.forEach { (hubId, expectedTitle) ->
             val meta = TodayNavigationEngine.resolveRouteMeta("growth", hubId)
-            assertEquals("Unexpected title for growth:$hubId", expectedTitle, meta.title)
-            assertEquals(BottomNavGroupId.GROWTH, meta.navGroup)
+            val resolvedTitle = if (hubId == "domains") "Whole-Life Domains" else expectedTitle
+            assertEquals("Unexpected title for growth:$hubId", resolvedTitle, meta.title)
             assertTrue("Subtitle missing for growth:$hubId", meta.subtitle.isNotBlank())
         }
+        assertEquals(BottomNavGroupId.PLAN, TodayNavigationEngine.resolveRouteMeta("growth", "systems").navGroup)
+        assertEquals(BottomNavGroupId.PLAN, TodayNavigationEngine.resolveRouteMeta("growth", "roadmap").navGroup)
+        assertEquals(BottomNavGroupId.LEARN, TodayNavigationEngine.resolveRouteMeta("growth", "recall").navGroup)
+        assertEquals(BottomNavGroupId.LEARN, TodayNavigationEngine.resolveRouteMeta("growth", "library").navGroup)
+        assertEquals(BottomNavGroupId.VAULT, TodayNavigationEngine.resolveRouteMeta("growth", "mindmap").navGroup)
+        assertEquals(BottomNavGroupId.VAULT, TodayNavigationEngine.resolveRouteMeta("growth", "things_learned").navGroup)
+        assertEquals(BottomNavGroupId.YOU, TodayNavigationEngine.resolveRouteMeta("growth", "domains").navGroup)
+        assertEquals(BottomNavGroupId.YOU, TodayNavigationEngine.resolveRouteMeta("growth", "body").navGroup)
     }
 
     @Test
-    fun bottomNavGroupReturnsNullForSettingsAndRemindersSoHomeNeverFalselyHighlights() {
+    fun bottomNavGroupReturnsNullForSettingsAndRemindersSoNoTabFalselyHighlights() {
         assertEquals(BottomNavGroupId.TODAY, TodayNavigationEngine.resolveBottomNavGroup("today"))
-        assertEquals(BottomNavGroupId.TIME_BLOCK, TodayNavigationEngine.resolveBottomNavGroup("timeblocking"))
-        assertEquals(BottomNavGroupId.GROWTH, TodayNavigationEngine.resolveBottomNavGroup("growth"))
-        assertEquals(BottomNavGroupId.INSIGHTS, TodayNavigationEngine.resolveBottomNavGroup("insights"))
-        assertEquals(BottomNavGroupId.INSIGHTS, TodayNavigationEngine.resolveBottomNavGroup("reflect"))
-        assertEquals(BottomNavGroupId.INSIGHTS, TodayNavigationEngine.resolveBottomNavGroup("urge"))
+        assertEquals(BottomNavGroupId.PLAN, TodayNavigationEngine.resolveBottomNavGroup("timeblocking"))
+        assertEquals(BottomNavGroupId.LEARN, TodayNavigationEngine.resolveBottomNavGroup("learn"))
+        assertEquals(BottomNavGroupId.LEARN, TodayNavigationEngine.resolveBottomNavGroup("growth"))
+        assertEquals(BottomNavGroupId.VAULT, TodayNavigationEngine.resolveBottomNavGroup("vault"))
+        assertEquals(BottomNavGroupId.VAULT, TodayNavigationEngine.resolveBottomNavGroup("reflect"))
+        assertEquals(BottomNavGroupId.YOU, TodayNavigationEngine.resolveBottomNavGroup("you"))
+        assertEquals(BottomNavGroupId.YOU, TodayNavigationEngine.resolveBottomNavGroup("insights"))
+        assertEquals(BottomNavGroupId.TODAY, TodayNavigationEngine.resolveBottomNavGroup("urge"))
 
         assertNull(TodayNavigationEngine.resolveBottomNavGroup("settings"))
         assertNull(TodayNavigationEngine.resolveBottomNavGroup("reminders"))

@@ -151,11 +151,17 @@ class AccessibilityAndScaleComplianceTest {
         val trailingBounds = composeTestRule.onNodeWithText("Inspect All").getUnclippedBoundsInRoot()
         assertTrue("Kicker trailing action height ${trailingBounds.height} must be >= 48.dp", trailingBounds.height >= 48.dp)
 
-        val homeBounds = composeTestRule.onNodeWithContentDescription("Home").getUnclippedBoundsInRoot()
-        assertTrue("Bottom nav Home item height ${homeBounds.height} must be >= 48.dp", homeBounds.height >= 48.dp)
+        val todayBounds = composeTestRule.onNodeWithContentDescription("Today").getUnclippedBoundsInRoot()
+        assertTrue("Bottom nav Today item height ${todayBounds.height} must be >= 48.dp", todayBounds.height >= 48.dp)
 
-        val reflectBounds = composeTestRule.onNodeWithContentDescription("Reflect").getUnclippedBoundsInRoot()
-        assertTrue("Bottom nav Reflect item height ${reflectBounds.height} must be >= 48.dp", reflectBounds.height >= 48.dp)
+        val learnBounds = composeTestRule.onNodeWithContentDescription("Learn").getUnclippedBoundsInRoot()
+        assertTrue("Bottom nav Learn item height ${learnBounds.height} must be >= 48.dp", learnBounds.height >= 48.dp)
+
+        val vaultBounds = composeTestRule.onNodeWithContentDescription("Vault").getUnclippedBoundsInRoot()
+        assertTrue("Bottom nav Vault item height ${vaultBounds.height} must be >= 48.dp", vaultBounds.height >= 48.dp)
+
+        val youBounds = composeTestRule.onNodeWithContentDescription("You").getUnclippedBoundsInRoot()
+        assertTrue("Bottom nav You item height ${youBounds.height} must be >= 48.dp", youBounds.height >= 48.dp)
     }
 
     @Test

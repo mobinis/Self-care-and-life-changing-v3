@@ -98,6 +98,9 @@ import com.selfcarehero.nativeapp.ui.screens.FieldbookWorkspaceOverlay
 import com.selfcarehero.nativeapp.ui.screens.MoneyPillarWorkspaceOverlay
 import com.selfcarehero.nativeapp.ui.screens.PersonalDevelopmentEcosystemWorkspaceOverlay
 import com.selfcarehero.nativeapp.ui.screens.GrowthScreen
+import com.selfcarehero.nativeapp.ui.screens.LearnHubScreen
+import com.selfcarehero.nativeapp.ui.screens.VaultHubScreen
+import com.selfcarehero.nativeapp.ui.screens.YouHubScreen
 import com.selfcarehero.nativeapp.ui.screens.InsightsScreen
 import com.selfcarehero.nativeapp.ui.screens.PluginDetailScreen
 import com.selfcarehero.nativeapp.ui.screens.PluginVisualEditorScreen
@@ -590,7 +593,8 @@ internal fun SanctuaryAppRoot(
                     onOpenPocketWinsJar = { viewModel.openPocketWinsJar() },
                     onOpenThoughtReframe = { viewModel.openThoughtReframe() },
                     onOpenEveningShutdown = { viewModel.openEveningShutdown() },
-                    onOpenInsights = { navigateTo(SanctuaryRoute.INSIGHTS) }
+                    onOpenInsights = { navigateTo(SanctuaryRoute.INSIGHTS) },
+                    onOpenQuickAdd = { viewModel.setActionSheetOpen(true) }
                 )
             },
             bottomBar = {
@@ -628,6 +632,60 @@ internal fun SanctuaryAppRoot(
                             tier4ReducedMotion = tier4ReducedMotion
                         ) {
                             TodayScreen(
+                                viewModel = viewModel,
+                                onNavigate = { route -> navigateTo(route) },
+                                onNavigateGrowth = { hub -> navigateTo(SanctuaryRoute.GROWTH, hub) }
+                            )
+                        }
+                    }
+                    composable(SanctuaryRoute.LEARN.route) {
+                        ResolveScreenSanctuaryStyle(
+                            screenKey = "body",
+                            themeSettings = appState.themePersonalization,
+                            presetOverride = prefs.stylePreset,
+                            isDarkMode = isDarkMode,
+                            tier4ThemePack = activeThemePack,
+                            tier4FontPack = activeFontPack,
+                            tier4FontScale = resolvedFontScale.toFloat(),
+                            tier4ReducedMotion = tier4ReducedMotion
+                        ) {
+                            LearnHubScreen(
+                                viewModel = viewModel,
+                                onNavigate = { route -> navigateTo(route) },
+                                onNavigateGrowth = { hub -> navigateTo(SanctuaryRoute.GROWTH, hub) }
+                            )
+                        }
+                    }
+                    composable(SanctuaryRoute.VAULT.route) {
+                        ResolveScreenSanctuaryStyle(
+                            screenKey = "reflect",
+                            themeSettings = appState.themePersonalization,
+                            presetOverride = prefs.stylePreset,
+                            isDarkMode = isDarkMode,
+                            tier4ThemePack = activeThemePack,
+                            tier4FontPack = activeFontPack,
+                            tier4FontScale = resolvedFontScale.toFloat(),
+                            tier4ReducedMotion = tier4ReducedMotion
+                        ) {
+                            VaultHubScreen(
+                                viewModel = viewModel,
+                                onNavigate = { route -> navigateTo(route) },
+                                onNavigateGrowth = { hub -> navigateTo(SanctuaryRoute.GROWTH, hub) }
+                            )
+                        }
+                    }
+                    composable(SanctuaryRoute.YOU.route) {
+                        ResolveScreenSanctuaryStyle(
+                            screenKey = "insights",
+                            themeSettings = appState.themePersonalization,
+                            presetOverride = prefs.stylePreset,
+                            isDarkMode = isDarkMode,
+                            tier4ThemePack = activeThemePack,
+                            tier4FontPack = activeFontPack,
+                            tier4FontScale = resolvedFontScale.toFloat(),
+                            tier4ReducedMotion = tier4ReducedMotion
+                        ) {
+                            YouHubScreen(
                                 viewModel = viewModel,
                                 onNavigate = { route -> navigateTo(route) },
                                 onNavigateGrowth = { hub -> navigateTo(SanctuaryRoute.GROWTH, hub) }

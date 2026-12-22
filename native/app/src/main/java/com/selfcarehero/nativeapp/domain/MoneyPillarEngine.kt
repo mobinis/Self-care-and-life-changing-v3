@@ -105,7 +105,11 @@ data class MoneyPillarOverviewSummary(
     val activeProgrammeDone: Int,
     val activeProgrammeTotal: Int,
     val lifeAtlasMoneyCount: Int,
-    val nextSuggestedAction: String
+    val nextSuggestedAction: String,
+    val personalPrimaryCashMinor: Long = 0L,
+    val businessPrimaryCashMinor: Long = 0L,
+    val businessPrimaryNetMinor: Long = 0L,
+    val hasSelectedProgramme: Boolean = false
 )
 
 object MoneyPillarEngine {
@@ -117,8 +121,8 @@ object MoneyPillarEngine {
         val normCurrency = MoneyCurrencyHelper.normalizeCode(base.primaryCurrencyCode)
         val normTab = base.activeTab.takeIf { it in validTabs } ?: "overview"
         val normMaxWip = base.maxActiveVentures.coerceIn(1, 5)
-        val normPathway = base.activePathwayId.takeIf { MoneyPillarCurriculumCatalog.programmeById(it) != null }
-            ?: "prog_editing_90d"
+        val normPathway = base.activePathwayId.takeIf { it.isNotBlank() && MoneyPillarCurriculumCatalog.programmeById(it) != null }
+            ?: ""
         val normTrack = base.selectedTrackId.takeIf { MoneyPillarCurriculumCatalog.trackById(it) != null }
             ?: "trk_awareness"
         val normLesson = base.selectedLessonId.takeIf { MoneyPillarCurriculumCatalog.lessonById(it) != null }
@@ -566,8 +570,10 @@ object MoneyPillarEngine {
         // Demand evidence carries highest weight (25%), others 15% each -> max = 5.0 * 100%
         val weighted = (prob * 15 + demand * 25 + fit * 15 + time * 15 + riskSafety * 15 + margin * 15)
         val total = ((weighted.toDouble() / 5.0)).roundToLong().toInt().coerceIn(0, 100)
+        val hasObservedEvidence = card.evidenceNote.trim().length >= 10
         val (tier, rec) = when {
             demand <= 2 -> "Unvalidated" to "Gather real buyer evidence before investing heavy time or money."
+            !hasObservedEvidence -> "Unvalidated / Self-Rated" to "Self-rated scores alone do not validate demand. Record concrete observed evidence (e.g., interviews, pre-orders, or paid pilots) before committing."
             total >= 78 -> "Strong Candidate" to "Run a small time-boxed pilot with clear success/stop criteria."
             total >= 58 -> "Worth Testing" to "Keep in Validating with one cheap experiment to de-risk the lowest score."
             else -> "Hold / Rethink" to "Park in Evaluating — current fit, risk, or evidence looks too weak."
@@ -949,16 +955,18 @@ object MoneyPillarEngine {
         val money = sanitizeState(appState.moneyPillar)
         val monthPrefix = todayStr.take(7)
         val summaries = computeLedgerSummariesByCurrency(money, scopeFilter = null, monthPrefix = monthPrefix)
-        val primarySummary = summaries.firstOrNull { it.currencyCode == money.primaryCurrencyCode }
-            ?: summaries.firstOrNull()
+        val personalSummaries = computeLedgerSummariesByCurrency(money, scopeFilter = MoneyFinanceScope.PERSONAL, monthPrefix = monthPrefix)
+        val businessSummaries = computeLedgerSummariesByCurrency(money, scopeFilter = MoneyFinanceScope.BUSINESS, monthPrefix = monthPrefix)
+        val personalPrimary = personalSummaries.firstOrNull { it.currencyCode == money.primaryCurrencyCode }
+        val businessPrimary = businessSummaries.firstOrNull { it.currencyCode == money.primaryCurrencyCode }
         val essBurn = money.selfAssessment.monthlyEssentialExpenseMinor
-        val runway = if (primarySummary != null && essBurn > 0L) {
-            computeRunwayMonths(primarySummary.liquidCashMinor, essBurn)
+        // Personal emergency runway & savings rate MUST strictly exclude Business cash/transactions.
+        val runway = if (personalPrimary != null && essBurn > 0L) {
+            computeRunwayMonths(personalPrimary.liquidCashMinor, essBurn)
         } else null
         val emergencyTargetMinor = computeEmergencyFundTargetMinor(money.selfAssessment)
-        val actualSavingsRate = computeActualSavingsRatePercent(primarySummary)
-        val activeProg = MoneyPillarCurriculumCatalog.programmeById(money.activePathwayId)
-            ?: MoneyPillarCurriculumCatalog.programmes.firstOrNull()
+        val actualSavingsRate = computeActualSavingsRatePercent(personalPrimary)
+        val activeProg = money.activePathwayId.takeIf { it.isNotBlank() }?.let { MoneyPillarCurriculumCatalog.programmeById(it) }
         val progState = activeProg?.let { money.programmeProgress[it.id] }
         val completedLessons = money.lessonProgress.values.count { it.exercisePassed }
         val activeVentures = money.ventures.count { it.status.countsTowardWip }
@@ -972,10 +980,11 @@ object MoneyPillarEngine {
         val nextAction = when {
             money.accounts.isEmpty() -> "Add your first account in Ledger to establish an honest baseline."
             dueCommitments > 0 -> "Review $dueCommitments due recurring commitment(s) in Ledger."
-            money.selfAssessment.monthlyEssentialExpenseMinor <= 0L -> "Set your monthly essential expense baseline in Plan & Tools."
-            completedLessons == 0 -> "Complete Lesson 1 in Learn to unlock competency tracking."
-            money.ventures.isEmpty() -> "Explore Models and evaluate one focused earning pathway."
-            activeProg != null && (progState == null || progState.completedMilestoneIds.isEmpty()) -> "Check off milestone 1 in ${activeProg.title}."
+            money.selfAssessment.monthlyEssentialExpenseMinor <= 0L -> "Set your monthly essential expense baseline in Learn & Tools."
+            completedLessons == 0 -> "Complete Lesson 1 in Learn & Tools to unlock competency tracking."
+            money.ventures.isEmpty() -> "Explore Models inside Ventures and evaluate one focused earning pathway."
+            activeProg == null -> "Choose a learning or earning pathway in Learn & Tools when you're ready."
+            progState == null || progState.completedMilestoneIds.isEmpty() -> "Check off milestone 1 in ${activeProg.title}."
             openLeads > 0 -> "Follow up on your $openLeads open lead(s) in Ventures."
             else -> "Review actual cash vs budget and log one honest progress step today."
         }
@@ -995,11 +1004,15 @@ object MoneyPillarEngine {
             runwayMonthsEstimate = runway,
             emergencyFundTargetMinor = emergencyTargetMinor,
             actualSavingsRatePercent = actualSavingsRate,
-            activeProgrammeTitle = activeProg?.title ?: "Money Programme",
+            activeProgrammeTitle = activeProg?.title ?: "No pathway selected",
             activeProgrammeDone = progState?.completedMilestoneIds?.size ?: 0,
             activeProgrammeTotal = activeProg?.milestones?.size ?: 0,
             lifeAtlasMoneyCount = atlasCount,
-            nextSuggestedAction = nextAction
+            nextSuggestedAction = nextAction,
+            personalPrimaryCashMinor = personalPrimary?.liquidCashMinor ?: 0L,
+            businessPrimaryCashMinor = businessPrimary?.liquidCashMinor ?: 0L,
+            businessPrimaryNetMinor = businessPrimary?.realizedNetProfitMinor ?: 0L,
+            hasSelectedProgramme = activeProg != null
         )
     }
 

@@ -191,8 +191,11 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlin.math.min
 
 enum class SanctuaryRoute(val route: String, val label: String) {
-    TODAY("today", "Home"),
-    TIME_BLOCK("timeblocking", "Time Block"),
+    TODAY("today", "Today"),
+    TIME_BLOCK("timeblocking", "Plan"),
+    LEARN("learn", "Learn"),
+    VAULT("vault", "Vault"),
+    YOU("you", "You"),
     GROWTH("growth", "Growth"),
     INSIGHTS("insights", "Insights"),
     REFLECT("reflect", "Reflect"),

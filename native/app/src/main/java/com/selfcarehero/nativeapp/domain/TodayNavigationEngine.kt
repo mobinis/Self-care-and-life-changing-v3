@@ -8,9 +8,10 @@ import java.util.Locale
  */
 enum class BottomNavGroupId(val id: String) {
     TODAY("today"),
-    TIME_BLOCK("timeblocking"),
-    GROWTH("growth"),
-    INSIGHTS("insights")
+    PLAN("plan"),
+    LEARN("learn"),
+    VAULT("vault"),
+    YOU("you")
 }
 
 data class NavDestinationRecord(
@@ -101,7 +102,8 @@ object TodayNavigationEngine {
 
     private const val MAX_NAV_HISTORY = 16
     private val supportedRouteIds = setOf(
-        "today", "timeblocking", "growth", "insights", "reflect", "urge",
+        "today", "timeblocking", "learn", "vault", "you",
+        "growth", "insights", "reflect", "urge",
         "settings", "reminders", "ai_hub", "plugins", "plugin_editor", "plugin_detail"
     )
     private val supportedGrowthHubIds = setOf(
@@ -112,7 +114,7 @@ object TodayNavigationEngine {
     fun normalizeDestination(routeId: String, growthHubId: String? = null): NavDestinationRecord {
         val requestedRoute = routeId.trim().lowercase(Locale.ROOT)
         val canonicalRoute = when (requestedRoute) {
-            "timeblock", "time_block" -> "timeblocking"
+            "timeblock", "time_block", "plan" -> "timeblocking"
             "home" -> "today"
             else -> requestedRoute
         }
@@ -134,65 +136,83 @@ object TodayNavigationEngine {
                 fallbackBack = NavDestinationRecord("today")
             )
             "timeblocking" -> RouteScreenMeta(
-                title = "Time Blocking",
-                subtitle = "Planned vs actual timeline",
-                navGroup = BottomNavGroupId.TIME_BLOCK,
+                title = "Plan",
+                subtitle = "Time blocks, systems & priorities",
+                navGroup = BottomNavGroupId.PLAN,
+                fallbackBack = NavDestinationRecord("today")
+            )
+            "learn" -> RouteScreenMeta(
+                title = "Learn",
+                subtitle = "Personal development, languages & study",
+                navGroup = BottomNavGroupId.LEARN,
+                fallbackBack = NavDestinationRecord("today")
+            )
+            "vault" -> RouteScreenMeta(
+                title = "Vault",
+                subtitle = "Journal, notes, mind map & records",
+                navGroup = BottomNavGroupId.VAULT,
+                fallbackBack = NavDestinationRecord("today")
+            )
+            "you" -> RouteScreenMeta(
+                title = "You",
+                subtitle = "Profile, domains, money & settings",
+                navGroup = BottomNavGroupId.YOU,
                 fallbackBack = NavDestinationRecord("today")
             )
             "growth" -> resolveGrowthHubMeta(growthHubId)
             "insights" -> RouteScreenMeta(
                 title = "Insights",
                 subtitle = "Progression, balance & adherence",
-                navGroup = BottomNavGroupId.INSIGHTS,
-                fallbackBack = NavDestinationRecord("today")
+                navGroup = BottomNavGroupId.YOU,
+                fallbackBack = NavDestinationRecord("you")
             )
             "reflect" -> RouteScreenMeta(
                 title = "Reflect & Journal",
                 subtitle = "Daily notes, reviews & mood",
-                navGroup = BottomNavGroupId.INSIGHTS,
-                fallbackBack = NavDestinationRecord("today")
+                navGroup = BottomNavGroupId.VAULT,
+                fallbackBack = NavDestinationRecord("vault")
             )
             "urge" -> RouteScreenMeta(
                 title = "Urge Surfing",
                 subtitle = "Wave timer & calm recovery",
-                navGroup = BottomNavGroupId.INSIGHTS,
-                fallbackBack = NavDestinationRecord("reflect")
+                navGroup = BottomNavGroupId.TODAY,
+                fallbackBack = NavDestinationRecord("today")
             )
             "reminders" -> RouteScreenMeta(
                 title = "Alarms & Reminders",
                 subtitle = "Schedules & alarm reliability",
-                navGroup = BottomNavGroupId.TODAY,
-                fallbackBack = NavDestinationRecord("today")
+                navGroup = BottomNavGroupId.YOU,
+                fallbackBack = NavDestinationRecord("you")
             )
             "settings" -> RouteScreenMeta(
                 title = "Settings",
                 subtitle = "Themes, security & backups",
-                navGroup = BottomNavGroupId.TODAY,
-                fallbackBack = NavDestinationRecord("today")
+                navGroup = BottomNavGroupId.YOU,
+                fallbackBack = NavDestinationRecord("you")
             )
             "plugins" -> RouteScreenMeta(
                 title = "Plugins & Add-ons",
                 subtitle = "Offline declarative bundles",
-                navGroup = BottomNavGroupId.TODAY,
-                fallbackBack = NavDestinationRecord("today")
+                navGroup = BottomNavGroupId.YOU,
+                fallbackBack = NavDestinationRecord("you")
             )
             "plugin_editor" -> RouteScreenMeta(
                 title = "Visual Plugin Builder",
                 subtitle = "Drag-and-drop declarative studio",
-                navGroup = BottomNavGroupId.TODAY,
+                navGroup = BottomNavGroupId.YOU,
                 fallbackBack = NavDestinationRecord("plugins")
             )
             "plugin_detail" -> RouteScreenMeta(
                 title = "Plugin Runner",
                 subtitle = "Isolated offline execution",
-                navGroup = BottomNavGroupId.TODAY,
+                navGroup = BottomNavGroupId.YOU,
                 fallbackBack = NavDestinationRecord("plugins")
             )
             "ai_hub" -> RouteScreenMeta(
                 title = "AI Co-Pilot",
                 subtitle = "Freefall · OpenSky · Spacedive",
-                navGroup = BottomNavGroupId.TODAY,
-                fallbackBack = NavDestinationRecord("today")
+                navGroup = BottomNavGroupId.YOU,
+                fallbackBack = NavDestinationRecord("you")
             )
             else -> RouteScreenMeta(
                 title = "Cairn",
@@ -204,94 +224,116 @@ object TodayNavigationEngine {
     }
 
     fun resolveGrowthHubMeta(growthHubId: String?): RouteScreenMeta {
-        val (title, subtitle, fallback) = when (growthHubId) {
-            "domains" -> Triple(
-                "Domains & Skills",
-                "Competencies & structured practice",
-                NavDestinationRecord("today")
+        val (title, subtitle, fallback, navGroup) = when (growthHubId) {
+            "domains" -> HubMetaSpec(
+                "Whole-Life Domains",
+                "16 life domains, competencies & practice",
+                NavDestinationRecord("you"),
+                BottomNavGroupId.YOU
             )
-            "systems" -> Triple(
+            "systems" -> HubMetaSpec(
                 "Life Systems",
                 "Repeatable minimum & recovery plans",
-                NavDestinationRecord("today")
+                NavDestinationRecord("timeblocking"),
+                BottomNavGroupId.PLAN
             )
-            "things_learned" -> Triple(
+            "things_learned" -> HubMetaSpec(
                 "Things I Learned",
-                "Wisdom archive & saved notes",
-                NavDestinationRecord("growth", "domains")
+                "Wisdom archive & saved fieldbook notes",
+                NavDestinationRecord("vault"),
+                BottomNavGroupId.VAULT
             )
-            "roadmap" -> Triple(
+            "roadmap" -> HubMetaSpec(
                 "Roadmap",
                 "Milestones & long-term steps",
-                NavDestinationRecord("growth", "domains")
+                NavDestinationRecord("timeblocking"),
+                BottomNavGroupId.PLAN
             )
-            "mindmap" -> Triple(
+            "mindmap" -> HubMetaSpec(
                 "Mind Map",
-                "Pillars, skills & structure",
-                NavDestinationRecord("growth", "domains")
+                "Pillars, skills & knowledge structure",
+                NavDestinationRecord("vault"),
+                BottomNavGroupId.VAULT
             )
-            "body" -> Triple(
+            "body" -> HubMetaSpec(
                 "Calisthenics & Body",
                 "Workouts, reps & recovery",
-                NavDestinationRecord("growth", "domains")
+                NavDestinationRecord("you"),
+                BottomNavGroupId.YOU
             )
-            "studio" -> Triple(
+            "studio" -> HubMetaSpec(
                 "Transformation Studio",
                 "Long-arc domain cycles",
-                NavDestinationRecord("growth", "domains")
+                NavDestinationRecord("you"),
+                BottomNavGroupId.YOU
             )
-            "lab" -> Triple(
+            "lab" -> HubMetaSpec(
                 "Progression Lab",
                 "Targets & measurable growth",
-                NavDestinationRecord("growth", "domains")
+                NavDestinationRecord("you"),
+                BottomNavGroupId.YOU
             )
-            "recall" -> Triple(
+            "recall" -> HubMetaSpec(
                 "Feynman Recall",
                 "Active recall & teach-back review",
-                NavDestinationRecord("today")
+                NavDestinationRecord("learn"),
+                BottomNavGroupId.LEARN
             )
-            "library" -> Triple(
+            "library" -> HubMetaSpec(
                 "Library",
-                "Reading progress & study sessions",
-                NavDestinationRecord("growth", "domains")
+                "Books, courses, packs & study sessions",
+                NavDestinationRecord("learn"),
+                BottomNavGroupId.LEARN
             )
-            "exploration" -> Triple(
+            "exploration" -> HubMetaSpec(
                 "Explorations",
                 "Open questions & sandbox ideas",
-                NavDestinationRecord("growth", "domains")
+                NavDestinationRecord("learn"),
+                BottomNavGroupId.LEARN
             )
-            "compounding" -> Triple(
+            "compounding" -> HubMetaSpec(
                 "Compounding",
                 "Cumulative progress curves",
-                NavDestinationRecord("growth", "domains")
+                NavDestinationRecord("you"),
+                BottomNavGroupId.YOU
             )
-            "virtues" -> Triple(
+            "virtues" -> HubMetaSpec(
                 "Franklin Virtues",
                 "13-week focus virtue, golden mean & weekly matrix",
-                NavDestinationRecord("growth", "domains")
+                NavDestinationRecord("you"),
+                BottomNavGroupId.YOU
             )
-            "life_atlas" -> Triple(
+            "life_atlas" -> HubMetaSpec(
                 "Life Atlas",
-                "IRL essentials, metrics, skills & knowledge in one hub",
-                NavDestinationRecord("today")
+                "IRL essentials, metrics, skills & records in one hub",
+                NavDestinationRecord("vault"),
+                BottomNavGroupId.VAULT
             )
-            else -> Triple(
-                "Growth",
-                "Repeatable systems, skills & recall",
-                NavDestinationRecord("today")
+            else -> HubMetaSpec(
+                "Learn",
+                "Personal development, skills & recall",
+                NavDestinationRecord("learn"),
+                BottomNavGroupId.LEARN
             )
         }
         return RouteScreenMeta(
             title = title,
             subtitle = subtitle,
-            navGroup = BottomNavGroupId.GROWTH,
+            navGroup = navGroup,
             fallbackBack = fallback
         )
     }
 
+    private data class HubMetaSpec(
+        val title: String,
+        val subtitle: String,
+        val fallback: NavDestinationRecord,
+        val navGroup: BottomNavGroupId
+    )
+
     /**
-     * Settings and Alarms & Reminders sit outside the 4 primary bottom-nav groups
-     * so Home never falsely stays highlighted while browsing settings or alerts.
+     * Settings, Reminders, AI Hub, and Plugins sit outside the 5 primary bottom-nav groups
+     * so no primary tab falsely stays highlighted while browsing utility screens.
      */
     fun resolveBottomNavGroup(routeId: String): BottomNavGroupId? {
         val canonicalRoute = normalizeDestination(routeId).routeId

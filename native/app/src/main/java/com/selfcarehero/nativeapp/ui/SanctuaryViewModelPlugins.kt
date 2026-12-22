@@ -1468,8 +1468,11 @@ fun SanctuaryViewModel.prepareExportContextPreview(
                     route = r.route,
                     label = r.label,
                     purpose = when (r) {
-                        SanctuaryRoute.TODAY -> "Daily Focus Stone, immediate context, recall due & next cue, quick-add links, Plugins entry card."
-                        SanctuaryRoute.TIME_BLOCK -> "Now / Plan / Review modes, timeline scheduling, duration presets, focus timer."
+                        SanctuaryRoute.TODAY -> "Daily Focus Stone, immediate context, recall due & next cue, quick-add links."
+                        SanctuaryRoute.TIME_BLOCK -> "Plan: Now / Plan / Review modes, timeline scheduling, duration presets, focus timer."
+                        SanctuaryRoute.LEARN -> "Learn: Personal development (6 domains), English Studio, financial literacy, library/.clx packs, recall."
+                        SanctuaryRoute.VAULT -> "Vault: Journal & reflections (privacy-aware), Things I Learned/Fieldbook, Mind Map, Life Atlas records."
+                        SanctuaryRoute.YOU -> "You: Profile & evidence breakdown, Money & Venture Pillar, 16 Whole-Life Domains, Insights, Settings & optional templates."
                         SanctuaryRoute.GROWTH -> "${GrowthHub.entries.size} native Growth Hubs (${GrowthHub.entries.joinToString { it.label }})."
                         SanctuaryRoute.INSIGHTS -> "Daily/weekly review scores, analytics charts, adherence metrics, Radar Balance."
                         SanctuaryRoute.REFLECT -> "End-of-day structured reflection, gratitude, and private encrypted journal entries."
@@ -1481,10 +1484,10 @@ fun SanctuaryViewModel.prepareExportContextPreview(
                         SanctuaryRoute.PLUGIN_DETAIL -> "Host-owned UI container hosting slot approved.plugin.detail."
                         SanctuaryRoute.AI_HUB -> "AI Co-Pilot with offline harness & cloud model gateway."
                     },
-                    backBehavior = if (r in setOf(SanctuaryRoute.TODAY, SanctuaryRoute.TIME_BLOCK, SanctuaryRoute.GROWTH, SanctuaryRoute.INSIGHTS)) {
+                    backBehavior = if (r in setOf(SanctuaryRoute.TODAY, SanctuaryRoute.TIME_BLOCK, SanctuaryRoute.LEARN, SanctuaryRoute.VAULT, SanctuaryRoute.YOU)) {
                         "Root bottom-tab destination."
                     } else {
-                        "Pops back to Home or Plugins hub."
+                        "Pops back to owning hub or Today."
                     }
                 )
             }

@@ -526,3 +526,144 @@ test('runway, emergency target, savings rate, cross-hub links & sanitizer guard 
 
   assert.ok(sanitizeMoneyPillarState(null).accounts.length === 0);
 });
+
+test('personal runway and savings rate strictly exclude business cash, un-evidenced opportunities stay self-rated, and pathway defaults neutral', () => {
+  const fresh = createDefaultMoneyPillarState();
+  assert.equal(fresh.activePathwayId, '');
+  assert.equal(sanitizeMoneyPillarState(fresh).activePathwayId, '');
+  assert.equal(sanitizeMoneyPillarState({ activePathwayId: 'prog_editing_90d' }).activePathwayId, 'prog_editing_90d');
+
+  const selfRated = scoreOpportunity({
+    problemClarity: 5,
+    demandEvidence: 5,
+    skillFit: 5,
+    timeFeasibility: 5,
+    capitalRiskSafety: 5,
+    marginPotential: 5,
+    evidenceNote: '',
+    biggestRisk: '',
+    nextValidationTest: '',
+    evaluatedDateStr: '',
+  });
+  assert.equal(selfRated.tierLabel, 'Unvalidated / Self-Rated');
+
+  const evidenced = scoreOpportunity({
+    problemClarity: 4,
+    demandEvidence: 5,
+    skillFit: 4,
+    timeFeasibility: 4,
+    capitalRiskSafety: 5,
+    marginPotential: 4,
+    evidenceNote: '3 paid discovery calls and 2 repeat client orders.',
+    biggestRisk: '',
+    nextValidationTest: '',
+    evaluatedDateStr: '',
+  });
+  assert.equal(evidenced.tierLabel, 'Strong Candidate');
+
+  const seed = createSeedState();
+  const isolatedOverview = buildMoneyOverviewSummary(
+    {
+      ...seed,
+      moneyPillar: {
+        ...fresh,
+        primaryCurrencyCode: 'BDT',
+        selfAssessment: { ...fresh.selfAssessment, monthlyEssentialExpenseMinor: 100_000 },
+        accounts: [
+          {
+            id: 'p_bank',
+            name: 'Personal',
+            scope: 'personal',
+            kind: 'bank',
+            currencyCode: 'BDT',
+            openingBalanceMinor: 200_000,
+            notes: '',
+            archived: false,
+            createdAtMs: 1,
+            updatedAtMs: 1,
+          },
+          {
+            id: 'b_bank',
+            name: 'Business',
+            scope: 'business',
+            kind: 'bank',
+            currencyCode: 'BDT',
+            openingBalanceMinor: 1_000_000,
+            notes: '',
+            archived: false,
+            createdAtMs: 1,
+            updatedAtMs: 1,
+          },
+        ],
+        transactions: [
+          {
+            id: 'p_inc',
+            dateStr: '2026-12-01',
+            scope: 'personal',
+            direction: 'income',
+            status: 'received',
+            amountMinor: 100_000,
+            currencyCode: 'BDT',
+            category: 'Salary',
+            accountId: 'p_bank',
+            toAccountId: null,
+            ventureId: null,
+            deliveryId: null,
+            counterparty: '',
+            note: '',
+            isEssential: false,
+            createdAtMs: 1,
+            updatedAtMs: 1,
+          },
+          {
+            id: 'p_exp',
+            dateStr: '2026-12-02',
+            scope: 'personal',
+            direction: 'expense',
+            status: 'paid',
+            amountMinor: 80_000,
+            currencyCode: 'BDT',
+            category: 'Rent',
+            accountId: 'p_bank',
+            toAccountId: null,
+            ventureId: null,
+            deliveryId: null,
+            counterparty: '',
+            note: '',
+            isEssential: true,
+            createdAtMs: 1,
+            updatedAtMs: 1,
+          },
+          {
+            id: 'b_inc',
+            dateStr: '2026-12-03',
+            scope: 'business',
+            direction: 'income',
+            status: 'received',
+            amountMinor: 900_000,
+            currencyCode: 'BDT',
+            category: 'Client',
+            accountId: 'b_bank',
+            toAccountId: null,
+            ventureId: null,
+            deliveryId: null,
+            counterparty: '',
+            note: '',
+            isEssential: false,
+            createdAtMs: 1,
+            updatedAtMs: 1,
+          },
+        ],
+      },
+    },
+    '2026-12-15'
+  );
+
+  assert.equal(isolatedOverview.personalPrimaryCashMinor, 220_000);
+  assert.equal(isolatedOverview.businessPrimaryCashMinor, 1_900_000);
+  assert.ok(Math.abs((isolatedOverview.runwayMonthsEstimate ?? 0) - 2.2) < 0.01);
+  assert.ok(Math.abs((isolatedOverview.actualSavingsRatePercent ?? 0) - 20) < 0.01);
+  assert.equal(isolatedOverview.hasSelectedProgramme, false);
+  assert.equal(isolatedOverview.activeProgrammeTitle, 'No pathway selected');
+});
+

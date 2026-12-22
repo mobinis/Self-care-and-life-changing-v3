@@ -95,7 +95,8 @@ fun SanctuaryHeaderBar(
     onOpenPocketWinsJar: () -> Unit = {},
     onOpenThoughtReframe: () -> Unit = {},
     onOpenEveningShutdown: () -> Unit = {},
-    onOpenInsights: () -> Unit = {}
+    onOpenInsights: () -> Unit = {},
+    onOpenQuickAdd: () -> Unit = {}
 ) {
     val style = LocalSanctuaryStyle.current
     val haptic = LocalHapticFeedback.current
@@ -153,6 +154,9 @@ fun SanctuaryHeaderBar(
                     val routeCategory = remember(currentRoute, selectedGrowthHub) {
                         when (currentRoute) {
                             SanctuaryRoute.TIME_BLOCK -> "deep-work"
+                            SanctuaryRoute.LEARN -> "learning"
+                            SanctuaryRoute.VAULT -> "rest"
+                            SanctuaryRoute.YOU -> "systems"
                             SanctuaryRoute.GROWTH -> when (selectedGrowthHub) {
                                 GrowthHub.BODY -> "health"
                                 GrowthHub.LIBRARY, GrowthHub.THINGS_LEARNED, GrowthHub.RECALL, GrowthHub.MINDMAP, GrowthHub.EXPLORATION -> "learning"
@@ -208,11 +212,22 @@ fun SanctuaryHeaderBar(
                     }
                 }
 
-                // HeaderBar utility cluster: Shield (MVD) | Bell (Badge) | Sun/Moon | MoreHorizontal
+                // HeaderBar utility cluster: Quick Add (+) | Shield (MVD) | Bell (Badge) | Sun/Moon | MoreHorizontal
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
+                    HeaderSquareButton(
+                        icon = CairnIcons.Plus,
+                        contentDescription = "Quick Add",
+                        isActiveEmber = false,
+                        tint = style.ember,
+                        onClick = {
+                            haptic.performIfEnabled(style.hapticsEnabled, HapticFeedbackType.LongPress)
+                            onOpenQuickAdd()
+                        }
+                    )
+
                     HeaderSquareButton(
                         icon = CairnIcons.Shield,
                         contentDescription = if (lowEnergyOrMvdOn) {
@@ -846,7 +861,7 @@ private fun HeaderSquareButton(
 fun SanctuaryBottomBar(
     currentRoute: SanctuaryRoute,
     onSelectRoute: (SanctuaryRoute) -> Unit,
-    onOpenSpeedDial: () -> Unit
+    onOpenSpeedDial: () -> Unit = {}
 ) {
     val style = LocalSanctuaryStyle.current
     val haptic = LocalHapticFeedback.current
@@ -868,12 +883,12 @@ fun SanctuaryBottomBar(
                         .fillMaxWidth()
                         .widthIn(max = 900.dp)
                         .navigationBarsPadding()
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                        .padding(horizontal = 4.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceAround
+                    horizontalArrangement = Arrangement.SpaceEvenly
                 ) {
                     BottomNavTabItem(
-                        label = "Home",
+                        label = "Today",
                         icon = CairnIcons.CalendarCheck,
                         categoryKey = "deep-work",
                         selected = activeNavGroup == BottomNavGroupId.TODAY,
@@ -887,80 +902,43 @@ fun SanctuaryBottomBar(
                         label = "Plan",
                         icon = CairnIcons.Clock,
                         categoryKey = "systems",
-                        selected = activeNavGroup == BottomNavGroupId.TIME_BLOCK,
+                        selected = activeNavGroup == BottomNavGroupId.PLAN,
                         onClick = {
                             haptic.performIfEnabled(style.hapticsEnabled)
                             onSelectRoute(SanctuaryRoute.TIME_BLOCK)
                         },
                         modifier = Modifier.weight(1f)
                     )
-
-                    // Center Flat Ink Quick Action (+) matching Preview BottomNav
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .offset(y = (-6).dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Surface(
-                            modifier = Modifier.size(56.dp),
-                            shape = CircleShape,
-                            color = style.surface,
-                            border = BorderStroke(2.dp, style.surface),
-                            tonalElevation = 0.dp
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(1.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                FloatingActionButton(
-                                    onClick = {
-                                        haptic.performIfEnabled(style.hapticsEnabled, HapticFeedbackType.LongPress)
-                                        onOpenSpeedDial()
-                                    },
-                                    shape = CircleShape,
-                                    containerColor = style.ember,
-                                    contentColor = style.onEmber,
-                                    elevation = FloatingActionButtonDefaults.elevation(
-                                        defaultElevation = 0.dp,
-                                        pressedElevation = 0.dp,
-                                        hoveredElevation = 0.dp,
-                                        focusedElevation = 0.dp
-                                    ),
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .semantics {
-                                            contentDescription = "Quick Add"
-                                            role = Role.Button
-                                        }
-                                ) {
-                                    Icon(CairnIcons.Plus, contentDescription = null, modifier = Modifier.size(22.dp))
-                                }
-                            }
-                        }
-                    }
-
                     BottomNavTabItem(
-                        label = "Grow",
-                        icon = CairnIcons.Sprout,
-                        categoryKey = "health",
-                        selected = activeNavGroup == BottomNavGroupId.GROWTH,
+                        label = "Learn",
+                        icon = CairnIcons.BookOpen,
+                        categoryKey = "learning",
+                        selected = activeNavGroup == BottomNavGroupId.LEARN,
                         onClick = {
                             haptic.performIfEnabled(style.hapticsEnabled)
-                            onSelectRoute(SanctuaryRoute.GROWTH)
+                            onSelectRoute(SanctuaryRoute.LEARN)
                         },
                         modifier = Modifier.weight(1f)
                     )
                     BottomNavTabItem(
-                        label = "Reflect",
-                        icon = CairnIcons.BarChart3,
-                        categoryKey = "learning",
-                        selected = activeNavGroup == BottomNavGroupId.INSIGHTS,
+                        label = "Vault",
+                        icon = CairnIcons.Archive,
+                        categoryKey = "rest",
+                        selected = activeNavGroup == BottomNavGroupId.VAULT,
                         onClick = {
                             haptic.performIfEnabled(style.hapticsEnabled)
-                            onSelectRoute(SanctuaryRoute.REFLECT)
+                            onSelectRoute(SanctuaryRoute.VAULT)
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                    BottomNavTabItem(
+                        label = "You",
+                        icon = CairnIcons.User,
+                        categoryKey = "health",
+                        selected = activeNavGroup == BottomNavGroupId.YOU,
+                        onClick = {
+                            haptic.performIfEnabled(style.hapticsEnabled)
+                            onSelectRoute(SanctuaryRoute.YOU)
                         },
                         modifier = Modifier.weight(1f)
                     )

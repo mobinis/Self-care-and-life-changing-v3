@@ -546,7 +546,7 @@ data class MoneyPillarState(
     val activeTab: String = "overview", // "overview" | "ledger" | "learn" | "models" | "programs" | "ventures" | "tools"
     val primaryCurrencyCode: String = "BDT",
     val maxActiveVentures: Int = 2,
-    val activePathwayId: String = "prog_editing_90d",
+    val activePathwayId: String = "",
     val privacyMasked: Boolean = false,
     val accounts: List<MoneyAccount> = emptyList(),
     val transactions: List<MoneyTransaction> = emptyList(),

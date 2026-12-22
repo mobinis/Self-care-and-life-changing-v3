@@ -174,7 +174,7 @@ export function createDefaultMoneyPillarState(): MoneyPillarState {
     activeTab: 'overview',
     primaryCurrencyCode: 'BDT',
     maxActiveVentures: 2,
-    activePathwayId: 'prog_editing_90d',
+    activePathwayId: '',
     privacyMasked: false,
     accounts: [],
     transactions: [],
@@ -247,7 +247,7 @@ export function sanitizeMoneyPillarState(raw?: Partial<MoneyPillarState> | null)
   const activePathwayId =
     typeof clean.activePathwayId === 'string' && progIds.has(clean.activePathwayId)
       ? clean.activePathwayId
-      : 'prog_editing_90d';
+      : '';
   const selectedTrackId =
     typeof clean.selectedTrackId === 'string' && trackIds.has(clean.selectedTrackId)
       ? clean.selectedTrackId
@@ -862,11 +862,20 @@ export function scoreOpportunity(card: MoneyOpportunityScorecard): MoneyOpportun
   const weighted = prob * 15 + demand * 25 + fit * 15 + time * 15 + riskSafety * 15 + margin * 15;
   const totalScore = Math.max(0, Math.min(100, Math.round(weighted / 5)));
 
+  const hasObservedEvidence = (card.evidenceNote ?? '').trim().length >= 10;
   if (demand <= 2) {
     return {
       totalScore,
       tierLabel: 'Unvalidated',
       recommendation: 'Gather real buyer evidence before investing heavy time or money.',
+    };
+  }
+  if (!hasObservedEvidence) {
+    return {
+      totalScore,
+      tierLabel: 'Unvalidated / Self-Rated',
+      recommendation:
+        'Self-rated scores alone do not validate demand. Record concrete observed evidence (interviews, pre-orders, or paid pilots) before committing.',
     };
   }
   if (totalScore >= 78) {
@@ -1358,6 +1367,10 @@ export interface MoneyPillarOverviewSummary {
   activeProgrammeDone: number;
   activeProgrammeTotal: number;
   nextSuggestedAction: string;
+  personalPrimaryCashMinor: number;
+  businessPrimaryCashMinor: number;
+  businessPrimaryNetMinor: number;
+  hasSelectedProgramme: boolean;
 }
 
 export function buildMoneyOverviewSummary(
@@ -1367,15 +1380,20 @@ export function buildMoneyOverviewSummary(
   const money = sanitizeMoneyPillarState(appState.moneyPillar);
   const monthPrefix = dateStr.slice(0, 7);
   const summaries = computeLedgerSummariesByCurrency(money, null, monthPrefix);
-  const primarySummary =
-    summaries.find((s) => s.currencyCode === money.primaryCurrencyCode) ?? summaries[0] ?? null;
+  const personalSummaries = computeLedgerSummariesByCurrency(money, 'personal', monthPrefix);
+  const businessSummaries = computeLedgerSummariesByCurrency(money, 'business', monthPrefix);
+  const personalPrimary = personalSummaries.find((s) => s.currencyCode === money.primaryCurrencyCode) ?? null;
+  const businessPrimary = businessSummaries.find((s) => s.currencyCode === money.primaryCurrencyCode) ?? null;
   const essBurn = money.selfAssessment.monthlyEssentialExpenseMinor;
+  // Personal emergency runway & savings rate MUST strictly exclude Business cash/transactions.
   const runwayMonthsEstimate =
-    primarySummary && essBurn > 0 ? computeRunwayMonths(primarySummary.liquidCashMinor, essBurn) : null;
+    personalPrimary && essBurn > 0 ? computeRunwayMonths(personalPrimary.liquidCashMinor, essBurn) : null;
   const emergencyFundTargetMinor = computeEmergencyFundTargetMinor(money.selfAssessment);
-  const actualSavingsRatePercent = computeActualSavingsRatePercent(primarySummary);
-  const activeProg = MONEY_PROGRAMMES.find((p) => p.id === money.activePathwayId) ?? MONEY_PROGRAMMES[0];
-  const progState = money.programmeProgress[activeProg.id];
+  const actualSavingsRatePercent = computeActualSavingsRatePercent(personalPrimary);
+  const activeProg = money.activePathwayId
+    ? (MONEY_PROGRAMMES.find((p) => p.id === money.activePathwayId) ?? null)
+    : null;
+  const progState = activeProg ? money.programmeProgress[activeProg.id] : undefined;
   const lessonsCompletedCount = Object.values(money.lessonProgress).filter((p) => p.exercisePassed).length;
   const activeVenturesCount = money.ventures.filter((v) => ventureCountsTowardWip(v.status)).length;
   const activeWeeklyHoursCommitted = computeActiveWeeklyVentureHours(money);
@@ -1401,6 +1419,8 @@ export function buildMoneyOverviewSummary(
     nextSuggestedAction = 'Complete Lesson 1 in Learn to unlock competency tracking.';
   } else if (money.ventures.length === 0) {
     nextSuggestedAction = 'Explore Models and evaluate one focused earning pathway.';
+  } else if (!activeProg) {
+    nextSuggestedAction = 'Choose a learning or earning pathway in Learn & Tools when you are ready.';
   } else if (!progState || progState.completedMilestoneIds.length === 0) {
     nextSuggestedAction = `Check off milestone 1 in ${activeProg.title}.`;
   } else if (openLeadsCount > 0) {
@@ -1422,9 +1442,13 @@ export function buildMoneyOverviewSummary(
     runwayMonthsEstimate,
     emergencyFundTargetMinor,
     actualSavingsRatePercent,
-    activeProgrammeTitle: activeProg.title,
+    activeProgrammeTitle: activeProg?.title ?? 'No pathway selected',
     activeProgrammeDone: progState?.completedMilestoneIds.length ?? 0,
-    activeProgrammeTotal: activeProg.milestones.length,
+    activeProgrammeTotal: activeProg?.milestones.length ?? 0,
     nextSuggestedAction,
+    personalPrimaryCashMinor: personalPrimary?.liquidCashMinor ?? 0,
+    businessPrimaryCashMinor: businessPrimary?.liquidCashMinor ?? 0,
+    businessPrimaryNetMinor: businessPrimary?.realizedNetProfitMinor ?? 0,
+    hasSelectedProgramme: activeProg !== null,
   };
 }

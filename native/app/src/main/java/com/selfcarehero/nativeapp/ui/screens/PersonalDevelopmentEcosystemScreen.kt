@@ -117,11 +117,11 @@ fun PersonalDevelopmentEcosystemWorkspaceOverlay(
     }
     val activeDomain = remember(eco.activeDomainId) {
         PersonalDevelopmentCurriculumCatalog.domainById(eco.activeDomainId)
-            ?: PersonalDevelopmentCurriculumCatalog.DOMAINS.first()
+            ?: PersonalDevelopmentCurriculumCatalog.DOMAINS.firstOrNull()
     }
-    val activeLesson = remember(eco.activeLessonId, activeDomain.id) {
-        PersonalDevelopmentCurriculumCatalog.lessonById(eco.activeLessonId)
-            ?: PersonalDevelopmentCurriculumCatalog.lessonsForDomain(activeDomain.id).first()
+    val activeLesson = remember(eco.activeLessonId, activeDomain?.id) {
+        eco.activeLessonId?.let { PersonalDevelopmentCurriculumCatalog.lessonById(it) }
+            ?: activeDomain?.let { PersonalDevelopmentCurriculumCatalog.lessonsForDomain(it.id).firstOrNull() }
     }
 
     val tabs = remember {
@@ -242,16 +242,25 @@ fun PersonalDevelopmentEcosystemWorkspaceOverlay(
                 summary = summary,
                 viewModel = viewModel
             )
-            "lesson" -> EcosystemLessonTab(
-                eco = eco,
-                lesson = activeLesson,
-                lowEnergy = lowEnergy,
-                viewModel = viewModel,
-                onOpenEnglishScenario = { scenarioId ->
-                    viewModel.closeLearningEcosystem()
-                    viewModel.openEnglishStudio(mode = "scenarios", scenarioId = scenarioId)
-                }
-            )
+            "lesson" -> if (activeLesson != null) {
+                EcosystemLessonTab(
+                    eco = eco,
+                    lesson = activeLesson,
+                    lowEnergy = lowEnergy,
+                    viewModel = viewModel,
+                    onOpenEnglishScenario = { scenarioId ->
+                        viewModel.closeLearningEcosystem()
+                        viewModel.openEnglishStudio(mode = "scenarios", scenarioId = scenarioId)
+                    }
+                )
+            } else {
+                EcosystemDomainsTab(
+                    eco = eco,
+                    summary = summary,
+                    lowEnergy = lowEnergy,
+                    viewModel = viewModel
+                )
+            }
             "scenarios" -> EcosystemScenariosTab(
                 eco = eco,
                 viewModel = viewModel

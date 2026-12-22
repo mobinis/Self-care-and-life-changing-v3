@@ -662,7 +662,6 @@ object SeedDataFactory {
         NodeItem(id = "body", p = "0", e = "💪", n = "Body", k = "check", g = 1, nature = "skill", importance = "critical"),
         NodeItem(id = "mind", p = "0", e = "🌙", n = "Mind", k = "check", g = 1, nature = "skill", importance = "medium"),
         NodeItem(id = "care", p = "0", e = "🪥", n = "Care", k = "check", g = 1, nature = "skill", importance = "medium"),
-        NodeItem(id = "faith", p = "0", e = "🕌", n = "Faith", k = "check", g = 1, nature = "skill", importance = "high"),
         // Learn Sub-skills
         NodeItem(id = "l1", p = "learn", e = "🔎", n = "Deep-dive a topic", k = "check", g = 1, nature = "concept", importance = "high", routineTime = "evening"),
         NodeItem(id = "l2", p = "learn", e = "📖", n = "Read pages", k = "count", g = 10, u = "pages", sliderSteps = listOf("Skim index", "Read 5 pages", "Take notes", "Review takeaways"), nature = "skill", importance = "medium", routineTime = "anytime"),
@@ -681,17 +680,26 @@ object SeedDataFactory {
         NodeItem(id = "q", p = "mind", e = "📵", n = "No doom-scrolling", k = "quit", g = 1, nature = "habit", importance = "high", routineTime = "evening"),
         // Care Sub-skills
         NodeItem(id = "c1", p = "care", e = "🦷", n = "Brush teeth", k = "count", g = 2, u = "times", nature = "habit", importance = "critical", routineTime = "morning"),
-        NodeItem(id = "c2", p = "care", e = "🧼", n = "Gentle face wash", k = "check", g = 1, nature = "habit", importance = "medium", routineTime = "morning", ifThenAnchor = "After brushing teeth"),
-        // Faith Sub-skills
+        NodeItem(id = "c2", p = "care", e = "🧼", n = "Gentle face wash", k = "check", g = 1, nature = "habit", importance = "medium", routineTime = "morning", ifThenAnchor = "After brushing teeth")
+    )
+
+    fun optionalFaithNodes(): List<NodeItem> = listOf(
+        NodeItem(id = "faith", p = "0", e = "🕌", n = "Faith", k = "check", g = 1, nature = "skill", importance = "high"),
         NodeItem(id = "f1", p = "faith", e = "🤲", n = "Daily Prayer (Namaz)", k = "count", g = 5, u = "prayers", nature = "habit", importance = "critical", routineTime = "anytime"),
         NodeItem(id = "f2", p = "faith", e = "📿", n = "Quran recitation", k = "check", g = 1, nature = "habit", importance = "high", routineTime = "morning")
     )
 
     fun initialAlerts(): List<AlertItem> = listOf(
         AlertItem(id = "r_daily_learn", n = "Daily Learn Insight", icon = "💡", type = "custom", active = true, tm = "10:00"),
-        AlertItem(id = "r_water_check", n = "Stay Hydrated", icon = "💧", type = "custom", active = true, tm = "14:00", skillId = "w", skillName = "Drink water"),
-        AlertItem(id = "r_meds", n = "Morning Multivitamin", icon = "💊", type = "medicine", active = true, tm = "08:30", pillsCount = 28, pillsLowThreshold = 5),
+        AlertItem(id = "r_water_check", n = "Stay Hydrated", icon = "💧", type = "custom", active = true, tm = "14:00", skillId = "w", skillName = "Drink water")
+    )
+
+    fun optionalFaithAlerts(): List<AlertItem> = listOf(
         AlertItem(id = "r_prayer", n = "Daily Prayer Call", icon = "🕌", type = "prayer", active = true, tm = "13:00", skillId = "f1", skillName = "Daily Prayer (Namaz)")
+    )
+
+    fun optionalMedicationAlerts(): List<AlertItem> = listOf(
+        AlertItem(id = "r_meds", n = "Morning Multivitamin", icon = "💊", type = "medicine", active = true, tm = "08:30", pillsCount = 28, pillsLowThreshold = 5)
     )
 
     fun initialLearnedItems(clock: Clock = Clock.systemDefaultZone()): List<LearnedItem> {
@@ -982,13 +990,13 @@ object SeedDataFactory {
     )
 
     fun initialVideos(): List<VideoResourceItem> = listOf(
-        VideoResourceItem("vid_breathing", "Box Breathing & Somatic Reset", "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4", "Breathwork", "3 min", "Gentle visual pacer to balance autonomic nervous tone and soothe situational anxiety.", "🫁", listOf("Breathing", "Vagus Nerve", "Calm"), true),
-        VideoResourceItem("vid_listening", "The Art of Active Listening (How to Truly Hear People)", "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4", "Empathetic Listening", "10 min", "Mastering shift vs support responses, psychological safety, and listening for underlying feelings.", "💬", listOf("Listening", "Empathy", "Rapport", "HighEQ"), true),
-        VideoResourceItem("vid_boundaries", "How to Set Healthy Boundaries Without Guilt", "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4", "Healthy Boundaries", "11 min", "Framework for defining non-negotiables, communicating limits cleanly, and handling pushback calmly.", "🛡️", listOf("Boundaries", "Assertiveness", "Peace", "SelfCare"), true),
-        VideoResourceItem("vid_conflict", "Crucial Conversations: Navigating High-Stakes Conflict", "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4", "Handling Conflict", "12 min", "De-escalating heated disagreements and restoring mutual respect and safety.", "⚖️", listOf("Conflict", "Negotiation", "Deescalation", "STATE"), true),
-        VideoResourceItem("vid_confidence", "Speaking Confidently & Executive Presence", "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4", "Confident Speaking", "8 min", "Techniques for comfortable pauses, posture alignment, and grounded vocal clarity.", "🔥", listOf("Confidence", "Presence", "Voice"), false),
-        VideoResourceItem("vid_friends", "The Science of Adult Friendship & Overcoming The Liking Gap", "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4", "Making Friends", "14 min", "Attachment theory in social circles and overcoming the liking gap.", "🤝", listOf("Friendship", "SocialSkills", "LikingGap", "Connection"), true),
-        VideoResourceItem("vid_eq_emotions", "Emotional Intelligence: The Yale RULER Method", "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4", "High EQ & Emotions", "10 min", "Developing emotional granularity on the Mood Meter grid and proactive regulation.", "🧠", listOf("HighEQ", "MoodMeter", "SelfRegulation", "Granularity"), true)
+        VideoResourceItem("vid_breathing", "Box Breathing & Somatic Reset", "", "Breathwork", "3 min", "Placeholder topic — attach your own verified video link. Gentle visual pacer to balance autonomic nervous tone and soothe situational anxiety.", "🫁", listOf("Breathing", "Vagus Nerve", "Calm", "Placeholder"), true),
+        VideoResourceItem("vid_listening", "The Art of Active Listening (How to Truly Hear People)", "", "Empathetic Listening", "10 min", "Placeholder topic — attach your own verified video link. Mastering shift vs support responses, psychological safety, and listening for underlying feelings.", "💬", listOf("Listening", "Empathy", "Rapport", "Placeholder"), true),
+        VideoResourceItem("vid_boundaries", "How to Set Healthy Boundaries Without Guilt", "", "Healthy Boundaries", "11 min", "Placeholder topic — attach your own verified video link. Framework for defining non-negotiables, communicating limits cleanly, and handling pushback calmly.", "🛡️", listOf("Boundaries", "Assertiveness", "Peace", "Placeholder"), true),
+        VideoResourceItem("vid_conflict", "Crucial Conversations: Navigating High-Stakes Conflict", "", "Handling Conflict", "12 min", "Placeholder topic — attach your own verified video link. De-escalating heated disagreements and restoring mutual respect and safety.", "⚖️", listOf("Conflict", "Negotiation", "Deescalation", "Placeholder"), true),
+        VideoResourceItem("vid_confidence", "Speaking Confidently & Executive Presence", "", "Confident Speaking", "8 min", "Placeholder topic — attach your own verified video link. Techniques for comfortable pauses, posture alignment, and grounded vocal clarity.", "🔥", listOf("Confidence", "Presence", "Voice", "Placeholder"), false),
+        VideoResourceItem("vid_friends", "The Science of Adult Friendship & Overcoming The Liking Gap", "", "Making Friends", "14 min", "Placeholder topic — attach your own verified video link. Attachment theory in social circles and overcoming the liking gap.", "🤝", listOf("Friendship", "SocialSkills", "LikingGap", "Placeholder"), true),
+        VideoResourceItem("vid_eq_emotions", "Emotional Intelligence: The Yale RULER Method", "", "High EQ & Emotions", "10 min", "Placeholder topic — attach your own verified video link. Developing emotional granularity on the Mood Meter grid and proactive regulation.", "🧠", listOf("HighEQ", "MoodMeter", "SelfRegulation", "Placeholder"), true)
     )
 
     fun initialExplorations(clock: Clock = Clock.systemDefaultZone()): List<ExplorationItem> {

@@ -926,34 +926,28 @@ fun TodayScreen(
             )
         }
 
-        // 3a. Flagship Guided Practice Studio — Everyday English Speaking & Conversation Recommendation
-        item(key = "today-english-flagship-studio") {
-            EnglishFlagshipEntryCard(
-                appState = appState,
-                todayStr = today,
-                viewModel = viewModel,
-                compactMode = true
-            )
-        }
-
-        // 3a-2. Phase 5 Personal Development Ecosystem & Journal->Practice Bridge
-        item(key = "today-personal-dev-ecosystem") {
-            PersonalDevelopmentEcosystemEntryCard(
-                appState = appState,
-                todayStr = today,
-                viewModel = viewModel,
-                compactMode = true
-            )
-        }
-
-        // 3a-3. Stage 1 Money & Venture Pillar Entry Card
-        item(key = "today-money-pillar") {
-            MoneyPillarEntryCard(
-                appState = appState,
-                todayStr = today,
-                viewModel = viewModel,
-                compactMode = true
-            )
+        // 3a. Calm shortcut strip to Learn & Money (full workspaces now live in Learn & You tabs)
+        item(key = "today-learn-you-strip") {
+            CairnCard {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    CairnSecondaryButton(
+                        onClick = { onNavigate(SanctuaryRoute.LEARN) },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Open Learn")
+                    }
+                    CairnSecondaryButton(
+                        onClick = { onNavigate(SanctuaryRoute.YOU) },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Money & You")
+                    }
+                }
+            }
         }
 
         // 3b. Optional Single Becoming Practice Today Card (max 1 item, hideable, snoozable, swappable, Low-Energy aware)

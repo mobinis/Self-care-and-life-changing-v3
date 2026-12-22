@@ -190,8 +190,7 @@ internal fun MoneyModelsTab(money: MoneyPillarState, viewModel: SanctuaryViewMod
 @Composable
 internal fun MoneyProgramsTab(money: MoneyPillarState, viewModel: SanctuaryViewModel) {
     val style = LocalSanctuaryStyle.current
-    val activeProg = MoneyPillarCurriculumCatalog.programmeById(money.activePathwayId)
-        ?: MoneyPillarCurriculumCatalog.programmes.firstOrNull()
+    val activeProg = money.activePathwayId.takeIf { it.isNotBlank() }?.let { MoneyPillarCurriculumCatalog.programmeById(it) }
     val progState = activeProg?.let { money.programmeProgress[it.id] }
     val doneIds = progState?.completedMilestoneIds.orEmpty().toSet()
 
@@ -220,6 +219,24 @@ internal fun MoneyProgramsTab(money: MoneyPillarState, viewModel: SanctuaryViewM
                         label = p.title.substringBefore(" ("),
                         selected = p.id == activeProg?.id,
                         onClick = { viewModel.selectMoneyProgramme(p.id) }
+                    )
+                }
+            }
+        }
+
+        if (activeProg == null) {
+            item(key = "prog-unselected") {
+                CairnCard {
+                    Text(
+                        text = "Choose a Pathway (Optional)",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text
+                    )
+                    Text(
+                        text = "No earning or wealth pathway is pre-selected. Pick the track that fits your actual goal, time budget, and starting point — or stay focused purely on personal literacy and your ledger.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = style.text2
                     )
                 }
             }

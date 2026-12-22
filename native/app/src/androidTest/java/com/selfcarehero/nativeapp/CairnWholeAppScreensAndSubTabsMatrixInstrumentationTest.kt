@@ -375,7 +375,7 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
                 }
                 composeRule.waitForIdle()
                 CairnUiTestDriver.dismissOpenOverlayIfAny(composeRule)
-                CairnUiTestDriver.requireClickContentDesc(composeRule, "Home")
+                CairnUiTestDriver.requireClickContentDesc(composeRule, "Today")
                 composeRule.waitUntilAtLeastOneExists(hasText("Cairn"), timeoutMillis = 6_000L)
             }
             // Restore Low-Energy Mode off cleanly if still active
@@ -623,7 +623,7 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
                 CairnUiTestDriver.requireClickText(composeRule, label)
                 composeRule.waitForIdle()
                 CairnUiTestDriver.dismissOpenOverlayIfAny(composeRule)
-                CairnUiTestDriver.requireClickContentDesc(composeRule, "Home")
+                CairnUiTestDriver.requireClickContentDesc(composeRule, "Today")
             }
         }
     }

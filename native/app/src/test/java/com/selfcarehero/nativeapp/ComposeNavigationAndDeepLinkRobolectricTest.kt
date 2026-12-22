@@ -85,31 +85,35 @@ class ComposeNavigationAndDeepLinkRobolectricTest {
 
         composeTestRule.waitUntilAtLeastOneExists(hasContentDescription("More Options"), timeoutMillis = 8_000L)
         composeTestRule.onNodeWithText("Cairn").assertIsDisplayed()
-        composeTestRule.onNodeWithContentDescription("Home").assertIsSelected()
+        composeTestRule.onNodeWithContentDescription("Today").assertIsSelected()
 
         composeTestRule.onNodeWithContentDescription("Plan").performClick()
-        composeTestRule.waitUntilAtLeastOneExists(hasText("Time Blocking"), timeoutMillis = 5_000L)
+        composeTestRule.waitUntilAtLeastOneExists(hasText("Plan"), timeoutMillis = 5_000L)
         composeTestRule.onNodeWithContentDescription("Plan").assertIsSelected()
         composeTestRule.onNodeWithContentDescription("Back to Home").assertIsDisplayed()
 
-        composeTestRule.onNodeWithContentDescription("Grow").performClick()
-        composeTestRule.waitUntilAtLeastOneExists(hasText("Domains & Skills"), timeoutMillis = 5_000L)
-        composeTestRule.onNodeWithContentDescription("Grow").assertIsSelected()
+        composeTestRule.onNodeWithContentDescription("Learn").performClick()
+        composeTestRule.waitUntilAtLeastOneExists(hasText("Personal Development & Psychology"), timeoutMillis = 5_000L)
+        composeTestRule.onNodeWithContentDescription("Learn").assertIsSelected()
 
-        composeTestRule.onNodeWithContentDescription("Reflect").performClick()
-        composeTestRule.waitUntilAtLeastOneExists(hasText("Reflect & Journal"), timeoutMillis = 5_000L)
-        composeTestRule.onNodeWithContentDescription("Reflect").assertIsSelected()
+        composeTestRule.onNodeWithContentDescription("Vault").performClick()
+        composeTestRule.waitUntilAtLeastOneExists(hasText("Journal & Reflections"), timeoutMillis = 5_000L)
+        composeTestRule.onNodeWithContentDescription("Vault").assertIsSelected()
 
-        // More Options -> Insights & Analytics must route to INSIGHTS, distinct from REFLECT
+        composeTestRule.onNodeWithContentDescription("You").performClick()
+        composeTestRule.waitUntilAtLeastOneExists(hasText("Money & Venture Pillar"), timeoutMillis = 5_000L)
+        composeTestRule.onNodeWithContentDescription("You").assertIsSelected()
+
+        // More Options -> Insights & Analytics must route to INSIGHTS under YOU, distinct from VAULT/REFLECT
         composeTestRule.onNodeWithContentDescription("More Options").performClick()
         composeTestRule.waitUntilAtLeastOneExists(hasText("Insights & Analytics"), timeoutMillis = 5_000L)
         composeTestRule.onNodeWithText("Insights & Analytics").performScrollTo().performClick()
         composeTestRule.waitUntilAtLeastOneExists(hasText("Insights"), timeoutMillis = 5_000L)
-        composeTestRule.onNodeWithContentDescription("Reflect").assertIsSelected()
+        composeTestRule.onNodeWithContentDescription("You").assertIsSelected()
 
-        composeTestRule.onNodeWithContentDescription("Home").performClick()
+        composeTestRule.onNodeWithContentDescription("Today").performClick()
         composeTestRule.waitUntilAtLeastOneExists(hasText("Cairn"), timeoutMillis = 5_000L)
-        composeTestRule.onNodeWithContentDescription("Home").assertIsSelected()
+        composeTestRule.onNodeWithContentDescription("Today").assertIsSelected()
     }
 
     @Test
@@ -130,16 +134,16 @@ class ComposeNavigationAndDeepLinkRobolectricTest {
             )
         }
 
-        composeTestRule.waitUntilAtLeastOneExists(hasText("Time Blocking"), timeoutMillis = 8_000L)
+        composeTestRule.waitUntilAtLeastOneExists(hasText("Plan"), timeoutMillis = 8_000L)
         composeTestRule.onNodeWithContentDescription("Back to Home").assertIsDisplayed()
 
-        composeTestRule.onNodeWithContentDescription("Grow").performClick()
-        composeTestRule.waitUntilAtLeastOneExists(hasText("Domains & Skills"), timeoutMillis = 5_000L)
-        composeTestRule.onNodeWithContentDescription("Back to Time Blocking").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Learn").performClick()
+        composeTestRule.waitUntilAtLeastOneExists(hasText("Personal Development & Psychology"), timeoutMillis = 5_000L)
+        composeTestRule.onNodeWithContentDescription("Back to Plan").assertIsDisplayed()
 
-        // Back button must pop to Time Blocking, then back to Home ("Cairn")
-        composeTestRule.onNodeWithContentDescription("Back to Time Blocking").performClick()
-        composeTestRule.waitUntilAtLeastOneExists(hasText("Time Blocking"), timeoutMillis = 5_000L)
+        // Back button must pop to Plan, then back to Home ("Cairn")
+        composeTestRule.onNodeWithContentDescription("Back to Plan").performClick()
+        composeTestRule.waitUntilAtLeastOneExists(hasText("Plan"), timeoutMillis = 5_000L)
         composeTestRule.onNodeWithContentDescription("Back to Home").assertIsDisplayed()
 
         composeTestRule.onNodeWithContentDescription("Back to Home").performClick()

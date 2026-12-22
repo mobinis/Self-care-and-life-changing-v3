@@ -129,6 +129,13 @@ internal fun EcosystemPathTab(
                         indicatorColor = palette.ink
                     )
                 }
+                CairnSunkenBox {
+                    Text(
+                        text = "Evidence guide: Quiz checks, keyword rubrics, self-reports, and reflections do NOT prove real-world mastery. Deeper advanced/research-literacy units beyond the authored stages below are not yet included.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = style.text2
+                    )
+                }
             }
         }
 
