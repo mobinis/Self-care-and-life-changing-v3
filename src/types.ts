@@ -13,6 +13,7 @@ export type SanctuaryRouteId =
   | 'growth'
   | 'insights'
   | 'reflect'
+  | 'money'
   | 'urge'
   | 'ai_hub'
   | 'settings'
@@ -131,7 +132,8 @@ export type BlockLinkedEntityType =
   | 'workout'
   | 'relationship'
   | 'virtue'
-  | 'node';
+  | 'node'
+  | 'money_pillar';
 
 export interface TimeBlockTask {
   id: string;
@@ -720,4 +722,502 @@ export interface AppState {
   ecosystemFeed: EcosystemRippleEvent[];
   morningRoutine: MorningRoutinePlayerConfig;
   dayNotes: Record<string, string>;
+  moneyPillar?: MoneyPillarState;
+  wholeLifeProgress?: WholeLifeProgressState;
 }
+
+// ============================================================================
+// Money & Venture Pillar Types (parity with Native MoneyPillarModels.kt)
+// Integer minor units (e.g. poisha/cents) for zero floating-point drift.
+// ============================================================================
+
+export type MoneyTabId =
+  | 'overview'
+  | 'ledger'
+  | 'learn'
+  | 'models'
+  | 'programs'
+  | 'ventures'
+  | 'tools';
+
+export type MoneyFinanceScope = 'personal' | 'business';
+
+export type MoneyAccountKind =
+  | 'cash'
+  | 'bank'
+  | 'mobile_wallet'
+  | 'card'
+  | 'asset'
+  | 'liability';
+
+export type MoneyTxDirection =
+  | 'income'
+  | 'expense'
+  | 'owner_draw'
+  | 'owner_contribution'
+  | 'transfer';
+
+export type MoneyTxStatus =
+  | 'received'
+  | 'expected'
+  | 'invoiced'
+  | 'paid'
+  | 'committed'
+  | 'recurring_due'
+  | 'cancelled';
+
+export type MoneyVentureModelKind =
+  | 'employment_career'
+  | 'freelancing_services'
+  | 'ai_automation_agency'
+  | 'software_dev_agency'
+  | 'saas_subscription'
+  | 'ai_product_startup'
+  | 'digital_products'
+  | 'affiliate_marketing'
+  | 'ecommerce'
+  | 'content_media'
+  | 'investing_education';
+
+export type MoneyVentureStatus =
+  | 'evaluating'
+  | 'validating'
+  | 'active'
+  | 'paused'
+  | 'retired';
+
+export type MoneyLeadStage =
+  | 'discovered'
+  | 'contacted'
+  | 'replied'
+  | 'call'
+  | 'proposal_sent'
+  | 'won'
+  | 'lost'
+  | 'paused';
+
+export type MoneyDeliveryStatus =
+  | 'scoped'
+  | 'in_progress'
+  | 'in_review'
+  | 'revisions'
+  | 'delivered'
+  | 'completed'
+  | 'cancelled';
+
+export type MoneyContentStage =
+  | 'idea'
+  | 'research'
+  | 'script'
+  | 'record'
+  | 'edit'
+  | 'review'
+  | 'scheduled'
+  | 'published'
+  | 'retro';
+
+export type MoneyExerciseKind =
+  | 'multiple_choice'
+  | 'unit_economics_calc'
+  | 'decision_check'
+  | 'reflection';
+
+export interface MoneyCurrencySpec {
+  code: string;
+  symbol: string;
+  label: string;
+  minorDigits: number;
+}
+
+export interface MoneyFxReferenceRate {
+  id: string;
+  fromCurrency: string;
+  toCurrency: string;
+  rate: number;
+  asOfDate: string;
+  note: string;
+}
+
+export interface MoneyAccount {
+  id: string;
+  name: string;
+  scope: MoneyFinanceScope;
+  kind: MoneyAccountKind;
+  currencyCode: string;
+  openingBalanceMinor: number;
+  notes: string;
+  archived: boolean;
+  createdAtMs: number;
+  updatedAtMs: number;
+}
+
+export interface MoneyTransaction {
+  id: string;
+  dateStr: string;
+  scope: MoneyFinanceScope;
+  direction: MoneyTxDirection;
+  status: MoneyTxStatus;
+  amountMinor: number;
+  currencyCode: string;
+  category: string;
+  accountId: string | null;
+  toAccountId: string | null;
+  ventureId: string | null;
+  deliveryId: string | null;
+  counterparty: string;
+  note: string;
+  isEssential: boolean;
+  createdAtMs: number;
+  updatedAtMs: number;
+}
+
+export interface MoneyCommitment {
+  id: string;
+  title: string;
+  scope: MoneyFinanceScope;
+  direction: MoneyTxDirection;
+  amountMinor: number;
+  currencyCode: string;
+  cadenceDays: number;
+  nextDueDateStr: string;
+  category: string;
+  isEssential: boolean;
+  active: boolean;
+  ventureId: string | null;
+  note: string;
+  createdAtMs: number;
+}
+
+export interface MoneyBudgetCap {
+  id: string;
+  scope: MoneyFinanceScope;
+  category: string;
+  currencyCode: string;
+  monthlyCapMinor: number;
+  note: string;
+}
+
+export interface MoneyOpportunityScorecard {
+  problemClarity: number;
+  demandEvidence: number;
+  skillFit: number;
+  timeFeasibility: number;
+  capitalRiskSafety: number;
+  marginPotential: number;
+  evidenceNote: string;
+  biggestRisk: string;
+  nextValidationTest: string;
+  evaluatedDateStr: string;
+}
+
+export interface MoneyVenture {
+  id: string;
+  name: string;
+  modelKind: MoneyVentureModelKind;
+  status: MoneyVentureStatus;
+  currencyCode: string;
+  problemStatement: string;
+  targetAudience: string;
+  distributionChannel: string;
+  weeklyHoursBudget: number;
+  monthlyBudgetMinor: number;
+  systemsAndSopNote: string;
+  delegationNote: string;
+  pauseOrOverrideReason: string;
+  scorecard: MoneyOpportunityScorecard;
+  linkedGoalId: string | null;
+  linkedRoadmapGoalId: string | null;
+  linkedSkillId: string | null;
+  createdAtMs: number;
+  updatedAtMs: number;
+}
+
+export interface MoneyOffer {
+  id: string;
+  ventureId: string;
+  title: string;
+  targetCustomer: string;
+  deliverables: string;
+  turnaroundDays: number;
+  revisionLimit: number;
+  priceMinor: number;
+  currencyCode: string;
+  estimatedCostMinor: number;
+  active: boolean;
+  note: string;
+  createdAtMs: number;
+}
+
+export interface MoneyLead {
+  id: string;
+  ventureId: string;
+  name: string;
+  channel: string;
+  stage: MoneyLeadStage;
+  offerId: string | null;
+  estimatedValueMinor: number;
+  currencyCode: string;
+  nextFollowUpDateStr: string;
+  lastContactDateStr: string;
+  note: string;
+  linkedContactId: string | null;
+  createdAtMs: number;
+  updatedAtMs: number;
+}
+
+export interface MoneyClientDelivery {
+  id: string;
+  ventureId: string;
+  clientName: string;
+  projectTitle: string;
+  status: MoneyDeliveryStatus;
+  agreedFeeMinor: number;
+  currencyCode: string;
+  deadlineDateStr: string;
+  deliverablesSummary: string;
+  revisionNotes: string;
+  leadId: string | null;
+  linkedTimeBlockId: string | null;
+  completedDateStr: string;
+  createdAtMs: number;
+  updatedAtMs: number;
+}
+
+export interface MoneyPortfolioItem {
+  id: string;
+  ventureId: string | null;
+  title: string;
+  kind: 'sample' | 'case_study' | 'prototype' | 'template';
+  formatOrStack: string;
+  urlOrRef: string;
+  outcomeNote: string;
+  createdDateStr: string;
+}
+
+export interface MoneyContentItem {
+  id: string;
+  ventureId: string | null;
+  title: string;
+  platform: string;
+  stage: MoneyContentStage;
+  hookOrAngle: string;
+  ctaGoal: string;
+  targetDateStr: string;
+  metricNote: string;
+  linkedTimeBlockId: string | null;
+  createdAtMs: number;
+  updatedAtMs: number;
+}
+
+export interface MoneyMilestone {
+  id: string;
+  title: string;
+  category: 'resilience' | 'income' | 'venture' | 'wealth' | 'learning';
+  targetAmountMinor: number | null;
+  currentAmountMinor: number | null;
+  currencyCode: string;
+  targetDateStr: string;
+  achieved: boolean;
+  achievedDateStr: string;
+  note: string;
+  ventureId: string | null;
+  linkedGoalId: string | null;
+  linkedRoadmapGoalId: string | null;
+  createdAtMs: number;
+}
+
+export interface MoneySelfAssessment {
+  awarenessLevel: number;
+  budgetingConfidence: number;
+  earningClarity: number;
+  riskAwareness: number;
+  emergencyRunwayTargetMonths: number;
+  targetSavingsRatePercent: number;
+  monthlyEssentialExpenseMinor: number;
+  currencyCode: string;
+  moneyMindsetNote: string;
+  checkedBiases: string[];
+  updatedDateStr: string;
+}
+
+export interface MoneyLessonProgress {
+  lessonId: string;
+  explored: boolean;
+  exercisePassed: boolean;
+  reflectionSubmitted: boolean;
+  completedDateStr: string;
+  lastAttemptMs: number;
+}
+
+export interface MoneyExerciseAttempt {
+  id: string;
+  exerciseId: string;
+  lessonId: string;
+  selectedOptionIndex: number | null;
+  numericAnswer: string;
+  reflectionText: string;
+  passed: boolean;
+  feedback: string;
+  dateStr: string;
+  timestampMs: number;
+}
+
+export interface MoneyProgrammeProgress {
+  programmeId: string;
+  startedDateStr: string;
+  completedMilestoneIds: string[];
+  milestoneNotes: Record<string, string>;
+  retroCompleted: boolean;
+  retroClientsWon: number;
+  retroRevenueMinor: number;
+  retroCurrencyCode: string;
+  retroLessonsLearned: string;
+  retroNextDecision: string;
+  updatedAtMs: number;
+}
+
+export interface MoneyForecastInputs {
+  currencyCode: string;
+  startingCashMinor: number;
+  monthlyIncomeMinor: number;
+  monthlyExpenseMinor: number;
+  conservativeIncomeFactor: number;
+  stretchIncomeFactor: number;
+  horizonMonths: number;
+}
+
+export interface MoneyUnitEconomicsInputs {
+  currencyCode: string;
+  priceMinor: number;
+  variableCostMinor: number;
+  monthlyFixedCostMinor: number;
+  monthlyMarketingSpendMinor: number;
+  newCustomersPerMonth: number;
+  avgCustomerLifespanMonths: number;
+}
+
+export interface MoneyPillarState {
+  activeTab: MoneyTabId;
+  primaryCurrencyCode: string;
+  maxActiveVentures: number;
+  activePathwayId: string;
+  privacyMasked: boolean;
+  accounts: MoneyAccount[];
+  transactions: MoneyTransaction[];
+  commitments: MoneyCommitment[];
+  budgetCaps: MoneyBudgetCap[];
+  optInFxRates: MoneyFxReferenceRate[];
+  ventures: MoneyVenture[];
+  offers: MoneyOffer[];
+  leads: MoneyLead[];
+  deliveries: MoneyClientDelivery[];
+  portfolioItems: MoneyPortfolioItem[];
+  contentItems: MoneyContentItem[];
+  milestones: MoneyMilestone[];
+  selfAssessment: MoneySelfAssessment;
+  lessonProgress: Record<string, MoneyLessonProgress>;
+  exerciseAttempts: MoneyExerciseAttempt[];
+  competencyStages: Record<string, number>;
+  programmeProgress: Record<string, MoneyProgrammeProgress>;
+  forecastInputs: MoneyForecastInputs;
+  unitEconomicsInputs: MoneyUnitEconomicsInputs;
+  selectedTrackId: string;
+  selectedLessonId: string;
+  selectedVentureId: string | null;
+  lastUpdatedMs: number;
+}
+
+// ============================================================================
+// Whole-Life 16-Domain Development System
+// ============================================================================
+
+export type WholeLifePillarGroup = 'body' | 'mind' | 'craft' | 'life';
+
+export type WholeLifeEpistemicTag =
+  | 'established_finding'
+  | 'practical_framework'
+  | 'scientific_theory'
+  | 'needs_sourcing';
+
+export interface WholeLifeCompetency {
+  id: string;
+  domainId: string;
+  title: string;
+  observableIndicator: string;
+}
+
+export interface WholeLifeLesson {
+  id: string;
+  domainId: string;
+  title: string;
+  durationMinutes: number;
+  epistemicTag: WholeLifeEpistemicTag;
+  summary: string;
+  keyPrinciples: string[];
+  commonTrap: string;
+  recallPrompt: string;
+  recallAnswer: string;
+}
+
+export interface WholeLifeExercise {
+  id: string;
+  domainId: string;
+  prompt: string;
+  options: string[];
+  correctIndex: number;
+  explanation: string;
+}
+
+export interface WholeLifeDomainSpec {
+  id: string;
+  order: number;
+  title: string;
+  shortTitle: string;
+  pillarGroup: WholeLifePillarGroup;
+  linkedScorecardKeys: string[];
+  linkedGrowthHub: GrowthHubId;
+  linkedRoute?: SanctuaryRouteId;
+  specialActionLabel?: string;
+  summary: string;
+  whyItMatters: string;
+  nonClinicalBoundaryNote: string;
+  microChallengeTitle: string;
+  defaultBlockCategory: string;
+  defaultBlockMinutes: number;
+  competencies: WholeLifeCompetency[];
+  lessons: WholeLifeLesson[];
+  exercise: WholeLifeExercise;
+}
+
+export interface WholeLifeProgressState {
+  activeDomainId: string;
+  completedLessonIds: string[];
+  completedExerciseIds: string[];
+  practicalActionCounts: Record<string, number>;
+  updatedAtMs: number;
+}
+
+export interface WholeLifeDomainReadiness {
+  domain: WholeLifeDomainSpec;
+  baselineScoreAvg: number;
+  targetScoreAvg: number;
+  completedLessons: number;
+  totalLessons: number;
+  exercisePassed: boolean;
+  actionsLogged: number;
+  linkedGoalsCount: number;
+  linkedBlocksCount: number;
+  readinessPct: number;
+  nextStepHint: string;
+}
+
+export interface WholeLifePortfolioSummary {
+  domains: WholeLifeDomainReadiness[];
+  avgReadinessPct: number;
+  masteredExercisesCount: number;
+  completedLessonsCount: number;
+  totalLessonsCount: number;
+  strongestDomain: WholeLifeDomainReadiness | null;
+  bottleneckDomain: WholeLifeDomainReadiness | null;
+}
+

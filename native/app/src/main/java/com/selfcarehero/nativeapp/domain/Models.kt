@@ -1700,7 +1700,18 @@ data class AppState(
     // Cairn Phase 5 Personal Development Learning Ecosystem (backward-compatible optional field; Room stays v5)
     val learningEcosystem: LearningEcosystemState? = null,
     // Cairn Stage 1 Money & Venture Pillar (backward-compatible optional field; Room stays v5)
-    val moneyPillar: MoneyPillarState? = null
+    val moneyPillar: MoneyPillarState? = null,
+    // Cairn Stage 2 Whole-Life 16-Domain Development System (backward-compatible optional field; Room stays v5)
+    val wholeLifeProgress: WholeLifeProgressState? = null
+)
+
+@Serializable
+data class WholeLifeProgressState(
+    val activeDomainId: String = "wl_physical_vitality",
+    val completedLessonIds: List<String> = emptyList(),
+    val completedExerciseIds: List<String> = emptyList(),
+    val practicalActionCounts: Map<String, Int> = emptyMap(),
+    val updatedAtMs: Long = 0L
 )
 
 @Serializable

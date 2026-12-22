@@ -78,6 +78,7 @@ import com.selfcarehero.nativeapp.domain.SelfCarePsychologyEngine
 import com.selfcarehero.nativeapp.domain.TimeBlockLifecycleEngine
 import com.selfcarehero.nativeapp.domain.TimeBlockTimerEngine
 import com.selfcarehero.nativeapp.domain.TimeBlockingEngine
+import com.selfcarehero.nativeapp.domain.WholeLifeDomainEngine
 import com.selfcarehero.nativeapp.domain.TimelineAgendaEntry
 import com.selfcarehero.nativeapp.domain.TodayNavigationEngine
 import com.selfcarehero.nativeapp.domain.TodayScheduleStatus
@@ -2855,6 +2856,36 @@ fun TodayScreen(
                             }
                         }
                     }
+                }
+            }
+        }
+        }
+
+        // 5c. Whole-Life 16-Domain Readiness & Next Leverage Card (HUBS tab)
+        if (activeHomeTab == TodayHomeTab.HUBS) {
+        item(key = "whole-life-portfolio-card") {
+            val wlSummary = remember(appState) { WholeLifeDomainEngine.computePortfolioSummary(appState) }
+            val nextDom = wlSummary.bottleneckDomain
+            SanctuarySectionCard(
+                title = "16 Whole-Life Domains · ${wlSummary.avgReadinessPct}%",
+                subtitle = "${wlSummary.completedLessonsCount}/${wlSummary.totalLessonsCount} lessons · ${wlSummary.masteredExercisesCount}/16 checks mastered",
+                categoryKey = "learning",
+                icon = CairnIcons.Globe,
+                actionLabel = "Open Atlas",
+                onAction = { onNavigateGrowth(GrowthHub.DOMAINS) }
+            ) {
+                if (nextDom != null) {
+                    Text(
+                        text = "Highest leverage: ${nextDom.domain.shortTitle} (${nextDom.readinessPct}%) — ${nextDom.nextStepHint}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = style.text2
+                    )
+                }
+                CairnSecondaryButton(
+                    onClick = { onNavigateGrowth(GrowthHub.DOMAINS) },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Open 16 Whole-Life Domains", style = MaterialTheme.typography.labelMedium)
                 }
             }
         }

@@ -45,6 +45,33 @@ import {
   parseSafeNumberInput,
   sanitizeImportedSnapshot,
 } from '../engines/stateSanitizer';
+import {
+  attemptSetVentureStatus,
+  convertWonLeadToDelivery,
+  createLinkedMoneyRoadmapGoal,
+  deleteDeliveryPreservingLedger,
+  deleteVenturePreservingLedger,
+  evaluateMoneyExercise,
+  logCommitmentAsTransaction,
+  logDeliveryFeeToLedger,
+  normalizeCurrencyCode,
+  sanitizeMoneyPillarState,
+  saveMoneyConceptToRecall,
+  saveProgrammeRetro,
+  scheduleMoneyTimeBlockInAppState,
+  toggleProgrammeMilestone,
+  type MoneyWipTransitionResult,
+} from '../engines/moneyPillarEngine';
+import {
+  findWholeLifeDomain,
+  findWholeLifeLesson,
+} from '../engines/wholeLifeCatalog';
+import {
+  evaluateWholeLifeExercise,
+  incrementWholeLifePracticalAction,
+  sanitizeWholeLifeProgressState,
+  toggleWholeLifeLessonCompletion,
+} from '../engines/wholeLifeEngine';
 import type {
   AntiGoalItem,
   AppState,
@@ -56,6 +83,21 @@ import type {
   LayoutDensityId,
   LifeSystem,
   MeasurableTarget,
+  MoneyAccountKind,
+  MoneyContentStage,
+  MoneyDeliveryStatus,
+  MoneyFinanceScope,
+  MoneyForecastInputs,
+  MoneyLeadStage,
+  MoneyMilestone,
+  MoneyOpportunityScorecard,
+  MoneyPillarState,
+  MoneyTabId,
+  MoneyTxDirection,
+  MoneyTxStatus,
+  MoneyUnitEconomicsInputs,
+  MoneyVentureModelKind,
+  MoneyVentureStatus,
   NodeItem,
   OfflinePluginItem,
   QuietHoursConfig,
@@ -285,6 +327,180 @@ interface AppContextValue {
   exportBackupJson: () => string;
   importBackupJson: (raw: string) => { ok: boolean; error?: string };
   resetDemoState: () => void;
+
+  // Money & Venture Pillar
+  selectMoneyTab: (tab: MoneyTabId) => void;
+  toggleMoneyPrivacyMask: () => void;
+  setMoneyPrimaryCurrency: (currencyCode: string) => void;
+  setMoneyMaxActiveVentures: (maxActive: number) => void;
+  selectMoneyProgramme: (programmeId: string) => void;
+  selectMoneyTrackAndLesson: (trackId: string, lessonId?: string) => void;
+  selectMoneyVenture: (ventureId: string | null) => void;
+  addMoneyAccount: (input: {
+    name: string;
+    scope: MoneyFinanceScope;
+    kind: MoneyAccountKind;
+    currencyCode: string;
+    openingBalanceMinor: number;
+    notes?: string;
+  }) => void;
+  archiveMoneyAccount: (accountId: string) => void;
+  addMoneyTransaction: (input: {
+    dateStr: string;
+    scope: MoneyFinanceScope;
+    direction: MoneyTxDirection;
+    status: MoneyTxStatus;
+    amountMinor: number;
+    currencyCode: string;
+    category: string;
+    accountId: string | null;
+    toAccountId?: string | null;
+    ventureId?: string | null;
+    deliveryId?: string | null;
+    counterparty?: string;
+    note?: string;
+    isEssential?: boolean;
+  }) => void;
+  updateMoneyTransactionStatus: (txId: string, status: MoneyTxStatus) => void;
+  deleteMoneyTransaction: (txId: string) => void;
+  addMoneyCommitment: (input: {
+    title: string;
+    scope: MoneyFinanceScope;
+    direction: MoneyTxDirection;
+    amountMinor: number;
+    currencyCode: string;
+    cadenceDays: number;
+    nextDueDateStr: string;
+    category: string;
+    isEssential: boolean;
+    ventureId?: string | null;
+    note?: string;
+  }) => void;
+  logMoneyCommitmentNow: (commitmentId: string, accountId?: string | null) => void;
+  deactivateMoneyCommitment: (commitmentId: string) => void;
+  addMoneyBudgetCap: (input: {
+    scope: MoneyFinanceScope;
+    category: string;
+    currencyCode: string;
+    monthlyCapMinor: number;
+    note?: string;
+  }) => void;
+  deleteMoneyBudgetCap: (capId: string) => void;
+  saveMoneyFxRate: (input: {
+    fromCurrency: string;
+    toCurrency: string;
+    rate: number;
+    asOfDate: string;
+    note?: string;
+  }) => void;
+  createMoneyVenture: (input: {
+    name: string;
+    modelKind: MoneyVentureModelKind;
+    currencyCode: string;
+    problemStatement: string;
+    targetAudience?: string;
+    distributionChannel?: string;
+    weeklyHoursBudget?: number;
+    monthlyBudgetMinor?: number;
+  }) => string | null;
+  trySetMoneyVentureStatus: (
+    ventureId: string,
+    targetStatus: MoneyVentureStatus,
+    overrideWipWithReason?: string | null
+  ) => MoneyWipTransitionResult;
+  updateMoneyVentureScorecard: (ventureId: string, patch: Partial<MoneyOpportunityScorecard>) => void;
+  updateMoneyVentureOperations: (
+    ventureId: string,
+    patch: { systemsAndSopNote?: string; delegationNote?: string; weeklyHoursBudget?: number }
+  ) => void;
+  deleteMoneyVenturePreservingLedger: (ventureId: string) => void;
+  addMoneyOffer: (input: {
+    ventureId: string;
+    title: string;
+    targetCustomer: string;
+    deliverables: string;
+    turnaroundDays: number;
+    revisionLimit: number;
+    priceMinor: number;
+    currencyCode: string;
+    estimatedCostMinor: number;
+  }) => void;
+  addMoneyLead: (input: {
+    ventureId: string;
+    name: string;
+    channel: string;
+    estimatedValueMinor: number;
+    currencyCode: string;
+    nextFollowUpDateStr?: string;
+    note?: string;
+  }) => void;
+  advanceMoneyLeadStage: (leadId: string, stage: MoneyLeadStage) => void;
+  convertMoneyWonLeadToDelivery: (leadId: string, projectTitleOverride?: string | null) => void;
+  addMoneyClientDelivery: (input: {
+    ventureId: string;
+    clientName: string;
+    projectTitle: string;
+    agreedFeeMinor: number;
+    currencyCode: string;
+    deadlineDateStr: string;
+    deliverablesSummary?: string;
+  }) => void;
+  updateMoneyDeliveryStatus: (deliveryId: string, status: MoneyDeliveryStatus) => void;
+  logMoneyDeliveryToLedger: (deliveryId: string, status: MoneyTxStatus) => void;
+  deleteMoneyDeliveryPreservingLedger: (deliveryId: string) => void;
+  addMoneyPortfolioItem: (input: {
+    ventureId: string | null;
+    title: string;
+    kind: 'sample' | 'case_study' | 'prototype' | 'template';
+    formatOrStack: string;
+    urlOrRef: string;
+    outcomeNote?: string;
+  }) => void;
+  addMoneyContentItem: (input: {
+    ventureId: string | null;
+    title: string;
+    platform: string;
+    hookOrAngle?: string;
+    ctaGoal?: string;
+    targetDateStr?: string;
+  }) => void;
+  updateMoneyContentStage: (contentId: string, stage: MoneyContentStage) => void;
+  addMoneyMilestone: (input: {
+    title: string;
+    category: MoneyMilestone['category'];
+    targetAmountMinor: number | null;
+    currencyCode: string;
+    targetDateStr: string;
+    ventureId?: string | null;
+    linkToRoadmap?: boolean;
+  }) => void;
+  toggleMoneyMilestoneAchieved: (milestoneId: string) => void;
+  submitMoneyExercise: (
+    lessonId: string,
+    input: { selectedOptionIndex?: number | null; numericRaw?: string; reflectionText?: string }
+  ) => ReturnType<typeof evaluateMoneyExercise>;
+  saveMoneyLessonToRecall: (lessonId: string) => boolean;
+  toggleMoneyProgrammeMilestone: (programmeId: string, milestoneId: string, note?: string | null) => void;
+  saveMoneyProgrammeRetro: (input: {
+    programmeId: string;
+    clientsWon: number;
+    revenueMinor: number;
+    currencyCode: string;
+    lessonsLearned: string;
+    nextDecision: string;
+  }) => void;
+  saveMoneySelfAssessment: (patch: Partial<MoneyPillarState['selfAssessment']>) => void;
+  toggleMoneyBiasCheck: (biasId: string) => void;
+  updateMoneyUnitEconomicsInputs: (patch: Partial<MoneyUnitEconomicsInputs>) => void;
+  updateMoneyForecastInputs: (patch: Partial<MoneyForecastInputs>) => void;
+  scheduleMoneyFocusBlock: (title: string, durationMinutes: number, linkedEntityId?: string) => void;
+
+  // Whole-Life 16-Domain Development System
+  selectWholeLifeDomain: (domainId: string) => void;
+  toggleWholeLifeLesson: (lessonId: string) => void;
+  submitWholeLifeExercise: (domainId: string, chosenIndex: number) => { isCorrect: boolean; explanation: string };
+  saveWholeLifeLessonToRecall: (lessonId: string) => boolean;
+  logWholeLifePracticalAction: (domainId: string) => void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -2728,6 +2944,877 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     showToast('Reset workspace to clean initial seed');
   }, [commitState, showToast]);
 
+  // ============================================================================
+  // Money & Venture Pillar Actions
+  // ============================================================================
+
+  const mutateMoney = useCallback(
+    (updater: (mp: MoneyPillarState, app: AppState) => MoneyPillarState) => {
+      const curr = stateRef.current;
+      const mp = sanitizeMoneyPillarState(curr.moneyPillar);
+      const updated = updater(mp, curr);
+      commitState({ ...curr, moneyPillar: { ...updated, lastUpdatedMs: Date.now() } });
+    },
+    [commitState]
+  );
+
+  const selectMoneyTab = useCallback(
+    (tab: MoneyTabId) => mutateMoney((mp) => ({ ...mp, activeTab: tab })),
+    [mutateMoney]
+  );
+
+  const toggleMoneyPrivacyMask = useCallback(
+    () => mutateMoney((mp) => ({ ...mp, privacyMasked: !mp.privacyMasked })),
+    [mutateMoney]
+  );
+
+  const setMoneyPrimaryCurrency = useCallback(
+    (currencyCode: string) => {
+      const norm = normalizeCurrencyCode(currencyCode);
+      mutateMoney((mp) => ({
+        ...mp,
+        primaryCurrencyCode: norm,
+        selfAssessment: { ...mp.selfAssessment, currencyCode: norm },
+      }));
+    },
+    [mutateMoney]
+  );
+
+  const setMoneyMaxActiveVentures = useCallback(
+    (maxActive: number) => {
+      const clamped = Math.max(1, Math.min(5, Math.round(maxActive)));
+      mutateMoney((mp) => ({ ...mp, maxActiveVentures: clamped }));
+      showToast(`WIP ceiling set to ${clamped} active venture(s)`);
+    },
+    [mutateMoney, showToast]
+  );
+
+  const selectMoneyProgramme = useCallback(
+    (programmeId: string) => mutateMoney((mp) => ({ ...mp, activePathwayId: programmeId })),
+    [mutateMoney]
+  );
+
+  const selectMoneyTrackAndLesson = useCallback(
+    (trackId: string, lessonId?: string) =>
+      mutateMoney((mp) => ({
+        ...mp,
+        selectedTrackId: trackId,
+        ...(lessonId ? { selectedLessonId: lessonId } : {}),
+      })),
+    [mutateMoney]
+  );
+
+  const selectMoneyVenture = useCallback(
+    (ventureId: string | null) => mutateMoney((mp) => ({ ...mp, selectedVentureId: ventureId })),
+    [mutateMoney]
+  );
+
+  const addMoneyAccount: AppContextValue['addMoneyAccount'] = useCallback(
+    (input) => {
+      const name = input.name.trim();
+      if (!name) return;
+      const nowMs = Date.now();
+      mutateMoney((mp) => ({
+        ...mp,
+        accounts: [
+          {
+            id: nextId('macct'),
+            name,
+            scope: input.scope,
+            kind: input.kind,
+            currencyCode: normalizeCurrencyCode(input.currencyCode),
+            openingBalanceMinor: Math.trunc(input.openingBalanceMinor || 0),
+            notes: input.notes?.trim() ?? '',
+            archived: false,
+            createdAtMs: nowMs,
+            updatedAtMs: nowMs,
+          },
+          ...mp.accounts,
+        ],
+      }));
+      showToast(`Added account '${name}'`);
+    },
+    [mutateMoney, nextId, showToast]
+  );
+
+  const archiveMoneyAccount = useCallback(
+    (accountId: string) => {
+      mutateMoney((mp) => ({
+        ...mp,
+        accounts: mp.accounts.map((a) =>
+          a.id === accountId ? { ...a, archived: !a.archived, updatedAtMs: Date.now() } : a
+        ),
+      }));
+    },
+    [mutateMoney]
+  );
+
+  const addMoneyTransaction: AppContextValue['addMoneyTransaction'] = useCallback(
+    (input) => {
+      const amt = Math.max(0, Math.trunc(input.amountMinor || 0));
+      if (amt <= 0) return;
+      const nowMs = Date.now();
+      mutateMoney((mp) => ({
+        ...mp,
+        transactions: [
+          {
+            id: nextId('mtx'),
+            dateStr: input.dateStr || todayStr(),
+            scope: input.scope,
+            direction: input.direction,
+            status: input.status,
+            amountMinor: amt,
+            currencyCode: normalizeCurrencyCode(input.currencyCode),
+            category: input.category.trim() || 'General',
+            accountId: input.accountId,
+            toAccountId: input.toAccountId ?? null,
+            ventureId: input.ventureId ?? null,
+            deliveryId: input.deliveryId ?? null,
+            counterparty: input.counterparty?.trim() ?? '',
+            note: input.note?.trim() ?? '',
+            isEssential: Boolean(input.isEssential),
+            createdAtMs: nowMs,
+            updatedAtMs: nowMs,
+          },
+          ...mp.transactions,
+        ],
+      }));
+      showToast('Transaction recorded');
+    },
+    [mutateMoney, nextId, showToast]
+  );
+
+  const updateMoneyTransactionStatus = useCallback(
+    (txId: string, status: MoneyTxStatus) => {
+      mutateMoney((mp) => ({
+        ...mp,
+        transactions: mp.transactions.map((tx) =>
+          tx.id === txId ? { ...tx, status, updatedAtMs: Date.now() } : tx
+        ),
+      }));
+    },
+    [mutateMoney]
+  );
+
+  const deleteMoneyTransaction = useCallback(
+    (txId: string) => {
+      mutateMoney((mp) => ({
+        ...mp,
+        transactions: mp.transactions.filter((tx) => tx.id !== txId),
+      }));
+      showToast('Removed transaction');
+    },
+    [mutateMoney, showToast]
+  );
+
+  const addMoneyCommitment: AppContextValue['addMoneyCommitment'] = useCallback(
+    (input) => {
+      const title = input.title.trim();
+      if (!title) return;
+      mutateMoney((mp) => ({
+        ...mp,
+        commitments: [
+          {
+            id: nextId('mcm'),
+            title,
+            scope: input.scope,
+            direction: input.direction,
+            amountMinor: Math.max(0, Math.trunc(input.amountMinor || 0)),
+            currencyCode: normalizeCurrencyCode(input.currencyCode),
+            cadenceDays: Math.max(1, Math.min(365, Math.round(input.cadenceDays || 30))),
+            nextDueDateStr: input.nextDueDateStr || todayStr(),
+            category: input.category.trim() || 'Bills',
+            isEssential: Boolean(input.isEssential),
+            active: true,
+            ventureId: input.ventureId ?? null,
+            note: input.note?.trim() ?? '',
+            createdAtMs: Date.now(),
+          },
+          ...mp.commitments,
+        ],
+      }));
+      showToast(`Added commitment '${title}'`);
+    },
+    [mutateMoney, nextId, showToast]
+  );
+
+  const logMoneyCommitmentNow = useCallback(
+    (commitmentId: string, accountId: string | null = null) => {
+      mutateMoney((mp) => logCommitmentAsTransaction(mp, commitmentId, accountId, todayStr()));
+      showToast('Logged recurring commitment to ledger');
+    },
+    [mutateMoney, showToast]
+  );
+
+  const deactivateMoneyCommitment = useCallback(
+    (commitmentId: string) => {
+      mutateMoney((mp) => ({
+        ...mp,
+        commitments: mp.commitments.map((c) =>
+          c.id === commitmentId ? { ...c, active: !c.active } : c
+        ),
+      }));
+    },
+    [mutateMoney]
+  );
+
+  const addMoneyBudgetCap: AppContextValue['addMoneyBudgetCap'] = useCallback(
+    (input) => {
+      const category = input.category.trim();
+      if (!category) return;
+      mutateMoney((mp) => ({
+        ...mp,
+        budgetCaps: [
+          {
+            id: nextId('mbc'),
+            scope: input.scope,
+            category,
+            currencyCode: normalizeCurrencyCode(input.currencyCode),
+            monthlyCapMinor: Math.max(0, Math.trunc(input.monthlyCapMinor || 0)),
+            note: input.note?.trim() ?? '',
+          },
+          ...mp.budgetCaps,
+        ],
+      }));
+      showToast(`Added monthly cap for ${category}`);
+    },
+    [mutateMoney, nextId, showToast]
+  );
+
+  const deleteMoneyBudgetCap = useCallback(
+    (capId: string) => {
+      mutateMoney((mp) => ({
+        ...mp,
+        budgetCaps: mp.budgetCaps.filter((b) => b.id !== capId),
+      }));
+    },
+    [mutateMoney]
+  );
+
+  const saveMoneyFxRate: AppContextValue['saveMoneyFxRate'] = useCallback(
+    (input) => {
+      if (!Number.isFinite(input.rate) || input.rate <= 0) return;
+      const from = normalizeCurrencyCode(input.fromCurrency);
+      const to = normalizeCurrencyCode(input.toCurrency);
+      if (from === to) return;
+      mutateMoney((mp) => ({
+        ...mp,
+        optInFxRates: [
+          {
+            id: nextId('mfx'),
+            fromCurrency: from,
+            toCurrency: to,
+            rate: input.rate,
+            asOfDate: input.asOfDate || todayStr(),
+            note: input.note?.trim() ?? 'Manual reference rate',
+          },
+          ...mp.optInFxRates.filter((r) => !(r.fromCurrency === from && r.toCurrency === to)),
+        ],
+      }));
+      showToast(`Saved dated FX reference ${from} -> ${to}`);
+    },
+    [mutateMoney, nextId, showToast]
+  );
+
+  const createMoneyVenture: AppContextValue['createMoneyVenture'] = useCallback(
+    (input) => {
+      const name = input.name.trim();
+      if (!name) return null;
+      const id = nextId('mvnt');
+      const nowMs = Date.now();
+      mutateMoney((mp) => ({
+        ...mp,
+        selectedVentureId: id,
+        activeTab: 'ventures',
+        ventures: [
+          {
+            id,
+            name,
+            modelKind: input.modelKind,
+            status: 'evaluating',
+            currencyCode: normalizeCurrencyCode(input.currencyCode),
+            problemStatement: input.problemStatement.trim(),
+            targetAudience: input.targetAudience?.trim() ?? '',
+            distributionChannel: input.distributionChannel?.trim() ?? '',
+            weeklyHoursBudget: Math.max(1, Math.min(80, Math.round(input.weeklyHoursBudget ?? 6))),
+            monthlyBudgetMinor: Math.max(0, Math.trunc(input.monthlyBudgetMinor ?? 0)),
+            systemsAndSopNote: '',
+            delegationNote: '',
+            pauseOrOverrideReason: '',
+            scorecard: {
+              problemClarity: 3,
+              demandEvidence: 2,
+              skillFit: 3,
+              timeFeasibility: 3,
+              capitalRiskSafety: 4,
+              marginPotential: 3,
+              evidenceNote: '',
+              biggestRisk: '',
+              nextValidationTest: '',
+              evaluatedDateStr: todayStr(),
+            },
+            linkedGoalId: null,
+            linkedRoadmapGoalId: null,
+            linkedSkillId: null,
+            createdAtMs: nowMs,
+            updatedAtMs: nowMs,
+          },
+          ...mp.ventures,
+        ],
+      }));
+      showToast(`Created '${name}' in Evaluating stage`);
+      return id;
+    },
+    [mutateMoney, nextId, showToast]
+  );
+
+  const trySetMoneyVentureStatus: AppContextValue['trySetMoneyVentureStatus'] = useCallback(
+    (ventureId, targetStatus, overrideWipWithReason = null) => {
+      const curr = stateRef.current;
+      const mp = sanitizeMoneyPillarState(curr.moneyPillar);
+      const res = attemptSetVentureStatus(mp, ventureId, targetStatus, overrideWipWithReason);
+      if (res.allowed) {
+        commitState({ ...curr, moneyPillar: res.updatedState });
+        showToast(`Venture moved to ${targetStatus}`);
+      }
+      return res;
+    },
+    [commitState, showToast]
+  );
+
+  const updateMoneyVentureScorecard: AppContextValue['updateMoneyVentureScorecard'] = useCallback(
+    (ventureId, patch) => {
+      mutateMoney((mp) => ({
+        ...mp,
+        ventures: mp.ventures.map((v) =>
+          v.id === ventureId
+            ? {
+                ...v,
+                scorecard: { ...v.scorecard, ...patch, evaluatedDateStr: todayStr() },
+                updatedAtMs: Date.now(),
+              }
+            : v
+        ),
+      }));
+    },
+    [mutateMoney]
+  );
+
+  const updateMoneyVentureOperations: AppContextValue['updateMoneyVentureOperations'] = useCallback(
+    (ventureId, patch) => {
+      mutateMoney((mp) => ({
+        ...mp,
+        ventures: mp.ventures.map((v) =>
+          v.id === ventureId
+            ? {
+                ...v,
+                ...(patch.systemsAndSopNote !== undefined ? { systemsAndSopNote: patch.systemsAndSopNote } : {}),
+                ...(patch.delegationNote !== undefined ? { delegationNote: patch.delegationNote } : {}),
+                ...(patch.weeklyHoursBudget !== undefined
+                  ? { weeklyHoursBudget: Math.max(1, Math.min(80, Math.round(patch.weeklyHoursBudget))) }
+                  : {}),
+                updatedAtMs: Date.now(),
+              }
+            : v
+        ),
+      }));
+      showToast('Updated venture operations plan');
+    },
+    [mutateMoney, showToast]
+  );
+
+  const deleteMoneyVenturePreservingLedger = useCallback(
+    (ventureId: string) => {
+      mutateMoney((mp) => deleteVenturePreservingLedger(mp, ventureId));
+      showToast('Removed venture (ledger history preserved)');
+    },
+    [mutateMoney, showToast]
+  );
+
+  const addMoneyOffer: AppContextValue['addMoneyOffer'] = useCallback(
+    (input) => {
+      const title = input.title.trim();
+      if (!title) return;
+      mutateMoney((mp) => ({
+        ...mp,
+        offers: [
+          {
+            id: nextId('moff'),
+            ventureId: input.ventureId,
+            title,
+            targetCustomer: input.targetCustomer.trim(),
+            deliverables: input.deliverables.trim(),
+            turnaroundDays: Math.max(1, Math.min(365, Math.round(input.turnaroundDays || 7))),
+            revisionLimit: Math.max(0, Math.min(20, Math.round(input.revisionLimit || 2))),
+            priceMinor: Math.max(0, Math.trunc(input.priceMinor || 0)),
+            currencyCode: normalizeCurrencyCode(input.currencyCode),
+            estimatedCostMinor: Math.max(0, Math.trunc(input.estimatedCostMinor || 0)),
+            active: true,
+            note: '',
+            createdAtMs: Date.now(),
+          },
+          ...mp.offers,
+        ],
+      }));
+      showToast(`Added offer '${title}'`);
+    },
+    [mutateMoney, nextId, showToast]
+  );
+
+  const addMoneyLead: AppContextValue['addMoneyLead'] = useCallback(
+    (input) => {
+      const name = input.name.trim();
+      if (!name) return;
+      const nowMs = Date.now();
+      mutateMoney((mp) => ({
+        ...mp,
+        leads: [
+          {
+            id: nextId('mld'),
+            ventureId: input.ventureId,
+            name,
+            channel: input.channel.trim() || 'Direct',
+            stage: 'discovered',
+            offerId: null,
+            estimatedValueMinor: Math.max(0, Math.trunc(input.estimatedValueMinor || 0)),
+            currencyCode: normalizeCurrencyCode(input.currencyCode),
+            nextFollowUpDateStr: input.nextFollowUpDateStr || todayStr(),
+            lastContactDateStr: todayStr(),
+            note: input.note?.trim() ?? '',
+            linkedContactId: null,
+            createdAtMs: nowMs,
+            updatedAtMs: nowMs,
+          },
+          ...mp.leads,
+        ],
+      }));
+      showToast(`Added lead '${name}'`);
+    },
+    [mutateMoney, nextId, showToast]
+  );
+
+  const advanceMoneyLeadStage = useCallback(
+    (leadId: string, stage: MoneyLeadStage) => {
+      mutateMoney((mp) => ({
+        ...mp,
+        leads: mp.leads.map((l) =>
+          l.id === leadId ? { ...l, stage, lastContactDateStr: todayStr(), updatedAtMs: Date.now() } : l
+        ),
+      }));
+    },
+    [mutateMoney]
+  );
+
+  const convertMoneyWonLeadToDelivery = useCallback(
+    (leadId: string, projectTitleOverride: string | null = null) => {
+      mutateMoney((mp) => convertWonLeadToDelivery(mp, leadId, projectTitleOverride, todayStr()).updatedState);
+      showToast('Lead converted to scoped delivery');
+    },
+    [mutateMoney, showToast]
+  );
+
+  const addMoneyClientDelivery: AppContextValue['addMoneyClientDelivery'] = useCallback(
+    (input) => {
+      const clientName = input.clientName.trim();
+      const projectTitle = input.projectTitle.trim();
+      if (!clientName || !projectTitle) return;
+      const nowMs = Date.now();
+      mutateMoney((mp) => ({
+        ...mp,
+        deliveries: [
+          {
+            id: nextId('mdel'),
+            ventureId: input.ventureId,
+            clientName,
+            projectTitle,
+            status: 'scoped',
+            agreedFeeMinor: Math.max(0, Math.trunc(input.agreedFeeMinor || 0)),
+            currencyCode: normalizeCurrencyCode(input.currencyCode),
+            deadlineDateStr: input.deadlineDateStr || todayStr(),
+            deliverablesSummary: input.deliverablesSummary?.trim() ?? '',
+            revisionNotes: '',
+            leadId: null,
+            linkedTimeBlockId: null,
+            completedDateStr: '',
+            createdAtMs: nowMs,
+            updatedAtMs: nowMs,
+          },
+          ...mp.deliveries,
+        ],
+      }));
+      showToast(`Added delivery '${projectTitle}'`);
+    },
+    [mutateMoney, nextId, showToast]
+  );
+
+  const updateMoneyDeliveryStatus = useCallback(
+    (deliveryId: string, status: MoneyDeliveryStatus) => {
+      mutateMoney((mp) => ({
+        ...mp,
+        deliveries: mp.deliveries.map((d) =>
+          d.id === deliveryId
+            ? {
+                ...d,
+                status,
+                completedDateStr: status === 'completed' ? todayStr() : d.completedDateStr,
+                updatedAtMs: Date.now(),
+              }
+            : d
+        ),
+      }));
+    },
+    [mutateMoney]
+  );
+
+  const logMoneyDeliveryToLedger = useCallback(
+    (deliveryId: string, status: MoneyTxStatus) => {
+      mutateMoney((mp) => logDeliveryFeeToLedger(mp, deliveryId, status, null, todayStr()).updatedState);
+      showToast(`Logged delivery fee as ${status}`);
+    },
+    [mutateMoney, showToast]
+  );
+
+  const deleteMoneyDeliveryPreservingLedger = useCallback(
+    (deliveryId: string) => {
+      mutateMoney((mp) => deleteDeliveryPreservingLedger(mp, deliveryId));
+      showToast('Removed delivery (ledger history preserved)');
+    },
+    [mutateMoney, showToast]
+  );
+
+  const addMoneyPortfolioItem: AppContextValue['addMoneyPortfolioItem'] = useCallback(
+    (input) => {
+      const title = input.title.trim();
+      if (!title) return;
+      mutateMoney((mp) => ({
+        ...mp,
+        portfolioItems: [
+          {
+            id: nextId('mpf'),
+            ventureId: input.ventureId,
+            title,
+            kind: input.kind,
+            formatOrStack: input.formatOrStack.trim(),
+            urlOrRef: input.urlOrRef.trim(),
+            outcomeNote: input.outcomeNote?.trim() ?? '',
+            createdDateStr: todayStr(),
+          },
+          ...mp.portfolioItems,
+        ],
+      }));
+      showToast(`Added proof asset '${title}'`);
+    },
+    [mutateMoney, nextId, showToast]
+  );
+
+  const addMoneyContentItem: AppContextValue['addMoneyContentItem'] = useCallback(
+    (input) => {
+      const title = input.title.trim();
+      if (!title) return;
+      const nowMs = Date.now();
+      mutateMoney((mp) => ({
+        ...mp,
+        contentItems: [
+          {
+            id: nextId('mcnt'),
+            ventureId: input.ventureId,
+            title,
+            platform: input.platform.trim() || 'Short-form Video',
+            stage: 'idea',
+            hookOrAngle: input.hookOrAngle?.trim() ?? '',
+            ctaGoal: input.ctaGoal?.trim() ?? '',
+            targetDateStr: input.targetDateStr || todayStr(),
+            metricNote: '',
+            linkedTimeBlockId: null,
+            createdAtMs: nowMs,
+            updatedAtMs: nowMs,
+          },
+          ...mp.contentItems,
+        ],
+      }));
+      showToast(`Added content item '${title}'`);
+    },
+    [mutateMoney, nextId, showToast]
+  );
+
+  const updateMoneyContentStage = useCallback(
+    (contentId: string, stage: MoneyContentStage) => {
+      mutateMoney((mp) => ({
+        ...mp,
+        contentItems: mp.contentItems.map((c) =>
+          c.id === contentId ? { ...c, stage, updatedAtMs: Date.now() } : c
+        ),
+      }));
+    },
+    [mutateMoney]
+  );
+
+  const addMoneyMilestone: AppContextValue['addMoneyMilestone'] = useCallback(
+    (input) => {
+      const title = input.title.trim();
+      if (!title) return;
+      const curr = stateRef.current;
+      let updatedApp = curr;
+      let linkedRoadmapGoalId: string | null = null;
+      if (input.linkToRoadmap) {
+        const linked = createLinkedMoneyRoadmapGoal(curr, title, `Money milestone (${input.category})`);
+        updatedApp = linked.updatedAppState;
+        linkedRoadmapGoalId = linked.goal.id;
+      }
+      const mp = sanitizeMoneyPillarState(updatedApp.moneyPillar);
+      commitState({
+        ...updatedApp,
+        moneyPillar: {
+          ...mp,
+          milestones: [
+            {
+              id: nextId('mms'),
+              title,
+              category: input.category,
+              targetAmountMinor: input.targetAmountMinor,
+              currentAmountMinor: null,
+              currencyCode: normalizeCurrencyCode(input.currencyCode),
+              targetDateStr: input.targetDateStr || todayStr(),
+              achieved: false,
+              achievedDateStr: '',
+              note: '',
+              ventureId: input.ventureId ?? null,
+              linkedGoalId: null,
+              linkedRoadmapGoalId,
+              createdAtMs: Date.now(),
+            },
+            ...mp.milestones,
+          ],
+          lastUpdatedMs: Date.now(),
+        },
+      });
+      showToast(linkedRoadmapGoalId ? `Added milestone & linked Roadmap goal` : `Added milestone '${title}'`);
+    },
+    [commitState, nextId, showToast]
+  );
+
+  const toggleMoneyMilestoneAchieved = useCallback(
+    (milestoneId: string) => {
+      mutateMoney((mp) => ({
+        ...mp,
+        milestones: mp.milestones.map((m) =>
+          m.id === milestoneId
+            ? { ...m, achieved: !m.achieved, achievedDateStr: !m.achieved ? todayStr() : '' }
+            : m
+        ),
+      }));
+    },
+    [mutateMoney]
+  );
+
+  const submitMoneyExercise: AppContextValue['submitMoneyExercise'] = useCallback(
+    (lessonId, input) => {
+      const curr = stateRef.current;
+      const mp = sanitizeMoneyPillarState(curr.moneyPillar);
+      const result = evaluateMoneyExercise(mp, lessonId, input, todayStr());
+      if (!result) return null;
+      commitState({ ...curr, moneyPillar: result.updatedState });
+      if (result.attempt.passed) {
+        showToast(result.competencyAdvanced ? 'Exercise passed — competency advanced!' : 'Exercise passed!');
+      }
+      return result;
+    },
+    [commitState, showToast]
+  );
+
+  const saveMoneyLessonToRecall = useCallback(
+    (lessonId: string) => {
+      const curr = stateRef.current;
+      const res = saveMoneyConceptToRecall(curr, lessonId, todayStr());
+      if (!res.item) {
+        showToast('Concept is already saved in Active Recall');
+        return false;
+      }
+      commitState(res.updatedAppState);
+      showToast(`Saved '${res.item.title}' to SM-2 Active Recall`);
+      return true;
+    },
+    [commitState, showToast]
+  );
+
+  const toggleMoneyProgrammeMilestone = useCallback(
+    (programmeId: string, milestoneId: string, note: string | null = null) => {
+      mutateMoney((mp) => toggleProgrammeMilestone(mp, programmeId, milestoneId, note, todayStr()));
+    },
+    [mutateMoney]
+  );
+
+  const saveMoneyProgrammeRetro: AppContextValue['saveMoneyProgrammeRetro'] = useCallback(
+    (input) => {
+      mutateMoney((mp) =>
+        saveProgrammeRetro(
+          mp,
+          input.programmeId,
+          input.clientsWon,
+          input.revenueMinor,
+          input.currencyCode,
+          input.lessonsLearned,
+          input.nextDecision,
+          todayStr()
+        )
+      );
+      showToast('Saved programme retrospective');
+    },
+    [mutateMoney, showToast]
+  );
+
+  const saveMoneySelfAssessment = useCallback(
+    (patch: Partial<MoneyPillarState['selfAssessment']>) => {
+      mutateMoney((mp) => ({
+        ...mp,
+        selfAssessment: {
+          ...mp.selfAssessment,
+          ...patch,
+          updatedDateStr: todayStr(),
+        },
+      }));
+      showToast('Updated Money self-assessment & baseline');
+    },
+    [mutateMoney, showToast]
+  );
+
+  const toggleMoneyBiasCheck = useCallback(
+    (biasId: string) => {
+      mutateMoney((mp) => {
+        const exists = mp.selfAssessment.checkedBiases.includes(biasId);
+        return {
+          ...mp,
+          selfAssessment: {
+            ...mp.selfAssessment,
+            checkedBiases: exists
+              ? mp.selfAssessment.checkedBiases.filter((b) => b !== biasId)
+              : [...mp.selfAssessment.checkedBiases, biasId],
+          },
+        };
+      });
+    },
+    [mutateMoney]
+  );
+
+  const updateMoneyUnitEconomicsInputs = useCallback(
+    (patch: Partial<MoneyUnitEconomicsInputs>) => {
+      mutateMoney((mp) => ({
+        ...mp,
+        unitEconomicsInputs: { ...mp.unitEconomicsInputs, ...patch },
+      }));
+    },
+    [mutateMoney]
+  );
+
+  const updateMoneyForecastInputs = useCallback(
+    (patch: Partial<MoneyForecastInputs>) => {
+      mutateMoney((mp) => ({
+        ...mp,
+        forecastInputs: { ...mp.forecastInputs, ...patch },
+      }));
+    },
+    [mutateMoney]
+  );
+
+  const scheduleMoneyFocusBlock = useCallback(
+    (title: string, durationMinutes: number, linkedEntityId?: string) => {
+      const curr = stateRef.current;
+      const res = scheduleMoneyTimeBlockInAppState(
+        curr,
+        title,
+        durationMinutes,
+        linkedEntityId,
+        todayStr()
+      );
+      commitState(res.updatedAppState);
+      showToast(`Scheduled '${res.block.title}' (${res.block.estimatedDurationMinutes}m) into Today`);
+    },
+    [commitState, showToast]
+  );
+
+  // === WHOLE-LIFE 16-DOMAIN DEVELOPMENT SYSTEM ===
+  const selectWholeLifeDomain = useCallback(
+    (domainId: string) => {
+      if (!findWholeLifeDomain(domainId)) return;
+      const curr = stateRef.current;
+      const wl = sanitizeWholeLifeProgressState(curr.wholeLifeProgress);
+      commitState({
+        ...curr,
+        wholeLifeProgress: {
+          ...wl,
+          activeDomainId: domainId,
+          updatedAtMs: Date.now(),
+        },
+      });
+    },
+    [commitState]
+  );
+
+  const toggleWholeLifeLesson = useCallback(
+    (lessonId: string) => {
+      const curr = stateRef.current;
+      const wl = sanitizeWholeLifeProgressState(curr.wholeLifeProgress);
+      const nextWl = toggleWholeLifeLessonCompletion(wl, lessonId);
+      const completed = nextWl.completedLessonIds.includes(lessonId);
+      commitState({ ...curr, wholeLifeProgress: nextWl });
+      if (completed) {
+        showToast('Marked Whole-Life lesson completed');
+      }
+    },
+    [commitState, showToast]
+  );
+
+  const submitWholeLifeExercise = useCallback(
+    (domainId: string, chosenIndex: number) => {
+      const curr = stateRef.current;
+      const wl = sanitizeWholeLifeProgressState(curr.wholeLifeProgress);
+      const res = evaluateWholeLifeExercise(wl, domainId, chosenIndex);
+      commitState({ ...curr, wholeLifeProgress: res.nextProgress });
+      showToast(res.isCorrect ? 'Self-check passed!' : 'Review explanation and try again');
+      return { isCorrect: res.isCorrect, explanation: res.explanation };
+    },
+    [commitState, showToast]
+  );
+
+  const saveWholeLifeLessonToRecall = useCallback(
+    (lessonId: string) => {
+      const lesson = findWholeLifeLesson(lessonId);
+      if (!lesson) return false;
+      const curr = stateRef.current;
+      const dup = curr.learnedItems.some(
+        (i) => i.title.trim().toLowerCase() === lesson.title.trim().toLowerCase()
+      );
+      if (dup) {
+        showToast('Concept already in Feynman & SM-2 Recall vault');
+        return false;
+      }
+      const dom = findWholeLifeDomain(lesson.domainId);
+      addLearnedItem(
+        lesson.title,
+        lesson.summary,
+        lesson.recallPrompt,
+        lesson.recallAnswer,
+        dom?.pillarGroup === 'body' ? 'body' : dom?.pillarGroup === 'craft' ? 'work' : 'learn',
+        dom?.shortTitle ?? 'Whole-Life'
+      );
+      return true;
+    },
+    [addLearnedItem, showToast]
+  );
+
+  const logWholeLifePracticalAction = useCallback(
+    (domainId: string) => {
+      const dom = findWholeLifeDomain(domainId);
+      if (!dom) return;
+      const curr = stateRef.current;
+      const wl = sanitizeWholeLifeProgressState(curr.wholeLifeProgress);
+      const nextWl = incrementWholeLifePracticalAction(wl, domainId);
+      commitState({ ...curr, wholeLifeProgress: nextWl });
+      showToast(`Logged applied rep for ${dom.shortTitle}`);
+    },
+    [commitState, showToast]
+  );
+
   return (
     <AppContext.Provider
       value={{
@@ -2841,6 +3928,56 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         exportBackupJson,
         importBackupJson,
         resetDemoState,
+        selectMoneyTab,
+        toggleMoneyPrivacyMask,
+        setMoneyPrimaryCurrency,
+        setMoneyMaxActiveVentures,
+        selectMoneyProgramme,
+        selectMoneyTrackAndLesson,
+        selectMoneyVenture,
+        addMoneyAccount,
+        archiveMoneyAccount,
+        addMoneyTransaction,
+        updateMoneyTransactionStatus,
+        deleteMoneyTransaction,
+        addMoneyCommitment,
+        logMoneyCommitmentNow,
+        deactivateMoneyCommitment,
+        addMoneyBudgetCap,
+        deleteMoneyBudgetCap,
+        saveMoneyFxRate,
+        createMoneyVenture,
+        trySetMoneyVentureStatus,
+        updateMoneyVentureScorecard,
+        updateMoneyVentureOperations,
+        deleteMoneyVenturePreservingLedger,
+        addMoneyOffer,
+        addMoneyLead,
+        advanceMoneyLeadStage,
+        convertMoneyWonLeadToDelivery,
+        addMoneyClientDelivery,
+        updateMoneyDeliveryStatus,
+        logMoneyDeliveryToLedger,
+        deleteMoneyDeliveryPreservingLedger,
+        addMoneyPortfolioItem,
+        addMoneyContentItem,
+        updateMoneyContentStage,
+        addMoneyMilestone,
+        toggleMoneyMilestoneAchieved,
+        submitMoneyExercise,
+        saveMoneyLessonToRecall,
+        toggleMoneyProgrammeMilestone,
+        saveMoneyProgrammeRetro,
+        saveMoneySelfAssessment,
+        toggleMoneyBiasCheck,
+        updateMoneyUnitEconomicsInputs,
+        updateMoneyForecastInputs,
+        scheduleMoneyFocusBlock,
+        selectWholeLifeDomain,
+        toggleWholeLifeLesson,
+        submitWholeLifeExercise,
+        saveWholeLifeLessonToRecall,
+        logWholeLifePracticalAction,
       }}
     >
       {children}

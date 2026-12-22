@@ -121,6 +121,13 @@ export const ROUTE_FIDELITY_MAP: Record<SanctuaryRouteId, FidelityEntry> = {
     summary: 'Preview of plugin manifest metadata and permissions.',
     androidDifference: 'Android enforces runtime isolation against native host contributions.',
   },
+  money: {
+    key: 'money',
+    label: 'Money & Ventures',
+    tier: 'simulated',
+    summary: 'Multi-currency integer minor-unit ledger, 7-track curriculum, programmes, and venture CRM in browser storage.',
+    androidDifference: 'Android encrypts financial records inside Room v5 + Android Keystore biometric/PIN lock.',
+  },
 };
 
 export const GROWTH_HUB_FIDELITY_MAP: Record<GrowthHubId, FidelityTier> = {

@@ -647,7 +647,9 @@ object BackupEngine {
             learnedItems = s25.learnedItems?.takeIf { it.isNotEmpty() } ?: SeedDataFactory.initialLearnedItems(clock),
             connectedDomains = s25.connectedDomains?.takeIf { it.isNotEmpty() }
                 ?: RelationshipEngine.createInitialTransformationDomains(nowMs),
-            systems = s25.systems?.map { LifeSystemEngine.normalizeLifeSystem(it, nowMs) } ?: emptyList()
+            systems = s25.systems?.map { LifeSystemEngine.normalizeLifeSystem(it, nowMs) } ?: emptyList(),
+            moneyPillar = s25.moneyPillar,
+            wholeLifeProgress = s25.wholeLifeProgress
         )
     }
 }

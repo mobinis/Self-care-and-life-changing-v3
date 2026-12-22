@@ -10,6 +10,7 @@ import {
   Clock,
   Coins,
   Compass,
+  Landmark,
   Lock,
   Moon,
   MoreHorizontal,
@@ -93,15 +94,18 @@ const aiHubViewLazy = createRetryableLazy(() =>
 const timeBlockingViewLazy = createRetryableLazy(() =>
   import('./views/TimeBlockingView').then((m) => ({ default: m.TimeBlockingView }))
 );
+const moneyViewLazy = createRetryableLazy(() =>
+  import('./views/MoneyView').then((m) => ({ default: m.MoneyView }))
+);
 
 const GROWTH_META: Record<GrowthHubId, { title: string; subtitle: string }> = {
-  domains: { title: 'Domains', subtitle: '14 life areas, scorecards & IF-THEN cues' },
+  domains: { title: 'Domains', subtitle: '16 whole-life areas, scorecards, lessons & actions' },
   systems: { title: 'Life Systems', subtitle: 'Repeatable methods & conditional contingencies' },
   things_learned: { title: 'Things I Learned', subtitle: 'Principles & SM-2 retrieval deck' },
   roadmap: { title: 'Roadmap', subtitle: '30d, 90d & yearly milestones' },
   mindmap: { title: 'Mind Map', subtitle: 'Concept Architecture Studio & cross-links' },
   body: { title: 'Calisthenics', subtitle: 'Movement readiness, PR vault & workout player' },
-  studio: { title: 'Transformation', subtitle: 'Focus cycles & 14-domain balance' },
+  studio: { title: 'Transformation', subtitle: 'Focus cycles & whole-life domain balance' },
   lab: { title: 'Progression Lab', subtitle: 'Targets, wellbeing ceilings & relationships' },
   recall: { title: 'Feynman Recall', subtitle: '18 teach-back lenses & confidence calibration' },
   library: { title: 'Library', subtitle: 'Books, chapters, quotes & video courses' },
@@ -134,6 +138,8 @@ function resolveScreenMeta(route: SanctuaryRouteId, growthHub: GrowthHubId) {
     case 'plugin_editor':
     case 'plugin_detail':
       return { title: 'Plugins & Add-ons', subtitle: 'Offline declarative bundles', navGroup: 'today' as const };
+    case 'money':
+      return { title: 'Money & Ventures', subtitle: 'Cash flow, skills, programmes & ventures', navGroup: 'growth' as const };
   }
 }
 
@@ -411,15 +417,15 @@ const SanctuaryShell: React.FC = () => {
       )}
       {/* ==================== RESPONSIVE TOP NAVIGATION BAR (3-Zone Contract) ==================== */}
       <header className="sticky top-0 z-30 border-b border-[var(--line)] bg-[var(--surface)]/95 backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-3 sm:px-6 md:gap-8">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6 md:gap-8">
           {/* Zone 1: Brand Wordmark / Mobile Back */}
-          <div className="flex min-w-0 items-center gap-2 shrink-0">
+          <div className="flex min-w-0 flex-1 items-center gap-2 md:flex-initial md:shrink-0">
             {route !== 'today' && (
               <button
                 type="button"
                 onClick={handleBack}
                 aria-label="Go back"
-                className="flex h-9 w-9 items-center justify-center rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] text-[var(--text-2)] md:hidden"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] text-[var(--text-2)] md:hidden"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
@@ -427,11 +433,11 @@ const SanctuaryShell: React.FC = () => {
             <button
               type="button"
               onClick={() => navigateTo('today')}
-              className="flex items-center gap-2 whitespace-nowrap font-display text-lg font-semibold tracking-tight text-[var(--text)]"
+              className="flex min-w-0 items-center gap-2 whitespace-nowrap font-display text-base sm:text-lg font-semibold tracking-tight text-[var(--text)]"
             >
-              <CairnLogoMark className="h-6 w-6" />
+              <CairnLogoMark className="h-6 w-6 shrink-0" />
               {route === 'today' ? 'Cairn' : <span className="hidden md:inline">Cairn</span>}
-              {route !== 'today' && <span className="md:hidden">{screenMeta.title}</span>}
+              {route !== 'today' && <span className="truncate md:hidden">{screenMeta.title}</span>}
             </button>
           </div>
 
@@ -491,7 +497,7 @@ const SanctuaryShell: React.FC = () => {
               onClick={toggleMvdMode}
               aria-label="Toggle Low-Energy Mode"
               title="Minimum Viable Day / Low-Energy toggle"
-              className={`flex h-9 w-9 items-center justify-center rounded-[var(--radius-ctrl)] border ${
+              className={`${route !== 'today' ? 'hidden sm:flex' : 'flex'} h-9 w-9 items-center justify-center rounded-[var(--radius-ctrl)] border ${
                 lowEnergyOrMvdOn
                   ? 'border-[var(--ember)] bg-[var(--ember-soft)] text-[var(--ember-text)]'
                   : 'border-[var(--line)] bg-[var(--surface-sunken)] text-[var(--text-2)]'
@@ -506,7 +512,7 @@ const SanctuaryShell: React.FC = () => {
                 setThemePersonalization({ isDarkMode: !state.themePersonalization.isDarkMode })
               }
               aria-label="Toggle Dark or Light Mode"
-              className="flex h-9 w-9 items-center justify-center rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] text-[var(--text)]"
+              className={`${route !== 'today' ? 'hidden sm:flex' : 'flex'} h-9 w-9 items-center justify-center rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] text-[var(--text)]`}
             >
               {state.themePersonalization.isDarkMode ? (
                 <Sun className="h-4 w-4" />
@@ -593,6 +599,15 @@ const SanctuaryShell: React.FC = () => {
                     },
                   },
                   {
+                    icon: state.themePersonalization.isDarkMode ? Sun : Moon,
+                    title: state.themePersonalization.isDarkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode',
+                    sub: 'Warm paper or low-glare night theme',
+                    onClick: () => {
+                      setThemePersonalization({ isDarkMode: !state.themePersonalization.isDarkMode });
+                      setMoreOpen(false);
+                    },
+                  },
+                  {
                     icon: Wind,
                     title: 'Breath Pacer (4-4-4-4)',
                     sub: 'Guided breathing reset',
@@ -600,6 +615,12 @@ const SanctuaryShell: React.FC = () => {
                       setMoreOpen(false);
                       setBreathOpen(true);
                     },
+                  },
+                  {
+                    icon: Landmark,
+                    title: 'Money & Venture Pillar',
+                    sub: 'Cash flow, runway, skills, programmes & ventures',
+                    onClick: () => navigateTo('money'),
                   },
                   {
                     icon: Bot,
@@ -681,6 +702,7 @@ const SanctuaryShell: React.FC = () => {
               const RemindersView = remindersViewLazy.getComponent();
               const SettingsView = settingsViewLazy.getComponent();
               const PluginsView = pluginsViewLazy.getComponent();
+              const MoneyView = moneyViewLazy.getComponent();
               return (
                 <>
                   {route === 'today' && (
@@ -699,6 +721,7 @@ const SanctuaryShell: React.FC = () => {
                       hub={growthHub}
                       onChangeHub={setGrowthHub}
                       onJumpToSkyCalendar={() => navigateTo('timeblocking', undefined, 'plan')}
+                      onNavigateRoute={(r) => navigateTo(r)}
                     />
                   )}
                   {route === 'insights' && (
@@ -726,6 +749,7 @@ const SanctuaryShell: React.FC = () => {
                   {(route === 'plugins' || route === 'plugin_editor' || route === 'plugin_detail') && (
                     <PluginsView />
                   )}
+                  {route === 'money' && <MoneyView />}
                 </>
               );
             })()}

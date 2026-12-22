@@ -80,18 +80,22 @@ import com.selfcarehero.nativeapp.domain.EnergyAllocationBreakdown
 import com.selfcarehero.nativeapp.domain.GamificationAndRewardEngine
 import com.selfcarehero.nativeapp.domain.HabitMoodTrendPoint
 import com.selfcarehero.nativeapp.domain.LifeSystemEngine
+import com.selfcarehero.nativeapp.domain.MoneyCurrencyHelper
+import com.selfcarehero.nativeapp.domain.MoneyPillarEngine
 import com.selfcarehero.nativeapp.domain.PinLockoutState
 import com.selfcarehero.nativeapp.domain.SanctuaryDepthEngine
 import com.selfcarehero.nativeapp.domain.SelfCarePsychologyEngine
 import com.selfcarehero.nativeapp.domain.TargetProjection
 import com.selfcarehero.nativeapp.domain.UnifiedHeatmapDay
 import com.selfcarehero.nativeapp.domain.WellnessAndNutritionEngine
+import com.selfcarehero.nativeapp.domain.WholeLifeDomainEngine
 import com.selfcarehero.nativeapp.domain.XpAndStreakEngine
 import com.selfcarehero.nativeapp.plugins.PluginSlotId
 import com.selfcarehero.nativeapp.ui.GrowthHub
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
 import com.selfcarehero.nativeapp.ui.openLifeToolkit
+import com.selfcarehero.nativeapp.ui.openMoneyPillar
 import com.selfcarehero.nativeapp.ui.openWarmConnectionSheet
 import com.selfcarehero.nativeapp.ui.quickLogAtlasBlueprint
 import com.selfcarehero.nativeapp.ui.components.BoundIsolatedHostSlotSection
@@ -726,6 +730,126 @@ fun InsightsScreen(
                         appState = appState,
                         viewModel = viewModel
                     )
+                }
+
+                item(key = "insights_whole_life_readiness") {
+                    val wlSummary = remember(appState) {
+                        WholeLifeDomainEngine.computePortfolioSummary(appState)
+                    }
+                    SanctuarySectionCard(
+                        title = "Whole-Life 16-Domain Readiness",
+                        subtitle = "Cross-domain maturity across learning, practice & weekly cadence",
+                        categoryKey = "learning",
+                        icon = CairnIcons.Globe
+                    ) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            MetricMiniPill(
+                                "Readiness",
+                                "${wlSummary.avgReadinessPct}%",
+                                Modifier.weight(1f),
+                                categoryKey = "learning",
+                                icon = CairnIcons.Globe
+                            )
+                            MetricMiniPill(
+                                "Lessons",
+                                "${wlSummary.completedLessonsCount}/${wlSummary.totalLessonsCount}",
+                                Modifier.weight(1f),
+                                categoryKey = "knowledge",
+                                icon = CairnIcons.BookOpen
+                            )
+                            MetricMiniPill(
+                                "Checks",
+                                "${wlSummary.masteredExercisesCount}/${wlSummary.domains.size}",
+                                Modifier.weight(1f),
+                                categoryKey = "health",
+                                icon = CairnIcons.Sparkles
+                            )
+                        }
+                        wlSummary.strongestDomain?.let { topDom ->
+                            Text(
+                                "Strongest: ${topDom.domain.shortTitle} (${topDom.readinessPct}%) · Highest leverage: ${wlSummary.bottleneckDomain?.domain?.shortTitle ?: "Balanced"} (${wlSummary.bottleneckDomain?.readinessPct ?: wlSummary.avgReadinessPct}%)",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = style.text2
+                            )
+                        }
+                        wlSummary.bottleneckDomain?.let { lowDom ->
+                            Text(
+                                "Next micro-step: ${lowDom.nextStepHint}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = style.text
+                            )
+                        }
+                        CairnSecondaryButton(
+                            onClick = {
+                                viewModel.selectGrowthHub(GrowthHub.DOMAINS)
+                                onNavigate(SanctuaryRoute.GROWTH)
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Explore All 16 Life Domains") }
+                    }
+                }
+
+                item(key = "insights_money_weekly") {
+                    val mp = remember(appState.moneyPillar) { MoneyPillarEngine.sanitizeState(appState.moneyPillar) }
+                    val monthPrefix = remember(today) { today.take(7) }
+                    val moneyOverview = remember(mp, monthPrefix, today) {
+                        MoneyPillarEngine.buildOverviewSummary(mp, monthPrefix, today)
+                    }
+                    val primarySummary = moneyOverview.currencySummaries.firstOrNull { it.currencyCode == mp.primaryCurrencyCode }
+                        ?: moneyOverview.currencySummaries.firstOrNull()
+                    SanctuarySectionCard(
+                        title = "Money & Venture Weekly Check-In",
+                        subtitle = "Cash clarity, runway, learning & venture focus (AI-isolated)",
+                        categoryKey = "systems",
+                        icon = CairnIcons.Compass
+                    ) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            MetricMiniPill(
+                                "Primary Cash",
+                                primarySummary?.let {
+                                    MoneyCurrencyHelper.formatMinor(it.liquidCashMinor, it.currencyCode, mp.privacyMasked)
+                                } ?: MoneyCurrencyHelper.formatMinor(0L, mp.primaryCurrencyCode, mp.privacyMasked),
+                                Modifier.weight(1f),
+                                categoryKey = "systems",
+                                icon = CairnIcons.Compass
+                            )
+                            MetricMiniPill(
+                                "Lessons",
+                                "${moneyOverview.completedLessonsCount}/${moneyOverview.totalLessonsCount}",
+                                Modifier.weight(1f),
+                                categoryKey = "knowledge",
+                                icon = CairnIcons.Sparkles
+                            )
+                            MetricMiniPill(
+                                "Active WIP",
+                                "${moneyOverview.activeVenturesCount}/${moneyOverview.maxActiveVentures}",
+                                Modifier.weight(1f),
+                                categoryKey = "joy",
+                                icon = CairnIcons.Flame
+                            )
+                        }
+                        Text(
+                            "Runway: ${moneyOverview.runwayMonths?.let { String.format(java.util.Locale.US, "%.1f mo", it) } ?: "Set essential burn"} · Pathway: ${moneyOverview.activePathwayMilestonesDone}/${moneyOverview.activePathwayMilestonesTotal} milestones · Weekly hrs: ${moneyOverview.activeWeeklyHoursCommitted}h",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = style.text2
+                        )
+                        if (moneyOverview.dueCommitmentsCount > 0) {
+                            Text(
+                                "${moneyOverview.dueCommitmentsCount} recurring bill(s) due in Ledger.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = style.emberText
+                            )
+                        }
+                        Text(
+                            "Next step: ${moneyOverview.nextSuggestedAction}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = style.text
+                        )
+                        CairnSecondaryButton(
+                            onClick = { viewModel.openMoneyPillar("overview") },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Open Money & Venture Pillar") }
+                    }
                 }
             }
 

@@ -141,4 +141,24 @@ class MoneyPillarUiRobolectricTest {
         composeTestRule.onNodeWithText("Financial Awareness & Mindset", substring = true).assertIsDisplayed()
         composeTestRule.onNodeWithText("Check Answer").assertIsDisplayed()
     }
+
+    @Test
+    fun planAndToolsDisplaysBaselineBiasesAndUnitEconomics() {
+        val vm = SanctuaryViewModel(app, SavedStateHandle())
+        awaitLoaded(vm)
+        vm.openMoneyPillar("tools")
+
+        composeTestRule.setContent {
+            SelfCareHeroNativeTheme(isDarkMode = false) {
+                MoneyPillarWorkspaceOverlay(viewModel = vm, onClose = {})
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Financial Baseline, Self-Understanding & Runway", substring = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Save Essential Burn Baseline").assertIsDisplayed()
+        composeTestRule.onNode(hasScrollToNodeAction())
+            .performScrollToNode(hasText("Unit Economics Calculator", substring = true))
+        composeTestRule.onNodeWithText("Calculate Unit Economics").assertIsDisplayed()
+    }
 }

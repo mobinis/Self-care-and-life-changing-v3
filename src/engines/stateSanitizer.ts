@@ -1,4 +1,9 @@
 import type { AppState, LayoutDensityId, ThemePresetId } from '../types';
+import {
+  repairMoneyReferentialIntegrity,
+  sanitizeMoneyPillarState,
+} from './moneyPillarEngine';
+import { sanitizeWholeLifeProgressState } from './wholeLifeEngine';
 
 const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const MAX_JSON_BYTES = 5 * 1024 * 1024;
@@ -387,9 +392,19 @@ export function sanitizeImportedSnapshot(
     pinLockEnabled: safeBool(parsed.pinLockEnabled, seed.pinLockEnabled),
     lockReviews: safeBool(parsed.lockReviews, seed.lockReviews ?? false),
     activeTimer: sanitizeActiveTimer(parsed.activeTimer),
+    ...(isPlainRecord(parsed.moneyPillar)
+      ? { moneyPillar: sanitizeMoneyPillarState(parsed.moneyPillar) }
+      : seed.moneyPillar
+        ? { moneyPillar: sanitizeMoneyPillarState(seed.moneyPillar) }
+        : {}),
+    ...(isPlainRecord(parsed.wholeLifeProgress)
+      ? { wholeLifeProgress: sanitizeWholeLifeProgressState(parsed.wholeLifeProgress) }
+      : seed.wholeLifeProgress
+        ? { wholeLifeProgress: sanitizeWholeLifeProgressState(seed.wholeLifeProgress) }
+        : {}),
   };
 
-  return { ok: true, state: sanitized };
+  return { ok: true, state: repairMoneyReferentialIntegrity(sanitized) };
 }
 
 export interface PersistedLoadResult {

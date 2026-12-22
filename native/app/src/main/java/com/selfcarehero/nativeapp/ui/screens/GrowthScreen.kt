@@ -1396,7 +1396,7 @@ private fun TransformationStudioHubSection(
 
         val deepPal = style.categoryPalette("deep-work")
         SanctuarySectionCard(
-            title = "Transformation Studio (14 Domains)",
+            title = "Transformation Studio & 16 Whole-Life Domains",
             categoryKey = "deep-work",
             icon = CairnIcons.Compass,
             actionLabel = "+ Start Cycle",
@@ -1963,6 +1963,12 @@ private fun TransformationStudioHubSection(
             }
         }
         }
+
+        WholeLifeDomainsSection(
+            appState = appState,
+            viewModel = viewModel,
+            onNavigate = onNavigate
+        )
     }
 
     completingCycle?.let { cyc ->

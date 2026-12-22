@@ -1,4 +1,5 @@
 import type { LifeSkillPlaybook } from '../data/lifeSkillsPlaybook';
+import { WHOLE_LIFE_DOMAINS } from './wholeLifeCatalog';
 import type { GrowthHubId, SanctuaryRouteId, TimeBlockingModeId } from '../types';
 
 export type CommandGroupId = 'Actions' | 'Navigate' | 'Playbook' | 'Your Life';
@@ -29,6 +30,7 @@ export interface CommandSearchInput {
   books: Array<{ id: string; title: string; author: string }>;
   journals: Array<{ id: string; t: string; d: string; folder?: string }>;
   playbooks: LifeSkillPlaybook[];
+  ventures?: Array<{ id: string; name: string; status: string }>;
 }
 
 export const STATIC_COMMAND_ITEMS: CommandPaletteItem[] = [
@@ -137,18 +139,44 @@ export const STATIC_COMMAND_ITEMS: CommandPaletteItem[] = [
 
   // Growth Sub-Hubs
   { id: 'hub-systems', group: 'Navigate', title: 'Life Systems', subtitle: 'Repeatable methods & contingencies', action: { kind: 'route', route: 'growth', hub: 'systems' } },
-  { id: 'hub-domains', group: 'Navigate', title: '14 Life Domains', subtitle: 'Scorecards, gaps & IF-THEN cues', action: { kind: 'route', route: 'growth', hub: 'domains' } },
+  { id: 'hub-domains', group: 'Navigate', title: '16 Whole-Life Domains', subtitle: 'Scorecards, curriculum, checks & IF-THEN cues', action: { kind: 'route', route: 'growth', hub: 'domains' } },
   { id: 'hub-roadmap', group: 'Navigate', title: 'Roadmap', subtitle: '30d, 90d & yearly milestones', action: { kind: 'route', route: 'growth', hub: 'roadmap' } },
   { id: 'hub-recall', group: 'Navigate', title: 'Feynman Recall', subtitle: 'Teach-back lenses & confidence check', action: { kind: 'route', route: 'growth', hub: 'recall' } },
   { id: 'hub-learned', group: 'Navigate', title: 'Things I Learned', subtitle: 'Spaced repetition retrieval deck', action: { kind: 'route', route: 'growth', hub: 'things_learned' } },
   { id: 'hub-library', group: 'Navigate', title: 'Library', subtitle: 'Books, chapters, quotes & courses', action: { kind: 'route', route: 'growth', hub: 'library' } },
   { id: 'hub-body', group: 'Navigate', title: 'Calisthenics & Body', subtitle: 'Movement readiness & workout player', action: { kind: 'route', route: 'growth', hub: 'body' } },
   { id: 'hub-mindmap', group: 'Navigate', title: 'Mind Map Studio', subtitle: 'Visual concept links & systems map', action: { kind: 'route', route: 'growth', hub: 'mindmap' } },
-  { id: 'hub-studio', group: 'Navigate', title: 'Transformation Studio', subtitle: 'Focus cycles & balance radar', action: { kind: 'route', route: 'growth', hub: 'studio' } },
+  { id: 'hub-studio', group: 'Navigate', title: 'Transformation Studio', subtitle: 'Focus cycles & whole-life balance radar', action: { kind: 'route', route: 'growth', hub: 'studio' } },
   { id: 'hub-lab', group: 'Navigate', title: 'Progression Lab', subtitle: 'Targets, wellbeing & relationships', action: { kind: 'route', route: 'growth', hub: 'lab' } },
   { id: 'hub-exploration', group: 'Navigate', title: 'Explorations', subtitle: '7-day micro-pilots & curiosity', action: { kind: 'route', route: 'growth', hub: 'exploration' } },
   { id: 'hub-compounding', group: 'Navigate', title: 'Compounding', subtitle: 'Long-horizon habit slope', action: { kind: 'route', route: 'growth', hub: 'compounding' } },
   { id: 'hub-virtues', group: 'Navigate', title: 'Franklin Virtues', subtitle: 'Weekly focus & 13 character checks', action: { kind: 'route', route: 'growth', hub: 'virtues' } },
+  {
+    id: 'nav-money',
+    group: 'Navigate',
+    title: 'Money & Venture Pillar',
+    subtitle: 'Cash flow, runway, skills, earning paths & ventures',
+    keywords: 'money finance budget runway freelance agency saas affiliate ecommerce investing unit economics',
+    action: { kind: 'route', route: 'money' },
+  },
+  {
+    id: 'nav-money-editing',
+    group: 'Navigate',
+    title: '90-Day Short-Form Editing Path',
+    subtitle: 'Configurable M0-M8 execution checklist & honest retro',
+    keywords: 'editing capcut reels clients portfolio outreach income program',
+    action: { kind: 'route', route: 'money' },
+  },
+  ...WHOLE_LIFE_DOMAINS.map((dom) => ({
+    id: `wl-${dom.id}`,
+    group: 'Navigate' as const,
+    title: `Domain ${dom.order}: ${dom.title}`,
+    subtitle: `${dom.pillarGroup.toUpperCase()} · ${dom.shortTitle} curriculum & actions`,
+    keywords: `${dom.shortTitle} ${dom.pillarGroup} whole-life domain ${dom.microChallengeTitle}`,
+    action: dom.linkedRoute
+      ? ({ kind: 'route', route: dom.linkedRoute } as const)
+      : ({ kind: 'route', route: 'growth', hub: 'domains' } as const),
+  })),
 ];
 
 function scoreTextMatch(item: CommandPaletteItem, q: string, tokens: string[]): number {
@@ -233,6 +261,14 @@ export function searchCommandItems(input: CommandSearchInput, limit = 24): Comma
       subtitle: `Book · ${b.author}`,
       keywords: 'library reading book',
       action: { kind: 'route' as const, route: 'growth' as const, hub: 'library' as const },
+    })),
+    ...(input.ventures ?? []).slice(0, 20).map((v) => ({
+      id: `ven-${v.id}`,
+      group: 'Your Life' as const,
+      title: v.name,
+      subtitle: `Venture · ${v.status}`,
+      keywords: 'venture business money income',
+      action: { kind: 'route' as const, route: 'money' as const },
     })),
     ...input.journals
       .filter((j) => (j.folder ?? 'active') === 'active')

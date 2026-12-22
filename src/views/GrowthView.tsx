@@ -21,6 +21,7 @@ import {
   CompoundingCurveChart,
   LifeWheelRadar,
 } from '../components/SvgVisuals';
+import { WholeLifeDomainsAtlas } from '../components/WholeLifeDomainsAtlas';
 import { WorkoutPlayerModal } from '../components/WorkoutPlayerModal';
 import { computeMovementReadinessSummary } from '../engines/ecosystemCascadeEngine';
 import { getWeeklyFocusedVirtueKey } from '../engines/gamificationEngine';
@@ -41,6 +42,7 @@ import type {
   CalisthenicsExercise,
   GrowthHubId,
   RelationshipContact,
+  SanctuaryRouteId,
   WorkoutRoutineTemplate,
 } from '../types';
 
@@ -84,7 +86,8 @@ export const GrowthView: React.FC<{
   hub: GrowthHubId;
   onChangeHub: (h: GrowthHubId) => void;
   onJumpToSkyCalendar: () => void;
-}> = ({ hub, onChangeHub, onJumpToSkyCalendar }) => {
+  onNavigateRoute?: (route: SanctuaryRouteId) => void;
+}> = ({ hub, onChangeHub, onJumpToSkyCalendar, onNavigateRoute }) => {
   const {
     state,
     logHabit,
@@ -1180,6 +1183,12 @@ export const GrowthView: React.FC<{
               <CalendarClock className="h-3.5 w-3.5" /> Schedule {selectedDomain.name.split(' ')[0]} in Sky Calendar
             </button>
           </section>
+
+          <WholeLifeDomainsAtlas
+            onChangeHub={onChangeHub}
+            onJumpToSkyCalendar={onJumpToSkyCalendar}
+            onNavigateRoute={onNavigateRoute}
+          />
         </div>
       )}
 

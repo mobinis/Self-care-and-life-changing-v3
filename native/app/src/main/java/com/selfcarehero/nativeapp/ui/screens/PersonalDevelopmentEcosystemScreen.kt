@@ -216,6 +216,16 @@ fun PersonalDevelopmentEcosystemWorkspaceOverlay(
                     }
                 )
             }
+            item(key = "bridge-whole-life") {
+                CairnSelectChip(
+                    label = "All 16 Domains ↗",
+                    selected = false,
+                    onClick = {
+                        viewModel.closeLearningEcosystem()
+                        viewModel.selectGrowthHub(com.selfcarehero.nativeapp.ui.GrowthHub.DOMAINS)
+                    }
+                )
+            }
         }
 
         CairnEditorialDivider(modifier = Modifier.padding(top = 4.dp))

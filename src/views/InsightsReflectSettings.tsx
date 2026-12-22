@@ -6,6 +6,7 @@ import {
   Coins,
   Database,
   Info,
+  Landmark,
   Palette,
   Puzzle,
   Shield,
@@ -30,11 +31,17 @@ import {
 } from '../engines/feynmanAndSm2Engine';
 import { computeDailyPaceStatus } from '../engines/gamificationEngine';
 import {
+  buildMoneyOverviewSummary,
+  formatMinor,
+  sanitizeMoneyPillarState,
+} from '../engines/moneyPillarEngine';
+import {
   addDays,
   computeCircadianFitPct,
   computeProgression,
   todayStr,
 } from '../engines/scienceAndSky';
+import { computeWholeLifePortfolioSummary } from '../engines/wholeLifeEngine';
 import { useAppStore } from '../store/AppStore';
 import type {
   JournalEntry,
@@ -302,6 +309,65 @@ export const InsightsView: React.FC<{
               );
             })}
           </div>
+          {(() => {
+            const wl = computeWholeLifePortfolioSummary(state);
+            return (
+              <div className="cairn-sunken mt-2 flex flex-wrap items-center justify-between gap-3 p-3">
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex items-center gap-1.5">
+                    <Sparkles className="h-3.5 w-3.5 text-[var(--ember-text)]" />
+                    <span className="text-xs font-semibold text-[var(--text)]">
+                      Whole-Life 16-Domain Check-In ({wl.avgReadinessPct}% Avg)
+                    </span>
+                  </div>
+                  <p className="font-mono-num text-[11px] text-[var(--text-2)]">
+                    {wl.completedLessonsCount}/{wl.totalLessonsCount} lessons · {wl.masteredExercisesCount}/16 checks · Strongest:{' '}
+                    {wl.strongestDomain?.domain.shortTitle ?? '—'} · Focus: {wl.bottleneckDomain?.domain.shortTitle ?? '—'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('growth')}
+                  className="min-h-[34px] shrink-0 rounded-[var(--radius-ctrl)] border border-[var(--line-strong)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--text)]"
+                >
+                  Explore 16 Domains
+                </button>
+              </div>
+            );
+          })()}
+          {(() => {
+            const mp = sanitizeMoneyPillarState(state.moneyPillar);
+            const summary = buildMoneyOverviewSummary(state, todayStr());
+            const primary = summary.currencySummaries.find((s) => s.currencyCode === summary.primaryCurrency);
+            return (
+              <div className="cairn-sunken mt-2 flex flex-wrap items-center justify-between gap-3 p-3">
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex items-center gap-1.5">
+                    <Landmark className="h-3.5 w-3.5 text-[var(--ember-text)]" />
+                    <span className="text-xs font-semibold text-[var(--text)]">
+                      Weekly Money & Venture Check-In
+                    </span>
+                  </div>
+                  <p className="font-mono-num text-[11px] text-[var(--text-2)]">
+                    Cash:{' '}
+                    {primary
+                      ? formatMinor(primary.liquidCashMinor, primary.currencyCode, mp.privacyMasked, true)
+                      : summary.primaryCurrency}{' '}
+                    · {summary.activeVenturesCount}/{summary.maxActiveVentures} active ventures ·{' '}
+                    {summary.lessonsCompletedCount}/{summary.totalLessonsCount} lessons
+                  </p>
+                  <p className="text-[11px] text-[var(--text-2)]">{summary.nextSuggestedAction}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('money')}
+                  className="min-h-[34px] shrink-0 rounded-[var(--radius-ctrl)] bg-[var(--ember)] px-3 text-xs font-semibold text-[var(--on-ember)]"
+                >
+                  Open Money Pillar
+                </button>
+              </div>
+            );
+          })()}
         </section>
       )}
 

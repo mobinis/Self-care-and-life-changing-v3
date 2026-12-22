@@ -111,6 +111,19 @@ fun SanctuaryViewModel.selectMoneyTrackAndLesson(trackId: String, lessonId: Stri
     }
 }
 
+fun SanctuaryViewModel.selectMoneyVenture(ventureId: String) {
+    mutateMoney { m, _ ->
+        if (m.ventures.none { it.id == ventureId }) m else m.copy(selectedVentureId = ventureId)
+    }
+}
+
+fun SanctuaryViewModel.archiveMoneyAccount(accountId: String) {
+    mutateMoney { m, now ->
+        m.copy(accounts = m.accounts.map { if (it.id == accountId) it.copy(archived = true, updatedAtMs = now) else it })
+    }
+    showToast("Account archived")
+}
+
 fun SanctuaryViewModel.addMoneyAccount(
     name: String,
     scope: MoneyFinanceScope,
@@ -196,6 +209,13 @@ fun SanctuaryViewModel.updateMoneyTransactionStatus(txId: String, nextStatus: Mo
     }
 }
 
+fun SanctuaryViewModel.deleteMoneyTransaction(txId: String) {
+    mutateMoney { m, _ ->
+        m.copy(transactions = m.transactions.filterNot { it.id == txId })
+    }
+    showToast("Ledger entry removed")
+}
+
 fun SanctuaryViewModel.addMoneyCommitment(
     title: String,
     scope: MoneyFinanceScope,
@@ -229,6 +249,21 @@ fun SanctuaryViewModel.addMoneyCommitment(
     showToast("Recurring commitment saved")
 }
 
+fun SanctuaryViewModel.logMoneyCommitmentNow(commitmentId: String, accountId: String? = null) {
+    val today = DateTimeUtils.todayStr()
+    mutateMoney { m, now ->
+        MoneyPillarEngine.logCommitmentAsTransaction(m, commitmentId, accountId, today, now)
+    }
+    showToast("Logged recurring commitment & advanced next due date")
+}
+
+fun SanctuaryViewModel.deactivateMoneyCommitment(commitmentId: String) {
+    mutateMoney { m, _ ->
+        m.copy(commitments = m.commitments.map { if (it.id == commitmentId) it.copy(active = false) else it })
+    }
+    showToast("Commitment paused")
+}
+
 fun SanctuaryViewModel.addMoneyBudgetCap(
     scope: MoneyFinanceScope,
     category: String,
@@ -255,6 +290,13 @@ fun SanctuaryViewModel.addMoneyBudgetCap(
         m.copy(budgetCaps = listOf(cap) + filtered)
     }
     showToast("Budget cap updated")
+}
+
+fun SanctuaryViewModel.deleteMoneyBudgetCap(capId: String) {
+    mutateMoney { m, _ ->
+        m.copy(budgetCaps = m.budgetCaps.filterNot { it.id == capId })
+    }
+    showToast("Budget cap removed")
 }
 
 fun SanctuaryViewModel.saveMoneyFxReferenceRate(
@@ -348,6 +390,31 @@ fun SanctuaryViewModel.updateMoneyVentureScorecard(ventureId: String, scorecard:
     showToast("Opportunity scorecard saved")
 }
 
+fun SanctuaryViewModel.updateMoneyVentureOperations(
+    ventureId: String,
+    weeklyHoursBudget: Int,
+    systemsAndSopNote: String,
+    delegationNote: String,
+    distributionChannel: String = ""
+) {
+    mutateMoney { m, now ->
+        m.copy(
+            ventures = m.ventures.map { v ->
+                if (v.id == ventureId) {
+                    v.copy(
+                        weeklyHoursBudget = weeklyHoursBudget.coerceIn(1, 80),
+                        systemsAndSopNote = systemsAndSopNote.trim(),
+                        delegationNote = delegationNote.trim(),
+                        distributionChannel = distributionChannel.trim().ifBlank { v.distributionChannel },
+                        updatedAtMs = now
+                    )
+                } else v
+            }
+        )
+    }
+    showToast("Venture operations & hours saved")
+}
+
 fun SanctuaryViewModel.deleteMoneyVenturePreservingLedger(ventureId: String) {
     mutateMoney { m, now -> MoneyPillarEngine.deleteVenturePreservingLedger(m, ventureId, now) }
     showToast("Venture removed (ledger history preserved)")
@@ -429,6 +496,14 @@ fun SanctuaryViewModel.advanceMoneyLeadStage(leadId: String, nextStage: MoneyLea
     }
 }
 
+fun SanctuaryViewModel.convertMoneyWonLeadToDelivery(leadId: String, projectTitle: String? = null) {
+    val today = DateTimeUtils.todayStr()
+    mutateMoney { m, now ->
+        MoneyPillarEngine.convertWonLeadToDelivery(m, leadId, projectTitle, today, now).first
+    }
+    showToast("Lead marked Won & converted to Client Delivery")
+}
+
 fun SanctuaryViewModel.addMoneyClientDelivery(
     ventureId: String,
     clientName: String,
@@ -476,24 +551,46 @@ fun SanctuaryViewModel.updateMoneyDeliveryStatus(deliveryId: String, status: Mon
     }
 }
 
+fun SanctuaryViewModel.logMoneyDeliveryToLedger(deliveryId: String, status: MoneyTxStatus = MoneyTxStatus.RECEIVED) {
+    val delivery = appState.value.moneyPillar?.deliveries?.firstOrNull { it.id == deliveryId }
+    if (delivery == null || delivery.agreedFeeMinor <= 0L) {
+        showToast("Set a positive agreed fee on the delivery first")
+        return
+    }
+    val today = DateTimeUtils.todayStr()
+    mutateMoney { m, now ->
+        MoneyPillarEngine.logDeliveryFeeToLedger(m, deliveryId, status, null, today, now).first
+    }
+    showToast("Logged ${delivery.clientName} fee to Ledger (${status.label})")
+}
+
 fun SanctuaryViewModel.deleteMoneyDeliveryPreservingLedger(deliveryId: String) {
     mutateMoney { m, now -> MoneyPillarEngine.deleteDeliveryPreservingLedger(m, deliveryId, now) }
     showToast("Delivery removed (ledger entries preserved)")
 }
 
-fun SanctuaryViewModel.addMoneyPortfolioItem(ventureId: String?, title: String, kind: String, formatOrStack: String) {
+fun SanctuaryViewModel.addMoneyPortfolioItem(
+    ventureId: String?,
+    title: String,
+    kind: String,
+    formatOrStack: String,
+    urlOrRef: String = "",
+    outcomeNote: String = ""
+) {
     val cleanTitle = title.trim()
     if (cleanTitle.isEmpty()) {
         showToast("Enter portfolio item title")
         return
     }
-    mutateMoney { m, _ ->
+    mutateMoney { m, now ->
         val item = MoneyPortfolioItem(
-            id = DateTimeUtils.nextUniqueId("mpf"),
+            id = DateTimeUtils.nextUniqueId("mpf", now),
             ventureId = ventureId,
             title = cleanTitle,
             kind = kind,
             formatOrStack = formatOrStack.trim(),
+            urlOrRef = urlOrRef.trim(),
+            outcomeNote = outcomeNote.trim(),
             createdDateStr = DateTimeUtils.todayStr()
         )
         m.copy(portfolioItems = listOf(item) + m.portfolioItems)
@@ -501,7 +598,14 @@ fun SanctuaryViewModel.addMoneyPortfolioItem(ventureId: String?, title: String, 
     showToast("Portfolio sample added")
 }
 
-fun SanctuaryViewModel.addMoneyContentItem(ventureId: String?, title: String, platform: String, hookOrAngle: String) {
+fun SanctuaryViewModel.addMoneyContentItem(
+    ventureId: String?,
+    title: String,
+    platform: String,
+    hookOrAngle: String,
+    ctaGoal: String = "",
+    metricNote: String = ""
+) {
     val cleanTitle = title.trim()
     if (cleanTitle.isEmpty()) {
         showToast("Enter content title")
@@ -515,6 +619,8 @@ fun SanctuaryViewModel.addMoneyContentItem(ventureId: String?, title: String, pl
             platform = platform.trim().ifBlank { "Shorts" },
             stage = MoneyContentStage.IDEA,
             hookOrAngle = hookOrAngle.trim(),
+            ctaGoal = ctaGoal.trim(),
+            metricNote = metricNote.trim(),
             createdAtMs = now,
             updatedAtMs = now
         )
@@ -613,14 +719,19 @@ fun SanctuaryViewModel.submitMoneyExercise(
 
 fun SanctuaryViewModel.saveMoneyLessonToRecall(lessonId: String) {
     if (isMoneyVaultLocked()) return
-    val today = DateTimeUtils.todayStr()
-    var saved = false
-    updateState(rescheduleAlarms = false) { s ->
-        val (nextState, item) = MoneyPillarEngine.saveMoneyConceptToRecall(s, lessonId, today)
-        saved = item != null
-        nextState
+    val lesson = MoneyPillarCurriculumCatalog.lessonById(lessonId) ?: return
+    val already = appState.value.learnedItems.orEmpty()
+        .any { it.title.equals(lesson.title, ignoreCase = true) && it.domain == "money" }
+    if (already) {
+        showToast("Already in Active Recall")
+        return
     }
-    showToast(if (saved) "Saved to Active Recall queue" else "Already in Active Recall")
+    val today = DateTimeUtils.todayStr()
+    val now = System.currentTimeMillis()
+    updateState(rescheduleAlarms = false) { s ->
+        MoneyPillarEngine.saveMoneyConceptToRecall(s, lessonId, today, now).first
+    }
+    showToast("Saved to Active Recall queue")
 }
 
 fun SanctuaryViewModel.toggleMoneyProgrammeMilestone(programmeId: String, milestoneId: String, note: String? = null) {

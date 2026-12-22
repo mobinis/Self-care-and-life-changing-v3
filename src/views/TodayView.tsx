@@ -14,6 +14,7 @@ import {
   Flame,
   Grid2x2,
   Heart,
+  Landmark,
   Layers,
   Pause,
   Play,
@@ -42,6 +43,7 @@ import {
   resolveCurrentSkyPhase,
   todayStr,
 } from '../engines/scienceAndSky';
+import { computeWholeLifePortfolioSummary } from '../engines/wholeLifeEngine';
 import { useAppStore } from '../store/AppStore';
 import type { GrowthHubId, SanctuaryRouteId, TimeBlockTask, TimeBlockingModeId } from '../types';
 
@@ -1225,10 +1227,11 @@ export const TodayView: React.FC<{
             <h2 className="text-sm font-semibold text-[var(--text)]">Sanctuary Hubs</h2>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {[
+                { label: 'Money & Ventures', sub: 'Cash flow, skills & ventures', icon: Landmark, onClick: () => onNavigate('money') },
                 { label: 'AI Hub V3', sub: 'Harness, squads & MCP', icon: Bot, onClick: () => onNavigate('ai_hub') },
                 { label: 'Feynman Recall', sub: `${dueRecallCount} due today`, icon: Brain, onClick: () => onNavigate('growth', 'recall') },
                 { label: 'Transformation', sub: `${activeCycles} active cycle(s)`, icon: Sparkles, onClick: () => onNavigate('growth', 'studio') },
-                { label: 'Life Domains', sub: '14 scorecards & cues', icon: Compass, onClick: () => onNavigate('growth', 'domains') },
+                { label: 'Life Domains', sub: '16 whole-life areas & lessons', icon: Compass, onClick: () => onNavigate('growth', 'domains') },
                 { label: 'Calisthenics', sub: 'Movement & PR vault', icon: Dumbbell, onClick: () => onNavigate('growth', 'body') },
                 { label: 'Reflections', sub: `${state.jr.length} journal note(s)`, icon: BookMarked, onClick: () => onNavigate('reflect') },
               ].map((tile) => {
@@ -1250,6 +1253,28 @@ export const TodayView: React.FC<{
                 );
               })}
             </div>
+            {(() => {
+              const wl = computeWholeLifePortfolioSummary(state);
+              const bn = wl.bottleneckDomain;
+              if (!bn) return null;
+              return (
+                <div className="cairn-sunken flex flex-wrap items-center justify-between gap-2 p-2.5 text-xs">
+                  <div className="min-w-0">
+                    <p className="font-semibold text-[var(--text)]">
+                      Whole-Life Readiness: {wl.avgReadinessPct}% · Next Leverage: {bn.domain.shortTitle}
+                    </p>
+                    <p className="truncate text-[11px] text-[var(--text-2)]">{bn.nextStepHint}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('growth', 'domains')}
+                    className="shrink-0 rounded-[var(--radius-small)] border border-[var(--line-strong)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-semibold text-[var(--ember-text)]"
+                  >
+                    Open Domains →
+                  </button>
+                </div>
+              );
+            })()}
           </section>
 
           {/* Offline Plugins & Protective Guardrails side-by-side */}

@@ -91,12 +91,16 @@ data class MoneyPillarOverviewSummary(
     val currencySummaries: List<MoneyCurrencyLedgerSummary>,
     val activeVenturesCount: Int,
     val maxActiveVentures: Int,
+    val activeWeeklyHoursCommitted: Int,
     val evaluatingOrValidatingCount: Int,
     val openLeadsCount: Int,
     val activeDeliveriesCount: Int,
+    val dueCommitmentsCount: Int,
     val lessonsCompletedCount: Int,
     val totalLessonsCount: Int,
     val runwayMonthsEstimate: Double?,
+    val emergencyFundTargetMinor: Long,
+    val actualSavingsRatePercent: Double?,
     val activeProgrammeTitle: String,
     val activeProgrammeDone: Int,
     val activeProgrammeTotal: Int,
@@ -332,6 +336,146 @@ object MoneyPillarEngine {
         if (essentialMonthlyMinor <= 0L) return null
         val months = liquidCashMinor.toDouble() / essentialMonthlyMinor.toDouble()
         return if (months.isFinite()) months.coerceAtLeast(0.0) else null
+    }
+
+    fun computeEmergencyFundTargetMinor(assessment: MoneySelfAssessment): Long {
+        val ess = assessment.monthlyEssentialExpenseMinor.coerceAtLeast(0L)
+        val months = assessment.emergencyRunwayTargetMonths.coerceIn(1, 36).toLong()
+        return safeMul(ess, months)
+    }
+
+    fun computeActualSavingsRatePercent(summary: MoneyCurrencyLedgerSummary?): Double? {
+        if (summary == null || summary.receivedIncomeMinor <= 0L) return null
+        val saved = safeAdd(summary.receivedIncomeMinor, -summary.paidExpenseMinor)
+        val pct = (saved.toDouble() / summary.receivedIncomeMinor.toDouble()) * 100.0
+        return if (pct.isFinite()) pct.coerceIn(-500.0, 100.0) else null
+    }
+
+    fun computeActiveWeeklyVentureHours(state: MoneyPillarState): Int {
+        return state.ventures
+            .filter { it.status.countsTowardWip }
+            .sumOf { it.weeklyHoursBudget.coerceIn(0, 80) }
+    }
+
+    /**
+     * Logs a recurring commitment occurrence into the transaction ledger and advances its next due date.
+     */
+    fun logCommitmentAsTransaction(
+        state: MoneyPillarState,
+        commitmentId: String,
+        accountId: String?,
+        todayStr: String,
+        nowMs: Long = System.currentTimeMillis()
+    ): MoneyPillarState {
+        val clean = sanitizeState(state)
+        val cm = clean.commitments.firstOrNull { it.id == commitmentId } ?: return clean
+        val resolvedStatus = if (cm.direction == MoneyTxDirection.INCOME) MoneyTxStatus.RECEIVED else MoneyTxStatus.PAID
+        val resolvedAcct = accountId ?: clean.accounts.firstOrNull {
+            !it.archived && it.scope == cm.scope && MoneyCurrencyHelper.normalizeCode(it.currencyCode) == MoneyCurrencyHelper.normalizeCode(cm.currencyCode)
+        }?.id ?: clean.accounts.firstOrNull { !it.archived }?.id
+        val tx = MoneyTransaction(
+            id = DateTimeUtils.nextUniqueId("mtx", nowMs),
+            dateStr = todayStr,
+            scope = cm.scope,
+            direction = cm.direction,
+            status = resolvedStatus,
+            amountMinor = cm.amountMinor.coerceAtLeast(0L),
+            currencyCode = MoneyCurrencyHelper.normalizeCode(cm.currencyCode),
+            category = cm.category.ifBlank { "Bills" },
+            accountId = resolvedAcct,
+            ventureId = cm.ventureId,
+            note = "Recurring: ${cm.title}",
+            isEssential = cm.isEssential,
+            createdAtMs = nowMs,
+            updatedAtMs = nowMs
+        )
+        val baseDue = cm.nextDueDateStr.takeIf { it.isNotBlank() && it > todayStr } ?: todayStr
+        val nextDue = DateTimeUtils.addDays(baseDue, cm.cadenceDays.coerceIn(1, 365))
+        return clean.copy(
+            transactions = listOf(tx) + clean.transactions,
+            commitments = clean.commitments.map {
+                if (it.id == cm.id) it.copy(nextDueDateStr = nextDue) else it
+            },
+            lastUpdatedMs = nowMs
+        )
+    }
+
+    /**
+     * Marks a lead WON (preserving pipeline trail) and creates a scoped Client Delivery linked to it.
+     */
+    fun convertWonLeadToDelivery(
+        state: MoneyPillarState,
+        leadId: String,
+        projectTitleOverride: String? = null,
+        todayStr: String,
+        nowMs: Long = System.currentTimeMillis()
+    ): Pair<MoneyPillarState, MoneyClientDelivery?> {
+        val clean = sanitizeState(state)
+        val lead = clean.leads.firstOrNull { it.id == leadId } ?: return clean to null
+        val delivery = MoneyClientDelivery(
+            id = DateTimeUtils.nextUniqueId("mdel", nowMs),
+            ventureId = lead.ventureId,
+            clientName = lead.name,
+            projectTitle = projectTitleOverride?.trim().takeUnless { it.isNullOrEmpty() }
+                ?: "${lead.name} Pilot Project",
+            status = MoneyDeliveryStatus.SCOPED,
+            agreedFeeMinor = lead.estimatedValueMinor.coerceAtLeast(0L),
+            currencyCode = MoneyCurrencyHelper.normalizeCode(lead.currencyCode),
+            deadlineDateStr = DateTimeUtils.addDays(todayStr, 14),
+            leadId = lead.id,
+            createdAtMs = nowMs,
+            updatedAtMs = nowMs
+        )
+        val nextLeads = clean.leads.map {
+            if (it.id == lead.id) it.copy(stage = MoneyLeadStage.WON, lastContactDateStr = todayStr, updatedAtMs = nowMs) else it
+        }
+        return clean.copy(
+            leads = nextLeads,
+            deliveries = listOf(delivery) + clean.deliveries,
+            lastUpdatedMs = nowMs
+        ) to delivery
+    }
+
+    /**
+     * Records an invoice/payment in the ledger linked to a client delivery without altering delivery deletion guarantees.
+     */
+    fun logDeliveryFeeToLedger(
+        state: MoneyPillarState,
+        deliveryId: String,
+        status: MoneyTxStatus = MoneyTxStatus.RECEIVED,
+        accountId: String? = null,
+        todayStr: String,
+        nowMs: Long = System.currentTimeMillis()
+    ): Pair<MoneyPillarState, MoneyTransaction?> {
+        val clean = sanitizeState(state)
+        val delivery = clean.deliveries.firstOrNull { it.id == deliveryId } ?: return clean to null
+        val fee = delivery.agreedFeeMinor.coerceAtLeast(0L)
+        if (fee <= 0L) return clean to null
+        val curr = MoneyCurrencyHelper.normalizeCode(delivery.currencyCode)
+        val resolvedAcct = accountId ?: clean.accounts.firstOrNull {
+            !it.archived && it.scope == MoneyFinanceScope.BUSINESS && MoneyCurrencyHelper.normalizeCode(it.currencyCode) == curr
+        }?.id ?: clean.accounts.firstOrNull { !it.archived && MoneyCurrencyHelper.normalizeCode(it.currencyCode) == curr }?.id
+        val tx = MoneyTransaction(
+            id = DateTimeUtils.nextUniqueId("mtx", nowMs),
+            dateStr = todayStr,
+            scope = MoneyFinanceScope.BUSINESS,
+            direction = MoneyTxDirection.INCOME,
+            status = status,
+            amountMinor = fee,
+            currencyCode = curr,
+            category = "Client Delivery",
+            accountId = resolvedAcct,
+            ventureId = delivery.ventureId,
+            deliveryId = delivery.id,
+            counterparty = delivery.clientName,
+            note = delivery.projectTitle,
+            createdAtMs = nowMs,
+            updatedAtMs = nowMs
+        )
+        return clean.copy(
+            transactions = listOf(tx) + clean.transactions,
+            lastUpdatedMs = nowMs
+        ) to tx
     }
 
     /**
@@ -811,18 +955,23 @@ object MoneyPillarEngine {
         val runway = if (primarySummary != null && essBurn > 0L) {
             computeRunwayMonths(primarySummary.liquidCashMinor, essBurn)
         } else null
+        val emergencyTargetMinor = computeEmergencyFundTargetMinor(money.selfAssessment)
+        val actualSavingsRate = computeActualSavingsRatePercent(primarySummary)
         val activeProg = MoneyPillarCurriculumCatalog.programmeById(money.activePathwayId)
             ?: MoneyPillarCurriculumCatalog.programmes.firstOrNull()
         val progState = activeProg?.let { money.programmeProgress[it.id] }
         val completedLessons = money.lessonProgress.values.count { it.exercisePassed }
         val activeVentures = money.ventures.count { it.status.countsTowardWip }
+        val activeWeeklyHours = computeActiveWeeklyVentureHours(money)
         val evalOrVal = money.ventures.count { it.status == MoneyVentureStatus.EVALUATING || it.status == MoneyVentureStatus.VALIDATING }
         val openLeads = money.leads.count { it.stage != MoneyLeadStage.WON && it.stage != MoneyLeadStage.LOST }
         val activeDeliveries = money.deliveries.count { it.status != MoneyDeliveryStatus.COMPLETED && it.status != MoneyDeliveryStatus.CANCELLED }
+        val dueCommitments = money.commitments.count { it.active && (it.nextDueDateStr.isBlank() || it.nextDueDateStr <= todayStr) }
         val atlasCount = bridgeLifeAtlasMoneySnapshots(appState, todayStr).size
 
         val nextAction = when {
             money.accounts.isEmpty() -> "Add your first account in Ledger to establish an honest baseline."
+            dueCommitments > 0 -> "Review $dueCommitments due recurring commitment(s) in Ledger."
             money.selfAssessment.monthlyEssentialExpenseMinor <= 0L -> "Set your monthly essential expense baseline in Plan & Tools."
             completedLessons == 0 -> "Complete Lesson 1 in Learn to unlock competency tracking."
             money.ventures.isEmpty() -> "Explore Models and evaluate one focused earning pathway."
@@ -836,12 +985,16 @@ object MoneyPillarEngine {
             currencySummaries = summaries,
             activeVenturesCount = activeVentures,
             maxActiveVentures = money.maxActiveVentures,
+            activeWeeklyHoursCommitted = activeWeeklyHours,
             evaluatingOrValidatingCount = evalOrVal,
             openLeadsCount = openLeads,
             activeDeliveriesCount = activeDeliveries,
+            dueCommitmentsCount = dueCommitments,
             lessonsCompletedCount = completedLessons,
             totalLessonsCount = MoneyPillarCurriculumCatalog.lessons.size,
             runwayMonthsEstimate = runway,
+            emergencyFundTargetMinor = emergencyTargetMinor,
+            actualSavingsRatePercent = actualSavingsRate,
             activeProgrammeTitle = activeProg?.title ?: "Money Programme",
             activeProgrammeDone = progState?.completedMilestoneIds?.size ?: 0,
             activeProgrammeTotal = activeProg?.milestones?.size ?: 0,

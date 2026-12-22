@@ -9,12 +9,17 @@ import com.selfcarehero.nativeapp.domain.MoneyAccount
 import com.selfcarehero.nativeapp.domain.MoneyAccountKind
 import com.selfcarehero.nativeapp.domain.MoneyBudgetCap
 import com.selfcarehero.nativeapp.domain.MoneyClientDelivery
+import com.selfcarehero.nativeapp.domain.MoneyCommitment
 import com.selfcarehero.nativeapp.domain.MoneyCompetencyStage
 import com.selfcarehero.nativeapp.domain.MoneyCurrencyHelper
+import com.selfcarehero.nativeapp.domain.MoneyCurrencyLedgerSummary
+import com.selfcarehero.nativeapp.domain.MoneyDeliveryStatus
 import com.selfcarehero.nativeapp.domain.MoneyFinanceScope
 import com.selfcarehero.nativeapp.domain.MoneyForecastInputs
 import com.selfcarehero.nativeapp.domain.MoneyFxReferenceRate
 import com.selfcarehero.nativeapp.domain.MoneyLead
+import com.selfcarehero.nativeapp.domain.MoneyLeadStage
+import com.selfcarehero.nativeapp.domain.MoneySelfAssessment
 import com.selfcarehero.nativeapp.domain.MoneyOpportunityScorecard
 import com.selfcarehero.nativeapp.domain.MoneyPillarCurriculumCatalog
 import com.selfcarehero.nativeapp.domain.MoneyPillarEngine
@@ -385,5 +390,51 @@ class MoneyPillarEngineTest {
     fun runwayHelperHandlesZeroBurnSafely() {
         assertNull(MoneyPillarEngine.computeRunwayMonths(500_000L, 0L))
         assertEquals(4.0, MoneyPillarEngine.computeRunwayMonths(1_200_000L, 300_000L) ?: 0.0, 0.001)
+    }
+
+    @Test
+    fun resilienceMetricsAndWorkflowConversionsPreserveFinancialIntegrity() {
+        val targetMinor = MoneyPillarEngine.computeEmergencyFundTargetMinor(
+            MoneySelfAssessment(monthlyEssentialExpenseMinor = 250_000L, emergencyRunwayTargetMonths = 6)
+        )
+        assertEquals(1_500_000L, targetMinor)
+
+        assertNull(MoneyPillarEngine.computeActualSavingsRatePercent(null))
+        val rate = MoneyPillarEngine.computeActualSavingsRatePercent(
+            MoneyCurrencyLedgerSummary(currencyCode = "BDT", receivedIncomeMinor = 1_000_000L, paidExpenseMinor = 700_000L)
+        )
+        assertEquals(30.0, rate ?: 0.0, 0.01)
+
+        val hrs = MoneyPillarEngine.computeActiveWeeklyVentureHours(
+            MoneyPillarState(
+                ventures = listOf(
+                    MoneyVenture(id = "v1", name = "A", status = MoneyVentureStatus.ACTIVE, weeklyHoursBudget = 12),
+                    MoneyVenture(id = "v2", name = "B", status = MoneyVentureStatus.EVALUATING, weeklyHoursBudget = 20),
+                    MoneyVenture(id = "v3", name = "C", status = MoneyVentureStatus.ACTIVE, weeklyHoursBudget = 8)
+                )
+            )
+        )
+        assertEquals(20, hrs)
+
+        val withCommitment = MoneyPillarState(
+            accounts = listOf(MoneyAccount(id = "acc1", name = "Main", currencyCode = "BDT", openingBalanceMinor = 500_000L)),
+            commitments = listOf(MoneyCommitment(id = "cm1", title = "Rent", amountMinor = 150_000L, currencyCode = "BDT", cadenceDays = 30, nextDueDateStr = "2026-12-10")),
+            leads = listOf(MoneyLead(id = "ld1", ventureId = "v1", name = "Nadia Studio", estimatedValueMinor = 250_000L, currencyCode = "BDT")),
+            ventures = listOf(MoneyVenture(id = "v1", name = "Editing"))
+        )
+        val afterCommitment = MoneyPillarEngine.logCommitmentAsTransaction(withCommitment, "cm1", "acc1", "2026-12-10", 1000L)
+        assertEquals(1, afterCommitment.transactions.size)
+        assertEquals("2027-01-09", afterCommitment.commitments.first().nextDueDateStr)
+
+        val (afterLead, delivery) = MoneyPillarEngine.convertWonLeadToDelivery(afterCommitment, "ld1", "4 Shorts Pack", "2026-12-10", 2000L)
+        assertNotNull(delivery)
+        assertEquals(MoneyLeadStage.WON, afterLead.leads.first().stage)
+        assertEquals(MoneyDeliveryStatus.SCOPED, delivery!!.status)
+
+        val (afterFee, tx) = MoneyPillarEngine.logDeliveryFeeToLedger(afterLead, delivery.id, MoneyTxStatus.RECEIVED, "acc1", "2026-12-11", 3000L)
+        assertNotNull(tx)
+        assertEquals(delivery.id, tx!!.deliveryId)
+        assertEquals(250_000L, tx.amountMinor)
+        assertEquals(2, afterFee.transactions.size)
     }
 }

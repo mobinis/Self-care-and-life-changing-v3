@@ -65,8 +65,13 @@ export const CommandPaletteModal: React.FC<{
         books: state.bookResources,
         journals: state.jr,
         playbooks: LIFE_SKILL_PLAYBOOKS,
+        ventures: (state.moneyPillar?.ventures ?? []).map((v) => ({
+          id: v.id,
+          name: v.name,
+          status: v.status,
+        })),
       }),
-    [query, state.nodes, state.timeBlocks, state.systems, state.learnedItems, state.bookResources, state.jr]
+    [query, state.nodes, state.timeBlocks, state.systems, state.learnedItems, state.bookResources, state.jr, state.moneyPillar?.ventures]
   );
 
   useEffect(() => {
