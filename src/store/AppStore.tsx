@@ -72,6 +72,25 @@ import {
   sanitizeWholeLifeProgressState,
   toggleWholeLifeLessonCompletion,
 } from '../engines/wholeLifeEngine';
+import {
+  addTimestampNoteToProgress,
+  applyNonDestructiveClxImport,
+  createDefaultClxLibraryState,
+  exportClxPackageJson,
+  getEmptyPackageProgress,
+  sanitizeClxLibraryState,
+  validateClxPackageJson,
+} from '../engines/clxLearningEngine';
+import {
+  CXEXT_STUDIO_TEMPLATES,
+  createDefaultCxextPlatformState,
+  evaluateCxextAction,
+  instantiateExtensionFromManifest,
+  sanitizeCxextPlatformState,
+  validateCxextManifest,
+  type CxextEvalResult,
+} from '../engines/cxextPlatformEngine';
+import type { ClxImportDiff } from '../types';
 import type {
   AntiGoalItem,
   AppState,
@@ -501,6 +520,24 @@ interface AppContextValue {
   submitWholeLifeExercise: (domainId: string, chosenIndex: number) => { isCorrect: boolean; explanation: string };
   saveWholeLifeLessonToRecall: (lessonId: string) => boolean;
   logWholeLifePracticalAction: (domainId: string) => void;
+
+  // G4: Universal .clx Learning Packs
+  selectClxPackage: (packageId: string) => void;
+  importClxPackageJson: (rawJson: string) => { ok: true; diff: ClxImportDiff } | { ok: false; error: string };
+  toggleClxUnitComplete: (packageId: string, unitId: string) => void;
+  addClxTimestampNote: (packageId: string, unitId: string, seconds: number, text: string) => void;
+  promoteClxNoteToRecall: (packageId: string, noteId: string) => boolean;
+  submitClxExercise: (packageId: string, exerciseId: string, chosenIndex?: number, rubricLevel?: number, note?: string) => void;
+  overrideClxPrereq: (packageId: string, unitId: string) => void;
+  exportClxPackage: (packageId: string, mode: 'clean_author' | 'personal_archive') => string;
+
+  // G6: Declarative .cxext Extensions
+  selectCxextExtension: (extensionId: string) => void;
+  installCxextFromTemplate: (templateId: string) => void;
+  installCxextFromJson: (rawJson: string) => { ok: true; id: string } | { ok: false; error: string };
+  runCxextRule: (extensionId: string, ruleId: string) => CxextEvalResult | null;
+  toggleCxextStatus: (extensionId: string) => void;
+  resetCxextExtension: (extensionId: string) => void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -3815,6 +3852,322 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [commitState, showToast]
   );
 
+  // === G4: UNIVERSAL .CLX LEARNING PACKS ===
+  const selectClxPackage = useCallback(
+    (packageId: string) => {
+      const curr = stateRef.current;
+      const lib = curr.clxLibrary ? sanitizeClxLibraryState(curr.clxLibrary) : createDefaultClxLibraryState();
+      if (!lib.packages[packageId]) return;
+      commitState({ ...curr, clxLibrary: { ...lib, activePackageId: packageId, updatedAtMs: Date.now() } });
+    },
+    [commitState]
+  );
+
+  const importClxPackageJson = useCallback(
+    (rawJson: string): { ok: true; diff: ClxImportDiff } | { ok: false; error: string } => {
+      const validated = validateClxPackageJson(rawJson);
+      if (!validated.ok) {
+        showToast(validated.error);
+        return validated;
+      }
+      const curr = stateRef.current;
+      const lib = curr.clxLibrary ? sanitizeClxLibraryState(curr.clxLibrary) : createDefaultClxLibraryState();
+      const { nextLibrary, diff } = applyNonDestructiveClxImport(lib, validated.pkg, Date.now());
+      commitState({ ...curr, clxLibrary: nextLibrary });
+      showToast(
+        diff.previousVersion
+          ? `Updated ${validated.pkg.manifest.title} (+${diff.addedUnitIds.length} new, ${diff.preservedProgressCount} completed preserved)`
+          : `Imported ${validated.pkg.manifest.title}`
+      );
+      return { ok: true, diff };
+    },
+    [commitState, showToast]
+  );
+
+  const toggleClxUnitComplete = useCallback(
+    (packageId: string, unitId: string) => {
+      const curr = stateRef.current;
+      const lib = curr.clxLibrary ? sanitizeClxLibraryState(curr.clxLibrary) : createDefaultClxLibraryState();
+      if (!lib.packages[packageId]) return;
+      const prog = lib.progressByPackage[packageId] ?? getEmptyPackageProgress();
+      const exists = prog.completedUnitIds.includes(unitId);
+      const nextCompleted = exists
+        ? prog.completedUnitIds.filter((id) => id !== unitId)
+        : [...prog.completedUnitIds, unitId];
+      commitState({
+        ...curr,
+        clxLibrary: {
+          ...lib,
+          progressByPackage: {
+            ...lib.progressByPackage,
+            [packageId]: { ...prog, completedUnitIds: nextCompleted, lastUnitId: unitId, updatedAtMs: Date.now() },
+          },
+          updatedAtMs: Date.now(),
+        },
+      });
+    },
+    [commitState]
+  );
+
+  const addClxTimestampNote = useCallback(
+    (packageId: string, unitId: string, seconds: number, text: string) => {
+      if (!text.trim()) return;
+      const curr = stateRef.current;
+      const lib = curr.clxLibrary ? sanitizeClxLibraryState(curr.clxLibrary) : createDefaultClxLibraryState();
+      if (!lib.packages[packageId]) return;
+      const prog = lib.progressByPackage[packageId] ?? getEmptyPackageProgress();
+      const { nextProgress } = addTimestampNoteToProgress(prog, packageId, unitId, seconds, text, Date.now());
+      commitState({
+        ...curr,
+        clxLibrary: {
+          ...lib,
+          progressByPackage: { ...lib.progressByPackage, [packageId]: nextProgress },
+          updatedAtMs: Date.now(),
+        },
+      });
+      showToast('Saved timestamped note');
+    },
+    [commitState, showToast]
+  );
+
+  const promoteClxNoteToRecall = useCallback(
+    (packageId: string, noteId: string) => {
+      const curr = stateRef.current;
+      const lib = curr.clxLibrary ? sanitizeClxLibraryState(curr.clxLibrary) : createDefaultClxLibraryState();
+      const pkg = lib.packages[packageId];
+      const prog = lib.progressByPackage[packageId];
+      const note = prog?.timestampNotes.find((n) => n.id === noteId);
+      if (!pkg || !prog || !note) return false;
+      const title = `${pkg.manifest.title} @ ${Math.floor(note.seconds / 60)}:${String(note.seconds % 60).padStart(2, '0')}`;
+      addLearnedItem(title, note.text, `Recall the cue at ${title}`, note.text, 'learn', pkg.manifest.domainTags[0] ?? 'clx');
+      commitState({
+        ...curr,
+        clxLibrary: {
+          ...lib,
+          progressByPackage: {
+            ...lib.progressByPackage,
+            [packageId]: {
+              ...prog,
+              timestampNotes: prog.timestampNotes.map((n) =>
+                n.id === noteId ? { ...n, promotedToRecallId: title } : n
+              ),
+              updatedAtMs: Date.now(),
+            },
+          },
+          updatedAtMs: Date.now(),
+        },
+      });
+      return true;
+    },
+    [addLearnedItem, commitState]
+  );
+
+  const submitClxExercise = useCallback(
+    (packageId: string, exerciseId: string, chosenIndex?: number, rubricLevel?: number, note?: string) => {
+      const curr = stateRef.current;
+      const lib = curr.clxLibrary ? sanitizeClxLibraryState(curr.clxLibrary) : createDefaultClxLibraryState();
+      const pkg = lib.packages[packageId];
+      if (!pkg) return;
+      const unit = pkg.modules.flatMap((m) => m.units).find((u) => u.exercise.id === exerciseId);
+      const passed =
+        unit?.exercise.correctIndex !== undefined
+          ? chosenIndex === unit.exercise.correctIndex
+          : (rubricLevel ?? 2) >= 2;
+      const prog = lib.progressByPackage[packageId] ?? getEmptyPackageProgress();
+      commitState({
+        ...curr,
+        clxLibrary: {
+          ...lib,
+          progressByPackage: {
+            ...lib.progressByPackage,
+            [packageId]: {
+              ...prog,
+              exerciseResults: {
+                ...prog.exerciseResults,
+                [exerciseId]: { passed, chosenIndex, rubricLevel, note, updatedAtMs: Date.now() },
+              },
+              updatedAtMs: Date.now(),
+            },
+          },
+          updatedAtMs: Date.now(),
+        },
+      });
+      showToast(passed ? 'Exercise check recorded' : 'Saved attempt — review explanation');
+    },
+    [commitState, showToast]
+  );
+
+  const overrideClxPrereq = useCallback(
+    (packageId: string, unitId: string) => {
+      const curr = stateRef.current;
+      const lib = curr.clxLibrary ? sanitizeClxLibraryState(curr.clxLibrary) : createDefaultClxLibraryState();
+      const prog = lib.progressByPackage[packageId] ?? getEmptyPackageProgress();
+      if (prog.prereqOverrides.includes(unitId)) return;
+      commitState({
+        ...curr,
+        clxLibrary: {
+          ...lib,
+          progressByPackage: {
+            ...lib.progressByPackage,
+            [packageId]: { ...prog, prereqOverrides: [...prog.prereqOverrides, unitId], updatedAtMs: Date.now() },
+          },
+          updatedAtMs: Date.now(),
+        },
+      });
+    },
+    [commitState]
+  );
+
+  const exportClxPackage = useCallback(
+    (packageId: string, mode: 'clean_author' | 'personal_archive') => {
+      const curr = stateRef.current;
+      const lib = curr.clxLibrary ? sanitizeClxLibraryState(curr.clxLibrary) : createDefaultClxLibraryState();
+      const pkg = lib.packages[packageId];
+      if (!pkg) return '';
+      return exportClxPackageJson(pkg, lib.progressByPackage[packageId], mode);
+    },
+    []
+  );
+
+  // === G6: DECLARATIVE .CXEXT EXTENSION PLATFORM ===
+  const selectCxextExtension = useCallback(
+    (extensionId: string) => {
+      const curr = stateRef.current;
+      const plat = curr.cxextState ? sanitizeCxextPlatformState(curr.cxextState) : createDefaultCxextPlatformState();
+      if (!plat.extensions[extensionId]) return;
+      commitState({ ...curr, cxextState: { ...plat, activeExtensionId: extensionId, updatedAtMs: Date.now() } });
+    },
+    [commitState]
+  );
+
+  const installCxextFromTemplate = useCallback(
+    (templateId: string) => {
+      const tpl = CXEXT_STUDIO_TEMPLATES.find((t) => t.id === templateId);
+      if (!tpl) return;
+      const curr = stateRef.current;
+      const plat = curr.cxextState ? sanitizeCxextPlatformState(curr.cxextState) : createDefaultCxextPlatformState();
+      const customId = `${tpl.id}.${Object.keys(plat.extensions).length + 1}`;
+      const manifest = { ...tpl, id: customId, provenance: 'USER_CREATED' as const };
+      const installed = instantiateExtensionFromManifest(manifest, manifest.capabilities, Date.now(), todayStr());
+      commitState({
+        ...curr,
+        cxextState: {
+          extensions: { ...plat.extensions, [customId]: installed },
+          activeExtensionId: customId,
+          updatedAtMs: Date.now(),
+        },
+      });
+      showToast(`Installed '${manifest.name}' extension`);
+    },
+    [commitState, showToast]
+  );
+
+  const installCxextFromJson = useCallback(
+    (rawJson: string): { ok: true; id: string } | { ok: false; error: string } => {
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(rawJson);
+      } catch {
+        const msg = 'Invalid JSON syntax.';
+        showToast(msg);
+        return { ok: false, error: msg };
+      }
+      const validated = validateCxextManifest(parsed);
+      if (!validated.ok) {
+        showToast(validated.error);
+        return { ok: false, error: validated.error };
+      }
+      const curr = stateRef.current;
+      const plat = curr.cxextState ? sanitizeCxextPlatformState(curr.cxextState) : createDefaultCxextPlatformState();
+      const installed = instantiateExtensionFromManifest(
+        validated.manifest,
+        validated.manifest.capabilities,
+        Date.now(),
+        todayStr()
+      );
+      commitState({
+        ...curr,
+        cxextState: {
+          extensions: { ...plat.extensions, [validated.manifest.id]: installed },
+          activeExtensionId: validated.manifest.id,
+          updatedAtMs: Date.now(),
+        },
+      });
+      showToast(`Installed '${validated.manifest.name}'`);
+      return { ok: true, id: validated.manifest.id };
+    },
+    [commitState, showToast]
+  );
+
+  const runCxextRule = useCallback(
+    (extensionId: string, ruleId: string) => {
+      const curr = stateRef.current;
+      const plat = curr.cxextState ? sanitizeCxextPlatformState(curr.cxextState) : createDefaultCxextPlatformState();
+      const ext = plat.extensions[extensionId];
+      if (!ext) return null;
+      const res = evaluateCxextAction(ext, ruleId, Date.now());
+      commitState({
+        ...curr,
+        cxextState: {
+          ...plat,
+          extensions: { ...plat.extensions, [extensionId]: res.nextExtension },
+          updatedAtMs: Date.now(),
+        },
+      });
+      if (!res.ok) {
+        showToast(res.error ?? 'Extension rule failed');
+      } else if (res.emittedEvidence) {
+        showToast(`Evidence emitted: ${res.emittedEvidence}`);
+      } else if (res.proposedPlanTitle) {
+        showToast(`Plan block proposed: ${res.proposedPlanTitle}`);
+      }
+      return res;
+    },
+    [commitState, showToast]
+  );
+
+  const toggleCxextStatus = useCallback(
+    (extensionId: string) => {
+      const curr = stateRef.current;
+      const plat = curr.cxextState ? sanitizeCxextPlatformState(curr.cxextState) : createDefaultCxextPlatformState();
+      const ext = plat.extensions[extensionId];
+      if (!ext) return;
+      const nextStatus = ext.status === 'ACTIVE' ? 'PAUSED' : 'ACTIVE';
+      commitState({
+        ...curr,
+        cxextState: {
+          ...plat,
+          extensions: {
+            ...plat.extensions,
+            [extensionId]: { ...ext, status: nextStatus, errorCount: 0, lastError: undefined, updatedAtMs: Date.now() },
+          },
+          updatedAtMs: Date.now(),
+        },
+      });
+    },
+    [commitState]
+  );
+
+  const resetCxextExtension = useCallback(
+    (extensionId: string) => {
+      const curr = stateRef.current;
+      const plat = curr.cxextState ? sanitizeCxextPlatformState(curr.cxextState) : createDefaultCxextPlatformState();
+      const ext = plat.extensions[extensionId];
+      if (!ext) return;
+      const reset = instantiateExtensionFromManifest(ext.manifest, ext.grantedCapabilities, Date.now(), todayStr());
+      commitState({
+        ...curr,
+        cxextState: {
+          ...plat,
+          extensions: { ...plat.extensions, [extensionId]: reset },
+          updatedAtMs: Date.now(),
+        },
+      });
+      showToast(`Reset '${ext.manifest.name}' and cleared quarantine`);
+    },
+    [commitState, showToast]
+  );
+
   return (
     <AppContext.Provider
       value={{
@@ -3978,6 +4331,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         submitWholeLifeExercise,
         saveWholeLifeLessonToRecall,
         logWholeLifePracticalAction,
+        selectClxPackage,
+        importClxPackageJson,
+        toggleClxUnitComplete,
+        addClxTimestampNote,
+        promoteClxNoteToRecall,
+        submitClxExercise,
+        overrideClxPrereq,
+        exportClxPackage,
+        selectCxextExtension,
+        installCxextFromTemplate,
+        installCxextFromJson,
+        runCxextRule,
+        toggleCxextStatus,
+        resetCxextExtension,
       }}
     >
       {children}

@@ -16,6 +16,8 @@ import {
   Wind,
 } from 'lucide-react';
 import { categoryMeta } from '../engines/almanacCalendar';
+import { CompetenceRhythmCard } from '../components/CompetenceRhythmCard';
+import { CxextStudioPanel } from '../components/CxextStudioPanel';
 import {
   ActivityHeatmap14w,
   LifeWheelRadar,
@@ -335,6 +337,7 @@ export const InsightsView: React.FC<{
               </div>
             );
           })()}
+          <CompetenceRhythmCard today={today} />
           {(() => {
             const mp = sanitizeMoneyPillarState(state.moneyPillar);
             const summary = buildMoneyOverviewSummary(state, todayStr());
@@ -1571,6 +1574,8 @@ export const PluginsView: React.FC = () => {
           </button>
         </section>
       ))}
+
+      <CxextStudioPanel />
     </div>
   );
 };

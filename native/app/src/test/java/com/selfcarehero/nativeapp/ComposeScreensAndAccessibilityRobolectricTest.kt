@@ -58,7 +58,7 @@ class ComposeScreensAndAccessibilityRobolectricTest {
         }
         composeTestRule.waitUntil(timeoutMillis = 5_000L) {
             runCatching {
-                composeTestRule.onNodeWithText("Incorrect PIN. Try again.").assertIsDisplayed()
+                composeTestRule.onNodeWithText("Incorrect PIN. Re-enter your 4-digit PIN.").assertIsDisplayed()
                 true
             }.getOrDefault(false)
         }

@@ -418,7 +418,7 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
                                 .fetchSemanticsNodes().isEmpty()
                             val verifyingNow = composeRule.onAllNodes(hasText("Verifying PIN..."))
                                 .fetchSemanticsNodes().isNotEmpty()
-                            val incorrectNow = composeRule.onAllNodes(hasText("Incorrect PIN. Try again."))
+                            val incorrectNow = composeRule.onAllNodes(hasText("Incorrect PIN", substring = true))
                                 .fetchSemanticsNodes().isNotEmpty()
                             val lockoutNow = composeRule.onAllNodes(
                                 hasText("Too many incorrect attempts", substring = true)
@@ -541,7 +541,7 @@ class CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest {
 
             // Wrong PIN must remain locked without exposing Home
             enterPinDigitsSafely(listOf("0", "0", "0", "0"))
-            composeRule.waitUntilAtLeastOneExists(hasText("Incorrect PIN. Try again."), timeoutMillis = 6_000L)
+            composeRule.waitUntilAtLeastOneExists(hasText("Incorrect PIN", substring = true), timeoutMillis = 6_000L)
             assertTrue(
                 "Protected Home chrome must remain inaccessible after wrong PIN",
                 composeRule.onAllNodesWithContentDescription("More Options").fetchSemanticsNodes().isEmpty()

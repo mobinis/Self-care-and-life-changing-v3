@@ -2468,7 +2468,8 @@ private fun LibraryBooksAndVideosHubSection(
                 CairnDomainTabItem("books", "Books", "rest", CairnIcons.BookOpen, booksCount),
                 CairnDomainTabItem("videos", "Videos", "systems", CairnIcons.Play, videosCount),
                 CairnDomainTabItem("queue", "Queue", "joy", CairnIcons.Clock, queuedCount),
-                CairnDomainTabItem("quotes", "Notes", "relationships", CairnIcons.Sparkles, totalQuotesAndNotesCount)
+                CairnDomainTabItem("quotes", "Notes", "relationships", CairnIcons.Sparkles, totalQuotesAndNotesCount),
+                CairnDomainTabItem("clx", ".clx Packs", "learning", CairnIcons.Layers)
             )
         }
         CairnSubTabBar(
@@ -2657,6 +2658,9 @@ private fun LibraryBooksAndVideosHubSection(
         }
 
         when {
+            filter == "clx" -> {
+                ClxLearningSection(appState = appState, viewModel = viewModel)
+            }
             filter == "all" && courses.isEmpty() && appState.bookResources.isEmpty() && appState.videoResources.isEmpty() -> {
                 Text(
                     "No courses, books, or masterclass videos yet. Add a resource or starter template to begin tracking.",

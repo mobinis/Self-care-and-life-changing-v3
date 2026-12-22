@@ -5,6 +5,7 @@ import {
   Check,
   Dumbbell,
   Heart,
+  Mic,
   Pause,
   Play,
   Plus,
@@ -21,6 +22,8 @@ import {
   CompoundingCurveChart,
   LifeWheelRadar,
 } from '../components/SvgVisuals';
+import { ClxLearningStudio } from '../components/ClxLearningStudio';
+import { VoicePracticeStudio } from '../components/VoicePracticeStudio';
 import { WholeLifeDomainsAtlas } from '../components/WholeLifeDomainsAtlas';
 import { WorkoutPlayerModal } from '../components/WorkoutPlayerModal';
 import { computeMovementReadinessSummary } from '../engines/ecosystemCascadeEngine';
@@ -194,8 +197,8 @@ export const GrowthView: React.FC<{
   const [deedTitle, setDeedTitle] = useState('');
   const [deedRecipient, setDeedRecipient] = useState('');
 
-  // Library (Books & Video Courses)
-  const [libraryTab, setLibraryTab] = useState<'books' | 'videos'>('books');
+  // Library (Books, Video Courses, .clx Packs & Local Voice Practice)
+  const [libraryTab, setLibraryTab] = useState<'books' | 'videos' | 'clx' | 'voice'>('books');
   const [bookTitle, setBookTitle] = useState('');
   const [bookAuthor, setBookAuthor] = useState('');
   const [bookPages, setBookPages] = useState(240);
@@ -2373,7 +2376,7 @@ export const GrowthView: React.FC<{
       {/* ==================== HUB: LIBRARY (BOOKS & VIDEO COURSES) ==================== */}
       {hub === 'library' && (
         <div className="space-y-3">
-          <div className="grid grid-cols-2 gap-1 rounded-[var(--radius-ctrl)] bg-[var(--surface-sunken)] p-1">
+          <div className="grid grid-cols-2 gap-1 rounded-[var(--radius-ctrl)] bg-[var(--surface-sunken)] p-1 sm:grid-cols-4">
             <button
               type="button"
               onClick={() => setLibraryTab('books')}
@@ -2392,9 +2395,31 @@ export const GrowthView: React.FC<{
             >
               <Video className="h-3.5 w-3.5" /> Video Courses ({state.videoResources.length})
             </button>
+            <button
+              type="button"
+              onClick={() => setLibraryTab('clx')}
+              className={`flex min-h-[38px] items-center justify-center gap-1.5 rounded-[calc(var(--radius-ctrl)-3px)] text-xs font-semibold ${
+                libraryTab === 'clx' ? 'bg-[var(--primary)] text-[var(--on-primary)]' : 'text-[var(--text-2)]'
+              }`}
+            >
+              <Sparkles className="h-3.5 w-3.5" /> .clx Packs
+            </button>
+            <button
+              type="button"
+              onClick={() => setLibraryTab('voice')}
+              className={`flex min-h-[38px] items-center justify-center gap-1.5 rounded-[calc(var(--radius-ctrl)-3px)] text-xs font-semibold ${
+                libraryTab === 'voice' ? 'bg-[var(--primary)] text-[var(--on-primary)]' : 'text-[var(--text-2)]'
+              }`}
+            >
+              <Mic className="h-3.5 w-3.5" /> Voice Practice
+            </button>
           </div>
 
-          {libraryTab === 'books' ? (
+          {libraryTab === 'clx' ? (
+            <ClxLearningStudio />
+          ) : libraryTab === 'voice' ? (
+            <VoicePracticeStudio />
+          ) : libraryTab === 'books' ? (
             <>
               <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
                 {state.bookResources.map((bk) => {

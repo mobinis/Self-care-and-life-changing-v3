@@ -4,6 +4,8 @@ import {
   sanitizeMoneyPillarState,
 } from './moneyPillarEngine';
 import { sanitizeWholeLifeProgressState } from './wholeLifeEngine';
+import { sanitizeClxLibraryState } from './clxLearningEngine';
+import { sanitizeCxextPlatformState } from './cxextPlatformEngine';
 
 const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const MAX_JSON_BYTES = 5 * 1024 * 1024;
@@ -401,6 +403,16 @@ export function sanitizeImportedSnapshot(
       ? { wholeLifeProgress: sanitizeWholeLifeProgressState(parsed.wholeLifeProgress) }
       : seed.wholeLifeProgress
         ? { wholeLifeProgress: sanitizeWholeLifeProgressState(seed.wholeLifeProgress) }
+        : {}),
+    ...(isPlainRecord(parsed.clxLibrary)
+      ? { clxLibrary: sanitizeClxLibraryState(parsed.clxLibrary) }
+      : seed.clxLibrary
+        ? { clxLibrary: sanitizeClxLibraryState(seed.clxLibrary) }
+        : {}),
+    ...(isPlainRecord(parsed.cxextState)
+      ? { cxextState: sanitizeCxextPlatformState(parsed.cxextState) }
+      : seed.cxextState
+        ? { cxextState: sanitizeCxextPlatformState(seed.cxextState) }
         : {}),
   };
 

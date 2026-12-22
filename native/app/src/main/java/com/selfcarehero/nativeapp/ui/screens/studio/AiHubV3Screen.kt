@@ -120,7 +120,8 @@ private enum class AiHubTab(val id: String, val label: String) {
     SQUADS("squads", "Squads"),
     BRIDGES("bridges", "Connect"),
     TOOLS("tools", "MCP Tools"),
-    QUEUE("queue", "Queue")
+    QUEUE("queue", "Queue"),
+    GATEWAY("gateway", "Gateway")
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -381,7 +382,8 @@ fun AiHubV3Screen(
                         CairnDomainTabItem(AiHubTab.SQUADS.id, "Squads", "deep-work", CairnIcons.Sparkles),
                         CairnDomainTabItem(AiHubTab.BRIDGES.id, "Connect", "health", CairnIcons.Link2),
                         CairnDomainTabItem(AiHubTab.TOOLS.id, "MCP Tools", "systems", CairnIcons.Wrench, allMcpTools.size),
-                        CairnDomainTabItem(AiHubTab.QUEUE.id, "Queue", "joy", CairnIcons.CheckCircle2, pendingProposals.size)
+                        CairnDomainTabItem(AiHubTab.QUEUE.id, "Queue", "joy", CairnIcons.CheckCircle2, pendingProposals.size),
+                        CairnDomainTabItem(AiHubTab.GATEWAY.id, "Gateway", "health", CairnIcons.ShieldCheck)
                     )
                 }
                 CairnDomainTabStrip(
@@ -1512,6 +1514,9 @@ fun AiHubV3Screen(
                         }
                     }
                 }
+            }
+            AiHubTab.GATEWAY -> {
+                AiGatewaySection(appState = appState, viewModel = viewModel)
             }
         }
     }

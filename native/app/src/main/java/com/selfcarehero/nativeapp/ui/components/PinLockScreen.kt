@@ -28,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -120,12 +121,18 @@ fun PinLockGateScreen(
             onSuccess = {
                 biometricError = null
                 haptic.performIfEnabled(style.hapticsEnabled, HapticFeedbackType.LongPress)
-                onUnlocked()
+                currentOnUnlocked()
             },
             onError = { msg ->
                 biometricError = msg
             }
         )
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            pinInput = ""
+        }
     }
 
     fun handleDigit(digit: String) {
@@ -149,7 +156,6 @@ fun PinLockGateScreen(
                     isVerifying = false
                 }
                 if (verified) {
-                    pinInput = ""
                     haptic.performIfEnabled(style.hapticsEnabled, HapticFeedbackType.LongPress)
                     currentOnUnlocked()
                 } else {

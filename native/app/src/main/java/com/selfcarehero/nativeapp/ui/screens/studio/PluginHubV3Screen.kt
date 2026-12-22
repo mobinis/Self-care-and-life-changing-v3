@@ -85,7 +85,8 @@ private enum class PluginHubTab(val id: String, val label: String) {
     INSTALLED("installed", "Installed"),
     DISCOVER("discover", "Discover"),
     PERMISSIONS("permissions", "Permissions"),
-    BRIDGES("bridges", "MCP Bridges")
+    BRIDGES("bridges", "MCP Bridges"),
+    CXEXT("cxext", ".cxext Studio")
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -163,7 +164,8 @@ fun PluginHubV3Screen(
                         CairnDomainTabItem(PluginHubTab.INSTALLED.id, "Installed", "systems", CairnIcons.Layers, registry.size),
                         CairnDomainTabItem(PluginHubTab.DISCOVER.id, "Discover", "joy", CairnIcons.Sparkles),
                         CairnDomainTabItem(PluginHubTab.PERMISSIONS.id, "Permissions", "rest", CairnIcons.ShieldCheck),
-                        CairnDomainTabItem(PluginHubTab.BRIDGES.id, "MCP Bridges", "deep-work", CairnIcons.Zap, allMcpTools.size)
+                        CairnDomainTabItem(PluginHubTab.BRIDGES.id, "MCP Bridges", "deep-work", CairnIcons.Zap, allMcpTools.size),
+                        CairnDomainTabItem(PluginHubTab.CXEXT.id, ".cxext Studio", "learning", CairnIcons.Layers)
                     )
                 }
                 CairnDomainTabStrip(
@@ -552,6 +554,9 @@ fun PluginHubV3Screen(
                         }
                     }
                 }
+            }
+            PluginHubTab.CXEXT -> {
+                CxextStudioSection(appState = appState, viewModel = viewModel)
             }
         }
     }

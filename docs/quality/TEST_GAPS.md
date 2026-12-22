@@ -32,7 +32,10 @@ Honest record of execution checks **blocked in this container** and remaining te
 ### Web Companion & CI Quality Tooling
 1. **Interactive Form Validation & Action Logic (`actionValidationEngine.ts` — COVERED):**
    - Added `src/engines/actionValidationEngine.ts` covering CBT thought isolation, reminder time normalization, past-midnight split block clamping, completed workout set counts, exact-ID AI Undo targeting, unsupported agent tool refusal, and monotonic ID generation (`src/engines/__tests__/actionValidationEngine.test.ts`).
-   - Total web suite includes 14 test files (`69` unit test cases) passing under `node scripts/quality/run-web-tests.mjs`, plus `node:test` coverage for QA issue reconciliation in `scripts/quality/sync-bugs-to-github-issues.test.js` (`5` tests) and `--self-test` verification for `scripts/quality/generate-bug-report.py`.
-   - Live browser interactions, modal escape resets, and accessibility labels verified via headless Chromium (`playwright-cli`).
-2. **Web Audio Oscillator & Browser Notifications:** Headless Chromium cannot inspect speaker audio frequency fidelity or OS notification tray UI directly; verified only up to browser API call boundaries without exceptions.
-3. **Browser Quota Exhaustion (`QuotaExceededError`):** Simulated via storage guard tests, while physical browser disk-full behavior varies by engine.
+2. **Cross-Layer V4 Capabilities & Accessibility Audits (`2026-12-22` — ADDRESSED LOCALLY):**
+   - Added pure engines and `node:test` coverage for `G4` `.clx` Universal Learning Packs + `TD-07` visual pack builder, `G6` `.cxext` Declarative Extension Platform, `G7` Safe AI Gateway, `G3` 7-stage Competence Progression & Guilt-Free Weekly Rhythm, and `G8` local-first Web Voice Practice Studio (`src/engines/__tests__/v4Capabilities.test.ts`, `src/engines/__tests__/competenceAndVoice.test.ts`).
+   - Added JUnit 4 parity suites (`V4CapabilitiesEngineTest.kt`, `CompetenceRhythmEngineTest.kt`) — local syntax/static QA pass, JDK 17 execution remains `CI_PENDING`.
+   - Ran deterministic static WCAG 2.1 AA token audit across Web `src/index.css` (`140` pairs) and Native `Color.kt` (`53` pairs) — fixed all detected `< 4.5:1` failures (`0` remaining). See `docs/quality/WCAG_CONTRAST_AUDIT.md`.
+   - Live browser interactions, modal escape resets, zero-overflow mobile checks, and accessibility labels verified via headless Chromium (`playwright-cli`).
+3. **Web Audio Oscillator & Browser Notifications:** Headless Chromium cannot inspect speaker audio frequency fidelity or OS notification tray UI directly; verified only up to browser API call boundaries without exceptions.
+4. **Browser Quota Exhaustion (`QuotaExceededError`):** Simulated via storage guard tests, while physical browser disk-full behavior varies by engine.

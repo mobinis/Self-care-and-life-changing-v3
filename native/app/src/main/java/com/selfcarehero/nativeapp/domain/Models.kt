@@ -1702,7 +1702,11 @@ data class AppState(
     // Cairn Stage 1 Money & Venture Pillar (backward-compatible optional field; Room stays v5)
     val moneyPillar: MoneyPillarState? = null,
     // Cairn Stage 2 Whole-Life 16-Domain Development System (backward-compatible optional field; Room stays v5)
-    val wholeLifeProgress: WholeLifeProgressState? = null
+    val wholeLifeProgress: WholeLifeProgressState? = null,
+    // Cairn G4 Universal .clx Learning Packs (backward-compatible optional field; Room stays v5)
+    val clxLibrary: ClxLibraryState? = null,
+    // Cairn G6 Declarative .cxext Extension Platform (backward-compatible optional field; Room stays v5)
+    val cxextState: CxextPlatformState? = null
 )
 
 @Serializable

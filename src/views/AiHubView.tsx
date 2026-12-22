@@ -58,9 +58,10 @@ import {
 } from '../engines/actionValidationEngine';
 import { todayStr } from '../engines/scienceAndSky';
 import { readGuardedLocalStorageJson } from '../engines/stateSanitizer';
+import { AiGatewayPanel } from '../components/AiGatewayPanel';
 import { useAppStore } from '../store/AppStore';
 
-type AiHubTabId = 'agent' | 'squads' | 'connect' | 'tools' | 'queue';
+type AiHubTabId = 'agent' | 'squads' | 'connect' | 'tools' | 'queue' | 'gateway';
 
 interface PersistedAiHubState {
   messages: AgentTurnMessage[];
@@ -557,6 +558,7 @@ export const AiHubView: React.FC = () => {
     { id: 'connect', label: 'Connect' },
     { id: 'tools', label: 'MCP Tools' },
     { id: 'queue', label: hub.proposals.length > 0 ? `Queue (${hub.proposals.length})` : 'Queue' },
+    { id: 'gateway', label: 'Gateway' },
   ];
 
   const slashChips = ['/help', '/status', '/oauth', '/connect', '/tools', '/squad plan_audit'];
@@ -580,11 +582,11 @@ export const AiHubView: React.FC = () => {
           </span>
         </div>
 
-        {/* 5-Tab Segment Bar */}
+        {/* 6-Tab Segment Bar */}
         <div
           role="tablist"
           aria-label="AI Hub V3 Sections"
-          className="grid grid-cols-5 gap-1 rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] p-1"
+          className="grid grid-cols-3 gap-1 rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] p-1 sm:grid-cols-6"
         >
           {tabs.map((t) => {
             const active = tab === t.id;
@@ -1423,6 +1425,8 @@ export const AiHubView: React.FC = () => {
           )}
         </div>
       )}
+
+      {tab === 'gateway' && <AiGatewayPanel />}
     </div>
   );
 };

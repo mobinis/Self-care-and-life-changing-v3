@@ -651,3 +651,14 @@ When a new meaningful defect is discovered and fixed, append an entry containing
 - **Verification Status:** **`PARTIALLY VERIFIED` / `PARTIALLY COMPLETE`** (local Python/Node/Bash static QA, Kotlin syntax, static quality + Phase 5 curriculum validator, test inventory validator, and web lint pass; JDK 17 Gradle compile/test/Lint and Android emulator instrumentation remain `CI_PENDING` in this JDK-less/SDK-less container).
 - **Reusable Prevention Rule:** Never overwrite historical learner completion/attempt state on retries or content updates; keep exercise evaluators modular and honest about deterministic vs AI grading; return live-evaluated outcomes from state mutation blocks rather than stale pre-mutation snapshots; and never render empty labels inside stat pills or collapse multi-facet evidence uncertainty into one misleading score.
 - **Related Incidents:** `EL-029`, `EL-031`, `P3-VOICE-01`.
+
+---
+
+### EL-027 (2026-12-22) — Stale Unlock Callback, Pre-Unmount PIN Clear & Accessibility Copy Drift (`QA-RUN26-API34-LOCK-SYNC`)
+- **Bug ID & Date:** `QA-RUN26-API34-LOCK-SYNC` (`#74`) — 2026-12-22.
+- **Root Cause & Technical Explanation:** Three interacting issues affected the PIN unlock flow: (1) `PinLockScreen.kt` invoked stale raw `onUnlocked()` inside biometric `onSuccess` instead of `currentOnUnlocked()` (`rememberUpdatedState`); (2) the verified-PIN path reset `pinInput = ""` immediately before calling `currentOnUnlocked()`, triggering an unnecessary pre-unmount recomposition of `"PIN entry 0 of 4 digits"`; and (3) `P3-A11Y-01` updated the wrong-PIN error string to `"Incorrect PIN. Re-enter your 4-digit PIN."` without updating stale `"Incorrect PIN. Try again."` assertions in `ComposeScreensAndAccessibilityRobolectricTest.kt` and `CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest.kt`.
+- **Why Previous Safeguards Failed:** Local container lacks JDK 17 + Android SDK, so copy-only edits during accessibility hardening were not re-executed against Robolectric or instrumentation tests.
+- **Actual Correction:** Switched biometric `onSuccess` to `currentOnUnlocked()`, moved `pinInput = ""` cleanup into `DisposableEffect(Unit) { onDispose { pinInput = "" } }`, and aligned both Robolectric and instrumentation wrong-PIN assertions to match the updated accessibility copy.
+- **Verification Status:** **`PARTIALLY VERIFIED`** (local `check_kotlin_syntax.py` and `check_static_quality.py` pass; JDK 17 Gradle & API 34/35 emulator instrumentation remain `CI_PENDING`).
+- **Reusable Prevention Rule:** Always invoke `rememberUpdatedState` callbacks across async/biometric boundaries, defer secret state clearing to `onDispose` rather than mutating Compose state before an unmount callback, and grep all unit/instrumentation tests whenever changing user-facing error copy.
+- **Related Incidents:** `EL-020`, `EL-021`, `EL-023`, `EL-025`.

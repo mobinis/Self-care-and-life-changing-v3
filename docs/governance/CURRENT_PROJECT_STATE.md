@@ -1,9 +1,17 @@
 # Cairn — Current Project State (Authoritative Snapshot)
 
-**Last Updated:** 2026-12-21  
-**Current Development Phase:** `Stage 0 — Readiness and Verification` (**`AUTHORIZED` & Executed: `STAGE 0 VERIFIED WITH BLOCKERS`**; Phase 2.5 docs `UNDER REVIEW` for GitHub PR sync)  
-**Stage 0 Deliverable Status:** `COMPLETE` (`4` audit docs under `docs/quality/STAGE_0_*.md`, linked to `docs/governance/`)  
-**Phase 3 Implementation Authorization (`Stages 1–5`):** **`NOT AUTHORIZED`** (Phase 3 code implementation, deletion of legacy AI/Plugin modules, Theme extraction code edits, or Room v5->v6 migrations MUST NOT start without separate explicit owner sign-off and Stage 0 blocker clearance)
+**Last Updated:** 2026-12-22  
+**Current Development Phase:** `Additive Product Implementation Complete (Web Verified / Native CI Pending)` — Legacy destructive refactors, Room v5→v6 cutover, `AndroidManifest.xml` `RECORD_AUDIO`, and release signing remain **`OWNER-GATED`**.  
+**Latest Verified Additive Capabilities (`2026-12-22`):**
+- **Stage 1 & 2:** Money & Venture Pillar + 16 Whole-Life Domains Atlas (Web + Native).
+- **G4 + TD-07:** `.clx` Universal Learning Packs + Visual `.clx` Pack Author Builder (Web + Native reader/import/export; Web visual builder).
+- **G6:** `.cxext` Declarative Extension Platform & Guided Studio (Web + Native).
+- **G7:** Safe AI Gateway Offline Prompt Packager & Proposal Diff (Web + Native, Journal/Voice/Money isolated by default).
+- **G3:** 7-Stage Competence Progression & Guilt-Free Weekly Rhythm Summary (Web + Native, additive alongside XP/coins).
+- **G8 (Web Safe Local-First):** Voice & Communication Practice Studio (`MediaRecorder` in-memory preview w/ instant delete + Zero-Mic timer + WPM/filler estimator + Tier 3 self-rubric). Native `RECORD_AUDIO` stays intentionally gated pending owner approval (`P3-VOICE-01`).
+- **P3-UX-01 WCAG 2.1 AA Contrast Audit:** Deterministic Python check over Web `src/index.css` (`140` pairs) & Native `Color.kt` (`53` pairs); all `< 4.5:1` token failures fixed (`0` remaining). See `docs/quality/WCAG_CONTRAST_AUDIT.md`.
+- **`#74` (`QA-RUN26-API34-LOCK-SYNC`):** Root-cause fixes applied on `PinLockScreen.kt` + Robolectric/instrumentation wrong-PIN assertions (`EL-027`); **`PARTIALLY VERIFIED`** pending JDK 17 / API 34+ CI re-run.
+**Explicitly Deferred / Owner-Gated:** `P3-CONTENT-01` (7 sample video URLs), `P3-QA-01` (bulk-closing GitHub issues), `P3-ARCH-01` (`Theme.kt` decoupling / Room v5→v6 cutover with `.scb` fixture), `P3-VOICE-01` (Android `RECORD_AUDIO` manifest permission), `P3-REL-01` (`RELEASE_KEYSTORE_*` / physical device matrix).
 
 ---
 

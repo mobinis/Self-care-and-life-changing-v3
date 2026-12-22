@@ -724,6 +724,8 @@ export interface AppState {
   dayNotes: Record<string, string>;
   moneyPillar?: MoneyPillarState;
   wholeLifeProgress?: WholeLifeProgressState;
+  clxLibrary?: ClxLibraryState;
+  cxextState?: CxextPlatformState;
 }
 
 // ============================================================================
@@ -1220,4 +1222,242 @@ export interface WholeLifePortfolioSummary {
   strongestDomain: WholeLifeDomainReadiness | null;
   bottleneckDomain: WholeLifeDomainReadiness | null;
 }
+
+// ============================================================================
+// G4: Universal .clx Learning Experience Engine
+// ============================================================================
+
+export type ClxOfflineCapability = 'FULL_OFFLINE' | 'HYBRID_ONLINE_VIDEO';
+
+export type ClxExerciseKind =
+  | 'RECALL_CARD'
+  | 'FEYNMAN_EXPLAIN'
+  | 'SCENARIO_DECISION'
+  | 'TIMED_DRILL'
+  | 'REAL_WORLD_CHALLENGE';
+
+export interface ClxMediaSlot {
+  id: string;
+  label: string;
+  kind: 'external_video' | 'local_image' | 'local_audio';
+  externalUrl?: string;
+  localRef?: string;
+  durationSec?: number;
+  requiresInternet: boolean;
+}
+
+export interface ClxExerciseSpec {
+  id: string;
+  kind: ClxExerciseKind;
+  prompt: string;
+  options?: string[];
+  correctIndex?: number;
+  explanation: string;
+  recommendedMinutes?: number;
+  rubricLevels?: string[];
+}
+
+export interface ClxLearningUnit {
+  id: string;
+  title: string;
+  summaryMarkdown: string;
+  keyTakeaways: string[];
+  durationMinutes: number;
+  mediaSlots: ClxMediaSlot[];
+  exercise: ClxExerciseSpec;
+  recommendedPrerequisites: string[];
+}
+
+export interface ClxModuleSpec {
+  id: string;
+  title: string;
+  description: string;
+  units: ClxLearningUnit[];
+}
+
+export interface ClxManifest {
+  packageId: string;
+  schemaVersion: number;
+  contentVersion: string;
+  title: string;
+  subtitle: string;
+  domainTags: string[];
+  license: string;
+  attribution: string;
+  difficultyRange: string;
+  prerequisites: string[];
+  offlineCapabilities: ClxOfflineCapability;
+  nonAdvisoryNote?: string;
+}
+
+export interface ClxPackage {
+  manifest: ClxManifest;
+  modules: ClxModuleSpec[];
+}
+
+export interface ClxTimestampNote {
+  id: string;
+  packageId: string;
+  unitId: string;
+  seconds: number;
+  text: string;
+  promotedToRecallId?: string;
+  createdAtMs: number;
+}
+
+export interface ClxPackageProgress {
+  completedUnitIds: string[];
+  exerciseResults: Record<string, { passed: boolean; chosenIndex?: number; rubricLevel?: number; note?: string; updatedAtMs: number }>;
+  bookmarks: string[];
+  timestampNotes: ClxTimestampNote[];
+  prereqOverrides: string[];
+  lastUnitId?: string;
+  updatedAtMs: number;
+}
+
+export interface ClxImportDiff {
+  packageId: string;
+  previousVersion: string | null;
+  incomingVersion: string;
+  addedUnitIds: string[];
+  updatedUnitIds: string[];
+  unchangedUnitIds: string[];
+  preservedProgressCount: number;
+  preservedNotesCount: number;
+}
+
+export interface ClxLibraryState {
+  activePackageId: string;
+  packages: Record<string, ClxPackage>;
+  progressByPackage: Record<string, ClxPackageProgress>;
+  updatedAtMs: number;
+}
+
+// ============================================================================
+// G6: Declarative .cxext Extension Platform & Guided Studio
+// ============================================================================
+
+export type CxextProvenance = 'BUILTIN' | 'USER_CREATED' | 'UNVERIFIED_LOCAL';
+
+export type CxextStatus = 'ACTIVE' | 'PAUSED' | 'QUARANTINED';
+
+export type CxextUiPrimitiveType =
+  | 'Screen'
+  | 'Card'
+  | 'Row'
+  | 'Column'
+  | 'Text'
+  | 'MetricBadge'
+  | 'InputField'
+  | 'Toggle'
+  | 'Select'
+  | 'TimerWidget'
+  | 'Checklist'
+  | 'AudioCueButton'
+  | 'ChartSparkline';
+
+export type CxextAstOp =
+  | 'set_state'
+  | 'increment'
+  | 'append_log'
+  | 'filter_list'
+  | 'aggregate'
+  | 'if_else'
+  | 'emit_evidence'
+  | 'open_route'
+  | 'propose_plan_block';
+
+export interface CxextUiNode {
+  id: string;
+  type: CxextUiPrimitiveType;
+  label?: string;
+  stateKey?: string;
+  value?: string;
+  options?: string[];
+  actionId?: string;
+  children?: CxextUiNode[];
+}
+
+export interface CxextActionRule {
+  id: string;
+  triggerLabel: string;
+  op: CxextAstOp;
+  targetKey?: string;
+  value?: string | number | boolean;
+  delta?: number;
+  conditionKey?: string;
+  conditionEquals?: string | number | boolean;
+  routeTarget?: SanctuaryRouteId;
+}
+
+export interface CxextManifest {
+  id: string;
+  name: string;
+  summary: string;
+  schemaVersion: number;
+  extensionVersion: string;
+  minCoreApiVersion: string;
+  provenance: CxextProvenance;
+  templateKind: 'tracker' | 'drill_timer' | 'decision_matrix' | 'checklist' | 'habit_companion' | 'custom';
+  capabilities: string[];
+  stateSchema: Record<string, 'number' | 'string' | 'boolean' | 'list'>;
+  screens: Array<{ id: string; title: string; root: CxextUiNode }>;
+  rules: CxextActionRule[];
+}
+
+export interface CxextInstalledExtension {
+  manifest: CxextManifest;
+  grantedCapabilities: string[];
+  status: CxextStatus;
+  errorCount: number;
+  lastError?: string;
+  state: Record<string, unknown>;
+  logs: Array<{ id: string; text: string; timestampMs: number }>;
+  remindersSentToday: number;
+  remindersDateStr: string;
+  installedAtMs: number;
+  updatedAtMs: number;
+}
+
+export interface CxextPlatformState {
+  extensions: Record<string, CxextInstalledExtension>;
+  activeExtensionId: string | null;
+  updatedAtMs: number;
+}
+
+// ============================================================================
+// G7: Safe AI Gateway Offline Prompt Packager & Proposal Diff
+// ============================================================================
+
+export type AiGatewayTaskType =
+  | 'SummarizeVideoNotes'
+  | 'GenerateRecallPrompts'
+  | 'RoleplayCommunicationScenario'
+  | 'ExtractStudyPlan'
+  | 'ScaffoldExtension'
+  | 'ScaffoldClxModule'
+  | 'AnalyzeVoiceTranscript';
+
+export interface AiGatewaySensitiveItemRef {
+  id: string;
+  category: 'journal' | 'voice' | 'money';
+  label: string;
+  excerpt: string;
+}
+
+export interface AiActionProposal {
+  id: string;
+  taskType: AiGatewayTaskType;
+  title: string;
+  summary: string;
+  diffLines: Array<{ field: string; before?: string; after: string }>;
+  actionKind: 'create_recall_card' | 'create_time_block' | 'install_clx_draft' | 'install_cxext_draft' | 'note_only';
+  payload: Record<string, unknown>;
+  provenance: 'AI-Generated Draft';
+  disclaimer: string;
+  sourceCitations: string[];
+  status: 'pending' | 'applied' | 'dismissed';
+  createdAtMs: number;
+}
+
 

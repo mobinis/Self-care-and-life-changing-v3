@@ -74,6 +74,8 @@ import com.selfcarehero.nativeapp.domain.CategoryAllocationSlice
 import com.selfcarehero.nativeapp.domain.CircadianConfig
 import com.selfcarehero.nativeapp.domain.CircadianSleepEngine
 import com.selfcarehero.nativeapp.domain.ComparativeAnalyticsSummary
+import com.selfcarehero.nativeapp.domain.CompetenceRhythmEngine
+import com.selfcarehero.nativeapp.domain.CompetenceStage
 import com.selfcarehero.nativeapp.domain.CrossHubSynergyEngine
 import com.selfcarehero.nativeapp.domain.DateTimeUtils
 import com.selfcarehero.nativeapp.domain.EnergyAllocationBreakdown
@@ -786,6 +788,112 @@ fun InsightsScreen(
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("Explore All 16 Life Domains") }
+                    }
+                }
+
+                item(key = "insights_competence_rhythm") {
+                    val compSummary = remember(appState) {
+                        CompetenceRhythmEngine.computeCompetenceSummary(appState)
+                    }
+                    val rhythmSummary = remember(appState, today) {
+                        CompetenceRhythmEngine.computeWeeklyRhythm(appState, today)
+                    }
+                    SanctuarySectionCard(
+                        title = "7-Stage Competence & Weekly Rhythm",
+                        subtitle = "${rhythmSummary.rhythmLabel} · ${rhythmSummary.activeDaysCount} active · ${rhythmSummary.restDaysCount} rest days",
+                        categoryKey = "learning",
+                        icon = CairnIcons.Compass
+                    ) {
+                        Text(
+                            text = rhythmSummary.guiltFreeMessage,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = style.text2
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            rhythmSummary.days.forEach { day ->
+                                val bg = if (day.isActive) style.emberSoft else style.surfaceSunken
+                                val borderCol = if (day.isActive) style.ember.copy(alpha = 0.45f) else style.line
+                                val txtCol = if (day.isActive) style.emberText else style.text2
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = bg,
+                                    border = BorderStroke(1.dp, borderCol),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(vertical = 6.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        Text(
+                                            text = day.date.takeLast(2),
+                                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = txtCol
+                                        )
+                                        Text(
+                                            text = if (day.isActive) "On" else "Rest",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = txtCol
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        Text(
+                            text = rhythmSummary.recoveryNote,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = style.text2
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            MetricMiniPill(
+                                "Applied+",
+                                "${compSummary.appliedOrHigherCount}",
+                                Modifier.weight(1f),
+                                categoryKey = "learning",
+                                icon = CairnIcons.Sparkles
+                            )
+                            MetricMiniPill(
+                                "Avg Stage",
+                                "${compSummary.avgStageIndex}/6",
+                                Modifier.weight(1f),
+                                categoryKey = "knowledge",
+                                icon = CairnIcons.BookOpen
+                            )
+                            MetricMiniPill(
+                                "Tracked",
+                                "${compSummary.items.size}",
+                                Modifier.weight(1f),
+                                categoryKey = "health",
+                                icon = CairnIcons.Compass
+                            )
+                        }
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            CompetenceStage.entries.forEach { st ->
+                                val count = compSummary.countsByStage[st] ?: 0
+                                CairnSunkenBox(contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
+                                    Text(
+                                        text = "${st.label}: $count",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                                        color = if (count > 0) style.text else style.text2
+                                    )
+                                }
+                            }
+                        }
+                        Text(
+                            text = compSummary.nextGentleStep,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = style.text
+                        )
                     }
                 }
 
