@@ -435,6 +435,9 @@ class SanctuaryViewModel(
     internal val _englishStudioOpen = MutableStateFlow(savedStateHandle.get<Boolean>("englishStudioOpen") ?: false)
     val englishStudioOpen: StateFlow<Boolean> = _englishStudioOpen.asStateFlow()
 
+    internal val _learningEcosystemOpen = MutableStateFlow(savedStateHandle.get<Boolean>("learningEcosystemOpen") ?: false)
+    val learningEcosystemOpen: StateFlow<Boolean> = _learningEcosystemOpen.asStateFlow()
+
     internal val _showLifeToolkit = MutableStateFlow(false)
     val showLifeToolkit: StateFlow<Boolean> = _showLifeToolkit.asStateFlow()
 

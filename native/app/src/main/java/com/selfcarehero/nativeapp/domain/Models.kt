@@ -1696,7 +1696,9 @@ data class AppState(
     val fieldbookUseLogs: List<FieldbookUseLog>? = null,
     val fieldbookPreferences: FieldbookPreferences? = null,
     // Cairn Flagship Everyday English Speaking & Conversation Studio (backward-compatible optional field; Room stays v5)
-    val englishPracticeStudio: EnglishPracticeStudioState? = null
+    val englishPracticeStudio: EnglishPracticeStudioState? = null,
+    // Cairn Phase 5 Personal Development Learning Ecosystem (backward-compatible optional field; Room stays v5)
+    val learningEcosystem: LearningEcosystemState? = null
 )
 
 @Serializable
@@ -2042,3 +2044,229 @@ data class EnglishPracticeStudioState(
     val streakDays: Int = 0,
     val preferredSpeechRate: Float = 1.0f
 )
+
+// =========================================================================
+// Phase 5 — Personal Development Learning Ecosystem (Shared Multi-Domain Model)
+// =========================================================================
+
+@Serializable
+data class LearningCompetencySpec(
+    val id: String = "",
+    val domainId: String = "",
+    val title: String = "",
+    val description: String = "",
+    val observableIndicator: String = ""
+)
+
+@Serializable
+data class LearningDomainSpec(
+    val id: String = "",
+    val code: String = "", // "A".."F"
+    val title: String = "",
+    val shortTitle: String = "",
+    val subtitle: String = "",
+    val whyItMatters: String = "",
+    val categoryKey: String = "learning", // matches LocalSanctuaryStyle categoryPalette keys
+    val difficultyBand: String = "Foundations -> Applied",
+    val nonClinicalDisclaimer: String? = null,
+    val ethicalNote: String? = null,
+    val relatedDomainIds: List<String> = emptyList(),
+    val linksToEnglishStudio: Boolean = false,
+    val competencies: List<LearningCompetencySpec> = emptyList()
+)
+
+@Serializable
+data class LearningStageSpec(
+    val id: String = "",
+    val index: Int = 1,
+    val title: String = "",
+    val levelLabel: String = "Foundations", // "Foundations" | "Developing" | "Applied"
+    val subtitle: String = "",
+    val moduleIds: List<String> = emptyList()
+)
+
+@Serializable
+data class LearningModuleSpec(
+    val id: String = "",
+    val pathwayId: String = "",
+    val stageId: String = "",
+    val title: String = "",
+    val summary: String = "",
+    val prerequisiteModuleIds: List<String> = emptyList(),
+    val lessonIds: List<String> = emptyList()
+)
+
+@Serializable
+data class LearningPathwaySpec(
+    val id: String = "",
+    val domainId: String = "",
+    val title: String = "",
+    val summary: String = "",
+    val targetOutcome: String = "",
+    val estimatedMinutesPerSession: Int = 8,
+    val stages: List<LearningStageSpec> = emptyList()
+)
+
+@Serializable
+data class LearningExerciseSpec(
+    val id: String = "",
+    val kind: String = "choice", // "choice" | "scenario_analysis" | "evidence_check" | "fallacy_spot" | "error_correction" | "rewrite_prompt" | "open_reflection"
+    val prompt: String = "",
+    val contextHint: String = "",
+    val options: List<String> = emptyList(),
+    val correctOptionIndex: Int = 0,
+    val acceptedAlternativeIndices: List<Int> = emptyList(),
+    val requiredSignals: List<String> = emptyList(),
+    val explanation: String = "",
+    val researchTag: String = "practical_framework", // "established_finding" | "scientific_theory" | "ongoing_debate" | "practical_framework" | "illustrative_example" | "needs_sourcing" | "personal_exercise"
+    val isNonGradedReflection: Boolean = false
+)
+
+@Serializable
+data class LearningLessonSpec(
+    val id: String = "",
+    val domainId: String = "",
+    val pathwayId: String = "",
+    val stageId: String = "",
+    val moduleId: String = "",
+    val orderIndex: Int = 1,
+    val title: String = "",
+    val summary: String = "",
+    val estimatedMinutes: Int = 7,
+    val difficultyRank: Int = 1, // 1..6 monotonic within pathway
+    val prerequisiteLessonIds: List<String> = emptyList(),
+    val competencyIds: List<String> = emptyList(),
+    val learningObjectives: List<String> = emptyList(),
+    val whyItMatters: String = "",
+    val coreExplanation: String = "",
+    val concreteExamples: List<String> = emptyList(),
+    val commonMisconceptions: List<String> = emptyList(),
+    val researchTag: String = "practical_framework",
+    val researchNote: String = "",
+    val appliedChallengePrompt: String = "",
+    val recallQuestion: String = "",
+    val recallAnswer: String = "",
+    val exercises: List<LearningExerciseSpec> = emptyList(),
+    val relatedLessonIds: List<String> = emptyList(),
+    val crossDomainNote: String = "",
+    val englishStudioScenarioId: String? = null,
+    val contentVersion: Int = 1
+)
+
+@Serializable
+data class LearningScenarioOptionSpec(
+    val id: String = "",
+    val label: String = "",
+    val responseMove: String = "",
+    val quality: String = "strong", // "strong" | "valid_alternative" | "risky" | "weak"
+    val rationale: String = "",
+    val nextTurnId: String? = null,
+    val isValidAlternative: Boolean = false
+)
+
+@Serializable
+data class LearningScenarioTurnSpec(
+    val id: String = "",
+    val prompt: String = "",
+    val contextNote: String = "",
+    val options: List<LearningScenarioOptionSpec> = emptyList()
+)
+
+@Serializable
+data class LearningScenarioSpec(
+    val id: String = "",
+    val domainId: String = "",
+    val pathwayId: String = "",
+    val title: String = "",
+    val subtitle: String = "",
+    val difficultyRank: Int = 1,
+    val ethicalFraming: String = "",
+    val competencyIds: List<String> = emptyList(),
+    val linkedLessonIds: List<String> = emptyList(),
+    val researchTag: String = "illustrative_example",
+    val turns: List<LearningScenarioTurnSpec> = emptyList()
+)
+
+@Serializable
+data class LearningLessonProgress(
+    val lessonId: String = "",
+    val explored: Boolean = false,
+    val completed: Boolean = false,
+    val lowEnergyAdapted: Boolean = false,
+    val attemptsCount: Int = 0,
+    val exerciseSubmitted: Map<String, Boolean> = emptyMap(),
+    val exerciseCorrect: Map<String, Boolean> = emptyMap(),
+    val exerciseSelectedText: Map<String, String> = emptyMap(),
+    // Privacy boundary: stored locally only; never scored, ranked, or leaked into progress metrics.
+    val privateReflectionNote: String = "",
+    val confidenceRating: Int? = null,
+    val appliedCount: Int = 0,
+    val completedDateStr: String? = null,
+    val lastTouchedAtMs: Long = 0L,
+    val contentVersion: Int = 1
+)
+
+@Serializable
+data class LearningScenarioProgress(
+    val scenarioId: String = "",
+    val currentTurnId: String? = null,
+    val completed: Boolean = false,
+    val strongMovesCount: Int = 0,
+    val alternativeMovesCount: Int = 0,
+    val totalMovesCount: Int = 0,
+    val lastMoveFeedback: String = "",
+    val completedDateStr: String? = null,
+    val lastUpdatedAtMs: Long = 0L
+)
+
+@Serializable
+data class LearningAppliedChallengeRecord(
+    val id: String = "",
+    val domainId: String = "",
+    val lessonId: String = "",
+    val competencyId: String = "",
+    val contextLabel: String = "",
+    val outcomeNote: String = "",
+    val confidenceRating: Int = 3,
+    val dateStr: String = "",
+    val createdAtMs: Long = 0L
+)
+
+@Serializable
+data class LearningReviewItem(
+    val id: String = "",
+    val domainId: String = "",
+    val lessonId: String = "",
+    val competencyId: String = "",
+    val title: String = "",
+    val prompt: String = "",
+    val answer: String = "",
+    val sourceKind: String = "lesson_recall", // "lesson_recall" | "exercise_miss" | "scenario_review"
+    val repetitions: Int = 0,
+    val easeFactor: Double = 2.5,
+    val intervalDays: Int = 1,
+    val dueDateStr: String = "",
+    val lastReviewedDateStr: String? = null,
+    val resolved: Boolean = false
+)
+
+@Serializable
+data class LearningEcosystemState(
+    val schemaVersion: Int = 1,
+    val activeDomainId: String = "dom_psych",
+    val activePathwayId: String = "path_psych",
+    val activeLessonId: String? = null,
+    val activeScenarioId: String? = null,
+    val activeStudioMode: String = "domains", // "domains" | "path" | "lesson" | "scenarios" | "review"
+    val preferredDomainIds: List<String> = emptyList(),
+    val dismissedJournalSuggestionIds: List<String> = emptyList(),
+    val dailyReviewCap: Int = 4,
+    val lessonProgressById: Map<String, LearningLessonProgress> = emptyMap(),
+    val scenarioProgressById: Map<String, LearningScenarioProgress> = emptyMap(),
+    val appliedChallenges: List<LearningAppliedChallengeRecord> = emptyList(),
+    val reviewQueue: List<LearningReviewItem> = emptyList(),
+    val processedSubmissionKeys: List<String> = emptyList(),
+    val lastPracticedDate: String? = null,
+    val streakDays: Int = 0
+)
+

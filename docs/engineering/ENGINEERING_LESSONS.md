@@ -608,3 +608,25 @@ When a new meaningful defect is discovered and fixed, append an entry containing
 - **Verification Status:** **`PARTIALLY VERIFIED` / `PARTIALLY COMPLETE`** (local Python/Node/Bash static QA, Kotlin syntax, static quality, and test inventory checks pass; JDK 17 Gradle compile/test/Lint and API 26/34/35 emulator instrumentation remain `CI_PENDING` in this JDK-less/SDK-less container).
 - **Reusable Prevention Rule:** Never fall back to target timer durations on premature save, never mark lessons complete without learner evidence (unless explicitly low-energy adapted), always guard async platform service callbacks with an `AtomicBoolean` shutdown flag, and always verify literal catalog IDs/dimension keys against source definitions when authoring tests without a local compiler.
 - **Related Incidents:** `EL-028`, `P3-VOICE-01`.
+
+---
+
+### EL-030 — Web Companion `GrowthView` Crash on Partial Nested Arrays (`stateSanitizer.ts`)
+- **Identifiers & Date:** `W-BUG-GROWTHVIEW-LEN-01` (2026-12-22)
+- **Root Cause & Technical Explanation:** `sanitizeImportedSnapshot` in `src/engines/stateSanitizer.ts` shallow-copied legacy/partial persisted arrays without normalizing required nested arrays (`formCues`, `exercises`, `newPersonalBests`, etc.), causing `TypeError: Cannot read properties of undefined (reading 'length')` in `src/views/GrowthView.tsx`.
+- **Actual Correction & Safeguards Added:** Normalized nested arrays inside `src/engines/stateSanitizer.ts` across `roadmapGoals`, `calisthenicsExercises`, `workoutTemplates`, `workoutSessions`, `transformationCycles`, `bookResources`, and `explorationItems`; added defensive `Array.isArray` / `?? []` guards in `src/views/GrowthView.tsx`; and added a regression test in `src/engines/__tests__/stateSanitizer.test.ts` (`69` TS tests total).
+- **Verification Status:** **`VERIFIED`** (`compile_applet`, `lint_applet`, `npm test` 69/69, and live Playwright `addInitScript` browser verification with `errors: []`).
+- **Reusable Prevention Rule:** Snapshot sanitizers must normalize nested required arrays inside persisted collection items, not only top-level array fields.
+
+---
+
+### EL-031 — Phase 5 Personal Development Ecosystem: Shared Architecture, Epistemic Honesty & `CairnDesignKit` API Verification
+- **Identifiers & Date:** `Phase 5` (`Personal Development Ecosystem — Domains A–F`, `TRANSFORMATION_ROADMAP` Phase 5 honest progress + Journal->Practice loop) (2026-12-22)
+- **Architectural & Engineering Takeaways:**
+  1. **Single Reusable Multi-Domain Learning Core (Zero Schema Drift):** Extended `AppState` with a single nullable `@Serializable val learningEcosystem: LearningEcosystemState? = null` (keeping Room at `v5`, `GrowthHub` at `14`, `SanctuaryRoute` at `12`, and `RECORD_AUDIO` absent from `AndroidManifest.xml`). Reused `EnglishPracticeStudioEngine.normalizeForMatch`, `SpacedRepetitionEngine.calculateSM2`, `GamificationAndRewardEngine`, `TimeBlockingEngine`, and `DateTimeUtils` rather than duplicating engines.
+  2. **Epistemic Honesty, Ethical Boundaries & Privacy Separation:** Every one of the 36 lessons across Domains A–F carries an explicit `researchTag` and `researchNote` (zero invented studies/citations/authors). Domain B frames manipulation/coercion awareness strictly as defensive autonomy protection. Domain C cross-links to real Phase 4 English Studio scenario IDs (`sc_everyday_small_talk`, `sc_make_clear_requests`, `sc_express_preferences`, `sc_disagree_respectfully`, `sc_explain_complex_idea`, `sc_join_discussion`) while reading Phase 4 progress read-only so language fluency is never conflated with general interpersonal skill. Domain F enforces an explicit non-clinical disclaimer. Personal reflection notes (`privateReflectionNote`) remain local and are never scored or leaked into mastery metrics.
+  3. **Exact Compose Component Signature Check Caught Before CI:** Without a local Kotlin compiler, grepping `CairnDesignKit.kt` and `CairnIcons.kt` caught 6 API mismatches before finalizing (`CairnIcons.Close` -> `CairnIcons.ChevronLeft`, `CairnPrimaryButton`/`CairnSecondaryButton` slot lambdas instead of `label`, `CairnStatPill` required `categoryKey`, `CairnTagBadge` omitting `categoryKey`, `CairnProgressTrack` `indicatorColor`, and `style.border` -> `style.line`), plus a stray parameter in `PersonalDevelopmentScenariosCatalog.kt`.
+- **Verification Status:** **`PARTIALLY VERIFIED` / `PARTIALLY COMPLETE`** (local static QA suite, Kotlin syntax check, static quality policy, test inventory validator `110` unit files / `1,114` `@Test` / `13` `androidTest` / `87` `@Test` / `14` TS files / `69` cases, `generate-bug-report.py --self-test`, `node --test` 5/5, `run-qa.sh --tier 1`, and `npm run lint` passed; JDK 17 Gradle compile/test/Lint and Android emulator instrumentation remain `CI_PENDING`).
+- **Reusable Prevention Rule:** When authoring Jetpack Compose screens in a JDK-less container, always verify exact composable parameter signatures, icon names, and style-token fields directly via `grep`/`view_file` against `CairnDesignKit.kt` and `CairnIcons.kt` before closing the turn.
+- **Related Incidents:** `EL-028`, `EL-029`, `P3-VOICE-01`.
+

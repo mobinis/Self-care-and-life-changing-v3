@@ -249,6 +249,59 @@ export function sanitizeImportedSnapshot(
     Math.min(1200, safeFiniteNonNeg(parsed.dailyXpHardCap, seed.dailyXpHardCap, 1200))
   );
 
+  const roadmapGoals = pickObjectArray(parsed.roadmapGoals, seed.roadmapGoals).map((g) => ({
+    ...g,
+    milestones: Array.isArray(g.milestones) ? g.milestones.filter((m) => isPlainRecord(m)) : [],
+    ...(Array.isArray(g.notes) ? { notes: g.notes.filter((n) => isPlainRecord(n)) } : {}),
+  }));
+  const calisthenicsExercises = pickObjectArray(
+    parsed.calisthenicsExercises,
+    seed.calisthenicsExercises
+  ).map((ex) => ({
+    ...ex,
+    formCues: Array.isArray(ex.formCues)
+      ? ex.formCues.filter((c): c is string => typeof c === 'string')
+      : [],
+  }));
+  const workoutTemplates = pickNonEmptyObjectArray(
+    parsed.workoutTemplates,
+    seed.workoutTemplates
+  ).map((t) => ({
+    ...t,
+    movementPatterns: Array.isArray(t.movementPatterns)
+      ? t.movementPatterns.filter((p) => typeof p === 'string')
+      : [],
+    exercises: Array.isArray(t.exercises) ? t.exercises.filter((e) => isPlainRecord(e)) : [],
+  }));
+  const workoutSessions = pickObjectArray(parsed.workoutSessions, seed.workoutSessions).map((s) => ({
+    ...s,
+    exercises: Array.isArray(s.exercises) ? s.exercises.filter((e) => isPlainRecord(e)) : [],
+    newPersonalBests: Array.isArray(s.newPersonalBests)
+      ? s.newPersonalBests.filter((p): p is string => typeof p === 'string')
+      : [],
+  }));
+  const transformationCycles = pickObjectArray(
+    parsed.transformationCycles,
+    seed.transformationCycles
+  ).map((c) => ({
+    ...c,
+    domainIds: Array.isArray(c.domainIds)
+      ? c.domainIds.filter((d): d is string => typeof d === 'string')
+      : [],
+  }));
+  const bookResources = pickObjectArray(parsed.bookResources, seed.bookResources).map((b) => ({
+    ...b,
+    chapters: Array.isArray(b.chapters) ? b.chapters.filter((ch) => isPlainRecord(ch)) : [],
+    quotes: Array.isArray(b.quotes) ? b.quotes.filter((q): q is string => typeof q === 'string') : [],
+  }));
+  const explorationItems = pickObjectArray(parsed.explorationItems, seed.explorationItems).map((e) => ({
+    ...e,
+    researchQuestions: Array.isArray(e.researchQuestions)
+      ? e.researchQuestions.filter((q) => isPlainRecord(q))
+      : [],
+    ...(Array.isArray(e.subtasks) ? { subtasks: e.subtasks.filter((st) => isPlainRecord(st)) } : {}),
+  }));
+
   const sanitized: AppState = {
     ...seed,
     v: safeFiniteNonNeg(parsed.v, seed.v, 1000),
@@ -256,7 +309,7 @@ export function sanitizeImportedSnapshot(
     ev,
     jr: pickObjectArray(parsed.jr, seed.jr),
     urges: pickObjectArray(parsed.urges, seed.urges),
-    roadmapGoals: pickObjectArray(parsed.roadmapGoals, seed.roadmapGoals),
+    roadmapGoals,
     habitStacks: pickObjectArray(parsed.habitStacks, seed.habitStacks),
     screenTimeSessions: pickObjectArray(parsed.screenTimeSessions, seed.screenTimeSessions),
     measurableTargets,
@@ -268,15 +321,15 @@ export function sanitizeImportedSnapshot(
     unplannedTimeLogs: pickObjectArray(parsed.unplannedTimeLogs, seed.unplannedTimeLogs),
     learnedItems: pickObjectArray(parsed.learnedItems, seed.learnedItems),
     feynmanAttempts: pickObjectArray(parsed.feynmanAttempts, seed.feynmanAttempts).slice(0, 200),
-    calisthenicsExercises: pickObjectArray(parsed.calisthenicsExercises, seed.calisthenicsExercises),
-    workoutTemplates: pickNonEmptyObjectArray(parsed.workoutTemplates, seed.workoutTemplates),
-    workoutSessions: pickObjectArray(parsed.workoutSessions, seed.workoutSessions),
+    calisthenicsExercises,
+    workoutTemplates,
+    workoutSessions,
     connectedDomains: pickObjectArray(parsed.connectedDomains, seed.connectedDomains),
-    transformationCycles: pickObjectArray(parsed.transformationCycles, seed.transformationCycles),
+    transformationCycles,
     antiGoals: pickObjectArray(parsed.antiGoals, seed.antiGoals),
-    bookResources: pickObjectArray(parsed.bookResources, seed.bookResources),
+    bookResources,
     videoResources: pickObjectArray(parsed.videoResources, seed.videoResources),
-    explorationItems: pickObjectArray(parsed.explorationItems, seed.explorationItems),
+    explorationItems,
     compoundingMetrics,
     virtueRecords: pickObjectArray(parsed.virtueRecords, seed.virtueRecords),
     reminders: pickObjectArray(parsed.reminders, seed.reminders),

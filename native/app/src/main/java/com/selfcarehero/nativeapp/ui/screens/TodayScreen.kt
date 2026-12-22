@@ -935,6 +935,16 @@ fun TodayScreen(
             )
         }
 
+        // 3a-2. Phase 5 Personal Development Ecosystem & Journal->Practice Bridge
+        item(key = "today-personal-dev-ecosystem") {
+            PersonalDevelopmentEcosystemEntryCard(
+                appState = appState,
+                todayStr = today,
+                viewModel = viewModel,
+                compactMode = true
+            )
+        }
+
         // 3b. Optional Single Becoming Practice Today Card (max 1 item, hideable, snoozable, swappable, Low-Energy aware)
         item(key = "today-becoming-practice") {
             val becomingCandidate = remember(appState, today) {

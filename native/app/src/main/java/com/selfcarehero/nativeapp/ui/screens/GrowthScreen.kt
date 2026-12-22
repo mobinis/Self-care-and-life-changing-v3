@@ -2374,6 +2374,13 @@ private fun LibraryBooksAndVideosHubSection(
             compactMode = false
         )
 
+        PersonalDevelopmentEcosystemEntryCard(
+            appState = appState,
+            todayStr = today,
+            viewModel = viewModel,
+            compactMode = false
+        )
+
         val activeFbCount = appState.fieldbookGuides.orEmpty().count { !it.archived }
         val totalFbUses = appState.fieldbookGuides.orEmpty().sumOf { it.useCount }
         Surface(

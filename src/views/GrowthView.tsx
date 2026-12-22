@@ -2678,7 +2678,7 @@ export const GrowthView: React.FC<{
                     <p className="text-xs font-semibold text-[var(--text)]">{rt.name}</p>
                     <p className="truncate text-[11px] text-[var(--text-2)]">{rt.description}</p>
                     <p className="font-mono-num text-[10px] text-[var(--text-3)]">
-                      {rt.exercises.length} exercises · ~{rt.estimatedMinutes}m
+                      {(rt.exercises ?? []).length} exercises · ~{rt.estimatedMinutes}m
                     </p>
                   </div>
                   <button
@@ -2710,7 +2710,7 @@ export const GrowthView: React.FC<{
                     {ex.personalBest?.maxReps ? ` · PR ${ex.personalBest.maxReps} reps` : ''}
                     {ex.personalBest?.maxWeightKg ? ` (${ex.personalBest.maxWeightKg}kg)` : ''}
                   </p>
-                  {ex.formCues.length > 0 && (
+                  {Array.isArray(ex.formCues) && ex.formCues.length > 0 && (
                     <p className="text-[11px] text-[var(--text-3)]">Cue: {ex.formCues[0]}</p>
                   )}
                 </div>
@@ -2805,7 +2805,9 @@ export const GrowthView: React.FC<{
                   </div>
                   <p className="font-mono-num text-[11px] text-[var(--text-2)]">
                     {sess.durationMinutes}m · {sess.totalVolumeReps} reps · RPE {sess.overallRpe}
-                    {sess.newPersonalBests.length > 0 ? ` · PR: ${sess.newPersonalBests[0]}` : ''}
+                    {Array.isArray(sess.newPersonalBests) && sess.newPersonalBests.length > 0
+                      ? ` · PR: ${sess.newPersonalBests[0]}`
+                      : ''}
                   </p>
                 </div>
               ))}

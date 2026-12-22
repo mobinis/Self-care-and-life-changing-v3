@@ -129,3 +129,31 @@ test('readGuardedLocalStorageJson strips dangerous keys and quarantines corrupt 
   assert.equal(store.get('arrayNotObj_corrupt_backup_67890'), '[1,2,3]');
 });
 
+test('sanitizeImportedSnapshot normalizes missing nested arrays on legacy records', () => {
+  const seed = createSeedState();
+  const legacyPayload = JSON.stringify({
+    nodes: seed.nodes,
+    calisthenicsExercises: [{ id: 'ex_legacy', name: 'Push-up', pattern: 'push', equipment: 'Bodyweight' }],
+    workoutTemplates: [{ id: 'tpl_legacy', name: 'Quick Flow', description: 'Legacy', estimatedMinutes: 10 }],
+    workoutSessions: [{ id: 'ws_legacy', date: '2026-01-01', timestamp: 1, routineName: 'Old', durationMinutes: 15, totalVolumeReps: 20, totalVolumeKg: 0, overallRpe: 7 }],
+    roadmapGoals: [{ id: 'rg_legacy', title: 'Read more', domainId: 'd1', horizon: '30d', why: 'Focus', status: 'active' }],
+    bookResources: [{ id: 'bk_legacy', title: 'Book', author: 'Auth', totalPages: 100, currentPage: 10, domainKey: 'learning', status: 'reading', keyTakeaway: '' }],
+    explorationItems: [{ id: 'exp_legacy', title: 'Idea', description: '', domainKey: 'learning', status: 'idea', priority: 'low', estimatedMinutes: 15 }],
+    transformationCycles: [{ id: 'cyc_legacy', title: 'Cycle', durationDays: 30, startDate: '2026-01-01', endDate: '2026-01-31', status: 'active', weeklyFocusCue: '', createdAt: 1 }],
+  });
+
+  const res = sanitizeImportedSnapshot(legacyPayload, seed);
+  assert.equal(res.ok, true);
+  if (!res.ok) return;
+
+  assert.deepEqual(res.state.calisthenicsExercises[0].formCues, []);
+  assert.deepEqual(res.state.workoutTemplates[0].exercises, []);
+  assert.deepEqual(res.state.workoutTemplates[0].movementPatterns, []);
+  assert.deepEqual(res.state.workoutSessions[0].exercises, []);
+  assert.deepEqual(res.state.workoutSessions[0].newPersonalBests, []);
+  assert.deepEqual(res.state.roadmapGoals[0].milestones, []);
+  assert.deepEqual(res.state.bookResources[0].chapters, []);
+  assert.deepEqual(res.state.bookResources[0].quotes, []);
+  assert.deepEqual(res.state.explorationItems[0].researchQuestions, []);
+  assert.deepEqual(res.state.transformationCycles[0].domainIds, []);
+});

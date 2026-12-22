@@ -95,6 +95,7 @@ import com.selfcarehero.nativeapp.ui.components.WarmConnectionSheetDialog
 import com.selfcarehero.nativeapp.ui.screens.AiCommandCenterScreen
 import com.selfcarehero.nativeapp.ui.screens.EnglishPracticeStudioWorkspaceOverlay
 import com.selfcarehero.nativeapp.ui.screens.FieldbookWorkspaceOverlay
+import com.selfcarehero.nativeapp.ui.screens.PersonalDevelopmentEcosystemWorkspaceOverlay
 import com.selfcarehero.nativeapp.ui.screens.GrowthScreen
 import com.selfcarehero.nativeapp.ui.screens.InsightsScreen
 import com.selfcarehero.nativeapp.ui.screens.PluginDetailScreen
@@ -242,6 +243,7 @@ internal fun SanctuaryAppRoot(
     val showRewardStore by viewModel.showRewardStore.collectAsState()
     val fieldbookOpen by viewModel.fieldbookOpen.collectAsState()
     val englishStudioOpen by viewModel.englishStudioOpen.collectAsState()
+    val learningEcosystemOpen by viewModel.learningEcosystemOpen.collectAsState()
     val activeFieldbookGuideId by viewModel.activeFieldbookGuideId.collectAsState()
     val fieldbookStepSessionGuideId by viewModel.fieldbookStepSessionGuideId.collectAsState()
     val showLifeToolkit by viewModel.showLifeToolkit.collectAsState()
@@ -398,6 +400,9 @@ internal fun SanctuaryAppRoot(
             if (englishStudioOpen) {
                 viewModel.closeEnglishStudio()
             }
+            if (learningEcosystemOpen) {
+                viewModel.closeLearningEcosystem()
+            }
             if (fieldbookOpen) {
                 viewModel.closeFieldbook()
             }
@@ -463,6 +468,10 @@ internal fun SanctuaryAppRoot(
                 viewModel.closeEnglishStudio()
                 return
             }
+            if (learningEcosystemOpen) {
+                viewModel.closeLearningEcosystem()
+                return
+            }
             if (fieldbookOpen) {
                 viewModel.closeFieldbook()
                 return
@@ -478,7 +487,7 @@ internal fun SanctuaryAppRoot(
             navigateTo(route = targetRoute, growthHub = targetHub, recordHistory = false)
         }
 
-        BackHandler(enabled = englishStudioOpen || fieldbookOpen || !backPreview.shouldExitApp) {
+        BackHandler(enabled = englishStudioOpen || learningEcosystemOpen || fieldbookOpen || !backPreview.shouldExitApp) {
             handleBack()
         }
 
@@ -822,6 +831,27 @@ internal fun SanctuaryAppRoot(
                         EnglishPracticeStudioWorkspaceOverlay(
                             viewModel = viewModel,
                             onClose = { viewModel.closeEnglishStudio() },
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .widthIn(max = 900.dp)
+                        )
+                    }
+                }
+
+                if (learningEcosystemOpen) {
+                    ResolveScreenSanctuaryStyle(
+                        screenKey = "growth",
+                        themeSettings = appState.themePersonalization,
+                        presetOverride = prefs.stylePreset,
+                        isDarkMode = isDarkMode,
+                        tier4ThemePack = activeThemePack,
+                        tier4FontPack = activeFontPack,
+                        tier4FontScale = resolvedFontScale.toFloat(),
+                        tier4ReducedMotion = tier4ReducedMotion
+                    ) {
+                        PersonalDevelopmentEcosystemWorkspaceOverlay(
+                            viewModel = viewModel,
+                            onClose = { viewModel.closeLearningEcosystem() },
                             modifier = Modifier
                                 .fillMaxSize()
                                 .widthIn(max = 900.dp)
