@@ -13,7 +13,13 @@ data class LearningCompetencySnapshot(
     val appliedCount: Int,
     val recallPassedCount: Int,
     val isWeakArea: Boolean,
-    val evidenceSummary: String
+    val evidenceSummary: String,
+    val contentCompleted: Boolean = false,
+    val skillPracticed: Boolean = false,
+    val skillDemonstratedInExercises: Boolean = false,
+    val skillRepeatedlyDemonstrated: Boolean = false,
+    val realWorldApplicationObserved: Boolean = false,
+    val confidenceNote: String = "Not enough evidence yet."
 )
 
 data class LearningDomainProgressSnapshot(
@@ -29,7 +35,12 @@ data class LearningDomainProgressSnapshot(
     val nextLesson: LearningLessonSpec?,
     val isPreferred: Boolean,
     val englishStudioBridgeNote: String? = null,
-    val competencies: List<LearningCompetencySnapshot> = emptyList()
+    val competencies: List<LearningCompetencySnapshot> = emptyList(),
+    val mandatoryCompleted: Int = completedLessons,
+    val mandatoryTotal: Int = totalLessons,
+    val optionalCompleted: Int = 0,
+    val optionalTotal: Int = 0,
+    val crossDomainLinks: List<LearningCrossDomainLink> = emptyList()
 )
 
 data class LearningRecommendation(
@@ -68,7 +79,9 @@ data class LearningExerciseOutcome(
     val isNonGradedReflection: Boolean = false,
     val headline: String,
     val detail: String,
-    val addedReviewItem: Boolean = false
+    val addedReviewItem: Boolean = false,
+    val structuredFeedback: LearningStructuredFeedback = LearningStructuredFeedback(),
+    val duplicateIgnored: Boolean = false
 )
 
 data class LearningScenarioOutcome(
@@ -99,7 +112,8 @@ data class LearningEcosystemSummarySnapshot(
     val weakCompetencies: List<LearningCompetencySnapshot>,
     val journalSuggestions: List<LearningJournalBridgeSuggestion>,
     val primaryRecommendation: LearningRecommendation,
-    val secondaryRecommendations: List<LearningRecommendation>
+    val secondaryRecommendations: List<LearningRecommendation>,
+    val dismissedRecommendationsCount: Int = 0
 )
 
 data class LearningCascadeResult(
@@ -179,12 +193,22 @@ object PersonalDevelopmentEcosystemEngine {
         val sanitizedLessons = base.lessonProgressById
             .filterKeys { PersonalDevelopmentCurriculumCatalog.lessonById(it) != null }
             .mapValues { (key, prog) ->
+                val spec = PersonalDevelopmentCurriculumCatalog.lessonById(key)
                 prog.copy(
                     lessonId = prog.lessonId.ifBlank { key },
                     attemptsCount = prog.attemptsCount.coerceAtLeast(0),
                     appliedCount = prog.appliedCount.coerceAtLeast(0),
                     confidenceRating = prog.confidenceRating?.coerceIn(1, 5),
-                    completedDateStr = prog.completedDateStr?.takeIf { isValidIsoDate(it) }
+                    completedDateStr = prog.completedDateStr?.takeIf { isValidIsoDate(it) },
+                    completedContentVersion = prog.completedContentVersion?.coerceAtLeast(1)
+                        ?: if (prog.completed) prog.contentVersion.coerceAtLeast(1) else null,
+                    archivedCompletionHistory = prog.archivedCompletionHistory
+                        .filter { it.contentVersion >= 1 }
+                        .takeLast(PersonalDevelopmentAssessmentEngine.MAX_ARCHIVED_COMPLETIONS_PER_LESSON),
+                    assessmentHistory = prog.assessmentHistory
+                        .filter { it.id.isNotBlank() && it.exerciseId.isNotBlank() }
+                        .takeLast(PersonalDevelopmentAssessmentEngine.MAX_ATTEMPT_HISTORY_PER_LESSON),
+                    contentVersion = max(1, prog.contentVersion.coerceAtLeast(spec?.contentVersion ?: 1))
                 )
             }
 
@@ -236,6 +260,8 @@ object PersonalDevelopmentEcosystemEngine {
             activeStudioMode = validMode,
             preferredDomainIds = validPreferred,
             dismissedJournalSuggestionIds = base.dismissedJournalSuggestionIds.distinct().takeLast(64),
+            dismissedRecommendationIds = base.dismissedRecommendationIds.filter { it.isNotBlank() }.distinct().takeLast(64),
+            lastContentVersionSeen = max(1, base.lastContentVersionSeen),
             dailyReviewCap = base.dailyReviewCap.coerceIn(0, MAX_DAILY_REVIEW_CAP),
             lessonProgressById = sanitizedLessons,
             scenarioProgressById = sanitizedScenarios,
@@ -272,6 +298,12 @@ object PersonalDevelopmentEcosystemEngine {
             if (prog.confidenceRating != null && prog.confidenceRating !in 1..5) {
                 errors += "Out-of-range confidenceRating on $id"
             }
+            if (prog.assessmentHistory.size > PersonalDevelopmentAssessmentEngine.MAX_ATTEMPT_HISTORY_PER_LESSON) {
+                errors += "assessmentHistory exceeds max bound on $id"
+            }
+            if (prog.archivedCompletionHistory.size > PersonalDevelopmentAssessmentEngine.MAX_ARCHIVED_COMPLETIONS_PER_LESSON) {
+                errors += "archivedCompletionHistory exceeds max bound on $id"
+            }
         }
         return errors
     }
@@ -298,8 +330,16 @@ object PersonalDevelopmentEcosystemEngine {
     fun markLessonExplored(eco: LearningEcosystemState, lessonId: String, nowMs: Long = System.currentTimeMillis()): LearningEcosystemState {
         val clean = sanitizeState(eco)
         val lesson = PersonalDevelopmentCurriculumCatalog.lessonById(lessonId) ?: return clean
-        val existing = clean.lessonProgressById[lessonId] ?: LearningLessonProgress(lessonId = lessonId, contentVersion = lesson.contentVersion)
-        val updated = existing.copy(explored = true, lastTouchedAtMs = nowMs, contentVersion = lesson.contentVersion)
+        val existing = clean.lessonProgressById[lessonId]
+            ?: LearningLessonProgress(lessonId = lessonId, contentVersion = lesson.contentVersion)
+        // Preserve completedContentVersion so learners keep historical proof when lesson content updates.
+        val updated = existing.copy(
+            explored = true,
+            lastTouchedAtMs = nowMs,
+            completedContentVersion = existing.completedContentVersion
+                ?: if (existing.completed) existing.contentVersion else null,
+            contentVersion = max(existing.contentVersion, lesson.contentVersion)
+        )
         return clean.copy(
             activeDomainId = lesson.domainId,
             activePathwayId = lesson.pathwayId,
@@ -343,38 +383,53 @@ object PersonalDevelopmentEcosystemEngine {
                 isCorrect = clean.lessonProgressById[lessonId]?.exerciseCorrect?.get(exerciseId) == true,
                 isNonGradedReflection = exercise.isNonGradedReflection,
                 headline = "Already recorded",
-                detail = "Duplicate submission ignored safely."
+                detail = "Duplicate submission ignored safely.",
+                duplicateIgnored = true
             )
         }
 
         val existing = clean.lessonProgressById[lessonId]
             ?: LearningLessonProgress(lessonId = lessonId, contentVersion = lesson.contentVersion)
 
+        val eval = PersonalDevelopmentAssessmentEngine.evaluate(exercise, trimmed)
+        if (!eval.accepted) {
+            return LearningExerciseOutcome(
+                nextEcosystem = clean,
+                accepted = false,
+                isCorrect = false,
+                isNonGradedReflection = eval.isNonGradedReflection,
+                headline = eval.headline,
+                detail = eval.detail,
+                structuredFeedback = eval.structuredFeedback
+            )
+        }
+
+        val nextHistory = PersonalDevelopmentAssessmentEngine.appendAttemptHistory(
+            existing = existing.assessmentHistory,
+            exercise = exercise,
+            result = eval,
+            contentVersion = lesson.contentVersion,
+            todayStr = safeToday,
+            nowMs = nowMs
+        )
+
+        val nextKeys = if (clientSubmissionId.isNotBlank()) {
+            (clean.processedSubmissionKeys + clientSubmissionId).distinct().takeLast(MAX_PROCESSED_KEYS)
+        } else {
+            clean.processedSubmissionKeys
+        }
+
         // Private personal reflection exercises are never graded or converted into mastery claims
-        if (exercise.isNonGradedReflection || exercise.kind == "open_reflection") {
-            if (trimmed.length < MIN_REFLECTION_CHARS) {
-                return LearningExerciseOutcome(
-                    nextEcosystem = clean,
-                    accepted = false,
-                    isCorrect = false,
-                    isNonGradedReflection = true,
-                    headline = "Write a brief note",
-                    detail = "Add at least $MIN_REFLECTION_CHARS characters for your private reflection."
-                )
-            }
+        if (eval.isNonGradedReflection) {
             val updatedProg = existing.copy(
                 explored = true,
                 attemptsCount = existing.attemptsCount + 1,
                 exerciseSubmitted = existing.exerciseSubmitted + (exerciseId to true),
-                // Note: reflections are intentionally stored privately and NEVER marked "correct/incorrect" score.
+                // Privacy boundary: reflections are intentionally stored privately and NEVER marked "correct/incorrect" score.
                 privateReflectionNote = trimmed.take(600),
+                assessmentHistory = nextHistory,
                 lastTouchedAtMs = nowMs
             )
-            val nextKeys = if (clientSubmissionId.isNotBlank()) {
-                (clean.processedSubmissionKeys + clientSubmissionId).distinct().takeLast(MAX_PROCESSED_KEYS)
-            } else {
-                clean.processedSubmissionKeys
-            }
             return LearningExerciseOutcome(
                 nextEcosystem = updateStreakDates(
                     clean.copy(
@@ -386,46 +441,25 @@ object PersonalDevelopmentEcosystemEngine {
                 accepted = true,
                 isCorrect = true,
                 isNonGradedReflection = true,
-                headline = "Reflection saved privately",
-                detail = "Stored locally inside your vault only—never graded or used to claim skill mastery."
+                headline = eval.headline,
+                detail = eval.detail,
+                structuredFeedback = eval.structuredFeedback
             )
-        }
-
-        val isCorrect: Boolean = when (exercise.kind) {
-            "choice", "scenario_analysis", "evidence_check", "fallacy_spot" -> {
-                val chosenIndex = trimmed.toIntOrNull()
-                    ?: exercise.options.indexOfFirst {
-                        EnglishPracticeStudioEngine.normalizeForMatch(it) == EnglishPracticeStudioEngine.normalizeForMatch(trimmed)
-                    }
-                chosenIndex == exercise.correctOptionIndex || chosenIndex in exercise.acceptedAlternativeIndices
-            }
-            "rewrite_prompt", "error_correction" -> {
-                val norm = EnglishPracticeStudioEngine.normalizeForMatch(trimmed)
-                val wordCount = norm.split(" ").count { it.isNotBlank() }
-                wordCount >= 4 && (exercise.requiredSignals.isEmpty() ||
-                    exercise.requiredSignals.any { sig -> matchesSignalWordBoundary(norm, sig) })
-            }
-            else -> false
-        }
-
-        val selectedDisplay = when {
-            exercise.options.isNotEmpty() && trimmed.toIntOrNull() in exercise.options.indices ->
-                exercise.options[trimmed.toInt()]
-            else -> trimmed.take(240)
         }
 
         val updatedProg = existing.copy(
             explored = true,
             attemptsCount = existing.attemptsCount + 1,
             exerciseSubmitted = existing.exerciseSubmitted + (exerciseId to true),
-            exerciseCorrect = existing.exerciseCorrect + (exerciseId to isCorrect),
-            exerciseSelectedText = existing.exerciseSelectedText + (exerciseId to selectedDisplay),
+            exerciseCorrect = existing.exerciseCorrect + (exerciseId to eval.isCorrect),
+            exerciseSelectedText = existing.exerciseSelectedText + (exerciseId to eval.selectedDisplay),
+            assessmentHistory = nextHistory,
             lastTouchedAtMs = nowMs
         )
 
         var addedReview = false
         var nextQueue = clean.reviewQueue
-        if (!isCorrect && lesson.recallQuestion.isNotBlank()) {
+        if (eval.shouldQueueReview && lesson.recallQuestion.isNotBlank()) {
             val reviewId = "pdr_miss_${exercise.id}"
             if (nextQueue.none { it.id == reviewId && !it.resolved }) {
                 val sm2 = SpacedRepetitionEngine.calculateSM2(SM2ReviewInput(grade = 1), fromDateStr = safeToday)
@@ -447,18 +481,10 @@ object PersonalDevelopmentEcosystemEngine {
             }
         }
 
-        val nextKeys = if (clientSubmissionId.isNotBlank()) {
-            (clean.processedSubmissionKeys + clientSubmissionId).distinct().takeLast(MAX_PROCESSED_KEYS)
+        val detail = if (!eval.isCorrect && addedReview) {
+            "${eval.detail} Added to your Review queue so you can retry gently."
         } else {
-            clean.processedSubmissionKeys
-        }
-
-        val headline = if (isCorrect) "Solid reasoning" else "Worth revisiting"
-        val detail = if (isCorrect) {
-            exercise.explanation
-        } else {
-            val suffix = if (addedReview) " Added to your Review queue so you can retry gently." else ""
-            "${exercise.explanation}$suffix"
+            eval.detail
         }
 
         return LearningExerciseOutcome(
@@ -471,11 +497,12 @@ object PersonalDevelopmentEcosystemEngine {
                 safeToday
             ),
             accepted = true,
-            isCorrect = isCorrect,
+            isCorrect = eval.isCorrect,
             isNonGradedReflection = false,
-            headline = headline,
+            headline = eval.headline,
             detail = detail,
-            addedReviewItem = addedReview
+            addedReviewItem = addedReview,
+            structuredFeedback = eval.structuredFeedback
         )
     }
 
@@ -524,14 +551,16 @@ object PersonalDevelopmentEcosystemEngine {
             )
         }
 
-        val updatedProg = existing.copy(
+        val versionPreserved = PersonalDevelopmentAssessmentEngine.preserveCompletionHistory(
+            existing = existing,
+            currentLessonVersion = lesson.contentVersion,
+            newCompletedDateStr = safeToday,
+            newLowEnergyAdapted = lowEnergyAdapted,
+            nowMs = nowMs
+        )
+        val updatedProg = versionPreserved.copy(
             explored = true,
-            completed = true,
-            lowEnergyAdapted = existing.lowEnergyAdapted || lowEnergyAdapted,
-            confidenceRating = confidenceRating?.coerceIn(1, 5) ?: existing.confidenceRating,
-            completedDateStr = existing.completedDateStr ?: safeToday,
-            lastTouchedAtMs = nowMs,
-            contentVersion = lesson.contentVersion
+            confidenceRating = confidenceRating?.coerceIn(1, 5) ?: versionPreserved.confidenceRating
         )
 
         var nextQueue = eco.reviewQueue
@@ -872,6 +901,15 @@ object PersonalDevelopmentEcosystemEngine {
         return clean.copy(dismissedJournalSuggestionIds = (clean.dismissedJournalSuggestionIds + suggestionId).distinct().takeLast(64))
     }
 
+    fun dismissRecommendation(eco: LearningEcosystemState, recommendationId: String): LearningEcosystemState {
+        if (recommendationId.isBlank()) return sanitizeState(eco)
+        val clean = sanitizeState(eco)
+        return clean.copy(dismissedRecommendationIds = (clean.dismissedRecommendationIds + recommendationId).distinct().takeLast(64))
+    }
+
+    fun restoreDismissedRecommendations(eco: LearningEcosystemState): LearningEcosystemState =
+        sanitizeState(eco).copy(dismissedRecommendationIds = emptyList())
+
     /**
      * Gentle, local-only Journal -> Practice Loop (Phase 5 roadmap 5.2).
      * Never profiles covertly, never diagnoses clinical conditions, and always stays dismissible.
@@ -990,8 +1028,8 @@ object PersonalDevelopmentEcosystemEngine {
         }
         return domains.flatMap { domain ->
             domain.competencies.map { comp ->
-                val linkedLessons = PersonalDevelopmentCurriculumCatalog.lessonsForDomain(domain.id)
-                    .filter { comp.id in it.competencyIds }
+                val linkedLessons = PersonalDevelopmentCurriculumCatalog.lessonsForCompetency(comp.id)
+                    .filter { it.domainId == domain.id }
                 val explored = linkedLessons.count { eco.lessonProgressById[it.id]?.explored == true }
                 val completed = linkedLessons.count { eco.lessonProgressById[it.id]?.completed == true }
                 var attempted = 0
@@ -1004,8 +1042,8 @@ object PersonalDevelopmentEcosystemEngine {
                         passed += prog.exerciseCorrect.count { (exId, ok) -> ok && exId in gradedIds }
                     }
                 }
-                val strongScenarioMoves = PersonalDevelopmentCurriculumCatalog.scenariosForDomain(domain.id)
-                    .filter { comp.id in it.competencyIds }
+                val strongScenarioMoves = PersonalDevelopmentCurriculumCatalog.scenariosForCompetency(comp.id)
+                    .filter { it.domainId == domain.id }
                     .sumOf { sc ->
                         val sp = eco.scenarioProgressById[sc.id]
                         (sp?.strongMovesCount ?: 0) + (sp?.alternativeMovesCount ?: 0)
@@ -1027,6 +1065,27 @@ object PersonalDevelopmentEcosystemEngine {
                     recallPassedCount = recallPassed
                 )
                 val weak = attempted >= 2 && passed.toDouble() / attempted.toDouble() < 0.6
+                val contentCompleted = completed > 0
+                val skillPracticed = attempted > 0 || strongScenarioMoves > 0
+                val skillDemonstrated = passed > 0 || strongScenarioMoves > 0
+                val skillRepeated = (passed + strongScenarioMoves) >= 2 || recallPassed >= 2
+                val realWorldObserved = appliedCount > 0
+                val confidenceNote = when {
+                    realWorldObserved && skillRepeated && spanDays >= 14 ->
+                        "Stronger evidence: repeated practice plus real-world attempts across ${spanDays}d."
+                    realWorldObserved ->
+                        "Moderate evidence: applied in real life ($appliedCount×); more repetition builds consistency."
+                    skillRepeated ->
+                        "Practice evidence only: demonstrated repeatedly in exercises, but real-world application not yet logged."
+                    skillDemonstrated ->
+                        "Early confidence: demonstrated once so far; real-world transfer not yet observed."
+                    contentCompleted ->
+                        "Reading completed only — exercise or scenario checks are still needed to gauge skill."
+                    explored > 0 ->
+                        "Low confidence: explored only — no graded practice or real-world evidence yet."
+                    else ->
+                        "Not enough evidence yet — start a lesson or scenario check when ready."
+                }
                 val summaryText = "$completed/${linkedLessons.size} lessons · $passed/$attempted checks · $appliedCount real-world"
                 LearningCompetencySnapshot(
                     competency = comp,
@@ -1039,7 +1098,13 @@ object PersonalDevelopmentEcosystemEngine {
                     appliedCount = appliedCount,
                     recallPassedCount = recallPassed,
                     isWeakArea = weak,
-                    evidenceSummary = summaryText
+                    evidenceSummary = summaryText,
+                    contentCompleted = contentCompleted,
+                    skillPracticed = skillPracticed,
+                    skillDemonstratedInExercises = skillDemonstrated,
+                    skillRepeatedlyDemonstrated = skillRepeated,
+                    realWorldApplicationObserved = realWorldObserved,
+                    confidenceNote = confidenceNote
                 )
             }
         }
@@ -1062,12 +1127,18 @@ object PersonalDevelopmentEcosystemEngine {
         val domainSnapshots = PersonalDevelopmentCurriculumCatalog.DOMAINS.map { domain ->
             val pathway = PersonalDevelopmentCurriculumCatalog.pathwayForDomain(domain.id)!!
             val dLessons = PersonalDevelopmentCurriculumCatalog.lessonsForDomain(domain.id)
+            val dMandatory = dLessons.filter { !it.isOptional }
+            val dOptional = dLessons.filter { it.isOptional }
             val dDone = dLessons.count { eco.lessonProgressById[it.id]?.completed == true }
+            val dMandDone = dMandatory.count { eco.lessonProgressById[it.id]?.completed == true }
+            val dOptDone = dOptional.count { eco.lessonProgressById[it.id]?.completed == true }
             val dScenarios = PersonalDevelopmentCurriculumCatalog.scenariosForDomain(domain.id)
             val dScDone = dScenarios.count { eco.scenarioProgressById[it.id]?.completed == true }
             val dApplied = eco.appliedChallenges.count { it.domainId == domain.id }
             val dDue = eco.reviewQueue.count { !it.resolved && it.domainId == domain.id && it.dueDateStr <= safeToday }
-            val nextLesson = dLessons.firstOrNull {
+            val nextLesson = dMandatory.firstOrNull {
+                eco.lessonProgressById[it.id]?.completed != true && arePrerequisitesMet(eco, it.id)
+            } ?: dLessons.firstOrNull {
                 eco.lessonProgressById[it.id]?.completed != true && arePrerequisitesMet(eco, it.id)
             } ?: dLessons.firstOrNull { eco.lessonProgressById[it.id]?.completed != true }
             val bridgeNote = if (domain.linksToEnglishStudio) {
@@ -1079,7 +1150,7 @@ object PersonalDevelopmentEcosystemEngine {
                 pathway = pathway,
                 completedLessons = dDone,
                 totalLessons = dLessons.size,
-                progressPercent = if (dLessons.isNotEmpty()) ((dDone * 100) / dLessons.size).coerceIn(0, 100) else 0,
+                progressPercent = if (dMandatory.isNotEmpty()) ((dMandDone * 100) / dMandatory.size).coerceIn(0, 100) else 0,
                 completedScenarios = dScDone,
                 totalScenarios = dScenarios.size,
                 appliedCount = dApplied,
@@ -1087,7 +1158,12 @@ object PersonalDevelopmentEcosystemEngine {
                 nextLesson = nextLesson,
                 isPreferred = domain.id in eco.preferredDomainIds,
                 englishStudioBridgeNote = bridgeNote,
-                competencies = allComps.filter { it.competency.domainId == domain.id }
+                competencies = allComps.filter { it.competency.domainId == domain.id },
+                mandatoryCompleted = dMandDone,
+                mandatoryTotal = dMandatory.size,
+                optionalCompleted = dOptDone,
+                optionalTotal = dOptional.size,
+                crossDomainLinks = PersonalDevelopmentCurriculumCatalog.crossLinksForDomain(domain.id)
             )
         }
 
@@ -1221,8 +1297,9 @@ object PersonalDevelopmentEcosystemEngine {
             targetScenarioId = eco.activeScenarioId,
             estimatedMinutes = 5
         )
-        val primary = candidates.firstOrNull() ?: fallback
-        val secondary = candidates.drop(1).take(3)
+        val visibleCandidates = candidates.filter { it.id !in eco.dismissedRecommendationIds }
+        val primary = visibleCandidates.firstOrNull() ?: fallback
+        val secondary = visibleCandidates.drop(1).take(3)
 
         return LearningEcosystemSummarySnapshot(
             completedLessonsCount = totalCompleted,
@@ -1241,7 +1318,8 @@ object PersonalDevelopmentEcosystemEngine {
             weakCompetencies = weakComps,
             journalSuggestions = journalSuggestions,
             primaryRecommendation = primary,
-            secondaryRecommendations = secondary
+            secondaryRecommendations = secondary,
+            dismissedRecommendationsCount = eco.dismissedRecommendationIds.size
         )
     }
 

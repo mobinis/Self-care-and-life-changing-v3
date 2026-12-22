@@ -945,6 +945,16 @@ fun TodayScreen(
             )
         }
 
+        // 3a-3. Stage 1 Money & Venture Pillar Entry Card
+        item(key = "today-money-pillar") {
+            MoneyPillarEntryCard(
+                appState = appState,
+                todayStr = today,
+                viewModel = viewModel,
+                compactMode = true
+            )
+        }
+
         // 3b. Optional Single Becoming Practice Today Card (max 1 item, hideable, snoozable, swappable, Low-Energy aware)
         item(key = "today-becoming-practice") {
             val becomingCandidate = remember(appState, today) {

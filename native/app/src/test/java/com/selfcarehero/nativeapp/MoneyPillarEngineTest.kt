@@ -1,0 +1,389 @@
+package com.selfcarehero.nativeapp
+
+import com.selfcarehero.nativeapp.domain.AppState
+import com.selfcarehero.nativeapp.domain.EntityRelationEngine
+import com.selfcarehero.nativeapp.domain.LifeAtlasItem
+import com.selfcarehero.nativeapp.domain.LifeRealm
+import com.selfcarehero.nativeapp.domain.MONEY_NON_ADVISORY_NOTICE
+import com.selfcarehero.nativeapp.domain.MoneyAccount
+import com.selfcarehero.nativeapp.domain.MoneyAccountKind
+import com.selfcarehero.nativeapp.domain.MoneyBudgetCap
+import com.selfcarehero.nativeapp.domain.MoneyClientDelivery
+import com.selfcarehero.nativeapp.domain.MoneyCompetencyStage
+import com.selfcarehero.nativeapp.domain.MoneyCurrencyHelper
+import com.selfcarehero.nativeapp.domain.MoneyFinanceScope
+import com.selfcarehero.nativeapp.domain.MoneyForecastInputs
+import com.selfcarehero.nativeapp.domain.MoneyFxReferenceRate
+import com.selfcarehero.nativeapp.domain.MoneyLead
+import com.selfcarehero.nativeapp.domain.MoneyOpportunityScorecard
+import com.selfcarehero.nativeapp.domain.MoneyPillarCurriculumCatalog
+import com.selfcarehero.nativeapp.domain.MoneyPillarEngine
+import com.selfcarehero.nativeapp.domain.MoneyPillarState
+import com.selfcarehero.nativeapp.domain.MoneyTransaction
+import com.selfcarehero.nativeapp.domain.MoneyTxDirection
+import com.selfcarehero.nativeapp.domain.MoneyTxStatus
+import com.selfcarehero.nativeapp.domain.MoneyUnitEconomicsInputs
+import com.selfcarehero.nativeapp.domain.MoneyVenture
+import com.selfcarehero.nativeapp.domain.MoneyVentureModelKind
+import com.selfcarehero.nativeapp.domain.MoneyVentureStatus
+import com.selfcarehero.nativeapp.domain.MoneyWipTransitionResult
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class MoneyPillarEngineTest {
+
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+
+    @Test
+    fun catalogIntegrityHasZeroIssuesAndIncludesNonAdvisoryNotice() {
+        val issues = MoneyPillarCurriculumCatalog.validateIntegrity()
+        assertTrue("Expected zero catalog issues, found: $issues", issues.isEmpty())
+        assertTrue(MONEY_NON_ADVISORY_NOTICE.contains("not licensed financial"))
+        assertEquals(7, MoneyPillarCurriculumCatalog.tracks.size)
+        assertEquals(21, MoneyPillarCurriculumCatalog.lessons.size)
+        assertEquals(12, MoneyPillarCurriculumCatalog.competencies.size)
+        assertEquals(10, MoneyPillarCurriculumCatalog.businessModelPlaybooks.size)
+        assertEquals(10, MoneyPillarCurriculumCatalog.biasChecklist.size)
+    }
+
+    @Test
+    fun minorUnitParsingAndFormattingAvoidFloatingPointDrift() {
+        assertEquals(125050L, MoneyCurrencyHelper.parseToMinorUnits("৳1,250.50", "BDT"))
+        assertEquals(20000L, MoneyCurrencyHelper.parseToMinorUnits("$200", "USD"))
+        assertEquals(500L, MoneyCurrencyHelper.parseToMinorUnits("¥500.99", "JPY"))
+        assertNull(MoneyCurrencyHelper.parseToMinorUnits("abc", "BDT"))
+        assertNull(MoneyCurrencyHelper.parseToMinorUnits("", "USD"))
+        assertEquals("৳1,250.50", MoneyCurrencyHelper.formatMinor(125050L, "BDT"))
+        assertEquals("$••• USD", MoneyCurrencyHelper.formatMinor(20000L, "USD", masked = true, showCode = true))
+    }
+
+    @Test
+    fun ledgerSeparatesCurrenciesNeverBlendingBdtAndUsd() {
+        val state = MoneyPillarState(
+            primaryCurrencyCode = "BDT",
+            accounts = listOf(
+                MoneyAccount(id = "a_bdt", name = "BDT Bank", scope = MoneyFinanceScope.PERSONAL, kind = MoneyAccountKind.BANK, currencyCode = "BDT", openingBalanceMinor = 1_000_000L),
+                MoneyAccount(id = "a_usd", name = "USD Payoneer", scope = MoneyFinanceScope.BUSINESS, kind = MoneyAccountKind.BANK, currencyCode = "USD", openingBalanceMinor = 20_000L)
+            ),
+            transactions = listOf(
+                MoneyTransaction(id = "t1", dateStr = "2026-12-05", scope = MoneyFinanceScope.BUSINESS, direction = MoneyTxDirection.INCOME, status = MoneyTxStatus.RECEIVED, amountMinor = 10_000L, currencyCode = "USD", accountId = "a_usd"),
+                MoneyTransaction(id = "t2", dateStr = "2026-12-06", scope = MoneyFinanceScope.PERSONAL, direction = MoneyTxDirection.EXPENSE, status = MoneyTxStatus.PAID, amountMinor = 300_000L, currencyCode = "BDT", accountId = "a_bdt")
+            )
+        )
+        val summaries = MoneyPillarEngine.computeLedgerSummariesByCurrency(state, monthPrefix = "2026-12")
+        assertEquals(2, summaries.size)
+        val bdt = summaries.first { it.currencyCode == "BDT" }
+        val usd = summaries.first { it.currencyCode == "USD" }
+        assertEquals(700_000L, bdt.liquidCashMinor)
+        assertEquals(300_000L, bdt.paidExpenseMinor)
+        assertEquals(0L, bdt.receivedIncomeMinor)
+        assertEquals(30_000L, usd.liquidCashMinor)
+        assertEquals(10_000L, usd.receivedIncomeMinor)
+    }
+
+    @Test
+    fun ledgerDistinguishesReceivedVsExpectedPaidVsCommittedAndExcludesOwnerTransfersFromProfit() {
+        val bizAcct = MoneyAccount(id = "biz", name = "Biz", scope = MoneyFinanceScope.BUSINESS, kind = MoneyAccountKind.BANK, currencyCode = "BDT", openingBalanceMinor = 0L)
+        val state = MoneyPillarState(
+            primaryCurrencyCode = "BDT",
+            accounts = listOf(bizAcct),
+            transactions = listOf(
+                MoneyTransaction(id = "t_contrib", dateStr = "2026-12-01", scope = MoneyFinanceScope.BUSINESS, direction = MoneyTxDirection.OWNER_CONTRIBUTION, status = MoneyTxStatus.PAID, amountMinor = 500_000L, currencyCode = "BDT", toAccountId = "biz"),
+                MoneyTransaction(id = "t_inc_rec", dateStr = "2026-12-02", scope = MoneyFinanceScope.BUSINESS, direction = MoneyTxDirection.INCOME, status = MoneyTxStatus.RECEIVED, amountMinor = 1_000_000L, currencyCode = "BDT", accountId = "biz"),
+                MoneyTransaction(id = "t_inc_exp", dateStr = "2026-12-03", scope = MoneyFinanceScope.BUSINESS, direction = MoneyTxDirection.INCOME, status = MoneyTxStatus.INVOICED, amountMinor = 800_000L, currencyCode = "BDT", accountId = "biz"),
+                MoneyTransaction(id = "t_exp_paid", dateStr = "2026-12-04", scope = MoneyFinanceScope.BUSINESS, direction = MoneyTxDirection.EXPENSE, status = MoneyTxStatus.PAID, amountMinor = 200_000L, currencyCode = "BDT", accountId = "biz"),
+                MoneyTransaction(id = "t_exp_com", dateStr = "2026-12-05", scope = MoneyFinanceScope.BUSINESS, direction = MoneyTxDirection.EXPENSE, status = MoneyTxStatus.COMMITTED, amountMinor = 150_000L, currencyCode = "BDT", accountId = "biz"),
+                MoneyTransaction(id = "t_draw", dateStr = "2026-12-06", scope = MoneyFinanceScope.BUSINESS, direction = MoneyTxDirection.OWNER_DRAW, status = MoneyTxStatus.PAID, amountMinor = 100_000L, currencyCode = "BDT", accountId = "biz")
+            )
+        )
+        val biz = MoneyPillarEngine.computeLedgerSummariesByCurrency(state, MoneyFinanceScope.BUSINESS, "2026-12").first()
+        assertEquals(1_000_000L, biz.receivedIncomeMinor)
+        assertEquals(800_000L, biz.expectedIncomeMinor)
+        assertEquals(200_000L, biz.paidExpenseMinor)
+        assertEquals(150_000L, biz.committedExpenseMinor)
+        assertEquals(500_000L, biz.ownerContributionMinor)
+        assertEquals(100_000L, biz.ownerDrawMinor)
+        // Profit = received income - paid expense (excludes owner contribution and draw)
+        assertEquals(800_000L, biz.realizedNetProfitMinor)
+        // Liquid cash = 500k + 1000k - 200k - 100k = 1,200k
+        assertEquals(1_200_000L, biz.liquidCashMinor)
+    }
+
+    @Test
+    fun netWorthSubtractsLiabilitiesAndCreditCards() {
+        val state = MoneyPillarState(
+            primaryCurrencyCode = "BDT",
+            accounts = listOf(
+                MoneyAccount(id = "bank", name = "Checking", kind = MoneyAccountKind.BANK, currencyCode = "BDT", openingBalanceMinor = 500_000L),
+                MoneyAccount(id = "asset", name = "Savings", kind = MoneyAccountKind.ASSET, currencyCode = "BDT", openingBalanceMinor = 300_000L),
+                MoneyAccount(id = "debt", name = "Card", kind = MoneyAccountKind.CARD, currencyCode = "BDT", openingBalanceMinor = 200_000L)
+            )
+        )
+        val summary = MoneyPillarEngine.computeLedgerSummariesByCurrency(state).first()
+        assertEquals(500_000L, summary.liquidCashMinor)
+        assertEquals(800_000L, summary.assetsTotalMinor)
+        assertEquals(200_000L, summary.liabilitiesTotalMinor)
+        assertEquals(600_000L, summary.netWorthMinor)
+    }
+
+    @Test
+    fun optionalFxDisplayConversionUsesLatestDatedUserRateOnly() {
+        val rates = listOf(
+            MoneyFxReferenceRate(id = "r1", fromCurrency = "USD", toCurrency = "BDT", rate = 110.0, asOfDate = "2026-01-01"),
+            MoneyFxReferenceRate(id = "r2", fromCurrency = "USD", toCurrency = "BDT", rate = 120.0, asOfDate = "2026-12-01")
+        )
+        val converted = MoneyPillarEngine.convertDisplayOnlyWithUserRate(10_000L, "USD", "BDT", rates)
+        assertNotNull(converted)
+        assertEquals(1_200_000L, converted?.first)
+        assertEquals("r2", converted?.second?.id)
+        assertNull(MoneyPillarEngine.convertDisplayOnlyWithUserRate(10_000L, "EUR", "BDT", rates))
+    }
+
+    @Test
+    fun budgetStatusesDetectOverBudgetPerScopeAndCurrency() {
+        val state = MoneyPillarState(
+            primaryCurrencyCode = "BDT",
+            budgetCaps = listOf(MoneyBudgetCap(id = "c1", scope = MoneyFinanceScope.PERSONAL, category = "Food", currencyCode = "BDT", monthlyCapMinor = 100_000L)),
+            transactions = listOf(
+                MoneyTransaction(id = "t1", dateStr = "2026-12-02", scope = MoneyFinanceScope.PERSONAL, direction = MoneyTxDirection.EXPENSE, status = MoneyTxStatus.PAID, amountMinor = 125_000L, currencyCode = "BDT", category = "food"),
+                MoneyTransaction(id = "t2", dateStr = "2026-12-03", scope = MoneyFinanceScope.BUSINESS, direction = MoneyTxDirection.EXPENSE, status = MoneyTxStatus.PAID, amountMinor = 90_000L, currencyCode = "BDT", category = "food")
+            )
+        )
+        val row = MoneyPillarEngine.computeBudgetStatuses(state, "2026-12").first()
+        assertEquals(125_000L, row.actualSpentMinor)
+        assertTrue(row.overBudget)
+        assertEquals(-25_000L, row.remainingMinor)
+    }
+
+    @Test
+    fun unitEconomicsHandlesNormalAndZeroDivisorCasesSafely() {
+        val zero = MoneyPillarEngine.computeUnitEconomics(MoneyUnitEconomicsInputs())
+        assertNull(zero.grossMarginPercent)
+        assertNull(zero.breakEvenUnits)
+        assertNull(zero.cacMinor)
+        assertNull(zero.ltvToCacRatio)
+
+        val valid = MoneyPillarEngine.computeUnitEconomics(
+            MoneyUnitEconomicsInputs(
+                currencyCode = "BDT",
+                priceMinor = 1_000_000L,
+                variableCostMinor = 400_000L,
+                monthlyFixedCostMinor = 3_000_000L,
+                monthlyMarketingSpendMinor = 1_000_000L,
+                newCustomersPerMonth = 10,
+                avgCustomerLifespanMonths = 4
+            )
+        )
+        assertEquals(600_000L, valid.contributionMarginMinor)
+        assertEquals(60.0, valid.grossMarginPercent ?: 0.0, 0.01)
+        assertEquals(100_000L, valid.cacMinor)
+        assertEquals(2_400_000L, valid.ltvMinor)
+        assertEquals(24.0, valid.ltvToCacRatio ?: 0.0, 0.01)
+        assertTrue((valid.breakEvenUnits ?: 0.0) > 6.6 && (valid.breakEvenUnits ?: 0.0) < 6.7)
+    }
+
+    @Test
+    fun forecastComputesConservativeBaseAndStretchScenariosDeterministically() {
+        val rows = MoneyPillarEngine.computeForecast(
+            MoneyForecastInputs(
+                currencyCode = "BDT",
+                startingCashMinor = 1_000_000L,
+                monthlyIncomeMinor = 1_000_000L,
+                monthlyExpenseMinor = 800_000L,
+                conservativeIncomeFactor = 0.75,
+                stretchIncomeFactor = 1.25,
+                horizonMonths = 12
+            )
+        )
+        assertEquals(12, rows.size)
+        val m1 = rows.first()
+        assertEquals(950_000L, m1.conservativeCashMinor)
+        assertEquals(1_200_000L, m1.baseCashMinor)
+        assertEquals(1_450_000L, m1.stretchCashMinor)
+    }
+
+    @Test
+    fun opportunityScorerPenalizesMissingDemandEvidence() {
+        val unvalidated = MoneyPillarEngine.scoreOpportunity(
+            MoneyOpportunityScorecard(problemClarity = 5, demandEvidence = 1, skillFit = 5, timeFeasibility = 5, capitalRiskSafety = 5, marginPotential = 5)
+        )
+        assertEquals("Unvalidated", unvalidated.tierLabel)
+
+        val strong = MoneyPillarEngine.scoreOpportunity(
+            MoneyOpportunityScorecard(problemClarity = 4, demandEvidence = 5, skillFit = 4, timeFeasibility = 4, capitalRiskSafety = 5, marginPotential = 4)
+        )
+        assertEquals("Strong Candidate", strong.tierLabel)
+        assertTrue(strong.totalScore >= 78)
+    }
+
+    @Test
+    fun ventureWipLimitBlocksThirdActiveVentureUntilOverriddenOrPaused() {
+        val state = MoneyPillarState(
+            maxActiveVentures = 2,
+            ventures = listOf(
+                MoneyVenture(id = "v1", name = "Edit Service", status = MoneyVentureStatus.ACTIVE),
+                MoneyVenture(id = "v2", name = "AI Ops", status = MoneyVentureStatus.ACTIVE),
+                MoneyVenture(id = "v3", name = "SaaS Idea", status = MoneyVentureStatus.EVALUATING)
+            )
+        )
+        val blocked = MoneyPillarEngine.attemptSetVentureStatus(state, "v3", MoneyVentureStatus.ACTIVE)
+        assertTrue(blocked is MoneyWipTransitionResult.BlockedByWipLimit)
+
+        val allowed = MoneyPillarEngine.attemptSetVentureStatus(
+            state = state,
+            ventureId = "v3",
+            targetStatus = MoneyVentureStatus.ACTIVE,
+            overrideWipWithReason = "Temporary 2-week paid validation sprint"
+        )
+        assertTrue(allowed is MoneyWipTransitionResult.Allowed)
+        val next = (allowed as MoneyWipTransitionResult.Allowed).updatedState
+        assertEquals(3, next.ventures.count { it.status == MoneyVentureStatus.ACTIVE })
+    }
+
+    @Test
+    fun deletingDeliveryAndVenturePreservesHistoricalLedgerTransactions() {
+        val state = MoneyPillarState(
+            ventures = listOf(MoneyVenture(id = "v1", name = "Editing", modelKind = MoneyVentureModelKind.FREELANCING_SERVICES)),
+            deliveries = listOf(MoneyClientDelivery(id = "d1", ventureId = "v1", clientName = "Ada", projectTitle = "Reel Pack")),
+            transactions = listOf(
+                MoneyTransaction(id = "tx1", dateStr = "2026-12-10", scope = MoneyFinanceScope.BUSINESS, direction = MoneyTxDirection.INCOME, status = MoneyTxStatus.RECEIVED, amountMinor = 500_000L, currencyCode = "BDT", ventureId = "v1", deliveryId = "d1")
+            )
+        )
+        val afterDelDelivery = MoneyPillarEngine.deleteDeliveryPreservingLedger(state, "d1", nowMs = 100L)
+        assertTrue(afterDelDelivery.deliveries.isEmpty())
+        assertEquals(1, afterDelDelivery.transactions.size)
+        assertNull(afterDelDelivery.transactions.first().deliveryId)
+        assertEquals("v1", afterDelDelivery.transactions.first().ventureId)
+
+        val afterDelVenture = MoneyPillarEngine.deleteVenturePreservingLedger(afterDelDelivery, "v1", nowMs = 200L)
+        assertTrue(afterDelVenture.ventures.isEmpty())
+        assertEquals(1, afterDelVenture.transactions.size)
+        assertNull(afterDelVenture.transactions.first().ventureId)
+        assertEquals(500_000L, afterDelVenture.transactions.first().amountMinor)
+    }
+
+    @Test
+    fun exerciseEvaluationAdvancesCompetencyStagesOnlyOnEvidence() {
+        val initial = MoneyPillarState()
+        val failOutcome = MoneyPillarEngine.evaluateExercise(initial, "ml_awareness_01", selectedOptionIndex = 0, todayStr = "2026-12-10")
+        assertNotNull(failOutcome)
+        assertFalse(failOutcome!!.attempt.passed)
+        assertEquals(MoneyCompetencyStage.CONSUMED.level, failOutcome.updatedState.competencyStages["cmp_money_awareness"])
+
+        val passOutcome = MoneyPillarEngine.evaluateExercise(failOutcome.updatedState, "ml_awareness_01", selectedOptionIndex = 1, todayStr = "2026-12-10")
+        assertNotNull(passOutcome)
+        assertTrue(passOutcome!!.attempt.passed)
+        assertEquals(MoneyCompetencyStage.UNDERSTOOD.level, passOutcome.updatedState.competencyStages["cmp_money_awareness"])
+
+        val calcPass = MoneyPillarEngine.evaluateExercise(passOutcome.updatedState, "ml_biz_01", numericRaw = "5", todayStr = "2026-12-10")
+        assertTrue(calcPass!!.attempt.passed)
+
+        val reflFail = MoneyPillarEngine.evaluateExercise(calcPass.updatedState, "ml_awareness_03", reflectionText = "too short", todayStr = "2026-12-10")
+        assertFalse(reflFail!!.attempt.passed)
+        val reflPass = MoneyPillarEngine.evaluateExercise(reflFail.updatedState, "ml_awareness_03", reflectionText = "Wait 72 hours whenever FOMO hits before buying tools.", todayStr = "2026-12-10")
+        assertTrue(reflPass!!.attempt.passed)
+        assertEquals(MoneyCompetencyStage.PRACTISED.level, reflPass.updatedState.competencyStages["cmp_money_awareness"])
+    }
+
+    @Test
+    fun editing90DayProgrammeSupportsM0ToM8AndZeroClientHonestRetro() {
+        val prog = MoneyPillarCurriculumCatalog.programmeById("prog_editing_90d")
+        assertNotNull(prog)
+        assertEquals(9, prog!!.milestones.size)
+
+        var state = MoneyPillarState()
+        state = MoneyPillarEngine.toggleProgrammeMilestone(state, "prog_editing_90d", "m0", "Baseline logged", "2026-12-01")
+        state = MoneyPillarEngine.toggleProgrammeMilestone(state, "prog_editing_90d", "m8", "Honest retro", "2026-12-20")
+        state = MoneyPillarEngine.saveProgrammeRetro(
+            state = state,
+            programmeId = "prog_editing_90d",
+            clientsWon = 0,
+            revenueMinor = 0L,
+            currencyCode = "BDT",
+            lessonsLearned = "Built 4 strong samples; outreach targeting was too broad.",
+            nextDecision = "Tighten niche and run 20 more relevant pitches.",
+            todayStr = "2026-12-20"
+        )
+        val saved = state.programmeProgress["prog_editing_90d"]!!
+        assertTrue(saved.retroCompleted)
+        assertEquals(0, saved.retroClientsWon)
+        assertEquals(MoneyCompetencyStage.APPLIED.level, state.competencyStages["cmp_distribution_habits"])
+    }
+
+    @Test
+    fun crossSystemBridgesLinkTimeBlocksRoadmapGoalsRecallAndLifeAtlas() {
+        val appState = AppState(
+            lifeAtlasItems = listOf(
+                LifeAtlasItem(id = "la_m1", title = "Emergency Fund", realm = LifeRealm.MONEY_ASSETS, unit = "months", targetValue = 6.0)
+            )
+        )
+        val atlasSnapshots = MoneyPillarEngine.bridgeLifeAtlasMoneySnapshots(appState, "2026-12-10")
+        assertEquals(1, atlasSnapshots.size)
+        assertEquals("Emergency Fund", atlasSnapshots.first().title)
+
+        val (withBlock, block) = MoneyPillarEngine.scheduleMoneyTimeBlock(appState, "M1 Editing Practice", 60, "prog_editing_90d:m1", "2026-12-10")
+        assertEquals(1, withBlock.timeBlocks.orEmpty().size)
+        assertEquals("money_pillar", block.linkedEntityType)
+
+        val (withGoal, goal) = MoneyPillarEngine.createLinkedRoadmapGoal(withBlock, "Build 3-month runway", "Cash resilience", "2027-06-01")
+        assertEquals(1, withGoal.roadmapGoals.size)
+        assertEquals("money", goal.domainId)
+
+        val (withRecall, recallItem) = MoneyPillarEngine.saveMoneyConceptToRecall(withGoal, "ml_lit_01", "2026-12-10")
+        assertNotNull(recallItem)
+        assertEquals(1, withRecall.learnedItems.orEmpty().size)
+        val (_, dupRecall) = MoneyPillarEngine.saveMoneyConceptToRecall(withRecall, "ml_lit_01", "2026-12-10")
+        assertNull(dupRecall)
+    }
+
+    @Test
+    fun entityRelationRepairClearsDanglingLinksButPreservesMoneyTransactions() {
+        val broken = AppState(
+            moneyPillar = MoneyPillarState(
+                ventures = listOf(MoneyVenture(id = "v1", name = "Studio", linkedGoalId = "gone_goal", linkedSkillId = "gone_skill")),
+                leads = listOf(MoneyLead(id = "l1", ventureId = "v1", name = "Sam", linkedContactId = "gone_contact")),
+                transactions = listOf(MoneyTransaction(id = "t1", amountMinor = 250_000L, currencyCode = "BDT", accountId = "gone_acct", ventureId = "v1"))
+            )
+        )
+        val repaired = EntityRelationEngine.repairReferentialIntegrity(broken)
+        val mp = repaired.moneyPillar!!
+        assertNull(mp.ventures.first().linkedGoalId)
+        assertNull(mp.ventures.first().linkedSkillId)
+        assertNull(mp.leads.first().linkedContactId)
+        assertEquals(1, mp.transactions.size)
+        assertNull(mp.transactions.first().accountId)
+        assertEquals("v1", mp.transactions.first().ventureId)
+    }
+
+    @Test
+    fun appStateJsonRoundTripPreservesMoneyPillarAndSupportsMissingFieldDefaults() {
+        val legacyJson = "{}"
+        val decodedLegacy = json.decodeFromString<AppState>(legacyJson)
+        assertNull(decodedLegacy.moneyPillar)
+
+        val populated = AppState(
+            moneyPillar = MoneyPillarState(
+                primaryCurrencyCode = "USD",
+                privacyMasked = true,
+                ventures = listOf(MoneyVenture(id = "v1", name = "AI Agency", modelKind = MoneyVentureModelKind.AI_AUTOMATION_AGENCY))
+            )
+        )
+        val encoded = json.encodeToString(populated)
+        val decoded = json.decodeFromString<AppState>(encoded)
+        assertEquals("USD", decoded.moneyPillar?.primaryCurrencyCode)
+        assertEquals(true, decoded.moneyPillar?.privacyMasked)
+        assertEquals(MoneyVentureModelKind.AI_AUTOMATION_AGENCY, decoded.moneyPillar?.ventures?.first()?.modelKind)
+    }
+
+    @Test
+    fun runwayHelperHandlesZeroBurnSafely() {
+        assertNull(MoneyPillarEngine.computeRunwayMonths(500_000L, 0L))
+        assertEquals(4.0, MoneyPillarEngine.computeRunwayMonths(1_200_000L, 300_000L) ?: 0.0, 0.001)
+    }
+}

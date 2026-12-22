@@ -222,6 +222,99 @@ def scan_kotlin_tree(native_dir: Path) -> tuple[list[str], dict[str, int]]:
     return errors, counts
 
 
+def check_phase5_curriculum(native_dir: Path) -> list[str]:
+    errors: list[str] = []
+    domain_dir = native_dir / "app/src/main/java/com/selfcarehero/nativeapp/domain"
+    catalog_path = domain_dir / "PersonalDevelopmentCurriculumCatalog.kt"
+    scenarios_path = domain_dir / "PersonalDevelopmentScenariosCatalog.kt"
+    english_path = domain_dir / "EnglishFlagshipCurriculumCatalog.kt"
+
+    if not catalog_path.is_file():
+        return errors
+
+    cat_text = catalog_path.read_text(encoding="utf-8", errors="replace")
+    sc_text = scenarios_path.read_text(encoding="utf-8", errors="replace") if scenarios_path.is_file() else ""
+    eng_text = english_path.read_text(encoding="utf-8", errors="replace") if english_path.is_file() else ""
+
+    # Duplicate Phase 5 entity IDs across catalog & scenarios
+    id_re = re.compile(r'\bid\s*=\s*"((?:pd|ex|pds|comp)_[a-zA-Z0-9_]+)"')
+    seen: dict[str, str] = {}
+    for label, text in (("catalog", cat_text), ("scenarios", sc_text)):
+        for m in id_re.finditer(text):
+            eid = m.group(1)
+            if eid in seen:
+                errors.append(f"Phase 5 duplicate ID '{eid}' found in {label} (already seen in {seen[eid]})")
+            else:
+                seen[eid] = label
+
+    # Domain F must preserve explicit nonClinicalDisclaimer
+    dom_f_idx = cat_text.find('id = "dom_emotion"')
+    if dom_f_idx < 0:
+        errors.append("Phase 5 catalog missing dom_emotion domain")
+    else:
+        dom_f_chunk = cat_text[dom_f_idx : dom_f_idx + 1200]
+        if "nonClinicalDisclaimer =" not in dom_f_chunk:
+            errors.append("Phase 5 Domain F (dom_emotion) missing explicit nonClinicalDisclaimer")
+
+    # Validate researchTag literals against declared RESEARCH_TAGS set
+    valid_tags = {
+        "established_finding",
+        "scientific_theory",
+        "ongoing_debate",
+        "practical_framework",
+        "illustrative_example",
+        "needs_sourcing",
+        "personal_exercise",
+    }
+    for label, text in (("catalog", cat_text), ("scenarios", sc_text)):
+        for m in re.finditer(r'\bresearchTag\s*=\s*"([^"]+)"', text):
+            tag = m.group(1)
+            if tag not in valid_tags:
+                errors.append(f"Phase 5 invalid researchTag '{tag}' in {label}")
+
+    # Validate every englishStudioScenarioId link against Phase 4 catalog
+    if eng_text:
+        valid_sc_ids = set(re.findall(r'\bid\s*=\s*"(sc_[a-zA-Z0-9_]+)"', eng_text))
+        for m in re.finditer(r'\benglishStudioScenarioId\s*=\s*"([^"]+)"', cat_text):
+            sc_id = m.group(1)
+            if sc_id not in valid_sc_ids:
+                errors.append(
+                    f"Phase 5 catalog references unknown Phase 4 English scenario '{sc_id}'"
+                )
+
+    return errors
+
+
+def check_money_pillar_catalog(native_dir: Path) -> list[str]:
+    """Validates Stage 1 Money & Venture Pillar catalog integrity and non-advisory notice."""
+    errors: list[str] = []
+    domain_dir = native_dir / "app" / "src" / "main" / "java" / "com" / "selfcarehero" / "nativeapp" / "domain"
+    models_file = domain_dir / "MoneyPillarModels.kt"
+    cat_file = domain_dir / "MoneyPillarCurriculumCatalog.kt"
+    if not models_file.exists() or not cat_file.exists():
+        errors.append("Money Pillar missing MoneyPillarModels.kt or MoneyPillarCurriculumCatalog.kt")
+        return errors
+
+    models_text = models_file.read_text(encoding="utf-8", errors="ignore")
+    cat_text = cat_file.read_text(encoding="utf-8", errors="ignore")
+
+    if "MONEY_NON_ADVISORY_NOTICE" not in models_text or "not licensed financial" not in models_text:
+        errors.append("Money Pillar missing explicit non-advisory disclaimer in MoneyPillarModels.kt")
+
+    for prefix, label in (("trk_", "track"), ("ml_", "lesson"), ("ex_", "exercise"), ("cmp_", "competency"), ("prog_", "programme")):
+        ids = re.findall(rf'\bid\s*=\s*"({prefix}[a-zA-Z0-9_]+)"', cat_text)
+        seen: set[str] = set()
+        for item_id in ids:
+            if item_id in seen:
+                errors.append(f"Money Pillar duplicate {label} ID '{item_id}'")
+            seen.add(item_id)
+
+    if 'id = "prog_editing_90d"' not in cat_text:
+        errors.append("Money Pillar missing configurable 90-day editing programme (prog_editing_90d)")
+
+    return errors
+
+
 def main(argv: list[str] | None = None) -> int:
     default_native = Path(__file__).resolve().parents[1]
     parser = argparse.ArgumentParser(description="Static QA & security policy gate for Cairn Android.")
@@ -230,6 +323,8 @@ def main(argv: list[str] | None = None) -> int:
 
     native_dir = Path(args.native_dir).resolve()
     errors, counts = scan_kotlin_tree(native_dir)
+    errors.extend(check_phase5_curriculum(native_dir))
+    errors.extend(check_money_pillar_catalog(native_dir))
 
     if errors:
         for err in errors:

@@ -84,6 +84,7 @@ import com.selfcarehero.nativeapp.ui.installLifeAtlasBlueprint
 import com.selfcarehero.nativeapp.ui.installLifeAtlasStarterPack
 import com.selfcarehero.nativeapp.ui.logLifeAtlasProgress
 import com.selfcarehero.nativeapp.ui.openJournalForLifeAtlasItem
+import com.selfcarehero.nativeapp.ui.openMoneyPillar
 import com.selfcarehero.nativeapp.ui.saveLifeAtlasItem
 import com.selfcarehero.nativeapp.ui.scheduleLifeAtlasTimeBlock
 import com.selfcarehero.nativeapp.ui.setLifeAtlasArchived
@@ -143,40 +144,53 @@ fun LifeAtlasHubSection(
         )
     }
 
-    LifeAtlasContent(
-        summary = summary,
-        catalogMatches = catalogMatches,
-        activeSurface = activeSurface,
-        selectedRealm = selectedRealm,
-        selectedView = selectedView,
-        searchQuery = searchQuery,
-        lowEnergyOnly = lowEnergyOnly,
-        onSurfaceChange = { activeSurface = it },
-        onSelectRealm = { selectedRealmId = it?.id },
-        onSelectView = { selectedViewId = it.id },
-        onSearchQueryChange = { searchQuery = it },
-        onOpenCreate = {
-            editorTargetId = null
-            showCreateEditor = true
-        },
-        onOpenWorkspace = { workspaceItemId = it },
-        onQuickLog = { snap ->
-            when (snap.trackerType) {
-                LifeTrackerType.COUNTER, LifeTrackerType.BUDGET_CAP, LifeTrackerType.MASTERY ->
-                    viewModel.logLifeAtlasProgress(snap.item.id, delta = snap.item.step)
-                LifeTrackerType.CHECKLIST, LifeTrackerType.CADENCE_DUE ->
-                    viewModel.logLifeAtlasProgress(snap.item.id, delta = 1.0)
-                LifeTrackerType.METRIC, LifeTrackerType.COLLECTION ->
-                    workspaceItemId = snap.item.id
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        if (selectedRealm == LifeRealm.MONEY_ASSETS) {
+            MoneyPillarEntryCard(
+                appState = appState,
+                todayStr = today,
+                viewModel = viewModel,
+                compactMode = true
+            )
+        }
+
+        LifeAtlasContent(
+            summary = summary,
+            catalogMatches = catalogMatches,
+            activeSurface = activeSurface,
+            selectedRealm = selectedRealm,
+            selectedView = selectedView,
+            searchQuery = searchQuery,
+            lowEnergyOnly = lowEnergyOnly,
+            onSurfaceChange = { activeSurface = it },
+            onSelectRealm = { selectedRealmId = it?.id },
+            onSelectView = { selectedViewId = it.id },
+            onSearchQueryChange = { searchQuery = it },
+            onOpenCreate = {
+                editorTargetId = null
+                showCreateEditor = true
+            },
+            onOpenWorkspace = { workspaceItemId = it },
+            onQuickLog = { snap ->
+                when (snap.trackerType) {
+                    LifeTrackerType.COUNTER, LifeTrackerType.BUDGET_CAP, LifeTrackerType.MASTERY ->
+                        viewModel.logLifeAtlasProgress(snap.item.id, delta = snap.item.step)
+                    LifeTrackerType.CHECKLIST, LifeTrackerType.CADENCE_DUE ->
+                        viewModel.logLifeAtlasProgress(snap.item.id, delta = 1.0)
+                    LifeTrackerType.METRIC, LifeTrackerType.COLLECTION ->
+                        workspaceItemId = snap.item.id
+                }
+            },
+            onInstallBlueprint = { viewModel.installLifeAtlasBlueprint(it) },
+            onInstallStarterPack = { packId ->
+                viewModel.installLifeAtlasStarterPack(packId)
+                activeSurface = "ledger"
             }
-        },
-        onInstallBlueprint = { viewModel.installLifeAtlasBlueprint(it) },
-        onInstallStarterPack = { packId ->
-            viewModel.installLifeAtlasStarterPack(packId)
-            activeSurface = "ledger"
-        },
-        modifier = modifier
-    )
+        )
+    }
 
     // Option D Item Workspace Dialog (memoized so typing in dialog never recomputes full ledger)
     val workspaceSnap = remember(workspaceItemId, appState, today) {

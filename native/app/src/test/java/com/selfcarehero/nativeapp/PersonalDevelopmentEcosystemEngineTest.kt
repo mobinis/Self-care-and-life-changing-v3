@@ -31,8 +31,11 @@ class PersonalDevelopmentEcosystemEngineTest {
         assertEquals(6, PersonalDevelopmentCurriculumCatalog.DOMAINS.size)
         assertEquals(6, PersonalDevelopmentCurriculumCatalog.PATHWAYS.size)
         assertEquals(18, PersonalDevelopmentCurriculumCatalog.MODULES.size)
-        assertEquals(36, PersonalDevelopmentCurriculumCatalog.LESSONS.size)
+        assertEquals(48, PersonalDevelopmentCurriculumCatalog.LESSONS.size)
+        assertEquals(6, PersonalDevelopmentCurriculumCatalog.LESSONS.count { it.isOptional })
+        assertEquals(42, PersonalDevelopmentCurriculumCatalog.LESSONS.count { !it.isOptional })
         assertEquals(12, PersonalDevelopmentCurriculumCatalog.SCENARIOS.size)
+        assertTrue(PersonalDevelopmentCurriculumCatalog.DOMAINS.flatMap { it.crossDomainLinks }.all { it.educationalReason.isNotBlank() })
     }
 
     @Test
@@ -427,5 +430,167 @@ class PersonalDevelopmentEcosystemEngineTest {
         )
         assertTrue(scheduled.accepted)
         assertTrue(scheduled.triggeredLinks.any { it.contains("Time Blocking") })
+    }
+
+    @Test
+    fun assessmentEngineHandlesArgumentAuditMultiStepAndFivePartFeedback() {
+        var eco = LearningEcosystemState()
+        val argRes = PersonalDevelopmentEcosystemEngine.evaluateExerciseSubmission(
+            eco = eco,
+            lessonId = "pd_crit_7",
+            exerciseId = "ex_crit_7_a",
+            submittedInput = "0",
+            todayStr = "2026-12-22",
+            nowMs = 100L
+        )
+        assertTrue(argRes.accepted)
+        assertTrue(argRes.isCorrect)
+        assertTrue(argRes.structuredFeedback.understoodCorrectly.isNotBlank())
+        assertTrue(argRes.structuredFeedback.evaluationMethod.contains("rubric", ignoreCase = true))
+        eco = argRes.nextEcosystem
+
+        val shortMulti = PersonalDevelopmentEcosystemEngine.evaluateExerciseSubmission(
+            eco = eco,
+            lessonId = "pd_psych_7",
+            exerciseId = "ex_psych_7_b",
+            submittedInput = "just focus",
+            todayStr = "2026-12-22",
+            nowMs = 200L
+        )
+        assertTrue(shortMulti.accepted)
+        assertFalse(shortMulti.isCorrect)
+        assertTrue(shortMulti.structuredFeedback.whatWasMissing.contains("2"))
+
+        val goodMulti = PersonalDevelopmentEcosystemEngine.evaluateExerciseSubmission(
+            eco = shortMulti.nextEcosystem,
+            lessonId = "pd_psych_7",
+            exerciseId = "ex_psych_7_b",
+            submittedInput = "1. Outcome: draft outline\n2. List 3 loose notes\n3. Next 5-minute action: write intro",
+            todayStr = "2026-12-22",
+            nowMs = 300L
+        )
+        assertTrue(goodMulti.accepted)
+        assertTrue(goodMulti.isCorrect)
+        // Retries must keep append-only assessmentHistory intact
+        val retried = PersonalDevelopmentEcosystemEngine.retryExerciseWithoutLosingHistory(
+            goodMulti.nextEcosystem,
+            "pd_psych_7",
+            "ex_psych_7_b"
+        )
+        assertEquals(2, retried.lessonProgressById["pd_psych_7"]?.assessmentHistory?.size)
+    }
+
+    @Test
+    fun versionedCompletionPreservesHistoryAndMultiFacetCompetencyHonesty() {
+        val oldCompleted = LearningEcosystemState(
+            lessonProgressById = mapOf(
+                "pd_psych_1" to com.selfcarehero.nativeapp.domain.LearningLessonProgress(
+                    lessonId = "pd_psych_1",
+                    explored = true,
+                    completed = true,
+                    completedDateStr = "2026-11-01",
+                    completedContentVersion = 1,
+                    contentVersion = 1,
+                    lastTouchedAtMs = 500L
+                )
+            )
+        )
+        val preserved = com.selfcarehero.nativeapp.domain.PersonalDevelopmentAssessmentEngine.preserveCompletionHistory(
+            existing = oldCompleted.lessonProgressById["pd_psych_1"]!!,
+            currentLessonVersion = 2,
+            newCompletedDateStr = "2026-12-22",
+            newLowEnergyAdapted = false,
+            nowMs = 999L
+        )
+        assertEquals(2, preserved.completedContentVersion)
+        assertEquals(1, preserved.archivedCompletionHistory.size)
+        assertEquals(1, preserved.archivedCompletionHistory.first().contentVersion)
+        assertEquals("2026-11-01", preserved.completedDateStr)
+
+        // Reading alone must never claim real-world application or repeated demonstration
+        val comp = PersonalDevelopmentEcosystemEngine.computeCompetencySnapshots(oldCompleted, "dom_psych")
+            .first { it.competency.id == "comp_psych_triggers" }
+        assertTrue(comp.contentCompleted)
+        assertFalse(comp.skillPracticed)
+        assertFalse(comp.realWorldApplicationObserved)
+        assertTrue(comp.confidenceNote.contains("Reading completed only", ignoreCase = true))
+    }
+
+    @Test
+    fun dismissAndRestoreRecommendationsRespectsUserPriority() {
+        val initial = PersonalDevelopmentEcosystemEngine.computeEcosystemSummary(AppState(), todayStr = "2026-12-22")
+        val firstId = initial.primaryRecommendation.id
+        val dismissed = PersonalDevelopmentEcosystemEngine.dismissRecommendation(LearningEcosystemState(), firstId)
+        val after = PersonalDevelopmentEcosystemEngine.computeEcosystemSummary(
+            AppState(learningEcosystem = dismissed),
+            todayStr = "2026-12-22"
+        )
+        assertTrue(after.primaryRecommendation.id != firstId)
+        assertEquals(1, after.dismissedRecommendationsCount)
+
+        val restored = PersonalDevelopmentEcosystemEngine.restoreDismissedRecommendations(dismissed)
+        val afterRestore = PersonalDevelopmentEcosystemEngine.computeEcosystemSummary(
+            AppState(learningEcosystem = restored),
+            todayStr = "2026-12-22"
+        )
+        assertEquals(firstId, afterRestore.primaryRecommendation.id)
+        assertEquals(0, afterRestore.dismissedRecommendationsCount)
+    }
+
+    @Test
+    fun upgradedLessonsEnforceNonverbalCaveatsGaslightingPatternAndNonClinicalBoundaries() {
+        val nonverbal = PersonalDevelopmentCurriculumCatalog.lessonById("pd_comm_7")
+        assertNotNull(nonverbal)
+        assertTrue(nonverbal!!.coreExplanation.contains("NEVER reliably reveal hidden lies", ignoreCase = true))
+
+        val gaslighting = PersonalDevelopmentCurriculumCatalog.lessonById("pd_social_7")
+        assertNotNull(gaslighting)
+        assertTrue(gaslighting!!.coreExplanation.contains("repeated pattern", ignoreCase = true))
+        assertTrue(gaslighting.coreExplanation.contains("NOT proof of malicious gaslighting", ignoreCase = true))
+
+        val emoLimits = PersonalDevelopmentCurriculumCatalog.lessonById("pd_emo_8")
+        assertNotNull(emoLimits)
+        assertTrue(emoLimits!!.isOptional)
+        assertTrue(emoLimits.researchNote.contains("non-clinical", ignoreCase = true))
+    }
+
+    @Test
+    fun sanitizeBoundsAssessmentAndArchiveHistorySafely() {
+        val oversizedAttempts = (1..80).map { i ->
+            com.selfcarehero.nativeapp.domain.LearningAssessmentAttempt(
+                id = "a_$i",
+                exerciseId = "ex_psych_1_a",
+                exerciseKind = "choice",
+                submittedSummary = "opt",
+                dateStr = "2026-12-22",
+                timestampMs = i.toLong()
+            )
+        }
+        val oversizedArchive = (1..20).map { i ->
+            com.selfcarehero.nativeapp.domain.LearningCompletionSnapshot(
+                contentVersion = i,
+                completedDateStr = "2026-12-22",
+                timestampMs = i.toLong()
+            )
+        }
+        val dirty = LearningEcosystemState(
+            lessonProgressById = mapOf(
+                "pd_psych_1" to com.selfcarehero.nativeapp.domain.LearningLessonProgress(
+                    lessonId = "pd_psych_1",
+                    assessmentHistory = oversizedAttempts,
+                    archivedCompletionHistory = oversizedArchive
+                )
+            )
+        )
+        val clean = PersonalDevelopmentEcosystemEngine.sanitizeState(dirty)
+        assertTrue(PersonalDevelopmentEcosystemEngine.validateStateInvariants(clean).isEmpty())
+        assertEquals(
+            com.selfcarehero.nativeapp.domain.PersonalDevelopmentAssessmentEngine.MAX_ATTEMPT_HISTORY_PER_LESSON,
+            clean.lessonProgressById["pd_psych_1"]?.assessmentHistory?.size
+        )
+        assertEquals(
+            com.selfcarehero.nativeapp.domain.PersonalDevelopmentAssessmentEngine.MAX_ARCHIVED_COMPLETIONS_PER_LESSON,
+            clean.lessonProgressById["pd_psych_1"]?.archivedCompletionHistory?.size
+        )
     }
 }

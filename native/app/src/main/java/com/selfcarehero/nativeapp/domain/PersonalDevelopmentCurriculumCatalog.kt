@@ -46,6 +46,20 @@ object PersonalDevelopmentCurriculumCatalog {
             difficultyBand = "Foundations -> Applied",
             ethicalNote = "Explores general psychological concepts for self-understanding—never labels, diagnoses, or rates personality traits.",
             relatedDomainIds = listOf("dom_critical", "dom_habits"),
+            crossDomainLinks = listOf(
+                LearningCrossDomainLink(
+                    targetDomainId = "dom_critical",
+                    targetLessonId = "pd_crit_5",
+                    conceptBridge = "Evidence Limits & Research Literacy",
+                    educationalReason = "Understanding bias and memory limits helps you weigh everyday claims before treating them as settled facts."
+                ),
+                LearningCrossDomainLink(
+                    targetDomainId = "dom_habits",
+                    targetLessonId = "pd_habits_1",
+                    conceptBridge = "Cues & Behaviour Loops",
+                    educationalReason = "Seeing how cues, attention, and reinforcement shape choices makes environment design more realistic."
+                )
+            ),
             competencies = listOf(
                 LearningCompetencySpec(
                     id = "comp_psych_triggers",
@@ -88,6 +102,20 @@ object PersonalDevelopmentCurriculumCatalog {
             difficultyBand = "Foundations -> Applied",
             ethicalNote = "Defensive & ethical framing only: manipulation and coercion topics teach recognition, consent, and boundary protection—never exploitation.",
             relatedDomainIds = listOf("dom_comm", "dom_critical"),
+            crossDomainLinks = listOf(
+                LearningCrossDomainLink(
+                    targetDomainId = "dom_comm",
+                    targetLessonId = "pd_comm_3",
+                    conceptBridge = "Calm Boundaries Under Pressure",
+                    educationalReason = "Recognizing urgency or guilt pressure is most useful when paired with clear, neutral boundary phrasing."
+                ),
+                LearningCrossDomainLink(
+                    targetDomainId = "dom_critical",
+                    targetLessonId = "pd_crit_7",
+                    conceptBridge = "Evaluating Persuasive Arguments",
+                    educationalReason = "Separating emotional pressure from actual premises helps protect independent judgment."
+                )
+            ),
             competencies = listOf(
                 LearningCompetencySpec(
                     id = "comp_social_incentives",
@@ -130,6 +158,14 @@ object PersonalDevelopmentCurriculumCatalog {
             difficultyBand = "Foundations -> Applied",
             ethicalNote = "Pairs cleanly with the Phase 4 Everyday English Speaking Studio while keeping language fluency separate from interpersonal competence.",
             relatedDomainIds = listOf("dom_emotion"),
+            crossDomainLinks = listOf(
+                LearningCrossDomainLink(
+                    targetDomainId = "dom_emotion",
+                    targetLessonId = "pd_emo_7",
+                    conceptBridge = "Naming Needs Under Frustration",
+                    educationalReason = "Clear communication improves when you can notice and name your own emotional state before replying."
+                )
+            ),
             linksToEnglishStudio = true,
             competencies = listOf(
                 LearningCompetencySpec(
@@ -172,6 +208,20 @@ object PersonalDevelopmentCurriculumCatalog {
             categoryKey = "body",
             difficultyBand = "Foundations -> Applied",
             relatedDomainIds = listOf("dom_emotion", "dom_critical"),
+            crossDomainLinks = listOf(
+                LearningCrossDomainLink(
+                    targetDomainId = "dom_emotion",
+                    targetLessonId = "pd_emo_5",
+                    conceptBridge = "Rest, Energy & Consistency",
+                    educationalReason = "Sustainable habits depend on matching effort to realistic recovery rather than endless willpower."
+                ),
+                LearningCrossDomainLink(
+                    targetDomainId = "dom_critical",
+                    targetLessonId = "pd_crit_8",
+                    conceptBridge = "Updating Plans & Forecasting",
+                    educationalReason = "Treating missed days as data lets you revise schedules calmly instead of abandoning your goals."
+                )
+            ),
             competencies = listOf(
                 LearningCompetencySpec(
                     id = "comp_habits_loops",
@@ -255,6 +305,14 @@ object PersonalDevelopmentCurriculumCatalog {
             difficultyBand = "Foundations -> Applied",
             nonClinicalDisclaimer = "Educational self-development skill building only—NOT medical advice, psychiatric assessment, therapy, or clinical diagnosis. If distress feels persistent or overwhelming, consider speaking with a qualified healthcare professional or trusted support person.",
             relatedDomainIds = listOf("dom_critical"),
+            crossDomainLinks = listOf(
+                LearningCrossDomainLink(
+                    targetDomainId = "dom_critical",
+                    targetLessonId = "pd_crit_6",
+                    conceptBridge = "Steadier Decisions Under Stress",
+                    educationalReason = "Pausing strong emotional spikes makes it easier to examine trade-offs, probabilities, and alternatives clearly."
+                )
+            ),
             competencies = listOf(
                 LearningCompetencySpec(
                     id = "comp_emo_labeling",
@@ -372,28 +430,28 @@ object PersonalDevelopmentCurriculumCatalog {
     val MODULES: List<LearningModuleSpec> = listOf(
         // Domain A
         LearningModuleSpec("mod_psych_1", "path_psych", "st_psych_1", "Situation & Interpretation", "Notice what happened vs the story added.", emptyList(), listOf("pd_psych_1", "pd_psych_2")),
-        LearningModuleSpec("mod_psych_2", "path_psych", "st_psych_2", "Mental Shortcuts & Memory", "Why quick intuition feels certain.", listOf("mod_psych_1"), listOf("pd_psych_3", "pd_psych_4")),
-        LearningModuleSpec("mod_psych_3", "path_psych", "st_psych_3", "Social Context & Evidence Limits", "Balancing insights with humility.", listOf("mod_psych_2"), listOf("pd_psych_5", "pd_psych_6")),
+        LearningModuleSpec("mod_psych_2", "path_psych", "st_psych_2", "Memory, Load & Mental Shortcuts", "How working memory, shortcuts, and conditioning shape intuition.", listOf("mod_psych_1"), listOf("pd_psych_3", "pd_psych_4", "pd_psych_7")),
+        LearningModuleSpec("mod_psych_3", "path_psych", "st_psych_3", "Social Context, Dual-Process & Evidence Limits", "Balancing behavioural insights with research humility.", listOf("mod_psych_2"), listOf("pd_psych_5", "pd_psych_6", "pd_psych_8")),
         // Domain B
         LearningModuleSpec("mod_social_1", "path_social", "st_social_1", "Needs, Incentives & Norms", "How everyday context shapes choices.", emptyList(), listOf("pd_social_1", "pd_social_2")),
         LearningModuleSpec("mod_social_2", "path_social", "st_social_2", "Trust, Conflict & Negotiation", "Fair agreements without self-erasure.", listOf("mod_social_1"), listOf("pd_social_3", "pd_social_4")),
-        LearningModuleSpec("mod_social_3", "path_social", "st_social_3", "Recognizing Manipulation & Autonomy", "Ethical defense against coercive tactics.", listOf("mod_social_2"), listOf("pd_social_5", "pd_social_6")),
+        LearningModuleSpec("mod_social_3", "path_social", "st_social_3", "Recognizing Manipulation & Autonomy", "Ethical defense against coercive patterns, framing, and conflicts of interest.", listOf("mod_social_2"), listOf("pd_social_5", "pd_social_6", "pd_social_7", "pd_social_8")),
         // Domain C
         LearningModuleSpec("mod_comm_1", "path_comm", "st_comm_1", "Listening & Assertive Basics", "Clarity before persuasion.", emptyList(), listOf("pd_comm_1", "pd_comm_2")),
-        LearningModuleSpec("mod_comm_2", "path_comm", "st_comm_2", "Boundaries & Disagreement", "Respectful firmness under tension.", listOf("mod_comm_1"), listOf("pd_comm_3", "pd_comm_4")),
-        LearningModuleSpec("mod_comm_3", "path_comm", "st_comm_3", "Explanations & Storytelling", "Helping ideas land clearly.", listOf("mod_comm_2"), listOf("pd_comm_5", "pd_comm_6")),
+        LearningModuleSpec("mod_comm_2", "path_comm", "st_comm_2", "Boundaries, Disagreement & Nonverbal Caveats", "Respectful firmness without pretending to read hidden thoughts.", listOf("mod_comm_1"), listOf("pd_comm_3", "pd_comm_4", "pd_comm_7")),
+        LearningModuleSpec("mod_comm_3", "path_comm", "st_comm_3", "Explanations, Storytelling & Audiences", "Helping ideas land clearly across settings.", listOf("mod_comm_2"), listOf("pd_comm_5", "pd_comm_6", "pd_comm_8")),
         // Domain D
         LearningModuleSpec("mod_habits_1", "path_habits", "st_habits_1", "Cues & Environment Design", "Make the next right step visible.", emptyList(), listOf("pd_habits_1", "pd_habits_2")),
         LearningModuleSpec("mod_habits_2", "path_habits", "st_habits_2", "Starting Small & Systems", "Action before motivation arrives.", listOf("mod_habits_1"), listOf("pd_habits_3", "pd_habits_4")),
-        LearningModuleSpec("mod_habits_3", "path_habits", "st_habits_3", "Focus & Setback Recovery", "Designing for imperfect weeks.", listOf("mod_habits_2"), listOf("pd_habits_5", "pd_habits_6")),
+        LearningModuleSpec("mod_habits_3", "path_habits", "st_habits_3", "Focus, Regulation & Maintenance", "Designing for imperfect weeks and long-term upkeep.", listOf("mod_habits_2"), listOf("pd_habits_5", "pd_habits_6", "pd_habits_7", "pd_habits_8")),
         // Domain E
-        LearningModuleSpec("mod_critical_1", "path_critical", "st_critical_1", "Claims & Fallacies", "Separate evidence from rhetoric.", emptyList(), listOf("pd_crit_1", "pd_crit_2")),
+        LearningModuleSpec("mod_critical_1", "path_critical", "st_critical_1", "Claims, Arguments & Fallacies", "Separate premises and evidence from rhetoric.", emptyList(), listOf("pd_crit_1", "pd_crit_2", "pd_crit_7")),
         LearningModuleSpec("mod_critical_2", "path_critical", "st_critical_2", "Uncertainty & Causation", "Think in likelihoods and confounders.", listOf("mod_critical_1"), listOf("pd_crit_3", "pd_crit_4")),
-        LearningModuleSpec("mod_critical_3", "path_critical", "st_critical_3", "Research Literacy & Decisions", "Structured trade-offs and updating.", listOf("mod_critical_2"), listOf("pd_crit_5", "pd_crit_6")),
+        LearningModuleSpec("mod_critical_3", "path_critical", "st_critical_3", "Research Literacy, Forecasting & Decisions", "Structured trade-offs and honest belief revision.", listOf("mod_critical_2"), listOf("pd_crit_5", "pd_crit_6", "pd_crit_8")),
         // Domain F
         LearningModuleSpec("mod_emotion_1", "path_emotion", "st_emotion_1", "Vocabulary & Stress Signals", "Name specific feelings without diagnosis.", emptyList(), listOf("pd_emo_1", "pd_emo_2")),
-        LearningModuleSpec("mod_emotion_2", "path_emotion", "st_emotion_2", "Pause & Self-Compassion", "Steady choices under discomfort.", listOf("mod_emotion_1"), listOf("pd_emo_3", "pd_emo_4")),
-        LearningModuleSpec("mod_emotion_3", "path_emotion", "st_emotion_3", "Rest & Seeking Support", "Sustainable energy and connection.", listOf("mod_emotion_2"), listOf("pd_emo_5", "pd_emo_6"))
+        LearningModuleSpec("mod_emotion_2", "path_emotion", "st_emotion_2", "Pause, Frustration & Self-Compassion", "Steady choices and clear needs under discomfort.", listOf("mod_emotion_1"), listOf("pd_emo_3", "pd_emo_4", "pd_emo_7")),
+        LearningModuleSpec("mod_emotion_3", "path_emotion", "st_emotion_3", "Rest, Routines & Seeking Support", "Sustainable energy, honest science limits, and connection.", listOf("mod_emotion_2"), listOf("pd_emo_5", "pd_emo_6", "pd_emo_8"))
     )
 
     val LESSONS: List<LearningLessonSpec> = listOf(
@@ -756,6 +814,139 @@ object PersonalDevelopmentCurriculumCatalog {
             ),
             relatedLessonIds = listOf("pd_crit_5"),
             crossDomainNote = "Connects directly to Research Literacy (Domain E)."
+        ),
+        LearningLessonSpec(
+            id = "pd_psych_7",
+            domainId = "dom_psych",
+            pathwayId = "path_psych",
+            stageId = "st_psych_2",
+            moduleId = "mod_psych_2",
+            orderIndex = 7,
+            title = "Working Memory, Encoding & Cognitive Load",
+            summary = "Why holding too many details at once stalls learning, and how chunking and retrieval strengthen recall.",
+            estimatedMinutes = 8,
+            difficultyRank = 6,
+            sourceValidationStatus = "validated_concept",
+            prerequisiteLessonIds = listOf("pd_psych_4"),
+            competencyIds = listOf("comp_psych_memory_bias"),
+            learningObjectives = listOf(
+                "Distinguish temporary working memory capacity from durable long-term encoding.",
+                "Spot avoidable cognitive load in study or work instructions."
+            ),
+            whyItMatters = "When a task feels overwhelming, it is often overloaded working memory rather than weak effort.",
+            coreExplanation = "Working memory holds only a handful of unfamiliar items while you manipulate them. Long-term memory stores connected schemas that lighten load when retrieved later. Spacing recall, chunking steps into plain sequences, and writing intermediate notes free mental workspace for actual reasoning.",
+            concreteExamples = listOf(
+                "Writing down 3 key steps before editing a complex draft instead of juggling all revisions mentally.",
+                "Testing yourself from a blank card beats re-reading the same highlighted paragraph three times."
+            ),
+            commonMisconceptions = listOf(
+                "Familiarity while re-reading is not the same as durable retrieval under real pressure.",
+                "Multitasking rarely multiplies output; rapid switching creates extra working-memory friction."
+            ),
+            researchTag = "established_finding",
+            researchNote = "General cognitive psychology principle; exact individual capacity varies by context, prior knowledge, and fatigue.",
+            appliedChallengePrompt = "Next time you feel mentally stuck on a task, externalize 3 loose details onto paper before continuing.",
+            recallQuestion = "Why does writing down intermediate steps often reduce overwhelm immediately?",
+            recallAnswer = "It offloads limited working memory so attention can focus on reasoning and one concrete step at a time.",
+            exercises = listOf(
+                LearningExerciseSpec(
+                    id = "ex_psych_7_a",
+                    kind = "choice",
+                    prompt = "Which study move usually builds stronger long-term recall than passively re-reading notes?",
+                    options = listOf(
+                        "Brief self-testing from memory, followed by checking gaps and spacing the next review.",
+                        "Highlighting entire pages in brighter colors while switching apps."
+                    ),
+                    correctOptionIndex = 0,
+                    rubricCriteria = listOf("Identifies active retrieval", "Accounts for spacing"),
+                    whyItMattersHint = "Passive recognition feels easy in the moment, which can mislead self-assessment.",
+                    alternativeReasoningHint = "Explaining an idea simply to someone else is another strong active retrieval format.",
+                    explanation = "Active retrieval strengthens the pathway back to the idea when notes are closed.",
+                    researchTag = "established_finding"
+                ),
+                LearningExerciseSpec(
+                    id = "ex_psych_7_b",
+                    kind = "multi_step",
+                    prompt = "Break down one mentally crowded task using a 3-step working-memory reset.",
+                    multiStepPrompts = listOf(
+                        "1. Name the single outcome you want.",
+                        "2. Write the 2–3 details you are juggling mentally.",
+                        "3. Pick one tiny next action under 5 minutes."
+                    ),
+                    requiredSignals = listOf("step", "next", "write", "list", "focus", "action"),
+                    rubricCriteria = listOf("Externalizes loose details", "Ends with a concrete next step"),
+                    whyItMattersHint = "Reducing hidden load lowers resistance to starting.",
+                    explanation = "Externalizing and sequencing turns mental clutter into a manageable plan.",
+                    researchTag = "practical_framework"
+                )
+            ),
+            relatedLessonIds = listOf("pd_habits_5"),
+            crossDomainNote = "Connects directly to Attention & Task Slicing (Domain D)."
+        ),
+        LearningLessonSpec(
+            id = "pd_psych_8",
+            domainId = "dom_psych",
+            pathwayId = "path_psych",
+            stageId = "st_psych_3",
+            moduleId = "mod_psych_3",
+            orderIndex = 8,
+            title = "Conditioning, Dual-Process Limits & Uncertainty",
+            summary = "Optional enrichment on reinforcement loops, why simple 'System 1 vs 2' slogans have limits, and cautious interpretation.",
+            estimatedMinutes = 9,
+            difficultyRank = 6,
+            isOptional = true,
+            sourceValidationStatus = "framework",
+            prerequisiteLessonIds = listOf("pd_psych_6"),
+            competencyIds = listOf("comp_psych_evidence_limits", "comp_psych_curiosity"),
+            learningObjectives = listOf(
+                "Explain how immediate cues and unpredictable rewards reinforce repeated checking.",
+                "Avoid overstating dual-process metaphors as two literal separate brains."
+            ),
+            whyItMatters = "Treating useful psychological models as exact mechanical blueprints can create false certainty.",
+            coreExplanation = "Conditioning and reinforcement help explain why immediate feedback or variable rewards keep attention pulling back to a cue. Meanwhile, 'fast vs slow thinking' is a helpful metaphor for automatic vs deliberate effort—not two literally separate switches inside the head. Useful models guide questions while staying open to exceptions and context.",
+            concreteExamples = listOf(
+                "Checking notifications repeatedly when updates arrive unpredictably feels pullier than checking on a fixed schedule."
+            ),
+            commonMisconceptions = listOf(
+                "Human habits are rarely explained by one universal reward rule alone; stress, values, and constraints interact.",
+                "Calling someone 'purely emotional' or 'purely rational' ignores how attention and feeling constantly inform judgment."
+            ),
+            researchTag = "ongoing_debate",
+            researchNote = "Theoretical models are actively refined; Cairn presents them as bounded thinking tools, not settled absolutes.",
+            appliedChallengePrompt = "Spot one daily checking loop and notice whether its cue or unpredictable payoff drives the pull.",
+            recallQuestion = "Why should 'fast vs slow thinking' be treated as a helpful metaphor rather than a literal brain split?",
+            recallAnswer = "Because automatic and deliberate processing interact continuously rather than acting as two isolated systems.",
+            exercises = listOf(
+                LearningExerciseSpec(
+                    id = "ex_psych_8_a",
+                    kind = "argument_evaluation",
+                    prompt = "Evaluate this reasoning about everyday checking habits.",
+                    argumentPremises = listOf(
+                        "Premise 1: Variable rewards can make checking behaviour more persistent.",
+                        "Premise 2: Therefore, every distraction is strictly caused by dopamine addiction and willpower never matters."
+                    ),
+                    options = listOf(
+                        "The premise notes a real tendency, but the conclusion overreaches into an absolute claim ignoring context and environment.",
+                        "The conclusion follows logically without exception for all people."
+                    ),
+                    correctOptionIndex = 0,
+                    rubricCriteria = listOf("Distinguishes bounded tendency from absolute claim", "Checks omitted factors"),
+                    whyItMattersHint = "Pop-science leaps often turn a real pattern into an exaggerated total explanation.",
+                    explanation = "A real reinforcement tendency does not erase environment design, goals, or deliberate adjustments.",
+                    researchTag = "ongoing_debate"
+                ),
+                LearningExerciseSpec(
+                    id = "ex_psych_8_b",
+                    kind = "open_reflection",
+                    prompt = "Which popular psychology slogan do you want to hold more lightly this week?",
+                    contextHint = "Private local reflection—never scored or uploaded.",
+                    explanation = "Holding models lightly keeps curiosity sharper than rigid labels.",
+                    researchTag = "personal_exercise",
+                    isNonGradedReflection = true
+                )
+            ),
+            relatedLessonIds = listOf("pd_crit_5"),
+            crossDomainNote = "Optional enrichment bridging into Critical Thinking (Domain E)."
         ),
 
         // ==================== DOMAIN B: SOCIAL DYNAMICS ====================
@@ -1123,6 +1314,133 @@ object PersonalDevelopmentCurriculumCatalog {
             relatedLessonIds = listOf("pd_emo_6"),
             crossDomainNote = "Connects to Seeking Support (Domain F)."
         ),
+        LearningLessonSpec(
+            id = "pd_social_7",
+            domainId = "dom_social",
+            pathwayId = "path_social",
+            stageId = "st_social_3",
+            moduleId = "mod_social_3",
+            orderIndex = 7,
+            title = "Gaslighting Patterns, Intimidation & Isolation",
+            summary = "Careful defensive definitions: recognizing repeated reality-distortion patterns without rushing to label isolated mistakes.",
+            estimatedMinutes = 8,
+            difficultyRank = 6,
+            sourceValidationStatus = "framework",
+            prerequisiteLessonIds = listOf("pd_social_6"),
+            competencyIds = listOf("comp_social_autonomy"),
+            learningObjectives = listOf(
+                "Distinguish an isolated misremembering or clumsy disagreement from a repeated gaslighting pattern.",
+                "Identify safe grounding steps when intimidation or isolation pressure appears."
+            ),
+            whyItMatters = "Using serious terms accurately protects clarity: neither dismissing persistent harm nor mislabeling ordinary errors.",
+            coreExplanation = "Gaslighting refers to a repeated pattern of denying verifiable facts, rewriting history, or undermining someone's trust in their own memory and judgment—especially when paired with intimidation, shifting blame, or pressure to pull away from outside support. An isolated forgetful remark or honest disagreement about how an event felt is NOT proof of malicious gaslighting.",
+            concreteExamples = listOf(
+                "Isolated error: 'Wait, I really thought we said Tuesday—let me check our message thread.' (Verifiable and open to correction.)",
+                "Pattern concern: Repeatedly denying written agreements, ridiculing you for double-checking, and discouraging talking with trusted friends."
+            ),
+            commonMisconceptions = listOf(
+                "One awkward conversation rarely proves deliberate manipulation—look for repeated patterns, accountability, and willingness to verify facts.",
+                "If a situation involves ongoing intimidation or safety concerns, reach out to trusted people or qualified local support services."
+            ),
+            researchTag = "practical_framework",
+            researchNote = "Strictly defensive & educational framing. Not a clinical or legal assessment; prioritize safety and external verification.",
+            appliedChallengePrompt = "When you feel repeatedly confused about an agreement, switch to calm written confirmation and check with a trusted neutral perspective.",
+            recallQuestion = "What separates an honest memory disagreement from a gaslighting pattern?",
+            recallAnswer = "Gaslighting involves a repeated pattern that undermines trust in verifiable reality and resists checking facts, whereas honest errors welcome verification.",
+            exercises = listOf(
+                LearningExerciseSpec(
+                    id = "ex_social_7_a",
+                    kind = "scenario_analysis",
+                    prompt = "A teammate says, 'I thought I sent that file yesterday,' checks their outbox, sees they didn't, and apologizes. What is the fairest read?",
+                    options = listOf(
+                        "An ordinary memory error corrected by checking facts—not evidence of a manipulative pattern.",
+                        "Conclusive proof of calculated gaslighting."
+                    ),
+                    correctOptionIndex = 0,
+                    rubricCriteria = listOf("Avoids premature malicious labeling", "Looks for openness to verifiable evidence"),
+                    whyItMattersHint = "Overusing manipulation labels hurts trust and masks genuine repeated harm.",
+                    explanation = "Willingness to verify facts and update honestly distinguishes mistakes from deceptive patterns.",
+                    researchTag = "practical_framework"
+                ),
+                LearningExerciseSpec(
+                    id = "ex_social_7_b",
+                    kind = "choice",
+                    prompt = "If someone repeatedly denies written messages and pressures you not to speak with outside friends, what protects autonomy safely?",
+                    options = listOf(
+                        "Keep calm factual records, stay connected with trusted outside perspectives, and seek support if you feel unsafe.",
+                        "Stop keeping notes and isolate yourself further to avoid disagreement."
+                    ),
+                    correctOptionIndex = 0,
+                    explanation = "Outside grounding and calm documentation protect clarity without escalating conflict.",
+                    researchTag = "practical_framework"
+                )
+            ),
+            relatedLessonIds = listOf("pd_emo_6"),
+            crossDomainNote = "Connects directly to Seeking Support (Domain F)."
+        ),
+        LearningLessonSpec(
+            id = "pd_social_8",
+            domainId = "dom_social",
+            pathwayId = "path_social",
+            stageId = "st_social_3",
+            moduleId = "mod_social_3",
+            orderIndex = 8,
+            title = "Conflicts of Interest, Authority & Framing",
+            summary = "Optional enrichment on spotting hidden incentives, unverified authority appeals, and asymmetric framing.",
+            estimatedMinutes = 8,
+            difficultyRank = 6,
+            isOptional = true,
+            sourceValidationStatus = "framework",
+            prerequisiteLessonIds = listOf("pd_social_5"),
+            competencyIds = listOf("comp_social_incentives", "comp_social_autonomy"),
+            learningObjectives = listOf(
+                "Ask what incentive a recommender faces before accepting urgent advice.",
+                "Separate genuine domain expertise from borrowed authority or loaded framing."
+            ),
+            whyItMatters = "Recognizing structural incentives helps you stay calm and independent without assuming everyone acts in bad faith.",
+            coreExplanation = "A conflict of interest simply means the person giving advice benefits differently depending on what you choose—for example, earning a commission or saving their own time. Knowing an incentive does not prove someone is lying; it simply tells you to verify the facts independently and compare neutral options before committing.",
+            concreteExamples = listOf(
+                "Asking: 'What happens if I wait 48 hours or compare one independent alternative?'"
+            ),
+            commonMisconceptions = listOf(
+                "Confidence, formal titles, or urgency cues are not substitutes for transparent evidence and aligned incentives."
+            ),
+            researchTag = "practical_framework",
+            researchNote = "Defensive decision-hygiene framing; encourages fair verification without cynicism.",
+            appliedChallengePrompt = "Before making one non-trivial commitment this week, write down one visible incentive for the proposer and one independent check.",
+            recallQuestion = "Does a conflict of interest automatically prove someone is dishonest?",
+            recallAnswer = "No—it signals a reason to verify facts independently and compare neutral alternatives, not to assume malice.",
+            exercises = listOf(
+                LearningExerciseSpec(
+                    id = "ex_social_8_a",
+                    kind = "argument_evaluation",
+                    prompt = "Evaluate this persuasion pitch.",
+                    argumentPremises = listOf(
+                        "Premise 1: A well-dressed speaker on stage recommends buying their exclusive program tonight.",
+                        "Premise 2: Therefore, the program must be objectively effective and worth signing up for immediately."
+                    ),
+                    options = listOf(
+                        "Appearance and urgency do not establish effectiveness; check independent evidence and incentives after pausing.",
+                        "Stage presence removes any need to compare alternatives."
+                    ),
+                    correctOptionIndex = 0,
+                    rubricCriteria = listOf("Spots incentive/authority gap", "Recommends independent verification"),
+                    explanation = "Ethical judgment checks outcomes and incentives separately from polish or pressure.",
+                    researchTag = "practical_framework"
+                ),
+                LearningExerciseSpec(
+                    id = "ex_social_8_b",
+                    kind = "open_reflection",
+                    prompt = "Where is one low-stakes place you can ask a polite clarifying question about trade-offs?",
+                    contextHint = "Private local reflection—never scored or uploaded.",
+                    explanation = "Curious clarifying questions protect autonomy respectfully.",
+                    researchTag = "personal_exercise",
+                    isNonGradedReflection = true
+                )
+            ),
+            relatedLessonIds = listOf("pd_crit_7"),
+            crossDomainNote = "Optional enrichment linking to Argument Structure (Domain E)."
+        ),
 
         // ==================== DOMAIN C: COMMUNICATION (cross-links Phase 4 English!) ====================
         LearningLessonSpec(
@@ -1485,6 +1803,125 @@ object PersonalDevelopmentCurriculumCatalog {
             crossDomainNote = "Practise joining discussions in Phase 4 English Studio ('Join Discussion').",
             englishStudioScenarioId = "sc_join_discussion"
         ),
+        LearningLessonSpec(
+            id = "pd_comm_7",
+            domainId = "dom_comm",
+            pathwayId = "path_comm",
+            stageId = "st_comm_2",
+            moduleId = "mod_comm_2",
+            orderIndex = 7,
+            title = "Nonverbal Cues — With Honest Caveats",
+            summary = "Use tone, pacing, and posture to communicate warmth and clarity while refusing to treat body language as mind-reading.",
+            estimatedMinutes = 7,
+            difficultyRank = 6,
+            sourceValidationStatus = "validated_concept",
+            prerequisiteLessonIds = listOf("pd_comm_4"),
+            competencyIds = listOf("comp_comm_listening"),
+            learningObjectives = listOf(
+                "Notice observable cues (pace, volume, posture) as tentative context rather than secret proof.",
+                "Ask direct respectful questions instead of claiming to decode hidden thoughts."
+            ),
+            whyItMatters = "Overconfident 'body-language reading' myths cause unnecessary misunderstandings across cultures, fatigue levels, and neurotypes.",
+            coreExplanation = "Nonverbal cues—like crossed arms, looking away, or speaking quickly—are heavily shaped by temperature, comfort, habit, culture, fatigue, and individual differences. They NEVER reliably reveal hidden lies or secret intentions on their own. Treat shifts in tone or pacing purely as gentle prompts to check in politely ('Should we pause here or clarify?'), never as a verdict.",
+            concreteExamples = listOf(
+                "Instead of 'You looked away, so you must be lying,' try: 'I want to be sure we're aligned—what feels most uncertain about this plan?'"
+            ),
+            commonMisconceptions = listOf(
+                "There is no universal single gesture (like fidgeting or avoiding eye contact) that reliably proves deception."
+            ),
+            researchTag = "established_finding",
+            researchNote = "Honest caveat: isolated nonverbal cues have low reliability for detecting hidden intent or deception; context and verbal verification matter far more.",
+            appliedChallengePrompt = "Next time someone's expression seems hard to read, ask one open clarifying question instead of guessing.",
+            recallQuestion = "Why shouldn't you treat crossed arms or avoiding eye contact as proof of hidden thoughts or dishonesty?",
+            recallAnswer = "Because nonverbal habits vary widely by comfort, culture, fatigue, and individual style—they are ambiguous cues, not mind-reading tools.",
+            exercises = listOf(
+                LearningExerciseSpec(
+                    id = "ex_comm_7_a",
+                    kind = "evidence_check",
+                    prompt = "During a meeting, a colleague sits with crossed arms and rarely looks directly at the screen. Which response is most accurate and respectful?",
+                    options = listOf(
+                        "Avoid guessing their inner motive; check verbally later whether they have questions or constraints.",
+                        "Conclude privately that they are definitely hiding opposition or being deceptive."
+                    ),
+                    correctOptionIndex = 0,
+                    rubricCriteria = listOf("Rejects mind-reading certainty", "Uses polite verbal check-in"),
+                    whyItMattersHint = "Cold rooms, fatigue, or focused listening often look identical to defensiveness.",
+                    explanation = "Verbal verification respects individual differences and avoids false accusations.",
+                    researchTag = "established_finding"
+                ),
+                LearningExerciseSpec(
+                    id = "ex_comm_7_b",
+                    kind = "rewrite_prompt",
+                    prompt = "Rewrite this guess as a polite clarifying question: 'You sighed, so you hate my idea.'",
+                    requiredSignals = listOf("?", "how", "thoughts", "check", "sense", "okay", "feel", "pause"),
+                    rubricCriteria = listOf("Drops mind-reading accusation", "Asks an open verifying question"),
+                    explanation = "Checking openly invites real feedback without putting the other person on trial.",
+                    researchTag = "practical_framework"
+                )
+            ),
+            relatedLessonIds = listOf("pd_psych_1"),
+            crossDomainNote = "Connects to Observation vs Interpretation (Domain A).",
+            englishStudioScenarioId = "sc_handle_misunderstanding"
+        ),
+        LearningLessonSpec(
+            id = "pd_comm_8",
+            domainId = "dom_comm",
+            pathwayId = "path_comm",
+            stageId = "st_comm_3",
+            moduleId = "mod_comm_3",
+            orderIndex = 8,
+            title = "Adapting to Audiences & Public Speaking",
+            summary = "Optional enrichment on tailoring depth, pacing, and examples for busy, skeptical, or beginner listeners.",
+            estimatedMinutes = 8,
+            difficultyRank = 6,
+            isOptional = true,
+            sourceValidationStatus = "framework",
+            prerequisiteLessonIds = listOf("pd_comm_6"),
+            competencyIds = listOf("comp_comm_clarity"),
+            learningObjectives = listOf(
+                "Identify what the audience cares about and already knows before structuring a short talk.",
+                "Use one concrete example and a crisp closing takeaway."
+            ),
+            whyItMatters = "Clear speaking is rarely about fancy vocabulary; it is about matching structure to the listener's attention.",
+            coreExplanation = "Before presenting an idea, answer three brief questions: Who is listening? What problem do they care about? What single takeaway matters most after we finish? Lead with the core point, trim jargon, anchor with one realistic example, and invite a specific question.",
+            concreteExamples = listOf(
+                "Leading a 2-minute update with 'The headline is X; here is the 1 trade-off to decide today.'"
+            ),
+            commonMisconceptions = listOf(
+                "Sharing every background detail rarely builds credibility—it often hides the main decision."
+            ),
+            researchTag = "practical_framework",
+            researchNote = "Applies in any language; pair with Phase 4 English Studio only when you specifically want spoken English reps.",
+            appliedChallengePrompt = "Rewrite one short message for a busy reader by putting the main takeaway in sentence 1.",
+            recallQuestion = "What three questions should you ask before adapting an explanation to a new audience?",
+            recallAnswer = "Who is listening, what do they care about / already know, and what single takeaway matters most?",
+            exercises = listOf(
+                LearningExerciseSpec(
+                    id = "ex_comm_8_a",
+                    kind = "choice",
+                    prompt = "When presenting a technical idea to a non-specialist audience, what usually helps it land first?",
+                    options = listOf(
+                        "Open with the plain-language purpose and one familiar example before adding extra detail.",
+                        "Read out every internal term first so nobody can question rigor."
+                    ),
+                    correctOptionIndex = 0,
+                    explanation = "Shared context makes later precision easier to follow and remember.",
+                    researchTag = "practical_framework"
+                ),
+                LearningExerciseSpec(
+                    id = "ex_comm_8_b",
+                    kind = "open_reflection",
+                    prompt = "Which everyday audience (peer, family, leader, beginner) feels trickiest to adapt for?",
+                    contextHint = "Private local reflection—never scored or uploaded.",
+                    explanation = "Noticing the audience clarifies what to simplify and what to keep.",
+                    researchTag = "personal_exercise",
+                    isNonGradedReflection = true
+                )
+            ),
+            relatedLessonIds = listOf("pd_comm_5"),
+            crossDomainNote = "Optional speaking practice available in Phase 4 English Studio ('Presentation Q&A').",
+            englishStudioScenarioId = "sc_presentation_qa"
+        ),
 
         // ==================== DOMAIN D: HABITS & SELF-MANAGEMENT ====================
         LearningLessonSpec(
@@ -1840,6 +2277,126 @@ object PersonalDevelopmentCurriculumCatalog {
             ),
             relatedLessonIds = listOf("pd_emo_4"),
             crossDomainNote = "Connects directly to Self-Compassion Over Rumination (Domain F)."
+        ),
+        LearningLessonSpec(
+            id = "pd_habits_7",
+            domainId = "dom_habits",
+            pathwayId = "path_habits",
+            stageId = "st_habits_3",
+            moduleId = "mod_habits_3",
+            orderIndex = 7,
+            title = "Self-Regulation & Long-Term Maintenance",
+            summary = "Keep helpful routines steady across changing schedules using planned checkpoints, friction audits, and flexible minimums.",
+            estimatedMinutes = 8,
+            difficultyRank = 6,
+            sourceValidationStatus = "framework",
+            prerequisiteLessonIds = listOf("pd_habits_6"),
+            competencyIds = listOf("comp_habits_recovery", "comp_habits_focus"),
+            learningObjectives = listOf(
+                "Design a lightweight maintenance version for travel, deadlines, or low-energy seasons.",
+                "Separate healthy self-regulation from harsh all-or-nothing perfectionism."
+            ),
+            whyItMatters = "Starting a routine for one energized week is common; adapting it calmly across messy months is the real skill.",
+            coreExplanation = "Long-term maintenance rarely relies on holding the exact same daily intensity forever. Instead, define a full version, a steady normal version, and a minimum maintenance version for busy seasons. Review monthly: what cue broke, what got easier, and what should shrink so the system stays honest?",
+            concreteExamples = listOf(
+                "Full session: 25 minutes. Busy week: 10 minutes. Hard day: 2 minutes of review without guilt."
+            ),
+            commonMisconceptions = listOf(
+                "Scaling down temporarily is smart maintenance—not 'falling off the wagon.'"
+            ),
+            researchTag = "practical_framework",
+            researchNote = "Practical self-management framework; individual schedules and responsibilities differ widely.",
+            appliedChallengePrompt = "Write down your full, steady, and 2-minute maintenance version for one habit you care about.",
+            recallQuestion = "Why does defining a maintenance minimum help habits survive busy seasons?",
+            recallAnswer = "It prevents all-or-nothing quitting by keeping a realistic version alive until normal capacity returns.",
+            exercises = listOf(
+                LearningExerciseSpec(
+                    id = "ex_habits_7_a",
+                    kind = "multi_step",
+                    prompt = "Draft a 3-tier maintenance plan for one real routine.",
+                    multiStepPrompts = listOf(
+                        "1. Full version on a calm day",
+                        "2. Normal steady version",
+                        "3. 2-minute minimum for messy days"
+                    ),
+                    requiredSignals = listOf("min", "2", "day", "week", "normal", "full", "busy"),
+                    rubricCriteria = listOf("Includes realistic scaled floor", "Avoids all-or-nothing standard"),
+                    explanation = "Graduated versions protect continuity across shifting energy and commitments.",
+                    researchTag = "practical_framework"
+                ),
+                LearningExerciseSpec(
+                    id = "ex_habits_7_b",
+                    kind = "choice",
+                    prompt = "When a routine stops fitting after a schedule change, what is the strongest adjustment?",
+                    options = listOf(
+                        "Re-anchor the cue and scope to the new schedule instead of blaming willpower.",
+                        "Keep the broken timing and promise to try twice as hard."
+                    ),
+                    correctOptionIndex = 0,
+                    explanation = "Systems stay sustainable when updated as life constraints evolve.",
+                    researchTag = "practical_framework"
+                )
+            ),
+            relatedLessonIds = listOf("pd_emo_5"),
+            crossDomainNote = "Connects to Rest & Recovery Cycles (Domain F)."
+        ),
+        LearningLessonSpec(
+            id = "pd_habits_8",
+            domainId = "dom_habits",
+            pathwayId = "path_habits",
+            stageId = "st_habits_3",
+            moduleId = "mod_habits_3",
+            orderIndex = 8,
+            title = "Reflective Practice & Limits of Habit Formulas",
+            summary = "Optional enrichment on why no single '21-day rule' fits everyone and how weekly reflection beats rigid scripts.",
+            estimatedMinutes = 7,
+            difficultyRank = 6,
+            isOptional = true,
+            sourceValidationStatus = "validated_concept",
+            prerequisiteLessonIds = listOf("pd_habits_6"),
+            competencyIds = listOf("comp_habits_recovery"),
+            learningObjectives = listOf(
+                "Explain why universal habit timelines (like '21 days guaranteed') mislead learners.",
+                "Use a 3-question weekly review to adjust based on actual observations."
+            ),
+            whyItMatters = "Rigid formulas make people quit when real progress takes longer or follows a different rhythm.",
+            coreExplanation = "No single day-count guarantees every behaviour becomes effortless. Complex, high-friction routines take far longer and depend heavily on context, sleep, stress, and genuine meaning than simple cues like drinking water. A short weekly reflection—What worked? What added friction? What tiny experiment next week?—beats chasing one universal formula.",
+            concreteExamples = listOf(
+                "Comparing 'worked on 4/7 mornings when shoes were ready' vs judging yourself against an arbitrary streak number."
+            ),
+            commonMisconceptions = listOf(
+                "Missing a single day does not erase prior practice; learning comes from noticing what disrupted the cue."
+            ),
+            researchTag = "established_finding",
+            researchNote = "Cairn avoids citing fixed universal day-counts; habit formation time varies substantially across people and behaviours.",
+            appliedChallengePrompt = "Run a 2-minute reflection at the end of the week: 1 win, 1 friction point, 1 tiny tweak.",
+            recallQuestion = "Why is there no single universal day-count that makes every habit automatic?",
+            recallAnswer = "Because formation depends heavily on behaviour complexity, context stability, energy, and environment.",
+            exercises = listOf(
+                LearningExerciseSpec(
+                    id = "ex_habits_8_a",
+                    kind = "evidence_check",
+                    prompt = "A post claims: 'Every single habit becomes effortless in exactly 21 days—if not, you lack discipline.' What's the clearest critique?",
+                    options = listOf(
+                        "Habit automaticity varies widely by task complexity and context; a fixed universal number misleads and blames the person.",
+                        "It is universally exact for every complex life skill."
+                    ),
+                    correctOptionIndex = 0,
+                    explanation = "Honest expectations prevent discouragement when real change takes steady iteration.",
+                    researchTag = "established_finding"
+                ),
+                LearningExerciseSpec(
+                    id = "ex_habits_8_b",
+                    kind = "open_reflection",
+                    prompt = "What single friction point showed up most often this past week?",
+                    contextHint = "Private local reflection—never scored or uploaded.",
+                    explanation = "Noticing friction calmly turns guesswork into a small testable tweak.",
+                    researchTag = "personal_exercise",
+                    isNonGradedReflection = true
+                )
+            ),
+            relatedLessonIds = listOf("pd_psych_6"),
+            crossDomainNote = "Optional enrichment linking back to Popular Claim Limits (Domain A)."
         ),
 
         // ==================== DOMAIN E: CRITICAL THINKING ====================
@@ -2201,6 +2758,129 @@ object PersonalDevelopmentCurriculumCatalog {
             relatedLessonIds = listOf("pd_habits_6"),
             crossDomainNote = "Connects to Setback Recovery & Iteration (Domain D)."
         ),
+        LearningLessonSpec(
+            id = "pd_crit_7",
+            domainId = "dom_critical",
+            pathwayId = "path_critical",
+            stageId = "st_critical_1",
+            moduleId = "mod_critical_1",
+            orderIndex = 7,
+            title = "Argument Structure, Premises & Source Verification",
+            summary = "Break claims into premises and conclusions, test the weakest link, and verify primary sources rather than memorizing fallacy labels.",
+            estimatedMinutes = 9,
+            difficultyRank = 6,
+            sourceValidationStatus = "framework",
+            prerequisiteLessonIds = listOf("pd_crit_2"),
+            competencyIds = listOf("comp_crit_evidence", "comp_crit_fallacies"),
+            learningObjectives = listOf(
+                "Separate stated premises, hidden assumptions, and the conclusion in everyday claims.",
+                "Trace a dramatic quote or statistic back to its original source context before sharing."
+            ),
+            whyItMatters = "Naming a fallacy label proves very little; explaining exactly which premise fails to support the conclusion is real reasoning.",
+            coreExplanation = "Every persuasive claim is built from premises (reasons offered), unstated assumptions (bridges taken for granted), and a conclusion. Check two things: (1) Are the premises actually true and backed by a traceable primary source? (2) Even if true, do they genuinely justify the conclusion? Look for who benefits, what was omitted, and whether the original source says the same thing as the headline.",
+            concreteExamples = listOf(
+                "Headline claims a sweeping outcome; clicking the primary summary reveals a tiny pilot sample or completely different population."
+            ),
+            commonMisconceptions = listOf(
+                "Memorizing Latin fallacy names does not substitute for explaining the concrete gap in reasoning.",
+                "Multiple viral posts repeating the same claim still count as one source if they all copy the same origin."
+            ),
+            researchTag = "practical_framework",
+            researchNote = "Practical critical-reasoning and source-verification method.",
+            appliedChallengePrompt = "Pick one strong claim in your feed this week and trace it one step closer to its original source.",
+            recallQuestion = "What are the two core checks when evaluating any argument beyond naming fallacy labels?",
+            recallAnswer = "Check whether the premises are actually reliable/traceable, and whether they truly justify the conclusion without hidden leaps.",
+            exercises = listOf(
+                LearningExerciseSpec(
+                    id = "ex_crit_7_a",
+                    kind = "argument_evaluation",
+                    prompt = "Evaluate this everyday argument based on its reasoning gap (not just a label).",
+                    argumentPremises = listOf(
+                        "Premise 1: Five popular blogs repeated the same productivity percentage this week.",
+                        "Premise 2: All five cite each other or the same unsourced marketing post.",
+                        "Conclusion: The percentage must be independently verified scientific truth."
+                    ),
+                    options = listOf(
+                        "Repeated echoes from one origin do not equal independent verification; trace the primary source before trusting the claim.",
+                        "Five repetitions automatically multiply independent scientific proof by five."
+                    ),
+                    correctOptionIndex = 0,
+                    rubricCriteria = listOf("Spots circular / single-origin sourcing", "Requests primary source check"),
+                    whyItMattersHint = "Circular citation is a common reason weak numbers look widely confirmed online.",
+                    explanation = "Source independence matters far more than raw repetition count.",
+                    researchTag = "practical_framework"
+                ),
+                LearningExerciseSpec(
+                    id = "ex_crit_7_b",
+                    kind = "rewrite_prompt",
+                    prompt = "Write one neutral verification question to check a surprising headline before sharing it.",
+                    requiredSignals = listOf("source", "original", "who", "sample", "evidence", "study", "data", "measured", "?"),
+                    rubricCriteria = listOf("Targets provenance or evidence scope", "Maintains neutral tone"),
+                    explanation = "Specific provenance questions expose missing context faster than debating slogans.",
+                    researchTag = "practical_framework"
+                )
+            ),
+            relatedLessonIds = listOf("pd_psych_6", "pd_social_8"),
+            crossDomainNote = "Connects directly to Popular Claim Limits (Domain A) and Conflicts of Interest (Domain B)."
+        ),
+        LearningLessonSpec(
+            id = "pd_crit_8",
+            domainId = "dom_critical",
+            pathwayId = "path_critical",
+            stageId = "st_critical_3",
+            moduleId = "mod_critical_3",
+            orderIndex = 8,
+            title = "Forecasting, Risk & Honest Belief Revision",
+            summary = "Optional enrichment on expressing uncertainty as ranges, spotting irreversible risks, and pre-committing to update triggers.",
+            estimatedMinutes = 8,
+            difficultyRank = 6,
+            isOptional = true,
+            sourceValidationStatus = "framework",
+            prerequisiteLessonIds = listOf("pd_crit_6"),
+            competencyIds = listOf("comp_crit_decisions"),
+            learningObjectives = listOf(
+                "Replace vague 'definitely / never' predictions with honest confidence levels and failure checks.",
+                "Name one observable condition that would revise your plan before getting emotionally invested."
+            ),
+            whyItMatters = "Intellectual humility is practical: updating early limits sunk costs and improves future judgment.",
+            coreExplanation = "Strong thinkers track predictions gently instead of relying on hindsight. Write down: what you expect, how confident you feel (e.g., rough low/medium/high), the biggest risk if wrong, and what observable evidence would make you adjust course. Reviewing old estimates calmly reveals where overconfidence sneaks in.",
+            concreteExamples = listOf(
+                "'Medium confidence this schedule works; if we slip twice in two weeks, we'll shrink scope instead of skipping recovery.'"
+            ),
+            commonMisconceptions = listOf(
+                "Changing your mind when clear new evidence arrives is improved calibration—not weakness."
+            ),
+            researchTag = "practical_framework",
+            researchNote = "Practical decision-calibration method; avoids claiming exact numerical probabilities without real base-rate data.",
+            appliedChallengePrompt = "Before one decision this week, state your confidence level and one condition that would change your mind.",
+            recallQuestion = "Why is writing down an update trigger before starting a plan so useful?",
+            recallAnswer = "It reduces hindsight rationalization and makes calm revision easier when reality sends unexpected feedback.",
+            exercises = listOf(
+                LearningExerciseSpec(
+                    id = "ex_crit_8_a",
+                    kind = "choice",
+                    prompt = "What best signals intellectual humility when new reliable evidence contradicts your earlier plan?",
+                    options = listOf(
+                        "Acknowledge the new evidence clearly and revise your view or plan proportionally.",
+                        "Defend the original guess solely to appear consistent."
+                    ),
+                    correctOptionIndex = 0,
+                    explanation = "Updating to match stronger evidence keeps long-term judgment trustworthy.",
+                    researchTag = "practical_framework"
+                ),
+                LearningExerciseSpec(
+                    id = "ex_crit_8_b",
+                    kind = "open_reflection",
+                    prompt = "What is one current assumption where naming an update trigger would reduce stress?",
+                    contextHint = "Private local reflection—never scored or uploaded.",
+                    explanation = "Pre-planned flexibility protects both accuracy and calm.",
+                    researchTag = "personal_exercise",
+                    isNonGradedReflection = true
+                )
+            ),
+            relatedLessonIds = listOf("pd_habits_7"),
+            crossDomainNote = "Optional enrichment pairing with Long-Term Maintenance (Domain D)."
+        ),
 
         // ==================== DOMAIN F: EMOTIONAL SKILLS (NON-CLINICAL!) ====================
         LearningLessonSpec(
@@ -2547,6 +3227,121 @@ object PersonalDevelopmentCurriculumCatalog {
             ),
             relatedLessonIds = listOf("pd_social_6"),
             crossDomainNote = "Pairs with Support Lines & Grounding (Domain B)."
+        ),
+        LearningLessonSpec(
+            id = "pd_emo_7",
+            domainId = "dom_emotion",
+            pathwayId = "path_emotion",
+            stageId = "st_emotion_2",
+            moduleId = "mod_emotion_2",
+            orderIndex = 7,
+            title = "Everyday Frustration & Communicating Emotional Needs",
+            summary = "Translate everyday irritation or tension into clear, non-blaming requests without suppressing feelings or exploding.",
+            estimatedMinutes = 7,
+            difficultyRank = 6,
+            sourceValidationStatus = "framework",
+            prerequisiteLessonIds = listOf("pd_emo_3"),
+            competencyIds = listOf("comp_emo_labeling", "comp_emo_pause"),
+            learningObjectives = listOf(
+                "Separate an emotional signal from a blaming accusation.",
+                "Formulate one simple request expressing what would genuinely help."
+            ),
+            whyItMatters = "Unspoken frustration quietly builds friction, while blunt venting often puts the other person on defense.",
+            coreExplanation = "Everyday emotional clarity uses a grounded three-part check: (1) observable situation, (2) specific feeling or strain, (3) one doable request. Saying 'When plans shift late, I feel stretched—could we confirm changes by 4pm when possible?' gives others actionable clarity instead of a vague criticism. Strictly an everyday communication & wellbeing skill—not clinical counseling.",
+            concreteExamples = listOf(
+                "Blame: 'You never respect my evenings.' Clear need: 'I'm pretty drained after 7pm—could we move this check-in to tomorrow morning?'"
+            ),
+            commonMisconceptions = listOf(
+                "Communicating a need does not guarantee the other person says yes; it simply starts an honest conversation."
+            ),
+            researchTag = "practical_framework",
+            researchNote = "Non-clinical everyday communication & emotional-skill guidance only; never a substitute for professional mental health care.",
+            appliedChallengePrompt = "Next time mild frustration pops up, draft one calm sentence naming situation + feeling + request.",
+            recallQuestion = "What three parts help communicate an everyday emotional need without blaming?",
+            recallAnswer = "The observable situation, the specific feeling or strain, and one concrete doable request.",
+            exercises = listOf(
+                LearningExerciseSpec(
+                    id = "ex_emo_7_a",
+                    kind = "rewrite_prompt",
+                    prompt = "Rewrite this complaint as a calm situation + feeling + request: 'You always drop urgent tasks on me at the last minute!'",
+                    requiredSignals = listOf("feel", "stretched", "overwhelmed", "could", "would", "can we", "headsup", "heads up", "earlier", "notice"),
+                    rubricCriteria = listOf("Replaces global accusation with specific context", "Includes a doable request"),
+                    explanation = "Specific requests lower defensiveness and make cooperation realistic.",
+                    researchTag = "practical_framework"
+                ),
+                LearningExerciseSpec(
+                    id = "ex_emo_7_b",
+                    kind = "choice",
+                    prompt = "If someone still cannot meet your request after you ask clearly, what is a grounded next move?",
+                    options = listOf(
+                        "Explore a realistic compromise or boundary while respecting both sides' constraints.",
+                        "Conclude you should never express needs again."
+                    ),
+                    correctOptionIndex = 0,
+                    explanation = "Healthy communication pairs honest expression with collaborative problem-solving.",
+                    researchTag = "practical_framework"
+                )
+            ),
+            relatedLessonIds = listOf("pd_comm_3"),
+            crossDomainNote = "Connects directly to Calm Boundaries (Domain C)."
+        ),
+        LearningLessonSpec(
+            id = "pd_emo_8",
+            domainId = "dom_emotion",
+            pathwayId = "path_emotion",
+            stageId = "st_emotion_3",
+            moduleId = "mod_emotion_3",
+            orderIndex = 8,
+            title = "Healthy Routines & Limits of Brain Shortcuts",
+            summary = "Optional non-clinical enrichment on separating realistic everyday recovery habits from hyped neuroscience claims.",
+            estimatedMinutes = 7,
+            difficultyRank = 6,
+            isOptional = true,
+            sourceValidationStatus = "framework",
+            prerequisiteLessonIds = listOf("pd_emo_5"),
+            competencyIds = listOf("comp_emo_recovery"),
+            learningObjectives = listOf(
+                "Favor steady basics (rest, movement, connection, reflection) over miracle neuro-hack claims.",
+                "Recognize when wellness marketing overstates medical or brain-science evidence."
+            ),
+            whyItMatters = "Calm skepticism protects you from guilt and spending energy on exaggerated quick-fix promises.",
+            coreExplanation = "Everyday wellbeing tends to be supported by unglamorous fundamentals: enough sleep, regular breaks, gentle physical movement, realistic workloads, and supportive human contact. Be cautious with bold claims promising a 30-second 'dopamine reset' or permanent emotional rewiring—simple educational routines help everyday regulation, never cure medical conditions.",
+            concreteExamples = listOf(
+                "Swapping a late-night 'productivity brain hack' reel for an actual 20-minute earlier wind-down."
+            ),
+            commonMisconceptions = listOf(
+                "No short breathing tip or app exercise treats clinical conditions—seek qualified healthcare professionals for persistent symptoms."
+            ),
+            researchTag = "practical_framework",
+            researchNote = "Strictly educational and non-clinical. Zero medical claims, diagnosis, or treatment advice.",
+            appliedChallengePrompt = "Choose one simple restorative basic (sleep, short walk, screen break, or friend check-in) over a flashy hack this week.",
+            recallQuestion = "What is a healthy skepticism check for bold online 'brain hack' wellness promises?",
+            recallAnswer = "Check whether it promises instant universal cures without evidence, and compare it against steady non-clinical basics and qualified care.",
+            exercises = listOf(
+                LearningExerciseSpec(
+                    id = "ex_emo_8_a",
+                    kind = "evidence_check",
+                    prompt = "An online ad promises a 60-second trick that 'permanently rewires your brain and eliminates all stress forever.' How should you treat it?",
+                    options = listOf(
+                        "With healthy skepticism—everyday stress regulation relies on steady routines and real support, not instant permanent cures.",
+                        "Treat it as verified medical treatment replacing professional care."
+                    ),
+                    correctOptionIndex = 0,
+                    explanation = "Honest expectations keep wellbeing tools grounded, practical, and safe.",
+                    researchTag = "practical_framework"
+                ),
+                LearningExerciseSpec(
+                    id = "ex_emo_8_b",
+                    kind = "open_reflection",
+                    prompt = "Which simple everyday recovery basic tends to help you most on a busy week?",
+                    contextHint = "Private local reflection—never scored or uploaded.",
+                    explanation = "Noticing what actually helps beats chasing trendy hacks.",
+                    researchTag = "personal_exercise",
+                    isNonGradedReflection = true
+                )
+            ),
+            relatedLessonIds = listOf("pd_psych_6", "pd_emo_6"),
+            crossDomainNote = "Optional non-clinical enrichment connecting back to Popular Claims (Domain A)."
         )
     )
 
@@ -2558,6 +3353,9 @@ object PersonalDevelopmentCurriculumCatalog {
     private val pathwaysByIdCache: Map<String, LearningPathwaySpec> by lazy {
         PATHWAYS.associateBy { it.id }
     }
+    private val pathwaysByDomainCache: Map<String, LearningPathwaySpec> by lazy {
+        PATHWAYS.associateBy { it.domainId }
+    }
     private val stagesByIdCache: Map<String, LearningStageSpec> by lazy {
         PATHWAYS.flatMap { it.stages }.associateBy { it.id }
     }
@@ -2567,11 +3365,41 @@ object PersonalDevelopmentCurriculumCatalog {
     private val lessonsByIdCache: Map<String, LearningLessonSpec> by lazy {
         LESSONS.associateBy { it.id }
     }
+    private val lessonsByDomainCache: Map<String, List<LearningLessonSpec>> by lazy {
+        LESSONS.groupBy { it.domainId }.mapValues { (_, list) -> list.sortedBy { it.orderIndex } }
+    }
+    private val lessonsByModuleCache: Map<String, List<LearningLessonSpec>> by lazy {
+        LESSONS.groupBy { it.moduleId }.mapValues { (_, list) -> list.sortedBy { it.orderIndex } }
+    }
+    private val lessonsByCompetencyCache: Map<String, List<LearningLessonSpec>> by lazy {
+        val map = mutableMapOf<String, MutableList<LearningLessonSpec>>()
+        LESSONS.forEach { lesson ->
+            lesson.competencyIds.forEach { compId ->
+                map.getOrPut(compId) { mutableListOf() }.add(lesson)
+            }
+        }
+        map.mapValues { (_, list) -> list.sortedBy { it.orderIndex } }
+    }
     private val competenciesByIdCache: Map<String, LearningCompetencySpec> by lazy {
         DOMAINS.flatMap { it.competencies }.associateBy { it.id }
     }
     private val scenariosByIdCache: Map<String, LearningScenarioSpec> by lazy {
         SCENARIOS.associateBy { it.id }
+    }
+    private val scenariosByDomainCache: Map<String, List<LearningScenarioSpec>> by lazy {
+        SCENARIOS.groupBy { it.domainId }.mapValues { (_, list) -> list.sortedBy { it.difficultyRank } }
+    }
+    private val scenariosByCompetencyCache: Map<String, List<LearningScenarioSpec>> by lazy {
+        val map = mutableMapOf<String, MutableList<LearningScenarioSpec>>()
+        SCENARIOS.forEach { sc ->
+            sc.competencyIds.forEach { compId ->
+                map.getOrPut(compId) { mutableListOf() }.add(sc)
+            }
+        }
+        map.mapValues { (_, list) -> list.sortedBy { it.difficultyRank } }
+    }
+    private val crossLinksByDomainCache: Map<String, List<LearningCrossDomainLink>> by lazy {
+        DOMAINS.associate { it.id to it.crossDomainLinks }
     }
 
     fun domainById(id: String?): LearningDomainSpec? = id?.let { domainsByIdCache[it] }
@@ -2582,19 +3410,40 @@ object PersonalDevelopmentCurriculumCatalog {
     fun competencyById(id: String?): LearningCompetencySpec? = id?.let { competenciesByIdCache[it] }
     fun scenarioById(id: String?): LearningScenarioSpec? = id?.let { scenariosByIdCache[it] }
 
-    fun pathwayForDomain(domainId: String): LearningPathwaySpec? =
-        PATHWAYS.firstOrNull { it.domainId == domainId }
+    fun pathwayForDomain(domainId: String): LearningPathwaySpec? = pathwaysByDomainCache[domainId]
 
     fun lessonsForDomain(domainId: String): List<LearningLessonSpec> =
-        LESSONS.filter { it.domainId == domainId }.sortedBy { it.orderIndex }
+        lessonsByDomainCache[domainId].orEmpty()
 
     fun lessonsForModule(moduleId: String): List<LearningLessonSpec> =
-        LESSONS.filter { it.moduleId == moduleId }.sortedBy { it.orderIndex }
+        lessonsByModuleCache[moduleId].orEmpty()
+
+    fun lessonsForCompetency(competencyId: String): List<LearningLessonSpec> =
+        lessonsByCompetencyCache[competencyId].orEmpty()
 
     fun scenariosForDomain(domainId: String): List<LearningScenarioSpec> =
-        SCENARIOS.filter { it.domainId == domainId }.sortedBy { it.difficultyRank }
+        scenariosByDomainCache[domainId].orEmpty()
+
+    fun scenariosForCompetency(competencyId: String): List<LearningScenarioSpec> =
+        scenariosByCompetencyCache[competencyId].orEmpty()
+
+    fun crossLinksForDomain(domainId: String): List<LearningCrossDomainLink> =
+        crossLinksByDomainCache[domainId].orEmpty()
 
     fun orderedLessons(): List<LearningLessonSpec> = LESSONS
+
+    private val VALID_SOURCE_STATUSES: Set<String> = setOf(
+        "validated_concept",
+        "framework",
+        "needs_research_validation"
+    )
+    private val CHOICE_EXERCISE_KINDS: Set<String> = setOf(
+        "choice",
+        "scenario_analysis",
+        "evidence_check",
+        "fallacy_spot",
+        "argument_evaluation"
+    )
 
     fun validateCurriculumIntegrity(): List<String> {
         val errors = mutableListOf<String>()
@@ -2622,16 +3471,30 @@ object PersonalDevelopmentCurriculumCatalog {
             errors += "Domain F (dom_emotion) must carry an explicit nonClinicalDisclaimer"
         }
 
-        // Cross-domain link validity + 3-color DFS cycle detection
+        // Cross-domain link validity + educational reasons + 3-color DFS cycle detection
         val domainIds = domainsByIdCache.keys
         DOMAINS.forEach { d ->
             d.relatedDomainIds.forEach { target ->
                 if (target !in domainIds) errors += "Domain ${d.id} links to unknown relatedDomainId $target"
             }
+            d.crossDomainLinks.forEach { link ->
+                if (link.targetDomainId !in domainIds) {
+                    errors += "Domain ${d.id} crossDomainLink references unknown targetDomainId ${link.targetDomainId}"
+                }
+                if (link.targetLessonId != null && link.targetLessonId !in lessonsByIdCache) {
+                    errors += "Domain ${d.id} crossDomainLink references unknown targetLessonId ${link.targetLessonId}"
+                }
+                if (link.educationalReason.isBlank()) {
+                    errors += "Domain ${d.id} crossDomainLink to ${link.targetDomainId} missing educationalReason"
+                }
+            }
         }
         detectGraphCycles(
             nodes = DOMAINS.map { it.id },
-            neighbors = { id -> domainById(id)?.relatedDomainIds.orEmpty() }
+            neighbors = { id ->
+                val dom = domainById(id)
+                (dom?.relatedDomainIds.orEmpty() + dom?.crossDomainLinks.orEmpty().map { it.targetDomainId }).distinct()
+            }
         ).forEach { cycleNode -> errors += "Cycle detected in cross-domain links involving $cycleNode" }
 
         // Pathways & modules reference integrity
@@ -2665,6 +3528,9 @@ object PersonalDevelopmentCurriculumCatalog {
             if (l.coreExplanation.isBlank()) errors += "Lesson ${l.id} missing coreExplanation"
             if (l.whyItMatters.isBlank()) errors += "Lesson ${l.id} missing whyItMatters"
             if (l.researchTag !in RESEARCH_TAGS) errors += "Lesson ${l.id} invalid researchTag ${l.researchTag}"
+            if (l.sourceValidationStatus !in VALID_SOURCE_STATUSES) {
+                errors += "Lesson ${l.id} invalid sourceValidationStatus ${l.sourceValidationStatus}"
+            }
             if (l.researchNote.isBlank()) errors += "Lesson ${l.id} missing researchNote"
             if (l.exercises.isEmpty()) errors += "Lesson ${l.id} missing exercises"
             l.competencyIds.forEach { cid ->
@@ -2682,20 +3548,25 @@ object PersonalDevelopmentCurriculumCatalog {
             l.exercises.forEach { ex ->
                 if (ex.prompt.isBlank()) errors += "Exercise ${ex.id} missing prompt"
                 if (ex.researchTag !in RESEARCH_TAGS) errors += "Exercise ${ex.id} invalid researchTag ${ex.researchTag}"
-                if (ex.kind in setOf("choice", "scenario_analysis", "evidence_check", "fallacy_spot") && ex.options.size < 2) {
+                if (ex.explanation.isBlank()) errors += "Exercise ${ex.id} missing explanation"
+                if (ex.kind in CHOICE_EXERCISE_KINDS && ex.options.size < 2) {
                     errors += "Exercise ${ex.id} requires at least 2 options"
                 }
-                if (ex.kind in setOf("choice", "scenario_analysis", "evidence_check", "fallacy_spot") &&
-                    ex.correctOptionIndex !in ex.options.indices
-                ) {
+                if (ex.kind in CHOICE_EXERCISE_KINDS && ex.correctOptionIndex !in ex.options.indices) {
                     errors += "Exercise ${ex.id} has out-of-range correctOptionIndex ${ex.correctOptionIndex}"
+                }
+                if (ex.kind == "argument_evaluation" && ex.argumentPremises.isEmpty()) {
+                    errors += "Exercise ${ex.id} (argument_evaluation) missing argumentPremises"
+                }
+                if (ex.kind == "multi_step" && ex.multiStepPrompts.size < 2) {
+                    errors += "Exercise ${ex.id} (multi_step) requires at least 2 multiStepPrompts"
                 }
             }
         }
 
         // Difficulty ordering strictly non-decreasing within each pathway
         PATHWAYS.forEach { p ->
-            val pLessons = LESSONS.filter { it.pathwayId == p.id }.sortedBy { it.orderIndex }
+            val pLessons = lessonsForDomain(p.domainId)
             for (i in 1 until pLessons.size) {
                 if (pLessons[i].difficultyRank < pLessons[i - 1].difficultyRank) {
                     errors += "Difficulty regression in pathway ${p.id}: ${pLessons[i - 1].id} -> ${pLessons[i].id}"
@@ -2719,10 +3590,13 @@ object PersonalDevelopmentCurriculumCatalog {
             if (l.id !in reachableLessons) errors += "Unreachable lesson ${l.id} not attached to any pathway stage/module"
         }
 
-        // Scenarios integrity & dead-end check
+        // Scenarios integrity, learning metadata & dead-end check
         SCENARIOS.forEach { sc ->
             if (sc.domainId !in domainIds) errors += "Scenario ${sc.id} unknown domainId ${sc.domainId}"
             if (sc.pathwayId !in pathwaysByIdCache) errors += "Scenario ${sc.id} unknown pathwayId ${sc.pathwayId}"
+            if (sc.learningObjective.isBlank()) errors += "Scenario ${sc.id} missing learningObjective"
+            if (sc.transferableLesson.isBlank()) errors += "Scenario ${sc.id} missing transferableLesson"
+            if (sc.evaluationCriteria.isEmpty()) errors += "Scenario ${sc.id} missing evaluationCriteria"
             if (sc.turns.isEmpty()) errors += "Scenario ${sc.id} has no turns"
             val turnIds = sc.turns.map { it.id }.toSet()
             if (turnIds.size != sc.turns.size) errors += "Scenario ${sc.id} has duplicate turn IDs"

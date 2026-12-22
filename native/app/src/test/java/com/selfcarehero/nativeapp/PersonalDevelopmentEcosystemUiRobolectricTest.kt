@@ -152,4 +152,49 @@ class PersonalDevelopmentEcosystemUiRobolectricTest {
             .onFirst()
             .assertIsDisplayed()
     }
+
+    @Test
+    fun upgradedUiShowsDismissControlOptionalBadgesObjectiveAndEvidenceLabel() {
+        val handle = SavedStateHandle()
+        val vm = SanctuaryViewModel(app, handle)
+        awaitLoaded(vm)
+        vm.openLearningEcosystem(mode = "domains")
+
+        composeTestRule.setContent {
+            SelfCareHeroNativeTheme(isDarkMode = false) {
+                PersonalDevelopmentEcosystemWorkspaceOverlay(viewModel = vm, onClose = {})
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        // Domains tab exposes Dismiss button on primary recommendation
+        composeTestRule.onAllNodesWithText("Dismiss", substring = false)
+            .onFirst()
+            .assertIsDisplayed()
+
+        // Path tab distinguishes Core vs Optional lessons
+        composeTestRule.onNodeWithText("Path", substring = true).performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNode(hasScrollToNodeAction())
+            .performScrollToNode(hasText("Optional", substring = true))
+        composeTestRule.onAllNodesWithText("Optional", substring = true)
+            .onFirst()
+            .assertIsDisplayed()
+
+        // Scenarios tab displays structured Objective context
+        vm.openLearningEcosystem(mode = "scenarios", scenarioId = "pds_psych_label_check")
+        composeTestRule.waitForIdle()
+        composeTestRule.onAllNodesWithText("Objective:", substring = true)
+            .onFirst()
+            .assertIsDisplayed()
+
+        // Review tab displays non-empty Evidence pill label and honest uncertainty note
+        composeTestRule.onNodeWithText("Review", substring = true).performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNode(hasScrollToNodeAction())
+            .performScrollToNode(hasText("Evidence", substring = true))
+        composeTestRule.onAllNodesWithText("Evidence", substring = true)
+            .onFirst()
+            .assertIsDisplayed()
+    }
 }

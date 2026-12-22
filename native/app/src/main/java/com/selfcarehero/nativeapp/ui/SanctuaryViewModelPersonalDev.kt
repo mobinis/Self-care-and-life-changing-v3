@@ -117,6 +117,22 @@ fun SanctuaryViewModel.dismissPersonalDevJournalSuggestion(suggestionId: String)
     }
 }
 
+fun SanctuaryViewModel.dismissPersonalDevRecommendation(recommendationId: String) {
+    if (isPersonalDevVaultLocked()) return
+    updateState(rescheduleAlarms = false) { s ->
+        val base = PersonalDevelopmentEcosystemEngine.sanitizeState(s.learningEcosystem)
+        s.copy(learningEcosystem = PersonalDevelopmentEcosystemEngine.dismissRecommendation(base, recommendationId))
+    }
+}
+
+fun SanctuaryViewModel.restoreDismissedPersonalDevRecommendations() {
+    if (isPersonalDevVaultLocked()) return
+    updateState(rescheduleAlarms = false) { s ->
+        val base = PersonalDevelopmentEcosystemEngine.sanitizeState(s.learningEcosystem)
+        s.copy(learningEcosystem = PersonalDevelopmentEcosystemEngine.restoreDismissedRecommendations(base))
+    }
+}
+
 fun SanctuaryViewModel.openPersonalDevLesson(lessonId: String) {
     if (PersonalDevelopmentCurriculumCatalog.lessonById(lessonId) == null) return
     val now = System.currentTimeMillis()
@@ -152,9 +168,33 @@ fun SanctuaryViewModel.submitPersonalDevExercise(
 ): LearningExerciseOutcome {
     val today = DateTimeUtils.todayStr()
     val now = System.currentTimeMillis()
-    val preview = PersonalDevelopmentEcosystemEngine.sanitizeState(appState.value.learningEcosystem)
-    val outcome = PersonalDevelopmentEcosystemEngine.evaluateExerciseSubmission(
-        eco = preview,
+    if (isPersonalDevVaultLocked()) {
+        val current = PersonalDevelopmentEcosystemEngine.sanitizeState(appState.value.learningEcosystem)
+        return LearningExerciseOutcome(
+            nextEcosystem = current,
+            accepted = false,
+            isCorrect = false,
+            headline = "Vault locked",
+            detail = "Unlock or restore a backup before submitting responses."
+        )
+    }
+    var finalOutcome: LearningExerciseOutcome? = null
+    updateState(rescheduleAlarms = false) { s ->
+        val live = PersonalDevelopmentEcosystemEngine.sanitizeState(s.learningEcosystem)
+        val evaluated = PersonalDevelopmentEcosystemEngine.evaluateExerciseSubmission(
+            eco = live,
+            lessonId = lessonId,
+            exerciseId = exerciseId,
+            submittedInput = submittedInput,
+            clientSubmissionId = clientSubmissionId,
+            todayStr = today,
+            nowMs = now
+        )
+        finalOutcome = evaluated
+        if (evaluated.accepted) s.copy(learningEcosystem = evaluated.nextEcosystem) else s
+    }
+    return finalOutcome ?: PersonalDevelopmentEcosystemEngine.evaluateExerciseSubmission(
+        eco = PersonalDevelopmentEcosystemEngine.sanitizeState(appState.value.learningEcosystem),
         lessonId = lessonId,
         exerciseId = exerciseId,
         submittedInput = submittedInput,
@@ -162,22 +202,6 @@ fun SanctuaryViewModel.submitPersonalDevExercise(
         todayStr = today,
         nowMs = now
     )
-    if (outcome.accepted && !isPersonalDevVaultLocked()) {
-        updateState(rescheduleAlarms = false) { s ->
-            val live = PersonalDevelopmentEcosystemEngine.sanitizeState(s.learningEcosystem)
-            val evaluated = PersonalDevelopmentEcosystemEngine.evaluateExerciseSubmission(
-                eco = live,
-                lessonId = lessonId,
-                exerciseId = exerciseId,
-                submittedInput = submittedInput,
-                clientSubmissionId = clientSubmissionId,
-                todayStr = today,
-                nowMs = now
-            )
-            s.copy(learningEcosystem = evaluated.nextEcosystem)
-        }
-    }
-    return outcome
 }
 
 fun SanctuaryViewModel.retryPersonalDevExercise(lessonId: String, exerciseId: String) {
@@ -198,7 +222,8 @@ fun SanctuaryViewModel.completePersonalDevLesson(
     lessonId: String,
     confidenceRating: Int? = null,
     lowEnergyAdapted: Boolean = false,
-    saveToRecallCard: Boolean = true
+    saveToRecallCard: Boolean = true,
+    clientSubmissionId: String = ""
 ): Boolean {
     if (isPersonalDevVaultLocked()) return false
     val lesson = PersonalDevelopmentCurriculumCatalog.lessonById(lessonId) ?: return false
@@ -211,6 +236,7 @@ fun SanctuaryViewModel.completePersonalDevLesson(
     }
     val today = DateTimeUtils.todayStr()
     val now = System.currentTimeMillis()
+    var accepted = false
     updateStateWithRipple(nowMs = now) { s ->
         val cascade = PersonalDevelopmentEcosystemEngine.completeLessonCascade(
             state = s,
@@ -218,9 +244,14 @@ fun SanctuaryViewModel.completePersonalDevLesson(
             confidenceRating = confidenceRating,
             lowEnergyAdapted = lowEnergyAdapted,
             saveToRecallCard = saveToRecallCard,
+            clientSubmissionId = clientSubmissionId,
             todayStr = today,
             nowMs = now
         )
+        accepted = cascade.accepted
+        if (!cascade.accepted) {
+            return@updateStateWithRipple s
+        }
         EcosystemCascadeAndUndoEngine.wrapExistingCascadeWithRipple(
             state = s,
             sourceHub = "library",
@@ -233,7 +264,7 @@ fun SanctuaryViewModel.completePersonalDevLesson(
             todayStr = today
         ) { cascade.nextState }
     }
-    return true
+    return accepted
 }
 
 fun SanctuaryViewModel.advancePersonalDevScenario(
@@ -242,31 +273,42 @@ fun SanctuaryViewModel.advancePersonalDevScenario(
 ): LearningScenarioOutcome {
     val today = DateTimeUtils.todayStr()
     val now = System.currentTimeMillis()
-    val preview = PersonalDevelopmentEcosystemEngine.sanitizeState(appState.value.learningEcosystem)
-    val outcome = PersonalDevelopmentEcosystemEngine.advanceScenarioTurn(
-        eco = preview,
+    if (isPersonalDevVaultLocked()) {
+        val current = PersonalDevelopmentEcosystemEngine.sanitizeState(appState.value.learningEcosystem)
+        return LearningScenarioOutcome(
+            nextEcosystem = current,
+            accepted = false,
+            isStrongOrValidAlternative = false,
+            usedValidAlternative = false,
+            scenarioCompletedNow = false,
+            headline = "Vault locked",
+            detail = "Unlock or restore a backup before advancing scenarios."
+        )
+    }
+    var finalOutcome: LearningScenarioOutcome? = null
+    updateState(rescheduleAlarms = false) { s ->
+        val live = PersonalDevelopmentEcosystemEngine.sanitizeState(s.learningEcosystem)
+        val evaluated = PersonalDevelopmentEcosystemEngine.advanceScenarioTurn(
+            eco = live,
+            scenarioId = scenarioId,
+            optionId = optionId,
+            todayStr = today,
+            nowMs = now
+        )
+        finalOutcome = evaluated
+        if (evaluated.accepted) s.copy(learningEcosystem = evaluated.nextEcosystem) else s
+    }
+    val resolved = finalOutcome ?: PersonalDevelopmentEcosystemEngine.advanceScenarioTurn(
+        eco = PersonalDevelopmentEcosystemEngine.sanitizeState(appState.value.learningEcosystem),
         scenarioId = scenarioId,
         optionId = optionId,
         todayStr = today,
         nowMs = now
     )
-    if (outcome.accepted && !isPersonalDevVaultLocked()) {
-        updateState(
-            rescheduleAlarms = false,
-            toast = if (outcome.scenarioCompletedNow) "Scenario completed!" else null
-        ) { s ->
-            val live = PersonalDevelopmentEcosystemEngine.sanitizeState(s.learningEcosystem)
-            val evaluated = PersonalDevelopmentEcosystemEngine.advanceScenarioTurn(
-                eco = live,
-                scenarioId = scenarioId,
-                optionId = optionId,
-                todayStr = today,
-                nowMs = now
-            )
-            s.copy(learningEcosystem = evaluated.nextEcosystem)
-        }
+    if (resolved.scenarioCompletedNow) {
+        showToast("Scenario completed!")
     }
-    return outcome
+    return resolved
 }
 
 fun SanctuaryViewModel.resetPersonalDevScenario(scenarioId: String) {

@@ -66,10 +66,13 @@ import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
 import com.selfcarehero.nativeapp.ui.components.CategoryIconTile
 import com.selfcarehero.nativeapp.ui.components.CategoryTileSize
 import com.selfcarehero.nativeapp.ui.dismissPersonalDevJournalSuggestion
+import com.selfcarehero.nativeapp.ui.dismissPersonalDevRecommendation
 import com.selfcarehero.nativeapp.ui.openEnglishStudio
 import com.selfcarehero.nativeapp.ui.openLearningEcosystem
+import com.selfcarehero.nativeapp.ui.openMoneyPillar
 import com.selfcarehero.nativeapp.ui.openPersonalDevLesson
 import com.selfcarehero.nativeapp.ui.openPersonalDevScenario
+import com.selfcarehero.nativeapp.ui.restoreDismissedPersonalDevRecommendations
 import com.selfcarehero.nativeapp.ui.schedulePersonalDevTimeBlock
 import com.selfcarehero.nativeapp.ui.selectPersonalDevDomain
 import com.selfcarehero.nativeapp.ui.selectPersonalDevMode
@@ -201,6 +204,16 @@ fun PersonalDevelopmentEcosystemWorkspaceOverlay(
                     label = "$label$badge",
                     selected = eco.activeStudioMode == modeId,
                     onClick = { viewModel.selectPersonalDevMode(modeId) }
+                )
+            }
+            item(key = "bridge-money-pillar") {
+                CairnSelectChip(
+                    label = "Money Pillar ↗",
+                    selected = false,
+                    onClick = {
+                        viewModel.closeLearningEcosystem()
+                        viewModel.openMoneyPillar("overview")
+                    }
                 )
             }
         }
@@ -351,6 +364,20 @@ private fun EcosystemDomainsTab(
                             Text(text = "Schedule Block")
                         }
                     }
+                    CairnSecondaryButton(
+                        onClick = { viewModel.dismissPersonalDevRecommendation(rec.id) },
+                        modifier = Modifier.semantics { contentDescription = "Dismiss recommendation" }
+                    ) {
+                        Text(text = "Dismiss", maxLines = 1)
+                    }
+                    if (summary.dismissedRecommendationsCount > 0) {
+                        CairnSecondaryButton(
+                            onClick = { viewModel.restoreDismissedPersonalDevRecommendations() },
+                            modifier = Modifier.semantics { contentDescription = "Restore dismissed recommendations" }
+                        ) {
+                            Text(text = "Show dismissed (${summary.dismissedRecommendationsCount})", maxLines = 1)
+                        }
+                    }
                 }
             }
         }
@@ -458,9 +485,13 @@ private fun DomainDirectoryCard(
                         color = style.text
                     )
                     Text(
-                        text = "${snapshot.completedLessons}/${snapshot.totalLessons} lessons · ${snapshot.appliedCount} applied · ${snapshot.completedScenarios}/${snapshot.totalScenarios} scenarios",
+                        text = "${snapshot.mandatoryCompleted}/${snapshot.mandatoryTotal} core" +
+                            (if (snapshot.optionalTotal > 0) " · ${snapshot.optionalCompleted}/${snapshot.optionalTotal} optional" else "") +
+                            " · ${snapshot.appliedCount} applied · ${snapshot.completedScenarios}/${snapshot.totalScenarios} scenarios",
                         style = MaterialTheme.typography.labelSmall,
-                        color = style.text2
+                        color = style.text2,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -508,6 +539,24 @@ private fun DomainDirectoryCard(
                 style = MaterialTheme.typography.labelSmall,
                 color = style.text2
             )
+        }
+        if (snapshot.crossDomainLinks.isNotEmpty()) {
+            CairnSunkenBox {
+                Text(
+                    text = "Related domains (optional bridges)",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = style.text
+                )
+                snapshot.crossDomainLinks.forEach { link ->
+                    val target = PersonalDevelopmentCurriculumCatalog.domainById(link.targetDomainId)
+                    Text(
+                        text = "${target?.code ?: "?"}. ${link.conceptBridge}: ${link.educationalReason}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = style.text2
+                    )
+                }
+            }
         }
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),

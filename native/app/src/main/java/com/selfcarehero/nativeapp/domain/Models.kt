@@ -1698,7 +1698,9 @@ data class AppState(
     // Cairn Flagship Everyday English Speaking & Conversation Studio (backward-compatible optional field; Room stays v5)
     val englishPracticeStudio: EnglishPracticeStudioState? = null,
     // Cairn Phase 5 Personal Development Learning Ecosystem (backward-compatible optional field; Room stays v5)
-    val learningEcosystem: LearningEcosystemState? = null
+    val learningEcosystem: LearningEcosystemState? = null,
+    // Cairn Stage 1 Money & Venture Pillar (backward-compatible optional field; Room stays v5)
+    val moneyPillar: MoneyPillarState? = null
 )
 
 @Serializable
@@ -2050,6 +2052,14 @@ data class EnglishPracticeStudioState(
 // =========================================================================
 
 @Serializable
+data class LearningCrossDomainLink(
+    val targetDomainId: String = "",
+    val targetLessonId: String? = null,
+    val conceptBridge: String = "",
+    val educationalReason: String = ""
+)
+
+@Serializable
 data class LearningCompetencySpec(
     val id: String = "",
     val domainId: String = "",
@@ -2071,6 +2081,7 @@ data class LearningDomainSpec(
     val nonClinicalDisclaimer: String? = null,
     val ethicalNote: String? = null,
     val relatedDomainIds: List<String> = emptyList(),
+    val crossDomainLinks: List<LearningCrossDomainLink> = emptyList(),
     val linksToEnglishStudio: Boolean = false,
     val competencies: List<LearningCompetencySpec> = emptyList()
 )
@@ -2110,13 +2121,18 @@ data class LearningPathwaySpec(
 @Serializable
 data class LearningExerciseSpec(
     val id: String = "",
-    val kind: String = "choice", // "choice" | "scenario_analysis" | "evidence_check" | "fallacy_spot" | "error_correction" | "rewrite_prompt" | "open_reflection"
+    val kind: String = "choice", // "choice" | "scenario_analysis" | "evidence_check" | "fallacy_spot" | "argument_evaluation" | "multi_step" | "error_correction" | "rewrite_prompt" | "open_reflection"
     val prompt: String = "",
     val contextHint: String = "",
     val options: List<String> = emptyList(),
     val correctOptionIndex: Int = 0,
     val acceptedAlternativeIndices: List<Int> = emptyList(),
     val requiredSignals: List<String> = emptyList(),
+    val rubricCriteria: List<String> = emptyList(),
+    val argumentPremises: List<String> = emptyList(),
+    val multiStepPrompts: List<String> = emptyList(),
+    val whyItMattersHint: String = "",
+    val alternativeReasoningHint: String = "",
     val explanation: String = "",
     val researchTag: String = "practical_framework", // "established_finding" | "scientific_theory" | "ongoing_debate" | "practical_framework" | "illustrative_example" | "needs_sourcing" | "personal_exercise"
     val isNonGradedReflection: Boolean = false
@@ -2133,7 +2149,9 @@ data class LearningLessonSpec(
     val title: String = "",
     val summary: String = "",
     val estimatedMinutes: Int = 7,
-    val difficultyRank: Int = 1, // 1..6 monotonic within pathway
+    val difficultyRank: Int = 1, // 1..8 non-decreasing within pathway
+    val isOptional: Boolean = false,
+    val sourceValidationStatus: String = "framework", // "validated_concept" | "framework" | "needs_research_validation"
     val prerequisiteLessonIds: List<String> = emptyList(),
     val competencyIds: List<String> = emptyList(),
     val learningObjectives: List<String> = emptyList(),
@@ -2180,11 +2198,37 @@ data class LearningScenarioSpec(
     val title: String = "",
     val subtitle: String = "",
     val difficultyRank: Int = 1,
+    val learningObjective: String = "",
+    val relevantInformation: String = "",
+    val decisionOpportunity: String = "",
+    val evaluationCriteria: List<String> = emptyList(),
+    val transferableLesson: String = "",
     val ethicalFraming: String = "",
     val competencyIds: List<String> = emptyList(),
     val linkedLessonIds: List<String> = emptyList(),
     val researchTag: String = "illustrative_example",
     val turns: List<LearningScenarioTurnSpec> = emptyList()
+)
+
+@Serializable
+data class LearningCompletionSnapshot(
+    val contentVersion: Int = 1,
+    val completedDateStr: String = "",
+    val lowEnergyAdapted: Boolean = false,
+    val timestampMs: Long = 0L
+)
+
+@Serializable
+data class LearningAssessmentAttempt(
+    val id: String = "",
+    val exerciseId: String = "",
+    val exerciseKind: String = "",
+    val submittedSummary: String = "",
+    val isCorrect: Boolean = false,
+    val isNonGradedReflection: Boolean = false,
+    val contentVersion: Int = 1,
+    val dateStr: String = "",
+    val timestampMs: Long = 0L
 )
 
 @Serializable
@@ -2202,6 +2246,9 @@ data class LearningLessonProgress(
     val confidenceRating: Int? = null,
     val appliedCount: Int = 0,
     val completedDateStr: String? = null,
+    val completedContentVersion: Int? = null,
+    val archivedCompletionHistory: List<LearningCompletionSnapshot> = emptyList(),
+    val assessmentHistory: List<LearningAssessmentAttempt> = emptyList(),
     val lastTouchedAtMs: Long = 0L,
     val contentVersion: Int = 1
 )
@@ -2260,6 +2307,8 @@ data class LearningEcosystemState(
     val activeStudioMode: String = "domains", // "domains" | "path" | "lesson" | "scenarios" | "review"
     val preferredDomainIds: List<String> = emptyList(),
     val dismissedJournalSuggestionIds: List<String> = emptyList(),
+    val dismissedRecommendationIds: List<String> = emptyList(),
+    val lastContentVersionSeen: Int = 1,
     val dailyReviewCap: Int = 4,
     val lessonProgressById: Map<String, LearningLessonProgress> = emptyMap(),
     val scenarioProgressById: Map<String, LearningScenarioProgress> = emptyMap(),

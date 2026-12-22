@@ -438,6 +438,9 @@ class SanctuaryViewModel(
     internal val _learningEcosystemOpen = MutableStateFlow(savedStateHandle.get<Boolean>("learningEcosystemOpen") ?: false)
     val learningEcosystemOpen: StateFlow<Boolean> = _learningEcosystemOpen.asStateFlow()
 
+    internal val _moneyPillarOpen = MutableStateFlow(savedStateHandle.get<Boolean>("moneyPillarOpen") ?: false)
+    val moneyPillarOpen: StateFlow<Boolean> = _moneyPillarOpen.asStateFlow()
+
     internal val _showLifeToolkit = MutableStateFlow(false)
     val showLifeToolkit: StateFlow<Boolean> = _showLifeToolkit.asStateFlow()
 

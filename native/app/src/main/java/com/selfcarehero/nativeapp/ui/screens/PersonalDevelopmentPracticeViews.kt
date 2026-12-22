@@ -40,6 +40,7 @@ import com.selfcarehero.nativeapp.domain.LearningEcosystemState
 import com.selfcarehero.nativeapp.domain.LearningEcosystemSummarySnapshot
 import com.selfcarehero.nativeapp.domain.LearningExerciseSpec
 import com.selfcarehero.nativeapp.domain.LearningLessonSpec
+import com.selfcarehero.nativeapp.domain.LearningStructuredFeedback
 import com.selfcarehero.nativeapp.domain.PersonalDevelopmentCurriculumCatalog
 import com.selfcarehero.nativeapp.domain.PersonalDevelopmentEcosystemEngine
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
@@ -149,9 +150,13 @@ internal fun EcosystemPathTab(
                     modLessons.forEach { lesson ->
                         val prog = eco.lessonProgressById[lesson.id]
                         val prereqsMet = PersonalDevelopmentEcosystemEngine.arePrerequisitesMet(eco, lesson.id)
+                        val unmetPrereqs = lesson.prerequisiteLessonIds.filter { pid ->
+                            eco.lessonProgressById[pid]?.completed != true
+                        }.mapNotNull { PersonalDevelopmentCurriculumCatalog.lessonById(it)?.title }
                         val statusLabel = when {
                             prog?.completed == true -> "Completed"
                             prog?.explored == true -> "In progress"
+                            lesson.isOptional -> "Optional"
                             prereqsMet -> "Ready"
                             else -> "Preview OK"
                         }
@@ -182,10 +187,22 @@ internal fun EcosystemPathTab(
                                         color = style.text
                                     )
                                     Text(
-                                        text = "${lesson.estimatedMinutes} min · ${PersonalDevelopmentCurriculumCatalog.researchTagLabel(lesson.researchTag)}",
+                                        text = (if (lesson.isOptional) "Optional · " else "Core · ") +
+                                            "${lesson.estimatedMinutes} min · ${PersonalDevelopmentCurriculumCatalog.researchTagLabel(lesson.researchTag)}",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = style.text2
+                                        color = style.text2,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
                                     )
+                                    if (unmetPrereqs.isNotEmpty() && prog?.completed != true) {
+                                        Text(
+                                            text = "Suggested first: ${unmetPrereqs.joinToString(", ")}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = style.text2,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
                                 }
                                 CairnTagBadge(text = statusLabel)
                             }
@@ -232,9 +249,22 @@ internal fun EcosystemLessonTab(
                     CairnTagBadge(
                         text = PersonalDevelopmentCurriculumCatalog.researchTagLabel(lesson.researchTag)
                     )
+                    if (lesson.isOptional) {
+                        CairnTagBadge(text = "Optional enrichment")
+                    }
                     if (prog?.completed == true) {
                         CairnTagBadge(text = "Completed", isEmber = true)
                     }
+                }
+                if (prog != null && (prog.assessmentHistory.isNotEmpty() || prog.archivedCompletionHistory.isNotEmpty())) {
+                    val vNote = if (prog.archivedCompletionHistory.isNotEmpty()) {
+                        " · Prior version(s) preserved: ${prog.archivedCompletionHistory.size}"
+                    } else ""
+                    Text(
+                        text = "History kept: ${prog.assessmentHistory.size} recorded attempt(s)$vNote",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = style.text2
+                    )
                 }
                 Text(
                     text = lesson.title,
@@ -444,6 +474,7 @@ private fun EcosystemExerciseCard(
     var textInput by remember(exercise.id) { mutableStateOf(savedNote) }
     var feedbackHeadline by remember(exercise.id) { mutableStateOf<String?>(null) }
     var feedbackDetail by remember(exercise.id) { mutableStateOf<String?>(null) }
+    var structuredFeedback by remember(exercise.id) { mutableStateOf<LearningStructuredFeedback?>(null) }
 
     CairnCard {
         Row(
@@ -454,7 +485,9 @@ private fun EcosystemExerciseCard(
             CairnTagBadge(
                 text = when (exercise.kind) {
                     "open_reflection" -> "Private Reflection"
-                    "fallacy_spot" -> "Fallacy Check"
+                    "fallacy_spot" -> "Reasoning Check"
+                    "argument_evaluation" -> "Argument Audit"
+                    "multi_step" -> "Multi-Step Plan"
                     "evidence_check" -> "Evidence Check"
                     "rewrite_prompt" -> "Active Rewrite"
                     "scenario_analysis" -> "Scenario Check"
@@ -474,6 +507,20 @@ private fun EcosystemExerciseCard(
             fontWeight = FontWeight.Medium,
             color = style.text
         )
+        if (exercise.argumentPremises.isNotEmpty()) {
+            CairnSunkenBox {
+                exercise.argumentPremises.forEach { premise ->
+                    Text(text = premise, style = MaterialTheme.typography.labelSmall, color = style.text)
+                }
+            }
+        }
+        if (exercise.multiStepPrompts.isNotEmpty()) {
+            CairnSunkenBox {
+                exercise.multiStepPrompts.forEach { step ->
+                    Text(text = step, style = MaterialTheme.typography.labelSmall, color = style.text2)
+                }
+            }
+        }
         if (exercise.contextHint.isNotBlank()) {
             Text(text = exercise.contextHint, style = MaterialTheme.typography.labelSmall, color = style.text2)
         }
@@ -496,6 +543,7 @@ private fun EcosystemExerciseCard(
                             )
                             feedbackHeadline = outcome.headline
                             feedbackDetail = outcome.detail
+                            structuredFeedback = outcome.structuredFeedback
                         }
                 ) {
                     Text(
@@ -511,9 +559,15 @@ private fun EcosystemExerciseCard(
                 value = textInput,
                 onValueChange = { textInput = it },
                 label = {
-                    Text(if (exercise.isNonGradedReflection) "Private note (local vault only)" else "Write your revised response")
+                    Text(
+                        when {
+                            exercise.isNonGradedReflection -> "Private note (local vault only)"
+                            exercise.kind == "multi_step" -> "Write 1 short line per step"
+                            else -> "Write your revised response"
+                        }
+                    )
                 },
-                minLines = 2,
+                minLines = if (exercise.kind == "multi_step") 3 else 2,
                 modifier = Modifier.fillMaxWidth()
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -526,6 +580,7 @@ private fun EcosystemExerciseCard(
                         )
                         feedbackHeadline = outcome.headline
                         feedbackDetail = outcome.detail
+                        structuredFeedback = outcome.structuredFeedback
                     }
                 ) {
                     Text(text = if (exercise.isNonGradedReflection) "Save Privately" else "Check Response")
@@ -536,6 +591,7 @@ private fun EcosystemExerciseCard(
                             viewModel.retryPersonalDevExercise(lessonId, exercise.id)
                             feedbackHeadline = null
                             feedbackDetail = null
+                            structuredFeedback = null
                         }
                     ) {
                         Text(text = "Retry")
@@ -559,6 +615,41 @@ private fun EcosystemExerciseCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = style.text2
                 )
+                structuredFeedback?.let { sf ->
+                    if (sf.understoodCorrectly.isNotBlank()) {
+                        Text(
+                            text = "Understood: ${sf.understoodCorrectly}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = style.text
+                        )
+                    }
+                    if (sf.whatWasMissing.isNotBlank()) {
+                        Text(
+                            text = "Gap check: ${sf.whatWasMissing}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = style.text2
+                        )
+                    }
+                    if (sf.alternativeExplanation.isNotBlank()) {
+                        Text(
+                            text = "Alternative view: ${sf.alternativeExplanation}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = style.text2
+                        )
+                    }
+                    if (sf.howToImprove.isNotBlank()) {
+                        Text(
+                            text = "Next tweak: ${sf.howToImprove}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = style.text2
+                        )
+                    }
+                    Text(
+                        text = sf.evaluationMethod,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = style.text2
+                    )
+                }
             }
         }
     }
@@ -617,6 +708,40 @@ internal fun EcosystemScenariosTab(
                     modifier = Modifier.semantics { heading() }
                 )
                 Text(text = activeScenario.subtitle, style = MaterialTheme.typography.bodySmall, color = style.text2)
+                if (activeScenario.learningObjective.isNotBlank()) {
+                    CairnSunkenBox {
+                        Text(
+                            text = "Objective: ${activeScenario.learningObjective}",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = style.text
+                        )
+                        if (activeScenario.relevantInformation.isNotBlank()) {
+                            Text(
+                                text = "Context: ${activeScenario.relevantInformation}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = style.text2
+                            )
+                        }
+                        if (activeScenario.evaluationCriteria.isNotEmpty()) {
+                            Text(
+                                text = "What matters: ${activeScenario.evaluationCriteria.joinToString(" · ")}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = style.text2
+                            )
+                        }
+                    }
+                }
+                if (progress?.completed == true && activeScenario.transferableLesson.isNotBlank()) {
+                    CairnSunkenBox {
+                        Text(
+                            text = "Transferable lesson: ${activeScenario.transferableLesson}",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = style.text
+                        )
+                    }
+                }
                 if (activeScenario.ethicalFraming.isNotBlank()) {
                     Text(text = activeScenario.ethicalFraming, style = MaterialTheme.typography.labelSmall, color = style.text2)
                 }
@@ -796,27 +921,48 @@ internal fun EcosystemReviewAndEvidenceTab(
                     color = style.text
                 )
                 snap.competencies.forEach { comp ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                            Text(
-                                text = comp.competency.title,
-                                style = MaterialTheme.typography.bodySmall,
-                                fontWeight = FontWeight.Medium,
-                                color = style.text
-                            )
-                            Text(
-                                text = comp.evidenceSummary,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = style.text2,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                Text(
+                                    text = comp.competency.title,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.Medium,
+                                    color = style.text,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = comp.evidenceSummary,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = style.text2,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            CairnStatPill(label = "Evidence", value = comp.evidenceStage, categoryKey = snap.domain.categoryKey)
                         }
-                        CairnStatPill(label = "", value = comp.evidenceStage, categoryKey = snap.domain.categoryKey)
+                        val facets = buildList {
+                            if (comp.contentCompleted) add("Read")
+                            if (comp.skillPracticed) add("Practised")
+                            if (comp.skillDemonstratedInExercises) add("Demonstrated")
+                            if (comp.skillRepeatedlyDemonstrated) add("Repeated")
+                            if (comp.realWorldApplicationObserved) add("Real-world")
+                        }
+                        Text(
+                            text = if (facets.isEmpty()) comp.confidenceNote else "${facets.joinToString(" · ")} — ${comp.confidenceNote}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = style.text2,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
             }

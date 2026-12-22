@@ -556,6 +556,6 @@ object EntityRelationEngine {
             mvdEssentialTaskIds = state.mvdEssentialTaskIds?.filter { it in validNodeIds },
             lowEnergyEssentialIds = state.lowEnergyEssentialIds.filter { it in validNodeIds }
         )
-        return FieldbookEngine.repairReferentialIntegrity(repaired)
+        return MoneyPillarEngine.repairReferentialIntegrity(FieldbookEngine.repairReferentialIntegrity(repaired))
     }
 }

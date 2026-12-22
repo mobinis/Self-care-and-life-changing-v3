@@ -95,6 +95,7 @@ import com.selfcarehero.nativeapp.ui.components.WarmConnectionSheetDialog
 import com.selfcarehero.nativeapp.ui.screens.AiCommandCenterScreen
 import com.selfcarehero.nativeapp.ui.screens.EnglishPracticeStudioWorkspaceOverlay
 import com.selfcarehero.nativeapp.ui.screens.FieldbookWorkspaceOverlay
+import com.selfcarehero.nativeapp.ui.screens.MoneyPillarWorkspaceOverlay
 import com.selfcarehero.nativeapp.ui.screens.PersonalDevelopmentEcosystemWorkspaceOverlay
 import com.selfcarehero.nativeapp.ui.screens.GrowthScreen
 import com.selfcarehero.nativeapp.ui.screens.InsightsScreen
@@ -244,6 +245,7 @@ internal fun SanctuaryAppRoot(
     val fieldbookOpen by viewModel.fieldbookOpen.collectAsState()
     val englishStudioOpen by viewModel.englishStudioOpen.collectAsState()
     val learningEcosystemOpen by viewModel.learningEcosystemOpen.collectAsState()
+    val moneyPillarOpen by viewModel.moneyPillarOpen.collectAsState()
     val activeFieldbookGuideId by viewModel.activeFieldbookGuideId.collectAsState()
     val fieldbookStepSessionGuideId by viewModel.fieldbookStepSessionGuideId.collectAsState()
     val showLifeToolkit by viewModel.showLifeToolkit.collectAsState()
@@ -403,6 +405,9 @@ internal fun SanctuaryAppRoot(
             if (learningEcosystemOpen) {
                 viewModel.closeLearningEcosystem()
             }
+            if (moneyPillarOpen) {
+                viewModel.closeMoneyPillar()
+            }
             if (fieldbookOpen) {
                 viewModel.closeFieldbook()
             }
@@ -472,6 +477,10 @@ internal fun SanctuaryAppRoot(
                 viewModel.closeLearningEcosystem()
                 return
             }
+            if (moneyPillarOpen) {
+                viewModel.closeMoneyPillar()
+                return
+            }
             if (fieldbookOpen) {
                 viewModel.closeFieldbook()
                 return
@@ -487,7 +496,7 @@ internal fun SanctuaryAppRoot(
             navigateTo(route = targetRoute, growthHub = targetHub, recordHistory = false)
         }
 
-        BackHandler(enabled = englishStudioOpen || learningEcosystemOpen || fieldbookOpen || !backPreview.shouldExitApp) {
+        BackHandler(enabled = englishStudioOpen || learningEcosystemOpen || moneyPillarOpen || fieldbookOpen || !backPreview.shouldExitApp) {
             handleBack()
         }
 
@@ -852,6 +861,27 @@ internal fun SanctuaryAppRoot(
                         PersonalDevelopmentEcosystemWorkspaceOverlay(
                             viewModel = viewModel,
                             onClose = { viewModel.closeLearningEcosystem() },
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .widthIn(max = 900.dp)
+                        )
+                    }
+                }
+
+                if (moneyPillarOpen) {
+                    ResolveScreenSanctuaryStyle(
+                        screenKey = "growth",
+                        themeSettings = appState.themePersonalization,
+                        presetOverride = prefs.stylePreset,
+                        isDarkMode = isDarkMode,
+                        tier4ThemePack = activeThemePack,
+                        tier4FontPack = activeFontPack,
+                        tier4FontScale = resolvedFontScale.toFloat(),
+                        tier4ReducedMotion = tier4ReducedMotion
+                    ) {
+                        MoneyPillarWorkspaceOverlay(
+                            viewModel = viewModel,
+                            onClose = { viewModel.closeMoneyPillar() },
                             modifier = Modifier
                                 .fillMaxSize()
                                 .widthIn(max = 900.dp)
