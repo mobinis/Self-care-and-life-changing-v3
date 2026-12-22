@@ -11,6 +11,7 @@ import com.selfcarehero.nativeapp.alarms.DirectBootRecoverySource
 import com.selfcarehero.nativeapp.data.AppDatabase
 import com.selfcarehero.nativeapp.data.CompanionStoreLoadResult
 import com.selfcarehero.nativeapp.data.SanctuaryRepository
+import com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy
 import com.selfcarehero.nativeapp.domain.JournalTextCipher
 import com.selfcarehero.nativeapp.domain.ScheduledAlarmInstance
 import com.selfcarehero.nativeapp.testutil.CairnTestFixtures
@@ -230,5 +231,33 @@ class Phase2AuditRegressionTest {
             block = { executed.set(true) }
         )
         assertTrue("Block must execute cleanly when goAsync() returns null", executed.get())
+    }
+
+    @Test
+    fun p3Batch01_bootReceiverRecordsSanitizedErrorWithoutLeakingMessage() = runBlocking {
+        val finishCount = AtomicInteger(0)
+        val secretPayload = "secret-user-text-do-not-log"
+        BootReceiver.runWithWakeLockAndFinish(
+            appContext = app,
+            onFinish = { finishCount.incrementAndGet() },
+            wakeLockTag = "Cairn::ErrorDiagTest",
+            acquireTimeoutMs = 5_000L,
+            powerManagerProvider = { null },
+            block = { throw IllegalStateException(secretPayload) }
+        )
+        assertEquals("onFinish must run exactly once on unexpected exception", 1, finishCount.get())
+        val eventsResult = DeviceProtectedAlarmStore(app).loadEventsResult()
+        assertTrue("Direct Boot event journal should be readable", eventsResult is DirectBootLoadResult.Loaded)
+        val events = (eventsResult as DirectBootLoadResult.Loaded).value
+        val recorded = events.lastOrNull {
+            it.alarmId == "boot_receiver" &&
+                it.eventType == AlarmEventDiagnosticPolicy.EVENT_ERROR &&
+                it.detail.contains("IllegalStateException")
+        }
+        assertNotNull("Expected sanitized EVENT_ERROR with exception class name", recorded)
+        assertFalse(
+            "Diagnostic detail must never leak raw exception message",
+            recorded!!.detail.contains(secretPayload)
+        )
     }
 }

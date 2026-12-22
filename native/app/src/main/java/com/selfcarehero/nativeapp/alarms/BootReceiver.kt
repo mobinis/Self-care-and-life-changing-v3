@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.PowerManager
+import android.util.Log
 import androidx.core.os.UserManagerCompat
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -52,7 +53,15 @@ class BootReceiver : BroadcastReceiver() {
                                 scheduler.flushDirectBootEventsToRoom()
                             } catch (ce: CancellationException) {
                                 throw ce
-                            } catch (_: Exception) {
+                            } catch (e: Exception) {
+                                Log.w(TAG, "Failed to flush Direct Boot events to Room: ${e::class.java.simpleName}")
+                                runCatching {
+                                    scheduler.recordEventSync(
+                                        alarmId = "boot_receiver",
+                                        eventType = com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy.EVENT_ERROR,
+                                        detail = "flush_direct_boot_failed=${e::class.java.simpleName}"
+                                    )
+                                }
                             }
                             val roomCount = withTimeoutOrNull(7_000L) {
                                 try {
@@ -108,6 +117,7 @@ class BootReceiver : BroadcastReceiver() {
     }
 
     companion object {
+        private const val TAG = "BootReceiver"
         private val bootScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         private val bootMutex = Mutex()
         private const val ACTION_EXACT_ALARM_STATE_CHANGED =
@@ -171,8 +181,15 @@ class BootReceiver : BroadcastReceiver() {
                 block()
             } catch (ce: CancellationException) {
                 throw ce
-            } catch (_: Exception) {
-                // Swallow unexpected broadcast errors so WakeLock and finish() always execute cleanly.
+            } catch (e: Exception) {
+                Log.w(TAG, "Unexpected boot broadcast error: ${e::class.java.simpleName}")
+                runCatching {
+                    DeviceProtectedAlarmStore(appContext).appendEvent(
+                        alarmId = "boot_receiver",
+                        eventType = com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy.EVENT_ERROR,
+                        detail = "boot_broadcast_error=${e::class.java.simpleName}"
+                    )
+                }
             } finally {
                 if (wakeLock != null && wakeLockAcquired) {
                     runCatching {

@@ -13,6 +13,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -20,6 +21,7 @@ import androidx.core.os.UserManagerCompat
 import com.selfcarehero.nativeapp.MainActivity
 import com.selfcarehero.nativeapp.R
 import com.selfcarehero.nativeapp.data.SanctuaryRepository
+import com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy
 import com.selfcarehero.nativeapp.domain.AlarmInstanceState
 import com.selfcarehero.nativeapp.domain.AlarmRingingPolicy
 import kotlinx.coroutines.CoroutineScope
@@ -466,7 +468,15 @@ class AlarmRingingService : Service() {
     private fun releaseRingingWakeLock() {
         try {
             wakeLock?.let { if (it.isHeld) it.release() }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to release ringing WakeLock: ${e::class.java.simpleName}")
+            runCatching {
+                DeviceProtectedAlarmStore(applicationContext).appendEvent(
+                    alarmId = "ringing_service",
+                    eventType = AlarmEventDiagnosticPolicy.EVENT_ERROR,
+                    detail = "wakelock_release_failed=${e::class.java.simpleName}"
+                )
+            }
         } finally {
             wakeLock = null
         }
@@ -516,6 +526,7 @@ class AlarmRingingService : Service() {
     }
 
     companion object {
+        private const val TAG = "AlarmRingingService"
         const val ACTION_START_RINGING = "com.selfcarehero.nativeapp.ACTION_START_RINGING"
         const val ACTION_SILENCE_ONLY = "com.selfcarehero.nativeapp.ACTION_SILENCE_ONLY"
         const val ACTION_RESUME_RINGING = "com.selfcarehero.nativeapp.ACTION_RESUME_RINGING"

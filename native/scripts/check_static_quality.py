@@ -14,6 +14,8 @@ Enforces deterministic repository invariants without requiring JDK or Android SD
      in production Kotlin code under app/src/main/java (use DateTimeUtils.nextUniqueId).
   7. Fail-closed release signing gate (`verifyReleaseSigning` guarding assembleRelease/bundleRelease)
      is present in app/build.gradle.kts (TD-02 / P3-GATE-03).
+  8. Zero empty `catch (...) { }` blocks in production Kotlin code under app/src/main/java
+     (log sanitized exception class name or record diagnostic event).
 """
 
 from __future__ import annotations
@@ -32,6 +34,7 @@ SKIP_ANNOTATION_RE = re.compile(r"@(?:Ignore|Disabled)\b")
 EMPTY_TEST_RE = re.compile(r"@Test\b[\s\S]{0,160}?\bfun\s+(?:`[^`]+`|\w+)\s*\([^)]*\)\s*\{\s*\}")
 THREAD_SLEEP_RE = re.compile(r"\bThread\.sleep\s*\(")
 RAW_TIMESTAMP_ID_RE = re.compile(r'\bid\s*=\s*"[^"]*(?:\$now(?:Ms)?\b|\$\{\s*System\.currentTimeMillis\s*\(\))')
+EMPTY_CATCH_RE = re.compile(r"\bcatch\s*\([^)]*\)\s*\{\s*\}")
 
 
 def strip_comments_and_strings(text: str) -> str:
@@ -163,6 +166,12 @@ def scan_kotlin_tree(native_dir: Path) -> tuple[list[str], dict[str, int]]:
             ln = raw[: match.start()].count("\n") + 1
             errors.append(
                 f"{path}:{ln}: raw timestamp entity ID (use DateTimeUtils.nextUniqueId instead)"
+            )
+
+        for match in EMPTY_CATCH_RE.finditer(code):
+            ln = code[: match.start()].count("\n") + 1
+            errors.append(
+                f"{path}:{ln}: empty catch block in main source (log sanitized class name or record diagnostic event)"
             )
 
         if "/ui/" in norm and "/ui/theme/" not in norm:

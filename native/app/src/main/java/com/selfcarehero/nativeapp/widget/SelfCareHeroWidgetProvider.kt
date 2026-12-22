@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 import android.widget.RemoteViews
 import com.selfcarehero.nativeapp.MainActivity
 import com.selfcarehero.nativeapp.R
@@ -79,8 +80,9 @@ class SelfCareHeroWidgetProvider : AppWidgetProvider() {
                     views.setOnClickPendingIntent(R.id.widget_root, launchPending)
                     appWidgetManager.updateAppWidget(widgetId, views)
                 }
-            } catch (_: Exception) {
+            } catch (e: Exception) {
                 // Keep previous widget snapshot on transient storage/database errors.
+                Log.w(TAG, "Widget update skipped: ${e::class.java.simpleName}")
             } finally {
                 runCatching { pendingResult?.finish() }
             }
@@ -88,6 +90,7 @@ class SelfCareHeroWidgetProvider : AppWidgetProvider() {
     }
 
     companion object {
+        private const val TAG = "SelfCareHeroWidget"
         const val ACTION_WIDGET_UPDATE = "com.selfcarehero.nativeapp.ACTION_WIDGET_UPDATE"
         private val SUPPORTED_ACTIONS = setOf(
             ACTION_WIDGET_UPDATE,

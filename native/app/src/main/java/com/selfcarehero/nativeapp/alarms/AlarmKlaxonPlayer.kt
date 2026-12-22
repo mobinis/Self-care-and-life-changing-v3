@@ -17,6 +17,7 @@ import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.util.Log
 import com.selfcarehero.nativeapp.domain.AlarmEventDiagnosticPolicy
 import com.selfcarehero.nativeapp.domain.AlarmPresetWavSynthesizer
 import com.selfcarehero.nativeapp.domain.AlarmRingingPolicy
@@ -31,6 +32,7 @@ import kotlin.math.min
  * Runs MediaPlayer + AudioFocus + Vibration on a dedicated HandlerThread to prevent UI ANRs.
  */
 object AlarmKlaxonPlayer {
+    private const val TAG = "AlarmKlaxonPlayer"
     private const val MSG_START = 1
     private const val MSG_STOP = 2
     private const val MSG_RAMP_VOLUME = 3
@@ -244,7 +246,7 @@ object AlarmKlaxonPlayer {
                             isPlaying && !focusState.userSilenced && !focusState.pausedByTransientFocus
                         }
                         if (shouldFallback) {
-                            startEmergencyToneFallback()
+                            startEmergencyToneFallback(context)
                         }
                         true
                     }
@@ -272,7 +274,7 @@ object AlarmKlaxonPlayer {
 
         val silencedNow = synchronized(lock) { focusState.userSilenced || focusState.pausedByTransientFocus }
         if (!startedPlayer) {
-            if (!silencedNow) startEmergencyToneFallback()
+            if (!silencedNow) startEmergencyToneFallback(context)
         } else if (crescendoDurationMs > 0L && !silencedNow) {
             handler?.sendEmptyMessageDelayed(MSG_RAMP_VOLUME, VOLUME_STEP_INTERVAL_MS)
         }
@@ -331,7 +333,8 @@ object AlarmKlaxonPlayer {
                 if (it.isPlaying) it.stop()
                 it.release()
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to stop preview player: ${e::class.java.simpleName}")
         } finally {
             previewPlayer = null
         }
@@ -362,7 +365,7 @@ object AlarmKlaxonPlayer {
             }.onFailure {
                 runCatching { player.release() }
                 if (mediaPlayer === player) mediaPlayer = null
-                startEmergencyToneFallback()
+                startEmergencyToneFallback(context)
             }
         } else {
             startOnWorkerThread(context, cfg)
@@ -497,7 +500,7 @@ object AlarmKlaxonPlayer {
         }
     }
 
-    private fun startEmergencyToneFallback() {
+    private fun startEmergencyToneFallback(context: Context? = null) {
         val allowed = synchronized(lock) {
             isPlaying && focusState.isRinging && !focusState.userSilenced && !focusState.pausedByTransientFocus
         }
@@ -507,7 +510,17 @@ object AlarmKlaxonPlayer {
             toneGenerator = ToneGenerator(AudioManager.STREAM_ALARM, 90).apply {
                 startTone(ToneGenerator.TONE_SUP_RINGTONE)
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w(TAG, "Emergency alarm tone fallback failed: ${e::class.java.simpleName}")
+            if (context != null) {
+                runCatching {
+                    DeviceProtectedAlarmStore(context).appendEvent(
+                        alarmId = "klaxon_audio",
+                        eventType = AlarmEventDiagnosticPolicy.EVENT_ERROR,
+                        detail = "emergency_tone_fallback_failed=${e::class.java.simpleName}"
+                    )
+                }
+            }
         }
     }
 
@@ -544,7 +557,15 @@ object AlarmKlaxonPlayer {
                         .build()
                 )
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w(TAG, "Alarm vibration failed: ${e::class.java.simpleName}")
+            runCatching {
+                DeviceProtectedAlarmStore(context).appendEvent(
+                    alarmId = "klaxon_vibration",
+                    eventType = AlarmEventDiagnosticPolicy.EVENT_ERROR,
+                    detail = "vibration_failed=${e::class.java.simpleName}"
+                )
+            }
         }
     }
 
@@ -602,7 +623,8 @@ object AlarmKlaxonPlayer {
             val req = audioFocusRequest ?: return
             val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
             am.abandonAudioFocusRequest(req)
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to abandon alarm audio focus: ${e::class.java.simpleName}")
         } finally {
             audioFocusRequest = null
         }
@@ -614,20 +636,23 @@ object AlarmKlaxonPlayer {
                 if (it.isPlaying) it.stop()
                 it.release()
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to stop mediaPlayer: ${e::class.java.simpleName}")
         } finally {
             mediaPlayer = null
         }
         try {
             toneGenerator?.stopTone()
             toneGenerator?.release()
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to stop toneGenerator: ${e::class.java.simpleName}")
         } finally {
             toneGenerator = null
         }
         try {
             vibrator?.cancel()
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to cancel vibrator: ${e::class.java.simpleName}")
         } finally {
             vibrator = null
         }

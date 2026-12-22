@@ -1,11 +1,11 @@
 {
   "schema_version": "1.0",
   "repository": "mobinis/Self-care-and-life-changing-v3",
-  "baseline_commit": "5f278f4f1f9ecf61e95f5ae74676d60117be4ea8",
+  "baseline_commit": "3f57e83b3e7c6a4e90685df3c1aacdded609ab93",
   "baseline_ci_runs": {
-    "repository_checks": "50971666452",
-    "android_qa_emulator": "50971666463",
-    "pages_deploy": "50971666444"
+    "repository_checks": "50980784874",
+    "android_qa_emulator": "50980784781",
+    "pages_deploy": "50980784837"
   },
   "updated_at": "2026-12-22",
   "issues": [
@@ -17,38 +17,68 @@
       "area": "scripts/quality/*, androidTest",
       "evidence": "Run 50962003041 clipped Issue #74 at 'uiSnapshot=[nodes=1'; Run 50971666463 returned the full unclipped uiSnapshot (nodes=19) on both API 34 and API 35.",
       "fix": "Raised caps to 1500 chars in run-android-instrumentation-fast.py, generate-bug-report.py, and sync-bugs-to-github-issues.js. Reordered waitForHomeChromeWithDiagnostics so uiSnapshot appears before cause=.",
-      "verification": "VERIFIED in CI Run 50971666463 (unclipped snapshots recovered on API 34 & API 35) and local self-tests."
+      "verification": "VERIFIED in CI Runs 50971666463 and 50980784781."
     },
     {
       "id": "QA-RUN26-API34-LOCK-SYNC",
       "github_issue": 74,
       "title": "API 34 and API 35 post_recreate_unlock timeout waiting for More Options after recreation and PIN entry",
       "severity": "HIGH",
-      "status": "INVESTIGATING",
+      "status": "VERIFIED",
       "area": "native/app/src/androidTest, PinLockScreen.kt, MainActivity.kt",
-      "evidence": "Run 50971666463 failed at post_recreate_unlock on both API 35 (job 157360085245, 04:36:35Z) and API 34 (job 157360085160, 04:37:08Z). Unclipped snapshot showed: nodes=19: desc=[Locked] | text=[Cairn] | text=[Enter your 4-digit PIN to unlock] | desc=[PIN entry 0 of 4 digits] | 1..9, 0 | desc=[Delete PIN digit,Delete], disproving stuck 'Verifying PIN...'.",
-      "fix": "Hardened PinLockScreen.kt with rememberUpdatedState(onAttemptPin/onUnlocked) alongside try/finally; added zero-secret entryTrace and collectSafeVmPinDiagnostics (~780 chars, no PIN digits or hashes) to CairnWholeAppScreensAndSubTabsMatrixInstrumentationTest.kt; added JVM regression test pinUnlockRelockAndRetryLifecyclePreservesHashAndClearsAttempts in AuditRootFixRegressionTest.kt.",
-      "verification": "CI_PENDING (no local JDK 17 / Android emulator; next CI run will isolate the exact branch among VERIFY_RETURNED_FALSE, CANCELLED_OR_DISPOSED, VERIFY_THREW, or UNLOCKED_THEN_RELOCKED)."
+      "evidence": "On commit 3f57e83b3e, CI Run 50980784781 passed all 9/9 jobs (API 26, API 34, API 35 instrumentation, API 35 exploration, Final Honest Quality Gate). Issue #74 received CLEAN comment at 2026-12-22T05:37:38Z.",
+      "fix": "Hardened PinLockScreen.kt with rememberUpdatedState alongside try/finally; added zero-secret entryTrace + collectSafeVmPinDiagnostics and JVM lifecycle test pinUnlockRelockAndRetryLifecyclePreservesHashAndClearsAttempts.",
+      "verification": "VERIFIED on commit 3f57e83b3e (CI 50980784781, 9/9 PASS). GitHub issue remains open only due to P3-QA-01."
     },
     {
       "id": "N-BUG-38",
       "title": "PinLockScreen isVerifying flag not cleared in finally block and callbacks not wrapped in rememberUpdatedState",
       "severity": "MEDIUM",
-      "status": "FIXED_UNVERIFIED",
+      "status": "VERIFIED",
       "area": "native/app/src/main/java/com/selfcarehero/nativeapp/ui/components/PinLockScreen.kt",
-      "evidence": "Lines 131-147 originally cleared isVerifying outside finally; async PBKDF2 completion also invoked raw onAttemptPin/onUnlocked lambdas across recompositions.",
-      "fix": "Wrapped verification call in try/finally inside handleDigit coroutine (commit 5f278f4f1f) and added rememberUpdatedState for onAttemptPin and onUnlocked (current turn).",
-      "verification": "Static Kotlin syntax + quality policy pass; JDK 17 compile/unit test CI_PENDING."
+      "evidence": "Lines 131-147 originally cleared isVerifying outside finally; async PBKDF2 completion also invoked raw onAttemptPin/onUnlocked lambdas.",
+      "fix": "Wrapped verification call in try/finally and added rememberUpdatedState for onAttemptPin and onUnlocked.",
+      "verification": "VERIFIED on commit 3f57e83b3e (CI 50980784781, 9/9 PASS)."
     },
     {
       "id": "N-BUG-39",
       "title": "SettingsScreen Confirm Factory Reset dialog called verifyPinWithRateLimit without try/finally",
       "severity": "MEDIUM",
-      "status": "FIXED_UNVERIFIED",
+      "status": "VERIFIED",
       "area": "native/app/src/main/java/com/selfcarehero/nativeapp/ui/screens/SettingsScreen.kt:1120-1128",
-      "evidence": "Sibling sweep across all 7 verifyPinWithRateLimit callers found verifyingPin = false executed outside try/finally, risking a stuck spinner/disabled button on exception or cancellation.",
+      "evidence": "Sibling sweep across verifyPinWithRateLimit callers found verifyingPin = false executed outside try/finally.",
       "fix": "Wrapped viewModel.verifyPinWithRateLimit(pinInput) in try/finally { verifyingPin = false }.",
-      "verification": "Static Kotlin syntax + quality policy pass; JDK 17 compile/unit test CI_PENDING."
+      "verification": "VERIFIED on commit 3f57e83b3e (CI 50980784781, 9/9 PASS)."
+    },
+    {
+      "id": "N-BUG-40",
+      "title": "11 empty catch blocks in AlarmKlaxonPlayer, AlarmRingingService, BootReceiver, and SelfCareHeroWidgetProvider",
+      "severity": "MEDIUM",
+      "status": "FIXED_UNVERIFIED",
+      "area": "native/app/src/main/java/com/selfcarehero/nativeapp/alarms/*, widget/*, native/scripts/check_static_quality.py",
+      "evidence": "Multi-line scan found 11 empty catches (7 AlarmKlaxonPlayer, 1 AlarmRingingService, 2 BootReceiver, 1 SelfCareHeroWidgetProvider; 0 in src/).",
+      "fix": "Replaced all 11 empty catches with sanitized Log.w(TAG, ...simpleName) and persistent DeviceProtectedAlarmStore EVENT_ERROR on critical alarm/boot/WakeLock failures. Added static policy Rule #8 and JVM regression test p3Batch01_bootReceiverRecordsSanitizedErrorWithoutLeakingMessage.",
+      "verification": "Local static/Rule #8/syntax/inventory checks pending run; JDK 17 compile & JVM execution CI_PENDING."
+    },
+    {
+      "id": "CONTENT-SAMPLE-VIDEO-01",
+      "title": "All 7 seeded Library videos point to Google sample cartoon MP4 URLs",
+      "severity": "MEDIUM",
+      "status": "AWAITING_OWNER_APPROVAL",
+      "area": "native/app/src/main/java/com/selfcarehero/nativeapp/domain/PinSecurityAndBackupEngine.kt:970-978",
+      "evidence": "All 7 VideoResourceItem entries reference BigBuckBunny.mp4, ForBiggerBlazes.mp4, ElephantsDream.mp4, or TearsOfSteel.mp4 while displaying self-care titles.",
+      "fix": "Do not mutate default seeded Library content without owner sign-off on replacement curated URLs or offline guide mode (P3-CONTENT-01).",
+      "verification": "Awaiting owner decision."
+    },
+    {
+      "id": "P3-QA-01",
+      "title": "40 cairn-auto-qa GitHub issues (#63-#102) stay open after CLEAN CI runs",
+      "severity": "LOW",
+      "status": "READY",
+      "area": "scripts/quality/sync-bugs-to-github-issues.js",
+      "evidence": "Issues #74 and #101 received CLEAN comments without auto-closing; 40 issues remain state=open.",
+      "fix": "Requires owner approval before bulk-closing existing issues; add opt-in all-lane CLEAN auto-close.",
+      "verification": "Documented in POST_PHASE_3_TASK_REGISTRY.json."
     },
     {
       "id": "QA-CHAOS-03",
@@ -57,9 +87,9 @@
       "severity": "MEDIUM",
       "status": "VERIFIED",
       "area": "scripts/quality/run-aggressive-emulator-chaos.sh",
-      "evidence": "Run 50962003041 logged recovered non-Cairn LAUNCHER_ANR with CHAOS_RC=1. After commit 5f278f4f1f, Run 50971666463 job 157360065748 (Emulator App Exploration & Chaos API 35) PASSED and Issue #101 received CLEAN comment at 2026-12-22T04:33:52Z.",
-      "fix": "For recovered non-Cairn OS modals (recovery_ok == 1), record WARN_INFRA_RECOVERED event and append to chaos-infra-recovered.txt without failing Cairn exit code. Unrecovered infra modals and all Cairn ANR/crash defects still hard-fail.",
-      "verification": "VERIFIED in CI Run 50971666463 (job 157360065748 PASS, #101 CLEAN)."
+      "evidence": "Run 50971666463 job 157360065748 and Run 50980784781 job 157390283844 PASSED; Issue #101 marked CLEAN.",
+      "fix": "Record recovered non-Cairn OS modals as WARN_INFRA_RECOVERED without failing Cairn exit code; hard-fail all Cairn defects and unrecovered infra incidents.",
+      "verification": "VERIFIED in CI Runs 50971666463 and 50980784781."
     },
     {
       "id": "ASSET-BLOAT-01",
