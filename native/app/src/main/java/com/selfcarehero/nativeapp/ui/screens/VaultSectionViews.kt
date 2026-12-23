@@ -1,0 +1,927 @@
+package com.selfcarehero.nativeapp.ui.screens
+
+import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.selfcarehero.nativeapp.domain.SafeExternalLinkPolicy
+import com.selfcarehero.nativeapp.domain.VaultResourceType
+import com.selfcarehero.nativeapp.domain.VaultSavedResourceItem
+import com.selfcarehero.nativeapp.domain.VaultSection
+import com.selfcarehero.nativeapp.domain.VaultWorkspaceEngine
+import com.selfcarehero.nativeapp.domain.VaultWorkspaceSnapshot
+import com.selfcarehero.nativeapp.ui.GrowthHub
+import com.selfcarehero.nativeapp.ui.SanctuaryRoute
+import com.selfcarehero.nativeapp.ui.components.CairnCard
+import com.selfcarehero.nativeapp.ui.components.CairnEmptyState
+import com.selfcarehero.nativeapp.ui.components.CairnIcons
+import com.selfcarehero.nativeapp.ui.components.CairnPrimaryButton
+import com.selfcarehero.nativeapp.ui.components.CairnSecondaryButton
+import com.selfcarehero.nativeapp.ui.components.CairnSectionTitle
+import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
+import com.selfcarehero.nativeapp.ui.components.CairnStatPill
+import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
+import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
+import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
+
+@OptIn(ExperimentalLayoutApi::class)
+fun LazyListScope.vaultOverviewSection(
+    snapshot: VaultWorkspaceSnapshot,
+    onSelectSection: (VaultSection) -> Unit,
+    onOpenFieldbook: (String?) -> Unit,
+    onLockNow: () -> Unit,
+    onNavigate: (SanctuaryRoute) -> Unit,
+    onNavigateGrowth: (GrowthHub) -> Unit
+) {
+    val privacy = snapshot.privacy
+    val knowledge = snapshot.knowledge
+    val records = snapshot.records
+    val structure = snapshot.structure
+
+    // Quick orientation stat row (zero private journal text or mood values)
+    item(key = "vault_overview_stats") {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            CairnStatPill(
+                label = "Journal",
+                value = if (privacy.isJournalLocked) "Locked" else "${privacy.safeJournalTotalCount ?: 0}",
+                categoryKey = "rest",
+                icon = if (privacy.isJournalLocked) CairnIcons.Lock else CairnIcons.FileText,
+                modifier = Modifier.weight(1f)
+            )
+            CairnStatPill(
+                label = "Notes",
+                value = "${knowledge.fieldbookActiveCount + knowledge.learnedTotalCount}",
+                categoryKey = "learning",
+                icon = CairnIcons.BookOpen,
+                modifier = Modifier.weight(1f)
+            )
+            CairnStatPill(
+                label = "Records",
+                value = "${records.lifeAtlasSummary.totalActive}",
+                categoryKey = "deep-work",
+                icon = CairnIcons.FolderOpen,
+                modifier = Modifier.weight(1f)
+            )
+            CairnStatPill(
+                label = "Nodes",
+                value = "${structure.stats.activeNodeCount}",
+                categoryKey = "systems",
+                icon = CairnIcons.Layers,
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+
+    // A. Journal & Reflections — exact title contract preserved for Robolectric & instrumentation tests
+    item(key = "vault_overview_journal") {
+        val style = LocalSanctuaryStyle.current
+        val restPal = style.categoryPalette("rest")
+        CairnCard(borderColor = restPal.border) {
+            CairnSectionTitle(
+                title = "Journal & Reflections",
+                subtitle = "Private daily logs, mood check-ins & weekly reviews",
+                categoryKey = "rest",
+                icon = if (privacy.isJournalLocked) CairnIcons.Lock else CairnIcons.FileText,
+                badgeText = when {
+                    privacy.isJournalLocked -> "Protected"
+                    privacy.pinLockEnabled -> "Unlocked"
+                    else -> "Local"
+                }
+            )
+            CairnSunkenBox {
+                if (privacy.isJournalLocked) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = CairnIcons.Lock,
+                            contentDescription = null,
+                            tint = style.text2,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = "Protected by App Lock. Entry titles, text, tags, moods, and counts are hidden here.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = style.text2
+                        )
+                    }
+                } else {
+                    val total = privacy.safeJournalTotalCount ?: 0
+                    val todayCount = privacy.safeJournalTodayCount ?: 0
+                    val reviewsText = if (privacy.isReviewsLocked) {
+                        "Weekly reviews: Locked"
+                    } else {
+                        "Weekly reviews: ${privacy.safeWeeklyReviewsCount ?: 0}"
+                    }
+                    Text(
+                        text = "$total reflection record(s) stored privately on this device · $todayCount today · $reviewsText.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = style.text
+                    )
+                    Text(
+                        text = "Private entries open inside the dedicated Journal workspace — never previewed here.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = style.text2
+                    )
+                }
+            }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                CairnPrimaryButton(onClick = { onNavigate(SanctuaryRoute.REFLECT) }) {
+                    Text(if (privacy.isJournalLocked) "Unlock & Open Journal" else "Open Journal & Reflect")
+                }
+                CairnSecondaryButton(onClick = { onSelectSection(VaultSection.JOURNAL) }) {
+                    Text("Privacy & Details")
+                }
+                if (privacy.pinLockEnabled && privacy.isUnlocked) {
+                    CairnSecondaryButton(onClick = onLockNow) {
+                        Text("Lock Now")
+                    }
+                }
+            }
+        }
+    }
+
+    // B. Notes & Knowledge (clearly separated from private journal)
+    item(key = "vault_overview_knowledge") {
+        val style = LocalSanctuaryStyle.current
+        val learnPal = style.categoryPalette("learning")
+        CairnCard(borderColor = learnPal.border) {
+            CairnSectionTitle(
+                title = "Notes & Knowledge",
+                subtitle = "Reusable Fieldbook guides, Things I Learned, concepts, quotes & playbooks",
+                categoryKey = "learning",
+                icon = CairnIcons.BookOpen,
+                badgeText = "${knowledge.fieldbookActiveCount + knowledge.learnedTotalCount} items"
+            )
+            Text(
+                text = "Separate from your private journal: keep reusable playbooks, references, and insights you want to revisit across Cairn.",
+                style = MaterialTheme.typography.bodySmall,
+                color = style.text2
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                CairnTagBadge(text = "${knowledge.fieldbookActiveCount} Fieldbook Guides")
+                CairnTagBadge(text = "${knowledge.learnedTotalCount} Things Learned")
+                if (knowledge.bookQuotesCount > 0) {
+                    CairnTagBadge(text = "${knowledge.bookQuotesCount} Book Quotes")
+                }
+                if (knowledge.explorationsCount > 0) {
+                    CairnTagBadge(text = "${knowledge.explorationsCount} Explorations")
+                }
+            }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                CairnPrimaryButton(onClick = { onOpenFieldbook(null) }) {
+                    Text("Open Fieldbook")
+                }
+                CairnSecondaryButton(onClick = { onNavigateGrowth(GrowthHub.THINGS_LEARNED) }) {
+                    Text("Things I Learned")
+                }
+                CairnSecondaryButton(onClick = { onSelectSection(VaultSection.KNOWLEDGE) }) {
+                    Text("Browse Notes")
+                }
+            }
+        }
+    }
+
+    // C, D, E grouped cleanly as distinct destination cards (not a flat identical list)
+    item(key = "vault_overview_records_structure_resources") {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            VaultDestinationCard(
+                title = "Life Records (Life Atlas)",
+                subtitle = if (records.populatedRealms.isNotEmpty()) {
+                    "${records.lifeAtlasSummary.totalActive} active records across ${records.populatedRealms.size} populated realm(s) · ${records.totalLogsCount} log(s)"
+                } else {
+                    "Important info, inventories, personal records & tracked metrics"
+                },
+                badge = "${records.lifeAtlasSummary.totalActive} active",
+                icon = CairnIcons.FolderOpen,
+                categoryKey = "deep-work",
+                primaryLabel = "Open Life Atlas",
+                onPrimary = { onNavigateGrowth(GrowthHub.LIFE_ATLAS) },
+                secondaryLabel = "View Summary",
+                onSecondary = { onSelectSection(VaultSection.RECORDS) }
+            )
+            VaultDestinationCard(
+                title = "Mind Map & Knowledge Structure",
+                subtitle = if (structure.stats.activeNodeCount > 0) {
+                    "${structure.stats.rootCount} root(s) · ${structure.stats.activeNodeCount} nodes · ${structure.relationshipCount} relationship link(s)"
+                } else {
+                    "Hierarchical pillars, habits & connected concept relationships"
+                },
+                badge = "${structure.stats.activeNodeCount} nodes",
+                icon = CairnIcons.Layers,
+                categoryKey = "systems",
+                primaryLabel = "Open Mind Map",
+                onPrimary = { onNavigateGrowth(GrowthHub.MINDMAP) },
+                secondaryLabel = "View Structure",
+                onSecondary = { onSelectSection(VaultSection.STRUCTURE) }
+            )
+            VaultDestinationCard(
+                title = "Saved Resources",
+                subtitle = "Same canonical books, courses, .clx packs, videos & links discovered in Learn (zero duplicate store)",
+                badge = "${snapshot.resources.size} saved",
+                icon = CairnIcons.Globe,
+                categoryKey = "joy",
+                primaryLabel = "Browse Resources",
+                onPrimary = { onSelectSection(VaultSection.RESOURCES) },
+                secondaryLabel = "Manage Library",
+                onSecondary = { onNavigateGrowth(GrowthHub.LIBRARY) }
+            )
+        }
+    }
+
+    // Privacy, calm tool & backup links
+    item(key = "vault_overview_footer") {
+        val style = LocalSanctuaryStyle.current
+        CairnCard(borderColor = style.line) {
+            Text(
+                text = "Local-First Storage & Backup",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = style.text
+            )
+            Text(
+                text = "Your journal, Fieldbook, Life Atlas, Mind Map, and saved resources remain on this device unless you explicitly export an encrypted backup.",
+                style = MaterialTheme.typography.labelSmall,
+                color = style.text2
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                CairnSecondaryButton(onClick = { onNavigate(SanctuaryRoute.URGE) }) {
+                    Text(if (privacy.isUrgesLocked) "Urge Reset (Locked)" else "Urge Surfing Reset")
+                }
+                CairnSecondaryButton(onClick = { onNavigate(SanctuaryRoute.SETTINGS) }) {
+                    Text("Backup & Lock Settings")
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+fun LazyListScope.vaultJournalSection(
+    snapshot: VaultWorkspaceSnapshot,
+    onLockNow: () -> Unit,
+    onNavigate: (SanctuaryRoute) -> Unit
+) {
+    val privacy = snapshot.privacy
+    item(key = "vault_journal_privacy_status") {
+        val style = LocalSanctuaryStyle.current
+        val restPal = style.categoryPalette("rest")
+        CairnCard(borderColor = restPal.border) {
+            CairnSectionTitle(
+                title = "Journal & Reflections",
+                subtitle = "Protected pathway into Cairn's existing Reflect & Journal editor",
+                categoryKey = "rest",
+                icon = if (privacy.isJournalLocked) CairnIcons.Lock else CairnIcons.ShieldCheck,
+                badgeText = if (privacy.pinLockEnabled) "App Lock ON" else "App Lock OFF"
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                CairnTagBadge(
+                    text = "Journal: ${if (privacy.isJournalLocked) "Locked" else if (privacy.pinLockEnabled) "Unlocked" else "Open"}",
+                    isEmber = privacy.isJournalLocked
+                )
+                CairnTagBadge(
+                    text = "Reviews: ${if (privacy.isReviewsLocked) "Locked" else if (privacy.pinLockEnabled) "Unlocked" else "Open"}",
+                    isEmber = privacy.isReviewsLocked
+                )
+                CairnTagBadge(
+                    text = "Urges: ${if (privacy.isUrgesLocked) "Locked" else if (privacy.pinLockEnabled) "Unlocked" else "Open"}",
+                    isEmber = privacy.isUrgesLocked
+                )
+                CairnTagBadge(
+                    text = "Biometric: ${if (privacy.biometricEnabled) "Enabled" else "Off"}"
+                )
+            }
+            CairnSunkenBox {
+                Text(
+                    text = "Privacy guarantee: Vault never displays journal titles, body text, tags, mood values, or weekly review prose. All reading and writing happens through the existing locked Reflect screen.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = style.text2
+                )
+            }
+            if (!privacy.isJournalLocked) {
+                val total = privacy.safeJournalTotalCount ?: 0
+                val today = privacy.safeJournalTodayCount ?: 0
+                val linked = privacy.safeJournalLinkedCount ?: 0
+                val moodToday = if (privacy.hasMoodToday == true) "Logged today" else "Not logged today"
+                Text(
+                    text = "Safe metadata: $total active entry(s) · $today today · $linked linked to entities · Mood check-in: $moodToday.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = style.text
+                )
+            } else {
+                Text(
+                    text = "Metadata and previews are withheld while your Journal lock is engaged.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = style.text2
+                )
+            }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                CairnPrimaryButton(onClick = { onNavigate(SanctuaryRoute.REFLECT) }) {
+                    Text(if (privacy.isJournalLocked) "Unlock & Open Journal" else "Open Journal & Reflect")
+                }
+                if (privacy.pinLockEnabled && privacy.isUnlocked) {
+                    CairnSecondaryButton(onClick = onLockNow) {
+                        Text("Lock Session Now")
+                    }
+                }
+                CairnSecondaryButton(onClick = { onNavigate(SanctuaryRoute.SETTINGS) }) {
+                    Text("Configure Lock & Backup")
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+fun LazyListScope.vaultKnowledgeSection(
+    snapshot: VaultWorkspaceSnapshot,
+    onOpenFieldbook: (String?) -> Unit,
+    onNavigateGrowth: (GrowthHub) -> Unit
+) {
+    val knowledge = snapshot.knowledge
+
+    item(key = "vault_knowledge_distinction") {
+        val style = LocalSanctuaryStyle.current
+        CairnCard(borderColor = style.lineStrong) {
+            CairnSectionTitle(
+                title = "Notes & Knowledge",
+                subtitle = "Reusable guides, concepts, quotes, playbooks & insights",
+                categoryKey = "learning",
+                icon = CairnIcons.BookOpen
+            )
+            CairnSunkenBox {
+                Text(
+                    text = "Journal vs. Knowledge: Use Journal for private dated experiences and moods. Use Fieldbook and Things I Learned for durable, reusable notes, playbooks, and insights.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = style.text2
+                )
+            }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                CairnTagBadge(text = "${knowledge.fieldbookActiveCount} active guides")
+                if (knowledge.fieldbookArchivedCount > 0) {
+                    CairnTagBadge(text = "${knowledge.fieldbookArchivedCount} archived")
+                }
+                CairnTagBadge(text = "${knowledge.fieldbookCollectionCount} collections")
+                CairnTagBadge(text = "${knowledge.learnedTotalCount} Things Learned")
+                CairnTagBadge(text = "${knowledge.bookQuotesCount} book quotes")
+            }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                CairnPrimaryButton(onClick = { onOpenFieldbook(null) }) {
+                    Text("Open Fieldbook")
+                }
+                CairnSecondaryButton(onClick = { onNavigateGrowth(GrowthHub.THINGS_LEARNED) }) {
+                    Text("Things I Learned")
+                }
+                CairnSecondaryButton(onClick = { onNavigateGrowth(GrowthHub.EXPLORATION) }) {
+                    Text("Explorations")
+                }
+            }
+        }
+    }
+
+    if (knowledge.learnedBySource.isNotEmpty()) {
+        item(key = "vault_knowledge_sources") {
+            val style = LocalSanctuaryStyle.current
+            CairnCard {
+                Text(
+                    text = "Saved Insights by Origin",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = style.text
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    knowledge.learnedBySource.forEach { (label, count) ->
+                        CairnTagBadge(text = "$label: $count")
+                    }
+                }
+            }
+        }
+    }
+
+    if (!snapshot.hasAnyKnowledgeContent) {
+        item(key = "vault_knowledge_empty") {
+            CairnEmptyState(
+                title = "No reusable notes yet",
+                message = "Create a Fieldbook playbook or capture your first insight in Things I Learned to build a durable personal knowledge base.",
+                icon = CairnIcons.Edit3,
+                categoryKey = "learning",
+                action = {
+                    CairnPrimaryButton(onClick = { onOpenFieldbook(null) }) {
+                        Text("Create First Guide")
+                    }
+                }
+            )
+        }
+    } else {
+        if (knowledge.fieldbookPreviews.isNotEmpty()) {
+            item(key = "vault_fieldbook_heading") {
+                VaultSubHeading("Fieldbook Guides & Playbooks")
+            }
+            items(knowledge.fieldbookPreviews, key = { "fb_${it.id}" }) { guide ->
+                VaultCompactRow(
+                    title = guide.title,
+                    subtitle = "${guide.purposeLabel} · ${guide.shapeLabel}${if (guide.linkedLearnedCount > 0) " · ${guide.linkedLearnedCount} linked note(s)" else ""}",
+                    badge = if (guide.pinned) "Pinned" else if (guide.isSampleStarter) "Sample" else "Guide",
+                    categoryKey = "learning",
+                    icon = CairnIcons.BookOpen,
+                    onClick = { onOpenFieldbook(guide.id) }
+                )
+            }
+        }
+        if (knowledge.learnedPreviews.isNotEmpty()) {
+            item(key = "vault_learned_heading") {
+                VaultSubHeading("Things I Learned & Saved Insights")
+            }
+            items(knowledge.learnedPreviews, key = { "li_${it.id}" }) { item ->
+                VaultCompactRow(
+                    title = item.title,
+                    subtitle = "${item.sourceLabel} · ${item.categoryOrDomain}",
+                    badge = "Note",
+                    categoryKey = "learning",
+                    icon = CairnIcons.Sparkles,
+                    onClick = { onNavigateGrowth(GrowthHub.THINGS_LEARNED) }
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+fun LazyListScope.vaultRecordsSection(
+    snapshot: VaultWorkspaceSnapshot,
+    onNavigateGrowth: (GrowthHub) -> Unit
+) {
+    val records = snapshot.records
+    val summary = records.lifeAtlasSummary
+
+    item(key = "vault_records_header") {
+        val style = LocalSanctuaryStyle.current
+        CairnCard(borderColor = style.categoryPalette("deep-work").border) {
+            CairnSectionTitle(
+                title = "Life Records (Life Atlas)",
+                subtitle = "Existing personal records, inventories, metrics & essentials",
+                categoryKey = "deep-work",
+                icon = CairnIcons.FolderOpen,
+                badgeText = "${summary.totalActive} active"
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                CairnTagBadge(text = "${summary.dueOrOverdueCount} due")
+                CairnTagBadge(text = "${summary.pinnedCount} pinned")
+                CairnTagBadge(text = "${summary.essentialCount} essentials")
+                CairnTagBadge(text = "${records.totalLogsCount} total logs")
+                if (summary.totalArchived > 0) {
+                    CairnTagBadge(text = "${summary.totalArchived} archived")
+                }
+            }
+            CairnPrimaryButton(onClick = { onNavigateGrowth(GrowthHub.LIFE_ATLAS) }) {
+                Text("Open Life Atlas")
+            }
+        }
+    }
+
+    if (records.populatedRealms.isEmpty()) {
+        item(key = "vault_records_empty") {
+            CairnEmptyState(
+                title = "No Life Atlas records yet",
+                message = "Add your first personal record, inventory, renewal date, or metric in Life Atlas. No categories are fabricated until you track them.",
+                icon = CairnIcons.FolderOpen,
+                categoryKey = "deep-work",
+                action = {
+                    CairnPrimaryButton(onClick = { onNavigateGrowth(GrowthHub.LIFE_ATLAS) }) {
+                        Text("Open Life Atlas")
+                    }
+                }
+            )
+        }
+    } else {
+        item(key = "vault_records_realms_heading") {
+            VaultSubHeading("Active Record Realms")
+        }
+        items(records.populatedRealms, key = { "realm_${it.first.id}" }) { (realm, count) ->
+            VaultCompactRow(
+                title = realm.label,
+                subtitle = realm.subtitle,
+                badge = "$count item(s)",
+                categoryKey = "deep-work",
+                icon = CairnIcons.Database,
+                onClick = { onNavigateGrowth(GrowthHub.LIFE_ATLAS) }
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+fun LazyListScope.vaultStructureSection(
+    snapshot: VaultWorkspaceSnapshot,
+    onNavigateGrowth: (GrowthHub) -> Unit
+) {
+    val structure = snapshot.structure
+    val stats = structure.stats
+
+    item(key = "vault_structure_header") {
+        val style = LocalSanctuaryStyle.current
+        CairnCard(borderColor = style.categoryPalette("systems").border) {
+            CairnSectionTitle(
+                title = "Mind Map & Knowledge Structure",
+                subtitle = "Hierarchical branches, nodes & preserved cross-links",
+                categoryKey = "systems",
+                icon = CairnIcons.Layers,
+                badgeText = "${stats.activeNodeCount} nodes"
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                CairnTagBadge(text = "${stats.rootCount} roots")
+                CairnTagBadge(text = "${stats.activeNodeCount} active nodes")
+                CairnTagBadge(text = "${structure.relationshipCount} relationships")
+                if (stats.archivedCount > 0) {
+                    CairnTagBadge(text = "${stats.archivedCount} archived")
+                }
+            }
+            CairnPrimaryButton(onClick = { onNavigateGrowth(GrowthHub.MINDMAP) }) {
+                Text("Open Mind Map Studio")
+            }
+        }
+    }
+
+    if (structure.rootNodes.isEmpty()) {
+        item(key = "vault_structure_empty") {
+            CairnEmptyState(
+                title = "No Mind Map nodes yet",
+                message = "Open Mind Map to create your first pillar or concept node and connect relationships.",
+                icon = CairnIcons.Layers,
+                categoryKey = "systems",
+                action = {
+                    CairnPrimaryButton(onClick = { onNavigateGrowth(GrowthHub.MINDMAP) }) {
+                        Text("Open Mind Map")
+                    }
+                }
+            )
+        }
+    } else {
+        item(key = "vault_structure_roots_heading") {
+            VaultSubHeading("Root Branches")
+        }
+        items(structure.rootNodes, key = { "mm_${it.id}" }) { root ->
+            VaultCompactRow(
+                title = "${root.emoji} ${root.label}",
+                subtitle = "${root.childCount} direct child node(s) · ${root.relationshipCount} relationship link(s)",
+                badge = "Branch",
+                categoryKey = "systems",
+                icon = CairnIcons.Layers,
+                onClick = { onNavigateGrowth(GrowthHub.MINDMAP) }
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+fun LazyListScope.vaultResourcesSection(
+    snapshot: VaultWorkspaceSnapshot,
+    selectedType: VaultResourceType,
+    onSelectType: (VaultResourceType) -> Unit,
+    onNavigateGrowth: (GrowthHub) -> Unit
+) {
+    val filtered = VaultWorkspaceEngine.filterResourcesByType(snapshot.resources, selectedType)
+
+    item(key = "vault_resources_header") {
+        val style = LocalSanctuaryStyle.current
+        CairnCard(borderColor = style.categoryPalette("joy").border) {
+            CairnSectionTitle(
+                title = "Saved Resources",
+                subtitle = "Single canonical store shared with Learn — zero duplicate copies",
+                categoryKey = "joy",
+                icon = CairnIcons.Globe,
+                badgeText = "${snapshot.resources.size} total"
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                VaultResourceType.entries.forEach { type ->
+                    CairnSelectChip(
+                        label = type.label,
+                        selected = selectedType == type,
+                        onClick = { onSelectType(type) },
+                        isEmberHighlight = selectedType == type
+                    )
+                }
+            }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                CairnSecondaryButton(onClick = { onNavigateGrowth(GrowthHub.LIBRARY) }) {
+                    Text("Manage Library")
+                }
+                CairnSecondaryButton(onClick = { onNavigateGrowth(GrowthHub.EXPLORATION) }) {
+                    Text("Explorations")
+                }
+            }
+        }
+    }
+
+    if (snapshot.resources.isEmpty()) {
+        item(key = "vault_resources_empty") {
+            CairnEmptyState(
+                title = "No saved resources yet",
+                message = "Add books, courses, videos, .clx packs, or exploration links in your canonical Library to access them from both Learn and Vault.",
+                icon = CairnIcons.Archive,
+                categoryKey = "joy",
+                action = {
+                    CairnPrimaryButton(onClick = { onNavigateGrowth(GrowthHub.LIBRARY) }) {
+                        Text("Open Library")
+                    }
+                }
+            )
+        }
+    } else if (filtered.isEmpty()) {
+        item(key = "vault_resources_empty_filter") {
+            CairnEmptyState(
+                title = "No ${selectedType.label.lowercase()} saved",
+                message = "Switch to All to see other canonical resources in your Library.",
+                icon = CairnIcons.Globe,
+                categoryKey = "rest",
+                action = {
+                    CairnSecondaryButton(onClick = { onSelectType(VaultResourceType.ALL) }) {
+                        Text("Show All")
+                    }
+                }
+            )
+        }
+    } else {
+        items(filtered, key = { it.id }) { res ->
+            VaultResourceCard(
+                item = res,
+                onOpen = {
+                    when (res.type) {
+                        VaultResourceType.EXPLORATION_LINK -> onNavigateGrowth(GrowthHub.EXPLORATION)
+                        else -> onNavigateGrowth(GrowthHub.LIBRARY)
+                    }
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun VaultSubHeading(text: String) {
+    val style = LocalSanctuaryStyle.current
+    Text(
+        text = text,
+        style = MaterialTheme.typography.titleSmall,
+        fontWeight = FontWeight.SemiBold,
+        color = style.text,
+        modifier = Modifier
+            .padding(top = 4.dp)
+            .semantics { heading() }
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun VaultDestinationCard(
+    title: String,
+    subtitle: String,
+    badge: String,
+    icon: ImageVector,
+    categoryKey: String,
+    primaryLabel: String,
+    onPrimary: () -> Unit,
+    secondaryLabel: String,
+    onSecondary: () -> Unit
+) {
+    val style = LocalSanctuaryStyle.current
+    val pal = style.categoryPalette(categoryKey)
+    CairnCard(borderColor = style.line) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = pal.ink,
+                modifier = Modifier.size(20.dp)
+            )
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = style.text
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = style.text2
+                )
+            }
+            CairnTagBadge(text = badge, tint = pal.ink, background = pal.soft, border = pal.border)
+        }
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            CairnPrimaryButton(onClick = onPrimary) {
+                Text(primaryLabel)
+            }
+            CairnSecondaryButton(onClick = onSecondary) {
+                Text(secondaryLabel)
+            }
+        }
+    }
+}
+
+@Composable
+private fun VaultCompactRow(
+    title: String,
+    subtitle: String,
+    badge: String,
+    categoryKey: String,
+    icon: ImageVector,
+    onClick: () -> Unit
+) {
+    val style = LocalSanctuaryStyle.current
+    val pal = style.categoryPalette(categoryKey)
+    Surface(
+        shape = RoundedCornerShape(style.controlCorner),
+        color = style.surface,
+        border = BorderStroke(1.dp, style.line),
+        tonalElevation = 0.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = pal.ink,
+                modifier = Modifier.size(20.dp)
+            )
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = style.text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = style.text2,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            CairnTagBadge(text = badge, tint = pal.ink, background = pal.soft, border = pal.border)
+            Icon(
+                imageVector = CairnIcons.ChevronRight,
+                contentDescription = null,
+                tint = style.text2,
+                modifier = Modifier.size(16.dp)
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun VaultResourceCard(
+    item: VaultSavedResourceItem,
+    onOpen: () -> Unit
+) {
+    val style = LocalSanctuaryStyle.current
+    val context = LocalContext.current
+    val pal = style.categoryPalette("joy")
+    CairnCard(borderColor = style.line) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Top
+        ) {
+            Column(
+                modifier = Modifier.weight(1f).padding(end = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = item.title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = style.text,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = item.subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = style.text2,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            CairnTagBadge(text = item.type.label, tint = pal.ink, background = pal.soft, border = pal.border)
+        }
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            CairnTagBadge(text = item.sourceOwnerLabel)
+            if (item.isSeededSample) {
+                CairnTagBadge(text = "Sample", isEmber = true)
+            }
+        }
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            CairnSecondaryButton(onClick = onOpen) {
+                Text("Open")
+            }
+            if (item.externalUrl != null) {
+                CairnSecondaryButton(
+                    onClick = {
+                        val opened = SafeExternalLinkPolicy.openSafeHttpUrl(context, item.externalUrl)
+                        if (!opened) {
+                            Toast.makeText(context, "Unable to open this external link safely.", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                ) {
+                    Text("Open Link")
+                }
+            }
+        }
+    }
+}
