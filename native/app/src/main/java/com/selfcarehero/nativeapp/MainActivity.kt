@@ -99,6 +99,7 @@ import com.selfcarehero.nativeapp.ui.screens.MoneyPillarWorkspaceOverlay
 import com.selfcarehero.nativeapp.ui.screens.PersonalDevelopmentEcosystemWorkspaceOverlay
 import com.selfcarehero.nativeapp.ui.screens.GrowthScreen
 import com.selfcarehero.nativeapp.ui.screens.LearnHubScreen
+import com.selfcarehero.nativeapp.ui.screens.PlanHubScreen
 import com.selfcarehero.nativeapp.ui.screens.VaultHubScreen
 import com.selfcarehero.nativeapp.ui.screens.YouHubScreen
 import com.selfcarehero.nativeapp.ui.screens.InsightsScreen
@@ -633,6 +634,25 @@ internal fun SanctuaryAppRoot(
                         ) {
                             TodayScreen(
                                 viewModel = viewModel,
+                                onNavigate = { route -> navigateTo(route) },
+                                onNavigateGrowth = { hub -> navigateTo(SanctuaryRoute.GROWTH, hub) }
+                            )
+                        }
+                    }
+                    composable(SanctuaryRoute.PLAN.route) {
+                        ResolveScreenSanctuaryStyle(
+                            screenKey = "systems",
+                            themeSettings = appState.themePersonalization,
+                            presetOverride = prefs.stylePreset,
+                            isDarkMode = isDarkMode,
+                            tier4ThemePack = activeThemePack,
+                            tier4FontPack = activeFontPack,
+                            tier4FontScale = resolvedFontScale.toFloat(),
+                            tier4ReducedMotion = tier4ReducedMotion
+                        ) {
+                            PlanHubScreen(
+                                viewModel = viewModel,
+                                onOpenTimeBlocking = { navigateTo(SanctuaryRoute.TIME_BLOCK) },
                                 onNavigate = { route -> navigateTo(route) },
                                 onNavigateGrowth = { hub -> navigateTo(SanctuaryRoute.GROWTH, hub) }
                             )

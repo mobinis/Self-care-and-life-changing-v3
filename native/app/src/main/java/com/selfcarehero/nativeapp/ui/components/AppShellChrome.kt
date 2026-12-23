@@ -153,6 +153,7 @@ fun SanctuaryHeaderBar(
                 } else {
                     val routeCategory = remember(currentRoute, selectedGrowthHub) {
                         when (currentRoute) {
+                            SanctuaryRoute.PLAN -> "systems"
                             SanctuaryRoute.TIME_BLOCK -> "deep-work"
                             SanctuaryRoute.LEARN -> "learning"
                             SanctuaryRoute.VAULT -> "rest"
@@ -905,7 +906,7 @@ fun SanctuaryBottomBar(
                         selected = activeNavGroup == BottomNavGroupId.PLAN,
                         onClick = {
                             haptic.performIfEnabled(style.hapticsEnabled)
-                            onSelectRoute(SanctuaryRoute.TIME_BLOCK)
+                            onSelectRoute(SanctuaryRoute.PLAN)
                         },
                         modifier = Modifier.weight(1f)
                     )

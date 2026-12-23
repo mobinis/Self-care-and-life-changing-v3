@@ -40,6 +40,8 @@ class Phase2NavigationAndHomeTest {
         assertFalse(chrome.contains("""label = "Systems""""))
 
         assertEquals(BottomNavGroupId.TODAY, TodayNavigationEngine.resolveBottomNavGroup("today"))
+        assertEquals(BottomNavGroupId.PLAN, TodayNavigationEngine.resolveBottomNavGroup("plan"))
+        assertEquals(BottomNavGroupId.PLAN, TodayNavigationEngine.resolveBottomNavGroup("timeblocking"))
         assertEquals(BottomNavGroupId.PLAN, TodayNavigationEngine.resolveBottomNavGroup("timeblock"))
         assertEquals(BottomNavGroupId.LEARN, TodayNavigationEngine.resolveBottomNavGroup("learn"))
         assertEquals(BottomNavGroupId.VAULT, TodayNavigationEngine.resolveBottomNavGroup("vault"))
@@ -123,7 +125,7 @@ class Phase2NavigationAndHomeTest {
         val manifest = File(appDir, "src/main/AndroidManifest.xml").readText()
 
         listOf(
-            "TODAY(", "TIME_BLOCK(", "LEARN(", "VAULT(", "YOU(",
+            "TODAY(", "PLAN(", "TIME_BLOCK(", "LEARN(", "VAULT(", "YOU(",
             "GROWTH(", "INSIGHTS(", "REFLECT(", "URGE(", "REMINDERS(", "SETTINGS(",
             "AI_HUB(", "PLUGINS(", "PLUGIN_DETAIL(", "PLUGIN_EDITOR("
         ).forEach { route ->

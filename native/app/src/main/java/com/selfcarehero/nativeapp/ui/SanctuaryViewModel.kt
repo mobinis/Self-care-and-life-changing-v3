@@ -192,7 +192,8 @@ import kotlin.math.min
 
 enum class SanctuaryRoute(val route: String, val label: String) {
     TODAY("today", "Today"),
-    TIME_BLOCK("timeblocking", "Plan"),
+    PLAN("plan", "Plan"),
+    TIME_BLOCK("timeblocking", "Time Blocking"),
     LEARN("learn", "Learn"),
     VAULT("vault", "Vault"),
     YOU("you", "You"),

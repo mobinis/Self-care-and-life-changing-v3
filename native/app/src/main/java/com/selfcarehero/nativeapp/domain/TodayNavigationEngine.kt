@@ -102,7 +102,7 @@ object TodayNavigationEngine {
 
     private const val MAX_NAV_HISTORY = 16
     private val supportedRouteIds = setOf(
-        "today", "timeblocking", "learn", "vault", "you",
+        "today", "plan", "timeblocking", "learn", "vault", "you",
         "growth", "insights", "reflect", "urge",
         "settings", "reminders", "ai_hub", "plugins", "plugin_editor", "plugin_detail"
     )
@@ -114,7 +114,7 @@ object TodayNavigationEngine {
     fun normalizeDestination(routeId: String, growthHubId: String? = null): NavDestinationRecord {
         val requestedRoute = routeId.trim().lowercase(Locale.ROOT)
         val canonicalRoute = when (requestedRoute) {
-            "timeblock", "time_block", "plan" -> "timeblocking"
+            "timeblock", "time_block" -> "timeblocking"
             "home" -> "today"
             else -> requestedRoute
         }
@@ -135,11 +135,17 @@ object TodayNavigationEngine {
                 navGroup = BottomNavGroupId.TODAY,
                 fallbackBack = NavDestinationRecord("today")
             )
-            "timeblocking" -> RouteScreenMeta(
+            "plan" -> RouteScreenMeta(
                 title = "Plan",
-                subtitle = "Time blocks, systems & priorities",
+                subtitle = "Goals, tasks, routines & reviews",
                 navGroup = BottomNavGroupId.PLAN,
                 fallbackBack = NavDestinationRecord("today")
+            )
+            "timeblocking" -> RouteScreenMeta(
+                title = "Time Blocking",
+                subtitle = "Timeline, focus timer & day scheduling",
+                navGroup = BottomNavGroupId.PLAN,
+                fallbackBack = NavDestinationRecord("plan")
             )
             "learn" -> RouteScreenMeta(
                 title = "Learn",
@@ -234,7 +240,7 @@ object TodayNavigationEngine {
             "systems" -> HubMetaSpec(
                 "Life Systems",
                 "Repeatable minimum & recovery plans",
-                NavDestinationRecord("timeblocking"),
+                NavDestinationRecord("plan"),
                 BottomNavGroupId.PLAN
             )
             "things_learned" -> HubMetaSpec(
@@ -246,7 +252,7 @@ object TodayNavigationEngine {
             "roadmap" -> HubMetaSpec(
                 "Roadmap",
                 "Milestones & long-term steps",
-                NavDestinationRecord("timeblocking"),
+                NavDestinationRecord("plan"),
                 BottomNavGroupId.PLAN
             )
             "mindmap" -> HubMetaSpec(

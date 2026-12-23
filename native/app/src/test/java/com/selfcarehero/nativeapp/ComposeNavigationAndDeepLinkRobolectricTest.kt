@@ -119,7 +119,7 @@ class ComposeNavigationAndDeepLinkRobolectricTest {
     @Test
     fun headerBackNavigationPopsMultiStepHistoryInOrder() {
         val vm = createLoadedViewModel()
-        var pendingRoute by mutableStateOf<String?>(SanctuaryRoute.TIME_BLOCK.route)
+        var pendingRoute by mutableStateOf<String?>(SanctuaryRoute.PLAN.route)
         var pendingHub by mutableStateOf<String?>(null)
 
         composeTestRule.setContent {

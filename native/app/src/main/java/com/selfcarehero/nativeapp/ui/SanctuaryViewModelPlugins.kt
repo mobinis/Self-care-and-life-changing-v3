@@ -1469,7 +1469,8 @@ fun SanctuaryViewModel.prepareExportContextPreview(
                     label = r.label,
                     purpose = when (r) {
                         SanctuaryRoute.TODAY -> "Daily Focus Stone, immediate context, recall due & next cue, quick-add links."
-                        SanctuaryRoute.TIME_BLOCK -> "Plan: Now / Plan / Review modes, timeline scheduling, duration presets, focus timer."
+                        SanctuaryRoute.PLAN -> "Plan: Overview priorities, goals & projects/roadmaps, tasks & routines, calendar snapshot, and reviews."
+                        SanctuaryRoute.TIME_BLOCK -> "Time Blocking: Now / Plan / Review modes, timeline scheduling, duration presets, focus timer."
                         SanctuaryRoute.LEARN -> "Learn: Personal development (6 domains), English Studio, financial literacy, library/.clx packs, recall."
                         SanctuaryRoute.VAULT -> "Vault: Journal & reflections (privacy-aware), Things I Learned/Fieldbook, Mind Map, Life Atlas records."
                         SanctuaryRoute.YOU -> "You: Profile & evidence breakdown, Money & Venture Pillar, 16 Whole-Life Domains, Insights, Settings & optional templates."
@@ -1484,7 +1485,7 @@ fun SanctuaryViewModel.prepareExportContextPreview(
                         SanctuaryRoute.PLUGIN_DETAIL -> "Host-owned UI container hosting slot approved.plugin.detail."
                         SanctuaryRoute.AI_HUB -> "AI Co-Pilot with offline harness & cloud model gateway."
                     },
-                    backBehavior = if (r in setOf(SanctuaryRoute.TODAY, SanctuaryRoute.TIME_BLOCK, SanctuaryRoute.LEARN, SanctuaryRoute.VAULT, SanctuaryRoute.YOU)) {
+                    backBehavior = if (r in setOf(SanctuaryRoute.TODAY, SanctuaryRoute.PLAN, SanctuaryRoute.LEARN, SanctuaryRoute.VAULT, SanctuaryRoute.YOU)) {
                         "Root bottom-tab destination."
                     } else {
                         "Pops back to owning hub or Today."

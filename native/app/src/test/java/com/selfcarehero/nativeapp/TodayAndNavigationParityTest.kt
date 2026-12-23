@@ -29,6 +29,7 @@ class TodayAndNavigationParityTest {
     fun resolveRouteMetaCoversAllEightRoutesAndTwelveGrowthHubs() {
         val routes = listOf(
             "today" to "Cairn",
+            "plan" to "Plan",
             "timeblocking" to "Time Blocking",
             "insights" to "Insights",
             "reflect" to "Reflect & Journal",
@@ -78,6 +79,7 @@ class TodayAndNavigationParityTest {
     @Test
     fun bottomNavGroupReturnsNullForSettingsAndRemindersSoNoTabFalselyHighlights() {
         assertEquals(BottomNavGroupId.TODAY, TodayNavigationEngine.resolveBottomNavGroup("today"))
+        assertEquals(BottomNavGroupId.PLAN, TodayNavigationEngine.resolveBottomNavGroup("plan"))
         assertEquals(BottomNavGroupId.PLAN, TodayNavigationEngine.resolveBottomNavGroup("timeblocking"))
         assertEquals(BottomNavGroupId.LEARN, TodayNavigationEngine.resolveBottomNavGroup("learn"))
         assertEquals(BottomNavGroupId.LEARN, TodayNavigationEngine.resolveBottomNavGroup("growth"))
@@ -173,6 +175,14 @@ class TodayAndNavigationParityTest {
         val settingsBack = TodayNavigationEngine.resolveBackDestination(emptyList(), NavDestinationRecord("settings"))
         assertEquals(NavDestinationRecord("today"), settingsBack.target)
         assertEquals("Back to Home", TodayNavigationEngine.getBackButtonLabel(settingsBack.target))
+
+        val tbBack = TodayNavigationEngine.resolveBackDestination(emptyList(), NavDestinationRecord("timeblocking"))
+        assertEquals(NavDestinationRecord("plan"), tbBack.target)
+        assertEquals("Back to Plan", TodayNavigationEngine.getBackButtonLabel(tbBack.target))
+
+        val planBack = TodayNavigationEngine.resolveBackDestination(emptyList(), NavDestinationRecord("plan"))
+        assertEquals(NavDestinationRecord("today"), planBack.target)
+        assertEquals("Back to Home", TodayNavigationEngine.getBackButtonLabel(planBack.target))
     }
 
     @Test
