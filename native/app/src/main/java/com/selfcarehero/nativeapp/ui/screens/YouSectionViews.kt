@@ -365,7 +365,7 @@ fun LazyListScope.youDevelopmentSection(
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             YouSectionRow(
                 title = "Whole-Life Domains (${wl.domains.size})",
-                subtitle = "${wl.completedLessonsCount}/${wl.totalLessonsCount} lessons · ${wl.masteredExercisesCount} exercises passed · avg readiness ${wl.avgReadinessPct}%",
+                subtitle = "${wl.completedLessonsCount}/${wl.totalLessonsCount} lessons · ${wl.masteredExercisesCount} exercises passed · avg evidence ${wl.avgEvidenceIndexPct}%",
                 badge = "Domains",
                 icon = CairnIcons.Compass,
                 categoryKey = "systems",

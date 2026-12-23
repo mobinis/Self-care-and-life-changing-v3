@@ -2858,11 +2858,11 @@ fun TodayScreen(
         // 5c. Whole-Life 16-Domain Readiness & Next Leverage Card (HUBS tab)
         if (activeHomeTab == TodayHomeTab.HUBS) {
         item(key = "whole-life-portfolio-card") {
-            val wlSummary = remember(appState) { WholeLifeDomainEngine.computePortfolioSummary(appState) }
+            val wlSummary = remember(appState) { WholeLifeDomainEngine.computePortfolioSummary(appState, System.currentTimeMillis()) }
             val nextDom = wlSummary.bottleneckDomain
             SanctuarySectionCard(
-                title = "16 Whole-Life Domains · ${wlSummary.avgReadinessPct}%",
-                subtitle = "${wlSummary.completedLessonsCount}/${wlSummary.totalLessonsCount} lessons · ${wlSummary.masteredExercisesCount}/16 checks mastered",
+                title = "16 Whole-Life Domains · ${wlSummary.avgEvidenceIndexPct}% Evidence",
+                subtitle = "${wlSummary.completedLessonsCount}/${wlSummary.totalLessonsCount} lessons · ${wlSummary.masteredExercisesCount}/16 checks · ${wlSummary.evidenceBackedDomainsCount}/16 evidence-backed",
                 categoryKey = "learning",
                 icon = CairnIcons.Globe,
                 actionLabel = "Open Atlas",
@@ -2870,7 +2870,7 @@ fun TodayScreen(
             ) {
                 if (nextDom != null) {
                     Text(
-                        text = "Highest leverage: ${nextDom.domain.shortTitle} (${nextDom.readinessPct}%) — ${nextDom.nextStepHint}",
+                        text = "Next focus: ${nextDom.domain.shortTitle} (${nextDom.evidenceIndexPct}% evidence · ${nextDom.assessmentStateLabel}) — ${nextDom.nextStepHint}",
                         style = MaterialTheme.typography.bodySmall,
                         color = style.text2
                     )

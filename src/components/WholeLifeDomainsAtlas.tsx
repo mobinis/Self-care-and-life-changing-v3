@@ -46,7 +46,7 @@ export const WholeLifeDomainsAtlas: React.FC<{
   } | null>(null);
 
   const today = todayStr();
-  const summary = useMemo(() => computeWholeLifePortfolioSummary(state), [state]);
+  const summary = useMemo(() => computeWholeLifePortfolioSummary(state, Date.now()), [state]);
   const completedLessonSet = useMemo(
     () => new Set(state.wholeLifeProgress?.completedLessonIds ?? []),
     [state.wholeLifeProgress?.completedLessonIds]
@@ -72,7 +72,7 @@ export const WholeLifeDomainsAtlas: React.FC<{
 
   return (
     <div className="space-y-3" data-testid="whole-life-16-atlas">
-      {/* Whole-Life Portfolio Readiness Summary */}
+      {/* Whole-Life Portfolio Evidence Summary */}
       <section className="cairn-card space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
@@ -80,12 +80,20 @@ export const WholeLifeDomainsAtlas: React.FC<{
               Whole-Life 16-Domain Architecture
             </p>
             <h3 className="font-display text-base font-semibold text-[var(--text)]">
-              Connected Learning, Practical Craft & Life Balance
+              Demonstrated Learning, Practical Craft &amp; Completed Outcomes
             </h3>
+            <p className="text-[11px] text-[var(--text-2)]">
+              Evidence Index reflects completed lessons, checks, distinct-day reps, and finished outcomes. Self-reports and open plans are shown separately.
+            </p>
           </div>
-          <span className="rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2.5 py-1 font-mono-num text-xs font-bold text-[var(--ember-text)]">
-            {summary.avgReadinessPct}% Avg Readiness
-          </span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span
+              data-testid="wl-avg-evidence-badge"
+              className="rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2.5 py-1 font-mono-num text-xs font-bold text-[var(--ember-text)]"
+            >
+              {summary.avgEvidenceIndexPct}% Avg Evidence
+            </span>
+          </div>
         </div>
 
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 text-xs">
@@ -102,15 +110,15 @@ export const WholeLifeDomainsAtlas: React.FC<{
             </p>
           </div>
           <div className="cairn-sunken p-2.5">
-            <p className="text-[11px] text-[var(--text-2)]">Strongest Area</p>
-            <p className="truncate font-semibold text-[var(--ok)]">
-              {summary.strongestDomain?.domain.shortTitle ?? '—'}
+            <p className="text-[11px] text-[var(--text-2)]">Evidence-Backed</p>
+            <p className="font-mono-num text-sm font-semibold text-[var(--ok)]">
+              {summary.evidenceBackedDomainsCount}/16 · Assessed {summary.assessedDomainsCount}/16
             </p>
           </div>
           <div className="cairn-sunken p-2.5">
-            <p className="text-[11px] text-[var(--text-2)]">Next Leverage</p>
+            <p className="text-[11px] text-[var(--text-2)]">Strongest Evidence</p>
             <p className="truncate font-semibold text-[var(--ember-text)]">
-              {summary.bottleneckDomain?.domain.shortTitle ?? '—'}
+              {summary.strongestDomain?.domain.shortTitle ?? 'None yet'}
             </p>
           </div>
         </div>
@@ -160,14 +168,17 @@ export const WholeLifeDomainsAtlas: React.FC<{
                     #{String(item.domain.order).padStart(2, '0')}
                   </span>
                   <span className="font-mono-num text-[var(--text-2)]">
-                    {item.readinessPct}% · {item.completedLessons}/{item.totalLessons}
+                    {item.evidenceIndexPct}% · {item.completedLessons}/{item.totalLessons}
                   </span>
                 </div>
                 <p className="text-xs font-semibold text-[var(--text)] leading-snug">
                   {item.domain.shortTitle}
                 </p>
                 <p className="text-[11px] text-[var(--text-2)] line-clamp-1">
-                  Score {item.baselineScoreAvg}/10 {item.exercisePassed ? '· Check ✓' : ''}
+                  {item.baselineScoreAvg !== null
+                    ? `Self ${item.baselineScoreAvg}/10`
+                    : 'Baseline: Not assessed'}
+                  {item.exercisePassed ? ' · Check ✓' : ''}
                 </p>
               </button>
             );
@@ -179,9 +190,23 @@ export const WholeLifeDomainsAtlas: React.FC<{
       <section className="cairn-card space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0 space-y-1">
-            <p className="font-mono-num text-[11px] font-bold uppercase tracking-wider text-[var(--ember-text)]">
-              Domain #{String(dom.order).padStart(2, '0')} · {dom.pillarGroup.toUpperCase()}
-            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="font-mono-num text-[11px] font-bold uppercase tracking-wider text-[var(--ember-text)]">
+                Domain #{String(dom.order).padStart(2, '0')} · {dom.pillarGroup.toUpperCase()}
+              </p>
+              <span
+                data-testid="wl-active-state-badge"
+                className="rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-2 py-0.5 font-mono-num text-[10px] font-semibold uppercase tracking-wider text-[var(--text)]"
+              >
+                {activeReadiness.assessmentStateLabel}
+              </span>
+              <span
+                data-testid="wl-active-evidence-badge"
+                className="rounded-[var(--radius-ctrl)] border border-[var(--ember)]/40 bg-[var(--ember-soft)] px-2 py-0.5 font-mono-num text-[10px] font-bold text-[var(--ember-text)]"
+              >
+                {activeReadiness.evidenceIndexPct}% Evidence
+              </span>
+            </div>
             <h4 className="font-display text-base font-semibold text-[var(--text)]">
               {dom.title}
             </h4>
@@ -205,6 +230,52 @@ export const WholeLifeDomainsAtlas: React.FC<{
               <Compass className="h-3.5 w-3.5 text-[var(--ember-text)]" /> Open Linked Hub
             </button>
           </div>
+        </div>
+
+        {/* Evidence & Baseline Breakdown */}
+        <div
+          data-testid="wl-evidence-breakdown"
+          className="cairn-sunken space-y-1.5 border border-[var(--line-strong)] p-3 text-xs"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="font-mono-num text-[11px] font-bold uppercase tracking-wider text-[var(--ember-text)]">
+              Evidence &amp; Baseline Breakdown
+            </p>
+            <p className="font-mono-num text-[11px] text-[var(--text-2)]">
+              {activeReadiness.evidenceQualityLabel} · {activeReadiness.evidenceRecencyLabel}
+            </p>
+          </div>
+          <div className="grid grid-cols-1 gap-1.5 text-[11px] sm:grid-cols-2">
+            <p className="text-[var(--text-2)]">
+              <strong className="text-[var(--text)]">What contributed:</strong>{' '}
+              {activeReadiness.contributedSummary}
+            </p>
+            <p className="text-[var(--text-2)]">
+              <strong className="text-[var(--text)]">Self-reported baseline:</strong>{' '}
+              {activeReadiness.selfReportedSummary}
+            </p>
+            <p className="text-[var(--text-2)]">
+              <strong className="text-[var(--text)]">Completed outcomes:</strong>{' '}
+              {activeReadiness.completedSummary}
+            </p>
+            <p className="text-[var(--text-2)]">
+              <strong className="text-[var(--text)]">Planning excluded (0% weight):</strong>{' '}
+              {activeReadiness.planningExcludedSummary}
+            </p>
+            <p className="text-[var(--text-2)]">
+              <strong className="text-[var(--text)]">Unknown:</strong>{' '}
+              {activeReadiness.unknownSummary}
+            </p>
+            {activeReadiness.missingEvidenceItems.length > 0 && (
+              <p className="text-[var(--text-2)]">
+                <strong className="text-[var(--text)]">Missing evidence:</strong>{' '}
+                {activeReadiness.missingEvidenceItems.join(', ')}
+              </p>
+            )}
+          </div>
+          <p className="text-[11px] font-semibold text-[var(--ember-text)]">
+            Next useful action: {activeReadiness.nextStepHint}
+          </p>
         </div>
 
         {/* Non-clinical / Educational Guardrail */}

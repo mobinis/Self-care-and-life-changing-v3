@@ -76,9 +76,11 @@ fun WholeLifeDomainsSection(
         appState.wholeLifeProgress,
         appState.connectedDomains,
         appState.roadmapGoals,
-        appState.timeBlocks
+        appState.connectedGoals,
+        appState.timeBlocks,
+        appState.connectedTimeBlocks
     ) {
-        WholeLifeDomainEngine.computePortfolioSummary(appState)
+        WholeLifeDomainEngine.computePortfolioSummary(appState, System.currentTimeMillis())
     }
 
     var pillarFilter by rememberSaveable { mutableStateOf("all") }
@@ -97,10 +99,10 @@ fun WholeLifeDomainsSection(
     CairnCard(borderColor = style.lineStrong) {
         CairnSectionTitle(
             title = "Whole-Life 16-Domain Atlas",
-            subtitle = "Structured lessons, practical self-checks & cross-hub action bridges",
+            subtitle = "Demonstrated learning, scenario checks, applied reps & completed outcomes (self-reports tracked separately)",
             categoryKey = "learning",
             icon = CairnIcons.Sparkles,
-            badgeText = "${summary.avgReadinessPct}%"
+            badgeText = "${summary.avgEvidenceIndexPct}% Evidence"
         )
 
         FlowRow(
@@ -118,13 +120,13 @@ fun WholeLifeDomainsSection(
                 categoryKey = "deep-work"
             )
             CairnStatPill(
-                label = "Strongest",
-                value = summary.strongestDomain?.domain?.shortTitle ?: "—",
+                label = "Evidence-Backed",
+                value = "${summary.evidenceBackedDomainsCount}/16",
                 categoryKey = "health"
             )
             CairnStatPill(
-                label = "Leverage",
-                value = summary.bottleneckDomain?.domain?.shortTitle ?: "—",
+                label = "Strongest",
+                value = summary.strongestDomain?.domain?.shortTitle ?: "None yet",
                 categoryKey = "relationships"
             )
         }
@@ -160,7 +162,7 @@ fun WholeLifeDomainsSection(
             visibleDomains.forEach { item ->
                 val isSelected = item.domain.id == dom.id
                 CairnSelectChip(
-                    label = "${item.domain.order}. ${item.domain.shortTitle} (${item.readinessPct}%)",
+                    label = "${item.domain.order}. ${item.domain.shortTitle} (${item.evidenceIndexPct}%)",
                     selected = isSelected,
                     onClick = {
                         viewModel.selectWholeLifeDomain(item.domain.id)
@@ -184,7 +186,7 @@ fun WholeLifeDomainsSection(
                     verticalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
                     Text(
-                        text = "DOMAIN #${dom.order.toString().padStart(2, '0')} · ${dom.pillarGroup.uppercase()}",
+                        text = "DOMAIN #${dom.order.toString().padStart(2, '0')} · ${dom.pillarGroup.uppercase()} · ${activeReadiness.assessmentStateLabel.uppercase()}",
                         style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
                         color = style.emberText
                     )
@@ -202,9 +204,72 @@ fun WholeLifeDomainsSection(
                     )
                 }
                 CairnTagBadge(
-                    text = "${activeReadiness.readinessPct}% ready",
-                    isEmber = activeReadiness.exercisePassed
+                    text = "${activeReadiness.evidenceIndexPct}% Evidence",
+                    isEmber = activeReadiness.evidenceBacked
                 )
+            }
+
+            // Explicit Evidence & Baseline Breakdown
+            Surface(
+                shape = RoundedCornerShape(style.controlCorner),
+                color = style.surface,
+                border = BorderStroke(1.dp, style.lineStrong),
+                tonalElevation = 0.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = "EVIDENCE & BASELINE BREAKDOWN",
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = CairnMonoFamily),
+                        color = style.emberText
+                    )
+                    Text(
+                        text = "State: ${activeReadiness.assessmentStateLabel} · Quality: ${activeReadiness.evidenceQualityLabel} · Recency: ${activeReadiness.evidenceRecencyLabel}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = style.text
+                    )
+                    Text(
+                        text = "Contributed: ${activeReadiness.contributedSummary}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = style.text2
+                    )
+                    Text(
+                        text = "Self-reported baseline: ${activeReadiness.selfReportedSummary}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = style.text2
+                    )
+                    Text(
+                        text = "Completed outcomes: ${activeReadiness.completedSummary}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = style.text2
+                    )
+                    Text(
+                        text = "Planning excluded (0%): ${activeReadiness.planningExcludedSummary}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = style.text2
+                    )
+                    Text(
+                        text = "Unknown: ${activeReadiness.unknownSummary}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = style.text2
+                    )
+                    if (activeReadiness.missingEvidenceItems.isNotEmpty()) {
+                        Text(
+                            text = "Missing evidence: ${activeReadiness.missingEvidenceItems.joinToString(", ")}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = style.text2
+                        )
+                    }
+                    Text(
+                        text = "Next useful action: ${activeReadiness.nextStepHint}",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.emberText
+                    )
+                }
             }
 
             // Safety / non-clinical educational boundary note

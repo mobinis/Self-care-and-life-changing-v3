@@ -1254,14 +1254,14 @@ export const TodayView: React.FC<{
               })}
             </div>
             {(() => {
-              const wl = computeWholeLifePortfolioSummary(state);
+              const wl = computeWholeLifePortfolioSummary(state, Date.now());
               const bn = wl.bottleneckDomain;
               if (!bn) return null;
               return (
                 <div className="cairn-sunken flex flex-wrap items-center justify-between gap-2 p-2.5 text-xs">
                   <div className="min-w-0">
                     <p className="font-semibold text-[var(--text)]">
-                      Whole-Life Readiness: {wl.avgReadinessPct}% · Next Leverage: {bn.domain.shortTitle}
+                      Whole-Life Evidence Index: {wl.avgEvidenceIndexPct}% · Next Focus: {bn.domain.shortTitle}
                     </p>
                     <p className="truncate text-[11px] text-[var(--text-2)]">{bn.nextStepHint}</p>
                   </div>

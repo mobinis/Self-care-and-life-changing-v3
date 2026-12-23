@@ -127,9 +127,9 @@ export const LearnView: React.FC<{
 
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           <div className="cairn-sunken p-2.5">
-            <p className="text-[11px] text-[var(--text-2)]">Whole-Life Readiness</p>
+            <p className="text-[11px] text-[var(--text-2)]">Whole-Life Evidence</p>
             <p className="font-mono-num mt-0.5 text-sm font-semibold text-[var(--text)]">
-              {wlSummary.avgReadinessPct}% ({wlSummary.completedLessonsCount}/{wlSummary.totalLessonsCount})
+              {wlSummary.avgEvidenceIndexPct}% ({wlSummary.completedLessonsCount}/{wlSummary.totalLessonsCount})
             </p>
           </div>
           <div className="cairn-sunken p-2.5">

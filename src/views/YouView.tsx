@@ -76,7 +76,7 @@ export const YouView: React.FC<{
   const [statementDraft, setStatementDraft] = useState(state.coreStatement);
   const [moneyWorkspaceExpanded, setMoneyWorkspaceExpanded] = useState(false);
 
-  const wlSummary = useMemo(() => computeWholeLifePortfolioSummary(state), [state]);
+  const wlSummary = useMemo(() => computeWholeLifePortfolioSummary(state, Date.now()), [state]);
   const mp = useMemo(() => sanitizeMoneyPillarState(state.moneyPillar), [state.moneyPillar]);
   const moneySummary = useMemo(() => buildMoneyOverviewSummary(state, today), [state, today]);
   const primaryCurrencySummary = moneySummary.currencySummaries.find(
@@ -199,7 +199,7 @@ export const YouView: React.FC<{
                 <div className="flex items-center gap-2">
                   <Compass className="h-4 w-4 text-[var(--ember-text)]" />
                   <h2 className="text-sm font-semibold text-[var(--text)]">
-                    Whole-Life Domain Overview ({wlSummary.avgReadinessPct}%)
+                    Whole-Life Evidence Overview ({wlSummary.avgEvidenceIndexPct}%)
                   </h2>
                 </div>
                 <button
@@ -216,7 +216,7 @@ export const YouView: React.FC<{
                   const avg =
                     items.length === 0
                       ? 0
-                      : Math.round(items.reduce((s, d) => s + d.readinessPct, 0) / items.length);
+                      : Math.round(items.reduce((s, d) => s + d.evidenceIndexPct, 0) / items.length);
                   return (
                     <div key={grp} className="cairn-sunken p-3">
                       <div className="flex items-center justify-between text-xs">

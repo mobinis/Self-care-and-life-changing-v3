@@ -312,19 +312,19 @@ export const InsightsView: React.FC<{
             })}
           </div>
           {(() => {
-            const wl = computeWholeLifePortfolioSummary(state);
+            const wl = computeWholeLifePortfolioSummary(state, Date.now());
             return (
               <div className="cairn-sunken mt-2 flex flex-wrap items-center justify-between gap-3 p-3">
                 <div className="min-w-0 space-y-0.5">
                   <div className="flex items-center gap-1.5">
                     <Sparkles className="h-3.5 w-3.5 text-[var(--ember-text)]" />
                     <span className="text-xs font-semibold text-[var(--text)]">
-                      Whole-Life 16-Domain Check-In ({wl.avgReadinessPct}% Avg)
+                      Whole-Life 16-Domain Evidence ({wl.avgEvidenceIndexPct}% Avg)
                     </span>
                   </div>
                   <p className="font-mono-num text-[11px] text-[var(--text-2)]">
-                    {wl.completedLessonsCount}/{wl.totalLessonsCount} lessons · {wl.masteredExercisesCount}/16 checks · Strongest:{' '}
-                    {wl.strongestDomain?.domain.shortTitle ?? '—'} · Focus: {wl.bottleneckDomain?.domain.shortTitle ?? '—'}
+                    {wl.completedLessonsCount}/{wl.totalLessonsCount} lessons · {wl.masteredExercisesCount}/16 checks · Evidence-backed: {wl.evidenceBackedDomainsCount}/16 · Strongest:{' '}
+                    {wl.strongestDomain?.domain.shortTitle ?? 'None yet'} · Focus: {wl.bottleneckDomain?.domain.shortTitle ?? '—'}
                   </p>
                 </div>
                 <button

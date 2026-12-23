@@ -1574,25 +1574,38 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const curr = stateRef.current;
       commitState({
         ...curr,
-        connectedDomains: curr.connectedDomains.map((d) =>
-          d.id === domainId
-            ? {
-                ...d,
-                vision: patch.vision,
-                desiredOutcome: patch.desiredOutcome,
-                baseline: {
-                  ...d.baseline,
-                  status: 'measured',
-                  currentScore: Number.isFinite(patch.currentScore) ? Math.max(0, Math.min(10, patch.currentScore)) : d.baseline.currentScore,
-                  targetScore: Number.isFinite(patch.targetScore) ? Math.max(1, Math.min(10, patch.targetScore)) : d.baseline.targetScore,
-                  ifThenCue: patch.ifThenCue,
-                  woopObstacle: patch.woopObstacle,
-                  lastAssessedDate: today,
-                },
-                updatedAt: Date.now(),
-              }
-            : d
-        ),
+        connectedDomains: curr.connectedDomains.map((d) => {
+          if (d.id !== domainId) return d;
+          const prevStatus = d.baseline.status;
+          const wasMeasured = prevStatus === 'measured' || prevStatus === 'reassessed';
+          const nextCount = wasMeasured
+            ? Math.max(d.baseline.assessmentCount ?? 1, 1) + 1
+            : Math.max(d.baseline.assessmentCount ?? 0, 1);
+          return {
+            ...d,
+            vision: patch.vision,
+            desiredOutcome: patch.desiredOutcome,
+            baseline: {
+              ...d.baseline,
+              status: 'measured',
+              currentScore: Number.isFinite(patch.currentScore)
+                ? Math.max(0, Math.min(10, patch.currentScore))
+                : d.baseline.currentScore,
+              targetScore: Number.isFinite(patch.targetScore)
+                ? Math.max(1, Math.min(10, patch.targetScore))
+                : d.baseline.targetScore,
+              ifThenCue: patch.ifThenCue,
+              woopObstacle: patch.woopObstacle,
+              lastAssessedDate: today,
+              assessmentCount: nextCount,
+              previousScore: wasMeasured ? d.baseline.currentScore : d.baseline.previousScore,
+              previousAssessedDate: wasMeasured
+                ? d.baseline.lastAssessedDate ?? d.baseline.previousAssessedDate
+                : d.baseline.previousAssessedDate,
+            },
+            updatedAt: Date.now(),
+          };
+        }),
       });
       showToast('Updated Transformation domain scorecard & WOOP cue');
     },

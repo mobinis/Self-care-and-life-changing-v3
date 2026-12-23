@@ -736,18 +736,18 @@ fun InsightsScreen(
 
                 item(key = "insights_whole_life_readiness") {
                     val wlSummary = remember(appState) {
-                        WholeLifeDomainEngine.computePortfolioSummary(appState)
+                        WholeLifeDomainEngine.computePortfolioSummary(appState, System.currentTimeMillis())
                     }
                     SanctuarySectionCard(
-                        title = "Whole-Life 16-Domain Readiness",
-                        subtitle = "Cross-domain maturity across learning, practice & weekly cadence",
+                        title = "Whole-Life 16-Domain Evidence Index",
+                        subtitle = "Demonstrated learning, checks & completed practice (planning & unassessed scores excluded)",
                         categoryKey = "learning",
                         icon = CairnIcons.Globe
                     ) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             MetricMiniPill(
-                                "Readiness",
-                                "${wlSummary.avgReadinessPct}%",
+                                "Evidence",
+                                "${wlSummary.avgEvidenceIndexPct}%",
                                 Modifier.weight(1f),
                                 categoryKey = "learning",
                                 icon = CairnIcons.Globe
@@ -767,13 +767,17 @@ fun InsightsScreen(
                                 icon = CairnIcons.Sparkles
                             )
                         }
-                        wlSummary.strongestDomain?.let { topDom ->
-                            Text(
-                                "Strongest: ${topDom.domain.shortTitle} (${topDom.readinessPct}%) · Highest leverage: ${wlSummary.bottleneckDomain?.domain?.shortTitle ?: "Balanced"} (${wlSummary.bottleneckDomain?.readinessPct ?: wlSummary.avgReadinessPct}%)",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = style.text2
-                            )
-                        }
+                        val strongestLabel = wlSummary.strongestDomain?.let {
+                            "${it.domain.shortTitle} (${it.evidenceIndexPct}%)"
+                        } ?: "None yet"
+                        val focusLabel = wlSummary.bottleneckDomain?.let {
+                            "${it.domain.shortTitle} (${it.evidenceIndexPct}%)"
+                        } ?: "${wlSummary.avgEvidenceIndexPct}%"
+                        Text(
+                            "Strongest evidence: $strongestLabel · Next focus: $focusLabel · Evidence-backed: ${wlSummary.evidenceBackedDomainsCount}/16",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = style.text2
+                        )
                         wlSummary.bottleneckDomain?.let { lowDom ->
                             Text(
                                 "Next micro-step: ${lowDom.nextStepHint}",

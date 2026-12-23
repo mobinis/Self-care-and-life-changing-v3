@@ -213,13 +213,16 @@ export interface FutureHorizonPlan {
 }
 
 export interface DomainBaseline {
-  status: 'not_measured' | 'measured';
-  currentScore: number; // 0..10
+  status: 'not_measured' | 'measured' | 'reassessed';
+  currentScore: number; // 0..10 (subjective self-rating only valid when measured/reassessed)
   targetScore: number; // 0..10
   ifThenCue: string;
   woopObstacle: string;
   qualitativeNotes: string;
   lastAssessedDate?: string;
+  assessmentCount?: number;
+  previousScore?: number | null;
+  previousAssessedDate?: string | null;
 }
 
 export interface TransformationDomain {
@@ -1202,31 +1205,72 @@ export interface WholeLifeDomainSpec {
   exercise: WholeLifeExercise;
 }
 
+export type WholeLifeBaselineStatus = 'not_assessed' | 'self_assessed' | 'reassessed';
+
+export type WholeLifeAssessmentState =
+  | 'not_assessed'
+  | 'self_assessed'
+  | 'evidence_backed'
+  | 'reassessed';
+
+export interface WholeLifeActionRecord {
+  id: string;
+  domainId: string;
+  loggedAtMs: number;
+  dateStr: string;
+  note?: string;
+}
+
 export interface WholeLifeProgressState {
   activeDomainId: string;
   completedLessonIds: string[];
   completedExerciseIds: string[];
   practicalActionCounts: Record<string, number>;
+  practicalActionLogs?: WholeLifeActionRecord[];
   updatedAtMs: number;
 }
 
 export interface WholeLifeDomainReadiness {
   domain: WholeLifeDomainSpec;
-  baselineScoreAvg: number;
-  targetScoreAvg: number;
+  baselineStatus: WholeLifeBaselineStatus;
+  assessmentState: WholeLifeAssessmentState;
+  assessmentStateLabel: string;
+  baselineScoreAvg: number | null;
+  targetScoreAvg: number | null;
   completedLessons: number;
   totalLessons: number;
   exercisePassed: boolean;
   actionsLogged: number;
-  linkedGoalsCount: number;
-  linkedBlocksCount: number;
-  readinessPct: number;
+  creditedActionDays: number;
+  duplicateActionsFiltered: number;
+  completedGoalsCount: number;
+  plannedGoalsCount: number;
+  completedBlocksCount: number;
+  plannedBlocksCount: number;
+  skippedBlocksCount: number;
+  cancelledBlocksCount: number;
+  knowledgePts: number;
+  exercisePts: number;
+  actionPts: number;
+  commitmentPts: number;
+  evidenceIndexPct: number;
+  evidenceBacked: boolean;
+  evidenceQualityLabel: string;
+  evidenceRecencyLabel: string;
+  contributedSummary: string;
+  selfReportedSummary: string;
+  completedSummary: string;
+  unknownSummary: string;
+  missingEvidenceItems: string[];
+  planningExcludedSummary: string;
   nextStepHint: string;
 }
 
 export interface WholeLifePortfolioSummary {
   domains: WholeLifeDomainReadiness[];
-  avgReadinessPct: number;
+  avgEvidenceIndexPct: number;
+  assessedDomainsCount: number;
+  evidenceBackedDomainsCount: number;
   masteredExercisesCount: number;
   completedLessonsCount: number;
   totalLessonsCount: number;

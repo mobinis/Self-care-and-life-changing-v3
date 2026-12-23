@@ -431,7 +431,39 @@ fun SanctuaryViewModel.deleteWorkoutTemplate(templateId: String) {
 fun SanctuaryViewModel.updateTransformationDomain(domain: TransformationDomain) {
     updateState(toast = "Updated domain '${domain.name}'") { s ->
         val curr = s.connectedDomains.orEmpty()
-        val next = if (curr.any { it.id == domain.id }) curr.map { if (it.id == domain.id) domain else it } else curr + domain
+        val existing = curr.firstOrNull { it.id == domain.id }
+        val newStatus = domain.baseline.status.trim().lowercase()
+        val isNowMeasured = newStatus == "measured" || newStatus == "reassessed"
+        val updatedDomain = if (isNowMeasured) {
+            val prevStatus = existing?.baseline?.status?.trim()?.lowercase().orEmpty()
+            val wasMeasured = prevStatus == "measured" || prevStatus == "reassessed"
+            val nextCount = if (wasMeasured) {
+                maxOf(existing?.baseline?.assessmentCount ?: 1, 1) + 1
+            } else {
+                maxOf(existing?.baseline?.assessmentCount ?: 0, 1)
+            }
+            val prevScore = if (wasMeasured) {
+                existing?.baseline?.currentScore
+            } else {
+                existing?.baseline?.previousScore
+            }
+            val prevDate = if (wasMeasured) {
+                existing?.baseline?.lastAssessedDate ?: existing?.baseline?.previousAssessedDate
+            } else {
+                existing?.baseline?.previousAssessedDate
+            }
+            domain.copy(
+                baseline = domain.baseline.copy(
+                    status = "measured",
+                    assessmentCount = nextCount,
+                    previousScore = prevScore,
+                    previousAssessedDate = prevDate
+                )
+            )
+        } else {
+            domain
+        }
+        val next = if (existing != null) curr.map { if (it.id == domain.id) updatedDomain else it } else curr + updatedDomain
         s.copy(connectedDomains = next)
     }
 }

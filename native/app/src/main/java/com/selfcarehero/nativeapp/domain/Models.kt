@@ -1405,7 +1405,10 @@ data class DomainBaseline(
     val currentScore: Int = 5,
     val targetScore: Int = 8,
     val ifThenCue: String? = null,
-    val woopObstacle: String? = null
+    val woopObstacle: String? = null,
+    val assessmentCount: Int = 0,
+    val previousScore: Int? = null,
+    val previousAssessedDate: String? = null
 )
 
 @Serializable
@@ -1710,11 +1713,21 @@ data class AppState(
 )
 
 @Serializable
+data class WholeLifeActionRecord(
+    val id: String = "",
+    val domainId: String = "",
+    val loggedAtMs: Long = 0L,
+    val dateStr: String = "",
+    val note: String = ""
+)
+
+@Serializable
 data class WholeLifeProgressState(
     val activeDomainId: String = "wl_physical_vitality",
     val completedLessonIds: List<String> = emptyList(),
     val completedExerciseIds: List<String> = emptyList(),
     val practicalActionCounts: Map<String, Int> = emptyMap(),
+    val practicalActionLogs: List<WholeLifeActionRecord> = emptyList(),
     val updatedAtMs: Long = 0L
 )
 
