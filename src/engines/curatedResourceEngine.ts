@@ -1,5 +1,9 @@
 import type {
   AppState,
+  ClassificationConfidenceTier,
+  ClassificationCorrectionRecord,
+  ClassificationEvidence,
+  ClassificationStatus,
   CuratedLibraryState,
   CuratedMergeUndoRecord,
   CuratedResourceKind,
@@ -11,6 +15,7 @@ import type {
   ResearchPack,
   ResearchPackReference,
   ResearchSourceRole,
+  ResourceClassificationState,
   ResourceDifficulty,
   ResourceEntityLink,
   ResourceHighlight,
@@ -911,9 +916,102 @@ function sanitizeResourceRecord(raw: unknown): CuratedResourceRecord | null {
             sourceId: raw.legacyRef.sourceId.slice(0, 128),
           }
         : null,
+    ...(sanitizeClassification(raw.classification) ? { classification: sanitizeClassification(raw.classification) } : {}),
     ...(extraMetadata ? { extraMetadata } : {}),
     createdAtMs: typeof raw.createdAtMs === 'number' && Number.isFinite(raw.createdAtMs) ? raw.createdAtMs : 0,
     updatedAtMs: typeof raw.updatedAtMs === 'number' && Number.isFinite(raw.updatedAtMs) ? raw.updatedAtMs : 0,
+  };
+}
+
+const VALID_CLASSIFICATION_STATUSES = new Set<ClassificationStatus>([
+  'unclassified',
+  'auto_applied',
+  'needs_review',
+  'confirmed',
+  'rejected',
+]);
+
+const VALID_CONFIDENCE_TIERS = new Set<ClassificationConfidenceTier>(['high', 'medium', 'low']);
+const MAX_CLASSIFICATION_CORRECTIONS = 500;
+
+function sanitizeClassification(raw: unknown): ResourceClassificationState | null {
+  if (!isPlainObject(raw)) return null;
+  const confRaw = typeof raw.confidence === 'number' && Number.isFinite(raw.confidence) ? raw.confidence : 0;
+  const confidence = Math.max(0, Math.min(1, confRaw));
+  const status: ClassificationStatus = VALID_CLASSIFICATION_STATUSES.has(raw.status as ClassificationStatus)
+    ? (raw.status as ClassificationStatus)
+    : 'unclassified';
+  const confidenceTier: ClassificationConfidenceTier = VALID_CONFIDENCE_TIERS.has(
+    raw.confidenceTier as ClassificationConfidenceTier
+  )
+    ? (raw.confidenceTier as ClassificationConfidenceTier)
+    : confidence >= 0.78
+      ? 'high'
+      : confidence >= 0.45
+        ? 'medium'
+        : 'low';
+  const evidence: ClassificationEvidence[] = Array.isArray(raw.evidence)
+    ? raw.evidence
+        .filter((e): e is Record<string, unknown> => isPlainObject(e) && typeof e.field === 'string' && typeof e.target === 'string')
+        .slice(0, 40)
+        .map((e) => ({
+          field: String(e.field).trim().slice(0, 48),
+          signal: typeof e.signal === 'string' ? e.signal.trim().slice(0, 120) : '',
+          target: String(e.target).trim().slice(0, 120),
+          weight:
+            typeof e.weight === 'number' && Number.isFinite(e.weight)
+              ? Math.max(-1, Math.min(2, e.weight))
+              : 0,
+          reason: typeof e.reason === 'string' ? e.reason.trim().slice(0, 240) : '',
+        }))
+    : [];
+  const suggestedEntityLinks: ResourceEntityLink[] = Array.isArray(raw.suggestedEntityLinks)
+    ? raw.suggestedEntityLinks
+        .filter((l): l is Record<string, unknown> => isPlainObject(l) && typeof l.type === 'string' && typeof l.id === 'string')
+        .slice(0, 32)
+        .map((l) => ({
+          type: String(l.type).trim().slice(0, 64),
+          id: String(l.id).trim().slice(0, 128),
+          ...(optStr(l.label, 120) ? { label: optStr(l.label, 120)! } : {}),
+        }))
+    : [];
+  const suggestedDifficulty = VALID_DIFFICULTIES.has(raw.suggestedDifficulty as ResourceDifficulty)
+    ? (raw.suggestedDifficulty as ResourceDifficulty)
+    : null;
+  return {
+    status,
+    classifierVersion: optStr(raw.classifierVersion, 40) ?? 'det_v1',
+    origin: optStr(raw.origin, 80) ?? 'deterministic',
+    suggestedKind: typeof raw.suggestedKind === 'string' ? normalizeResourceKind(raw.suggestedKind) : null,
+    suggestedDomainIds: sanitizeStringArray(raw.suggestedDomainIds, 16, 64),
+    suggestedPdDomainIds: sanitizeStringArray(raw.suggestedPdDomainIds, 12, 64),
+    suggestedMoneyTrackIds: sanitizeStringArray(raw.suggestedMoneyTrackIds, 12, 64),
+    suggestedDifficulty,
+    suggestedAudience: optStr(raw.suggestedAudience, 160),
+    suggestedTags: sanitizeStringArray(raw.suggestedTags, 24, 64),
+    suggestedEntityLinks,
+    confidence,
+    confidenceTier,
+    evidence,
+    rationale: typeof raw.rationale === 'string' ? raw.rationale.trim().slice(0, 600) : '',
+    evaluatedAtMs: typeof raw.evaluatedAtMs === 'number' && Number.isFinite(raw.evaluatedAtMs) && raw.evaluatedAtMs >= 0 ? raw.evaluatedAtMs : 0,
+  };
+}
+
+function sanitizeCorrectionRecord(raw: unknown): ClassificationCorrectionRecord | null {
+  if (!isPlainObject(raw)) return null;
+  const resourceId = optStr(raw.resourceId, 128);
+  const canonicalKey = optStr(raw.canonicalKey, 512);
+  if (!resourceId || !canonicalKey) return null;
+  return {
+    resourceId,
+    canonicalKey,
+    hostKey: optStr(raw.hostKey, 180),
+    acceptedDomainIds: sanitizeStringArray(raw.acceptedDomainIds, 16, 64),
+    rejectedDomainIds: sanitizeStringArray(raw.rejectedDomainIds, 16, 64),
+    confirmedKind: typeof raw.confirmedKind === 'string' ? normalizeResourceKind(raw.confirmedKind) : null,
+    userTags: sanitizeStringArray(raw.userTags, 32, 64),
+    correctedAtMs: typeof raw.correctedAtMs === 'number' && Number.isFinite(raw.correctedAtMs) && raw.correctedAtMs >= 0 ? raw.correctedAtMs : 0,
   };
 }
 
@@ -1022,11 +1120,19 @@ export function sanitizeCuratedLibraryState(raw: unknown): CuratedLibraryState {
         .slice(-MAX_MERGE_HISTORY)
     : [];
 
+  const classificationCorrections: ClassificationCorrectionRecord[] = Array.isArray(raw.classificationCorrections)
+    ? raw.classificationCorrections
+        .map(sanitizeCorrectionRecord)
+        .filter((c): c is ClassificationCorrectionRecord => c !== null)
+        .slice(-MAX_CLASSIFICATION_CORRECTIONS)
+    : [];
+
   return {
     version: 1,
     resources,
     researchPacks,
     mergeHistory,
     deletedArchive,
+    ...(classificationCorrections.length > 0 ? { classificationCorrections } : {}),
   };
 }

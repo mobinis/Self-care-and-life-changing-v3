@@ -1684,6 +1684,53 @@ export interface LegacyResourceRef {
   sourceId: string;
 }
 
+export type ClassificationStatus =
+  | 'unclassified'
+  | 'auto_applied'
+  | 'needs_review'
+  | 'confirmed'
+  | 'rejected';
+
+export type ClassificationConfidenceTier = 'high' | 'medium' | 'low';
+
+export interface ClassificationEvidence {
+  field: string;
+  signal: string;
+  target: string;
+  weight: number;
+  reason: string;
+}
+
+export interface ResourceClassificationState {
+  status: ClassificationStatus;
+  classifierVersion: string;
+  origin: string; // 'deterministic' | 'ai:<provider>' | 'user'
+  suggestedKind?: CuratedResourceKind | null;
+  suggestedDomainIds: string[];
+  suggestedPdDomainIds: string[];
+  suggestedMoneyTrackIds: string[];
+  suggestedDifficulty?: ResourceDifficulty | null;
+  suggestedAudience?: string | null;
+  suggestedTags: string[];
+  suggestedEntityLinks: ResourceEntityLink[];
+  confidence: number;
+  confidenceTier: ClassificationConfidenceTier;
+  evidence: ClassificationEvidence[];
+  rationale: string;
+  evaluatedAtMs: number;
+}
+
+export interface ClassificationCorrectionRecord {
+  resourceId: string;
+  canonicalKey: string;
+  hostKey?: string | null;
+  acceptedDomainIds: string[];
+  rejectedDomainIds: string[];
+  confirmedKind?: CuratedResourceKind | null;
+  userTags: string[];
+  correctedAtMs: number;
+}
+
 export interface CuratedResourceRecord {
   id: string;
   kind: CuratedResourceKind;
@@ -1724,6 +1771,7 @@ export interface CuratedResourceRecord {
   generatedSummary?: ResourceGeneratedSummary | null;
   citation?: ResourceCitationMetadata | null;
   legacyRef?: LegacyResourceRef | null;
+  classification?: ResourceClassificationState | null;
   extraMetadata?: Record<string, string>;
   createdAtMs: number;
   updatedAtMs: number;
@@ -1794,7 +1842,9 @@ export interface CuratedLibraryState {
   researchPacks: ResearchPack[];
   mergeHistory: CuratedMergeUndoRecord[];
   deletedArchive: CuratedResourceRecord[];
+  classificationCorrections?: ClassificationCorrectionRecord[];
 }
+
 
 
 

@@ -8,6 +8,7 @@ import com.selfcarehero.nativeapp.data.VaultLoadState
 import com.selfcarehero.nativeapp.domain.CommitImportOptions
 import com.selfcarehero.nativeapp.domain.CuratedLibraryState
 import com.selfcarehero.nativeapp.domain.CuratedNetworkSafety
+import com.selfcarehero.nativeapp.domain.CuratedResourceClassifier
 import com.selfcarehero.nativeapp.domain.CuratedResourceEngine
 import com.selfcarehero.nativeapp.domain.CuratedResourceImportEngine
 import com.selfcarehero.nativeapp.domain.ImportStagePreview
@@ -203,16 +204,19 @@ fun SanctuaryViewModel.removeStagedResourceItem(tempId: String) {
 fun SanctuaryViewModel.commitStagedResourceImport(options: CommitImportOptions) {
     if (isCuratedVaultLocked()) return
     val preview = _stagedResourcePreview.value ?: return
+    val currSnapshot = appState.value
     val committed = CuratedResourceImportEngine.commitStagedImport(
-        currentLibrary = appState.value.curatedLibrary,
+        currentLibrary = currSnapshot.curatedLibrary,
         preview = preview,
-        options = options
+        options = options,
+        fullState = currSnapshot
     )
     updateState(rescheduleAlarms = false) { s ->
         val next = CuratedResourceImportEngine.commitStagedImport(
             currentLibrary = s.curatedLibrary,
             preview = preview,
-            options = options
+            options = options,
+            fullState = s
         )
         s.copy(curatedLibrary = next.nextLibrary)
     }
@@ -258,4 +262,78 @@ fun SanctuaryViewModel.restoreDeletedCuratedResource(resourceId: String) {
         s.copy(curatedLibrary = CuratedResourceEngine.restoreDeletedResource(lib, resourceId, nowMs))
     }
     showToast("Restored deleted resource")
+}
+
+fun SanctuaryViewModel.acceptCuratedClassification(resourceId: String) {
+    if (isCuratedVaultLocked()) return
+    val nowMs = System.currentTimeMillis()
+    updateState(rescheduleAlarms = false) { s ->
+        val lib = CuratedResourceEngine.sanitizeCuratedLibraryState(s.curatedLibrary ?: CuratedLibraryState())
+        s.copy(curatedLibrary = CuratedResourceClassifier.acceptClassificationSuggestion(lib, resourceId, nowMs))
+    }
+    showToast("Classification confirmed")
+}
+
+fun SanctuaryViewModel.rejectCuratedClassification(resourceId: String, rejectedDomainIds: List<String>? = null) {
+    if (isCuratedVaultLocked()) return
+    val nowMs = System.currentTimeMillis()
+    updateState(rescheduleAlarms = false) { s ->
+        val lib = CuratedResourceEngine.sanitizeCuratedLibraryState(s.curatedLibrary ?: CuratedLibraryState())
+        s.copy(curatedLibrary = CuratedResourceClassifier.rejectClassificationSuggestion(lib, resourceId, rejectedDomainIds, nowMs))
+    }
+    showToast("Suggestion dismissed and remembered")
+}
+
+fun SanctuaryViewModel.updateCuratedClassification(
+    resourceId: String,
+    confirmedDomainIds: List<String>,
+    confirmedKind: String? = null,
+    userTags: List<String>? = null
+) {
+    if (isCuratedVaultLocked()) return
+    val nowMs = System.currentTimeMillis()
+    updateState(rescheduleAlarms = false) { s ->
+        val lib = CuratedResourceEngine.sanitizeCuratedLibraryState(s.curatedLibrary ?: CuratedLibraryState())
+        s.copy(
+            curatedLibrary = CuratedResourceClassifier.confirmUserClassification(
+                library = lib,
+                resourceId = resourceId,
+                confirmedDomainIds = confirmedDomainIds,
+                confirmedKind = confirmedKind,
+                userTags = userTags,
+                nowMs = nowMs
+            )
+        )
+    }
+    showToast("Updated resource classification")
+}
+
+fun SanctuaryViewModel.unlinkCuratedEntity(resourceId: String, entityType: String, entityId: String) {
+    if (isCuratedVaultLocked()) return
+    val nowMs = System.currentTimeMillis()
+    updateState(rescheduleAlarms = false) { s ->
+        val lib = CuratedResourceEngine.sanitizeCuratedLibraryState(s.curatedLibrary ?: CuratedLibraryState())
+        s.copy(curatedLibrary = CuratedResourceClassifier.unlinkEntityFromResource(lib, resourceId, entityType, entityId, nowMs))
+    }
+    showToast("Removed link from resource")
+}
+
+fun SanctuaryViewModel.markCuratedSourceStatus(resourceId: String, status: String) {
+    if (isCuratedVaultLocked()) return
+    val nowMs = System.currentTimeMillis()
+    updateState(rescheduleAlarms = false) { s ->
+        val lib = CuratedResourceEngine.sanitizeCuratedLibraryState(s.curatedLibrary ?: CuratedLibraryState())
+        s.copy(curatedLibrary = CuratedResourceClassifier.markSourceAvailability(lib, resourceId, status, nowMs))
+    }
+    showToast(if (status == "broken_link") "Marked source as broken link (kept)" else "Updated source status")
+}
+
+fun SanctuaryViewModel.reclassifyPendingCuratedResources() {
+    if (isCuratedVaultLocked()) return
+    val nowMs = System.currentTimeMillis()
+    updateState(rescheduleAlarms = false) { s ->
+        val lib = CuratedResourceEngine.sanitizeCuratedLibraryState(s.curatedLibrary ?: CuratedLibraryState())
+        s.copy(curatedLibrary = CuratedResourceClassifier.reclassifyPendingResources(lib, s, nowMs))
+    }
+    showToast("Reclassified pending resources safely")
 }

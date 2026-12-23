@@ -35,6 +35,7 @@ object CuratedResourceEngine {
     private const val MAX_DELETED_ARCHIVE = 500
     private const val MAX_RESOURCES = 5000
     private const val MAX_PACKS = 500
+    private const val MAX_CORRECTIONS = 500
 
     private val TRACKING_QUERY_PARAMS = setOf(
         "fbclid", "gclid", "dclid", "yclid", "msclkid",
@@ -62,6 +63,10 @@ object CuratedResourceEngine {
     private val VALID_LEGACY_STORES = setOf(
         "book", "video", "course", "clx", "exploration", "saved_link"
     )
+    private val VALID_CLASSIFICATION_STATUSES = setOf(
+        "unclassified", "auto_applied", "needs_review", "confirmed", "rejected"
+    )
+    private val VALID_CONFIDENCE_TIERS = setOf("high", "medium", "low")
 
     private val DANGEROUS_KEYS = setOf("__proto__", "constructor", "prototype")
 
@@ -721,12 +726,82 @@ object CuratedResourceEngine {
             if (entry.mergeId.isBlank() || entry.primaryId.isBlank() || entry.secondaryId.isBlank()) return@mapNotNull null
             entry.copy(primaryBefore = p, secondaryBefore = s)
         }.takeLast(MAX_MERGE_HISTORY)
+        val corrections = raw.classificationCorrections
+            .mapNotNull(::sanitizeCorrection)
+            .takeLast(MAX_CORRECTIONS)
         return CuratedLibraryState(
             version = 1,
             resources = resources,
             researchPacks = packs,
             mergeHistory = history,
-            deletedArchive = deleted
+            deletedArchive = deleted,
+            classificationCorrections = corrections
+        )
+    }
+
+    private fun sanitizeClassification(raw: ResourceClassificationState?): ResourceClassificationState? {
+        if (raw == null) return null
+        val clampedConf = if (raw.confidence.isFinite()) raw.confidence.coerceIn(0.0, 1.0) else 0.0
+        val status = if (VALID_CLASSIFICATION_STATUSES.contains(raw.status)) raw.status else "unclassified"
+        val tier = if (VALID_CONFIDENCE_TIERS.contains(raw.confidenceTier)) {
+            raw.confidenceTier
+        } else {
+            when {
+                clampedConf >= 0.78 -> "high"
+                clampedConf >= 0.45 -> "medium"
+                else -> "low"
+            }
+        }
+        val cleanEvidence = raw.evidence.take(40).mapNotNull { ev ->
+            if (ev.field.isBlank() || ev.target.isBlank()) return@mapNotNull null
+            val w = if (ev.weight.isFinite()) ev.weight.coerceIn(-1.0, 2.0) else 0.0
+            ClassificationEvidence(
+                field = ev.field.trim().take(48),
+                signal = ev.signal.trim().take(120),
+                target = ev.target.trim().take(120),
+                weight = w,
+                reason = ev.reason.trim().take(240)
+            )
+        }
+        val cleanLinks = raw.suggestedEntityLinks.take(32).mapNotNull { link ->
+            if (link.type.isBlank() || link.id.isBlank()) return@mapNotNull null
+            ResourceEntityLink(
+                type = link.type.trim().take(64),
+                id = link.id.trim().take(128),
+                label = link.label?.trim()?.ifEmpty { null }?.take(120)
+            )
+        }
+        return ResourceClassificationState(
+            status = status,
+            classifierVersion = raw.classifierVersion.trim().ifEmpty { "det_v1" }.take(40),
+            origin = raw.origin.trim().ifEmpty { "deterministic" }.take(80),
+            suggestedKind = raw.suggestedKind?.let(::normalizeResourceKind),
+            suggestedDomainIds = dedupeStrings(raw.suggestedDomainIds).take(16),
+            suggestedPdDomainIds = dedupeStrings(raw.suggestedPdDomainIds).take(12),
+            suggestedMoneyTrackIds = dedupeStrings(raw.suggestedMoneyTrackIds).take(12),
+            suggestedDifficulty = raw.suggestedDifficulty?.takeIf { VALID_DIFFICULTIES.contains(it) },
+            suggestedAudience = raw.suggestedAudience?.trim()?.ifEmpty { null }?.take(160),
+            suggestedTags = dedupeStrings(raw.suggestedTags).take(24),
+            suggestedEntityLinks = cleanLinks,
+            confidence = clampedConf,
+            confidenceTier = tier,
+            evidence = cleanEvidence,
+            rationale = raw.rationale.trim().take(600),
+            evaluatedAtMs = raw.evaluatedAtMs.coerceAtLeast(0L)
+        )
+    }
+
+    private fun sanitizeCorrection(raw: ClassificationCorrectionRecord): ClassificationCorrectionRecord? {
+        if (raw.resourceId.isBlank() || raw.canonicalKey.isBlank()) return null
+        return ClassificationCorrectionRecord(
+            resourceId = raw.resourceId.trim().take(128),
+            canonicalKey = raw.canonicalKey.trim().take(512),
+            hostKey = raw.hostKey?.trim()?.ifEmpty { null }?.take(180),
+            acceptedDomainIds = dedupeStrings(raw.acceptedDomainIds).take(16),
+            rejectedDomainIds = dedupeStrings(raw.rejectedDomainIds).take(16),
+            confirmedKind = raw.confirmedKind?.let(::normalizeResourceKind),
+            userTags = dedupeStrings(raw.userTags).take(32),
+            correctedAtMs = raw.correctedAtMs.coerceAtLeast(0L)
         )
     }
 
@@ -776,6 +851,7 @@ object CuratedResourceEngine {
             verificationStatus = if (VALID_VERIFICATIONS.contains(r.verificationStatus)) r.verificationStatus else "unverified",
             generatedSummary = safeGen,
             legacyRef = r.legacyRef?.takeIf { VALID_LEGACY_STORES.contains(it.store) && it.sourceId.isNotBlank() },
+            classification = sanitizeClassification(r.classification),
             extraMetadata = sanitizeMap(r.extraMetadata, 32)
         )
     }

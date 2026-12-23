@@ -603,6 +603,40 @@ export const LearnView: React.FC<{
                 {packs.map((pack) => (
                   <ResearchPackCard key={pack.id} pack={pack} resourcesById={resourcesById} />
                 ))}
+                {curatedResources.length > 0 && (
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {curatedResources.slice(0, 8).map((res) => (
+                      <div key={res.id} className="cairn-sunken p-2.5 text-xs space-y-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="rounded border border-[var(--line)] bg-[var(--surface)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--ember-text)]">
+                            {res.kind.replace(/_/g, ' ')}
+                          </span>
+                          {res.domainId && (
+                            <span className="rounded border border-[var(--line)] bg-[var(--surface)] px-1.5 py-0.5 text-[10px] text-[var(--text-2)]">
+                              {res.domainId.replace(/^wl_/, '').replace(/_/g, ' ')}
+                            </span>
+                          )}
+                          {res.classification?.status === 'needs_review' && (
+                            <span className="rounded border border-[var(--line)] bg-[var(--surface)] px-1.5 py-0.5 text-[10px] text-[var(--ember-text)]">
+                              review
+                            </span>
+                          )}
+                        </div>
+                        <p className="font-semibold text-[var(--text)]">{res.title}</p>
+                        {res.canonicalUrl && (
+                          <a
+                            href={res.canonicalUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="block truncate font-mono-num text-[10px] text-[var(--ember-text)] underline"
+                          >
+                            {res.canonicalUrl}
+                          </a>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
               </section>
             );
           })()}

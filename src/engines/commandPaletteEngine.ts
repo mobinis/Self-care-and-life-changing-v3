@@ -44,7 +44,19 @@ export interface CommandSearchInput {
   explorations?: Array<{ id: string; title: string; status: string }>;
   videoCourses?: Array<{ id: string; title: string; instructor: string }>;
   clxPackages?: Array<{ id: string; title: string; subtitle: string }>;
-  curatedResources?: Array<{ id: string; title: string; kind: string; author?: string | null; archived?: boolean }>;
+  curatedResources?: Array<{
+    id: string;
+    title: string;
+    kind: string;
+    author?: string | null;
+    archived?: boolean;
+    domainId?: string | null;
+    tags?: string[];
+    provenance?: string | null;
+    verificationStatus?: string | null;
+    classificationStatus?: string | null;
+    linkedLabels?: string[];
+  }>;
   researchPacks?: Array<{ id: string; title: string; researchQuestion: string; referenceCount: number; archived?: boolean }>;
 }
 
@@ -378,14 +390,41 @@ export function searchCommandItems(input: CommandSearchInput, limit = 24): Comma
     ...(input.curatedResources ?? [])
       .filter((r) => !r.archived)
       .slice(0, 50)
-      .map((r) => ({
-        id: `cur-${r.id}`,
-        group: 'Your Life' as const,
-        title: r.title,
-        subtitle: `Saved ${r.kind.replace(/_/g, ' ')}${r.author ? ` · ${r.author}` : ''}`,
-        keywords: `resource library curated ${r.kind}`,
-        action: { kind: 'route' as const, route: 'vault' as const, section: 'resources' },
-      })),
+      .map((r) => {
+        const domainShort = r.domainId ? r.domainId.replace(/^wl_/, '').replace(/_/g, ' ') : null;
+        const statusBit =
+          r.verificationStatus === 'broken_link'
+            ? 'broken link'
+            : r.classificationStatus === 'needs_review'
+              ? 'needs review'
+              : null;
+        const subtitleParts = [
+          `Saved ${r.kind.replace(/_/g, ' ')}`,
+          r.author || null,
+          domainShort,
+          r.provenance ? r.provenance.replace(/_/g, ' ') : null,
+          statusBit,
+        ].filter(Boolean);
+        return {
+          id: `cur-${r.id}`,
+          group: 'Your Life' as const,
+          title: r.title,
+          subtitle: subtitleParts.join(' · '),
+          keywords: [
+            'resource library curated',
+            r.kind.replace(/_/g, ' '),
+            domainShort ?? '',
+            r.provenance?.replace(/_/g, ' ') ?? '',
+            r.verificationStatus?.replace(/_/g, ' ') ?? '',
+            r.classificationStatus?.replace(/_/g, ' ') ?? '',
+            ...(r.tags ?? []),
+            ...(r.linkedLabels ?? []),
+          ]
+            .filter(Boolean)
+            .join(' '),
+          action: { kind: 'route' as const, route: 'vault' as const, section: 'resources' },
+        };
+      }),
     ...(input.researchPacks ?? [])
       .filter((p) => !p.archived)
       .slice(0, 30)

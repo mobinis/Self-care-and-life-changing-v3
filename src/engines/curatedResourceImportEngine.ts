@@ -23,6 +23,7 @@ import {
   type DuplicateCandidateMatch,
 } from './curatedResourceEngine';
 import { inspectPdfBytes, type PdfExtractionStatus } from './curatedPdfInspector';
+import { applyAutoClassificationOnImport, type ClassificationStateInput } from './curatedResourceClassifier';
 
 export type ImportSourceFormat =
   | 'single_url'
@@ -1244,7 +1245,7 @@ export function stageMarkdownResearchPack(
 }
 
 export function commitStagedImport(
-  currentState: Pick<AppState, 'curatedLibrary'>,
+  currentState: Pick<AppState, 'curatedLibrary'> & Partial<ClassificationStateInput>,
   preview: ImportStagePreview,
   options: CommitImportOptions
 ): CommitImportResult {
@@ -1345,7 +1346,13 @@ export function commitStagedImport(
         createdAtMs: nowMs,
         updatedAtMs: nowMs,
       };
-      nextResources.push(newRecord);
+      const classifiedRecord = applyAutoClassificationOnImport(
+        newRecord,
+        currentState,
+        baseLibrary.classificationCorrections ?? [],
+        nowMs
+      );
+      nextResources.push(classifiedRecord);
       tempIdToFinalResourceId.set(staged.tempId, uniqueId);
       addedCount++;
     }

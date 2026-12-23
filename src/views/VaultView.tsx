@@ -3,17 +3,22 @@ import {
   Archive,
   BookMarked,
   BookOpen,
+  Check,
   Compass,
   FolderKanban,
   GitBranch,
   Lightbulb,
+  Link2Off,
   Plus,
+  RefreshCw,
   RotateCcw,
   Trash2,
+  X,
 } from 'lucide-react';
 import { CairnButton, CairnSearchField, CairnStatusBanner } from '../components/DesignPrimitives';
 import { ResearchPackCard } from '../components/ResearchPackCard';
 import { projectExistingLibraryResources } from '../engines/curatedResourceEngine';
+import { WHOLE_LIFE_DOMAINS } from '../engines/wholeLifeCatalog';
 import { sanitizeClxLibraryState } from '../engines/clxLearningEngine';
 import { useAppStore } from '../store/AppStore';
 import type {
@@ -62,9 +67,16 @@ export const VaultView: React.FC<{
     archiveCuratedResource,
     softDeleteCuratedResource,
     restoreDeletedCuratedResource,
+    acceptCuratedClassification,
+    rejectCuratedClassification,
+    unlinkCuratedEntity,
+    markCuratedSourceStatus,
+    reclassifyPendingCuratedResources,
   } = useAppStore();
   const [resourceQuery, setResourceQuery] = useState('');
   const [showArchivedResources, setShowArchivedResources] = useState(false);
+  const [showReviewQueueOnly, setShowReviewQueueOnly] = useState(false);
+  const [expandedWhyId, setExpandedWhyId] = useState<string | null>(null);
 
   const activeJournals = useMemo(
     () => state.jr.filter((j) => (j.folder ?? 'active') === 'active'),
@@ -346,15 +358,22 @@ export const VaultView: React.FC<{
           {(() => {
             const q = resourceQuery.trim().toLowerCase();
             const curatedAll = state.curatedLibrary?.resources ?? [];
+            const reviewQueueCount = curatedAll.filter(
+              (r) => !r.archived && r.classification?.status === 'needs_review'
+            ).length;
             const curatedVisible = curatedAll.filter((r) => {
               if (!showArchivedResources && r.archived) return false;
+              if (showReviewQueueOnly && r.classification?.status !== 'needs_review') return false;
               if (!q) return true;
               return (
                 r.title.toLowerCase().includes(q) ||
                 (r.author ?? '').toLowerCase().includes(q) ||
                 (r.canonicalUrl ?? '').toLowerCase().includes(q) ||
+                (r.domainId ?? '').toLowerCase().includes(q) ||
+                r.provenance.toLowerCase().includes(q) ||
                 r.kind.toLowerCase().includes(q) ||
-                r.tags.some((t) => t.toLowerCase().includes(q))
+                r.tags.some((t) => t.toLowerCase().includes(q)) ||
+                r.linkedEntities.some((l) => (l.label ?? l.id).toLowerCase().includes(q))
               );
             });
             const packs = (state.curatedLibrary?.researchPacks ?? []).filter((p) => {
@@ -379,10 +398,31 @@ export const VaultView: React.FC<{
                       Captured URLs, Files &amp; Research Packs ({curatedVisible.length} resources · {packs.length} packs)
                     </h3>
                     <p className="text-[11px] text-[var(--text-2)]">
-                      Universal library records added via URL, batch import, Markdown research, CSV, BibTeX, or PDF.
+                      Universal library records shared across Learn and Vault. Review suggested classifications before confirming.
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowReviewQueueOnly((v) => !v)}
+                      className={`min-h-[44px] rounded-[var(--radius-ctrl)] border px-3 text-xs font-semibold ${
+                        showReviewQueueOnly
+                          ? 'border-[var(--ember)] bg-[var(--ember-soft)] text-[var(--ember-text)]'
+                          : 'border-[var(--line)] bg-[var(--surface-sunken)] text-[var(--text-2)]'
+                      }`}
+                    >
+                      Review Queue ({reviewQueueCount})
+                    </button>
+                    {curatedAll.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={reclassifyPendingCuratedResources}
+                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[var(--radius-ctrl)] border border-[var(--line)] bg-[var(--surface-sunken)] px-3 text-xs font-semibold text-[var(--text-2)]"
+                      >
+                        <RefreshCw className="h-3.5 w-3.5" />
+                        Reclassify Pending
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => setShowArchivedResources((v) => !v)}
@@ -413,65 +453,172 @@ export const VaultView: React.FC<{
 
                 {curatedVisible.length === 0 ? (
                   <p className="cairn-sunken p-3 text-xs text-[var(--text-2)]">
-                    No captured URLs, files, or external resources yet. Use <strong>Add / Import Resource</strong> above to capture links, PDFs, or research packs.
+                    {showReviewQueueOnly
+                      ? 'No items currently waiting in the classification review queue.'
+                      : 'No captured URLs, files, or external resources yet. Use Add / Import Resource above to capture links, PDFs, or research packs.'}
                   </p>
                 ) : (
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    {curatedVisible.map((res) => (
-                      <div key={res.id} className="cairn-sunken flex flex-col justify-between gap-2 p-2.5 text-xs">
-                        <div className="space-y-1">
-                          <div className="flex flex-wrap items-center justify-between gap-1.5">
-                            <span className="rounded border border-[var(--line)] bg-[var(--surface)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--ember-text)]">
-                              {res.kind.replace(/_/g, ' ')}
-                            </span>
-                            {res.extraMetadata?.extractionStatus && (
-                              <span className="font-mono-num text-[10px] text-[var(--text-3)]">
-                                {res.extraMetadata.extractionStatus}
+                    {curatedVisible.map((res) => {
+                      const cls = res.classification;
+                      const isWhyOpen = expandedWhyId === res.id;
+                      const primaryDomainTitle = res.domainId
+                        ? WHOLE_LIFE_DOMAINS.find((d) => d.id === res.domainId)?.shortTitle ?? res.domainId
+                        : null;
+                      const clsLabel = cls
+                        ? cls.status === 'auto_applied'
+                          ? `Auto ${Math.round(cls.confidence * 100)}%`
+                          : cls.status === 'needs_review'
+                            ? `Review ${Math.round(cls.confidence * 100)}%`
+                            : cls.status === 'confirmed'
+                              ? 'Confirmed'
+                              : cls.status === 'rejected'
+                                ? 'Dismissed'
+                                : 'Unclassified'
+                        : null;
+                      return (
+                        <div key={res.id} className="cairn-sunken flex flex-col justify-between gap-2 p-2.5 text-xs">
+                          <div className="space-y-1.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="rounded border border-[var(--line)] bg-[var(--surface)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--ember-text)]">
+                                {res.kind.replace(/_/g, ' ')}
                               </span>
+                              {primaryDomainTitle && (
+                                <span className="rounded border border-[var(--line)] bg-[var(--surface)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--text)]">
+                                  {primaryDomainTitle}
+                                </span>
+                              )}
+                              {clsLabel && (
+                                <span className="rounded border border-[var(--line)] bg-[var(--surface)] px-1.5 py-0.5 font-mono-num text-[10px] text-[var(--text-2)]">
+                                  {clsLabel}
+                                </span>
+                              )}
+                              {res.verificationStatus === 'broken_link' && (
+                                <span className="rounded border border-rose-500/40 bg-rose-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-rose-600 dark:text-rose-400">
+                                  broken link
+                                </span>
+                              )}
+                              {res.extraMetadata?.extractionStatus && (
+                                <span className="font-mono-num text-[10px] text-[var(--text-3)]">
+                                  {res.extraMetadata.extractionStatus}
+                                </span>
+                              )}
+                            </div>
+                            <p className="font-semibold text-[var(--text)]">{res.title}</p>
+                            {(res.author || res.publisher || res.publishedDate) && (
+                              <p className="text-[11px] text-[var(--text-2)]">
+                                {[res.author, res.publisher, res.publishedDate].filter(Boolean).join(' · ')}
+                              </p>
+                            )}
+                            {res.canonicalUrl && (
+                              <a
+                                href={res.canonicalUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="block truncate font-mono-num text-[10px] text-[var(--ember-text)] underline"
+                              >
+                                {res.canonicalUrl}
+                              </a>
+                            )}
+                            {res.linkedEntities.length > 0 && (
+                              <div className="flex flex-wrap gap-1">
+                                {res.linkedEntities.slice(0, 4).map((lnk) => (
+                                  <button
+                                    key={`${lnk.type}:${lnk.id}`}
+                                    type="button"
+                                    onClick={() => unlinkCuratedEntity(res.id, lnk.type, lnk.id)}
+                                    title="Unlink this destination without deleting the resource"
+                                    className="inline-flex min-h-[26px] items-center gap-1 rounded border border-[var(--line)] bg-[var(--surface)] px-1.5 text-[10px] text-[var(--text-2)]"
+                                  >
+                                    <span>{lnk.label ?? lnk.id}</span>
+                                    <Link2Off className="h-2.5 w-2.5" />
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                            {cls && (
+                              <div className="space-y-1">
+                                <button
+                                  type="button"
+                                  onClick={() => setExpandedWhyId(isWhyOpen ? null : res.id)}
+                                  className="text-[10px] font-semibold text-[var(--ember-text)] underline"
+                                >
+                                  {isWhyOpen ? 'Hide why suggested' : 'Why suggested'}
+                                </button>
+                                {isWhyOpen && (
+                                  <div className="rounded border border-[var(--line)] bg-[var(--surface)] p-2 text-[10px] text-[var(--text-2)] space-y-1">
+                                    <p className="text-[var(--text)]">{cls.rationale}</p>
+                                    <p className="font-mono-num text-[var(--text-3)]">
+                                      {cls.classifierVersion} · {cls.origin} · tier: {cls.confidenceTier}
+                                    </p>
+                                    {cls.evidence.slice(0, 4).map((ev, idx) => (
+                                      <p key={`${ev.field}_${ev.target}_${idx}`}>
+                                        • {ev.reason} ({ev.field})
+                                      </p>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                            {res.extraMetadata?.attachmentRef && (
+                              <p className="font-mono-num text-[10px] text-[var(--text-3)]">
+                                File: {res.extraMetadata.attachmentRef}
+                              </p>
                             )}
                           </div>
-                          <p className="font-semibold text-[var(--text)]">{res.title}</p>
-                          {(res.author || res.publisher || res.publishedDate) && (
-                            <p className="text-[11px] text-[var(--text-2)]">
-                              {[res.author, res.publisher, res.publishedDate].filter(Boolean).join(' · ')}
-                            </p>
-                          )}
-                          {res.canonicalUrl && (
-                            <a
-                              href={res.canonicalUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="block truncate font-mono-num text-[10px] text-[var(--ember-text)] underline"
+                          <div className="flex flex-wrap items-center justify-end gap-1.5 border-t border-[var(--line)] pt-1.5">
+                            {cls && (cls.status === 'needs_review' || cls.status === 'auto_applied') && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => acceptCuratedClassification(res.id)}
+                                  className="flex min-h-[36px] items-center gap-1 rounded border border-[var(--line)] bg-[var(--surface)] px-2 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400"
+                                >
+                                  <Check className="h-3 w-3" />
+                                  Accept
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => rejectCuratedClassification(res.id)}
+                                  className="flex min-h-[36px] items-center gap-1 rounded border border-[var(--line)] bg-[var(--surface)] px-2 text-[10px] font-semibold text-[var(--text-2)]"
+                                >
+                                  <X className="h-3 w-3" />
+                                  Dismiss
+                                </button>
+                              </>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() =>
+                                markCuratedSourceStatus(
+                                  res.id,
+                                  res.verificationStatus === 'broken_link' ? 'unverified' : 'broken_link'
+                                )
+                              }
+                              className="flex min-h-[36px] items-center gap-1 rounded border border-[var(--line)] bg-[var(--surface)] px-2 text-[10px] font-semibold text-[var(--text-2)]"
                             >
-                              {res.canonicalUrl}
-                            </a>
-                          )}
-                          {res.extraMetadata?.attachmentRef && (
-                            <p className="font-mono-num text-[10px] text-[var(--text-3)]">
-                              File: {res.extraMetadata.attachmentRef}
-                            </p>
-                          )}
+                              {res.verificationStatus === 'broken_link' ? 'Clear Broken' : 'Broken Link'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => archiveCuratedResource(res.id, !res.archived)}
+                              className="flex min-h-[36px] items-center gap-1 rounded border border-[var(--line)] bg-[var(--surface)] px-2 text-[10px] font-semibold text-[var(--text-2)]"
+                            >
+                              <Archive className="h-3 w-3" />
+                              {res.archived ? 'Unarchive' : 'Archive'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => softDeleteCuratedResource(res.id)}
+                              className="flex min-h-[36px] items-center gap-1 rounded border border-[var(--line)] bg-[var(--surface)] px-2 text-[10px] font-semibold text-rose-600 dark:text-rose-400"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                              Delete
+                            </button>
+                          </div>
                         </div>
-                        <div className="flex flex-wrap items-center justify-end gap-1.5 border-t border-[var(--line)] pt-1.5">
-                          <button
-                            type="button"
-                            onClick={() => archiveCuratedResource(res.id, !res.archived)}
-                            className="flex min-h-[32px] items-center gap-1 rounded border border-[var(--line)] bg-[var(--surface)] px-2 text-[10px] font-semibold text-[var(--text-2)]"
-                          >
-                            <Archive className="h-3 w-3" />
-                            {res.archived ? 'Unarchive' : 'Archive'}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => softDeleteCuratedResource(res.id)}
-                            className="flex min-h-[32px] items-center gap-1 rounded border border-[var(--line)] bg-[var(--surface)] px-2 text-[10px] font-semibold text-rose-600 dark:text-rose-400"
-                          >
-                            <Trash2 className="h-3 w-3" />
-                            Delete
-                          </button>
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
 

@@ -56,7 +56,9 @@ import com.selfcarehero.nativeapp.domain.DuplicateResolutionActions
 import com.selfcarehero.nativeapp.domain.ResearchPack
 import com.selfcarehero.nativeapp.domain.SafeExternalLinkPolicy
 import com.selfcarehero.nativeapp.domain.TargetPackModes
+import com.selfcarehero.nativeapp.domain.WholeLifeDomainCatalog
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
+import com.selfcarehero.nativeapp.ui.acceptCuratedClassification
 import com.selfcarehero.nativeapp.ui.archiveCuratedResource
 import com.selfcarehero.nativeapp.ui.clearStagedResourcePreview
 import com.selfcarehero.nativeapp.ui.commitStagedResourceImport
@@ -68,6 +70,8 @@ import com.selfcarehero.nativeapp.ui.components.CairnSelectChip
 import com.selfcarehero.nativeapp.ui.components.CairnSunkenBox
 import com.selfcarehero.nativeapp.ui.components.CairnTagBadge
 import com.selfcarehero.nativeapp.ui.dismissResourceCapture
+import com.selfcarehero.nativeapp.ui.markCuratedSourceStatus
+import com.selfcarehero.nativeapp.ui.rejectCuratedClassification
 import com.selfcarehero.nativeapp.ui.removeStagedResourceItem
 import com.selfcarehero.nativeapp.ui.softDeleteCuratedResource
 import com.selfcarehero.nativeapp.ui.stageResourceBulkText
@@ -75,6 +79,7 @@ import com.selfcarehero.nativeapp.ui.stageResourceFilesFromUris
 import com.selfcarehero.nativeapp.ui.stageResourceMultiUrl
 import com.selfcarehero.nativeapp.ui.stageResourceUrl
 import com.selfcarehero.nativeapp.ui.theme.LocalSanctuaryStyle
+import com.selfcarehero.nativeapp.ui.unlinkCuratedEntity
 import com.selfcarehero.nativeapp.ui.updateStagedResourceItem
 
 private enum class CaptureTab(val id: String, val label: String) {
@@ -896,7 +901,24 @@ fun CuratedCapturedResourceCard(
                 background = pal.soft,
                 border = pal.border
             )
-            CairnTagBadge(text = record.verificationStatus.replace('_', ' '))
+            record.domainId?.let { domId ->
+                val domLabel = WholeLifeDomainCatalog.DOMAINS.find { it.id == domId }?.shortTitle ?: domId
+                CairnTagBadge(text = domLabel)
+            }
+            record.classification?.let { cls ->
+                val clsLabel = when (cls.status) {
+                    "auto_applied" -> "Auto ${(cls.confidence * 100).toInt()}%"
+                    "needs_review" -> "Review ${(cls.confidence * 100).toInt()}%"
+                    "confirmed" -> "Confirmed"
+                    "rejected" -> "Dismissed"
+                    else -> "Unclassified"
+                }
+                CairnTagBadge(text = clsLabel, isEmber = cls.status == "needs_review")
+            }
+            CairnTagBadge(
+                text = record.verificationStatus.replace('_', ' '),
+                isEmber = record.verificationStatus == "broken_link"
+            )
             record.extraMetadata["extractionStatus"]?.let { status ->
                 CairnTagBadge(text = status.replace('_', ' '))
             }
@@ -915,7 +937,45 @@ fun CuratedCapturedResourceCard(
             )
         }
 
+        if (record.linkedEntities.isNotEmpty()) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                record.linkedEntities.take(4).forEach { lnk ->
+                    CairnSelectChip(
+                        label = "${lnk.label ?: lnk.id} ×",
+                        selected = false,
+                        onClick = { viewModel.unlinkCuratedEntity(record.id, lnk.type, lnk.id) }
+                    )
+                }
+            }
+        }
+
         if (expanded) {
+            record.classification?.let { cls ->
+                CairnSunkenBox {
+                    Text(
+                        text = "Why this was suggested (${cls.classifierVersion} · ${cls.origin})",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = style.text
+                    )
+                    Text(
+                        text = cls.rationale,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = style.text2
+                    )
+                    cls.evidence.take(4).forEach { ev ->
+                        Text(
+                            text = "• ${ev.reason} (${ev.field})",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = style.text2
+                        )
+                    }
+                }
+            }
+
             if (record.userNotes.isNotBlank()) {
                 CairnSunkenBox {
                     Text(
@@ -967,6 +1027,30 @@ fun CuratedCapturedResourceCard(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            val clsStatus = record.classification?.status
+            if (clsStatus == "needs_review" || clsStatus == "auto_applied") {
+                CairnSecondaryButton(
+                    onClick = { viewModel.acceptCuratedClassification(record.id) },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Accept")
+                }
+                CairnSecondaryButton(
+                    onClick = { viewModel.rejectCuratedClassification(record.id) },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Dismiss")
+                }
+            }
+            CairnSecondaryButton(
+                onClick = {
+                    val next = if (record.verificationStatus == "broken_link") "unverified" else "broken_link"
+                    viewModel.markCuratedSourceStatus(record.id, next)
+                },
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text(if (record.verificationStatus == "broken_link") "Clear Broken" else "Broken Link")
+            }
             val safeUrl = record.canonicalUrl ?: record.sourceUrl
             if (!safeUrl.isNullOrBlank()) {
                 CairnSecondaryButton(

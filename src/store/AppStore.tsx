@@ -78,6 +78,14 @@ import {
   toggleWholeLifeLessonCompletion,
 } from '../engines/wholeLifeEngine';
 import {
+  acceptClassificationSuggestion,
+  confirmUserClassification,
+  markSourceAvailability,
+  reclassifyPendingResources,
+  rejectClassificationSuggestion,
+  unlinkEntityFromResource,
+} from '../engines/curatedResourceClassifier';
+import {
   addTimestampNoteToProgress,
   applyNonDestructiveClxImport,
   createDefaultClxLibraryState,
@@ -583,6 +591,12 @@ interface AppContextValue {
   softDeleteCuratedResource: (resourceId: string) => void;
   restoreDeletedCuratedResource: (resourceId: string) => void;
   mergeCuratedResources: (primaryId: string, secondaryId: string) => boolean;
+  acceptCuratedClassification: (resourceId: string) => void;
+  rejectCuratedClassification: (resourceId: string, rejectedDomainIds?: string[]) => void;
+  updateCuratedClassification: (resourceId: string, domainIds: string[], kind?: string | null, tags?: string[]) => void;
+  unlinkCuratedEntity: (resourceId: string, entityType: string, entityId: string) => void;
+  markCuratedSourceStatus: (resourceId: string, status: 'unverified' | 'verified_by_user' | 'metadata_fetched' | 'broken_link') => void;
+  reclassifyPendingCuratedResources: () => void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -4307,7 +4321,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const sanitized = curr.curatedLibrary
         ? sanitizeCuratedLibraryState(curr.curatedLibrary)
         : createDefaultCuratedLibraryState();
-      const result = commitStagedImport({ curatedLibrary: sanitized }, preview, options);
+      const result = commitStagedImport(
+        {
+          curatedLibrary: sanitized,
+          roadmapGoals: curr.roadmapGoals,
+          explorationItems: curr.explorationItems,
+          moneyPillar: curr.moneyPillar,
+        },
+        preview,
+        options
+      );
       const nextSanitized = sanitizeCuratedLibraryState(result.nextLibrary);
       commitState({
         ...curr,
@@ -4390,6 +4413,98 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     },
     [commitState, showToast]
   );
+
+  const acceptCuratedClassification = useCallback(
+    (resourceId: string) => {
+      const curr = stateRef.current;
+      const lib = curr.curatedLibrary
+        ? sanitizeCuratedLibraryState(curr.curatedLibrary)
+        : createDefaultCuratedLibraryState();
+      commitState({
+        ...curr,
+        curatedLibrary: acceptClassificationSuggestion(lib, resourceId),
+      });
+      showToast('Classification confirmed');
+    },
+    [commitState, showToast]
+  );
+
+  const rejectCuratedClassification = useCallback(
+    (resourceId: string, rejectedDomainIds?: string[]) => {
+      const curr = stateRef.current;
+      const lib = curr.curatedLibrary
+        ? sanitizeCuratedLibraryState(curr.curatedLibrary)
+        : createDefaultCuratedLibraryState();
+      commitState({
+        ...curr,
+        curatedLibrary: rejectClassificationSuggestion(lib, resourceId, rejectedDomainIds),
+      });
+      showToast('Suggestion dismissed and remembered');
+    },
+    [commitState, showToast]
+  );
+
+  const updateCuratedClassification = useCallback(
+    (resourceId: string, domainIds: string[], kind?: string | null, tags?: string[]) => {
+      const curr = stateRef.current;
+      const lib = curr.curatedLibrary
+        ? sanitizeCuratedLibraryState(curr.curatedLibrary)
+        : createDefaultCuratedLibraryState();
+      commitState({
+        ...curr,
+        curatedLibrary: confirmUserClassification(lib, resourceId, domainIds, kind ?? null, tags),
+      });
+      showToast('Updated resource classification');
+    },
+    [commitState, showToast]
+  );
+
+  const unlinkCuratedEntity = useCallback(
+    (resourceId: string, entityType: string, entityId: string) => {
+      const curr = stateRef.current;
+      const lib = curr.curatedLibrary
+        ? sanitizeCuratedLibraryState(curr.curatedLibrary)
+        : createDefaultCuratedLibraryState();
+      commitState({
+        ...curr,
+        curatedLibrary: unlinkEntityFromResource(lib, resourceId, entityType, entityId),
+      });
+      showToast('Removed link from resource');
+    },
+    [commitState, showToast]
+  );
+
+  const markCuratedSourceStatus = useCallback(
+    (resourceId: string, status: 'unverified' | 'verified_by_user' | 'metadata_fetched' | 'broken_link') => {
+      const curr = stateRef.current;
+      const lib = curr.curatedLibrary
+        ? sanitizeCuratedLibraryState(curr.curatedLibrary)
+        : createDefaultCuratedLibraryState();
+      commitState({
+        ...curr,
+        curatedLibrary: markSourceAvailability(lib, resourceId, status),
+      });
+      showToast(status === 'broken_link' ? 'Marked source as broken link (kept)' : 'Updated source status');
+    },
+    [commitState, showToast]
+  );
+
+  const reclassifyPendingCuratedResources = useCallback(() => {
+    const curr = stateRef.current;
+    const lib = curr.curatedLibrary
+      ? sanitizeCuratedLibraryState(curr.curatedLibrary)
+      : createDefaultCuratedLibraryState();
+    commitState({
+      ...curr,
+      curatedLibrary: reclassifyPendingResources(lib, {
+        curatedLibrary: lib,
+        roadmapGoals: curr.roadmapGoals,
+        explorationItems: curr.explorationItems,
+        moneyPillar: curr.moneyPillar,
+      }),
+    });
+    showToast('Reclassified pending resources safely');
+  }, [commitState, showToast]);
 
   return (
     <AppContext.Provider
@@ -4577,6 +4692,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         softDeleteCuratedResource,
         restoreDeletedCuratedResource,
         mergeCuratedResources,
+        acceptCuratedClassification,
+        rejectCuratedClassification,
+        updateCuratedClassification,
+        unlinkCuratedEntity,
+        markCuratedSourceStatus,
+        reclassifyPendingCuratedResources,
       }}
     >
       {children}

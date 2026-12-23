@@ -41,6 +41,7 @@ import com.selfcarehero.nativeapp.domain.VaultWorkspaceSnapshot
 import com.selfcarehero.nativeapp.ui.GrowthHub
 import com.selfcarehero.nativeapp.ui.SanctuaryRoute
 import com.selfcarehero.nativeapp.ui.SanctuaryViewModel
+import com.selfcarehero.nativeapp.ui.reclassifyPendingCuratedResources
 import com.selfcarehero.nativeapp.ui.restoreDeletedCuratedResource
 import com.selfcarehero.nativeapp.ui.components.CairnCard
 import com.selfcarehero.nativeapp.ui.components.CairnEmptyState
@@ -775,8 +776,24 @@ fun LazyListScope.vaultResourcesSection(
     }
 
     if (capturedResources.isNotEmpty() && viewModel != null) {
+        val reviewPendingCount = capturedResources.count { it.classification?.status == "needs_review" }
         item(key = "vault_curated_res_heading") {
-            VaultSubHeading("Captured & Imported Resources (${capturedResources.size})")
+            val style = LocalSanctuaryStyle.current
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                VaultSubHeading(
+                    "Captured & Imported Resources (${capturedResources.size}${if (reviewPendingCount > 0) " · $reviewPendingCount needs review" else ""})"
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    CairnSecondaryButton(
+                        onClick = { viewModel.reclassifyPendingCuratedResources() }
+                    ) {
+                        Text("Reclassify Pending", color = style.text)
+                    }
+                }
+            }
         }
         items(capturedResources, key = { "vault_curated_${it.id}" }) { rec ->
             CuratedCapturedResourceCard(

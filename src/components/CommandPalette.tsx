@@ -94,6 +94,12 @@ export const CommandPaletteModal: React.FC<{
           kind: r.kind,
           author: r.author,
           archived: r.archived,
+          domainId: r.domainId ?? null,
+          tags: r.tags,
+          provenance: r.provenance,
+          verificationStatus: r.verificationStatus,
+          classificationStatus: r.classification?.status ?? null,
+          linkedLabels: r.linkedEntities.map((l) => l.label ?? l.id),
         })),
         researchPacks: (state.curatedLibrary?.researchPacks ?? []).map((p) => ({
           id: p.id,

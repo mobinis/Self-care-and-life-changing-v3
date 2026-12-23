@@ -96,6 +96,47 @@ data class LegacyResourceRef(
 )
 
 @Serializable
+data class ClassificationEvidence(
+    val field: String = "",
+    val signal: String = "",
+    val target: String = "",
+    val weight: Double = 0.0,
+    val reason: String = ""
+)
+
+@Serializable
+data class ResourceClassificationState(
+    val status: String = "unclassified", // 'unclassified' | 'auto_applied' | 'needs_review' | 'confirmed' | 'rejected'
+    val classifierVersion: String = "det_v1",
+    val origin: String = "deterministic", // 'deterministic' | 'ai:<provider>' | 'user'
+    val suggestedKind: String? = null,
+    val suggestedDomainIds: List<String> = emptyList(),
+    val suggestedPdDomainIds: List<String> = emptyList(),
+    val suggestedMoneyTrackIds: List<String> = emptyList(),
+    val suggestedDifficulty: String? = null,
+    val suggestedAudience: String? = null,
+    val suggestedTags: List<String> = emptyList(),
+    val suggestedEntityLinks: List<ResourceEntityLink> = emptyList(),
+    val confidence: Double = 0.0,
+    val confidenceTier: String = "low", // 'high' | 'medium' | 'low'
+    val evidence: List<ClassificationEvidence> = emptyList(),
+    val rationale: String = "",
+    val evaluatedAtMs: Long = 0L
+)
+
+@Serializable
+data class ClassificationCorrectionRecord(
+    val resourceId: String = "",
+    val canonicalKey: String = "",
+    val hostKey: String? = null,
+    val acceptedDomainIds: List<String> = emptyList(),
+    val rejectedDomainIds: List<String> = emptyList(),
+    val confirmedKind: String? = null,
+    val userTags: List<String> = emptyList(),
+    val correctedAtMs: Long = 0L
+)
+
+@Serializable
 data class CuratedResourceRecord(
     val id: String = "",
     val kind: String = CuratedResourceKinds.WEB_ARTICLE,
@@ -136,6 +177,7 @@ data class CuratedResourceRecord(
     val generatedSummary: ResourceGeneratedSummary? = null,
     val citation: ResourceCitationMetadata? = null,
     val legacyRef: LegacyResourceRef? = null,
+    val classification: ResourceClassificationState? = null,
     val extraMetadata: Map<String, String> = emptyMap(),
     val createdAtMs: Long = 0L,
     val updatedAtMs: Long = 0L
@@ -211,5 +253,6 @@ data class CuratedLibraryState(
     val resources: List<CuratedResourceRecord> = emptyList(),
     val researchPacks: List<ResearchPack> = emptyList(),
     val mergeHistory: List<CuratedMergeUndoRecord> = emptyList(),
-    val deletedArchive: List<CuratedResourceRecord> = emptyList()
+    val deletedArchive: List<CuratedResourceRecord> = emptyList(),
+    val classificationCorrections: List<ClassificationCorrectionRecord> = emptyList()
 )

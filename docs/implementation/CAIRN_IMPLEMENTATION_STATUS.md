@@ -292,6 +292,38 @@
 
 ---
 
-## 12. Exact Next Phase
-- **Next:** **Prompt 8** from `/public/assets/aistudio/cairn_implementation_prompt_pack_92d93764.md`.
+## 12. Prompt 8 Completed — Intelligent Classification, Evidence-Aware Routing & Cross-Linking
+- **Status:** Web build, TypeScript typecheck, `149/149` Web unit tests, Kotlin syntax/static quality checks, and test inventory validation **PASSED**; local Android Gradle/JVM/Lint/emulator execution **`BLOCKED`** (no JDK 17 / Android SDK / `adb` / KVM).
+- **Files Created / Updated:**
+  - **Models & Sanitizers (Additive; `AppState.v = 23` and Room schema `v5` untouched):**
+    - `/src/types.ts` & `/native/app/src/main/java/com/selfcarehero/nativeapp/domain/CuratedResourceModels.kt` — Added `ClassificationEvidence`, `ResourceClassificationState`, `ClassificationCorrectionRecord`, optional `classification` on `CuratedResourceRecord`, and optional `classificationCorrections` on `CuratedLibraryState`.
+    - `/src/engines/curatedResourceEngine.ts` & `/native/app/src/main/java/com/selfcarehero/nativeapp/domain/CuratedResourceEngine.kt` — Updated `sanitizeCuratedLibraryState` / `sanitizeResource` to validate, clamp (`[0.0, 1.0]`), bound, and preserve classification state and correction history across import/export without breaking legacy snapshots.
+  - **Pure Classification & Evidence-Aware Routing Engines:**
+    - `/src/engines/curatedResourceClassifier.ts` & `/native/app/src/main/java/com/selfcarehero/nativeapp/domain/CuratedResourceClassifier.kt` — Deterministic classifier (`det_v1`) reusing real canonical taxonomies (16 Whole-Life Domains, 6 Personal Development Domains, 7 Money Tracks) plus conservative dynamic entity linking (`roadmapGoals`, `connectedGoals`, `courses`, `explorationItems`, `nodes`, `moneyPillar.ventures`). Confidence routing: High (`>= 0.78`) auto-applies only reversible domain/tags/link edges (`auto_applied`), Medium (`0.45..0.7799`) routes to `needs_review` without forcing `domainId`, Low (`< 0.45`) stays `unclassified`. Never auto-creates goals, tasks, assessments, or financial opportunities. Includes privacy-first `buildMinimalClassificationPayload` (omits `userNotes`/`highlights` unless opted in), strict `parseAndValidateAiClassificationResponse` (drops hallucinated IDs, deterministic fallback on malformed JSON), and pure user actions (`acceptClassificationSuggestion`, `rejectClassificationSuggestion`, `confirmUserClassification`, `unlinkEntityFromResource`, `markSourceAvailability`, `reclassifyPendingResources`).
+  - **Import, Search, State & UI Wiring:**
+    - `/src/engines/curatedResourceImportEngine.ts` & `/native/app/src/main/java/com/selfcarehero/nativeapp/domain/CuratedResourceImportEngine.kt` — Wired `applyAutoClassificationOnImport` into `commitStagedImport` (respecting saved user correction history).
+    - `/src/engines/commandPaletteEngine.ts`, `/src/components/CommandPalette.tsx`, & `/native/app/src/main/java/com/selfcarehero/nativeapp/domain/GlobalSearchEngine.kt` — Indexed & surfaced domain, topic tags, provenance, linked entity labels, review status, and `broken_link` status.
+    - `/src/store/AppStore.tsx` & `/native/app/src/main/java/com/selfcarehero/nativeapp/ui/SanctuaryViewModelCurated.kt` — Exposed `acceptCuratedClassification`, `rejectCuratedClassification`, `updateCuratedClassification`, `unlinkCuratedEntity`, `markCuratedSourceStatus`, and `reclassifyPendingCuratedResources`; passed full state context into `commitStagedImport`.
+    - `/src/views/VaultView.tsx` & `/src/views/LearnView.tsx` — Added Review Queue filter chip, Reclassify Pending button, domain/confidence/broken-link badges, expandable "Why suggested" evidence drawer, Accept/Dismiss/Unlink/Broken Link controls, and shared canonical `curatedResources` cards in Learn (same resource ID, zero copies).
+    - `/native/app/src/main/java/com/selfcarehero/nativeapp/ui/screens/UniversalResourceCaptureDialog.kt` & `VaultSectionViews.kt` — Enhanced `CuratedCapturedResourceCard` with domain/classification/broken-link badges, unlink chips, expandable "Why this was suggested" evidence section, Accept/Dismiss/Broken Link actions (`48dp` targets), and review-pending count + Reclassify Pending button.
+  - **Regression Tests:**
+    - `/src/engines/__tests__/curatedResourceClassifier.test.ts` — `14` `node:test` cases.
+    - `/native/app/src/test/java/com/selfcarehero/nativeapp/CuratedResourceClassifierTest.kt` — `9` JUnit 4 `@Test` methods.
+- **Defects Caught & Fixed During Verification:**
+  - Two test-fixture mismatches in `curatedResourceClassifier.test.ts` (medium-confidence fixture scored `0.36` with one keyword instead of `0.56` with two, `RoadmapGoal` shape used `{ why, status, milestones }`, and `searchCommandItems` accepts a single object) -> fixed in both TS and Kotlin tests; re-ran clean.
+- **Verification Results:**
+  - `compile_applet` (`vite build`): **PASS**
+  - `lint_applet` (`tsc --noEmit`): **PASS** (`0` errors)
+  - `npm test` (full Web suite): **PASS** (`149/149`, `0` fail, `0` skipped across `24` TS test files)
+  - `python3 native/scripts/check_kotlin_syntax.py native/app/src`: **PASS** (`381` files, `0` traps)
+  - `python3 native/scripts/check_static_quality.py`: **PASS** (`242` main, `125` unit, `14` androidTest, `0` violations)
+  - `python3 scripts/quality/validate-test-inventory.py`: **PASS** (`125` unit files / `1,242 @Test`, `14` androidTest files / `90 @Test`, `24` TS test files / `149` cases)
+  - Android Gradle `:app:compileDebugKotlin`, `:app:testDebugUnitTest` (`CuratedResourceClassifierTest`), `:app:lintDebug`, and emulator checks: **`BLOCKED`** (no JDK 17 / Android SDK / `adb` / KVM in this container).
+  - Live browser visual pass on Prompt 8 Vault/Learn UI additions: **`NOT_RUN`** in this resumed turn (web build/typecheck/tests passed).
+
+---
+
+## 13. Exact Next Phase
+- **Next:** **Prompt 9** from `/public/assets/aistudio/cairn_implementation_prompt_pack_92d93764.md`.
+
 

@@ -759,21 +759,33 @@ object GlobalSearchEngine {
 
         val curatedLib = state.curatedLibrary
         curatedLib?.resources.orEmpty().filterNot { it.archived }.forEach { res ->
+            val domainLabel = res.domainId?.let { id ->
+                WholeLifeDomainCatalog.DOMAINS.find { it.id == id }?.shortTitle ?: id.removePrefix("wl_").replace('_', ' ')
+            }
             val sub = listOfNotNull(
                 res.author?.takeIf { it.isNotBlank() },
                 res.publisher?.takeIf { it.isNotBlank() },
-                res.publishedDate?.takeIf { it.isNotBlank() },
-                res.description?.takeIf { it.isNotBlank() }?.take(72)
+                domainLabel,
+                res.provenance.replace('_', ' '),
+                res.description?.takeIf { it.isNotBlank() }?.take(64)
             ).joinToString(" · ")
+            val badgeText = when {
+                res.verificationStatus == "broken_link" -> "Broken Link"
+                res.classification?.status == "needs_review" -> "Needs Review"
+                res.classification?.status == "auto_applied" -> "Auto-Tagged"
+                else -> res.verificationStatus.replace('_', ' ').replaceFirstChar { it.uppercase() }
+            }
+            val linkKeywords = res.linkedEntities.joinToString(" ") { "${it.type} ${it.label.orEmpty()}" }
+            val clsKeywords = "${res.classification?.status.orEmpty()} ${res.classification?.suggestedDomainIds.orEmpty().joinToString(" ")}"
             consider(
                 id = "cur_res_${res.id}",
                 category = GlobalSearchFilterCategory.RESOURCES,
                 typeLabel = res.kind.replace('_', ' ').replaceFirstChar { it.uppercase() },
                 title = res.title,
                 subtitle = sub.ifBlank { res.canonicalUrl ?: res.sourceUrl ?: "Captured resource" },
-                badge = res.verificationStatus.replace('_', ' ').replaceFirstChar { it.uppercase() },
+                badge = badgeText,
                 categoryKey = "learning",
-                keywords = "${res.tags.joinToString(" ")} ${res.userNotes.take(120)} ${res.canonicalUrl.orEmpty()}",
+                keywords = "${res.tags.joinToString(" ")} ${res.domainId.orEmpty()} ${domainLabel.orEmpty()} ${res.provenance} ${res.verificationStatus} $clsKeywords $linkKeywords ${res.userNotes.take(120)} ${res.canonicalUrl.orEmpty()}",
                 activeTieBreak = if (res.inStudyQueue) 165 else 95,
                 recencyMs = res.updatedAtMs.coerceAtLeast(res.createdAtMs),
                 actionKind = GlobalSearchActionKind.OPEN_VAULT_RESOURCES,

@@ -1083,7 +1083,8 @@ object CuratedResourceImportEngine {
     fun commitStagedImport(
         currentLibrary: CuratedLibraryState?,
         preview: ImportStagePreview,
-        options: CommitImportOptions = CommitImportOptions()
+        options: CommitImportOptions = CommitImportOptions(),
+        fullState: AppState? = null
     ): CommitImportResult {
         val nowMs = options.nowMs
         val base = CuratedResourceEngine.sanitizeCuratedLibraryState(currentLibrary)
@@ -1169,7 +1170,13 @@ object CuratedResourceImportEngine {
                     createdAtMs = nowMs,
                     updatedAtMs = nowMs
                 )
-                nextResources.add(newRecord)
+                val classifiedRecord = CuratedResourceClassifier.applyAutoClassificationOnImport(
+                    record = newRecord,
+                    state = fullState,
+                    corrections = base.classificationCorrections,
+                    nowMs = nowMs
+                )
+                nextResources.add(classifiedRecord)
                 tempIdToFinalResourceId[staged.tempId] = uniqueId
                 addedCount++
             }
